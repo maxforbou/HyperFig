@@ -15,6 +15,9 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 .patterns{grid-template-columns:repeat(5,1fr)}
 .right-angle{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:11px;white-space:nowrap}
 .right-angle input{width:auto;margin:0}
+.ideal-pair{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:11px;white-space:nowrap}
+.ideal-pair input{width:auto;margin:0}
+.ideal-pair:has(input:checked){color:var(--accent);font-weight:600}
 .sol-type{color:var(--muted);font-size:12px;margin:2px 0 3px 20px}
 .sol-type[data-type=crossed]{color:var(--accent)}
 .status-message{padding:6px 8px;border-radius:4px;margin:0 0 6px;white-space:normal}
@@ -32,7 +35,7 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 <h2>Intersection pattern</h2><div id="patterns" class="patterns"></div>
 <div class="row hint"><span id="dofText"></span><label class="toggle"><input id="crossed" type="checkbox"> crossed</label></div>
 <h2>Data</h2><div class="schematic"><div id="pairNames" class="hint"></div><div id="quantityInputs"></div></div>
-<div class="hint">I: intersecting (angle) · A: asymptotic (ideal vertex, angle 0) · U: ultraparallel (orthogeodesic distance)<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
+<div class="hint">I: intersecting (angle) · U: ultraparallel (orthogeodesic distance). An angle of 0 (or d = 0), from the field or its "ideal (0)" box, makes that pair asymptotic: an ideal vertex, and the 0 counts as one of the three data.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
 <div id="status" role="status">Enter data, then solve.</div><div class="actions"><button id="solveBtn">Solve</button><button id="drawBtn" class="primary">Draw</button></div>
 <h2>Solutions</h2><div id="solutions" class="hint">No solution computed.</div>
 <h2>Identities used</h2><div id="identities"></div>
@@ -200,14 +203,83 @@ return {patterns,signs,gram,realizable,det,inverse,eigenSymmetric,normalsFromGra
 if(typeof module!=='undefined'&&module.exports)module.exports=GTRI;
 // ==== END GTRI ENGINE ====
 
+// ==== Spec 3e: an asymptotic pair is angle 0 (or distance 0) on an intersecting (ultraparallel) pair. ====
+// The page shows four base patterns by their number of ultraparallel pairs; the engine keeps its ten
+// internal patterns. These two functions are the whole boundary between them.
+const PAGE_PATTERNS=['III','IIU','IUU','UUU'];
+const PAGE_FIGURE={III:'triangle',IIU:'quadrilateral',IUU:'pentagon',UUU:'hexagon'};
+// The pair is asymptotic when its angle is exactly 0 (an intersecting pair) or its distance is exactly 0
+// (an ultraparallel pair). A finite positive value on either keeps it ordinary.
+const isZeroQuantity=v=>v!==null&&v!==undefined&&Number.isFinite(v)&&Math.abs(v)<1e-12;
+function pageIdealSet(pagePattern,given,crossed){const ideal=new Set();(given||[]).forEach((v,i)=>{if(i>2)return;if(viewType(pagePattern,i)==='I'&&isZeroQuantity(v))ideal.add(i);if(viewType(pagePattern,i)==='U'&&isZeroQuantity(v))ideal.add(i);});return ideal;}
+function viewType(pagePattern,k){return pagePattern[k];}
+// A page pattern plus its ideal pairs is an internal pattern: I with angle 0 and U with d = 0 both become A.
+function internalPattern(pagePattern,ideal){const isIdeal=k=>ideal&&typeof ideal.has==='function'?ideal.has(k):Array.isArray(ideal)?!!ideal[k]:false;return [...pagePattern].map((t,k)=>isIdeal(k)?'A':t).join('');}
+// The engine's own pattern object for a type triplet the page produced (AII, IAI, ... are not in its list, but
+// its laws only need the types). Named engine patterns are passed through.
+function enginePatternForDisplay(types){const name=[...types].join('');if(GTRI.patterns.find(p=>p.name===name))return name;
+ return {name,types:[...types],ideal:[...types].filter(t=>t==='A').length,dof:3-[...types].filter(t=>t==='A').length,crossable:[...types].includes('U')};}
+// Which engine figure draws a type triplet the engine does not name: keep the number of U vertices (the figure's
+// U truncations depend only on those), and put the A's where the engine's named pattern has them.
+// Which engine figure draws a type triplet the engine does not name: keep the number of U vertices (the U
+// truncations depend only on those), and put the A's where the engine's named pattern has them. Named and all-A
+// triplets map to themselves.
+// Which engine figure draws a type triplet the engine does not name (IAI, AII, ...): the same number of U
+// vertices, and its A's placed where the engine's pattern of that kind has them. Named triplets map to themselves.
+const DISPLAY_FIGURE={III:'III',IIA:'IIA',IIU:'IAU',IAI:'IIA',IAA:'IAA',IAU:'IAU',IUI:'IAU',IUA:'IAU',IUU:'IUU',AII:'IIA',AIA:'IIA',AIU:'IAU',AAI:'IIA',AAA:'AAA',AAU:'AAU',AUI:'IAU',AUA:'AAU',AUU:'AUU',UII:'IAU',UIA:'IAU',UIU:'IUU',UAI:'IAU',UAA:'AAU',UAU:'AUU',UUI:'IUU',UUA:'AUU',UUU:'UUU'};
+// The other way: what the page should show for an internal pattern (the engine's own A vertices are ideal pairs
+// of the base page pattern with the same U count).
+const INTERNAL_BASE={III:'III',IIA:'III',IAA:'III',AAA:'III',IIU:'IIU',IAU:'IIU',AAU:'IIU',IUU:'IUU',AUU:'IUU',UUU:'UUU'};
+function pageBaseOfInternal(name){return INTERNAL_BASE[name]||name;}
+function internalIdealSet(name){return new Set([...name].map((t,k)=>t==='A'?k:-1).filter(k=>k>=0));}
+// The given data as the engine wants them for the internal pattern: zeros stay where the page entered them,
+// ideal angles are 0 and sides adjacent to an ideal vertex are infinite (the engine fixes those itself).
+function givenForInternal(internal,given){const out=Array.from({length:6},(_,i)=>given&&given[i]!==undefined?given[i]:null);
+ for(const k of internalIdealSet(internal)){out[k]=0;}return out;}
+// The page's view of an engine solution: the internal pattern's ideal vertices are shown as angle 0 / distance 0
+// on the page pattern they came from, and the sides next to them as infinite.
+function solutionForPage(sol,pagePattern,ideal){if(!sol)return sol;const types=[...(sol.pattern||'')],q=[...(sol.quantities||[])];
+ for(let k=0;k<3;k++){const pageType=pagePattern[k],isIdeal=(ideal&&ideal.has?ideal.has(k):false)||types[k]==='A';if(pageType==='I'&&isIdeal)q[k]=0;if(pageType==='U'&&isIdeal)q[k]=0;}
+ // a side between two ideal vertices is infinite; the engine already reports that, this keeps it explicit
+ for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;if(q[3+i]!==undefined&&Number.isFinite(q[3+i])&&((pagePattern[j]==='U'&&ideal.has(j))||(pagePattern[k]==='U'&&ideal.has(k))))q[3+i]=Number.isFinite(q[3+i])?q[3+i]:Infinity;}
+ return {...sol,pagePattern,ideal:[...ideal],displayQuantities:q};}
+// The figure's name follows the internal pattern (spec 3e): "triangle with one ideal vertex", "ideal triangle", ...
+function idealFigureName(internal){const m={III:'intersecting triangle',IIA:'triangle with one ideal vertex',IAA:'triangle with two ideal vertices',AAA:'ideal triangle',IIU:'quadrilateral with two right angles',AAU:'quadrilateral with two ideal vertices',IAU:'quadrilateral with one ideal vertex and a right angle',IUU:'pentagon with one right angle',AUU:'pentagon with two ideal vertices',UUU:'orthogonal hexagon'};return m[internal]||'generalized triangle';}
 // Numeric expression parser, outside the pure engine. Typed source strings are retained.
 function evaluateFormula(source){const text=String(source).trim().replace(/π/g,'pi').replace(/∞/g,'Infinity'),tokens=[];let i=0;while(i<text.length){if(/\s/.test(text[i])){i++;continue;}let m=text.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/);if(m){tokens.push(['num',Number(m[0])]);i+=m[0].length;continue;}m=text.slice(i).match(/^[A-Za-z]+/);if(m){tokens.push(['id',m[0].toLowerCase()]);i+=m[0].length;continue;}if('+-*/^(),'.includes(text[i])){tokens.push([text[i],text[i]]);i++;continue;}throw Error('Unexpected character '+text[i]);}tokens.push(['end','']);let at=0;const peek=t=>tokens[at][0]===t,take=t=>{if(!peek(t))throw Error('Expected '+t);return tokens[at++];};function primary(){if(peek('num'))return take('num')[1];if(peek('(')){take('(');const v=expr();take(')');return v;}if(peek('id')){const name=take('id')[1];if(name==='pi')return Math.PI;if(name==='e')return Math.E;const functions={sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp,ln:Math.log,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh};if(name==='log'){take('(');const a=expr();let b=10;if(peek(',')){take(',');b=expr();}take(')');return Math.log(a)/Math.log(b);}if(!functions[name])throw Error('Unknown name '+name);take('(');const a=expr();take(')');return functions[name](a);}throw Error('Expected a number, constant, or function');}function unary(){if(peek('+')){take('+');return unary();}if(peek('-')){take('-');return -unary();}return power();}function power(){const a=primary();return peek('^')?(take('^'),a**unary()):a;}function term(){let a=unary();while(peek('*')||peek('/')){const op=tokens[at++][0],b=unary();a=op==='*'?a*b:a/b;}return a;}function expr(){let a=term();while(peek('+')||peek('-')){const op=tokens[at++][0],b=term();a=op==='+'?a+b:a-b;}return a;}const value=expr();if(!peek('end'))throw Error('Unexpected token');if(!Number.isFinite(value))throw Error('Formula is not finite');return value;}
 const $=id=>document.getElementById(id);let viewModel='poincare';
+// Saved files keep the internal pattern (spec 3e) so older readers see the figure they know; the page
+// pattern and its ideal pairs are the spec 3e view and are optional (version stays 1).
+// pattern and its ideal pairs are added when the four-pattern UI produced them.
+function serializeState(state){const out={version:1,pattern:state.pattern,crossed:!!state.crossed,given:state.given};
+ if(state.pagePattern!==undefined)out.pagePattern=state.pagePattern;
+ if(state.ideal!==undefined&&state.ideal.length)out.ideal=[...state.ideal];
+ return JSON.stringify(out,null,2);}
 let currentPattern='UUU',solutions=[],selected=0,currentFigure=null,decimals=6,lastSolve=null;
+// Spec 3e: pairs whose angle (I) or distance (U) the person set to 0; they are asymptotic and count as data.
+let idealPairs=new Set();
+function pagePatternOf(v){return PAGE_PATTERNS.includes(v)?v:'III';}
+function internalOfPage(){return internalPattern(currentPattern,idealPairs);}
+// ---- The page API used by the picker, the panel and the tests ----
+// The engine's own pattern for a type triplet: its name when its list has one, else the same types as an object
+// (AII, IAI, ... are not in the engine's ten, but its solver and laws only need the types).
+function enginePatternFor(internal){const name=[...internal].join('');return {name,types:[...internal],ideal:[...internal].filter(t=>t==='A').length,dof:3-[...internal].filter(t=>t==='A').length,crossable:[...internal].includes('U')&&[...internal].includes('I')===false};} // A-only-figures are plain
+function pageSolve(pagePattern,ideal,given,crossed){const internal=internalPattern(pagePattern,ideal);// The engine is only ever called with its own pattern.
+ const enginePat=enginePatternFor(internal),isNamed=!!GTRI.patterns.find(x=>x.name===enginePat.name);
+ const r=GTRI.solve(enginePat,!!crossed,givenForInternal(internal,given));
+ // GTRI.figure looks the pattern up by name (its own `p` shadows the lookup for objects), so a solution has to
+ // carry an engine name for the engine's figure builder. AII, IAI, ... are not in the engine's ten: for those
+ // the figure is built from the solution's vertices, with the nearest named pattern of the same U count.
+ const figurePattern=isNamed?enginePat.name:DISPLAY_FIGURE[internal];
+ return {...r,internal,pagePattern,figurePattern,solutions:(r.solutions||[]).map(x=>({...x,pattern:figurePattern}))};}
+function pagePatternDef(){const t=currentPattern,types=[...t],dof=3-types.filter(x=>x==='U').length;return {name:t,types,dof,crossable:!!(GTRI.patterns.find(p=>p.name===t)||{}).crossable,idealPairs:[...idealPairs]};}
+function idealOf(i){return idealPairs.has(i);}
+function setIdealPair(i,on){if(on)idealPairs.add(i);else idealPairs.delete(i);}
 // Right-angle data (spec 3d): vertex index -> true when the checkbox is set. Names the figure.
 let rightAngles=new Set();
 // Figure names by base pattern, plus the right-angle subcases (spec 3d) and how the pairs meet.
-const BASE_FIGURE={III:'intersecting triangle',IIA:'triangle with one asymptotic vertex',IAA:'triangle with one intersecting vertex',AAA:'ideal triangle',IIU:'quadrilateral with two right angles',IAU:'triangle with one asymptotic vertex and a right angle',AAU:'quadrilateral with one ideal vertex',IUU:'pentagon with one right angle',AUU:'pentagon with two right angles',UUU:'orthogonal hexagon'};
+// The four page patterns (spec 3e) and what their figures are called; the internal names come from idealFigureName.
+const BASE_FIGURE={III:'triangle',IIU:'quadrilateral with two right angles',IUU:'pentagon with one right angle',UUU:'orthogonal hexagon'};
 const VERTEX_WORD={I:'intersect',A:'asymptotic',U:'ultraparallel'};
 function patternDescription(name){return name+': '+[...name].map(c=>VERTEX_WORD[c]||c).join(' · ');}
 const FIGURE_NAMES={III:'right triangle',IIA:'triangle with one ideal vertex and a right angle',IIU:'Lambert quadrilateral',IUU:'right-angled pentagon',IAU:'right angle with an ideal vertex'};
@@ -221,6 +293,7 @@ const SHOWCASE_CROSSED={AAU:[0,0,1.0],AUU:[0,1.0,1.0],UUU:[1.15,1.0,1.0]};
 const ICON_CACHE=new Map();
 function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
 // The engine's exact figure for a pattern from the representative data (crossed Gram for U-only patterns).
+// The four page patterns have their own icon data; the engine's A patterns are used for internal names only.
 function iconFigure(name,crossed){const key=name+(crossed?'/c':'/p');if(ICON_CACHE.has(key))return ICON_CACHE.get(key);const p=GTRI.patterns.find(q=>q.name===name);let f=null,cx=false;
  if(crossed&&p.crossable&&SHOWCASE_CROSSED[name]){try{f=GTRI.figure({pattern:name,crossed:true,gramCrossed:true,vertices:SHOWCASE_CROSSED[name].slice(0,3)});cx=!!f.crossed;}catch(e){f=null;}}
  if(!f)f=GTRI.figure({pattern:name,crossed:false,gramCrossed:false,vertices:SHOWCASE_DATA[name].slice(0,3)});
@@ -294,34 +367,47 @@ function kleinBuildSVG(c,w,h,opt={}){
 }
 function patternIconSVG(name){const crossed=$('crossed')&&$('crossed').checked;try{const f=iconFigure(name,crossed),c=kleinConstruction(f);return `<svg viewBox="0 0 64 52" aria-hidden="true">${kleinBuildSVG(c,64,52,{fitU:true})}</svg>`;}catch(e){console.warn('icon',name,e);return mini(name);}}
 function refreshPatterns(){for(const b of document.querySelectorAll('.pattern'))b.innerHTML=`${patternIconSVG(b.dataset.pattern)}<span class="pattern-name">${b.dataset.pattern}</span>`;}
-function buildPatterns(){for(const p of GTRI.patterns){const b=document.createElement('button');b.className='pattern'+(p.name===currentPattern?' active':'');b.dataset.pattern=p.name;b.innerHTML=`${patternIconSVG(p.name)}<span class="pattern-name">${p.name}</span>`;b.title=`${patternDescription(p.name)} — ${BASE_FIGURE[p.name]||'generalized triangle'}`;b.setAttribute('aria-pressed',p.name===currentPattern?'true':'false');b.onclick=()=>{currentPattern=p.name;document.querySelectorAll('.pattern').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b?'true':'false');});rightAngles.clear();clearInputs();refreshPanel();};$('patterns').appendChild(b);}}
+function buildPatterns(){for(const name of PAGE_PATTERNS){const p={name};const b=document.createElement('button');b.className='pattern'+(p.name===currentPattern?' active':'');b.dataset.pattern=p.name;b.innerHTML=`${patternIconSVG(p.name)}<span class="pattern-name">${p.name}</span>`;b.title=`${patternDescription(p.name)} \u2014 ${BASE_FIGURE[p.name]||'generalized triangle'}`;b.setAttribute('aria-pressed',p.name===currentPattern?'true':'false');b.onclick=()=>{currentPattern=p.name;document.querySelectorAll('.pattern').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b?'true':'false');});rightAngles.clear();idealPairs.clear();clearInputs();refreshPanel();};$('patterns').appendChild(b);}}
 // Name of the figure implied by the checked right angles (spec 3d), or ''.
-function figureName(){const p=pattern(),checked=[...rightAngles].filter(k=>p.types[k]==='I');if(!checked.length)return '';const base=FIGURE_NAMES[p.name]||'';if(p.name==='IIU'&&checked.length>1)return '';if(p.name==='III'&&checked.length>1)return '';return base;}
-function pattern(){return GTRI.patterns.find(p=>p.name===currentPattern);}
-function fixedQuantity(i){const p=pattern();if(i<3&&p.types[i]==='A')return '0';if(i>=3){const j=(i-3+1)%3,k=(i-3+2)%3;if(p.types[k]==='A'||p.types[j]==='A')return '∞';}return null;}
-function quantityName(i){const p=pattern();return i<3?(p.types[i]==='I'?'θ':p.types[i]==='U'?'d':'0')+(p.types[i]==='A'?'':i+1):'s'+(i-2);}
+// The figure's name (spec 3e) follows the internal pattern: an A vertex is an ideal pair of the page pattern.
+function figureName(){const internal=internalOfPage(),base=idealFigureName(internal);return base;}
+function pattern(){return pagePatternDef();}
+// A pair fixed to 0 (ideal) has no free value; a side next to an ideal ultraparallel pair is infinite because
+// the truncated figure has no such side. (Spec 3e.)
+// Side s_i runs from vertex i+2 to vertex i+1 (the engine's convention), so it is infinite when the ideal pair
+// sits at vertex i+1 or i+2: the figure passes through that ideal vertex.
+function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)?'0':null;
+ const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
+function quantityName(i){return i<3?(idealPairs.has(i)?'0':currentPattern[i]==='I'?'θ':'d')+(i+1):'s'+(i-2);}
 function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{if(!fixedQuantity(Number(input.dataset.i))){input.value='';input.dataset.source='';}});solutions=[];currentFigure=null;renderSolutions();renderFigure();}
 function refreshPanel(){const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossed').disabled=!p.crossable;$('crossed').checked=p.crossable&&$('crossed').checked;$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
  for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false">`;const input=row.lastChild;
-  if(i<3&&p.types[i]==='I'){const wrap=document.createElement('label');wrap.className='right-angle';wrap.title='Right angle (π/2) at this vertex';const cb=document.createElement('input');cb.type='checkbox';cb.className='rightbox';cb.dataset.i=i;cb.checked=rightAngles.has(i);wrap.append(cb,document.createTextNode(' 90°'));cb.onchange=e=>{if(e.target.checked)rightAngles.add(i);else rightAngles.delete(i);const field=$(`q${i}`);if(e.target.checked){field.value='π/2';field.dataset.source='pi/2';}else if(field.dataset.source==='pi/2'){field.value='';delete field.dataset.source;}checkInputs();renderSolutions();renderIdentities();};row.appendChild(wrap);}
-  if(fixed){input.value=fixed;input.disabled=true;}else{input.placeholder=i<3&&p.types[i]==='I'?'e.g. pi/3':'e.g. acosh(2)';input.oninput=()=>{input.dataset.source=input.value;if(!input.value.trim()&&rightAngles.has(i)){rightAngles.delete(i);const cb=document.querySelector(`.rightbox[data-i="${i}"]`);if(cb)cb.checked=false;}checkInputs();renderSolutions();renderIdentities();};}host.appendChild(row);}
+  // Spec 3e: an "ideal (0)" checkbox on each pair. Checking it makes the pair asymptotic (angle 0, or d = 0),
+  // disables the field and counts the 0 as one of the data.
+  if(i<3){const wrap=document.createElement('label');wrap.className='ideal-pair';wrap.title='Ideal pair (0): asymptotic, and 0 counts as a given datum';const cb=document.createElement('input');cb.type='checkbox';cb.className='idealbox';cb.dataset.i=i;cb.checked=idealPairs.has(i);wrap.append(cb,document.createTextNode(' ideal (0)'));cb.onchange=e=>{setIdealPair(i,e.target.checked);refreshPanel();checkInputs();renderSolutions();renderIdentities();};row.appendChild(wrap);}
+  if(i<3&&currentPattern[i]==='I'&&!idealPairs.has(i)){const wrap=document.createElement('label');wrap.className='right-angle';wrap.title='Right angle (π/2) at this vertex';const cb=document.createElement('input');cb.type='checkbox';cb.className='rightbox';cb.dataset.i=i;cb.checked=rightAngles.has(i);wrap.append(cb,document.createTextNode(' 90°'));cb.onchange=e=>{if(e.target.checked){rightAngles.add(i);setIdealPair(i,false);}else rightAngles.delete(i);const field=$(`q${i}`);if(e.target.checked){field.value='π/2';field.dataset.source='pi/2';}else if(field.dataset.source==='pi/2'){field.value='';delete field.dataset.source;}refreshPanel();checkInputs();renderSolutions();renderIdentities();};row.appendChild(wrap);}
+  if(fixed){input.value=fixed;input.disabled=true;}else{input.placeholder=i<3&&currentPattern[i]==='I'?'e.g. pi/3 or 0':'e.g. acosh(2) or 0';input.oninput=()=>{input.dataset.source=input.value;
+   let zero=false;if(i<3&&input.value.trim()){try{zero=Math.abs(evaluateFormula(input.value))<1e-12;}catch(e){zero=false;}}
+   if(i<3&&zero!==idealPairs.has(i)){setIdealPair(i,zero);if(zero&&rightAngles.has(i))rightAngles.delete(i);refreshPanel();checkInputs();renderSolutions();renderIdentities();return;}
+   if(!input.value.trim()&&rightAngles.has(i)){rightAngles.delete(i);const cb=document.querySelector(`.rightbox[data-i="${i}"]`);if(cb)cb.checked=false;}checkInputs();renderSolutions();renderIdentities();};}host.appendChild(row);}
  checkInputs();renderSolutions();renderIdentities();}
-function numericInputs(allowPartial=false){const values=Array(6).fill(null),strings=Array(6).fill(null);for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i),text=input.value.trim();if(!text||fixedQuantity(i))continue;try{values[i]=evaluateFormula(text);strings[i]=text;input.style.borderColor='';}catch(e){input.style.borderColor='#b42318';if(!allowPartial)throw Error(`${quantityName(i)}: ${e.message}`);}}return {values,strings};}
-function checkInputs(){const p=pattern();let count=0;for(const input of document.querySelectorAll('.quantity')){if(input.value.trim()&&!fixedQuantity(Number(input.dataset.i))){try{evaluateFormula(input.value);count++;}catch(e){}}}for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i);if(!fixedQuantity(i)&&!input.value.trim())input.disabled=count>=p.dof;}if(count===p.dof){solutions=GTRI.solve(p,$('crossed').checked,numericInputs(true).values).solutions||[];}else solutions=[];$('dofText').textContent=`Fill exactly ${p.dof}: ${count} entered.`;}
-function solveAndDraw(){try{const p=pattern(),input=numericInputs();$('status').className='';const result=GTRI.solve(p,$('crossed').checked,input.values);lastSolve=result;if(!result.ok){solutions=[];currentFigure=null;$('status').className='error';$('status').textContent=result.error;renderSolutions();renderFigure();return;}$('status').className='ok';$('status').textContent=`${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;solutions=result.solutions;selected=Math.min(selected,solutions.length-1);renderSolutions(input.strings);renderIdentities();drawSelected();}catch(e){$('status').className='error';$('status').textContent=e.message;}}
+function numericInputs(allowPartial=false){const values=Array(6).fill(null),strings=Array(6).fill(null);for(const i of idealPairs)values[i]=0,strings[i]='0';for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i),text=input.value.trim();if(!text||fixedQuantity(i))continue;try{values[i]=evaluateFormula(text);strings[i]=text;input.style.borderColor='';}catch(e){input.style.borderColor='#b42318';if(!allowPartial)throw Error(`${quantityName(i)}: ${e.message}`);}}return {values,strings};}
+function checkInputs(){const p=pattern();let count=idealPairs.size;for(const input of document.querySelectorAll('.quantity')){if(input.value.trim()&&!fixedQuantity(Number(input.dataset.i))){try{evaluateFormula(input.value);count++;}catch(e){}}}for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i);if(!fixedQuantity(i)&&!input.value.trim())input.disabled=count>=p.dof;}if(count===p.dof){const r=pageSolve(currentPattern,idealPairs,numericInputs(true).values,$('crossed').checked);solutions=(r.solutions||[]).map(x=>solutionForPage(x,currentPattern,idealPairs));}else solutions=[];$('dofText').textContent=`Fill exactly ${p.dof}: ${count} entered.`;}
+function solveAndDraw(){try{const p=pattern(),input=numericInputs();$('status').className='';const result=pageSolve(currentPattern,idealPairs,input.values,$('crossed').checked);lastSolve=result;if(!result.ok){solutions=[];currentFigure=null;$('status').className='error';$('status').textContent=result.error;renderSolutions();renderFigure();return;}$('status').className='ok';$('status').textContent=`${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;solutions=result.solutions.map(x=>solutionForPage(x,currentPattern,idealPairs));selected=Math.min(selected,solutions.length-1);renderSolutions(input.strings);renderIdentities();drawSelected();}catch(e){$('status').className='error';$('status').textContent=e.message;}}
 function fmt(v){return Number.isFinite(v)?Number(v).toFixed(decimals):v===Infinity?'∞':String(v);}
 function fmtAngle(v,tex=false){const ratio=v/Math.PI;if(Number.isFinite(ratio)&&Math.abs(ratio*12-Math.round(ratio*12))<1e-9&&Math.round(ratio*12)!==0){const p=Math.round(ratio*12);const num=p%12===0?p/12:p,den=p%12===0?1:12;const s=num===1?'π':num+'π';return tex?(den===1?'\\pi':`\\frac{${num}\\pi}{${den}}`):(den===1?s:s+'/'+den);}return fmt(v);}
-function solutionType(s,a=basisPattern()){const p=pattern();if(s.type!=='crossed')return 'plain';if(a==='UUU'&&s.middle!=null)return `crossed · g${s.middle+1} separates the other two`;return `crossed · crossing vertex ${s.crossingVertex!=null?'θ'+(s.crossingVertex+1):'—'}`;};
+function solutionType(s,a=basisPattern()){if(s.type!=='crossed')return 'plain';if(a==='UUU'&&s.middle!=null)return `crossed · g${s.middle+1} separates the other two`;return `crossed · crossing vertex ${s.crossingVertex!=null?'θ'+(s.crossingVertex+1):'—'}`;};
 // The figure's own pattern: the drawn solution's pattern (the toggle's pattern when nothing is drawn).
-function basisPattern(){return (solutions[selected]&&solutions[selected].pattern)||currentPattern;}
+function basisPattern(){return (solutions[selected]&&solutions[selected].pattern)||internalOfPage();}
 function renderSolutions(strings=Array(6).fill(null)){const host=$('solutions');host.innerHTML='';
  if(lastSolve&&lastSolve.ok===false&&/give a (plain|crossed) figure, not a (crossed|plain) one/.test(lastSolve.error||'')){const box=document.createElement('div');box.className='status-message other-type';box.setAttribute('role','alert');box.textContent=lastSolve.error;host.appendChild(box);}
- if(!solutions.length){const empty=document.createElement('span');empty.className='hint';empty.textContent='No solution computed.';host.appendChild(empty);return;}solutions.forEach((s,n)=>{const div=document.createElement('div');div.className='solution';div.innerHTML=`<label><input type="radio" name="solution" ${n===selected?'checked':''}> Solution ${n+1}</label><div class="sol-type" data-type="${s.type||'plain'}">${solutionType(s)}</div><table class="quantities">${s.quantities.map((v,i)=>`<tr><td>${quantityName(i)}</td><td>${strings[i]?escapeHTML(strings[i])+' ≈ ':''}${fmt(v)}</td></tr>`).join('')}<tr><td>det G</td><td>${fmt(s.detG)}</td></tr></table>`;div.querySelector('input').onchange=()=>{selected=n;renderSolutions(strings);renderIdentities();drawSelected();};host.appendChild(div);});}
+ if(!solutions.length){const empty=document.createElement('span');empty.className='hint';empty.textContent='No solution computed.';host.appendChild(empty);return;}solutions.forEach((s,n)=>{const div=document.createElement('div');div.className='solution';div.innerHTML=`<label><input type="radio" name="solution" ${n===selected?'checked':''}> Solution ${n+1}</label><div class="sol-type" data-type="${s.type||'plain'}">${solutionType(s)}</div><table class="quantities">${(s.displayQuantities||s.quantities).map((v,i)=>`<tr><td>${quantityName(i)}</td><td>${strings[i]?escapeHTML(strings[i])+' ≈ ':''}${fmt(v)}</td></tr>`).join('')}<tr><td>det G</td><td>${fmt(s.detG)}</td></tr></table>`;div.querySelector('input').onchange=()=>{selected=n;renderSolutions(strings);renderIdentities();drawSelected();};host.appendChild(div);});}
 function selectedSolution(){return solutions[selected]||null;}
-function renderIdentities(){const host=$('identities');host.innerHTML='';const sol=solutions[selected]||null,lawPattern=basisPattern(),right=[...rightAngles].filter(k=>pattern().types[k]==='I');
+function renderIdentities(){const host=$('identities');host.innerHTML='';// The engine's identities take an engine pattern: the drawn solution's, else the page's mapped internal one.
+ const sol=solutions[selected]||null,lawPattern=(solutions[selected]&&solutions[selected].pattern)||internalOfPage(),right=[...rightAngles].filter(k=>currentPattern[k]==='I'&&!idealPairs.has(k));
  if(lawPattern.includes('I')&&$('crossed').checked&&lawPattern!=='III'){const note=document.createElement('div');note.className='identity note';note.textContent='a crossed figure uses the same three geodesics as a plain one; at the crossing vertex the laws use θ = π − interior angle';note.dataset.note='crossed';host.appendChild(note);}
  const name=figureName();if(name){const n=document.createElement('div');n.className='identity figname';n.dataset.figure=name;n.innerHTML=`<span>Figure: <b>${name}</b>${right.length?` (right angle at ${right.map(k=>'θ'+(k+1)).join(', ')})`:''}</span>`;host.appendChild(n);}
- for(const identity of GTRI.identities(lawPattern,$('crossed').checked,{solution:sol,right})){const div=document.createElement('div');div.className='identity';const span=document.createElement('span');span.textContent=identity.text;const b=document.createElement('button');b.textContent='Copy LaTeX';b.onclick=()=>copyText(identity.latex,b);div.append(span,b);host.appendChild(div);}}
+ for(const identity of GTRI.identities(enginePatternForDisplay(lawPattern),$('crossed').checked,{solution:sol,right})){const div=document.createElement('div');div.className='identity';const span=document.createElement('span');span.textContent=identity.text;const b=document.createElement('button');b.textContent='Copy LaTeX';b.onclick=()=>copyText(identity.latex,b);div.append(span,b);host.appendChild(div);}}
 function copyText(text,b){const done=()=>{const old=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=old,800);};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(done);else{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done();}}
 function escapeHTML(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 // Offsets a figure label away from each curve passing near its anchor (spec: labels must not overlap the curves).
@@ -370,7 +456,7 @@ function figureSVG(f,rotation=0,exporting=true,theme='light'){
  for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label('d'+(k+1),{x:(a.x+b.x)/2,y:(a.y+b.y)/2},22,22,measure,`d${k+1}=${fmt(f.quantities[k])}`);}
  for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label('s'+(side.line+1),{x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},24,24,accent,`s${side.line+1}=${Number.isFinite(side.length)?fmt(side.length):'∞'}`);}
  for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=pattern().types[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label('θ'+(k+1),f.points[k],26,-26,accent,`θ${k+1}=${fmtAngle(f.quantities[k])}`);}
- const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at θ'+(crossing+1):''}`;
+ const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at θ'+(crossing+1):''}`;f.caption=figureName();
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-label="${caption} generalized triangle"><title>${caption}</title><rect width="640" height="640" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text class="figcaption" x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
 }
 function download(name,text,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -390,9 +476,19 @@ function tikzKlein(f,rotation=0){
  for(const v of c.H)if(v.type==='U')out+=`\\draw[gtri side] (${R(v.h).slice(1,-1)}) ++(-.03,-.03) rectangle ++(.06,.06);\n`;
  return out+'\\end{tikzpicture}\n\\end{document}\n';
 }
-function saveState(){const input=numericInputs(true);download('generalized-triangle.json',GTRI.serializeState({pattern:currentPattern,crossed:$('crossed').checked,given:input.strings}),'application/json');}
+// Saved files keep the internal pattern (spec 3e) so older readers see the figure they know; the page pattern
+// and its ideal pairs ride along for the four-pattern UI.
+function saveState(){const input=numericInputs(true),internal=internalOfPage();download('generalized-triangle.json',GTRI.serializeState({pattern:internal,pagePattern:currentPattern,ideal:[...idealPairs],crossed:$('crossed').checked,given:input.strings}),'application/json');}
 buildPatterns();refreshPanel();$('crossed').onchange=()=>{solutions=[];checkInputs();refreshPatterns();renderSolutions();renderIdentities();$('status').className='';$('status').textContent=$('crossed').checked?'Crossed figures use their own data; enter the given data and press Solve.':'Plain figures: enter the given data and press Solve.';};$('solveBtn').onclick=solveAndDraw;$('drawBtn').onclick=solveAndDraw;$('svgBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.svg',viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),true):figureSVG(currentFigure,Number($('rotate').value),true),'image/svg+xml');};$('tikzBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.tex',viewModel==='klein'?tikzKlein(currentFigure,Number($('rotate').value)):tikz(currentFigure,Number($('rotate').value)),'text/plain');};$('themeBtn').onclick=()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';$('themeBtn').textContent=dark?'Light':'Dark';renderFigure();};$('rotate').oninput=()=>{$('angleValue').textContent=$('rotate').value+'°';renderFigure();};
  function setView(v){viewModel=v==='klein'?'klein':'poincare';$('viewPoincare').classList.toggle('active',viewModel==='poincare');$('viewKlein').classList.toggle('active',viewModel==='klein');$('viewPoincare').setAttribute('aria-pressed',viewModel==='poincare'?'true':'false');$('viewKlein').setAttribute('aria-pressed',viewModel==='klein'?'true':'false');$('modelBadge').textContent=viewModel==='klein'?'Klein model':'Poincaré disk';renderFigure();}
- $('viewPoincare').onclick=()=>setView('poincare');$('viewKlein').onclick=()=>setView('klein');$('saveBtn').onclick=saveState;$('loadBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const s=GTRI.parseState(reader.result);currentPattern=s.pattern;document.querySelectorAll('.pattern').forEach(b=>{const on=b.dataset.pattern===currentPattern;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});$('crossed').checked=!!s.crossed;refreshPanel();clearInputs();s.given.forEach((v,i)=>{if(v!=null){$(`q${i}`).value=v;$(`q${i}`).disabled=false;}});checkInputs();solveAndDraw();if(s.legacyPattern)$('status').textContent=`Loaded an older file: pattern ${s.legacyPattern} is now ${s.pattern}.`;}catch(e){$('status').className='error';$('status').textContent=e.message;}};reader.readAsText(file);};
+ $('viewPoincare').onclick=()=>setView('poincare');$('viewKlein').onclick=()=>setView('klein');$('saveBtn').onclick=saveState;$('loadBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const s=GTRI.parseState(reader.result);
+ // An internal pattern becomes the page pattern it belongs to, with its A vertices as ideal pairs (spec 3e).
+ currentPattern=s.pagePattern&&PAGE_PATTERNS.includes(s.pagePattern)?s.pagePattern:pageBaseOfInternal(s.pattern);
+ idealPairs=new Set(Array.isArray(s.ideal)?s.ideal.filter(k=>Number.isInteger(k)):[...internalIdealSet(s.pattern)]);
+ document.querySelectorAll('.pattern').forEach(b=>{const on=b.dataset.pattern===currentPattern;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});$('crossed').checked=!!s.crossed;refreshPanel();clearInputs();s.given.forEach((v,i)=>{if(v!=null){$(`q${i}`).value=v;$(`q${i}`).disabled=false;}});checkInputs();solveAndDraw();if(s.legacyPattern)$('status').textContent=`Loaded an older file: pattern ${s.legacyPattern} is now ${s.pattern}.`;}catch(e){$('status').className='error';$('status').textContent=e.message;}};reader.readAsText(file);};
+// Scripted runs (the test suite) drive exactly the same functions the buttons call.
+window.GTRIPage={get pattern(){return currentPattern;},get ideal(){return [...idealPairs];},setIdeal:(k,on)=>{setIdealPair(k,on);refreshPanel();checkInputs();renderSolutions();renderIdentities();},solve:()=>solveAndDraw(),set:(i,v)=>{const e=$(`q${i}`);e.value=v;e.disabled=false;e.dispatchEvent(new Event('input',{bubbles:true}));},state:()=>({pattern:currentPattern,ideal:[...idealPairs],solutions:solutions.map(x=>({pattern:x.pattern,quantities:x.quantities,display:x.displayQuantities})),figure:figureName(),internals:(typeof internalOfPage==='function'?internalOfPage():null),status:$('status').textContent}),pageSolve:(pp,ide,given,crossed)=>pageSolve(pp,ide,given,crossed)};
+// Page errors are shown in the status bar instead of vanishing into the console.
+window.addEventListener('error',e=>{const st=document.getElementById('status');if(st){st.className='error';st.textContent='Page error: '+(e.message||'unknown');}});
 for(let i=0;i<3;i++)$(`q${i}`).value='acosh(2)';checkInputs();solveAndDraw();
 </script></body></html>
