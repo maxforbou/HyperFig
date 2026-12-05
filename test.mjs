@@ -61,13 +61,15 @@ test('default point naming is A..Z, then A_1.. and skips names already in use',(
 });
 test('labels have an offset direction and anchor in TikZ (no bare overlapping node)',()=>{
  const p=context.tikzLabelPlacement({angle:-Math.PI/4,dist:14},'disk');  // up-right
- if(p.anchor!=='south west'||p.direction!=='45.00'||p.shift!=='14.0000')throw Error('placement '+JSON.stringify(p));
+ // Offsets are screen pixels; TikZ takes a physical length (1 px at 100% zoom = 0.75 pt, less the anchor radius).
+ if(p.anchor!=='south west'||p.direction!=='45.00'||p.shift!=='6.00pt')throw Error('placement '+JSON.stringify(p));
  const up=context.tikzLabelPlacement({angle:-Math.PI/2,dist:10},'disk');  // above
  if(up.anchor!=='south')throw Error('label above a point should anchor south: '+JSON.stringify(up));
  const custom=context.tikzLabelPlacement({angle:Math.PI/6,dist:9},'disk'); // screen down-right -> label above-right
- if(custom.anchor!=='north west'||custom.direction!=='-30.00'||custom.shift!=='9.0000')throw Error('stored direction: '+JSON.stringify(custom));
+ if(custom.anchor!=='north west'||custom.direction!=='-30.00'||custom.shift!=='2.25pt')throw Error('stored direction: '+JSON.stringify(custom));
+ if(!/pt$/.test(p.shift)||/,/.test(p.shift))throw Error('label shift must be a single TikZ length: '+p.shift);
  const doc=context.tikzDocument([{id:'o1',kind:'point',point:C(0,0)},{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',...(context.tikzLabelPlacement({angle:-Math.PI/4,dist:14},'disk'))}]);
- if(!doc.includes('\\hypLabelD[]{0.000000}{0.000000}{south west}{$A_1$}{45.00}{14.0000}'))throw Error('offset label macro missing:'+doc.slice(doc.indexOf('o1-label')).slice(0,250));
+ if(!doc.includes('\\hypLabelD[]{0.000000}{0.000000}{south west}{$A_1$}{45.00}{6.00pt}'))throw Error('offset label macro missing:'+doc.slice(doc.indexOf('o1-label')).slice(0,250));
  if(doc.includes(' at (0.000000,0.000000) {$A_1$}'))throw Error('label emitted without offset');
  if(!doc.includes('anchor=#4'))throw Error('label macro lacks an anchor key');
  const plain=context.tikzDocument([{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',anchor:'west'}]);
@@ -170,7 +172,21 @@ test('Klein TikZ export uses a straight draw and a % Klein model comment',()=>{
 // Shared by the pure checks below and the browser runs, so the TikZ files they write compile too.
 context.tikzDocument=vm.runInContext('tikzDocument',context);
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
-if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
+// Compiles one exported document and checks it really built: exit 0, no "!" errors in the log, and a page
+// the size of the picture (not an overfull page from a unit mistake).
+function compileTikZ(name,tex){const dir=path.join(root,'.scratch');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'.tex'),tex);
+ const pdf=path.join(dir,name+'.pdf'),log=path.join(dir,name+'.log');for(const f of[pdf,log])if(fs.existsSync(f))fs.unlinkSync(f);
+ const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:dir,encoding:'utf8',timeout:120000});
+ assert(fs.existsSync(log),'no log written: '+(out.stdout||'')+(out.stderr||''));
+ const text=fs.readFileSync(log,'utf8'),errors=text.split('\n').filter(l=>l.startsWith('!'));
+ if(out.status!==0||errors.length)throw Error(`${name}: pdflatex exit ${out.status}\n${errors.slice(0,4).join('\n')}`);
+ assert(fs.statSync(pdf).size>1000,`${name}: PDF too small`);
+ const info=spawnSync('pdfinfo',[pdf],{encoding:'utf8'});const m=/Page size:\s+([\d.]+) x ([\d.]+) pts/.exec(info.stdout||'');
+ assert(m,`${name}: no page size in pdfinfo`);const [w,h]=[Number(m[1]),Number(m[2])];
+ assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
+ return{w,h};}
+if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const r=compileTikZ('hyperdraw-export',context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','paper'));});
+else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
 // ---- Round 6: style presets, per-object overrides, the canvas context menu ----
 test('style presets are complete stylesheets and the preset drives the TikZ style keys',()=>{
@@ -185,14 +201,16 @@ test('style presets are complete stylesheets and the preset drives the TikZ styl
  assert(/\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc),'geodesic keeps its semantic style key when nothing is overridden: '+doc.split('\n').filter(l=>/^\\hyp/.test(l)).join(' | '));
 });
 test('an override reaches the TikZ options, the SVG paint and the style comment, and reset removes it',()=>{
- const it={id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main',override:{dash:'1.2 2',color:'palette:1',width:1.6}};
+ const it={id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main',override:{dash:'1.2 2',color:'#c0102a',width:1.6}};
  const doc=context.tikzDocument([it],'disk','paper');
  const line=doc.split('\n').find(l=>l.startsWith('\\hypGeodesic['));
  assert(line,'geodesic line');assert(line.startsWith('\\hypGeodesic[main,'),line);
- for(const opt of ['dotted','line width=1.60pt'])assert(line.includes(opt),`${opt} missing from ${line}`);
- assert(/^% override: dash=1\.2 2, color=palette:1, width=1\.6 \(style main\)$/m.test(doc),'override comment');
+ for(const opt of ['dotted','line width=1.60pt','hypLn'])assert(line.includes(opt),`${opt} missing from ${line}`);
+ const defs=doc.split('\n').filter(l=>l.startsWith('\\definecolor'));assert(defs.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'the override colour must be defined, not emitted as a bare key: '+defs);
+ assert(!/\[main,[^\]]*(palette:|-?\d\d\d\d)/.test(doc.split('\n').find(l=>l.startsWith('\\hypGeodesic['))),'a palette slot leaked into the options');
+ assert(/^% override: dash=1\.2 2, color=#c0102a, width=1\.6 \(style main\)$/m.test(doc),'override comment');
  const paint=PAINT(PRESETS.paper,'main',it.override);
- close(paint['stroke-width'],1.6);assert(paint['stroke-dasharray']==='1.2 2');assert(paint.stroke===PRESETS.paper.palette[1],paint.stroke);
+ close(paint['stroke-width'],1.6);assert(paint['stroke-dasharray']==='1.2 2');assert(paint.stroke==='#c0102a',paint.stroke);
  const plain=PAINT(PRESETS.paper,'main',{});
  assert(plain['stroke-dasharray']==='none','reset means the style value');close(plain['stroke-width'],.6);
  const resetDoc=context.tikzDocument([{...it,override:{}}],'disk','paper').split('\n').find(l=>l.startsWith('\\hypGeodesic['));
@@ -206,6 +224,14 @@ test('override options reset the preset first so a dash override is not shadowed
  assert(JSON.stringify(OPTIONS({kind:'polygon',styleName:'main',override:{fill:'light',fillOpacity:.2}},style))===JSON.stringify(['fill=blue!12','fill opacity=0.20']),JSON.stringify(OPTIONS({kind:'polygon',styleName:'main',override:{fill:'light',fillOpacity:.2}},style)));
  assert(JSON.stringify(OPTIONS({kind:'point',styleName:'main',override:{fill:'light'}},style))===JSON.stringify([]),'points are filled by their macro, not by a fill option');
 });
+// ---- Round 8: the export of a real scene compiles, and right-click finds curves between sample vertices ----
+// A scene with two labelled points, a geodesic (with a colour, width and dotted override) and a circle with an
+// exact radius, exported from the running app.
+const buildRound8Scene=async(page)=>page.evaluate(()=>{const fr=window.HyperDraw;
+ const A=fr.constructPoint(H.C(-.4,.2)),B=fr.constructPoint(H.C(.4,-.2));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});
+ const c=fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('ln(2)')});
+ fr.setOverride([g.id],'color','#c0102a');fr.setOverride([g.id],'width',1.6);fr.setOverride([g.id],'dash','1.2 2');
+ fr.selected=new Set();fr.commit();return{A:A.id,B:B.id,g:g.id,c:c.id};});
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -229,7 +255,8 @@ else{
     else if(/^an override survives/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.setOverride([ids.geodesic],'dash','1.2 2');fr.setOverride([ids.geodesic],'color','#c0102a');}, {ids});
      await page.waitForTimeout(150);
      const tikz=await page.evaluate(()=>window.HyperDraw.exportTikZ());const line=tikz.split('\n').find(l=>/^\\hypGeodesic\[/.test(l));
-     assert(/dotted/.test(line)&&/#c0102a|red/.test(line),line);
+     assert(/dotted/.test(line)&&/hypLn/.test(line),line);
+     assert(tikz.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'object colour not defined: '+tikz.split('\n').filter(l=>l.startsWith('\\definecolor')));
      const svgPaint=await page.evaluate(({ids})=>{const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return[e.getAttribute('stroke-dasharray'),e.getAttribute('stroke')];},{ids});
      assert(svgPaint[0]==='1.2 2'&&svgPaint[1]==='#c0102a',JSON.stringify(svgPaint));
      const saved=await page.evaluate(()=>JSON.stringify(window.HyperDraw.state));const fresh=await page.evaluate(text=>{const data=JSON.parse(text);const fr=window.HyperDraw;fr.state=data;fr.syncUI();fr.updateInspector();return data.objects.find(o=>o.override).override;},saved);
@@ -258,6 +285,43 @@ else{
    }finally{await browser.close();}
   });
  }
+  test('the TikZ export of a real scene (points, labels, geodesic, circle, override) compiles and is disk-sized',async()=>{
+   const {browser,page}=await launch();
+   try{await buildRound8Scene(page);
+    const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+    assert(/\\hypPoint\[main\]/.test(tex),'points keep the main style key');
+    assert(/\\hypLabelD\[label\]/.test(tex),'labels keep the label style key');
+    const labels=tex.split('\n').filter(l=>l.startsWith('\\hypLabelD'));
+    assert(labels.length>=2,labels.join(' | '));
+    assert(labels.every(l=>l.endsWith('pt}')&&l.slice(-14).includes('{')),'label shift must be a pt length: '+labels.join(' | '));
+    assert(/\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),'override options missing: '+tex.split('\n').find(l=>/^\\hypDia/.test(l)));
+    assert(/\\hypCircle\[main\]\{-?\d/.test(tex)&&tex.includes('ln(2)'),'circle with its exact radius');
+    assert(tex.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'object colour not defined');
+    for(const key of['main','construction','accent','measure','label'])assert(new RegExp('\\\\tikzset\\{'+key+'/\\.style=').test(tex),`style key ${key} not defined`);
+    assert(!/\[[^\]]*palette:/.test(tex.split('\n').filter(l=>/^\\hyp/.test(l)).join('\n')),'a palette slot leaked into the options');
+    const size=compileTikZ('hyperdraw-scene',tex);assert(size.w<220&&size.h<220,`page ${size.w}x${size.h}`);
+   }finally{await browser.close();}
+  });
+ test('right-click on a long geodesic between two sample vertices opens its menu',async()=>{
+ const {browser,page}=await launch();
+ try{const info=await page.evaluate(()=>{const fr=window.HyperDraw;const A=fr.constructPoint(H.C(-.9,-.2)),B=fr.constructPoint(H.C(.9,.2));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.selected=new Set();fr.commit();fr.render();
+  const r=fr.resolve(g.id),rect=document.getElementById('canvas').getBoundingClientRect(),svg=document.getElementById('canvas'),s=fr.state.view.scale;
+  const scr=z=>{const k=fr.state.view.model==='klein'?H.klein(z):z;return{x:rect.left+svg.clientWidth/2+(k.x-fr.state.view.cx)*s,y:rect.top+svg.clientHeight/2-(k.y-fr.state.view.cy)*s};};
+  const samples=H.sampleGeodesic(r.geo,20).map(scr);
+  // Consecutive samples are far apart (about 1/20 of the curve); test the midpoint between each far-apart pair.
+  // Near the two endpoints the labelled points win the hit, which is intended (a point on a curve takes the click).
+  const mids=[];for(let i=0;i+1<samples.length;i++){const gap=Math.hypot(samples[i].x-samples[i+1].x,samples[i].y-samples[i+1].y);if(gap>5)mids.push({x:(samples[i].x+samples[i+1].x)/2,y:(samples[i].y+samples[i+1].y)/2});}
+  const hits=mids.map(m=>fr.objectAtScreenPoint({x:m.x-rect.left,y:m.y-rect.top}));
+  const pointWins=hits.filter(h=>h==='o1'||h==='o2').length, curveMisses=hits.filter(h=>h!==g.id&&h!=='o1'&&h!=='o2').length;
+  return{gid:g.id,hits,pointWins,curveMisses,sampleGap:Math.hypot(samples[0].x-samples[1].x,samples[0].y-samples[1].y),mid:mids[10]};});
+  assert(info.sampleGap>5,`samples too close for the test to mean anything: ${info.sampleGap}`);
+  assert(info.curveMisses===0,`${info.curveMisses} between-vertex midpoints found neither the geodesic nor a point`);
+  assert(info.hits.filter(h=>h===info.gid).length>=info.hits.length-2,'the great majority of midpoints must find the geodesic');
+  await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y);window.HyperDraw.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},[info.mid.x,info.mid.y]);
+  const opened=await page.evaluate(()=>{const m=document.getElementById('contextMenu');return m&&m.dataset.for;});
+  assert(opened===info.gid,`menu opened for ${opened}, expected ${info.gid}`);
+ }finally{await browser.close();}
+});
   test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
@@ -267,6 +331,7 @@ else{
   }finally{await browser.close();}
  });
  }
+
 
 console.log(`\n${passed} checks passed; ${failed} failed.`);
 process.exitCode=failed?1:0;

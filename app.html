@@ -374,21 +374,22 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 \draw[hypHorocycleStyle,#1] (\hex,\hey) circle[radius=\hr];}
 % Anchor/direction keys: process east, up, left etc. rotate with a direction key from the app.
 \newcommand{\hypLabelA}[5][]{\node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};}
-\newcommand{\hypLabelD}[7][]{\node[hypLabelStyle,anchor=#4,#1,shift={(#6:{(#7)})}] at (#2,#3) {#5};}
+\newcommand{\hypLabelD}[7][]{\node[hypLabelStyle,anchor=#4,#1,inner sep=1pt,shift={(#6:{(#7)})}] at (#2,#3) {#5};}
 \newcommand{\hypLabel}[4][]{\node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};}
 `;
  return String.raw`\documentclass[tikz,border=4pt]{standalone}
 \usepackage{amsmath}
 \usetikzlibrary{arrows.meta}
 % HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
-`+macros+presetLines+'\n';}
+`+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
 function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
  const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperDraw coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
  if(model==='disk'||model==='klein')lines.push(String.raw`\draw[gray!55,line width=.4pt] (0,0) circle[radius=1];`+"\n"+String.raw`\clip (0,0) circle[radius=1];`);
  else lines.push(String.raw`\draw[gray!55,line width=.4pt] (-2,0)--(2,0);`);
- for(const it of items){lines.push(`% ${it.comment||it.id||'object'}`);const ovs=tikzStyleOptions(it,preset),styleRef=it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null),s=[styleRef,...ovs].filter(Boolean).join(',');const note=styleComment(styleRef,it.override);if(note)lines.push(`% ${note}`);
+ for(const it of items){const ovNote=styleComment(it.styleName||'main',it.override);lines.push(`% ${ovNote?String(it.comment||it.id||'object').replace(' / '+ovNote,''):(it.comment||it.id||'object')}`);const usesLn=tikzColour(effectiveColorOf(it,preset),presetOf(preset))==='hypLn';if(usesLn)lines.push(tikzDefineHypLn(tikzObjectColour(effectiveColorOf(it,preset),presetOf(preset))));
+ const ovs=tikzStyleOptions(it,preset),styleRef=tikzStyleKey(it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null)),s=[styleRef,...ovs].filter(Boolean).join(',');const note=styleComment(styleRef||it.styleName||'main',it.override);if(note)lines.push(`% ${note}`);
   if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='geodesic'){const[a,b]=it.geo.endpoints;if(insideKlein){const A=klein(a),B=klein(b);lines.push(`\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`);}else{const macro=it.geo.diameter?'hypDiameter':'hypGeodesic';lines.push(`\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`);}}
   else if(it.kind==='circle')lines.push(`\\hypCircle[${s}]{${it.center.x.toFixed(6)}}{${it.center.y.toFixed(6)}}{${it.radiusPGF||it.radiusTex}}`);
@@ -414,7 +415,10 @@ function tikzLabelPlacement(offset,model='disk'){const angle=Number(offset&&offs
   // Offset is a screen angle (y down, 0 = right). Offset +45deg points down-right, so the text sits up-left.
   const screen=angle*180/Math.PI,sector=((screen%360)+360)%360;
   let anchor='west';if(sector>=22.5&&sector<67.5)anchor='north west';else if(sector>=67.5&&sector<112.5)anchor='north';else if(sector>=112.5&&sector<157.5)anchor='north east';else if(sector>=157.5&&sector<202.5)anchor='east';else if(sector>=202.5&&sector<247.5)anchor='south east';else if(sector>=247.5&&sector<292.5)anchor='south';else if(sector>=292.5&&sector<337.5)anchor='south west';
-  return{anchor,direction:(-screen).toFixed(2),shift:dist.toFixed(4)};}
+  // The app offset is in screen pixels; TikZ needs a length. 1 px at 100% zoom is 0.75 pt, and the
+  // anchor already places the text at the point, so only the part beyond the anchor radius is shifted.
+  const gap=Math.max(0,dist-6)*0.75;
+  return{anchor,direction:(-screen).toFixed(2),shift:`${gap.toFixed(2)}pt`,shiftPt:Number(gap.toFixed(2))};}
  return{anchor:'west'};
 }
 function exportQuantity(e){const tex=(typeof HyperGeometry!=='undefined'?HyperGeometry:globalThis.HyperGeometry).latex(e);return e.k==='op'&&e.op==='/'?tex:'$'+tex+'$';}
@@ -458,15 +462,43 @@ function tikzColourName(hex){const names=TIKZ_XCOLOR;
 function dashOptionName(dash){for(const[name,d]of Object.entries(DASH_PATTERNS))if(d===(dash||''))return name==='solid'?null:name;return null;}
 // TikZ options for an exported item: the semantic style key plus the overrides that were set.
 // Overrides reset the preset's own property first, so an override wins even over a styled key.
-function tikzStyleOptions(it,preset){const p=presetOf(preset),styleName=it.styleName||it.style||'main',ov=it.override,style=styleFor(p,styleName)||{},fillable=it.kind!=='point'&&it.kind!=='label';
- const base=p.styles[styleName]||p.styles.main||{},opts=[];
- const effective=k=>{if(ov&&ov[k]!==undefined&&ov[k]!==null)return ov[k];if(style[k]!==undefined&&style[k]!==null)return style[k];return base[k];};
- if(effective('color')!==(base.color||'')){const hex=effective('color')||'';const name=tikzColourName(hex)||hex;if(name)opts.push(name);}
- if(effective('width')!==(base.width||0))opts.push(`line width=${Number(effective('width')||0).toFixed(2)}pt`);
+// A TikZ colour for a preset colour value: an xcolor name, or the preamble's \definecolor'd 'hypLn' (the
+// object's own colour, set at the start of its line). A palette slot resolves against the preset first and is
+// never emitted as a key.
+function tikzColour(c,stylesheet){if(c===undefined||c===null||c==='')return null;let s=String(c);const m=/^palette:(\d+)$/.exec(s);
+ if(m)s=((stylesheet&&stylesheet.palette)||[])[Number(m[1])]||'';const named=tikzColourName(s);if(named)return named;
+ return /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.test(s)?'hypLn':null;}
+// Every distinct object colour gets its own defined name so a picture with several overrides stays exact.
+function tikzObjectColour(c,stylesheet){let s=String(c===undefined||c===null?'':c);const m=/^palette:(\d+)$/.exec(s);
+ if(m)s=((stylesheet&&stylesheet.palette)||[])[Number(m[1])]||'';return s;}
+function tikzDefineHypLn(c){const rgb=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(c||''));
+ const parts=rgb?[parseInt(rgb[1],16),parseInt(rgb[2],16),parseInt(rgb[3],16)]:[0,0,0];
+ return `\\definecolor{hypLn}{RGB}{${parts.join(',')}}`;}
+// The base style a style name draws from (its own entry, else main).
+function baseStyleOf(p,styleName){return (p.styles&&(p.styles[styleName]||p.styles.main))||{};}
+// TikZ options for an exported item: the semantic style key plus the overrides that were set.
+// A change against the object's own style is written as an explicit option (never as a bare colour name
+// that could be mistaken for a key), so the named style keys carry the preset and the options the edit.
+function tikzStyleOptions(it,preset){const p=presetOf(preset),styleName=it.styleName||'main',ov=it.override||{},style=styleFor(p,styleName)||{},fillable=it.kind!=='point'&&it.kind!=='label';
+ const base=styleName==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,styleName),opts=[];
+ const effective=k=>{if(ov[k]!==undefined&&ov[k]!==null)return ov[k];if(style[k]!==undefined&&style[k]!==null)return style[k];return base[k];};
+ if(effective('color')!==(base.color||'')){const colour=tikzColour(effective('color'),p);if(colour)opts.push(colour);}
+ if(it.kind!=='label'&&it.kind!=='point'&&effective('width')!==(base.width||0))opts.push(`line width=${Number(effective('width')||0).toFixed(2)}pt`);
  if((effective('dash')||'')!==(base.dash||'')){const n=dashOptionName(effective('dash'));if(n)opts.push(n);}
  const fill=fillable?effective('fill'):null;if(fill&&fill!=='none'){const name=String(fill),texColour=name==='light'?TIKZ_FILL_COLOURS.blue:(TIKZ_FILL_COLOURS[name]||name);const op=Number(effective('fillOpacity'));opts.push(`fill=${texColour}`,Number.isFinite(op)?`fill opacity=${op.toFixed(2)}`:null);}
- return opts.filter(Boolean);
-}
+ return opts.filter(Boolean);}
+function effectiveColorOf(it,preset){const p=presetOf(preset),ov=it.override||{},style=styleFor(p,it.styleName||'main')||{},base=it.styleName==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,it.styleName||'main');
+ return ov.color!==undefined&&ov.color!==null?ov.color:(style.color!==undefined&&style.color!==null?style.color:base.color);}
+// A style name is emitted as a key only when it is a valid TikZ key name (palette slots and the like are not).
+function tikzStyleKey(name){if(name===undefined||name===null)return null;const s=String(name);return /^[A-Za-z][A-Za-z0-9 _-]*$/.test(s)?s:null;}
+const TIKZ_STYLE_KEYS=['main','construction','accent','measure','label'];
+// Every named style an item can carry is defined for the preset, so no key is ever unknown to pgfkeys.
+function tikzStyleDefinitions(preset){const p=presetOf(preset),out=[];
+ for(const key of TIKZ_STYLE_KEYS){const s=key==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,key),parts=[];
+  const colour=tikzColour(s.color);if(colour)parts.push(`draw=${colour}`);
+  if(key!=='label'){if(Number(s.width)>0)parts.push(`line width=${Number(s.width).toFixed(2)}pt`);const d=dashOptionName(s.dash);if(d)parts.push(d);}
+  out.push(`\\tikzset{${key}/.style={${parts.join(',')}}}`);}
+ return out.join('\n');}
 function styleComment(styleName,override){if(!override||!Object.keys(override).length)return null;return `override: ${Object.entries(override).map(([k,v])=>`${k}=${v}`).join(', ')} (style ${styleName||'main'})`;}
 // SVG paint for an object drawn with a stylesheet (with another theme for export).
 function svgPaintFor(stylesheet,styleName,override,theme='light'){
@@ -543,7 +575,7 @@ function pointLabelName(existing=state.objects.map(o=>o.label)){return pointLabe
 function newObject(type,props={}){const n=state.nextId++,label=type==='point'?pointLabelNameSequence(1,state.objects.filter(o=>!isPlaceholderLabel(o)).map(o=>o.label))[0]:'';const o={id:'o'+n,type,label,visible:true,layer:state.activeLayer,style:type==='measure'?'measure':type==='hypercycle'||type==='horocycle'?'accent':'main',parents:[],...props};if(type==='point'&&o.labelOffset===undefined)o.labelOffset={angle:-Math.PI/4,dist:14};state.objects.push(o);return o;}
 // Debug/automation handle for browser-console and scripted runs; the UI never reads it. Guarded so the
 // export block also loads in Node, where there is no window.
-if(typeof window!=='undefined')window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
+if(typeof window!=='undefined')window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),objectAtScreenPoint:(p)=>objectAtScreenPoint(p),segmentDistance:(p,a,b)=>segmentDistance(p,a,b),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
 function hyperDrawHandle(){return typeof window!=='undefined'?window.HyperDraw:null;}
 function addObject(type,props={}){const before=snapshot(),o=newObject(type,props);selected=new Set([o.id]);commit(before);return o;}
 function deleteObject(id){const gone=new Set([id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if(o.parents.some(p=>gone.has(p))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
@@ -757,11 +789,21 @@ function openContextSubmenu(item,key){if(!contextMenu)return;const back=document
 function closeContextMenu(){if(contextMenu){contextMenu.remove();contextMenu=null;}}
 let rightPress=false; // set while the right press that opens the menu is still propagating
 let contextAnchor=null; // the screen point of the right click, used to choose the object under the cursor
+// Distance from p to segment ab, in screen pixels.
+function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;let t=len2<1e-12?0:((p.x-a.x)*dx+(p.y-a.y)*dy)/len2;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));}
+// The object under the cursor for the context menu: the polyline distance to its drawn path, not just its
+// sample vertices, with the same 12 px tolerance the left-click hit stroke uses. Points are tested first
+// (a point on a curve wins), then the nearest curve.
+function objectAtScreenPoint(p){const ids=state.objects.filter(o=>o.visible&&layerOK(o)).map(o=>o.id);
+ let pointId=null,pd=9;
+ for(const id of ids){const o=objectById(id);if(!o||o.type!=='point')continue;const r=resolve(id);if(!r||!r.point)continue;const s=toScreen(r.point);if(!Number.isFinite(s.x))continue;const d=Math.hypot(s.x-p.x,s.y-p.y);if(d<pd){pd=d;pointId=id;}}
+ if(pointId)return pointId;
+ let best=null,bd=12;const order=ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
+ for(const id of order){for(const branch of screenPaths.get(id)||[])for(let k=1;k<branch.length;k++){const a=toScreen(branch[k-1]),b=toScreen(branch[k]);if(!Number.isFinite(a.x)||!Number.isFinite(b.x))continue;const d=segmentDistance(p,a,b);if(d<bd){bd=d;best=id;}}if(best)break;}
+ return best;}
 function openCanvasContextMenu(ev){ev.preventDefault();ev.stopPropagation();rightPress=true;setTimeout(()=>{rightPress=false;},0);
- const rect=$('canvas').getBoundingClientRect();const x=ev.clientX-rect.left,y=ev.clientY-rect.top;let id=null,best=null,bd=14;
- // The nearest rendered object to the cursor wins, so the menu names what is under it even on a wide hit stroke.
- for(const[oid,branches]of screenPaths){const o=objectById(oid);if(!o||!o.visible)continue;for(const branch of branches)for(const z of branch){const s=toScreen(z);const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=oid;}}}
- if(best)id=best;
+ const rect=$('canvas').getBoundingClientRect(),p={x:ev.clientX-rect.left,y:ev.clientY-rect.top};
+ const id=objectAtScreenPoint(p);
  if(!id||contextMenu)return;
  // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
  if(!(selected.has(id)&&selected.size>1))selected=new Set([id]);
