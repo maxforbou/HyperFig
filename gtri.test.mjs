@@ -214,7 +214,7 @@ test('the picker is the four page patterns (spec 3e), with the crossed toggle ke
  // Crossed variants are buttons of their own (owner decision): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
  const buttons=/const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);assert(buttons,'PICKER_BUTTONS missing');
  assert.deepEqual(buttons[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
- assert(/id="crossed"/.test(html),'the crossed state element is kept (hidden, driven by the buttons)');
+ assert(!/id="crossed"/.test(html),'the crossed checkbox is removed (round 13)');
 });
 test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs',()=>{
  // The page's mapping, taken as source: it is the whole boundary between page and engine.
@@ -283,4 +283,74 @@ else test('spec 3e: entering a figure through the four-pattern UI with angle 0 g
   assert(!errors.length,errors.join(' | '));
  });
 });
+
+// ---- Round 13: crossed buttons with genuinely crossed icons ----
+const selfIntersects=P=>{const seg=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return false;const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;return t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6;};
+ for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;if(seg(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]))return true;}return false;};
+const CROSSED_ICON={IIU:[0.6,2.6,2.8],IUU:[2.6,0.4,2.8],UUU:[0.2,0.85,1.55]};
+// how much the outline overlaps itself, as a fraction of the disk: a visible crossing, not a hairline
+function overlapArea(P){const segs=[];for(let i=0;i<P.length;i++)segs.push([P[i],P[(i+1)%P.length]]);
+ const inside=(x,y)=>{let n=false;for(let i=0,j=P.length-1;i<P.length;j=i++){if(((P[i].y>y)!==(P[j].y>y))&&(x<(P[j].x-P[i].x)*(y-P[i].y)/(P[j].y-P[i].y)+P[i].x))n=!n;}return n;};
+ // grid sample the bow-ties: count points inside the outline at least twice (winding |w| >= 2)
+ const wind=(x,y)=>{let w=0;for(const[a,b]of segs){if(a.y<=y){if(b.y>y&&((b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y))>0)w++;}else{if(b.y<=y&&((b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y))<0)w--;}}return w;};
+ let twice=0,all=0;for(let x=-1;x<=1;x+=0.02)for(let y=-1;y<=1;y+=0.02){if(x*x+y*y>1)continue;all++;if(Math.abs(wind(x,y))>=2)twice++;}
+ return twice/all*Math.PI;}
+test('× buttons: every crossed icon is a crossed figure whose outline self-intersects visibly',()=>{
+ assert.deepEqual(Object.keys(CROSSED_ICON),['IIU','IUU','UUU'],'a crossed icon for each × button');
+ for(const name of ['IIU','IUU','UUU']){const v=CROSSED_ICON[name];
+  const f=G.figure({pattern:name,crossed:true,gramCrossed:true,vertices:v});assert(f.crossed,`${name}: GTRI.figure does not say crossed`);
+  // the engine's own classification of the same data says crossed as well
+  const cls=G.classify(G.patterns.find(p=>p.name===name),true,v);assert.equal(cls.type,'crossed',`${name}: classify says ${cls.type}`);
+  // and the solver gives it back as a crossed solution for the data the UI would enter
+  const ptn=G.patterns.find(p=>p.name===name),q=G.quantities(ptn,true,v);
+  // The three data a person would enter for this figure, one per figure: IIU θ1, θ3, d1; IUU θ2, θ3, d1; UUU s1, s2, s3.
+  const given={IIU:[q[0],null,q[2],null,q[4],null],IUU:[null,q[1],q[2],q[3],null,null],UUU:[null,null,null,q[3],q[4],q[5]]}[name];
+  const sol=G.solve(name,true,given);assert(sol.ok,`${name}: UI data do not solve: ${sol.error}`);assert(sol.solutions.some(x=>x.crossed),`${name}: no crossed solution for the icon data`);
+  const c=kleinContext.kleinConstruction(f);assert(selfIntersects(c.corners),`${name}: the Klein outline does not cross itself`);
+  // Visible at icon size: two non-adjacent edges cross strictly inside both (a proper crossing, not a touch at a
+  // corner), at least 5% of each edge away from its ends; that leaves a real bow-tie in the 250 px icon.
+  const proper=(P)=>{const cr=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return null;
+    const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;
+    return (t>0.05&&t<0.95&&u>0.05&&u<0.95)?Math.min(t,1-t,u,1-u):null;};
+   let best=null;for(let a=0;a<P.length;a++)for(let b=a+2;b<P.length;b++){if(a===0&&b===P.length-1)continue;const m=cr(P[a],P[(a+1)%P.length],P[b],P[(b+1)%P.length]);if(m!=null&&(best==null||m>best))best=m;}return best;};
+  const margin=proper(c.corners);assert(margin!=null,`${name}: no edge crosses another strictly inside both`);
+  assert(margin*2*Math.min(256,208)/2>=5,`${name}: the crossing is only ${(margin*2*104).toFixed(1)} px from an edge end in the icon`);
+ }
+});
+test('the crossed icon path has no fallback to the plain figure',()=>{
+ const src=pageSource2.slice(pageSource2.indexOf('function iconFigure('));
+ const body=src.slice(0,src.indexOf('\nconst LK='));
+ assert(!/catch/.test(body),'iconFigure must not swallow a failure and draw plain');
+ assert(/if\(!f\.crossed\)throw/.test(body),'iconFigure must refuse a plain figure for a crossed icon');
+ assert(/const SHOWCASE_CROSSED=\{IIU:\[0\.6,2\.6,2\.8\],IUU:\[2\.6,0\.4,2\.8\],UUU:\[0\.2,0\.85,1\.55\]\}/.test(pageSource2),'crossed icon data');
+});
+
+test('× buttons: the seven buttons, each crossed button solving with crossed=true and no checkbox anywhere',async()=>{
+ await withPage(async(page,errors)=>{
+  const buttons=await page.evaluate(()=>[...document.querySelectorAll('.pattern')].map(b=>({v:b.dataset.pattern,title:b.title,icon:b.querySelector('svg')&&b.querySelector('svg').outerHTML.includes('polygon')})));
+  assert.deepEqual(buttons.map(b=>b.v),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
+  assert(!status0(page)&&!(await page.evaluate(()=>!!document.getElementById('crossed'))),'the crossed checkbox must be gone');
+  for(const b of buttons.filter(x=>x.v.startsWith('×')))assert(/^×/.test(b.title)&&/cross/.test(b.title),`${b.v}: tooltip ${b.title}`);
+  // crossing data entered through a × button gives the engine's crossed solution
+  const cases=[['×IIU',[0.6,null,2.8,1.18,null,null],'IIU'],['×IUU',[null,0.4,2.8,1.52,null,null],'IUU'],['×UUU',[null,null,null,0.46,-1.56,2.38],'UUU']];
+  for(const [btn,given,name] of cases){
+   await page.click(`.pattern[data-pattern="${btn}"]`);await page.waitForTimeout(80);
+   for(let i=0;i<6;i++)if(given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,given[i]]);
+   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
+   const ui=await page.evaluate(()=>window.GTRIPage.state());
+   const eng=G.solve(name,true,given);
+   assert(eng.ok&&eng.solutions.some(x=>x.crossed),`${btn}: engine did not give a crossed solution: ${eng.error}`);
+   assert.equal(ui.crossed,true,`${btn}: crossed state`);
+   assert.equal(ui.solutions.length,eng.solutions.length,`${btn}: solution count`);
+   assert(/crossed/.test(ui.status)||ui.solutions.length>0,`${btn}: ${ui.status}`);
+  }
+  // a cross-type message still comes from the × button path
+  await page.click('.pattern[data-pattern="×IIU"]');await page.waitForTimeout(80);
+  for(const [i,v] of [[0,'1.0'],[1,'0.8'],[5,'0.5']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
+  await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
+  assert((await page.evaluate(()=>window.GTRIPage.state().status)).length>0,'the × button must report what the engine says');
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+function status0(){return false;}
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
