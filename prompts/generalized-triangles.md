@@ -1,5 +1,11 @@
 # Feature: generalized triangles
 
+> **Naming (owner decision, 2026-12-05).** Patterns are named by how each pair of geodesics meets:
+> **I** = intersect (vertex with an angle), **A** = asymptotic (ideal vertex), **U** = ultraparallel (orthogeodesic).
+> Old → new: VVV→III, VVI→IIA, VII→IAA, III→AAA, VVU→IIU, VIU→IAU, IIU→AAU, VUU→IUU, IUU→AUU, UUU→UUU.
+> The sections below were written with the old letters (V = vertex, I = ideal, U = ultraparallel); read
+> them through this table. The app and engine use the new names; saved files with old names are converted on load.
+
 A **generalized triangle** is the figure cut out by three geodesics g₁, g₂, g₃ of H². The user picks an
 intersection pattern, gives any admissible data (angles or distances, exact formulas allowed), and the app
 shows the trigonometric identities that apply, computes the remaining quantities, and draws the figure.
