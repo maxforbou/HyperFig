@@ -93,6 +93,28 @@ test('non-point objects carry an empty default label and no label in TikZ',()=>{
  const body=doc.slice(doc.indexOf('begin{tikzpicture}')).split('\n').filter(l=>/^\\hypLabel/.test(l));
  if(body.length!==1||!body[0].includes('{$A$}'))throw Error('TikZ label calls: '+JSON.stringify(body));
 });
+// Round 3: mouse quantities are decimals; typed formulas stay exact.
+test('numeric nodes evaluate, print and export as decimals; typed rationals stay exact',()=>{
+ const n=H.Num(0.5677055116034047);
+ assert(H.isNumericExpr(n)&&n.k==='num','numeric node kind');
+ close(H.evalExpr(n),0.5677055116034047,1e-16);
+ assert(H.pretty(n)==='0.5677055116034047','pretty '+H.pretty(n));
+ assert(/^0\.567705512$/.test(H.latex(n)),'latex '+H.latex(n));
+ assert(context.pgfExpression(n)==='0.5677055116034047','pgf '+context.pgfExpression(n));
+ const back=JSON.parse(JSON.stringify(n));assert(back.k==='num'&&back.v===n.v,'JSON round trip');
+ const q=H.parseExpr('3/4');assert(q.k==='rat'&&q.n==='3'&&q.d==='4','typed 3/4 must stay a rational');
+ assert(H.latex(q)==='\\frac{3}{4}','typed latex '+H.latex(q));
+ assert(H.pretty(H.parseExpr('ln(2)'))==='ln 2','typed symbolic value changed');
+ const doc=context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(n),radiusPGF:context.pgfExpression(n)},{kind:'circle',center:C(.1,0),radiusTex:H.latex(q),radiusPGF:context.pgfExpression(q)}]);
+ if(!doc.includes('{0.5677055116034047}'))throw Error('decimal circle missing');
+ if(!doc.includes('{(3/4)}'))throw Error('exact circle missing');
+ if(/\\d{12,}\/\\d{12,}/.test(doc))throw Error('huge rational leaked into TikZ');
+});
+test('the tool hint has a single home: the status bar',()=>{
+ if(/id="hint"/.test(html))throw Error('floating hint element still present');
+ if(/\$\('hint'\)/.test(html))throw Error('floating hint still updated');
+ if(!/message\(HINTS\[t\]/.test(html))throw Error('status-bar hint not wired');
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
