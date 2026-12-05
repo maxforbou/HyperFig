@@ -98,4 +98,24 @@ test('impossible and degenerate data produce useful messages',()=>{
 test('JSON round trip keeps pattern, variant, and given formula data',()=>{
  const state={pattern:'VUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'VUU');assert.equal(decoded.crossed,true);
 });
+// ---- Page wiring (outside the engine block): identities receive the solution and right angles, labels are offset.
+const pageSource=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
+test('identities panel passes the selected solution and the right-angle indices to GTRI.identities',()=>{
+ assert(/\{solution:sol,right\}/.test(pageSource),'renderIdentities must call GTRI.identities with {solution, right}');
+ assert(/const sol=solutions\[selected\]/.test(pageSource),'selected solution must be used');
+});
+test('every V vertex field has a right-angle checkbox that writes pi/2',()=>{
+ assert(/rightbox/.test(pageSource)&&/rightAngles/.test(pageSource),'right-angle state missing');
+ assert(/field\.value='π\/2'/.test(pageSource),'checkbox must fill π/2');
+ assert(/pi\/2/.test(pageSource),'parser form pi/2 must be used');
+});
+test('crossed patterns with a V vertex show the plain/crossed note and the type of each solution',()=>{
+ assert(/same three geodesics/.test(pageSource)&&/π − interior angle/.test(pageSource),'crossed note missing');
+ assert(/crossing vertex/.test(pageSource),'crossing vertex not shown');
+ assert(/give a \(plain\|crossed\) figure/.test(pageSource),'other-type message not surfaced');
+});
+test('pattern picker shows the name below a schematic, and figure labels are offset from the curves',()=>{
+ assert(/pattern-name/.test(pageSource),'pattern name element missing');
+ assert(/function labelNormal\(/.test(pageSource)&&/data-label=/.test(pageSource),'offset labels missing');
+});
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
