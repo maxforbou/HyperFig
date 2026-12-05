@@ -242,3 +242,29 @@ Solver rule (all patterns with a V vertex; no Gram sign flips):
 
 Consequence, e.g. VVU with given α₁, α₂, d: plain toggle → 0 or 1 figure; crossed toggle → 0 or 2 figures
 (one crossed at each vertex). UUU and IUU keep the sign-flip construction of 3b.
+
+## 3d. Right-angle subcases (owner request, 2026-12-05)
+
+Each V vertex gets a **right angle** checkbox next to its angle field. Checking it sets that angle to π/2
+(C = 0, S = 1 in 3b), counts it as one of the given data, and the page names the figure and shows the
+simplified laws below *in addition to* the general ones. All formulas were checked numerically against
+figures built by `GTRI.figure` and measured on the drawing (relative error ~1e-13).
+
+- **Right triangle** (VVV, γ = π/2; hypotenuse c, legs a, b opposite α, β):
+  cosh c = cosh a cosh b (Pythagoras, Thurston 2.6.13); cosh c = cot α cot β; sin α = sinh a / sinh c;
+  cos α = tanh b / tanh c; tan α = tanh a / sinh b; cos α = cosh a sin β (Thurston 2.6.14), and the same with
+  (a, α) ↔ (b, β).
+- **Triangle with one ideal vertex and a right angle** (VVI, α = π/2): cosh c = 1 / sin β (Thurston 2.6.12).
+- **Lambert quadrilateral** (VVU with α = π/2: three right angles, acute angle β; orthogeodesic d;
+  c joins the two vertices, a joins the β-vertex to its foot, b joins the α-vertex to its foot):
+  cos β = sinh b sinh d; cosh c = cosh d / sin β; sinh a = cot β coth d.
+- **Right-angled pentagon** (VUU with α = π/2; orthogeodesics d₂, d₃; s₁ joins the two feet):
+  sinh s₂ sinh d₃ = cosh d₂, sinh s₃ sinh d₂ = cosh d₃ (Thurston 2.6.17: the product of the sinh of two sides
+  equals the cosh of the side opposite), cosh s₁ = coth d₂ coth d₃.
+- **VIU with α = π/2**: sinh s = 1 / sinh d.
+- Impossible combinations get a message, not a figure: two right angles in VVV; two right angles in VVU
+  (det G < 0 but the sides a, b vanish: there are no hyperbolic rectangles); in general reject any
+  solution with a zero side.
+
+In the tests, check every formula above against the drawn figure, and check that VVU with two right
+angles is rejected with a clear message.
