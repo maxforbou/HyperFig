@@ -181,4 +181,27 @@ test('crossed figures use the same recipe on the engine sides',()=>{
  console.log('   crossed checked:',crossedNames.join(',')||'none');assert(crossedNames.length>=1,'no crossed figure could be checked at all');
 });
 
+
+// Round 11: every marker sits exactly on the feature it marks.
+test('markers sit on their feature: I on the polygon corner, A on the ideal point, U on h_k (within 1e-9)',()=>{
+ for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
+  for(let k=0;k<3;k++){const H=c.H[k];
+   if(p.types[k]==='I'){const want=kleinOf(f.points[k]);assert(Math.hypot(H.point.x-want.x,H.point.y-want.y)<=1e-9,`${p.name}: I marker ${k} is ${Math.hypot(H.point.x-want.x,H.point.y-want.y)} from f.points[k]`);
+    assert(c.corners.some(q=>Math.hypot(q.x-H.point.x,q.y-H.point.y)<=1e-9),`${p.name}: I marker ${k} is not on a polygon corner`);}
+   if(p.types[k]==='A'){const want=kleinOf(f.points[k]);assert(Math.hypot(H.point.x-want.x,H.point.y-want.y)<=1e-9,`${p.name}: A marker ${k} off by ${Math.hypot(H.point.x-want.x,H.point.y-want.y)}`);
+    assert(c.corners.some(q=>Math.hypot(q.x-H.point.x,q.y-H.point.y)<=1e-9),`${p.name}: A marker ${k} is not a polygon corner on the circle`);
+    assert(Math.abs(Math.hypot(H.point.x,H.point.y)-1)<=1e-9,`${p.name}: A marker ${k} is not ideal`);}
+   if(p.types[k]==='U'){const d=f.dual[k],want={x:d[0]/d[2],y:d[1]/d[2]};assert(Math.abs(H.h.x-want.x)<=1e-9&&Math.abs(H.h.y-want.y)<=1e-9,`${p.name}: U marker ${k} is not h_k`);
+    assert(H.feet.length===2,`${p.name}: U marker ${k} needs two feet`);
+    // H.feet[*].x is the foot as a Klein point
+    for(const foot of H.feet){const d=c.corners.map(q=>Math.hypot(q.x-foot.x.x,q.y-foot.x.y));assert(Math.min(...d)<=1e-9,`${p.name}: a foot at U ${k} is ${Math.min(...d)} from every polygon corner`);}
+    // both feet lie on the orthogeodesic, the polar line x.h = 1 (the engine's sides are rounded to ~1e-16, so
+    // the residual is at rounding level rather than exactly zero)
+    for(const foot of H.feet)assert(Math.abs(H.h.x*foot.x.x+H.h.y*foot.x.y-1)<=1e-9,`${p.name}: foot at U ${k} has polar residual ${Math.abs(H.h.x*foot.x.x+H.h.y*foot.x.y-1)}`);}}}
+});
+test('no marker falls outside the drawn figure: I markers are corners, never the negated crossing',()=>{
+ for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
+  for(let k=0;k<3;k++)if(p.types[k]==='I'){const neg={x:-c.H[k].point.x,y:-c.H[k].point.y};
+   assert(!c.corners.some(q=>Math.hypot(q.x-neg.x,q.y-neg.y)<=1e-9),`${p.name}: I marker ${k} is still the negated crossing`);}}
+});
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
