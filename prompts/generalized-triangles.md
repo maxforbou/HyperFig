@@ -240,8 +240,12 @@ Solver rule (all patterns with a V vertex; no Gram sign flips):
    are displayed in the plain convention (3b) with a line saying which vertex angle was replaced by its
    supplement, e.g. "crossed at vertex 1: θ₁ = π − α₁ in the laws below".
 
-Consequence, e.g. VVU with given α₁, α₂, d: plain toggle → 0 or 1 figure; crossed toggle → 0 or 2 figures
-(one crossed at each vertex). UUU and IUU keep the sign-flip construction of 3b.
+Consequence, e.g. VVU with given α₁, α₂, d: plain toggle → 0 or 1 figure; crossed toggle → 0 or 1 figure
+(checked on 800 random triples: 486 give none, 229 only a plain figure, 85 one plain and one crossed). Data
+with side lengths can give two solutions as usual. UUU and IUU keep the sign-flip construction of 3b.
+
+Implemented in `gtriangles.html` (engine: `lawData`, `signedSides`, `classify`, `solve` wrapping `solveRaw`,
+`measuredSides`, `identities(pattern, crossed, {solution, right})`).
 
 ## 3d. Right-angle subcases (owner request, 2026-12-05)
 
