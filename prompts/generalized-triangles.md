@@ -217,3 +217,28 @@ interior angle of the plain figure is π − θ".
 
 In the final report, list for each pattern: the identities displayed, which data choices give closed forms and
 which are solved numerically, which can have two solutions, and whether crossed pentagons exist.
+
+## 3c. Angles of crossed figures (owner decision, 2026-12-05: interior-angle convention)
+
+The angle the user enters at a V vertex is the **interior angle of the figure as drawn**. For a crossed
+figure (VVU, VIU, VUU) the interior angle at a vertex k adjacent to a negative side is π − θ_k, where θ_k is
+the angle in the plain convention of 3b (C_k = cos θ_k). Verified on random data: replacing θ_k by π − θ_k
+in the plain Gram matrix yields exactly the sign class whose negative sides are adjacent to k ((+,−,+) for
+k = 1 and (−,+,+) for k = 2 in VVU; (+,+,−) or (+,−,+) for VUU; (−) for VIU), whenever a crossed figure
+exists.
+
+Solver rule (all patterns with a V vertex; no Gram sign flips):
+1. Solve in the plain convention of 3b. For each given angle, try both θ and π − θ as the plain-convention
+   value; the unknown quantities are solved as before (multi-start Newton, all solutions).
+2. For each solution compute the signed sides (L2) and its class. Convert to **figure angles**: class with no
+   negative side → figure angle = plain angle at every vertex (plain figure); negative sides all adjacent to
+   one vertex k → figure angle at k = π − θ_k, plain at the others (crossed figure); VVU class (−,−,+) is the
+   convex figure with figure angles π − θ₁, π − θ₂ (plain figure).
+3. Keep a solution iff its figure angles equal the given angles and its type (plain / crossed) matches the
+   toggle. Deduplicate.
+4. Display figure angles, and side lengths as positive numbers with the figure type stated; the identities
+   are displayed in the plain convention (3b) with a line saying which vertex angle was replaced by its
+   supplement, e.g. "crossed at vertex 1: θ₁ = π − α₁ in the laws below".
+
+Consequence, e.g. VVU with given α₁, α₂, d: plain toggle → 0 or 1 figure; crossed toggle → 0 or 2 figures
+(one crossed at each vertex). UUU and IUU keep the sign-flip construction of 3b.
