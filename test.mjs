@@ -11,6 +11,8 @@ const context={console};vm.createContext(context);
 vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'app.html#geometry'});
 vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'app.html#export'});
 const H=context.HyperGeometry,C=H.C;
+const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
+const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
 let passed=0,failed=0;
 function test(name,fn){try{fn();passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\n  ${e.stack||e}`);}}
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
@@ -165,8 +167,106 @@ test('Klein TikZ export uses a straight draw and a % Klein model comment',()=>{
  if(!/^\\draw\[hypGeodesicStyle[^\]]*\] \(-?\d+\.\d{6},-?\d+\.\d{6}\)--\(-?\d+\.\d{6},-?\d+\.\d{6}\);$/m.test(doc))throw Error('geodesic is not a straight draw');
  if(doc.includes('\\hypGeodesic[]'))throw Error('arc macro used in Klein');
 });
+// Shared by the pure checks below and the browser runs, so the TikZ files they write compile too.
+context.tikzDocument=vm.runInContext('tikzDocument',context);
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
+
+// ---- Round 6: style presets, per-object overrides, the canvas context menu ----
+test('style presets are complete stylesheets and the preset drives the TikZ style keys',()=>{
+ for(const name of P('PRESET_NAMES')){const p=PRESETS[name];for(const key of KEYS){const s=p.styles[key];assert(s&&s.color&&Number(s.width)>0,`${name}.${key} incomplete`);}assert(p.palette.length>=4,`${name} palette`);}
+ const paper=PREAMBLE('paper'),lecture=PREAMBLE('lecture');
+ assert(paper!==lecture,'preset must change the preamble');
+ assert(/hypGeodesicStyle\/\.style=\{draw=black,line width=1\.60pt\}/.test(lecture),lecture.split('\n').find(l=>/hypGeodesicStyle/.test(l)));
+ assert(/hypHypercycleStyle\/\.style=\{draw=\{rgb,255:red,192;green,16;blue,42\},line width=2\.20pt\}/.test(lecture),'lecture accent colour: '+lecture.split('\n').filter(l=>l.startsWith('\\tikzset{hypHypercycleStyle')));
+ assert(paper.includes('% Preset Paper'),'preset named in the preamble');
+ const doc=context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','lecture');
+ assert(/^\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc.split('\n').find(l=>/^\\hyp/.test(l))),'geodesic keeps its semantic style key when nothing is overridden: '+doc.split('\n').filter(l=>/^\\hyp/.test(l)).join(' | '));
+ assert(/\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc),'geodesic keeps its semantic style key when nothing is overridden: '+doc.split('\n').filter(l=>/^\\hyp/.test(l)).join(' | '));
+});
+test('an override reaches the TikZ options, the SVG paint and the style comment, and reset removes it',()=>{
+ const it={id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main',override:{dash:'1.2 2',color:'palette:1',width:1.6}};
+ const doc=context.tikzDocument([it],'disk','paper');
+ const line=doc.split('\n').find(l=>l.startsWith('\\hypGeodesic['));
+ assert(line,'geodesic line');assert(line.startsWith('\\hypGeodesic[main,'),line);
+ for(const opt of ['dotted','line width=1.60pt'])assert(line.includes(opt),`${opt} missing from ${line}`);
+ assert(/^% override: dash=1\.2 2, color=palette:1, width=1\.6 \(style main\)$/m.test(doc),'override comment');
+ const paint=PAINT(PRESETS.paper,'main',it.override);
+ close(paint['stroke-width'],1.6);assert(paint['stroke-dasharray']==='1.2 2');assert(paint.stroke===PRESETS.paper.palette[1],paint.stroke);
+ const plain=PAINT(PRESETS.paper,'main',{});
+ assert(plain['stroke-dasharray']==='none','reset means the style value');close(plain['stroke-width'],.6);
+ const resetDoc=context.tikzDocument([{...it,override:{}}],'disk','paper').split('\n').find(l=>l.startsWith('\\hypGeodesic['));
+ assert(/^\\hypGeodesic\[main\]/.test(resetDoc),resetDoc);
+});
+test('override options reset the preset first so a dash override is not shadowed by the style key',()=>{
+ const style={styles:{main:{color:'#000000',width:.6,dash:'5 3',fill:'none',fillOpacity:.1,pointSize:3,pointShape:'disk',labelSize:13,labelVisible:true}},palette:['#000000','#ff0000']};
+ assert(JSON.stringify(OPTIONS({kind:'geodesic',styleName:'main',override:{dash:'1.2 2'}},style))===JSON.stringify(['dotted']));
+ assert(JSON.stringify(OPTIONS({kind:'geodesic',styleName:'main',override:{}},style))===JSON.stringify([]),'no override, no options');
+ assert(JSON.stringify(OPTIONS({kind:'geodesic',styleName:'main',override:{dash:'5 3'}},style))===JSON.stringify(['dashed']),'an override naming the same dash as the style is still a real override (the style option does not exist without it)');
+ assert(JSON.stringify(OPTIONS({kind:'polygon',styleName:'main',override:{fill:'light',fillOpacity:.2}},style))===JSON.stringify(['fill=blue!12','fill opacity=0.20']),JSON.stringify(OPTIONS({kind:'polygon',styleName:'main',override:{fill:'light',fillOpacity:.2}},style)));
+ assert(JSON.stringify(OPTIONS({kind:'point',styleName:'main',override:{fill:'light'}},style))===JSON.stringify([]),'points are filled by their macro, not by a fill option');
+});
+const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
+if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
+else{
+ const launch=async()=>{const {chromium}=await import(playwright);
+  // The browsers and the platform override live in .scratch beside the package.
+  if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
+  if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperDraw&&window.HyperDraw.syncUI();});
+  return{browser,page,errors};};
+ const scene=async page=>page.evaluate(()=>{const fr=window.HyperDraw;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
+ for(const name of ['switching the preset in the Styles tab changes the exported TikZ style lines','an override survives save/load and shows in TikZ and SVG, reset removes it','a selection of several objects takes one override edit','right-click ▸ Dash ▸ dotted on a geodesic shows in SVG and TikZ, and undo restores it']){
+  test(name,async()=>{
+   const {browser,page,errors}=await launch();
+   try{const ids=await scene(page);
+    if(/^switching/.test(name)){await page.click('#tab-styles');const first=await page.evaluate(()=>window.HyperDraw.exportTikZ());await page.click('.preset[data-preset="lecture"]');await page.waitForTimeout(150);
+     const second=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+     assert(first!==second,'export identical after the preset switch');
+     const geoL=t=>t.split('\n').find(l=>/^\\tikzset\{hypGeodesicStyle/.test(l));
+     assert(geoL(first)!==geoL(second),geoL(first)+' vs '+geoL(second));assert(page.url()!==null);}
+    else if(/^an override survives/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.setOverride([ids.geodesic],'dash','1.2 2');fr.setOverride([ids.geodesic],'color','#c0102a');}, {ids});
+     await page.waitForTimeout(150);
+     const tikz=await page.evaluate(()=>window.HyperDraw.exportTikZ());const line=tikz.split('\n').find(l=>/^\\hypGeodesic\[/.test(l));
+     assert(/dotted/.test(line)&&/#c0102a|red/.test(line),line);
+     const svgPaint=await page.evaluate(({ids})=>{const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return[e.getAttribute('stroke-dasharray'),e.getAttribute('stroke')];},{ids});
+     assert(svgPaint[0]==='1.2 2'&&svgPaint[1]==='#c0102a',JSON.stringify(svgPaint));
+     const saved=await page.evaluate(()=>JSON.stringify(window.HyperDraw.state));const fresh=await page.evaluate(text=>{const data=JSON.parse(text);const fr=window.HyperDraw;fr.state=data;fr.syncUI();fr.updateInspector();return data.objects.find(o=>o.override).override;},saved);
+     assert(fresh&&fresh.dash==='1.2 2','override lost in the scene JSON');
+     await page.evaluate(({ids})=>window.HyperDraw.resetAllOverrides([ids.geodesic]),{ids});await page.waitForTimeout(150);
+     const after=await page.evaluate(({ids})=>{const o=window.HyperDraw.state.objects.find(x=>x.id===ids.geodesic);return{tikz:window.HyperDraw.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),override:o.override||null};},{ids});
+     assert(/^\\hypGeodesic\[main\]/.test(after.tikz),after.tikz);assert(after.override===null,'override still present');}
+    else if(/^a selection/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.selected=new Set([ids.geodesic,ids.polygon]);fr.render();}, {ids});await page.waitForTimeout(150);
+     const panel=await page.evaluate(()=>document.getElementById('multiEdit')&&document.getElementById('multiEdit').textContent);
+     assert(/2 objects selected/.test(panel||''),panel);
+     await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.setOverride([ids.geodesic,ids.polygon],'width',1.6);}, {ids});await page.waitForTimeout(150);
+     const both=await page.evaluate(()=>window.HyperDraw.exportTikZ().split('\n').filter(l=>/^\\hyp(Geo|Poly)/.test(l)));
+     assert(both.length===2&&both.every(l=>l.includes('line width=1.60pt')),JSON.stringify(both));}
+    else{const pt=await page.evaluate(({ids})=>{const fr=window.HyperDraw,Hh=window.HyperGeometry;const r=fr.resolve(ids.geodesic);const svg=document.getElementById('canvas');const vb=svg.getBoundingClientRect();const s=Hh.sampleGeodesic(r.geo);const q=s[Math.floor(s.length*.15)];const sc=fr.state.view.scale;return[Math.round(vb.left+svg.clientWidth/2+(q.x-fr.state.view.cx)*sc),Math.round(vb.top+svg.clientHeight/2-(q.y-fr.state.view.cy)*sc)];},{ids});
+     // The canvas' contextmenu listener calls exactly this; headless right-clicks are unreliable, so the test calls it.
+     await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y);window.HyperDraw.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},pt);await page.waitForTimeout(200);
+     assert(await page.evaluate(()=>!!document.getElementById('contextMenu')),'context menu not open');
+     await page.click('#contextMenu .ctx-item:has-text("Dash")');await page.waitForTimeout(150);
+     await page.click('#contextMenu .ctx-item[data-ctx="2.3"]');await page.waitForTimeout(200);
+     const after=await page.evaluate(({ids})=>{const fr=window.HyperDraw;const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return{dash:e.getAttribute('stroke-dasharray'),tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),menu:!!document.getElementById('contextMenu')};},{ids});
+     assert(after.dash==='1.2 2'&&/dotted/.test(after.tikz),JSON.stringify(after));assert(!after.menu,'menu stayed open');
+     await page.keyboard.press('Control+z');await page.waitForTimeout(200);
+     const undone=await page.evaluate(({ids})=>{const fr=window.HyperDraw;const o=fr.state.objects.find(x=>x.id===ids.geodesic);return{o:o.override||null,tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l))};},{ids});
+     assert(undone.o===null&&/^\\hypGeodesic\[main\]/.test(undone.tikz),JSON.stringify(undone));}
+    assert(!errors.length,errors.join(' | '));
+   }finally{await browser.close();}
+  });
+ }
+  test('the context menu does not move the app layout',async()=>{
+  const {browser,page}=await launch();
+  try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
+   const before=await boxes();const ids=await scene(page);
+   await page.evaluate(({ids})=>window.HyperDraw.openContextMenu(300,200,[ids.geodesic]),{ids});
+   const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
+  }finally{await browser.close();}
+ });
+ }
 
 console.log(`\n${passed} checks passed; ${failed} failed.`);
 process.exitCode=failed?1:0;

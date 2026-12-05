@@ -71,6 +71,8 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
 .side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .side-fixed h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:650}
+.side-fixed h2 .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
+.side-fixed h2 .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tabstrip{display:flex;flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .tabstrip::-webkit-scrollbar{display:none}
 .tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
@@ -85,6 +87,37 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .side-fixed .row{flex-wrap:wrap}.side-fixed .row>label{flex:1 1 90px;min-width:0}.side-fixed .row input,.side-fixed .row select{flex:0 1 auto;max-width:100%}.side-fixed .block .small{font-size:11px}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--accent)}
+/* Style presets, per-object overrides and the canvas context menu. */
+.presetlist{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}
+.preset{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;font-size:11px}
+.preset .swatches{display:flex;gap:2px}
+.preset .swatches i{width:9px;height:9px;border-radius:2px;display:block;border:1px solid rgba(0,0,0,.18)}
+.preset.active{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:600}
+.style-row{display:flex;align-items:center;gap:6px;margin:2px 0}
+.style-row .swatch{width:14px;height:14px;border:1px solid var(--line);border-radius:2px;display:inline-block;flex:none}
+.ovrow{display:flex;align-items:center;gap:4px;margin:4px 0}
+.ovrow>label{flex:0 0 74px;color:var(--muted);font-size:11px}
+.ovrow>input,.ovrow>select{flex:1 1 auto;min-width:0}
+.ovrow .reset-hint{flex:none;width:22px;padding:0 2px;border:1px solid var(--line);border-radius:4px;background:var(--button);color:var(--ink)}
+.ovrow .reset-hint:disabled{opacity:.3}
+.ovcolour{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-width:0}
+.ovpalette{display:flex;gap:3px;flex-wrap:wrap}
+.ovpalette .sw{width:15px;height:15px;padding:0;border-radius:3px;border:1px solid var(--line);cursor:pointer}
+.ovpalette .sw.active{outline:2px solid var(--accent);outline-offset:1px}
+#inspector .ovrow label{display:inline;margin-top:0}
+.ctx{position:fixed;z-index:50;min-width:190px;max-height:80vh;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:1px}
+.ctx-title{padding:3px 7px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ctx-header{padding:5px 7px 2px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.ctx-item{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;background:transparent;padding:5px 7px;border-radius:4px;cursor:pointer}
+.ctx-item .sw{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.2);flex:none}
+.ctx-item span:not(.ctx-more){flex:1}
+.ctx-more{width:0;height:0;border-left:5px solid var(--muted);border-top:4px solid transparent;border-bottom:4px solid transparent}
+.ovrow>label{flex-wrap:nowrap}
+
+.ovrow{margin:3px 0}
+.ovrow>label{flex-basis:66px}
+.ctx-item:hover,.ctx-item:focus-visible{background:var(--sel);color:var(--accent);outline:none}
+.ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 </style>
@@ -132,12 +165,12 @@ svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;s
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg></main>
 <aside id="side">
  <div class="side-fixed">
-  <section class="block" aria-labelledby="toolOptionsTitle"><h2 id="toolOptionsTitle">Tool options</h2>
+  <section class="block" aria-labelledby="toolOptionsTitle"><h2 id="toolOptionsTitle" class="fold"><button type="button" id="toolOptionsFold" aria-expanded="true" aria-controls="toolOptionsBody" title="Collapse tool options">▾ Tool options</button></h2><div id="toolOptionsBody">
    <div class="row"><label for="quantity">Exact quantity</label><span class="badge">optional</span></div>
    <input id="quantity" class="wide" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
    <div id="quantityInfo" class="small">Used by circle, distance, angle, hypercycle and horocycle tools.</div>
    <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">center + radius</option><option value="three">through 3 points</option></select></div>
-   <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</option></select></div>
+   <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</option></select></div></div>
   </section>
   <section class="block" aria-labelledby="selectionTitle"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
  </div>
@@ -149,7 +182,7 @@ svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;s
  </div>
  <div class="tabpanels">
   <section class="tabpanel active" role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" tabindex="0" data-panel="layers"><h2>Layers</h2><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></section>
-  <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Stylesheets</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"></div><div class="row"><label for="styleWidth">Stroke width</label><input id="styleWidth" type="number" min="0.2" step="0.2" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><input id="styleDash" class="wide" placeholder="e.g. 5 4"></div></section>
+  <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Style preset</h2><div id="presetList" class="presetlist" role="radiogroup" aria-label="Style preset"></div><div class="small" id="presetInfo">Each object takes one of four styles: main, construction, accent or measure. Individual properties can be overridden per object (Selection).</div><h2 style="margin-top:8px">Stylesheet</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"><select id="styleColorRole" aria-label="Colour role"><option value="hex">colour</option><option value="palette">palette slot</option></select></div><div class="row"><label for="styleWidth">Stroke width (pt)</label><input id="styleWidth" type="number" min="0.2" step="0.1" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><select id="styleDash"><option value="">solid</option><option value="5 3">dashed</option><option value="1.2 2">dotted</option><option value="5 2 1.2 2">dash-dotted</option></select></div><div class="row"><label for="stylePointShape">Point shape</label><select id="stylePointShape"><option>disk</option><option>circle</option><option>square</option><option>cross</option></select></div><div class="row"><label for="stylePointSize">Point size</label><input id="stylePointSize" type="number" min="1" step="0.5" value="3"></div><div class="row"><label for="styleLabelSize">Label size</label><input id="styleLabelSize" type="number" min="6" step="1" value="13"></div><div class="row"><button id="styleReset" class="wide" title="Restore this preset to its built-in values">Reset preset</button></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" data-panel="settings"><h2>Settings</h2>
    <div class="row"><label for="snapToggle">Snap to objects</label><input id="snapToggle" type="checkbox" checked></div>
@@ -308,20 +341,14 @@ root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,
 })(typeof window!=='undefined'?window:globalThis);
 // ==== END GEOMETRY ====
 // ==== EXPORT (pure, Node-testable) ====
-function tikzPreamble(){return String.raw`\documentclass[tikz,border=4pt]{standalone}
-\usepackage{amsmath}
-\usetikzlibrary{arrows.meta}
-% HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
-\tikzset{hypPointStyle/.style={fill=black,draw=black}}
-\tikzset{hypGeodesicStyle/.style={draw=black,line width=.55pt}}
-\tikzset{hypCircleStyle/.style={draw=black,line width=.55pt}}
-\tikzset{hypArcStyle/.style={draw=black,line width=.55pt}}
-\tikzset{hypPolygonStyle/.style={draw=black,line width=.55pt}}
-\tikzset{hypHypercycleStyle/.style={draw=blue,line width=.55pt}}
-\tikzset{hypHorocycleStyle/.style={draw=teal,line width=.55pt}}
-\tikzset{hypLabelStyle/.style={text=black}}
-\newcommand{\hypPoint}[3][]{\fill[hypPointStyle,#1] (#2,#3) circle[radius=.018];}
-% Ideal endpoints a,b: c=(a+b)/|(a+b)|^2 and |c|^2=r^2+1.
+function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,k)||{};
+ const colOf=k=>{const c=String(styleFor(p,k).color||'#000000');return tikzColourName(c)||(c.startsWith('#')?`{rgb,255:red,${parseInt(c.slice(1,3),16)};green,${parseInt(c.slice(3,5),16)};blue,${parseInt(c.slice(5,7),16)}}`:c);};
+ const styleLine=(macro,key)=>`\\tikzset{${macro}/.style={draw=${colOf(key)},line width=${Number(st(key).width||.6).toFixed(2)}pt}}`;
+ const presetLines=['% Preset '+p.label+' (the Styles tab switches it); redefine any key below to restyle a paper.',
+  `\\tikzset{hypPointStyle/.style={fill=${colOf('main')},draw=${colOf('main')}}}`,styleLine('hypGeodesicStyle','main'),styleLine('hypCircleStyle','main'),
+  styleLine('hypArcStyle','main'),styleLine('hypPolygonStyle','main'),styleLine('hypHypercycleStyle','accent'),styleLine('hypHorocycleStyle','accent'),
+  `\\tikzset{hypLabelStyle/.style={text=${colOf('main')}}}`].join('\n');
+ const macros=String.raw`\newcommand{\hypPoint}[3][]{\fill[hypPointStyle,#1] (#2,#3) circle[radius=.018];}
 \newcommand{\hypGeodesic}[5][]{%
 \pgfmathsetmacro{\hmx}{((#2)+(#4))/2}\pgfmathsetmacro{\hmy}{((#3)+(#5))/2}%
 \pgfmathsetmacro{\hmtwo}{\hmx*\hmx+\hmy*\hmy}%
@@ -349,14 +376,19 @@ function tikzPreamble(){return String.raw`\documentclass[tikz,border=4pt]{standa
 \newcommand{\hypLabelA}[5][]{\node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};}
 \newcommand{\hypLabelD}[7][]{\node[hypLabelStyle,anchor=#4,#1,shift={(#6:{(#7)})}] at (#2,#3) {#5};}
 \newcommand{\hypLabel}[4][]{\node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};}
-`;}
+`;
+ return String.raw`\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta}
+% HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
+`+macros+presetLines+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
-function tikzDocument(items,model='disk'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
- const lines=[tikzPreamble(),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperDraw coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
+function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
+ const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperDraw coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
  if(model==='disk'||model==='klein')lines.push(String.raw`\draw[gray!55,line width=.4pt] (0,0) circle[radius=1];`+"\n"+String.raw`\clip (0,0) circle[radius=1];`);
  else lines.push(String.raw`\draw[gray!55,line width=.4pt] (-2,0)--(2,0);`);
- for(const it of items){lines.push(`% ${it.comment||it.id||'object'}`);const s=it.style||'';
+ for(const it of items){lines.push(`% ${it.comment||it.id||'object'}`);const ovs=tikzStyleOptions(it,preset),styleRef=it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null),s=[styleRef,...ovs].filter(Boolean).join(',');const note=styleComment(styleRef,it.override);if(note)lines.push(`% ${note}`);
   if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='geodesic'){const[a,b]=it.geo.endpoints;if(insideKlein){const A=klein(a),B=klein(b);lines.push(`\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`);}else{const macro=it.geo.diameter?'hypDiameter':'hypGeodesic';lines.push(`\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`);}}
   else if(it.kind==='circle')lines.push(`\\hypCircle[${s}]{${it.center.x.toFixed(6)}}{${it.center.y.toFixed(6)}}{${it.radiusPGF||it.radiusTex}}`);
@@ -387,6 +419,66 @@ function tikzLabelPlacement(offset,model='disk'){const angle=Number(offset&&offs
 }
 function exportQuantity(e){const tex=(typeof HyperGeometry!=='undefined'?HyperGeometry:globalThis.HyperGeometry).latex(e);return e.k==='op'&&e.op==='/'?tex:'$'+tex+'$';}
 function pgfExpression(e){if(e.k==='num')return String(Number(e.v));if(e.k==='rat')return e.d==='1'?e.n:'('+e.n+'/'+e.d+')';if(e.k==='const')return e.name==='pi'?'pi':'exp(1)';if(e.k==='fn'){const a=e.args.map(pgfExpression);return e.name==='log'&&a.length===2?'(ln('+a[0]+')/ln('+a[1]+'))':e.name+'('+a[0]+')';}return'('+pgfExpression(e.l)+e.op+pgfExpression(e.r)+')';}
+// ==== STYLE PRESETS AND PER-OBJECT OVERRIDES (pure, Node-testable) ====
+// A preset is a stylesheet: four semantic styles plus the colour palette the context menu offers.
+// An object carries a `style` name (which preset entry it takes) and an `override` of individual
+// properties; anything the override leaves out comes from the style.
+const STYLE_PRESETS={
+ paper:{label:'Paper',bg:'#ffffff',palette:['#20242a','#1769aa','#a33a16','#2e7d32','#6a1b9a','#e08a1e','#333333'],
+  styles:{main:{color:'#20242a',width:.6,dash:'',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
+   construction:{color:'#7a828c',width:.4,dash:'3 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
+   accent:{color:'#1769aa',width:.8,dash:'',fill:'blue',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
+   measure:{color:'#a33a16',width:.4,dash:'2 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true}}},
+ lecture:{label:'Lecture',bg:'#ffffff',palette:['#111111','#c0102a','#0b5bb5','#0b7a3b','#7a2ca0','#e08a1e','#555555'],
+  styles:{main:{color:'#111111',width:1.6,dash:'',fill:'none',fillOpacity:.18,pointSize:3.5,pointShape:'disk',labelSize:18,labelVisible:true},
+   construction:{color:'#777777',width:.9,dash:'5 3',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:14,labelVisible:true},
+   accent:{color:'#c0102a',width:2.2,dash:'',fill:'red',fillOpacity:.16,pointSize:3.5,pointShape:'disk',labelSize:18,labelVisible:true},
+   measure:{color:'#0b5bb5',width:1.2,dash:'3 2',fill:'none',fillOpacity:.12,pointSize:3,pointShape:'disk',labelSize:16,labelVisible:true}}},
+ colour:{label:'Colour',bg:'#fffdf6',palette:['#1d3f6e','#d1495b','#2a9d8f','#e9a212','#7b4b94','#3c8f3c','#5b5b5b'],
+  styles:{main:{color:'#1d3f6e',width:.8,dash:'',fill:'blue',fillOpacity:.14,pointSize:3,pointShape:'disk',labelSize:13,labelVisible:true},
+   construction:{color:'#2a9d8f',width:.6,dash:'4 2',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'circle',labelSize:11,labelVisible:true},
+   accent:{color:'#d1495b',width:1.1,dash:'',fill:'red',fillOpacity:.14,pointSize:3,pointShape:'square',labelSize:13,labelVisible:true},
+   measure:{color:'#7b4b94',width:.6,dash:'2 3',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'cross',labelSize:11,labelVisible:true}}}};
+const PRESET_NAMES=Object.keys(STYLE_PRESETS);
+const STYLE_KEYS=['main','construction','accent','measure'];
+const OVERRIDE_KEYS=['color','width','dash','fill','fillOpacity','pointSize','pointShape','labelVisible','labelSize'];
+// Dash names used by the context menu and the picker; the stored form is an SVG dash array (pt).
+const DASH_PATTERNS={solid:'',dashed:'5 3',dotted:'1.2 2',dashdotted:'5 2 1.2 2'};
+const POINT_SHAPES=['disk','circle','square','cross'];
+const FILL_NAMES=['none','light','palette'];
+function presetOf(name){return STYLE_PRESETS[name]||STYLE_PRESETS.paper;}
+function styleFor(stylesheet,style){if(!stylesheet)return null;const s=stylesheet.styles||{};return {...(s.main||{}),...(s[style]||{})};}
+const TIKZ_FILL_COLOURS={blue:'blue!12',red:'red!14',green:'green!14',orange:'orange!18',purple:'violet!14',teal:'teal!14',gray:'gray!14',black:'black!8'};
+const TIKZ_XCOLOR={black:[0,0,0],white:[255,255,255],gray:[128,128,128],darkgray:[64,64,64],lightgray:[191,191,191],red:[255,0,0],green:[0,255,0],blue:[0,0,255],cyan:[0,255,255],magenta:[255,0,255],yellow:[255,255,0],orange:[255,128,0],violet:[128,0,128],purple:[191,64,191],brown:[191,128,64],olive:[128,128,0],teal:[0,128,128],lime:[191,255,0],pink:[255,128,191],bluegray:[51,51,153]};
+function tikzColourName(hex){const names=TIKZ_XCOLOR;
+ const m=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!m)return null;const rgb=[0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16));
+ for(const[name,c]of Object.entries(names)){if(c.every((v,i)=>Math.abs(v-rgb[i])<=28))return name;}return null;}
+// A dashed stroke asked for as "dash 5 3" cannot be expressed as an option with a clean name; the
+// style key does it, so a preset dash is only spelled as an option when it is one of the menu's four.
+function dashOptionName(dash){for(const[name,d]of Object.entries(DASH_PATTERNS))if(d===(dash||''))return name==='solid'?null:name;return null;}
+// TikZ options for an exported item: the semantic style key plus the overrides that were set.
+// Overrides reset the preset's own property first, so an override wins even over a styled key.
+function tikzStyleOptions(it,preset){const p=presetOf(preset),styleName=it.styleName||it.style||'main',ov=it.override,style=styleFor(p,styleName)||{},fillable=it.kind!=='point'&&it.kind!=='label';
+ const base=p.styles[styleName]||p.styles.main||{},opts=[];
+ const effective=k=>{if(ov&&ov[k]!==undefined&&ov[k]!==null)return ov[k];if(style[k]!==undefined&&style[k]!==null)return style[k];return base[k];};
+ if(effective('color')!==(base.color||'')){const hex=effective('color')||'';const name=tikzColourName(hex)||hex;if(name)opts.push(name);}
+ if(effective('width')!==(base.width||0))opts.push(`line width=${Number(effective('width')||0).toFixed(2)}pt`);
+ if((effective('dash')||'')!==(base.dash||'')){const n=dashOptionName(effective('dash'));if(n)opts.push(n);}
+ const fill=fillable?effective('fill'):null;if(fill&&fill!=='none'){const name=String(fill),texColour=name==='light'?TIKZ_FILL_COLOURS.blue:(TIKZ_FILL_COLOURS[name]||name);const op=Number(effective('fillOpacity'));opts.push(`fill=${texColour}`,Number.isFinite(op)?`fill opacity=${op.toFixed(2)}`:null);}
+ return opts.filter(Boolean);
+}
+function styleComment(styleName,override){if(!override||!Object.keys(override).length)return null;return `override: ${Object.entries(override).map(([k,v])=>`${k}=${v}`).join(', ')} (style ${styleName||'main'})`;}
+// SVG paint for an object drawn with a stylesheet (with another theme for export).
+function svgPaintFor(stylesheet,styleName,override,theme='light'){
+ const style=styleFor(stylesheet,styleName)||{},ov=override||{},eff=k=>ov[k]!==undefined&&ov[k]!==null?ov[k]:style[k];
+ let colour=eff('color')||'#000000';const pal=(stylesheet&&stylesheet.palette)||[];
+ const m=/^palette:(\d+)$/.exec(String(colour));if(m)colour=pal[Number(m[1])]||'#000';
+ const fill=eff('fill'),op=Number(eff('fillOpacity'));
+ return{stroke:colour,'stroke-width':Number(eff('width')||.6),'stroke-dasharray':eff('dash')||'none',
+  fill:fill&&fill!=='none'?colour:'none','fill-opacity':fill&&fill!=='none'&&Number.isFinite(op)?op:undefined,
+  pointSize:Number(eff('pointSize')||3),pointShape:eff('pointShape')||'disk',labelSize:Number(eff('labelSize')||13),labelVisible:eff('labelVisible')!==false};
+}
+// ==== END STYLE PRESETS ====
 // ==== END EXPORT ====
 
 const H=window.HyperGeometry, $=id=>document.getElementById(id);
@@ -432,7 +524,8 @@ const TOOL_GROUPS=[
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Click to create a centered regular {p,q} reflection tessellation.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
-function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'var(--style-main)',width:1.6,dash:''},construction:{color:'var(--style-construction)',width:1,dash:'5 4'},accent:{color:'var(--style-accent)',width:1.8,dash:''},measure:{color:'var(--style-measure)',width:1.2,dash:'2 3'}},view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:'light'};}
+function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
+function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:clonePreset('paper'),view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:'light'};}
 let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null;
 const objectById=id=>state.objects.find(o=>o.id===id);
 const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
@@ -448,6 +541,10 @@ function layerLocked(o){const l=state.layers.find(x=>x.name===o.layer);return l&
 function labelNameTokens(label){const text=String(label||'').trim();const m=/^\$?([A-Za-z]+)(?:_\{?(\d+)\}?)?\$?$/.exec(text);return m?{base:m[1],index:m[2]?parseInt(m[2],10):1}:null;}
 function pointLabelName(existing=state.objects.map(o=>o.label)){return pointLabelNameSequence(1,existing)[0];}
 function newObject(type,props={}){const n=state.nextId++,label=type==='point'?pointLabelNameSequence(1,state.objects.filter(o=>!isPlaceholderLabel(o)).map(o=>o.label))[0]:'';const o={id:'o'+n,type,label,visible:true,layer:state.activeLayer,style:type==='measure'?'measure':type==='hypercycle'||type==='horocycle'?'accent':'main',parents:[],...props};if(type==='point'&&o.labelOffset===undefined)o.labelOffset={angle:-Math.PI/4,dist:14};state.objects.push(o);return o;}
+// Debug/automation handle for browser-console and scripted runs; the UI never reads it. Guarded so the
+// export block also loads in Node, where there is no window.
+if(typeof window!=='undefined')window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
+function hyperDrawHandle(){return typeof window!=='undefined'?window.HyperDraw:null;}
 function addObject(type,props={}){const before=snapshot(),o=newObject(type,props);selected=new Set([o.id]);commit(before);return o;}
 function deleteObject(id){const gone=new Set([id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if(o.parents.some(p=>gone.has(p))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
 function pointValue(o){return H.C(val(o.x),val(o.y));}
@@ -499,22 +596,29 @@ function diskPoint(z){return state.view.model==='disk'?z:state.view.model==='kle
 function toScreen(z){const p=modelPoint(z),{w,h}=size(),s=state.view.scale;return{x:w/2+(p.x-state.view.cx)*s,y:h/2-(p.y-state.view.cy)*s};}
 function fromScreen(p){const {w,h}=size(),s=state.view.scale,q=H.C((p.x-w/2)/s+state.view.cx,(h/2-p.y)/s+state.view.cy);return diskPoint(q);}
 function pathD(points,close=false,klein=false){return points.map(p=>{if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(!klein&&H.abs(p)>1+1e-5)||(klein&&H.abs(p)>1+1e-5))return null;const s=toScreen(p);return Number.isFinite(s.x)&&Number.isFinite(s.y)?s:null;}).filter(Boolean).map((s,i)=>(i?'L':'M')+s.x.toFixed(2)+' '+s.y.toFixed(2)).join(' ')+(close?' Z':'');}
+// Points draw as a disk, an open circle or a square, or a cross; ideal points are never filled.
+function pointMark(o,p,parent,scale=1){const paint=objectPaint(o)||{},r=Math.max(1,(paint.pointSize||3)*scale),shape=paint.pointShape||'disk',fill=paint.stroke,common={class:'point','data-id':o.id};
+ if(shape==='square')return el('rect',{x:p.x-r,y:p.y-r,width:2*r,height:2*r,fill:o.ideal?'var(--canvas)':fill,stroke:fill,...common},parent);
+ if(shape==='cross'){const g=el('g',{class:'point','data-id':o.id},parent);el('line',{x1:p.x-r,y1:p.y-r,x2:p.x+r,y2:p.y+r,stroke:fill,'stroke-width':1.4},g);el('line',{x1:p.x-r,y1:p.y+r,x2:p.x+r,y2:p.y-r,stroke:fill,'stroke-width':1.4},g);return g;}
+ return el('circle',{cx:p.x,cy:p.y,r,fill:o.ideal||shape==='circle'?'var(--canvas)':fill,stroke:fill,'stroke-width':shape==='circle'?1.4:1,...common},parent);}
 function el(tag,attrs={},parent){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))if(v!==undefined&&v!==null)e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;}
-const THEME_PALETTE={main:['#20242a','#e8ebef'],construction:['#7a828c','#a4abb5'],accent:['#1769aa','#67b7ed'],measure:['#a33a16','#ff9b73']};
-const DEFAULT_COLORS=Object.fromEntries(Object.entries(THEME_PALETTE).map(([k,v])=>['var(--style-'+k+')',v[0]]));
-function styleColor(style,theme=state.theme){const s=state.styles[style]||state.styles.main,c=s.color,m=/^var\(--style-([a-z]+)\)$/.exec(c);if(!m)return c;const pair=THEME_PALETTE[m[1]]||THEME_PALETTE.main;return theme==='dark'?pair[1]:pair[0];}
-function svgStyle(o){const s=state.styles[o.style]||state.styles.main;return{stroke:styleColor(o.style),'stroke-width':s.width,'stroke-dasharray':s.dash||'none',fill:'none','data-style':o.style};}
+// Colours live in the active preset (state.styles.styles[k].color): a hex value, or palette:<i> for the preset palette.
+function preset(){return presetOf(state.styles&&state.styles.preset);}
+function styleDef(key){return styleFor(preset(),key)||{};}
+function styleColor(key,theme=state.theme){const c=String(styleDef(key).color||'#000');const m=/^palette:(\d+)$/.exec(c);return m?(preset().palette[Number(m[1])]||'#000'):c;}
+function objectPaint(o,theme=state.theme){return svgPaintFor(preset(),o.style||'main',o.override,theme);}
+function svgStyle(o,theme=state.theme){const p=objectPaint(o,theme);const attrs={stroke:p.stroke,'stroke-width':p['stroke-width'],'stroke-dasharray':p['stroke-dasharray'],fill:'none','data-style':o.style||'main'};if(o.override)attrs['data-override']=Object.keys(o.override).join(' ');return attrs;}
 function unicodeLabel(s){const greek={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',phi:'φ',omega:'ω'};let t=s.replace(/^\$|\$$/g,'').replace(/\\([A-Za-z]+)/g,(_,n)=>greek[n]||n);const sub='₀₁₂₃₄₅₆₇₈₉',sup='⁰¹²³⁴⁵⁶⁷⁸⁹';t=t.replace(/_\{?([0-9]+)\}?/g,(_,n)=>[...n].map(d=>sub[+d]).join('')).replace(/\^\{?([0-9]+)\}?/g,(_,n)=>[...n].map(d=>sup[+d]).join(''));return t;}
 function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);const scene=$('sceneLayer'),grid=$('gridLayer'),over=$('overlayLayer');scene.replaceChildren();grid.replaceChildren();over.replaceChildren();screenPaths.clear();
  const clipC=$('clipCircle'),clipR=$('clipRect');if(state.view.model!=='halfplane'){const c=toScreen(H.C());clipC.setAttribute('cx',c.x);clipC.setAttribute('cy',c.y);clipC.setAttribute('r',state.view.scale);clipC.style.display='';clipR.style.display='none';}else{clipC.style.display='none';clipR.style.display='';clipR.setAttribute('x',0);clipR.setAttribute('y',0);clipR.setAttribute('width',w);clipR.setAttribute('height',h);}
  renderGrid(grid);const layerGroup=el('g',{'clip-path':'url(#modelClip)'},scene);
- for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error'){if(r)message((o.label||o.id)+': '+r.error,true);continue;}const group=el('g',{'data-id':o.id,class:'object'},layerGroup);if(r.kind==='point'){const p=toScreen(r.point),sty=state.styles[o.style]||state.styles.main;if(Number.isFinite(p.x)&&Number.isFinite(p.y))el('circle',{cx:p.x,cy:p.y,r:o.ideal?4.5:3.5,fill:styleColor(o.style),class:'point','data-id':o.id},group);addLabel(o,group,r.point);}
+ for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error'){if(r)message((o.label||o.id)+': '+r.error,true);continue;}const group=el('g',{'data-id':o.id,class:'object'},layerGroup);if(r.kind==='point'){const p=toScreen(r.point),paint=objectPaint(o);if(Number.isFinite(p.x)&&Number.isFinite(p.y))pointMark(o,p,group);addLabel(o,group,r.point);}
  else if(r.kind==='measure'){addText(o,group,r.point,r.text,true);}
  else if(r.kind==='commonPerp'){if(r.geodesic){for(const branch of[H.sampleGeodesic(r.geodesic),H.geodesicSegmentSamples(r.geodesic,r.feet[0],r.feet[1],24)])drawPath(o,group,branch);for(const p of r.feet){const s=toScreen(p);el('circle',{cx:s.x,cy:s.y,r:3,fill:styleColor(o.style)},group);}addText(o,group,H.lerp(r.feet[0],r.feet[1],.5),'d = '+fmt(r.distance),true);}else addText(o,group,H.C(),'0 — no common perpendicular ('+r.kind+')',true);}
  else if(r.kind==='tessellation'){for(const poly of r.tessellation.polygons)for(let i=0;i<poly.length;i++){const path=H.geodesicSegmentSamples(H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]),poly[i],poly[(i+1)%poly.length],12);drawPath(o,group,path,false,true);}}
  else if(state.view.model==='klein'&&r.kind==='geodesic'){const g=r.geo;drawKleinChord(o,group,g.endpoints[0],g.endpoints[1]);addLabel(o,group,labelPoint(r));}
- else if(state.view.model==='klein'&&r.kind==='polygon'){const d=polyKleinPath(r.points);if(d){el('path',{d,...svgStyle(o),class:'object','data-id':o.id},group);el('path',{d,class:'hit','data-id':o.id},group);el('path',{d,fill:styleColor(o.style),'fill-opacity':.09,stroke:'none','data-id':o.id},group);}addLabel(o,group,labelPoint(r));}
- else{for(const branch of samplesFor(r))drawPath(o,group,branch,r.kind==='polygon');if(r.kind==='polygon'){const d=pathD(r.points,true);if(d)el('path',{d,fill:styleColor(o.style),'fill-opacity':.09,stroke:'none','data-id':o.id},group);}addLabel(o,group,labelPoint(r));}
+ else if(state.view.model==='klein'&&r.kind==='polygon'){const d=polyKleinPath(r.points);if(d){el('path',{d,...svgStyle(o),class:'object','data-id':o.id},group);el('path',{d,class:'hit','data-id':o.id},group);el('path',{d,fill:objectPaint(o).fill==='none'?'none':objectPaint(o).stroke,'fill-opacity':objectPaint(o)['fill-opacity']??.09,stroke:'none','data-id':o.id},group);}addLabel(o,group,labelPoint(r));}
+ else{for(const branch of samplesFor(r))drawPath(o,group,branch,r.kind==='polygon');if(r.kind==='polygon'){const d=pathD(r.points,true),paint=objectPaint(o);if(d)el('path',{d,fill:paint.fill==='none'?'none':paint.stroke,'fill-opacity':paint['fill-opacity']??.09,stroke:'none','data-id':o.id},group);}addLabel(o,group,labelPoint(r));}
  }
  // Boundary is semantic model furniture, not an object.
  if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.C()).y,x2:w,y2:toScreen(H.C()).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
@@ -528,8 +632,8 @@ function polyKleinPath(vertices){const pieces=[];for(let i=0;i<vertices.length;i
 function drawPath(o,parent,points,close=false,quiet=false){const d=pathD(state.view.model==='klein'?points.map(kmap):points,close,state.view.model==='klein');if(!d)return;const attrs={d,...svgStyle(o),class:'object','data-id':o.id};const line=el('path',attrs,parent);if(!quiet)el('path',{d,class:'hit','data-id':o.id},parent);screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([points]));return line;}
 function labelPoint(r){if(r.point)return r.point;const s=samplesFor(r)[0];return s&&s.length?s[Math.floor(s.length/2)]:H.C();}
 function labelScreenPosition(o,s){const off=o.labelOffset||{angle:-Math.PI/4,dist:o.type==='point'?14:7};return{x:s.x+Math.cos(off.angle)*off.dist,y:s.y+Math.sin(off.angle)*off.dist};}
-function addLabel(o,parent,p){if(!o.label)return;addText(o,parent,p,unicodeLabel(o.label),false,true);}
-function addText(o,parent,p,text,measure=false,isObjectLabel=false){const s=toScreen(p);if(!Number.isFinite(s.x)||!Number.isFinite(s.y))return;const q=isObjectLabel?labelScreenPosition(o,s):{x:s.x+7,y:s.y-7};const anchor=isObjectLabel?(q.x-s.x>4?'start':q.x-s.x<-4?'end':'middle'):'start';const t=el('text',{x:q.x,y:q.y,fill:styleColor(o.style),class:'label','data-id':o.id,'data-label':'1','text-anchor':anchor},parent);t.textContent=text;}
+function addLabel(o,parent,p){if(!o.label)return;const paint=objectPaint(o);if(!paint.labelVisible)return;addText(o,parent,p,unicodeLabel(o.label),false,true);}
+function addText(o,parent,p,text,measure=false,isObjectLabel=false){const s=toScreen(p);if(!Number.isFinite(s.x)||!Number.isFinite(s.y))return;const q=isObjectLabel?labelScreenPosition(o,s):{x:s.x+7,y:s.y-7};const anchor=isObjectLabel?(q.x-s.x>4?'start':q.x-s.x<-4?'end':'middle'):'start';const paint=objectPaint(o),t=el('text',{x:q.x,y:q.y,fill:paint.stroke,class:'label','data-id':o.id,'data-label':'1','data-label-size':paint.labelSize,'font-size':paint.labelSize||undefined,'text-anchor':anchor},parent);t.textContent=text;}
 function renderGrid(parent){if(state.grid==='none')return;const {w,h}=size();if(state.grid==='euclidean'){const step=state.gridStep*state.view.scale;if(step<4)return;const cx=w/2-state.view.cx*state.view.scale,cy=h/2+state.view.cy*state.view.scale;for(let x=cx%step;x<w;x+=step)el('line',{x1:x,y1:0,x2:x,y2:h,stroke:'var(--line)','stroke-width':.6,'data-grid':'1'},parent);for(let y=cy%step;y<h;y+=step)el('line',{x1:0,y1:y,x2:w,y2:h,stroke:'var(--line)','stroke-width':.6,'data-grid':'1'},parent);}else{const g=el('g',{stroke:'var(--line)','stroke-width':.6,fill:'none','data-grid':'1','clip-path':'url(#modelClip)'},parent);for(let k=1;k<16;k++){const r=H.hyperbolicCircle(H.C(),k*state.gridStep);el('path',{d:pathD(H.sampleCircle(r.center,r.radius))},g);}for(let k=0;k<16;k++){const u=H.rot(H.C(1,0),k*Math.PI/16);el('path',{d:pathD(H.sampleGeodesic(H.geodesicFromPoints(u,H.neg(u))))},g);}}
 }
 let renderQueued=false,renderDirty=false;
@@ -557,13 +661,53 @@ function initTools(){const root=$('tools');root.replaceChildren();const tip=$('t
  setTool('select');}
 function renderLayers(){const root=$('layers');root.replaceChildren();for(const l of state.layers){const row=document.createElement('div');row.className='row';const choose=document.createElement('button');choose.textContent=l.name;choose.className=l.name===state.activeLayer?'active':'';choose.style.flex='1';choose.onclick=()=>{state.activeLayer=l.name;commit();};const eye=toggle(l.visible?'◉':'○',()=>{l.visible=!l.visible;commit();});const lock=toggle(l.locked?'🔒':'🔓',()=>{l.locked=!l.locked;commit();});row.append(choose,eye,lock);root.appendChild(row);}}
 function toggle(text,fn){const b=document.createElement('button');b.className='iconbtn';b.textContent=text;b.onclick=fn;return b;}
-function renderStyles(){const root=$('styles'),sel=$('styleSelect'),current=sel.value||'main';root.replaceChildren();sel.replaceChildren();for(const[name,s]of Object.entries(state.styles)){const row=document.createElement('div');row.className='small';row.textContent=`${name}: ${s.width}px ${s.dash||'solid'}`;root.appendChild(row);const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=state.styles[current]?current:'main';loadStyleEditor();}
-function loadStyleEditor(){const s=state.styles[$('styleSelect').value];if(!s)return;$('styleColor').value=(DEFAULT_COLORS[s.color]||s.color).slice(0,7);$('styleWidth').value=s.width;$('styleDash').value=s.dash;}
+function renderStyles(){const root=$('styles'),sel=$('styleSelect'),current=sel.value||'main',p=preset();
+ const plist=$('presetList');plist.replaceChildren();for(const name of PRESET_NAMES){const b=document.createElement('button');b.type='button';b.className='preset'+(name===(state.styles.preset||'paper')?' active':'');b.dataset.preset=name;b.setAttribute('role','radio');b.setAttribute('aria-checked',name===(state.styles.preset||'paper')?'true':'false');b.title=`${STYLE_PRESETS[name].label} preset`;b.innerHTML=`<span class="swatches">${STYLE_KEYS.map(k=>`<i style="background:${svgPaintFor(STYLE_PRESETS[name],k,{}).stroke}"></i>`).join('')}</span>${STYLE_PRESETS[name].label}`;b.onclick=()=>{const b4=snapshot();state.styles.preset=name;commit(b4);renderStyles();message(`${STYLE_PRESETS[name].label} preset applied.`);};plist.appendChild(b);}
+ root.replaceChildren();sel.replaceChildren();for(const name of STYLE_KEYS){const st=styleFor(p,name)||{};const row=document.createElement('div');row.className='small style-row';const sw=document.createElement('i');sw.className='swatch';sw.style.background=svgPaintFor(p,name,{}).stroke;sw.style.borderStyle=st.dash?'dashed':'solid';const label=document.createElement('span');label.textContent=`${name}: ${Number(st.width||0).toFixed(1)}pt ${Object.keys(DASH_PATTERNS).find(k=>DASH_PATTERNS[k]===(st.dash||''))||'custom'}`;row.append(sw,label);root.appendChild(row);const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=STYLE_KEYS.includes(current)?current:'main';loadStyleEditor();}
+function styleColorSlot(colour){const m=/^palette:(\d+)$/.exec(String(colour||''));return m?Number(m[1]):-1;}
+function loadStyleEditor(){const key=$('styleSelect').value,s=styleFor(preset(),key);if(!s)return;const slot=styleColorSlot(s.color);$('styleColorRole').value=slot>=0?'palette':'hex';$('styleColor').value=(slot>=0?preset().palette[slot]:s.color||'#000000').slice(0,7);$('styleWidth').value=s.width;$('styleDash').value=s.dash||'';if(![...$('styleDash').options].some(o=>o.value===(s.dash||''))){const o=document.createElement('option');o.value=s.dash;o.textContent='custom '+s.dash;$('styleDash').appendChild(o);$('styleDash').value=s.dash;}$('stylePointShape').value=s.pointShape||'disk';$('stylePointSize').value=s.pointSize||3;$('styleLabelSize').value=s.labelSize||13;}
+function editStyle(mutate){const key=$('styleSelect').value;if(!STYLE_KEYS.includes(key))return;const before=snapshot();mutate(state.styles.styles[key]);commit(before);renderStyles();}
+function setStyleColour(colour){editStyle(s=>{s.color=colour;});}
 function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
 function field(parent,label,value,onchange,placeholder=''){const lab=document.createElement('label');lab.textContent=label;const inp=document.createElement('input');inp.className='wide';inp.value=value;inp.placeholder=placeholder;inp.onchange=()=>{try{onchange(inp.value);}catch(e){message(e.message,true);schedule();}};lab.appendChild(inp);parent.appendChild(lab);return inp;}
 function exactField(parent,label,expr,replace){return H.isNumericExpr(expr)?field(parent,label,'',v=>replace(v?H.parseExpr(v):H.Num(val(expr))),fmt(val(expr))):field(parent,label,H.pretty(expr),v=>replace(v?H.parseExpr(v):expr));}
-function updateInspector(){const root=$('inspector');root.replaceChildren();const o=objectById([...selected][0]);if(!o){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
- const sel=document.createElement('select');sel.className='wide';for(const name of Object.keys(state.styles)){const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=o.style;sel.onchange=()=>{const b=snapshot();o.style=sel.value;commit(b);};root.appendChild(sel);
+// The objects an inspector or context-menu edit applies to: the whole selection, else one object.
+function editTargets(){const list=[...selected].map(id=>objectById(id)).filter(Boolean);return list;}
+// Sets (value !== undefined) or clears (value === undefined) one override property on every target, as one undo step.
+function setOverride(ids,key,value){const targets=ids.map(id=>objectById(id)).filter(Boolean);if(!targets.length)return;const before=snapshot();
+ for(const o of targets){const ov={...(o.override||{})};if(value===undefined||value===null)delete ov[key];else ov[key]=value;if(Object.keys(ov).length)o.override=ov;else delete o.override;}
+ commit(before);}
+function setStyleName(ids,name){const targets=ids.map(id=>objectById(id)).filter(Boolean);if(!targets.length)return;const before=snapshot();for(const o of targets)o.style=name;commit(before);}
+function resetAllOverrides(ids){const targets=ids.map(id=>objectById(id)).filter(Boolean);if(!targets.length)return;const before=snapshot();for(const o of targets)delete o.override;commit(before);}
+// Value an object ends up with: its override, else its style, else the main style.
+function effectivePaint(o){const p=preset(),base=styleFor(p,'main')||{},style=styleFor(p,o.style||'main')||{},ov=o.override||{};const eff=k=>ov[k]!==undefined&&ov[k]!==null?ov[k]:style[k]!==undefined?style[k]:base[k];
+ const colour=svgPaintFor(p,o.style||'main',ov);return{...colour,color:eff('color'),width:Number(eff('width')||0),dash:eff('dash')||'',fill:eff('fill')||'none',fillOpacity:Number(eff('fillOpacity')),pointSize:Number(eff('pointSize')||3),pointShape:eff('pointShape')||'disk',labelSize:Number(eff('labelSize')||13),labelVisible:eff('labelVisible')!==false,fromStyle:k=>(o.override||{})[k]===undefined};}
+// One labelled row with a value control and a per-property "Reset to style" button.
+function overrideRow(root,o,key,label,control,hasValue){const row=document.createElement('div');row.className='ovrow';row.dataset.override=key;const lab=document.createElement('label');lab.textContent=label;lab.htmlFor=control.id||'';const reset=document.createElement('button');reset.type='button';reset.className='iconbtn reset-hint';reset.dataset.resetOverride=key;reset.textContent='↺';reset.title='Reset to style';reset.setAttribute('aria-label',`Reset ${label} to style`);reset.disabled=!o.override||o.override[key]===undefined;reset.onclick=()=>setOverride(editTargets().map(x=>x.id),key,undefined);row.append(lab,control,reset);root.appendChild(row);return row;}
+// Colour, width, dash, fill, points, label and style controls for the current target set, as override rows.
+function overrideControls(host,o,targets){host.replaceChildren();const ids=targets.map(x=>x.id),eff=effectivePaint(o),p=preset();
+ const styleRow=document.createElement('label');styleRow.className='ovrow';styleRow.textContent='Style';const styleSel=document.createElement('select');styleSel.id='objectStyle';styleSel.setAttribute('aria-label','Object style');for(const name of STYLE_KEYS){const op=document.createElement('option');op.value=name;op.textContent=name;styleSel.appendChild(op);}styleSel.value=o.style||'main';styleSel.onchange=()=>setStyleName(ids,styleSel.value);styleRow.appendChild(styleSel);host.appendChild(styleRow);
+ const colour=document.createElement('input');colour.type='color';colour.id='ovColor';colour.value=/^#/.test(String(eff.color))?String(eff.color).slice(0,7):'#000000';
+ const palette=document.createElement('div');palette.className='ovpalette';p.palette.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='sw'+(String(eff.color)===`palette:${i}`?' active':'');b.style.background=c;b.dataset.palette=String(i);b.title=`Palette ${i+1} (${c})`;b.setAttribute('aria-label',`Palette colour ${i+1}`);b.onclick=()=>setOverride(ids,'color',`palette:${i}`);palette.appendChild(b);});
+ colour.onchange=()=>setOverride(ids,'color',colour.value);
+ const colourWrap=document.createElement('span');colourWrap.className='ovcolour';colourWrap.append(colour,palette);
+ overrideRow(host,o,'color','Colour',colourWrap,true);
+ const width=document.createElement('select');width.id='ovDash';width.innerHTML=[['','solid'],['5 3','dashed'],['1.2 2','dotted'],['5 2 1.2 2','dash-dotted']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');width.value=eff.dash&&[...width.options].some(x=>x.value===eff.dash)?eff.dash:'';width.onchange=()=>setOverride(ids,'dash',width.value||'');overrideRow(host,o,'dash','Dash',width,true);
+ const wnum=document.createElement('input');wnum.type='number';wnum.min='0.2';wnum.step='0.1';wnum.id='ovWidth';wnum.value=Number(eff.width).toFixed(1);wnum.onchange=()=>setOverride(ids,'width',Math.max(.2,Number(wnum.value)||.6));overrideRow(host,o,'width','Width (pt)',wnum,true);
+ const fill=document.createElement('select');fill.id='ovFill';fill.innerHTML=`<option value="none">none</option><option value="light">light</option><option value="custom">custom opacity</option>`;fill.value=['none','light'].includes(eff.fill)?eff.fill:eff.fill==='none'?'none':'custom';fill.onchange=()=>{if(fill.value==='none')setOverride(ids,'fill','none');else if(fill.value==='light'){setOverride(ids,'fill','light');setOverride(ids,'fillOpacity',.12);}else{setOverride(ids,'fill','light');}};overrideRow(host,o,'fill','Fill',fill,true);
+ const fop=document.createElement('input');fop.type='number';fop.min='0';fop.max='1';fop.step='0.02';fop.id='ovFillOpacity';fop.value=Number.isFinite(eff.fillOpacity)?eff.fillOpacity.toFixed(2):'.12';fop.onchange=()=>setOverride(ids,'fillOpacity',Math.min(1,Math.max(0,Number(fop.value)||0)));overrideRow(host,o,'fillOpacity','Fill opacity',fop,true);
+ const size=document.createElement('input');size.type='number';size.min='1';size.step='0.5';size.id='ovPointSize';size.value=eff.pointSize;size.onchange=()=>setOverride(ids,'pointSize',Math.max(1,Number(size.value)||3));overrideRow(host,o,'pointSize','Point size',size,true);
+ const shape=document.createElement('select');shape.id='ovPointShape';shape.innerHTML=POINT_SHAPES.map(n=>`<option value="${n}">${n}</option>`).join('');shape.value=eff.pointShape;shape.onchange=()=>setOverride(ids,'pointShape',shape.value);overrideRow(host,o,'pointShape','Point shape',shape,true);
+ const lsize=document.createElement('input');lsize.type='number';lsize.min='6';lsize.step='1';lsize.id='ovLabelSize';lsize.value=eff.labelSize;lsize.onchange=()=>setOverride(ids,'labelSize',Math.max(6,Number(lsize.value)||13));overrideRow(host,o,'labelSize','Label size',lsize,true);
+ const lchk=document.createElement('input');lchk.type='checkbox';lchk.id='ovLabelVisible';lchk.checked=eff.labelVisible;lchk.onchange=()=>setOverride(ids,'labelVisible',lchk.checked);overrideRow(host,o,'labelVisible','Show label',lchk,true);}
+function updateInspector(){const root=$('inspector');root.replaceChildren();const targets=editTargets(),o=targets[0];if(!targets.length){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}
+ if(targets.length>1){const head=document.createElement('div');head.className='small multi';head.id='multiEdit';head.textContent=`${targets.length} objects selected — edits apply to all.`;root.appendChild(head);
+  const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
+  const reset=document.createElement('button');reset.type='button';reset.id='resetAll';reset.className='wide';reset.textContent='Reset all overrides';reset.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(reset);return;}
+field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
+ const sel=document.createElement('select');sel.className='wide';sel.id='objectStyle';sel.setAttribute('aria-label','Object style');for(const name of STYLE_KEYS){const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=o.style;sel.onchange=()=>{const b=snapshot();o.style=sel.value;commit(b);};root.appendChild(sel);
+ const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
+ const resetAll=document.createElement('button');resetAll.type='button';resetAll.id='resetAll';resetAll.className='wide small';resetAll.textContent='Reset all overrides';resetAll.disabled=!o.override;resetAll.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(resetAll);
  if(o.type==='point'&&!o.parents.length){exactField(root,'x (disk formula)',o.x,v=>{const b=snapshot();o.x=v;commit(b);});exactField(root,'y (disk formula)',o.y,v=>{const b=snapshot();o.y=v;commit(b);});}
  if(o.type==='circle'&&o.mode!=='three')exactField(root,'Exact hyperbolic radius',o.radius,v=>{const b=snapshot();o.radius=v;commit(b);});
  if(o.type==='hypercycle'&&o.distance)exactField(root,'Exact distance',o.distance,v=>{const b=snapshot();o.distance=v;commit(b);});
@@ -573,6 +717,55 @@ function updateInspector(){const root=$('inspector');root.replaceChildren();cons
  if(o.type==='tessellation'){for(const key of['p','q','depth'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='depth'?0:3,parseInt(v)||3);commit(b);});}
  const r=resolve(o.id),info=document.createElement('div');info.className='small';if(r){if(r.kind==='circle')info.textContent=`r = ${o.radius&&!H.isNumericExpr(o.radius)?H.pretty(o.radius)+' = ':''}${fmt(r.radius)}; Euclidean center (${fmt(r.circle.center.x)}, ${fmt(r.circle.center.y)}), radius ${fmt(r.circle.radius)}`;else if(r.kind==='measure')info.textContent=r.text;else if(r.kind==='commonPerp')info.textContent=r.geodesic?'distance = '+fmt(r.distance):'distance 0; no common perpendicular';else if(r.kind==='hypercycle')info.textContent='distance = '+fmt(r.distance);else if(r.kind==='point')info.textContent=`(${fmt(r.point.x)}, ${fmt(r.point.y)}); from origin: ${fmt(H.dist(H.C(),r.point))}`;}root.appendChild(info);
 }
+// Shift-click adds to, or removes from, the selection; a plain click replaces it.
+function clickSelection(ev,id){if(id&&ev&&(ev.shiftKey||ev.ctrlKey||ev.metaKey)){const next=new Set(selected);next.has(id)?next.delete(id):next.add(id);selected=next;schedule();return true;}return false;}
+function nudgeSelection(ids,dx,dy){const targets=ids.map(id=>objectById(id)).filter(Boolean);if(!targets.length)return;const before=snapshot();for(const o of targets){if(o.labelOffset)o.labelOffset={...o.labelOffset,dist:Math.max(6,Math.min(400,(o.labelOffset.dist||10)+(dx||0)+(dy||0)))};else if(o.type==='point'&&!o.parents.length){const q=H.add(pointValue(o),H.C(dx||0,(dy||0)*-1));o.x=numberExpr(q.x);o.y=numberExpr(q.y);}}commit(before);}
+function layerOrder(id,delta){const o=objectById(id);if(!o)return;const before=snapshot(),i=state.objects.indexOf(o),j=Math.max(0,Math.min(state.objects.length-1,i+delta));state.objects.splice(i,1);state.objects.splice(j,0,o);commit(before);}
+// ---- Context menu (right click on the canvas) ----
+// Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
+// Enter activates, Escape or a click outside closes.
+let contextMenu=null;
+const CONTEXT_ITEMS=[
+ {id:'colour',label:'Stroke colour',submenu:()=>[...preset().palette.map((c,i)=>({label:`Palette ${i+1}`,swatch:c,action:()=>setOverride(contextIds(),'color',`palette:${i}`)})),
+   {id:'custom',label:'Custom…',action:()=>customColour()},{id:'reset-colour',label:'Reset to style',action:()=>setOverride(contextIds(),'color',undefined)}]},
+ {id:'thickness',label:'Thickness',submenu:()=>[{header:'Thickness'},{label:'thin (0.3 pt)',action:()=>setOverride(contextIds(),'width',.3)},{label:'normal (0.6 pt)',action:()=>setOverride(contextIds(),'width',.6)},{label:'fat (1 pt)',action:()=>setOverride(contextIds(),'width',1)},{label:'ultrafat (1.6 pt)',action:()=>setOverride(contextIds(),'width',1.6)},{id:'reset-width',label:'Reset to style',action:()=>setOverride(contextIds(),'width',undefined)}]},
+ {id:'dash',label:'Dash',submenu:()=>[{header:'Dash'},{label:'solid',action:()=>setOverride(contextIds(),'dash','')},{label:'dashed',action:()=>setOverride(contextIds(),'dash','5 3')},{label:'dotted',action:()=>setOverride(contextIds(),'dash','1.2 2')},{label:'dash-dotted',action:()=>setOverride(contextIds(),'dash','5 2 1.2 2')},{id:'reset-dash',label:'Reset to style',action:()=>setOverride(contextIds(),'dash',undefined)}]},
+ {id:'fill',label:'Fill',submenu:()=>[{header:'Fill'},{id:'fill-none',label:'none',action:()=>setOverride(contextIds(),'fill','none')},{id:'fill-light',label:'light',action:()=>setOverride(contextIds(),'fill','light')},{header:'Palette'},...preset().palette.map((c,i)=>({label:`Palette ${i+1}`,swatch:c,action:()=>{setOverride(contextIds(),'fill','palette');setOverride(contextIds(),'color',`palette:${i}`);}})),{header:'Opacity'},...[.05,.1,.2,.35,.5].map(op=>({label:`${Math.round(op*100)}%`,action:()=>{setOverride(contextIds(),'fill','light');setOverride(contextIds(),'fillOpacity',op);}}))]},
+ {id:'points',label:'Points',submenu:()=>[{header:'Size'},{label:'tiny',action:()=>setOverride(contextIds(),'pointSize',2)},{label:'normal',action:()=>setOverride(contextIds(),'pointSize',3)},{label:'large',action:()=>setOverride(contextIds(),'pointSize',5)},{header:'Shape'},...POINT_SHAPES.map(sh=>({label:sh,action:()=>setOverride(contextIds(),'pointShape',sh)}))]},
+ {id:'style',label:'Style',submenu:()=>[{header:'Apply style'},...STYLE_KEYS.map(k=>({label:k,action:()=>setStyleName(contextIds(),k)})),{header:'Preset'},...PRESET_NAMES.map(n=>({label:STYLE_PRESETS[n].label,action:()=>{const b=snapshot();state.styles.preset=n;commit(b);renderStyles();}})),{header:'Reset'},{id:'reset-all',label:'Reset all overrides',action:()=>resetAllOverrides(contextIds())}]},
+ {id:'label',label:'Label…',action:()=>setLabelDialog()},
+ {id:'hide',label:'Hide',action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.visible=false;commit(b);}},
+ {id:'layer',label:'Layer',submenu:()=>[{header:'Move to layer'},...state.layers.map(l=>({label:l.name,action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.layer=l.name;commit(b);}}))]},
+ {id:'delete',label:'Delete',action:()=>{const b=snapshot();for(const id of contextIds())deleteObject(id);commit(b);}}
+];
+function contextIds(){return editTargets().map(o=>o.id);}
+function customColour(){const o=objectById(contextIds()[0]);const cur=/^#/.test(String(effectivePaint(o||{}).color))?effectivePaint(o||{}).color:'#20242a';const v=prompt('Stroke colour (hex, e.g. #c0102a):',cur);if(v&&/^#[0-9a-f]{6}$/i.test(v.trim()))setOverride(contextIds(),'color',v.trim().toLowerCase());}
+function setLabelDialog(){const ids=contextIds(),o=objectById(ids[0]);if(!o)return;const v=prompt('Label (LaTeX-ish):',o.label||'');if(v===null)return;const b=snapshot();for(const x of ids.map(objectById).filter(Boolean))x.label=v;commit(b);}
+function buildContextMenu(items,parent,path){items.forEach((item,index)=>{if(item.header){const h=document.createElement('div');h.className='ctx-header';h.textContent=item.header;parent.appendChild(h);return;}
+ const b=document.createElement('button');b.type='button';b.className='ctx-item';b.dataset.ctx=item.id||`${path}${index}`;b.setAttribute('role','menuitem');if(item.submenu)b.setAttribute('aria-haspopup','menu');
+ if(item.swatch){const sw=document.createElement('i');sw.className='sw';sw.style.background=item.swatch;b.appendChild(sw);}
+ const t=document.createElement('span');t.textContent=item.label;b.appendChild(t);
+ if(item.submenu){const g=document.createElement('span');g.className='ctx-more';b.appendChild(g);b.onclick=()=>openContextSubmenu(item,path+index);}
+ else b.onclick=()=>{closeContextMenu();item.action();};
+ b.onkeydown=e=>{if(e.key==='ArrowRight'&&item.submenu){e.preventDefault();openContextSubmenu(item,path+index);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...parent.querySelectorAll('.ctx-item')],i=all.indexOf(b),n=all[(i+(e.key==='ArrowDown'?1:-1)+all.length)%all.length];n&&n.focus();}else if(e.key==='Escape'){e.preventDefault();closeContextMenu();}else if(e.key==='ArrowLeft'){e.preventDefault();showContextRoot();}};
+ parent.appendChild(b);});}
+function openContextMenu(x,y,ids){if(!ids||!ids.length)return;closeContextMenu();const menu=document.createElement('div');menu.id='contextMenu';menu.className='ctx';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Object menu');menu.dataset.for=ids.join(' ');const host=document.getElementById('app')||document.body;host.appendChild(menu);contextMenu=menu;showContextRoot();
+ // Fixed positioning: the layout (header, side panel) must not move when the menu opens.
+ const mw=menu.getBoundingClientRect();menu.style.left=`${Math.max(6,Math.min(x,window.innerWidth-mw.width-6))}px`;menu.style.top=`${Math.max(6,Math.min(y,window.innerHeight-mw.height-6))}px`;menu.querySelector('.ctx-item')?.focus();}
+function showContextRoot(){if(!contextMenu)return;contextMenu.replaceChildren();const title=document.createElement('div');title.className='ctx-title';const ids=contextIds();title.textContent=ids.length>1?`${ids.length} objects`:((objectById(ids[0])||{}).label||'object');contextMenu.appendChild(title);buildContextMenu(CONTEXT_ITEMS.map(entry=>typeof entry==='function'?entry():entry),contextMenu,'');}
+function openContextSubmenu(item,key){if(!contextMenu)return;const back=document.createElement('button');back.type='button';back.className='ctx-item ctx-back';back.textContent='‹ '+item.label;back.onclick=()=>showContextRoot();const title=document.createElement('div');title.className='ctx-title';title.textContent=item.label;contextMenu.replaceChildren(back,title);buildContextMenu(item.submenu().map(entry=>typeof entry==='function'?entry():entry),contextMenu,`${key}.`);contextMenu.querySelector('.ctx-item:not(.ctx-back)')?.focus();}
+function closeContextMenu(){if(contextMenu){contextMenu.remove();contextMenu=null;}}
+let rightPress=false; // set while the right press that opens the menu is still propagating
+let contextAnchor=null; // the screen point of the right click, used to choose the object under the cursor
+function openCanvasContextMenu(ev){ev.preventDefault();ev.stopPropagation();rightPress=true;setTimeout(()=>{rightPress=false;},0);
+ const rect=$('canvas').getBoundingClientRect();const x=ev.clientX-rect.left,y=ev.clientY-rect.top;let id=null,best=null,bd=14;
+ // The nearest rendered object to the cursor wins, so the menu names what is under it even on a wide hit stroke.
+ for(const[oid,branches]of screenPaths){const o=objectById(oid);if(!o||!o.visible)continue;for(const branch of branches)for(const z of branch){const s=toScreen(z);const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=oid;}}}
+ if(best)id=best;
+ if(!id||contextMenu)return;
+ // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
+ if(!(selected.has(id)&&selected.size>1))selected=new Set([id]);
+ const ids=[...selected];openContextMenu(ev.clientX,ev.clientY,ids);}
 function pointerPos(ev){const r=$('canvas').getBoundingClientRect();return{x:ev.clientX-r.left,y:ev.clientY-r.top};}
 function targetId(ev){const e=ev.target.closest&&ev.target.closest('[data-id]');if(!e||e.closest('[data-label-handle]')||e.dataset.label==='1')return null;return e.dataset.id;}
 function snapPoint(z,exclude=null){if(!state.snap)return{z};let best=z,bd=12/state.view.scale,on=null;for(const o of state.objects){if(!o.visible||!layerOK(o)||o.id===exclude)continue;const r=resolve(o.id);if(r&&r.point){const d=H.abs(H.sub(r.point,z));if(d<bd){bd=d;best=r.point;on=o.id;}}}
@@ -631,9 +824,9 @@ function endDrag(ev){if(!drag)return;if((drag.id||drag.kind==='label')&&drag.mov
 function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.view.model==='disk'?`z = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |z| = ${H.abs(z).toFixed(4)}`:state.view.model==='klein'?`Klein k = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |k| = ${H.abs(m).toFixed(4)}`:`x + iy = ${m.x.toFixed(4)} + ${m.y.toFixed(4)}i`;}
 function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h}=size(),factor=Math.exp(-ev.deltaY*.001),before=state.view.scale,after=Math.max(20,Math.min(100000,before*factor)),world=H.C((p.x-w/2)/before+state.view.cx,(h/2-p.y)/before+state.view.cy);state.view.scale=after;state.view.cx=world.x-(p.x-w/2)/after;state.view.cy=world.y+(h/2-p.y)/after;schedule();}
 function texLabel(s){if(!s)return '';return s.includes('$')?s:'$'+s.replace(/([%&#])/g,'\\$1')+'$';}
-function labelItemsFor(o,r,model){if(!o.label)return[];const lp=labelPoint(r);if(!lp)return[];const off=o.labelOffset||(o.type==='point'?{angle:-Math.PI/4,dist:14}:{angle:-Math.PI/4,dist:7});return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabel(o.label),...tikzLabelPlacement(off,model)}];}
+function labelItemsFor(o,r,model){if(!o.label)return[];const lp=labelPoint(r);if(!lp)return[];const off=o.labelOffset||(o.type==='point'?{angle:-Math.PI/4,dist:14}:{angle:-Math.PI/4,dist:7});return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabel(o.label),styleName:'label',override:undefined,style:'label',...tikzLabelPlacement(off,model)}];}
 function exportItems(){
- const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`},p=r.point&&modelPoint(r.point);
+ const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
  switch(r.kind){case'point':items.push({...base,kind:'point',point:r.point});break;case'geodesic':items.push({...base,kind:'geodesic',geo:r.geo});break;case'circle':items.push({...base,kind:'circle',center:r.center,radiusTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?exportQuantity(r.radiusExpr):r.radius.toFixed(6),radiusPGF:r.radiusExpr?pgfExpression(r.radiusExpr):r.radius.toFixed(6),measureTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?'radius = '+exportQuantity(r.radiusExpr):null});break;case'hypercycle':items.push({...base,kind:'hypercycle',circles:r.hypercycle.branches,measureTex:o.distance&&!H.isNumericExpr(o.distance)?exportQuantity(o.distance):null});break;case'horocycle':items.push({...base,kind:'horocycle',xi:r.horocycle.xi,point:r.point,measureTex:r.level&&!H.isNumericExpr(r.level)?exportQuantity(r.level):null});break;case'commonPerp':if(r.geodesic)items.push({...base,kind:'geodesic',geo:r.geodesic,measureTex:'distance '+fmt(r.distance)});break;case'measure':items.push({...base,kind:'label',point:r.point,text:texMathText(r.text)});break;case'polygon':{const points=[];r.points.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,r.points[(i+1)%r.points.length]),v,r.points[(i+1)%r.points.length],24).slice(0,-1)));items.push({...base,kind:'polygon',points});break;}case'tessellation':for(const poly of r.tessellation.polygons){const points=[];poly.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,poly[(i+1)%poly.length]),v,poly[(i+1)%poly.length],12).slice(0,-1)));items.push({...base,kind:'path',points:[...points,points[0]]});}break;default:for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch});}
@@ -641,18 +834,24 @@ function exportItems(){
  }return items;
 }
 function texMathText(s){return '$'+s.replaceAll('−','-').replaceAll('∞','\\infty ').replaceAll('Infinity','\\infty ').replaceAll('π','\\pi ').replaceAll('°','^\\circ ').replaceAll('↔','\\leftrightarrow ').replaceAll('→','\\to ')+'$';}
-function exportTikZ(){return tikzDocument(exportItems(),state.view.model);}
-function exportSVG(){const clone=$('canvas').cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);if(!confirm('Include the grid?'))clone.querySelectorAll('[data-grid]').forEach(e=>e.remove());if(!confirm('Include the model boundary?'))clone.querySelectorAll('[data-boundary]').forEach(e=>e.remove());if(!confirm('Include labels?'))clone.querySelectorAll('[data-label]').forEach(e=>e.remove());clone.querySelectorAll('.hit,.handle').forEach(e=>e.remove());for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const c=styleColor(o.style,'light');if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',c);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none')e.setAttribute('fill',c);}const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}';clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
+function exportTikZ(){return tikzDocument(exportItems(),state.view.model,state.styles.preset||'paper');}
+function exportSVG(){const clone=$('canvas').cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);if(!confirm('Include the grid?'))clone.querySelectorAll('[data-grid]').forEach(e=>e.remove());if(!confirm('Include the model boundary?'))clone.querySelectorAll('[data-boundary]').forEach(e=>e.remove());if(!confirm('Include labels?'))clone.querySelectorAll('[data-label]').forEach(e=>e.remove());clone.querySelectorAll('.hit,.handle').forEach(e=>e.remove());for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}';clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
 function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperdraw-scene(\.|$)/i.test(base)?base:base)+'.json';}
 function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
 function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperDraw v1 scene');for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];syncUI();schedule();message('Scene loaded.');}
+// Tool options fold away when a narrow window needs the room; the state is remembered for the session.
+let toolOptionsOpen=true;
+function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
 function bindUI(){
  $('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
 $('canvas').addEventListener('click',e=>{if(tool!=='select')constructionClick(e);});
+$('canvas').addEventListener('pointerup',e=>{if(tool==='select'&&drag&&drag.kind==='select'&&!drag.moved&&(e.shiftKey||e.ctrlKey||e.metaKey)){const id=targetId({target:e.target});if(id&&clickSelection(e,id))drag=null;}});
 $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefault();finishPolygon();}});
  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';syncUI();syncHeader();schedule();};
  for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>setModel(b.dataset.model);
  initMenus();initHeaderTools();
+ $('toolOptionsFold').onclick=()=>setToolOptionsOpen(!toolOptionsOpen);
+ if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?')){state=initialState();autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}};
  $('openBtn').onclick=()=>io.openText('.json,application/json',text=>{try{loadScene(text);syncHeader();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
  $('tikzBtn').onclick=()=>io.saveText('hyperdraw-figure.tex',exportTikZ(),'text/x-tex');$('svgBtn').onclick=()=>io.saveText('hyperdraw-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=()=>io.print();
@@ -662,7 +861,18 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('quantity').onchange=()=>{try{const e=H.parseExpr($('quantity').value);$('quantityInfo').textContent=H.pretty(e)+' = '+fmt(H.evalExpr(e));}catch(err){$('quantityInfo').textContent=err.message;}};
  $('addLayer').onclick=()=>{const name=prompt('Layer name:','Layer '+(state.layers.length+1));if(name&&!state.layers.some(l=>l.name===name)){state.layers.push({name,visible:true,locked:false});state.activeLayer=name;commit();}};
  $('styleSelect').onchange=loadStyleEditor;
- $('styleColor').onchange=e=>{state.styles[$('styleSelect').value].color=e.target.value;commit();};$('styleWidth').onchange=e=>{state.styles[$('styleSelect').value].width=Math.max(.2,+e.target.value||1);commit();};$('styleDash').onchange=e=>{state.styles[$('styleSelect').value].dash=e.target.value;commit();};
+ $('styleColorRole').onchange=e=>{const key=$('styleSelect').value,slot=Number($('styleColorRole').value.split(':')[1]);setStyleColour(e.target.value==='palette'?`palette:${Number.isFinite(slot)&&slot>=0?slot:0}`:e.target.value);};
+ $('styleColor').oninput=e=>{const key=$('styleSelect').value;const cur=styleFor(preset(),key).color;if($('styleColorRole').value==='palette'){const slot=styleColorSlot(cur);if(slot>=0){const b=snapshot();state.styles.palette[slot]=e.target.value;commit(b);renderStyles();}}else setStyleColour(e.target.value);};
+ $('styleWidth').onchange=e=>editStyle(s=>{s.width=Math.max(.2,+e.target.value||.6);});
+ $('styleDash').onchange=e=>editStyle(s=>{s.dash=e.target.value;});
+ $('stylePointShape').onchange=e=>editStyle(s=>{s.pointShape=e.target.value;});
+ $('stylePointSize').onchange=e=>editStyle(s=>{s.pointSize=Math.max(1,+e.target.value||3);});
+ $('styleLabelSize').onchange=e=>editStyle(s=>{s.labelSize=Math.max(6,+e.target.value||13);});
+ $('styleReset').onclick=()=>{const name=state.styles.preset||'paper';const b=snapshot();const fresh=clonePreset(name);state.styles.palette=fresh.palette;state.styles.styles=fresh.styles;commit(b);renderStyles();message(`${STYLE_PRESETS[name].label} preset reset.`);};
+ $('canvas').addEventListener('contextmenu',ev=>openCanvasContextMenu(ev));
+ document.addEventListener('pointerdown',e=>{if(!contextMenu||rightPress)return;if(!(e.target.closest&&e.target.closest('#contextMenu')))closeContextMenu();},true);
+ window.addEventListener('blur',()=>closeContextMenu());window.addEventListener('resize',()=>closeContextMenu());
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&contextMenu){closeContextMenu();e.preventDefault();}},true);
  window.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mod&&k==='s'&&e.shiftKey){e.preventDefault();$('tikzBtn').click();return;}if(mod&&k==='s'){e.preventDefault();saveScene();return;}if(mod&&k==='o'){e.preventDefault();$('openBtn').click();return;}if(mod&&k==='n'){e.preventDefault();$('newBtn').click();return;}if(mod&&k==='p'){e.preventDefault();io.print();return;}if(mod&&k==='0'){e.preventDefault();fitView();return;}
  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&k==='y'){e.preventDefault();redo();return;}if(e.key==='Enter'){finishPolygon();return;}if(e.key==='Escape'){closeMenus();steps=[];setTool('select');return;}if(e.key==='Delete'&&selected.size){const before=snapshot();for(const id of[...selected])deleteObject(id);commit(before);return;}if(!mod&&k==='m'){setModel(state.view.model==='disk'?'klein':state.view.model==='klein'?'halfplane':'disk');return;}const found=TOOLS.find(t=>t[2]&&t[2].toLowerCase()===e.key.toLowerCase());if(found)setTool(found[0]);});
