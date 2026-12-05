@@ -78,6 +78,21 @@ test('subscript label A_1 survives JSON with its offset and exports as $A_1$',()
  const doc=context.tikzDocument([{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',...context.tikzLabelPlacement(o.labelOffset)}]);
  if(!doc.includes('{$A_1$}'))throw Error('label text not exported as a formula');
 });
+test('non-point objects carry an empty default label and no label in TikZ',()=>{
+ const ui=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
+ const src=ui.slice(ui.indexOf('function newObject('),ui.indexOf('function addObject('));
+ const m=/label=type==='point'\?(.+?):(''|"[^"]*")/.exec(src);
+ assert(m,'newObject label rule not found');
+ assert(m[2]==="''",'non-point default label is '+m[2]);
+ assert(m[1].includes('pointLabelNameSequence'),'point default must use the naming sequence');
+ const ctx={state:{nextId:1,activeLayer:'L',objects:[]},pointLabelNameSequence:()=>['A'],isPlaceholderLabel:()=>false};
+ vm.createContext(ctx);vm.runInContext(src+'\nglobalThis.make=function(t){return newObject(t)};',ctx);
+ for(const type of['geodesic','circle','hypercycle','horocycle','polygon','measure','arc','commonPerp','tessellation','fundamental','image']){const o=ctx.make(type);if(o.label!=='')throw Error(type+' got label '+JSON.stringify(o.label));}
+ if(ctx.make('point').label!=='A')throw Error('point label');
+ const doc=context.tikzDocument([{id:'g1',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,0))},{id:'c1',kind:'circle',center:C(.1,.1),radiusTex:'1',radiusPGF:'1'},{id:'o1',kind:'point',point:C(0,0)},{id:'o1-label',kind:'label',point:C(0,0),text:'$A$',...context.tikzLabelPlacement({angle:-Math.PI/4,dist:14})}]);
+ const body=doc.slice(doc.indexOf('begin{tikzpicture}')).split('\n').filter(l=>/^\\hypLabel/.test(l));
+ if(body.length!==1||!body[0].includes('{$A$}'))throw Error('TikZ label calls: '+JSON.stringify(body));
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
