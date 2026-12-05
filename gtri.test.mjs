@@ -24,7 +24,7 @@ for(const p of G.patterns)for(const crossed of [false,true]){
   for(const choice of G.combinations(ids,p.dof)){
    const given=q.map((x,i)=>choice.includes(i)?x:null),r=G.solve(p,crossed,given);
    assert(r.ok,`${choice}: ${r.error}`);
-   const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(x)&&x===q[i])||(Number.isFinite(x)&&Math.abs(x-q[i])<2e-8*Math.max(1,Math.abs(x),Math.abs(q[i])))));
+   const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(x)&&x===q[i])||(Number.isFinite(x)&&Math.abs(x-q[i])<1e-9*Math.max(1,Math.abs(x),Math.abs(q[i])))));
    assert(match,`${choice}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
    for(const s of r.solutions)for(const i of choice)close(s.quantities[i],q[i],2e-7);
   }
