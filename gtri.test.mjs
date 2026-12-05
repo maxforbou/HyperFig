@@ -287,10 +287,22 @@ else test('spec 3e: entering a figure through the four-pattern UI with angle 0 g
  });
 });
 
+// ---- Round 15 (item 0): the picker icons inside the disk only ----
+test('the picker icons draw no hyperideal squares and no dotted extensions outside the circle',()=>{
+ const iconSrc=pageSource2.slice(pageSource2.indexOf('function kleinBuildSVG('),pageSource2.indexOf('function patternIconSVG('));
+ assert(/opt\.icon\?'':piece\(L\.a,L\.b,'out'\)/.test(iconSrc),'the dotted extensions must be icon-optional');
+ assert(/if\(opt\.icon&&v\.type==='U'\)continue;/.test(iconSrc),'the hyperideal square is not drawn in an icon');
+ assert(/fill-rule="\$\{rule\}"/.test(iconSrc)&&/const rule=opt\.icon\?'nonzero':'evenodd';/.test(iconSrc),'crossed icons must shade both lobes (nonzero)');
+ assert(/patternIconSVG\(name,crossed=!!window\.crossedOn\)/.test(pageSource2)&&/kleinBuildSVG\(c,64,52,\{fitU:true,icon:true\}\)/.test(pageSource2),'the icons must use the icon option');
+ assert(/kleinFigureSVG\(f/.test(pageSource2),'the page view keeps its own drawing');
+ // The page's Klein view still shows extensions and squares
+ const viewSrc=pageSource2.slice(pageSource2.indexOf('function kleinFigureSVG('));
+ assert(!/icon:true/.test(viewSrc.slice(0,3000)),'the Klein view must not be drawn as an icon');
+});
 // ---- Round 13: crossed buttons with genuinely crossed icons ----
 const selfIntersects=P=>{const seg=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return false;const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;return t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6;};
  for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;if(seg(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]))return true;}return false;};
-const CROSSED_ICON={IIU:[0.6,2.6,2.8],IUU:[2.6,0.4,2.8],UUU:[0.2,0.85,1.55]};
+const CROSSED_ICON={IIU:[0.2,2,1.8],IUU:[2,1.2,2.4],UUU:[0.2,0.85,1.55]};
 // how much the outline overlaps itself, as a fraction of the disk: a visible crossing, not a hairline
 function overlapArea(P){const segs=[];for(let i=0;i<P.length;i++)segs.push([P[i],P[(i+1)%P.length]]);
  const inside=(x,y)=>{let n=false;for(let i=0,j=P.length-1;i<P.length;j=i++){if(((P[i].y>y)!==(P[j].y>y))&&(x<(P[j].x-P[i].x)*(y-P[i].y)/(P[j].y-P[i].y)+P[i].x))n=!n;}return n;};
@@ -307,7 +319,7 @@ test('× buttons: every crossed icon is a crossed figure whose outline self-inte
   // and the solver gives it back as a crossed solution for the data the UI would enter
   const ptn=G.patterns.find(p=>p.name===name),q=G.quantities(ptn,true,v);
   // The three data a person would enter for this figure, one per figure: IIU θ1, θ3, d1; IUU θ2, θ3, d1; UUU s1, s2, s3.
-  const given={IIU:[q[0],null,q[2],null,q[4],null],IUU:[null,q[1],q[2],q[3],null,null],UUU:[null,null,null,q[3],q[4],q[5]]}[name];
+  const given={IIU:[q[0],null,null,q[3],q[4],null],IUU:[null,q[1],q[2],q[3],null,null],UUU:[null,null,null,q[3],q[4],q[5]]}[name];
   const sol=G.solve(name,true,given);assert(sol.ok,`${name}: UI data do not solve: ${sol.error}`);assert(sol.solutions.some(x=>x.crossed),`${name}: no crossed solution for the icon data`);
   const c=kleinContext.kleinConstruction(f);assert(selfIntersects(c.corners),`${name}: the Klein outline does not cross itself`);
   // Visible at icon size: two non-adjacent edges cross strictly inside both (a proper crossing, not a touch at a
@@ -325,7 +337,7 @@ test('the crossed icon path has no fallback to the plain figure',()=>{
  const body=src.slice(0,src.indexOf('\nconst LK='));
  assert(!/catch/.test(body),'iconFigure must not swallow a failure and draw plain');
  assert(/if\(!f\.crossed\)throw/.test(body),'iconFigure must refuse a plain figure for a crossed icon');
- assert(/const SHOWCASE_CROSSED=\{IIU:\[0\.6,2\.6,2\.8\],IUU:\[2\.6,0\.4,2\.8\],UUU:\[0\.2,0\.85,1\.55\]\}/.test(pageSource2),'crossed icon data');
+ assert(/const SHOWCASE_CROSSED=\{IIU:\[0\.2,2,1\.8\],IUU:\[2,1\.2,2\.4\],UUU:\[0\.2,0\.85,1\.55\]\}/.test(pageSource2),'crossed icon data');
 });
 
 test('× buttons: the seven buttons, each crossed button solving with crossed=true and no checkbox anywhere',async()=>{
