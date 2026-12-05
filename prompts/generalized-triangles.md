@@ -290,3 +290,7 @@ three data: AAA = III with three angles 0, IIA = III with one angle 0 and two mo
 angles 0 and one more datum, etc. The engine keeps its ten internal patterns; the page maps "I with angle 0"
 (or "U with d = 0") to the internal A pattern before calling the engine. The figure name says what it is
 ("triangle with one ideal vertex", "ideal triangle", "quadrilateral with two ideal vertices", ...).
+
+Picker (owner decision, 2026-12-05): the crossed variants are buttons of their own, marked ×, in place of
+the crossed checkbox: **III · IIU · IIU× · IUU · IUU× · UUU · UUU×**, each with its Klein icon (the ×
+icons show the self-intersecting figure).
