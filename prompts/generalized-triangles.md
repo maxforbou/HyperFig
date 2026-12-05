@@ -278,3 +278,15 @@ figures built by `GTRI.figure` and measured on the drawing (relative error ~1e-1
 
 In the tests, check every formula above against the drawn figure, and check that VVU with two right
 angles is rejected with a clear message.
+
+## 3e. Asymptotic pairs as angle 0 (owner decision, 2026-12-05)
+
+An asymptotic pair is the limit θ → 0 of an intersecting pair (and also d → 0 of an ultraparallel pair):
+in 3b it has C = 1, S = 0. So the page shows **four patterns**, by the number of ultraparallel pairs:
+**III** (triangle), **IIU** (quadrilateral), **IUU** (pentagon), **UUU** (hexagon), each with its crossed
+variant where one exists. An angle of 0 (checkbox "ideal (0)" next to the angle field, or typing 0; also
+d = 0 in a U field) makes that pair asymptotic and counts as one given datum, so every figure needs exactly
+three data: AAA = III with three angles 0, IIA = III with one angle 0 and two more data, AAU = IIU with both
+angles 0 and one more datum, etc. The engine keeps its ten internal patterns; the page maps "I with angle 0"
+(or "U with d = 0") to the internal A pattern before calling the engine. The figure name says what it is
+("triangle with one ideal vertex", "ideal triangle", "quadrilateral with two ideal vertices", ...).
