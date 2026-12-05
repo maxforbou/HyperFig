@@ -127,6 +127,18 @@ test('right panel has fixed Tool options and Selection over four accessible tabs
  if(!/\$\('snapToggle'\)/.test(html))throw Error('settings handlers missing');
  if(!/function showTab\(/.test(html)||!/ArrowRight/.test(html))throw Error('keyboard tab navigation missing');
 });
+// Round 5: menus + switches in the top bar.
+test('top bar has File/Export menus, model switch, icon actions and a scene bar',()=>{
+ for(const id of['menuBtn-file','menuBtn-export','menuList-file','menuList-export','newBtn','openBtn','saveBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(`id="${id}"`))throw Error('missing #'+id);
+ if(!/aria-haspopup="menu"/.test(html)||!/role="menu"/.test(html)||!/role="menuitem"/.test(html))throw Error('menu ARIA missing');
+ for(const k of['Ctrl+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
+ if(!/aria-pressed="true"[^>]*title="Poincaré disk/.test(html))throw Error('model switch initial state');
+ if(!/function sceneFileName\(/.test(html)||!/dirtyDot/.test(html))throw Error('scene name/dirty marker wiring');
+ if(!/data-tip="Zoom to fit" data-shortcut="Ctrl\+0"/.test(html))throw Error('icon tooltip data missing');
+ const ui=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
+ const snap=ui.slice(ui.indexOf('function snapshot(){'),ui.indexOf('\n',ui.indexOf('function snapshot(){')));
+ if(!/dirty/.test(snap))throw Error('undo snapshot must not depend on the dirty flag');
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
