@@ -115,6 +115,18 @@ test('the tool hint has a single home: the status bar',()=>{
  if(/\$\('hint'\)/.test(html))throw Error('floating hint still updated');
  if(!/message\(HINTS\[t\]/.test(html))throw Error('status-bar hint not wired');
 });
+// Round 4: fixed Tool options/Selection over an accessible tab strip.
+test('right panel has fixed Tool options and Selection over four accessible tabs',()=>{
+ const ids=['quantity','circleMode','measureMode','inspector','layers','styles','objectList','snapToggle','gridSelect','gridStep','angleSnap','decimals','styleSelect','styleColor','styleWidth','styleDash','addLayer'];
+ for(const id of ids)if(!html.includes(`id="${id}"`))throw Error('missing control #'+id);
+ for(const t of['layers','styles','objects','settings'])if(!html.includes(`id="tab-${t}"`)||!html.includes(`data-tab="${t}"`))throw Error('missing tab '+t);
+ if(!/role="tablist"/.test(html))throw Error('tab strip lacks role=tablist');
+ if(!/id="toolOptionsTitle"/.test(html)||!/id="selectionTitle"/.test(html))throw Error('fixed sections missing');
+ const stripStart=html.indexOf('class="tabstrip"'),fixed=html.indexOf('class="side-fixed"');
+ if(fixed<0||fixed>stripStart)throw Error('fixed sections must precede the tab strip');
+ if(!/\$\('snapToggle'\)/.test(html))throw Error('settings handlers missing');
+ if(!/function showTab\(/.test(html)||!/ArrowRight/.test(html))throw Error('keyboard tab navigation missing');
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 

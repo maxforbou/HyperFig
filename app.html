@@ -37,11 +37,25 @@ header{grid-area:head;display:flex;align-items:center;gap:6px;padding:6px 10px;b
 .tool-tip{position:fixed;z-index:10;pointer-events:none;max-width:230px;padding:4px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px rgba(0,0,0,.18);font-size:11px;line-height:1.3;display:none;white-space:normal}
 .tool-tip b{font-weight:650}.tool-tip kbd{margin-left:5px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font:10px ui-monospace,monospace;color:var(--muted)}
 #canvasWrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--canvas)}#canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#side{grid-area:side;border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:10px}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
+#side{grid-area:side;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
+.side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.side-fixed h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:650}
+.tabstrip{display:flex;flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tabstrip::-webkit-scrollbar{display:none}
+.tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:var(--sel)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tabpanels{flex:1 1 auto;min-height:120px;display:flex;flex-direction:column}
+.tabpanel{display:none;flex:1 1 auto;min-height:120px;overflow:auto;padding:8px 10px;outline-offset:-2px}
+.tabpanel.active{display:block}
+.tabpanel:focus-visible{outline:2px solid var(--accent)}
+.tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 #status{grid-area:status;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);background:var(--panel);padding:3px 10px;color:var(--muted);white-space:nowrap;overflow:hidden}#message{color:var(--ink);overflow:hidden;text-overflow:ellipsis}.error{color:#b42318!important}
+.side-fixed .row{flex-wrap:wrap}.side-fixed .row>label{flex:1 1 90px;min-width:0}.side-fixed .row input,.side-fixed .row select{flex:0 1 auto;max-width:100%}.side-fixed .block .small{font-size:11px}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--accent)}
-@media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 200px}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
+@media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 </style>
 </head>
@@ -59,24 +73,34 @@ svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;s
 <nav id="tools" aria-label="Construction tools" role="toolbar" aria-orientation="vertical"></nav><div id="toolTip" class="tool-tip" role="tooltip"></div>
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg></main>
 <aside id="side">
- <details open><summary>Tool options</summary>
-  <div class="row"><label for="quantity">Exact quantity</label><span class="badge">optional</span></div>
-  <input id="quantity" class="wide" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
-  <div id="quantityInfo" class="small">Used by circle, distance, angle, hypercycle and horocycle tools.</div>
-  <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">center + radius</option><option value="three">through 3 points</option></select></div>
-  <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</option></select></div>
- </details>
- <details open><summary>Selection</summary><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></details>
- <details open><summary>Snapping & grid</summary>
-  <div class="row"><label for="snapToggle">Snap to objects</label><input id="snapToggle" type="checkbox" checked></div>
-  <div class="row"><label for="gridSelect">Grid</label><select id="gridSelect"><option value="none">none</option><option value="euclidean">Euclidean</option><option value="hyperbolic">hyperbolic</option></select></div>
-  <div class="row"><label for="gridStep">Grid spacing</label><input id="gridStep" type="number" min="0.05" step="0.05" value="0.25"></div>
-  <div class="row"><label for="angleSnap">Angle snap (degrees)</label><input id="angleSnap" type="number" min="0" step="5" value="0"></div>
-  <div class="row"><label for="decimals">Readout decimals</label><input id="decimals" type="number" min="0" max="12" value="6"></div>
- </details>
- <details open><summary>Layers</summary><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></details>
- <details><summary>Stylesheets</summary><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"></div><div class="row"><label for="styleWidth">Stroke width</label><input id="styleWidth" type="number" min="0.2" step="0.2" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><input id="styleDash" class="wide" placeholder="e.g. 5 4"></div></details>
- <details open><summary>Objects</summary><div id="objectList" class="list"></div></details>
+ <div class="side-fixed">
+  <section class="block" aria-labelledby="toolOptionsTitle"><h2 id="toolOptionsTitle">Tool options</h2>
+   <div class="row"><label for="quantity">Exact quantity</label><span class="badge">optional</span></div>
+   <input id="quantity" class="wide" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
+   <div id="quantityInfo" class="small">Used by circle, distance, angle, hypercycle and horocycle tools.</div>
+   <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">center + radius</option><option value="three">through 3 points</option></select></div>
+   <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</option></select></div>
+  </section>
+  <section class="block" aria-labelledby="selectionTitle"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
+ </div>
+ <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
+  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers">Layers</button>
+  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles">Styles</button>
+  <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tab="objects">Objects</button>
+  <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
+ </div>
+ <div class="tabpanels">
+  <section class="tabpanel active" role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" tabindex="0" data-panel="layers"><h2>Layers</h2><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></section>
+  <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Stylesheets</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"></div><div class="row"><label for="styleWidth">Stroke width</label><input id="styleWidth" type="number" min="0.2" step="0.2" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><input id="styleDash" class="wide" placeholder="e.g. 5 4"></div></section>
+  <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
+  <section class="tabpanel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" data-panel="settings"><h2>Settings</h2>
+   <div class="row"><label for="snapToggle">Snap to objects</label><input id="snapToggle" type="checkbox" checked></div>
+   <div class="row"><label for="gridSelect">Grid</label><select id="gridSelect"><option value="none">none</option><option value="euclidean">Euclidean</option><option value="hyperbolic">hyperbolic</option></select></div>
+   <div class="row"><label for="gridStep">Grid spacing</label><input id="gridStep" type="number" min="0.05" step="0.05" value="0.25"></div>
+   <div class="row"><label for="angleSnap">Angle snap (degrees)</label><input id="angleSnap" type="number" min="0" step="5" value="0"></div>
+   <div class="row"><label for="decimals">Readout decimals</label><input id="decimals" type="number" min="0" max="12" value="6"></div>
+  </section>
+ </div>
 </aside>
 <footer id="status"><span id="coords">—</span><span id="message">Select a tool to begin.</span><span class="spacer"></span><span id="zoom">100%</span></footer>
 </div>
@@ -349,7 +373,7 @@ const TOOL_GROUPS=[
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Click to create a centered regular {p,q} reflection tessellation.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function initialState(){return{version:1,name:'HyperDraw scene',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'var(--style-main)',width:1.6,dash:''},construction:{color:'var(--style-construction)',width:1,dash:'5 4'},accent:{color:'var(--style-accent)',width:1.8,dash:''},measure:{color:'var(--style-measure)',width:1.2,dash:'2 3'}},view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:'light'};}
-let state=initialState(),autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null;
+let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null;
 const objectById=id=>state.objects.find(o=>o.id===id);
 const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
 function snapshot(){return JSON.stringify(state);}
@@ -444,6 +468,9 @@ function renderGrid(parent){if(state.grid==='none')return;const {w,h}=size();if(
 let renderQueued=false,renderDirty=false;
 function schedule(){renderDirty=true;if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(renderDirty){renderDirty=false;render();}});}
 function syncUI(){document.documentElement.dataset.theme=state.theme;$('themeBtn').textContent=state.theme==='light'?'Dark':'Light';$('modelBtn').textContent=state.view.model==='disk'?'Disk model':'Half-plane';$('gridSelect').value=state.grid;$('gridStep').value=state.gridStep;$('snapToggle').checked=state.snap;$('angleSnap').value=state.angleSnap;$('decimals').value=state.decimals;renderLayers();renderStyles();}
+const TAB_IDS=['layers','styles','objects','settings'];
+function showTab(name,focus=false){if(!TAB_IDS.includes(name))name='layers';activeTab=name;for(const t of document.querySelectorAll('[data-tab]')){const on=t.dataset.tab===name;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;if(on&&focus)t.focus();}for(const panel of document.querySelectorAll('[data-panel]')){const on=panel.dataset.panel===name;panel.classList.toggle('active',on);panel.hidden=!on;}schedule();}
+function initTabs(){const strip=document.querySelector('[data-tabstrip]');strip.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab)showTab(tab.dataset.tab,true);});strip.addEventListener('keydown',e=>{const i=TAB_IDS.indexOf(activeTab);let next=null;if(e.key==='ArrowRight')next=(i+1)%TAB_IDS.length;else if(e.key==='ArrowLeft')next=(i-1+TAB_IDS.length)%TAB_IDS.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=TAB_IDS.length-1;if(next!==null){e.preventDefault();showTab(TAB_IDS[next],true);}});showTab(activeTab);}
 function setTool(t){tool=t;steps=[];document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
 function initTools(){const root=$('tools');root.replaceChildren();const tip=$('toolTip');const show=ev=>{const b=ev.currentTarget,key=SHORTCUTS[b.dataset.tool];tip.innerHTML=`<b>${b.dataset.toolName||b.dataset.tool}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=b.getBoundingClientRect();tip.style.left=(r.right+7)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top))+'px';};const hide=()=>{tip.style.display='none';};
  for(const[group,tools]of TOOL_GROUPS){const section=document.createElement('section');section.className='toolgroup';section.setAttribute('aria-label',group);const cap=document.createElement('div');cap.className='caption';cap.textContent=group;const grid=document.createElement('div');grid.className='toolgrid';section.append(cap,grid);
@@ -574,7 +601,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
-initTools();bindUI();syncUI();fitView();schedule();
+initTools();initTabs();bindUI();syncUI();fitView();schedule();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
 requestAnimationFrame(()=>{fitView();setTimeout(()=>{if(autoFit)fitView();},60);});
 </script>
