@@ -216,7 +216,7 @@ function mini(name){const types=[...name],colours=['A','B','C'],lines=['M8 46C12
 // Representative figures for the picker: angles about 1 rad, orthogeodesic lengths about 0.5.
 // Representative figures per base pattern, chosen so the truncated figure is large and the hyperideal
 // vertices lie at Klein radius about 1.2-1.5. (I = intersect: angle; A = asymptotic: ideal; U = ultraparallel: length.)
-const SHOWCASE_DATA={III:[1.0,1.0,1.0],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[2.3,2.3,0.7],IAU:[1.8,0,0.6],AAU:[0,0,0.8],IUU:[2.0,0.6,0.6],AUU:[0,0.9,0.9],UUU:[1.0,1.0,1.0]};
+const SHOWCASE_DATA={III:[1.0,1.0,1.0],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[2.3,2.3,0.7],IAU:[0.3,0,0.9],AAU:[0,0,0.8],IUU:[0.2,0.9,0.9],AUU:[0,0.9,0.9],UUU:[1.0,1.0,1.0]};
 const SHOWCASE_CROSSED={AAU:[0,0,1.0],AUU:[0,1.0,1.0],UUU:[1.15,1.0,1.0]};
 const ICON_CACHE=new Map();
 function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
