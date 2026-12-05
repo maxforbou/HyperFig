@@ -11,13 +11,13 @@ function test(name,fn){try{fn();passed++;console.log('ok',name);}catch(e){failed
 function close(a,b,tol=1e-8){assert(Number.isFinite(a)&&Number.isFinite(b),`${a}, ${b}`);assert(Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);}
 let seed=0x41c6ce57;function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
 const pairs=[[1,2],[0,2],[0,1]];
-function randomVertices(p,crossed=false){let v;for(let n=0;n<100000;n++){v=p.types.map(t=>t==='V'?(.08+.84*Math.PI*random()):t==='U'?(.08+2.5*random()):0);if(G.realizable(p,crossed,v)&&G.det(G.gram(p,crossed,v))<-.00001&&(p.name!=='VVV'||v[0]+v[1]+v[2]<Math.PI))return v;}throw Error('cannot generate '+p.name);}
+function randomVertices(p,crossed=false){let v;for(let n=0;n<100000;n++){v=p.types.map(t=>t==='I'?(.08+.84*Math.PI*random()):t==='U'?(.08+2.5*random()):0);if(G.realizable(p,crossed,v)&&G.det(G.gram(p,crossed,v))<-.00001&&(p.name!=='III'||v[0]+v[1]+v[2]<Math.PI))return v;}throw Error('cannot generate '+p.name);}
 for(const p of G.patterns){for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;test(`${p.name}${crossed?' crossed':''}: construction reproduces Gram and six quantities`,()=>{for(let sample=0;sample<30;sample++){const v=randomVertices(p,crossed),mat=G.gram(p,crossed,v),q=G.quantities(p,crossed,v),f=G.figure({pattern:p,crossed,vertices:v});for(let i=0;i<3;i++)for(let j=0;j<3;j++)close(f.gram[i][j],mat[i][j],2e-8);for(let i=0;i<6;i++){if(Number.isFinite(q[i]))close(f.quantities[i],q[i]);else assert.equal(f.quantities[i],q[i]);}for(let k=0;k<3;k++)if(p.types[k]==='U')for(const foot of f.feet[k]){const n=f.normals[foot.line];close(n[0]*foot.lorentz[0]+n[1]*foot.lorentz[1]-n[2]*foot.lorentz[2],0);}}});}}
-test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='V'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});
+test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='I'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});
 // Section 5 with the conventions of spec 3b/3c: a source figure is described by its figure (interior)
 // angles, unsigned sides and type; "crossed" for patterns with a V vertex is a property of the figure.
-function admissibleIds(p,q){return [0,1,2,3,4,5].filter(i=>Number.isFinite(q[i])&&!(i<3&&p.types[i]==='I'));}
-function randomFigure(p,crossed){const gc=p.types.includes('V')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.quantities(p,true,v).slice(3):c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
+function admissibleIds(p,q){return [0,1,2,3,4,5].filter(i=>Number.isFinite(q[i])&&!(i<3&&p.types[i]==='A'));}
+function randomFigure(p,crossed){const gc=p.types.includes('I')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.quantities(p,true,v).slice(3):c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
 for(const p of G.patterns)for(const crossed of [false,true]){
  if(crossed&&!p.crossable)continue;
  test(`${p.name}${crossed?' crossed':''}: every admissible data choice recovers its source figure`,()=>{
@@ -34,28 +34,28 @@ for(const p of G.patterns)for(const crossed of [false,true]){
  });
  test(`${p.name}${crossed?' crossed':''}: displayed laws hold on the drawn figure`,()=>{
   for(let n=0;n<12;n++){
-   const {q}=randomFigure(p,crossed),r=G.solve(p,crossed,q.slice(0,3).map((x,i)=>p.types[i]==='I'?null:x).concat([null,null,null]));
+   const {q}=randomFigure(p,crossed),r=G.solve(p,crossed,q.slice(0,3).map((x,i)=>p.types[i]==='A'?null:x).concat([null,null,null]));
    assert(r.ok,r.error);
    for(const s of r.solutions)for(const identity of G.identities(p,crossed,{solution:s})){const x=identity.check(s);assert(Math.abs(x)<1e-8,`${identity.text}: residual ${x}`);}
   }
  });
 }
 test('sign classes match the drawn crossings (spec 3b)',()=>{
- for(const name of ['VVU','VIU','VUU']){const p=G.patterns.find(p=>p.name===name);
+ for(const name of ['IIU','IAU','IUU']){const p=G.patterns.find(p=>p.name===name);
   for(let n=0;n<300;n++){const v=randomVertices(p,false),c=G.classify(p,false,v),f=G.figure({pattern:p,crossed:false,vertices:v});
    const crosses=f.crossings.some(Boolean);if(c.type==='crossed')assert(crosses,`${name} ${c.signed} should cross`);if(c.type==='plain')assert(!crosses,`${name} ${c.signed} should not cross`);}}
  const p=G.patterns.find(p=>p.name==='UUU');for(let n=0;n<100;n++){const v=randomVertices(p,true),L=G.lawData(p,true,v);assert(L.signed.every(x=>x<0),'crossed hexagon sides all negative');}
 });
 test('VVU from vertex data: at most one plain and one crossed figure',()=>{
- for(let n=0;n<200;n++){const a=.1+2.9*random(),b=.1+2.9*random(),d=.1+2*random();for(const crossed of [false,true]){const r=G.solve('VVU',crossed,[a,b,d,null,null,null]);if(r.ok)assert.equal(r.solutions.length,1);}}
+ for(let n=0;n<200;n++){const a=.1+2.9*random(),b=.1+2.9*random(),d=.1+2*random();for(const crossed of [false,true]){const r=G.solve('IIU',crossed,[a,b,d,null,null,null]);if(r.ok)assert.equal(r.solutions.length,1);}}
 });
 test('right-angle subcases (spec 3d) hold on the drawn figure',()=>{
- const R=Math.PI/2,cases=[['VVV',[.4,.7,R]],['VVV',[R,.3,.5]],['VVI',[R,.6,0]],['VVU',[R,.8,.9]],['VVU',[.7,R,1.2]],['VUU',[R,.8,1.1]],['VIU',[R,0,.9]]];
- for(const [name,v] of cases){const r=G.solve(name,false,v.map((x,i)=>name[i]==='I'?null:x).concat([null,null,null]));assert(r.ok,`${name}: ${r.error}`);
+ const R=Math.PI/2,cases=[['III',[.4,.7,R]],['III',[R,.3,.5]],['IIA',[R,.6,0]],['IIU',[R,.8,.9]],['IIU',[.7,R,1.2]],['IUU',[R,.8,1.1]],['IAU',[R,0,.9]]];
+ for(const [name,v] of cases){const r=G.solve(name,false,v.map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));assert(r.ok,`${name}: ${r.error}`);
   const ids=G.identities(name,false,{solution:r.solutions[0]});assert(ids.some(i=>/Right|Lambert|pentagon|ideal vertex/.test(i.text)),`${name}: no right-angle law shown`);
   for(const i of ids){const x=i.check(r.solutions[0]);assert(Math.abs(x)<1e-8,`${name} ${i.text}: ${x}`);}}
- let r=G.solve('VVU',false,[R,R,1,null,null,null]);assert(!r.ok&&r.error.includes('zero'),'two right angles in VVU must be rejected');
- r=G.solve('VVV',false,[R,R,.3,null,null,null]);assert(!r.ok);
+ let r=G.solve('IIU',false,[R,R,1,null,null,null]);assert(!r.ok&&r.error.includes('zero'),'two right angles in VVU must be rejected');
+ r=G.solve('III',false,[R,R,.3,null,null,null]);assert(!r.ok);
 });
 test('disk drawing independently measures every finite side and vertex',()=>{
  for(const p of G.patterns)for(const crossed of [false,true]){
@@ -68,12 +68,12 @@ test('disk drawing independently measures every finite side and vertex',()=>{
     const measured=Math.acosh(1+2*d2/((1-rr(a))*(1-rr(b))));
     close(measured,Math.abs(side.length),2e-7);
    }
-   for(let k=0;k<3;k++)if(p.types[k]==='I')close(Math.hypot(f.points[k].x,f.points[k].y),1);
+   for(let k=0;k<3;k++)if(p.types[k]==='A')close(Math.hypot(f.points[k].x,f.points[k].y),1);
   }
  }
 });
 test('crossed figures really cross and plain right hexagons do not',()=>{
- for(const name of ['VVU','VIU','IIU','VUU','IUU','UUU']){
+ for(const name of ['IIU','IAU','AAU','IUU','AUU','UUU']){
   const p=G.patterns.find(p=>p.name===name);
   let f;for(let n=0;n<1000;n++){const v=randomVertices(p,true),candidate=G.figure({pattern:p,crossed:true,vertices:v});if(candidate.crossings.some(Boolean)){f=candidate;break;}}
   assert(f,`${name} crossed has no crossing`);
@@ -85,18 +85,18 @@ test('crossed figures really cross and plain right hexagons do not',()=>{
  }
 });
 test('SSA triangle has exactly two solutions',()=>{
- const given=[0.20862519389205153,null,null,3.045275084261632,3.997725940251467,null],r=G.solve('VVV',false,given);
+ const given=[0.20862519389205153,null,null,3.045275084261632,3.997725940251467,null],r=G.solve('III',false,given);
  assert(r.ok);assert.equal(r.solutions.length,2);close(r.solutions[0].quantities[5],3.4600693497242895,2e-7);close(r.solutions[1].quantities[5],1.0231053579957734,2e-7);
 });
 test('impossible and degenerate data produce useful messages',()=>{
- let r=G.solve('VVV',false,[2,1,1,null,null,null]);assert(!r.ok&&r.error.includes('angle sum'));
- r=G.solve('VVV',false,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('strictly between'));
- r=G.solve('IUU',true,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('det G'));
+ let r=G.solve('III',false,[2,1,1,null,null,null]);assert(!r.ok&&r.error.includes('angle sum'));
+ r=G.solve('III',false,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('strictly between'));
+ r=G.solve('AUU',true,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('det G'));
  r=G.solve('UUU',false,[1,null,null,null,null,null]);assert(!r.ok&&r.error.includes('exactly 3'));
- r=G.solve('VVV',false,[null,null,null,.1,.1,5]);assert(!r.ok);
+ r=G.solve('III',false,[null,null,null,.1,.1,5]);assert(!r.ok);
 });
 test('JSON round trip keeps pattern, variant, and given formula data',()=>{
- const state={pattern:'VUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'VUU');assert.equal(decoded.crossed,true);
+ const state={pattern:'AUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'AUU');assert.equal(decoded.crossed,true);
 });
 // ---- Page wiring (outside the engine block): identities receive the solution and right angles, labels are offset.
 const pageSource=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
@@ -124,5 +124,18 @@ test('the page offers a Poincare | Klein switch and exports the Klein view',()=>
  assert(/function kleinFigureSVG\(/.test(pageSource),'Klein renderer missing');
  assert(/function tikzKlein\(/.test(pageSource),'Klein TikZ export missing');
  assert(/% Klein model/.test(pageSource),'Klein comment missing');
+});
+// Round 7: old pattern names are converted on load (one table; III, IIU and IUU changed meaning).
+test('an old-name state file loads as the new pattern',()=>{
+ const legacy={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
+ for(const [oldName,newName] of Object.entries(legacy)){
+  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:['pi/3',null,null,null,null,null]});
+  const decoded=G.parseState(json);
+  assert.equal(decoded.pattern,newName,`${oldName} should load as ${newName}`);
+  if(oldName!==newName)assert.equal(decoded.legacyPattern,oldName);
+  assert.deepEqual(Array.from(decoded.given),['pi/3',null,null,null,null,null]);
+ }
+ const fresh=G.parseState(JSON.stringify({version:1,pattern:'IAU',crossed:false,given:[null,null,null,null,null,null]}));
+ assert.equal(fresh.pattern,'IAU');assert.equal(fresh.legacyPattern,undefined);
 });
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
