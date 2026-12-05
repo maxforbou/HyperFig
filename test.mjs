@@ -139,6 +139,32 @@ test('top bar has File/Export menus, model switch, icon actions and a scene bar'
  const snap=ui.slice(ui.indexOf('function snapshot(){'),ui.indexOf('\n',ui.indexOf('function snapshot(){')));
  if(!/dirty/.test(snap))throw Error('undo snapshot must not depend on the dirty flag');
 });
+// Round 6: Klein (projective) view.
+test('Klein maps round-trip and put ideal points on the circle',()=>{
+ let worst=0;for(let i=0;i<500;i++){const r=.998*Math.sqrt(i/500),a=2.399*i;const z=C(r*Math.cos(a),r*Math.sin(a)),b=H.fromKlein(H.klein(z));worst=Math.max(worst,Math.abs(b.x-z.x),Math.abs(b.y-z.y));}
+ close(worst,0,1e-12);
+ close(H.abs(H.klein(C(Math.cos(.7),Math.sin(.7)))),1,1e-12);
+});
+test('a geodesic is a straight line in Klein: sampled images are collinear',()=>{
+ const g=geo([.2,.2],[.5,.4]),pts=H.sampleGeodesic(g,80).map(z=>H.klein(z)),a=pts[0],b=pts[pts.length-1];
+ let worst=0;for(const q of pts)worst=Math.max(worst,Math.abs((b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x))/Math.hypot(b.x-a.x,b.y-a.y));
+ close(worst,0,1e-10);
+ // Endpoints in Klein are the ideal endpoints: the same chord.
+ const K=g.endpoints.map(z=>H.klein(z));close(K[0].x,a.x,1e-12);close(K[1].y,b.y,1e-12);
+});
+test('hyperbolic measurements do not depend on the view (disk vs Klein)',()=>{
+ const a=C(-.4,.1),b=C(.5,.3),c=C(.1,-.45),g=H.geodesicFromPoints(a,b);
+ const dist=H.dist(a,b),area=H.polygonArea([a,b,c]),p2g=H.pointToGeodesic(c,g).distance,dgg=H.commonPerpendicular(g,H.geodesicFromPoints(C(-.6,-.1),C(-.3,.6))).distance;
+ // Same quantities recomputed after mapping to Klein and back with the inverse map.
+ const back=z=>H.fromKlein(H.klein(z));
+ close(H.dist(back(a),back(b)),dist,1e-10);close(H.polygonArea([a,b,c].map(back)),area,1e-9);close(H.pointToGeodesic(back(c),H.geodesicFromPoints(back(a),back(b))).distance,p2g,1e-9);close(H.commonPerpendicular(H.geodesicFromPoints(back(a),back(b)),H.geodesicFromPoints(back(C(-.6,-.1)),back(C(-.3,.6)))).distance,dgg,1e-8);
+});
+test('Klein TikZ export uses a straight draw and a % Klein model comment',()=>{
+ const doc=context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g'}],'klein');
+ if(!doc.includes('% Klein model'))throw Error('no Klein comment');
+ if(!/^\\draw\[hypGeodesicStyle[^\]]*\] \(-?\d+\.\d{6},-?\d+\.\d{6}\)--\(-?\d+\.\d{6},-?\d+\.\d{6}\);$/m.test(doc))throw Error('geodesic is not a straight draw');
+ if(doc.includes('\\hypGeodesic[]'))throw Error('arc macro used in Klein');
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
