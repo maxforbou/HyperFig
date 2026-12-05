@@ -185,10 +185,18 @@ function compileTikZ(name,tex){const dir=path.join(root,'.scratch');fs.mkdirSync
  assert(m,`${name}: no page size in pdfinfo`);const [w,h]=[Number(m[1]),Number(m[2])];
  assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
  return{w,h};}
+// Round 10: a named style a \node takes must colour its text, never draw a frame around it.
+const TIKZSET_RE=/\\tikzset\{([^/}]+)\/\.style=\{([^}]*)\}\}/g;
+function nodeStyleText(tex,key){for(const m of tex.matchAll(TIKZSET_RE))if(m[1]===key)return m[2];return null;}
+function assertNoNodeFrames(tex){const problems=[];
+ for(const m of tex.matchAll(TIKZSET_RE)){const key=m[1],body=m[2];if((key==='label'||/^hypLabel/.test(key))&&/(^|,)\s*draw\s*=/.test(body))problems.push(key+': '+m[0]);}
+ for(const line of tex.split('\n')){if(/^\\hypLabel[A-D]?\[/.test(line)){const opts=line.slice(line.indexOf('[')+1,line.indexOf(']'));if(/(^|,)\s*draw\s*=/.test(opts))problems.push(line);}}
+ if(problems.length)throw Error('a label style draws a frame: '+problems.join(' | '));}
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const r=compileTikZ('hyperdraw-export',context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','paper'));});
 else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
 // ---- Round 6: style presets, per-object overrides, the canvas context menu ----
+test('no preset draws a frame around a label: node styles set text=, never draw=',()=>{for(const name of P('PRESET_NAMES')){const doc=PREAMBLE(name);assertNoNodeFrames(doc);const t=nodeStyleText(doc,'label');assert(t!==null&&/text=/.test(t)&&!/draw/.test(t),`${name} label style: ${t}`);}const doc=context.tikzDocument([{id:'l',kind:'label',styleName:'label',style:'label',point:C(0,0),text:'$A$'}],'disk','colour');assertNoNodeFrames(doc);const l=doc.split('\n').find(l=>/^\\hypLabel/.test(l));assert(l&&!/draw=/.test(l),'label item carries a stroke: '+l);});
 test('style presets are complete stylesheets and the preset drives the TikZ style keys',()=>{
  for(const name of P('PRESET_NAMES')){const p=PRESETS[name];for(const key of KEYS){const s=p.styles[key];assert(s&&s.color&&Number(s.width)>0,`${name}.${key} incomplete`);}assert(p.palette.length>=4,`${name} palette`);}
  const paper=PREAMBLE('paper'),lecture=PREAMBLE('lecture');
@@ -299,6 +307,9 @@ else{
     assert(tex.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'object colour not defined');
     for(const key of['main','construction','accent','measure','label'])assert(new RegExp('\\\\tikzset\\{'+key+'/\\.style=').test(tex),`style key ${key} not defined`);
     assert(!/\[[^\]]*palette:/.test(tex.split('\n').filter(l=>/^\\hyp/.test(l)).join('\n')),'a palette slot leaked into the options');
+    assertNoNodeFrames(tex);
+    assert(/text=/.test(nodeStyleText(tex,'label')||''),'the label style must set the text colour: '+nodeStyleText(tex,'label'));
+    assert(/\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),'the dotted override must survive');
     const size=compileTikZ('hyperdraw-scene',tex);assert(size.w<220&&size.h<220,`page ${size.w}x${size.h}`);
    }finally{await browser.close();}
   });
