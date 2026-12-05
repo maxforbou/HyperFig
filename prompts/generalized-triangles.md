@@ -4,6 +4,27 @@ A **generalized triangle** is the figure cut out by three geodesics g₁, g₂, 
 intersection pattern, gives any admissible data (angles or distances, exact formulas allowed), and the app
 shows the trigonometric identities that apply, computes the remaining quantities, and draws the figure.
 
+## 0. Delivery: standalone first, integration later
+
+Build this as a **standalone app**, not inside `app.html` (other work on `app.html` runs in parallel):
+
+- `gtriangles.html`: one self-contained offline file (same rules as HyperDraw: inline HTML/CSS/JS, SVG, no
+  network, works from `file://`), same visual style as HyperDraw, light/dark theme.
+- Inside it, all math in one pure, DOM-free block between `// ==== GTRI ENGINE (pure) ====` and
+  `// ==== END GTRI ENGINE ====`: Gram model, figure construction (points, geodesics, feet in disk
+  coordinates), solver, identities (as data: plain text, LaTeX, and a numeric check function). It must be
+  copyable verbatim into `app.html` later, so it must not depend on anything outside the block except
+  `Math`; give it a small documented API (e.g. `GTRI.patterns`, `GTRI.solve(pattern, crossed, given)`,
+  `GTRI.figure(solution)`, `GTRI.identities(pattern, crossed)`).
+- For exact formula input, either copy HyperDraw's expression parser into the page (outside the engine
+  block) or accept plain numbers plus the same function syntax; say which in the report.
+- Tests in `gtri.test.mjs` (Node), which extracts the engine block from `gtriangles.html`; section 5 applies
+  to it. Do not modify `app.html` or `test.mjs`.
+- The standalone page draws the figure in its own Poincaré-disk view (with an option for the half-plane if
+  cheap), with the quantities labelled, plus **Export SVG** and **Export TikZ** of the figure.
+- Section 4's last two bullets (moving the figure as a whole, scene objects in HyperDraw) are for the later
+  integration task. In the standalone page, provide rotate/translate of the drawn figure if simple.
+
 ## 1. Patterns
 
 Each pair {gᵢ, gⱼ} is of one of three kinds:
@@ -84,7 +105,7 @@ Use one uniform model for computing and checking, and the classical identities f
   saves to JSON (including the pattern and the given data, so it can be re-opened and edited in the panel)
   and exports to TikZ/SVG like everything else.
 
-## 5. Tests (add to `test.mjs`)
+## 5. Tests (in `gtri.test.mjs`)
 
 - For every pattern and variant: generate random valid configurations from three geodesics, measure the six
   quantities from the geometry, then for **every** admissible choice of given quantities solve and recover
