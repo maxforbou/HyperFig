@@ -49,6 +49,35 @@ test('JSON scene save/load reproduces objects and symbolic quantities exactly',(
 // §12.10: every semantic macro appears and the same document is compiled below.
 let tex='';
 test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\ln(2)',radiusPGF:'ln(2)',measureTex:'radius = \\ln(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperdraw-export.tex'),tex);});
+// Round 2: labels (naming sequence, offsets, loaded labels preserved).
+test('default point naming is A..Z, then A_1.. and skips names already in use',()=>{
+ const seq=context.pointLabelNameSequence(29,[]);
+ if(seq.join(',')!=='A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,A_1,B_1,C_1')throw Error('sequence: '+seq.join(','));
+ const skipped=context.pointLabelNameSequence(4,['A','B_1','D']);
+ if(skipped.join(',')!=='B,C,E,F')throw Error('skip rule: '+skipped.join(','));
+ if(context.pointLabelNameSequence(1,['$A$','$A_{1}$','$B$'])[0]!=='C')throw Error('subscripted/dollar labels not recognised as in use');
+});
+test('labels have an offset direction and anchor in TikZ (no bare overlapping node)',()=>{
+ const p=context.tikzLabelPlacement({angle:-Math.PI/4,dist:14},'disk');  // up-right
+ if(p.anchor!=='south west'||p.direction!=='45.00'||p.shift!=='14.0000')throw Error('placement '+JSON.stringify(p));
+ const up=context.tikzLabelPlacement({angle:-Math.PI/2,dist:10},'disk');  // above
+ if(up.anchor!=='south')throw Error('label above a point should anchor south: '+JSON.stringify(up));
+ const custom=context.tikzLabelPlacement({angle:Math.PI/6,dist:9},'disk'); // screen down-right -> label above-right
+ if(custom.anchor!=='north west'||custom.direction!=='-30.00'||custom.shift!=='9.0000')throw Error('stored direction: '+JSON.stringify(custom));
+ const doc=context.tikzDocument([{id:'o1',kind:'point',point:C(0,0)},{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',...(context.tikzLabelPlacement({angle:-Math.PI/4,dist:14},'disk'))}]);
+ if(!doc.includes('\\hypLabelD[]{0.000000}{0.000000}{south west}{$A_1$}{45.00}{14.0000}'))throw Error('offset label macro missing:'+doc.slice(doc.indexOf('o1-label')).slice(0,250));
+ if(doc.includes(' at (0.000000,0.000000) {$A_1$}'))throw Error('label emitted without offset');
+ if(!doc.includes('anchor=#4'))throw Error('label macro lacks an anchor key');
+ const plain=context.tikzDocument([{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',anchor:'west'}]);
+ if(!plain.includes('\\hypLabelA[]{0.000000}{0.000000}{west}{$A_1$}'))throw Error('anchored label macro missing');
+});
+test('subscript label A_1 survives JSON with its offset and exports as $A_1$',()=>{
+ const o={id:'o1',type:'point',label:'A_1',labelOffset:{angle:-Math.PI/4,dist:14}};
+ const back=JSON.parse(JSON.stringify(o));
+ assert(back.label==='A_1'&&back.labelOffset.angle===o.labelOffset.angle&&back.labelOffset.dist===14);
+ const doc=context.tikzDocument([{id:'o1-label',kind:'label',point:C(0,0),text:'$A_1$',...context.tikzLabelPlacement(o.labelOffset)}]);
+ if(!doc.includes('{$A_1$}'))throw Error('label text not exported as a formula');
+});
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
