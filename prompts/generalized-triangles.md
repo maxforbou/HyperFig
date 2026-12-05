@@ -60,24 +60,55 @@ Quantities accept the formula syntax of section 3 of the main spec (`ln(2)`, `pi
 
 Use one uniform model for computing and checking, and the classical identities for display.
 
-- **Uniform model (recommended):** represent gᵢ by a unit spacelike normal nᵢ in Minkowski space R^{2,1}. The
-  Gram matrix G = (⟨nᵢ, nⱼ⟩) has unit diagonal and off-diagonal entries −cos θ (V), −1 (I), −cosh d (U),
-  with signs fixed by the orientation of the normals; crossed figures correspond to the opposite sign
-  choices. Vertices and orthogeodesic feet, and hence the side lengths, come from G⁻¹ and the normals (dual
-  vectors). Use this to build the figure, and to verify every solution: the six quantities must be
-  consistent with one Gram matrix of signature (2,1).
+- **Uniform model (required): Thurston's method**, *The Geometry and Topology of Three-Manifolds*, §2.6
+  (free: https://library.slmath.org/books/gt3m/PDF/2.pdf). Work in E^{2,1}, X·Y = X₁Y₁ + X₂Y₂ − X₃Y₃, with
+  c(X, Y) = X·Y / (‖X‖‖Y‖). The dictionary (Thurston 2.6.2–2.6.6):
+  - two points of H²: c = cosh d (2.6.2);
+  - two intersecting lines X^⊥, Y^⊥ (X, Y unit spacelike): c = cos∠(X, Y) = −cos∠(X^⊥, Y^⊥) (2.6.3);
+  - two ultraparallel lines: c = ±cosh d, **positive iff the normal orientations agree along the common
+    perpendicular** (2.6.4) — this sign is what distinguishes plain from crossed figures;
+  - asymptotic lines: c² = 1, the span is degenerate (2.6.5);
+  - point X and line Y^⊥: c = sinh d / i, d the oriented distance (2.6.6).
+  
+  Thurston treats a generalized triangle as a triangle in the projective (Klein) model whose vertices may be
+  inside the disk (length i), on it (ideal) or outside it (length 1, hyperideal: its polar line is the
+  orthogeodesic). The edges are the dual basis. With C the matrix of inner products of the vertex vectors,
+  the dual basis has inner products C⁻¹, and the general formula (2.6.7) is
+  c′₁₂ = ε (c₁₃c₂₃ − c₁₂) / √((1 − c₁₃²)(1 − c₂₃²)), with an explicit sign ε; 2.6.8–2.6.18 specialize it
+  (triangle cosine laws, right triangle, Pythagoras, all-right pentagon sinh A sinh B = cosh D, all-right
+  hexagon cosine and sine laws).
+- **Construction recipe (where the previous attempt got stuck).** Do not build the vectors by fixing n₁, then
+  n₂, then solving for n₃: that fails whenever the first pair is asymptotic (singular 2×2 block). Instead:
+  1. Work with the three **unit spacelike edge normals** nᵢ (always of length 1, also for ideal vertices).
+     Their Gram matrix G has 1 on the diagonal and off-diagonal entries −cos θ (V), −1 (I), ±cosh d (U),
+     the signs fixed by 2.6.4 for plain/crossed. Realizability ⇔ det G < 0 (signature (2,1)).
+  2. Realize G by an eigendecomposition G = QΛQᵀ (one negative eigenvalue): nᵢ = (√|λₖ| Qᵢₖ)ₖ, with the
+     negative eigenvalue's coordinate as the time coordinate. Any other realization differs by an isometry.
+  3. Vertices are the dual basis (rows of G⁻¹, up to scale): timelike for V (normalize, take the future
+     sheet), lightlike for I, spacelike for U (its polar line is the orthogeodesic). Equivalently the
+     Lorentz cross product nⱼ ⊠ nₖ.
+  4. Orthogeodesic feet: for a U pair with dual vector m, the foot on gᵢ is nᵢ ⊠ m.
+  5. Side lengths from the dictionary (cosh d = −⟨p, q⟩ for unit timelike p, q on the future sheet);
+     disk coordinates by (x, y, t) ↦ (x, y)/(1 + t).
+- **Other sources:** Guo–Luo, *Rigidity of polyhedral surfaces II*, Geom. Topol. 13 (2009), §1.2 and §3
+  (https://arxiv.org/abs/0711.0766): the same ten types (vertex types ε ∈ {1, 0, −1}), unified cosine and sine
+  laws (Lemma 3.1, eqs. 3.3–3.6) using ρ_ε(θ) = sin(√ε θ)/√ε and τ_s(l) = ½eˡ − ½s e⁻ˡ, and existence
+  conditions for given data (Lemma 3.6). Note: they decorate ideal vertices with horocycles (finite signed
+  lengths) and use convex figures only. Also Ratcliffe, *Foundations of Hyperbolic Manifolds*, ch. 3
+  (Lorentzian geometry and hyperbolic trigonometry), and Hubbard, *Teichmüller Theory* vol. 1, ch. 2 (how the
+  owner proves these identities).
 - **Displayed identities:** for the chosen pattern, show the identities actually used. These are the
   hyperbolic laws of cosines (both forms) and of sines, and their versions for each pattern, e.g.
-  - triangle: cosh c = cosh a cosh b − sinh a sinh b cos γ; cos γ = −cos α cos β + sin α sin β cosh c;
-    sinh a / sin α = sinh b / sin β = sinh c / sin γ;
-  - right-angled hexagon (alternate sides a, b, c, opposite sides a′, b′, c′):
+  - triangle (Thurston 2.6.8, 2.6.9, 2.6.16): cosh c = cosh a cosh b − sinh a sinh b cos γ;
+    cos γ = −cos α cos β + sin α sin β cosh c; sinh a / sin α = sinh b / sin β = sinh c / sin γ;
+  - triangles with ideal vertices: the limits (Thurston 2.6.11, 2.6.12);
+  - right-angled hexagon, alternate sides a, b, c and opposite sides a′, b′, c′ (Thurston 2.6.10, 2.6.18):
     cosh c′ = (cosh a cosh b + cosh c) / (sinh a sinh b); sinh a / sinh a′ = sinh b / sinh b′ = sinh c / sinh c′;
-  - crossed right-angled hexagon: the same with signed lengths; with Buser's conventions (§2.5) this reads
-    cosh c′ = (cosh c − cosh a cosh b) / (sinh a sinh b) for the appropriate sides; derive the exact form and
-    the sign conventions from the Gram model;
-  - quadrilaterals with two right angles and pentagons with four right angles: their standard formulas
-    (Buser, *Geometry and Spectra of Compact Riemann Surfaces*, ch. 2; Ratcliffe, *Foundations of Hyperbolic
-    Manifolds*, §3.5).
+  - crossed right-angled hexagon: the same from 2.6.7 with the sign of 2.6.4 flipped; derive the exact form
+    and state the sign convention for signed lengths;
+  - quadrilaterals with two right angles and pentagons with four right angles: from 2.6.7 (Thurston 2.6.17 for
+    the pentagon), cross-checked against Guo–Luo (3.3)–(3.6) and Buser, *Geometry and Spectra of Compact
+    Riemann Surfaces*, ch. 2.
   Derive each displayed identity from the Gram model and check it numerically in the tests; do not trust
   remembered formulas.
 - **Solving:** closed forms where they exist; otherwise solve numerically and find **all** solutions.
