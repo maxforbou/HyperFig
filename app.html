@@ -9,15 +9,39 @@
 :root{--style-main:#20242a;--style-construction:#7a828c;--style-accent:#1769aa;--style-measure:#a33a16}
 :root[data-theme="dark"]{color-scheme:dark;--style-main:#e8ebef;--style-construction:#a4abb5;--style-accent:#67b7ed;--style-measure:#ff9b73;--bg:#181b20;--panel:#20242a;--ink:#e8ebef;--muted:#a4abb5;--line:#3b414b;--accent:#67b7ed;--sel:#263b4b;--button:#2a2f37;--canvas:#171a1f;--disk:#e1e5ea}
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}button,input,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--button);border-radius:4px;padding:5px 8px;cursor:pointer}button:hover{border-color:var(--accent)}button.active{background:var(--sel);border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.45;cursor:default}input,select{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:5px;min-width:0}input:focus,select:focus{outline:1px solid var(--accent)}
-#app{height:100%;display:grid;grid-template-rows:45px 1fr 25px;grid-template-columns:158px 1fr 246px;grid-template-areas:"head head head" "tools canvas side" "status status side"}
+#app{height:100%;display:grid;grid-template-rows:45px 1fr 25px;grid-template-columns:var(--toolbar-w) 1fr 246px;grid-template-areas:"head head head" "tools canvas side" "status status side"}
 header{grid-area:head;display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap;overflow-x:auto}.brand{font-size:18px;font-weight:650;letter-spacing:.2px;margin-right:10px}.brand span{color:var(--accent)}.sep{width:1px;height:24px;background:var(--line);margin:0 3px;flex:none}.spacer{flex:1;min-width:8px}.small{font-size:12px;color:var(--muted)}
-#tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:7px;overflow-y:auto}.tool{width:100%;text-align:left;margin:0 0 4px;padding:6px 8px}.tool .key{display:inline-block;width:17px;color:var(--muted);font-size:10px}.tool.active .key{color:var(--accent)}
+:root{--toolbar-w:78px}
+#tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
+/* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
+@media(max-height:760px){
+ :root{--toolbar-w:150px}
+ #tools{padding:3px 4px;display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row;gap:2px 5px;align-content:start}
+ .toolgroup{padding:0}
+ .toolgroup+.toolgroup{border-top:0;padding-top:0;margin-top:0}
+ .toolgroup:nth-child(n+3){border-top:1px solid var(--line);padding-top:2px}
+ .toolgrid{grid-template-columns:repeat(2,32px)}
+}
+.toolgroup+.toolgroup{border-top:1px solid var(--line);padding-top:3px;margin-top:1px}
+.toolgroup .caption{font-size:9px;line-height:1.15;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;padding:0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolgrid{display:grid;grid-template-columns:repeat(2,32px);gap:3px}
+.tool{position:relative;width:32px;height:32px;min-width:32px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--ink)}
+.tool .icon{width:22px;height:22px;display:block;pointer-events:none}
+.tool svg .st{stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.tool svg .sf{fill:currentColor;stroke:none}
+.tool svg .thin{stroke-width:1;opacity:.7}
+.tool:hover{border-color:var(--line);background:var(--button)}
+.tool.active{background:var(--sel);border-color:var(--accent);color:var(--accent)}
+.tool:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tool-tip{position:fixed;z-index:10;pointer-events:none;max-width:230px;padding:4px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px rgba(0,0,0,.18);font-size:11px;line-height:1.3;display:none;white-space:normal}
+.tool-tip b{font-weight:650}.tool-tip kbd{margin-left:5px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font:10px ui-monospace,monospace;color:var(--muted)}
 #canvasWrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--canvas)}#canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}#hint{position:absolute;left:12px;top:10px;padding:5px 8px;background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:4px;color:var(--muted);pointer-events:none;max-width:70%;display:none}
 #side{grid-area:side;border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:10px}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 #status{grid-area:status;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);background:var(--panel);padding:3px 10px;color:var(--muted);white-space:nowrap;overflow:hidden}#message{color:var(--ink);overflow:hidden;text-overflow:ellipsis}.error{color:#b42318!important}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--accent)}
-@media(max-width:900px){#app{grid-template-columns:130px 1fr 200px}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
+@media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 200px}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status,#hint{display:none!important}#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 </style>
 </head>
@@ -32,7 +56,7 @@ svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;s
   <button id="newBtn">New</button><button id="openBtn">Open JSON</button><button id="saveBtn">Save JSON</button>
   <button id="tikzBtn">Export TikZ</button><button id="svgBtn">Export SVG</button><button id="pdfBtn">Print / PDF</button>
 </header>
-<nav id="tools" aria-label="Construction tools"></nav>
+<nav id="tools" aria-label="Construction tools" role="toolbar" aria-orientation="vertical"></nav><div id="toolTip" class="tool-tip" role="tooltip"></div>
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg><div id="hint"></div></main>
 <aside id="side">
  <details open><summary>Tool options</summary>
@@ -265,6 +289,40 @@ const TOOLS=[
  ['commonPerp','Common perpendicular','X'],['reflect','Reflect',''],['rotate','Rotate',''],['translate','Translate',''],
  ['measure','Measure','M'],['tessellation','{p,q} tessellation','T'],['fundamental','Fundamental domain',''],['label','Label','L'],['delete','Delete','Del']
 ];
+const ICONS={
+ select:'<path class="st" d="M5 2.5v13l3.5-3.2 2.3 4.6 2-1-2.3-4.6 4.6-.4z"/>',
+ point:'<circle class="sf" cx="8" cy="8" r="2.2"/><circle class="st thin" cx="8" cy="8" r="4.2" stroke-dasharray="1.2 1.8"/>',
+ geodesic:'<path class="st thin" d="M8 2.2a5.8 5.8 0 0 0 0 11.6A5.8 5.8 0 0 0 8 2.2z"/><path class="st" d="M2.6 9.1c2.7-4.3 8.1-4.3 10.8 0"/>',
+ bisector:'<path class="st" d="M2.5 3v10M13.5 3v10"/><path class="st thin" d="M5 5v6M11 5v6" stroke-dasharray="1.2 1.5"/><circle class="sf" cx="8" cy="8" r="1.3"/><path class="st thin" d="M8 2.8v10.4" stroke-dasharray="1 1.4"/>',
+ angleBisector:'<path class="st" d="M2.8 12.8 6.2 2.8M2.8 12.8h10.4"/><path class="st thin" d="M3.8 8.4c2.1-.3 3.6.5 4.6 2.2"/><path class="st" d="M5.8 8.5 11.6 5.4"/>',
+ perpendicular:'<path class="st" d="M1.8 10.2c2.3-3.4 6.3-5.1 10.4-3.7"/><path class="st" d="M7.6 2.2v9.3"/><path class="st thin" d="M7.6 7.1h3v3"/>',
+ atDistance:'<circle class="sf" cx="4.5" cy="8" r="1.3"/><path class="st" d="M4.5 8h7.2"/><path class="st" d="M9.3 5.9 11.7 8l-2.4 2.1"/><path class="st thin" d="M3.5 4.2v7.6"/>',
+ circle:'<circle class="st" cx="8" cy="8" r="4.6"/><circle class="sf" cx="8" cy="8" r="1.2"/><path class="st thin" d="M8 8 11.2 4.8" stroke-dasharray="1.1 1.4"/>',
+ arc:'<path class="st" d="M2.6 11.2C4 5.2 12 5.2 13.4 11.2"/><path class="st" d="M1.9 8.6h11.9" stroke-dasharray="1.2 1.8"/><circle class="sf" cx="3.4" cy="8.3" r="1.1"/><circle class="sf" cx="12.6" cy="8.3" r="1.1"/>',
+ polygon:'<path class="st" d="M8 2.4 13.4 6.2 11.3 12.6H4.7L2.6 6.2z"/><path class="st thin" d="M2.6 6.2h10.8" stroke-dasharray="1.2 1.5"/>',
+ hypercycle:'<path class="st thin" d="M2.4 8a5.6 5.6 0 0 1 11.2 0"/>'+'<path class="st" d="M2.6 4.6C5 1.7 11 1.7 13.4 4.6"/>',
+ horocycle:'<path class="st thin" d="M2.4 8.2a5.6 5.6 0 0 0 11.2 0c0-3.1-2.5-5.6-5.6-5.6"/><circle class="st" cx="5.3" cy="8.2" r="2.8"/><circle class="sf" cx="2.5" cy="8.2" r="1.1"/>',
+ commonPerp:'<path class="st thin" d="M3 2.5a5.5 5.5 0 0 0 0 11"/><path class="st thin" d="M13 2.5a5.5 5.5 0 0 1 0 11"/><path class="st" d="M3.4 4.6c3.2.3 5.7 2.4 6.4 6.8M12.6 4.6c-3.2.3-5.7 2.4-6.4 6.8"/><path class="st" d="M8 2.5v11" stroke-dasharray="1.3 1.4"/>',
+ reflect:'<path class="st thin" d="M8 2v12" stroke-dasharray="1.2 1.5"/><path class="st" d="M6.6 4 2.4 8l4.2 4zM9.4 4l4.2 4-4.2 4z"/>',
+ rotate:'<path class="st" d="M12.9 8A4.9 4.9 0 1 1 10.5 3.7"/><path class="st" d="M10.4 1.7v2.7h2.7"/><circle class="sf" cx="8" cy="8" r="1.1"/>',
+ translate:'<path class="st" d="M2.4 8h9.6"/><path class="st" d="M9.1 5.3 11.9 8l-2.8 2.7"/><path class="st" d="M5.2 3.8v8.4" stroke-dasharray="1.2 1.5"/><path class="st thin" d="M3.2 3.8h4M3.2 12.2h4"/>',
+ measure:'<path class="st" d="M2.2 10.8 10.8 2.2l3 3L5.2 13.8z"/><path class="st thin" d="M5.1 7.9l1.4 1.4M7.3 5.7l1.4 1.4M9.5 3.5l1.4 1.4M3 10 13 10" stroke-dasharray="1 1.3"/>',
+ tessellation:'<path class="st" d="M8 2 13 5v6l-5 3-5-3V5z"/><path class="st thin" d="M3 5l5 3 5-3M8 8v6"/>',
+ fundamental:'<path class="st" d="M5.8 3.2 10.2 3.2 10.2 12.8 5.8 12.8z"/><path class="st thin" d="M2.2 6 4 8l-1.8 2M13.8 6 12 8l1.8 2" stroke-dasharray="1.1 1.4"/>',
+ label:'<path class="st" d="M2.6 3.2h10.8M8 3.2v9.6M6.2 12.8h3.6"/>',
+ delete:'<path class="st" d="M3.2 4.3h9.6M6 4.3V2.6h4v1.7M4.4 4.3l.7 9h5.8l.7-9"/><path class="st thin" d="M6.8 6.6v4.3M9.2 6.6v4.3"/>'
+};
+const TOOL_GROUPS=[
+ ['Select',['select']],
+ ['Points',['point','atDistance','label']],
+ ['Lines',['geodesic','bisector','angleBisector','perpendicular','commonPerp','arc']],
+ ['Curves',['circle','hypercycle','horocycle']],
+ ['Shapes',['polygon','tessellation','fundamental']],
+ ['Transform',['reflect','rotate','translate']],
+ ['Measure',['measure']],
+ ['Delete',['delete']]
+];
+const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Click to create a centered regular {p,q} reflection tessellation.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function initialState(){return{version:1,name:'HyperDraw scene',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'var(--style-main)',width:1.6,dash:''},construction:{color:'var(--style-construction)',width:1,dash:'5 4'},accent:{color:'var(--style-accent)',width:1.8,dash:''},measure:{color:'var(--style-measure)',width:1.2,dash:'2 3'}},view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:'light'};}
 let state=initialState(),autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null;
@@ -358,8 +416,12 @@ function renderGrid(parent){if(state.grid==='none')return;const {w,h}=size();if(
 }
 function schedule(){if(raf)return;raf=requestAnimationFrame(render);}
 function syncUI(){document.documentElement.dataset.theme=state.theme;$('themeBtn').textContent=state.theme==='light'?'Dark':'Light';$('modelBtn').textContent=state.view.model==='disk'?'Disk model':'Half-plane';$('gridSelect').value=state.grid;$('gridStep').value=state.gridStep;$('snapToggle').checked=state.snap;$('angleSnap').value=state.angleSnap;$('decimals').value=state.decimals;renderLayers();renderStyles();}
-function setTool(t){tool=t;steps=[];document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('hint').style.display=t==='select'?'none':'block';$('hint').textContent=HINTS[t]||'';message(HINTS[t]||t);schedule();}
-function initTools(){for(const[t,label,key]of TOOLS){const b=document.createElement('button');b.className='tool';b.dataset.tool=t;b.innerHTML=`<span class="key">${key}</span>${label}`;b.title=HINTS[t];b.onclick=()=>setTool(t);$('tools').appendChild(b);}setTool('select');}
+function setTool(t){tool=t;steps=[];document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});$('hint').style.display=t==='select'?'none':'block';$('hint').textContent=HINTS[t]||'';message(HINTS[t]||t);schedule();}
+function initTools(){const root=$('tools');root.replaceChildren();const tip=$('toolTip');const show=ev=>{const b=ev.currentTarget,key=SHORTCUTS[b.dataset.tool];tip.innerHTML=`<b>${b.dataset.toolName||b.dataset.tool}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=b.getBoundingClientRect();tip.style.left=(r.right+7)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top))+'px';};const hide=()=>{tip.style.display='none';};
+ for(const[group,tools]of TOOL_GROUPS){const section=document.createElement('section');section.className='toolgroup';section.setAttribute('aria-label',group);const cap=document.createElement('div');cap.className='caption';cap.textContent=group;const grid=document.createElement('div');grid.className='toolgrid';section.append(cap,grid);
+  for(const[t,label,key]of tools.map(id=>TOOLS.find(x=>x[0]===id))){const b=document.createElement('button');b.type='button';b.className='tool';b.dataset.tool=t;b.dataset.toolName=label;b.setAttribute('aria-label',label+(key?` (${key})`:''));b.setAttribute('aria-pressed','false');b.tabIndex=0;b.innerHTML=`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[t]||''}</svg>`;b.onclick=()=>setTool(t);b.addEventListener('pointerenter',show);b.addEventListener('focus',show);b.addEventListener('pointerleave',hide);b.addEventListener('blur',hide);b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setTool(t);}});grid.appendChild(b);}root.appendChild(section);}
+ root.addEventListener('scroll',hide);
+ setTool('select');}
 function renderLayers(){const root=$('layers');root.replaceChildren();for(const l of state.layers){const row=document.createElement('div');row.className='row';const choose=document.createElement('button');choose.textContent=l.name;choose.className=l.name===state.activeLayer?'active':'';choose.style.flex='1';choose.onclick=()=>{state.activeLayer=l.name;commit();};const eye=toggle(l.visible?'◉':'○',()=>{l.visible=!l.visible;commit();});const lock=toggle(l.locked?'🔒':'🔓',()=>{l.locked=!l.locked;commit();});row.append(choose,eye,lock);root.appendChild(row);}}
 function toggle(text,fn){const b=document.createElement('button');b.className='iconbtn';b.textContent=text;b.onclick=fn;return b;}
 function renderStyles(){const root=$('styles'),sel=$('styleSelect'),current=sel.value||'main';root.replaceChildren();sel.replaceChildren();for(const[name,s]of Object.entries(state.styles)){const row=document.createElement('div');row.className='small';row.textContent=`${name}: ${s.width}px ${s.dash||'solid'}`;root.appendChild(row);const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=state.styles[current]?current:'main';loadStyleEditor();}
