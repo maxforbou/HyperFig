@@ -118,4 +118,11 @@ test('pattern picker shows the name below a schematic, and figure labels are off
  assert(/pattern-name/.test(pageSource),'pattern name element missing');
  assert(/function labelNormal\(/.test(pageSource)&&/data-label=/.test(pageSource),'offset labels missing');
 });
+// Round 6: Klein view on the page (engine untouched).
+test('the page offers a Poincare | Klein switch and exports the Klein view',()=>{
+ assert(/id="viewKlein"/.test(html)&&/id="viewPoincare"/.test(html),'view switch missing');
+ assert(/function kleinFigureSVG\(/.test(pageSource),'Klein renderer missing');
+ assert(/function tikzKlein\(/.test(pageSource),'Klein TikZ export missing');
+ assert(/% Klein model/.test(pageSource),'Klein comment missing');
+});
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
