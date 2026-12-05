@@ -333,7 +333,86 @@ else{
   assert(opened===info.gid,`menu opened for ${opened}, expected ${info.gid}`);
  }finally{await browser.close();}
 });
-  test('the context menu does not move the app layout',async()=>{
+  test('polygon tool: closes on the first vertex, double-click, Enter; Escape cancels; rubber band while drawing',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const sq=[[300,250],[420,250],[430,360],[290,350]];
+   const fresh=async()=>{await page.evaluate(()=>{window.HyperDraw.state=window.HyperDraw.state?window.HyperDraw.state:null;});};
+   // (a) click the first vertex again (a few px off, inside the snap tolerance)
+   await page.click('[data-tool="polygon"]');
+   for(const [x,y] of sq){await page.mouse.click(x,y);await page.waitForTimeout(60);}
+   await page.mouse.move(360,300);await page.waitForTimeout(80);
+   const band=await page.evaluate(()=>({rubber:!!document.querySelector('[data-preview="poly-rubber"]'),close:!!document.querySelector('[data-preview="poly-close"]'),first:!!document.querySelector('[data-preview="poly-first"]')}));
+   assert(band.rubber&&band.close&&band.first,'rubber band and closing edge: '+JSON.stringify(band));
+   const n0=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   await page.mouse.click(sq[0][0]+4,sq[0][1]-3);await page.waitForTimeout(150);
+   const n1=await page.evaluate(()=>({polys:window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length,points:window.HyperDraw.state.objects.filter(o=>o.type==='point').length,msg:document.getElementById('message').textContent}));
+   assert(n1.polys===n0+1,'clicking the first vertex must close the polygon: '+JSON.stringify(n1));
+   assert(n1.points===4,'no extra vertex may be added: '+JSON.stringify(n1));
+   assert(!(await page.evaluate(()=>document.querySelectorAll('[data-preview]').length)),'the band goes when the polygon closes');
+   // (b) double-click on the last vertex
+   await page.click('[data-tool="polygon"]');const before2=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   for(const [x,y] of [[320,240],[440,240],[400,350]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
+   await page.mouse.dblclick(400,350);await page.waitForTimeout(150);
+   assert((await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length))===before2+1,'double-click must finish the polygon');
+   // (c) Enter finishes
+   await page.click('[data-tool="polygon"]');const before3=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   for(const [x,y] of [[330,260],[450,260],[410,370]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
+   await page.keyboard.press('Enter');await page.waitForTimeout(150);
+   assert((await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length))===before3+1,'Enter must finish the polygon');
+   // (d) Escape cancels: no polygon, no preview left
+   await page.click('[data-tool="polygon"]');const before4=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   for(const [x,y] of [[340,270],[460,270]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
+   await page.keyboard.press('Escape');await page.waitForTimeout(150);
+   const esc=await page.evaluate(()=>({polys:window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length,previews:document.querySelectorAll('[data-preview]').length}));
+   assert(esc.polys===before4&&esc.previews===0,'Escape must cancel cleanly: '+JSON.stringify(esc));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('measure tool, automatic: two points give their distance, a segment its length, a polygon its area, two geodesics angle or distance',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const build=async(src)=>{await page.evaluate(src);await page.evaluate(()=>window.HyperDraw.render());};
+   const texts=()=>page.evaluate(()=>[...document.querySelectorAll('#sceneLayer text')].map(t=>t.textContent));
+   const objects=()=>page.evaluate(()=>window.HyperDraw.state.objects.map(o=>o.type));
+   const pnt=async(type,index)=>page.evaluate(([type,index])=>{const fr=window.HyperDraw,o=fr.state.objects.filter(x=>x.type===type)[index],r=fr.resolve(o.id);
+    const svg=document.getElementById('canvas'),vb=svg.getBoundingClientRect(),s=fr.state.view.scale;return{x:vb.left+svg.clientWidth/2+r.point.x*s,y:vb.top+svg.clientHeight/2-r.point.y*s};},[type,index]);
+   const onPath=async(type,index,f)=>page.evaluate(([type,index,f])=>{const fr=window.HyperDraw,o=fr.state.objects.filter(x=>x.type===type)[index];
+    const e=[...document.querySelectorAll('#sceneLayer path.hit')].filter(el=>el.dataset.id===o.id)[0];const L=e.getTotalLength(),pt=e.getPointAtLength(L*f);const vb=document.getElementById('canvas').getBoundingClientRect();return{x:vb.left+pt.x,y:vb.top+pt.y};},[type,index,f]);
+   const measure=async clicks=>{await page.click('[data-tool="measure"]');for(const q of clicks){await page.mouse.click(q.x,q.y);await page.waitForTimeout(110);}await page.waitForTimeout(100);};
+   // two points
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
+   await measure([await pnt('point',0),await pnt('point',1)]);
+   let t=await texts();assert(t.some(x=>/^distance = [\d.]+$/.test(x)),'two points must give a distance: '+t.join(' | '));
+   assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
+   // a pick that cannot be measured: an empty spot -> status only, no object
+   const nObj=await page.evaluate(()=>window.HyperDraw.state.objects.length);
+   await page.mouse.click(60,60);await page.waitForTimeout(120);
+   assert((await page.evaluate(()=>window.HyperDraw.state.objects.length))===nObj,'an unmeasurable pick must not create an object');
+   // one segment -> its length (two clicks on the same segment: the automatic mode's own reading)
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const M=H.C(-.35,.05),N=H.C(.4,-.1);const A=fr.constructPoint(H.lerp(M,H.unit(M),.25)),B=fr.constructPoint(H.lerp(N,H.unit(N),.25));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
+   const g=await onPath('geodesic',0,0.5);await measure([g,g]);
+   t=await texts();assert(t.some(x=>/^length = [\d.]+$/.test(x)),'a segment must give its length: '+t.join(' | '));
+   // a polygon -> area, perimeter and angles
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
+   const edge=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+2};});
+   await measure([edge]);
+   t=await texts();assert(t.some(x=>/area = .*perimeter = .*angles = /.test(x)),'a polygon must give area/perimeter/angles: '+t.join(' | '));
+   // two disjoint geodesics -> distance; two crossing -> angle
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
+   await measure([await onPath('geodesic',0,0.3),await onPath('geodesic',1,0.7)]);
+   t=await texts();assert(t.some(x=>/^distance = [\d.]+$/.test(x)),'disjoint geodesics must give their distance: '+t.join(' | '));
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.4)),B=fr.constructPoint(H.C(.5,-.4)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,.4));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
+   await measure([await onPath('geodesic',0,0.15),await onPath('geodesic',1,0.85)]);
+   t=await texts();assert(t.some(x=>/^angle = [\d.]+ rad/.test(x)),'crossing geodesics must give their angle: '+t.join(' | '));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
    const before=await boxes();const ids=await scene(page);
