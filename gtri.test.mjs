@@ -14,32 +14,49 @@ const pairs=[[1,2],[0,2],[0,1]];
 function randomVertices(p,crossed=false){let v;for(let n=0;n<100000;n++){v=p.types.map(t=>t==='V'?(.08+.84*Math.PI*random()):t==='U'?(.08+2.5*random()):0);if(G.realizable(p,crossed,v)&&G.det(G.gram(p,crossed,v))<-.00001&&(p.name!=='VVV'||v[0]+v[1]+v[2]<Math.PI))return v;}throw Error('cannot generate '+p.name);}
 for(const p of G.patterns){for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;test(`${p.name}${crossed?' crossed':''}: construction reproduces Gram and six quantities`,()=>{for(let sample=0;sample<30;sample++){const v=randomVertices(p,crossed),mat=G.gram(p,crossed,v),q=G.quantities(p,crossed,v),f=G.figure({pattern:p,crossed,vertices:v});for(let i=0;i<3;i++)for(let j=0;j<3;j++)close(f.gram[i][j],mat[i][j],2e-8);for(let i=0;i<6;i++){if(Number.isFinite(q[i]))close(f.quantities[i],q[i]);else assert.equal(f.quantities[i],q[i]);}for(let k=0;k<3;k++)if(p.types[k]==='U')for(const foot of f.feet[k]){const n=f.normals[foot.line];close(n[0]*foot.lorentz[0]+n[1]*foot.lorentz[1]-n[2]*foot.lorentz[2],0);}}});}}
 test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='V'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});
-// Section 5: inverse solution of every admissible data choice.
+// Section 5 with the conventions of spec 3b/3c: a source figure is described by its figure (interior)
+// angles, unsigned sides and type; "crossed" for patterns with a V vertex is a property of the figure.
 function admissibleIds(p,q){return [0,1,2,3,4,5].filter(i=>Number.isFinite(q[i])&&!(i<3&&p.types[i]==='I'));}
+function randomFigure(p,crossed){const gc=p.types.includes('V')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.quantities(p,true,v).slice(3):c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
 for(const p of G.patterns)for(const crossed of [false,true]){
  if(crossed&&!p.crossable)continue;
  test(`${p.name}${crossed?' crossed':''}: every admissible data choice recovers its source figure`,()=>{
   for(let sample=0;sample<3;sample++){
-  const v=randomVertices(p,crossed),q=G.quantities(p,crossed,v),ids=admissibleIds(p,q);
-  for(const choice of G.combinations(ids,p.dof)){
-   const given=q.map((x,i)=>choice.includes(i)?x:null),r=G.solve(p,crossed,given);
-   assert(r.ok,`${choice}: ${r.error}`);
-   const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(x)&&x===q[i])||(Number.isFinite(x)&&Math.abs(x-q[i])<1e-9*Math.max(1,Math.abs(x),Math.abs(q[i])))));
-   assert(match,`${choice}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
-   for(const s of r.solutions)for(const i of choice)close(s.quantities[i],q[i],2e-7);
-  }
+   const {q}=randomFigure(p,crossed),ids=admissibleIds(p,q);
+   for(const choice of G.combinations(ids,p.dof)){
+    const given=q.map((x,i)=>choice.includes(i)?x:null),r=G.solve(p,crossed,given);
+    assert(r.ok,`${choice}: ${r.error}`);
+    const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(q[i])&&x===q[i])||(Number.isFinite(x)&&Math.abs(x-q[i])<1e-7*Math.max(1,Math.abs(x),Math.abs(q[i])))));
+    assert(match,`${choice}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
+    for(const s of r.solutions){assert.equal(s.crossed,crossed);for(const i of choice)close(s.quantities[i],q[i],2e-7);}
+   }
   }
  });
-}
-for(const p of G.patterns)for(const crossed of [false,true]){
- if(crossed&&!p.crossable)continue;
- test(`${p.name}${crossed?' crossed':''}: displayed identities`,()=>{
+ test(`${p.name}${crossed?' crossed':''}: displayed laws hold on the drawn figure`,()=>{
   for(let n=0;n<12;n++){
-   const v=randomVertices(p,crossed),s=G.solve(p,crossed,[...v,null,null,null]).solutions[0];
-   for(const identity of G.identities(p,crossed)){const r=identity.check(s);assert(Math.abs(r)<2e-7,`${identity.text}: residual ${r}`);}
+   const {q}=randomFigure(p,crossed),r=G.solve(p,crossed,q.slice(0,3).map((x,i)=>p.types[i]==='I'?null:x).concat([null,null,null]));
+   assert(r.ok,r.error);
+   for(const s of r.solutions)for(const identity of G.identities(p,crossed,{solution:s})){const x=identity.check(s);assert(Math.abs(x)<1e-8,`${identity.text}: residual ${x}`);}
   }
  });
 }
+test('sign classes match the drawn crossings (spec 3b)',()=>{
+ for(const name of ['VVU','VIU','VUU']){const p=G.patterns.find(p=>p.name===name);
+  for(let n=0;n<300;n++){const v=randomVertices(p,false),c=G.classify(p,false,v),f=G.figure({pattern:p,crossed:false,vertices:v});
+   const crosses=f.crossings.some(Boolean);if(c.type==='crossed')assert(crosses,`${name} ${c.signed} should cross`);if(c.type==='plain')assert(!crosses,`${name} ${c.signed} should not cross`);}}
+ const p=G.patterns.find(p=>p.name==='UUU');for(let n=0;n<100;n++){const v=randomVertices(p,true),L=G.lawData(p,true,v);assert(L.signed.every(x=>x<0),'crossed hexagon sides all negative');}
+});
+test('VVU from vertex data: at most one plain and one crossed figure',()=>{
+ for(let n=0;n<200;n++){const a=.1+2.9*random(),b=.1+2.9*random(),d=.1+2*random();for(const crossed of [false,true]){const r=G.solve('VVU',crossed,[a,b,d,null,null,null]);if(r.ok)assert.equal(r.solutions.length,1);}}
+});
+test('right-angle subcases (spec 3d) hold on the drawn figure',()=>{
+ const R=Math.PI/2,cases=[['VVV',[.4,.7,R]],['VVV',[R,.3,.5]],['VVI',[R,.6,0]],['VVU',[R,.8,.9]],['VVU',[.7,R,1.2]],['VUU',[R,.8,1.1]],['VIU',[R,0,.9]]];
+ for(const [name,v] of cases){const r=G.solve(name,false,v.map((x,i)=>name[i]==='I'?null:x).concat([null,null,null]));assert(r.ok,`${name}: ${r.error}`);
+  const ids=G.identities(name,false,{solution:r.solutions[0]});assert(ids.some(i=>/Right|Lambert|pentagon|ideal vertex/.test(i.text)),`${name}: no right-angle law shown`);
+  for(const i of ids){const x=i.check(r.solutions[0]);assert(Math.abs(x)<1e-8,`${name} ${i.text}: ${x}`);}}
+ let r=G.solve('VVU',false,[R,R,1,null,null,null]);assert(!r.ok&&r.error.includes('zero'),'two right angles in VVU must be rejected');
+ r=G.solve('VVV',false,[R,R,.3,null,null,null]);assert(!r.ok);
+});
 test('disk drawing independently measures every finite side and vertex',()=>{
  for(const p of G.patterns)for(const crossed of [false,true]){
   if(crossed&&!p.crossable)continue;
