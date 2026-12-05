@@ -482,7 +482,7 @@ function baseStyleOf(p,styleName){return (p.styles&&(p.styles[styleName]||p.styl
 function tikzStyleOptions(it,preset){const p=presetOf(preset),styleName=it.styleName||'main',ov=it.override||{},style=styleFor(p,styleName)||{},fillable=it.kind!=='point'&&it.kind!=='label';
  const base=styleName==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,styleName),opts=[];
  const effective=k=>{if(ov[k]!==undefined&&ov[k]!==null)return ov[k];if(style[k]!==undefined&&style[k]!==null)return style[k];return base[k];};
- if(effective('color')!==(base.color||'')){const colour=tikzColour(effective('color'),p);if(colour)opts.push(colour);}
+ if(effective('color')!==(base.color||'')){const colour=tikzColour(effective('color'),p);if(colour)opts.push(styleName==='label'?`text=${colour}`:colour);}
  if(it.kind!=='label'&&it.kind!=='point'&&effective('width')!==(base.width||0))opts.push(`line width=${Number(effective('width')||0).toFixed(2)}pt`);
  if((effective('dash')||'')!==(base.dash||'')){const n=dashOptionName(effective('dash'));if(n)opts.push(n);}
  const fill=fillable?effective('fill'):null;if(fill&&fill!=='none'){const name=String(fill),texColour=name==='light'?TIKZ_FILL_COLOURS.blue:(TIKZ_FILL_COLOURS[name]||name);const op=Number(effective('fillOpacity'));opts.push(`fill=${texColour}`,Number.isFinite(op)?`fill opacity=${op.toFixed(2)}`:null);}
@@ -495,8 +495,12 @@ const TIKZ_STYLE_KEYS=['main','construction','accent','measure','label'];
 // Every named style an item can carry is defined for the preset, so no key is ever unknown to pgfkeys.
 function tikzStyleDefinitions(preset){const p=presetOf(preset),out=[];
  for(const key of TIKZ_STYLE_KEYS){const s=key==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,key),parts=[];
-  const colour=tikzColour(s.color);if(colour)parts.push(`draw=${colour}`);
-  if(key!=='label'){if(Number(s.width)>0)parts.push(`line width=${Number(s.width).toFixed(2)}pt`);const d=dashOptionName(s.dash);if(d)parts.push(d);}
+  const colour=tikzColour(s.color);
+  // A style applied to a \\node is a node style: it colours the text and never draws a frame. Only the
+  // path styles of the drawing objects carry a stroke.
+  if(key==='label'){if(colour)parts.push(`text=${colour}`);}
+  else{if(colour)parts.push(`draw=${colour}`);
+   if(Number(s.width)>0)parts.push(`line width=${Number(s.width).toFixed(2)}pt`);const d=dashOptionName(s.dash);if(d)parts.push(d);}
   out.push(`\\tikzset{${key}/.style={${parts.join(',')}}}`);}
  return out.join('\n');}
 function styleComment(styleName,override){if(!override||!Object.keys(override).length)return null;return `override: ${Object.entries(override).map(([k,v])=>`${k}=${v}`).join(', ')} (style ${styleName||'main'})`;}
