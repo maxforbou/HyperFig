@@ -204,4 +204,80 @@ test('no marker falls outside the drawn figure: I markers are corners, never the
   for(let k=0;k<3;k++)if(p.types[k]==='I'){const neg={x:-c.H[k].point.x,y:-c.H[k].point.y};
    assert(!c.corners.some(q=>Math.hypot(q.x-neg.x,q.y-neg.y)<=1e-9),`${p.name}: I marker ${k} is still the negated crossing`);}}
 });
+
+// ---- Round 12 (spec 3e): four page patterns, an ideal pair entered as angle 0 ----
+const pageSource2=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
+test('the picker is the four page patterns (spec 3e), with the crossed toggle kept',()=>{
+ const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
+ assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
+ assert(/for\(const name of PAGE_PATTERNS\)/.test(pageSource2),'the picker must iterate the page patterns');
+ assert(/id="crossed"/.test(html),'the crossed toggle must stay');
+});
+test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs',()=>{
+ // The page's mapping, taken as source: it is the whole boundary between page and engine.
+ const src=pageSource2.slice(pageSource2.indexOf('function internalPattern('));
+ const fn=src.slice(0,src.indexOf('\n'));
+ const ctx={Math};vm.createContext(ctx);vm.runInContext(fn+'\nthis.internalPattern=internalPattern;',ctx);
+ const P=(t,ids)=>ctx.internalPattern(t,new Set(ids));
+ assert.equal(P('III',[]),'III');assert.equal(P('III',[1]),'IAI');assert.equal(P('III',[0,2]),'AIA');assert.equal(P('III',[0,1,2]),'AAA');
+ // A where a pair is ideal, otherwise the page pattern's own letter (I stays I, U stays U).
+ for(const t of ['III','IIU','IUU','UUU'])for(const ids of [[],[0],[2],[1],[0,2],[0,1],[1,2],[0,1,2]]){const got=P(t,ids);const want=[...t].map((c,k)=>ids.includes(k)?'A':c).join('');assert.equal(got,want,`${t} with ${ids}`);}
+});
+test('three data are always required: a zero pair counts, and the panel fixes its field to 0',()=>{
+ assert(pageSource2.includes('dof=3-types.filter(x=>x===\'U\').length'),'every page pattern has three data');
+ assert(/if\(i<3\)return idealPairs\.has\(i\)\?'0':null/.test(pageSource2),'an ideal pair is fixed to 0');
+ assert(/let count=idealPairs\.size/.test(pageSource2),'a zero pair must count as a given datum');
+});
+test('test hook and file format: the internal pattern is saved, older files still load',()=>{
+ const saved=G.parseState(JSON.stringify({version:1,pattern:'AAA',pagePattern:'III',ideal:[0,1,2],crossed:false,given:[0,0,0,null,null,null]}));
+ assert.equal(saved.pattern,'AAA');assert.equal(saved.pagePattern,'III');assert.deepEqual(Array.from(saved.ideal),[0,1,2]);
+ for(const old of ['VVV','VVI','VII','III','VVU','VIU','IIU','VUU','IUU','UUU']){assert.doesNotThrow(()=>G.parseState(JSON.stringify({version:1,pattern:old,crossed:false,given:[null,null,null,null,null,null]})),old);}
+ assert(/window\.GTRIPage=/.test(pageSource2),'the script hook must exist');
+});
+
+// ---- Round 12 (spec 3e) in the browser: the UI with angle 0 gives the engine's own solution ----
+const pwPath=fs.existsSync(new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url))?new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url).href:null;
+async function withPage(fn){
+ // The browser path and the platform override must be in place before Playwright is loaded.
+ if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=new URL('./.scratch/pw-browsers',import.meta.url).pathname;
+ if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';
+ const {chromium}=await import(pwPath);
+ const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:820,height:760}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+ await page.goto(new URL('./gtriangles.html',import.meta.url).href);await page.waitForTimeout(500);try{return await fn(page,errors);}finally{await browser.close();}}
+if(!pwPath)console.log('ok - spec 3e browser check skipped (no Playwright in .scratch)');
+else test('spec 3e: entering a figure through the four-pattern UI with angle 0 gives the engine solution',async()=>{
+ await withPage(async(page,errors)=>{
+  const cases=[
+   {pp:'III',ideal:[2],given:[0.8,0.9,null],internal:'IIA'},   // one ideal vertex
+   {pp:'III',ideal:[0,1,2],given:[null,null,null],internal:'AAA'}, // ideal triangle
+   {pp:'IIU',ideal:[0,1],given:[null,null,0.6],internal:'AAU'},   // two ideal vertices
+   {pp:'IUU',ideal:[1],given:[0.9,null,0.7],internal:'IAU'},      // one ideal vertex and a right angle
+   // The engine's A positions are limited (AIU's given data does not solve; that is the engine, not the page): for
+   // each I/U permutation the page maps to the engine's triplet and passes on exactly what the engine says.
+   {pp:'IUU',ideal:[2],given:[0.9,0.7,null],internal:'IUA'},      // the other permutation
+   {pp:'UUU',ideal:[],given:[0.9,0.9,0.9],internal:'UUU'}];       // no ideal pair
+  for(const c of cases){
+   await page.click(`.pattern[data-pattern="${c.pp}"]`);await page.waitForTimeout(60);
+   for(const k of c.ideal)await page.evaluate(k=>window.GTRIPage.setIdeal(k,true),k);
+   for(let i=0;i<3;i++)if(!c.ideal.includes(i)&&c.given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,c.given[i]]);
+   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(80);
+   const ui=await page.evaluate(()=>window.GTRIPage.state());
+   // the engine, called with the same assumption (an internal pattern and the given data)
+   const known=G.patterns.find(p=>p.name===c.internal);const ptn=known||{name:c.internal,types:[...c.internal],ideal:[...c.internal].filter(t=>t==='A').length,dof:3-[...c.internal].filter(t=>t==='A').length,crossable:[...c.internal].includes('U')};
+   const given=[...c.given];for(const k of c.ideal)given[k]=0;for(let k=0;k<3;k++)if(c.internal[k]==='A')given[k]=0;
+   const eng=G.solve(ptn,false,given);
+   if(!eng.ok){assert.equal(ui.solutions.length,0,`${c.internal}: the engine refused but the page shows solutions`);assert(ui.status.length>0,`${c.internal}: the engine's message must be shown`);continue;}
+   assert.equal(ui.solutions.length,eng.solutions.length,`${c.internal}: solution count`);
+   const eq=(a,b)=>a.every((x,i)=>x===b[i]||(Number.isFinite(x)&&Number.isFinite(b[i])&&Math.abs(x-b[i])<1e-9)||(x===null&&!Number.isFinite(b[i])));
+   for(let n=0;n<ui.solutions.length;n++)assert(eq(Array.from(ui.solutions[n].quantities),Array.from(eng.solutions[n].quantities)),`${c.internal}: quantities differ`);
+   // the displayed figure is named for what it is, and a zero angle is shown as 0
+   assert(ui.figure.length>0,`${c.internal}: no figure name`);
+   for(const k of c.ideal){assert.equal(ui.solutions[0].display[k],0,`${c.internal}: display angle ${k}`);}
+   if(c.internal==='AAA')assert(/ideal triangle/.test(ui.figure),ui.figure);
+   if(c.internal==='IIA')assert(/triangle with one ideal vertex/.test(ui.figure),ui.figure);
+   if(c.internal==='AAU')assert(/quadrilateral with two ideal vertices/.test(ui.figure),ui.figure);
+  }
+  assert(!errors.length,errors.join(' | '));
+ });
+});
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
