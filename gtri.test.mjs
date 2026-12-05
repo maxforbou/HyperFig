@@ -227,7 +227,10 @@ test('an ideal pair is an internal A vertex, and every page pattern maps by its 
  for(const t of ['III','IIU','IUU','UUU'])for(const ids of [[],[0],[2],[1],[0,2],[0,1],[1,2],[0,1,2]]){const got=P(t,ids);const want=[...t].map((c,k)=>ids.includes(k)?'A':c).join('');assert.equal(got,want,`${t} with ${ids}`);}
 });
 test('three data are always required: a zero pair counts, and the panel fixes its field to 0',()=>{
- assert(pageSource2.includes('dof=3-types.filter(x=>x===\'U\').length'),'every page pattern has three data');
+ assert(/function pagePatternDef\(\)\{const t=currentPattern,types=\[...t\],dof=3;/.test(pageSource2),'every page pattern has three data');
+ // Round 14: the page opens on the pattern whose example is in the fields (UUU), and switching patterns clears them.
+ assert(/setPickerButton\('UUU'\);currentPattern='UUU';buildPatterns\(\)/.test(pageSource2),'the page must open on UUU, the pattern its example data belong to');
+ assert(/function clearInputs\(\)\{document\.querySelectorAll\('\.quantity'\)\.forEach\(input=>\{input\.value='';/.test(pageSource2),'switching patterns must clear every free field, not only the fixed ones');
  assert(/if\(i<3\)return idealPairs\.has\(i\)\?'0':null/.test(pageSource2),'an ideal pair is fixed to 0');
  assert(/let count=idealPairs\.size/.test(pageSource2),'a zero pair must count as a given datum');
 });
