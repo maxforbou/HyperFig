@@ -210,8 +210,11 @@ const pageSource2=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
 test('the picker is the four page patterns (spec 3e), with the crossed toggle kept',()=>{
  const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
  assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
- assert(/for\(const name of PAGE_PATTERNS\)/.test(pageSource2),'the picker must iterate the page patterns');
- assert(/id="crossed"/.test(html),'the crossed toggle must stay');
+ assert(/for\(const variant of PICKER_BUTTONS\)/.test(pageSource2),'the picker must iterate its buttons');
+ // Crossed variants are buttons of their own (owner decision): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
+ const buttons=/const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);assert(buttons,'PICKER_BUTTONS missing');
+ assert.deepEqual(buttons[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
+ assert(/id="crossed"/.test(html),'the crossed state element is kept (hidden, driven by the buttons)');
 });
 test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs',()=>{
  // The page's mapping, taken as source: it is the whole boundary between page and engine.
