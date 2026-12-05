@@ -110,7 +110,76 @@ Use one uniform model for computing and checking, and the classical identities f
     the pentagon), cross-checked against Guo–Luo (3.3)–(3.6) and Buser, *Geometry and Spectra of Compact
     Riemann Surfaces*, ch. 2.
   Derive each displayed identity from the Gram model and check it numerically in the tests; do not trust
-  remembered formulas.
+  remembered formulas. **Section 3b gives the verified unified laws: display those.**
+
+## 3b. Unified laws and figure classification (derived and verified, 2026-12-05)
+
+Derived from Thurston 2.6.7; agrees with Guo–Luo Lemma 3.1. Checked numerically against the engine of
+b2cd951 on thousands of random figures per pattern, comparing with lengths measured on the drawn figure
+(Poincaré distance): all laws below hold to ~1e-13 in the cases stated.
+
+**Notation** (the page's indexing): vertex quantity m ∈ {1,2,3} belongs to the pair of geodesics other than
+g_m; side s_m lies on g_m, joins the vertices/feet of the other two pairs, and is opposite vertex m. For each
+vertex m:
+
+| type | C_m | S_m | ε_m |
+|---|---|---|---|
+| V (angle θ) | cos θ | sin θ | +1 |
+| I (ideal) | 1 | 0 | 0 |
+| U (orthogeodesic d) | cosh d | sinh d | −1 |
+
+Exception, crossed hexagon only: C₁ = −cosh d₁, with the labels chosen so that **g₁ separates g₂ from g₃**.
+Every other pattern, crossed or not, uses the table as is: no Gram sign flips for patterns with a V
+vertex (a flip there only replaces θ by π − θ, see below).
+
+**Signed sides.** For a side s_i joining vertices j, k of the same type (V–V or U–U): Φ(s) = sgn(s) cosh s and
+Ψ(s) = sinh s. For a side joining a V and a U: Φ(s) = sinh s and Ψ(s) = cosh s. Sides adjacent to an ideal
+vertex are infinite and do not appear. With (i, j, k) a cyclic order of (1, 2, 3):
+
+- **(L2) second cosine law**, every pattern, every finite side:
+  Φ(s_i) = (C_i + C_j C_k) / (S_j S_k).
+  This also *defines* the sign of s_i.
+- **(L1) first cosine law**, patterns with three finite sides (VVV, VVU, VUU, UUU):
+  C_i = (−ε_i Φ(s_i) + Φ(s_j) Φ(s_k)) / (Ψ(s_j) Ψ(s_k)).
+- **(S) sine law**, the same patterns: S₁/Ψ(s₁) = S₂/Ψ(s₂) = S₃/Ψ(s₃).
+
+Spelled out with the usual letters (plain figures; crossed ones are the same formulas with signed sides):
+- VVV (angles α, β, γ; sides a, b, c): Thurston 2.6.8, 2.6.9, 2.6.16.
+- VVI (γ ideal): cosh c = (1 + cos α cos β)/(sin α sin β) (Thurston 2.6.11); only c is finite, no sine law.
+- VVU (angles α, β; orthogeodesic d; c joins the two vertices, a and b join a vertex to a foot):
+  cosh c = (cosh d + cos α cos β)/(sin α sin β); sinh a = (cos α + cos β cosh d)/(sin β sinh d);
+  cosh d = (cosh c + sinh a sinh b)/(cosh a cosh b); cos α = (−sinh a + sinh b cosh c)/(cosh b sinh c);
+  sin α / cosh a = sin β / cosh b = sinh d / sinh c.
+- VIU: the one finite side s (vertex to foot): sinh s = (1 + cos α cosh d)/(sin α sinh d).
+- VUU (angle α at vertex 1; orthogeodesics d₂, d₃): L2, L1, S as above; with α = π/2 it reduces to Thurston
+  2.6.17 (sinh A sinh B = cosh D) for the right-angled pentagon.
+- IUU: the one finite side (foot to foot): cosh s = (1 + cosh d₂ cosh d₃)/(sinh d₂ sinh d₃).
+- UUU plain (Thurston 2.6.10, 2.6.18): cosh s_i = (cosh d_i + cosh d_j cosh d_k)/(sinh d_j sinh d_k) and
+  sinh d₁/sinh s₁ = sinh d₂/sinh s₂ = sinh d₃/sinh s₃.
+- UUU crossed (g₁ in the middle): all three signed sides are negative and
+  −cosh s₁ = (−cosh d₁ + cosh d₂ cosh d₃)/(sinh d₂ sinh d₃),
+  −cosh s₂ = (cosh d₂ − cosh d₃ cosh d₁)/(sinh d₃ sinh d₁) (and cyclically), with L1 and S holding with Ψ(s) = sinh s.
+
+**Classification by the signs of the sides (from L2).** Measured against the drawn figures, using the
+engine's crossing test:
+- plain (convex) figure ⇔ every finite signed side is positive;
+- VVU: s₃ (vertex to vertex) is always positive. Exactly one of s₁, s₂ negative ⇔ the orthogeodesic crosses g₃
+  (**crossed quadrilateral**). Both negative ⇔ no crossing: this is the convex quadrilateral with angles
+  π − α, π − β, so the given data does not describe a figure with angles α, β; reject it as a solution.
+- VIU: s positive ⇔ plain; s negative ⇔ crossed.
+- VUU: s₁ (foot to foot) is positive; one of s₂, s₃ negative ⇔ the corresponding orthogeodesic crosses
+  (**crossed pentagon**).
+- IUU: plain ⇔ s > 0; crossed ⇔ s < 0 (the latter needs the flipped sign C = −cosh d on one U, as in the
+  engine's current crossed IUU).
+- UUU: plain ⇔ C as in the table, all sides positive. Crossed ⇔ one geodesic separates the other two; label
+  it g₁ and use C₁ = −cosh d₁; then all three sides are negative. With C₁ flipped but g₂ or g₃ in the middle,
+  the side signs are (+,+,−) or (+,−,+) and L1/S fail by a sign: relabel instead.
+- VVV: valid triangles are exactly the class (+,+,+), i.e. α + β + γ < π.
+
+So for patterns with a V vertex, "crossed" is not a separate Gram sign: it is the same Gram matrix, and the
+plain/crossed toggle selects solutions by the sign class above. The page should say so for crossed patterns
+with a V vertex: "a crossed figure uses the same three geodesics as a plain one; at the vertex, the
+interior angle of the plain figure is π − θ".
 - **Solving:** closed forms where they exist; otherwise solve numerically and find **all** solutions.
   - Two solutions (e.g. two sides and a non-included angle): list both, the user picks one to draw.
   - No solution (e.g. angle sum ≥ π for VVV, data violating a strict inequality): say which condition
