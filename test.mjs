@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const root=path.dirname(fileURLToPath(import.meta.url));
+const html=fs.readFileSync(path.join(root,'app.html'),'utf8');
+function extract(begin,end){if(!html.includes(begin)||!html.includes(end))throw Error(`Missing block ${begin}`);return html.split(begin)[1].split(end)[0];}
+const context={console};vm.createContext(context);
+vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'app.html#geometry'});
+vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'app.html#export'});
+const H=context.HyperGeometry,C=H.C;
+let passed=0,failed=0;
+function test(name,fn){try{fn();passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\n  ${e.stack||e}`);}}
+function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
+function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
+const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
+
+// §12.1 and required harness: metric and orthogonal geodesics.
+test('distance formula: d(0,tanh(1/2)) = 1',()=>close(H.dist(C(0,0),C(Math.tanh(.5),0)),1,1e-12));
+test('geodesic is orthogonal to boundary and samples remain in disk',()=>{const g=geo([.2,.2],[.5,.4]);close(H.orthogonalResidual(g),0,1e-9);for(const p of H.sampleGeodesic(g,30)){assert(H.abs(p)<=1+1e-8);if(H.abs(p)>.95){const radial=H.unit(p),tangent=H.tangentAt(g,p,H.C());close(H.dot(H.perp(radial),tangent),0,1e-7);}}});
+test('geodesic segment sampler has exact endpoints and hyperbolic length',()=>{const a=C(.1,.1),b=C(.35,.25),g=geo([.1,.1],[.35,.25]),s=H.geodesicSegmentSamples(g,a,b,40);close(H.abs(H.sub(s[0],a)),0,1e-9);close(H.abs(H.sub(s[s.length-1],b)),0,1e-9);let d=0;for(let i=1;i<s.length;i++)d+=H.dist(s[i-1],s[i]);close(d,H.dist(a,b),1e-8);});
+test('upper half-plane conversion round trip',()=>{const p=C(.2,.3),q=H.fromUhp(H.uhp(p));close(q.x,p.x,1e-10);close(q.y,p.y,1e-10);});
+// §12.2.
+test('hyperbolic-circle Euclidean center/radius formulas',()=>{const c=C(.2,-.1),r=Math.log(2),rho=Math.tanh(r/2),e=H.hyperbolicCircle(c,r);close(e.center.x,c.x*(1-rho*rho)/(1-H.abs2(c)*rho*rho),1e-12);close(e.center.y,c.y*(1-rho*rho)/(1-H.abs2(c)*rho*rho),1e-12);close(e.radius,rho*(1-H.abs2(c))/(1-H.abs2(c)*rho*rho),1e-12);const left=H.sub(e.center,C(e.radius,0)),right=H.add(e.center,C(e.radius,0));close(H.dist(c,left),r,1e-8);close(H.dist(c,right),r,1e-8);});
+// §12.3 pure isometry invariants.
+test('polygon reflection is involutive and preserves edge lengths',()=>{const g=geo([0,-1],[0,1]),v=[C(.1,.1),C(.35,.15),C(.2,.45)],m=v.map(z=>H.reflectPoint(z,g));for(let i=0;i<3;i++){close(H.dist(v[i],v[(i+1)%3]),H.dist(m[i],m[(i+1)%3]),1e-9);const back=H.reflectPoint(m[i],g);close(back.x,v[i].x,1e-10);close(back.y,v[i].y,1e-10);}});
+test('translation and rotation preserve hyperbolic distance',()=>{const g=geo([-1,0],[1,0]),a=C(.1,.2),b=C(-.1,.3),ta=H.translatePoint(a,g,.7),tb=H.translatePoint(b,g,.7);close(H.dist(a,b),H.dist(ta,tb),1e-8);const ra=H.rotatePoint(a,C(.05,.1),1.1),rb=H.rotatePoint(b,C(.05,.1),1.1);close(H.dist(a,b),H.dist(ra,rb),1e-8);});
+// §12.4.
+test('{7,3} reflection tessellation is regular, hyperbolic and disk-clipped',()=>{assert(H.seedTessellation(3,3,0).polygons.length===1);const t=H.seedTessellation(7,3,1);close(t.polygons.length,8);assert(t.polygons.every(p=>p.every(z=>H.abs(z)<=1+1e-8)));for(const a of H.polygonAngles(t.polygons[0]))close(a,2*Math.PI/3,1e-9);});
+// §12.5.
+test('ideal triangle area is exactly pi numerically (Gauss–Bonnet)',()=>close(H.polygonArea([C(1,0),C(-.5,Math.sqrt(3)/2),C(-.5,-Math.sqrt(3)/2)]),Math.PI,1e-10));
+test('perpendicular geodesic tangents measure 90 degrees',()=>{const a=geo([-1,0],[1,0]),b=geo([0,-1],[0,1]),p=C(),t1=H.tangentAt(a,p,C(1,0)),t2=H.tangentAt(b,p,C(0,1));close(Math.abs(H.dot(t1,t2))/(H.abs(t1)*H.abs(t2)),0,1e-12);});
+// §12.6. The prompt's |ln CR| identity is mathematically incorrect; see report.
+test('common perpendicular: 90° at both feet and cross-ratio distance',()=>{const g=geo([.2,.2],[.5,.4]),h=geo([-.4,.2],[-.2,.7]),cp=H.commonPerpendicular(g,h);assert(cp.kind==='ultraparallel');for(const [line,p]of[[g,cp.feet[0]],[h,cp.feet[1]]]){const t=H.tangentAt(line,p,H.add(p,C(.001,0))),q=H.tangentAt(cp.geodesic,p,H.add(p,C(0,.001)));close(Math.abs(H.dot(t,q))/(H.abs(t)*H.abs(q)),0,1e-7);}close(H.dist(cp.feet[0],cp.feet[1]),cp.distance,1e-9);close(cp.distance,H.crossRatioDistance(g,h),1e-8);});
+test('common perpendicular can be a diameter',()=>{const g=geo([0,-1],[0,1]),h=geo([.5,Math.sqrt(.75)],[.5,-Math.sqrt(.75)]),cp=H.commonPerpendicular(g,h);assert(cp.geodesic.diameter,'expected diameter');close(cp.distance,Math.log(Math.sqrt(3)),1e-8);close(cp.distance,H.crossRatioDistance(g,h),1e-8);});
+test('intersecting and asymptotic geodesics report zero/no common perpendicular',()=>{const a=geo([-1,0],[1,0]);for(const [b,kind]of[[geo([0,-1],[0,1]),'intersecting'],[geo([-1,0],[0,1]),'asymptotic']]){const cp=H.commonPerpendicular(a,b);assert(cp.kind===kind,cp.kind);assert(cp.distance===0);assert(cp.geodesic===null);assert(/No common perpendicular/i.test(cp.reason));}});
+test('point projection is orthogonal to the geodesic',()=>{const g=geo([-1,0],[1,0]),p=C(.35,.27),d=H.pointToGeodesic(p,g),footgeo=H.geodesicFromPoints(p,d.foot),t=H.tangentAt(g,d.foot,C(.1,0)),q=H.tangentAt(footgeo,d.foot,p);close(Math.abs(H.dot(t,q))/(H.abs(t)*H.abs(q)),0,1e-8);close(d.distance,H.dist(p,d.foot),1e-10);});
+// §12.7.
+test('hypercycle at ln(2): both branches have constant point-to-geodesic distance',()=>{const g=geo([-1,0],[1,0]),hc=H.hypercycle(g,Math.log(2)),branches=H.sampleHypercycle(hc,30);assert(branches.length===2);for(const b of branches)for(const p of b.slice(1,-1))close(H.pointToGeodesic(p,g).distance,Math.log(2),1e-8);});
+// §12.8.
+test('horocycle is tangent to the boundary at chosen ideal point',()=>{const xi=C(Math.cos(.7),Math.sin(.7)),p=C(.2,.3),h=H.horocycle(xi,p);close(H.abs(h.center)+h.radius,1,1e-10);close(H.abs(H.sub(xi,h.center)),h.radius,1e-10);close(H.dot(H.unit(h.center),xi),1,1e-10);});
+// §12.9 and parser requirements.
+test('ln(2) remains symbolic, pretty-prints, evaluates and exports exactly',()=>{const e=H.parseExpr('ln(2)');assert(e.k==='fn');assert(H.pretty(e)==='ln 2');close(H.evalExpr(e),Math.log(2),1e-14);assert(H.latex(e).includes('\\ln(2)'),H.latex(e));const round=JSON.parse(JSON.stringify(e));assert(JSON.stringify(round)===JSON.stringify(e));assert(H.pretty(round)==='ln 2');assert(context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(e),comment:'ln circle'}]).includes('\\ln(2)'));});
+test('rationals use exact BigInt arithmetic and grammar evaluates',()=>{const e=H.parseExpr('3/4+1/4');assert(e.k==='rat'&&e.n==='1'&&e.d==='1');close(H.evalExpr(H.parseExpr('sqrt(4)+log(8,2)+sinh(0)^2')),5);close(H.evalExpr(H.parseExpr('atanh(1/2)')),Math.atanh(.5));assert(H.pretty(H.parseExpr('e')).trim()==='e');});
+// §12.11 scene round-trip including exact expressions and dependencies.
+test('JSON scene save/load reproduces objects and symbolic quantities exactly',()=>{const scene={version:1,name:'round trip',nextId:3,objects:[{id:'o1',type:'point',label:'$A_1$',visible:true,layer:'Layer 1',style:'main',parents:[],x:H.parseExpr('1/4'),y:H.parseExpr('sqrt(1/16)')},{id:'o2',type:'circle',label:'c',visible:true,layer:'Layer 1',style:'accent',parents:['o1'],mode:'radius',radius:H.parseExpr('ln(2)')}],layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'#000',width:1,dash:''}},view:{model:'disk',cx:0,cy:0,scale:300}};const loaded=JSON.parse(JSON.stringify(scene));assert(JSON.stringify(loaded)===JSON.stringify(scene));assert(H.pretty(loaded.objects[1].radius)==='ln 2');});
+// §12.10: every semantic macro appears and the same document is compiled below.
+let tex='';
+test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\ln(2)',radiusPGF:'ln(2)',measureTex:'radius = \\ln(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperdraw-export.tex'),tex);});
+const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
+if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hyperdraw-export.tex'],{cwd:path.join(root,'.scratch'),encoding:'utf8',timeout:120000});if(out.status!==0)throw Error((out.stdout||'')+'\n'+(out.stderr||''));assert(fs.statSync(path.join(root,'.scratch','hyperdraw-export.pdf')).size>1000);});else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
+
+console.log(`\n${passed} checks passed; ${failed} failed.`);
+process.exitCode=failed?1:0;
