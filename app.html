@@ -90,6 +90,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
    same rendering: the overlay is what the eye reads; the SVG copy is what an export carries. */
 #labelLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #labelLayer .tex-overlay{position:absolute;white-space:nowrap;line-height:1.2}
+#labelLayer .tex-overlay.tex-measure{pointer-events:auto;cursor:move;touch-action:none}
 #labelLayer .tex-overlay .katex{font-size:inherit}
 .tex.katex-fail text{fill:#b3261e}
 .tex-editor{position:absolute;z-index:20;min-width:120px;transform:translate(0,-100%)}
@@ -1049,11 +1050,15 @@ function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,act
 let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null,viewScreen={w:0,h:0,left:0,top:0};
 const objectById=id=>state.objects.find(o=>o.id===id);
 const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
+const MEASUREMENT_LABEL_OFFSETS_KEY='hyperfig.measurementLabelOffsets';
+// Keep a browser-local copy of the current scene's custom measurement offsets. Scene JSON remains authoritative:
+// loading a legacy scene clears this map rather than applying offsets from an unrelated previous scene.
+function saveMeasurementLabelOffsets(){const offsets={};for(const o of state.objects)if(o.type==='measure'&&o.labelOffset)offsets[o.id]={angle:o.labelOffset.angle,dist:o.labelOffset.dist};try{localStorage.setItem(MEASUREMENT_LABEL_OFFSETS_KEY,JSON.stringify(offsets));}catch(e){}}
 function saveText(){return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
-function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];state.dirty=true;syncHeader();renderMeasurements();schedule();}
-function restore(s){const keepName=state.name,oldDirty=state.dirty;state=JSON.parse(s);state.name=keepName;state.dirty=!!oldDirty;selected.clear();steps=[];renderCache.clear();syncUI();schedule();}
+function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];state.dirty=true;saveMeasurementLabelOffsets();syncHeader();renderMeasurements();schedule();}
+function restore(s){const keepName=state.name,oldDirty=state.dirty;state=JSON.parse(s);state.name=keepName;state.dirty=!!oldDirty;selected.clear();steps=[];renderCache.clear();saveMeasurementLabelOffsets();syncUI();schedule();}
 function undo(){if(!history.length)return;future.push(snapshot());restore(history.pop());state.dirty=true;syncHeader();message('Undo');}
 function redo(){if(!future.length)return;history.push(snapshot());restore(future.pop());state.dirty=true;syncHeader();message('Redo');}
 function layerOK(o){const l=state.layers.find(x=>x.name===o.layer);return l&&l.visible;}
@@ -1189,7 +1194,8 @@ function fitView(){const {w,h}=size();if(w<2||h<2)return false;autoFit=true;if(s
 function maintainFit(){const {w,h}=size();if(w<2||h<2)return;const changed=w!==lastSize.w||h!==lastSize.h;lastSize={w,h};if(autoFit&&changed)fitView();else schedule();}
 function modelPoint(z){return state.view.model==='disk'?z:state.view.model==='klein'?H.klein(z):H.uhp(z);}
 function diskPoint(z){return state.view.model==='disk'?z:state.view.model==='klein'?H.fromKlein(z):H.fromUhp(z);}
-function toScreen(z){const p=modelPoint(z),{w,h}=size(),s=state.view.scale;return{x:w/2+(p.x-state.view.cx)*s,y:h/2-(p.y-state.view.cy)*s};}
+function screenFromModel(p){const{w,h}=size(),s=state.view.scale;return{x:w/2+(p.x-state.view.cx)*s,y:h/2-(p.y-state.view.cy)*s};}
+function toScreen(z){return screenFromModel(modelPoint(z));}
 function fromScreen(p){const {w,h}=size(),s=state.view.scale,q=H.C((p.x-w/2)/s+state.view.cx,(h/2-p.y)/s+state.view.cy);return diskPoint(q);}
 function pathD(points,close=false,klein=false){return points.map(p=>{if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(!klein&&H.abs(p)>1+1e-5)||(klein&&H.abs(p)>1+1e-5))return null;const s=toScreen(p);return Number.isFinite(s.x)&&Number.isFinite(s.y)?s:null;}).filter(Boolean).map((s,i)=>(i?'L':'M')+s.x.toFixed(2)+' '+s.y.toFixed(2)).join(' ')+(close?' Z':'');}
 // Points draw as a disk, an open circle or a square, or a cross; ideal points are never filled.
@@ -1597,8 +1603,8 @@ function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint
  const attrs={class:'annotation',stroke:ink,'stroke-width':w,'stroke-dasharray':paint['stroke-dasharray'],fill:'none'};
  // the annotation's text is LaTeX: the drawing keeps a copy of the source (an export carries it), and what the reader
  // sees is its typesetting, placed over the canvas at the same point
- const labelAt=(p,txt,isTex)=>{const s=toScreen(p);if(!Number.isFinite(s.x))return;const t=el('text',{x:s.x+6,y:s.y-6,fill:ink,'font-size':paint.labelSize||12,class:'label annotation-label measure-label','data-id':o.id,'data-owner':o.id,'data-label':'1','data-annotation':'1'},group);t.textContent=isTex?String(txt.tex!=null?txt.tex:txt):String(txt); // what an export carries
-  const layer=$('labelLayer');if(isTex&&layer){const div=document.createElement('div');div.className='tex-overlay tex-measure';div.dataset.id='annot-'+o.id;div.dataset.measure='1';div.dataset.sx=String(s.x+6);div.dataset.sy=String(s.y-6);div.style.fontSize=(paint.labelSize||12)+'px';div.style.color=ink;if(applyKatex(div,{tex:txt.tex!=null?txt.tex:String(txt),color:ink})===null)t.setAttribute('fill','transparent');layer.appendChild(div);}};
+ const labelAt=(s,txt,isTex)=>{if(!Number.isFinite(s.x))return;const t=el('text',{x:s.x+6,y:s.y-6,fill:ink,'font-size':paint.labelSize||12,class:'label annotation-label measure-label','data-id':o.id,'data-owner':o.id,'data-label':'1','data-annotation':'1'},group);t.textContent=isTex?String(txt.tex!=null?txt.tex:txt):String(txt); // what an export carries
+  const layer=$('labelLayer');if(isTex&&layer){const div=document.createElement('div');div.className='tex-overlay tex-measure';div.dataset.id='annot-'+o.id;div.dataset.measure='1';div.dataset.measureLabel=o.id;div.dataset.annotation='1';div.dataset.sx=String(s.x+6);div.dataset.sy=String(s.y-6);div.style.fontSize=(paint.labelSize||12)+'px';div.style.color=ink;div.title='Drag to move the value; double-click to reset its position';if(applyKatex(div,{tex:txt.tex!=null?txt.tex:String(txt),color:ink})===null)t.setAttribute('fill','transparent');layer.appendChild(div);bindMeasurementLabel(div,o);}};
  if(d.kind==='unsupported')return;
  const shape=[];
  if((d.kind==='length')&&d.path)shape.push(d.path);
@@ -1608,7 +1614,7 @@ function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint
  if(d.kind==='angle'){shape.push(...(d.arc||[]));}
  if(d.kind==='area'&&d.points){shape.push(polygonGeodesicOutline(d.points,'disk'));}
  for(const s2 of shape){const dd=pathD(s2,d.kind==='area',state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
- labelAt(d.kind==='angle'?angleLabelPoint(d,(3*96/2.54)/state.view.scale):offsetPast(o,d.anchor),{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
+ labelAt(measurementLabelPoint(o,d,state.view.model,false,true),{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
 function angleArc(at,tangents,radius=0.35){if(!at||!tangents||tangents.length<2)return[];
@@ -1620,11 +1626,19 @@ function angleLabelPoint(d,ratio=1){
  const radial=H.unit(H.sub(mid,d.at)),base=(0.35+(9*2.54/72)/3)*ratio;
  return H.add(d.at,H.scale(radial,base));
 }
+// A measurement offset is relative to its own default anchor, in CSS pixels. TikZ uses three centimetres per
+// model unit; SVG and the current view use their screen scale. In non-disk models the offset follows the mapped axes.
+function defaultMeasurementLabelPoint(o,d,tex){const ratio=tex?1:(3*96/2.54)/state.view.scale;return d.kind==='angle'?angleLabelPoint(d,ratio):offsetPast(o,d.anchor);}
+function measurementLabelPoint(o,d,model,tex,screen=false){const base=defaultMeasurementLabelPoint(o,d,tex),M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z,q=screen?toScreen(base):M(base),off=o.labelOffset;if(!off)return q;
+ const scale=screen?1:tex?3*96/2.54:state.view.scale,dx=off.dist*Math.cos(off.angle)/scale,dy=off.dist*Math.sin(off.angle)/scale;
+ return{x:q.x+dx,y:q.y+(screen?dy:-dy)};}
 function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
 // ---- Text objects, page side: the inline editor, placement, and the panel/menu controls ----------------------
 // Each text control edits one property of one object as a single undo step; the context menu edits the whole
 // selection through the same functions.
 function editObject(o,fn){const b=snapshot();fn(o);commit(b);}
+function resetLabelPositions(ids){const before=snapshot();for(const o of ids.map(objectById).filter(Boolean))delete o.labelOffset;commit(before);schedule();}
+function appendResetLabelPosition(root,targets){if(!targets.some(o=>o.type==='measure'||o.label||o.labelOffset))return;const b=document.createElement('button');b.type='button';b.id='resetLabelPosition';b.className='wide small';b.textContent='Reset label position';b.disabled=!targets.some(o=>o.labelOffset);b.onclick=()=>resetLabelPositions(targets.map(o=>o.id));root.appendChild(b);}
 function allTextTargets(){return contextIds().map(objectById).filter(o=>o&&o.type==='text');}
 // The placement of a text object: its own point (screen and model coordinates), or the place its pin gives it.
 function textPosition(o){if(!o)return null;
@@ -1756,11 +1770,11 @@ let lastSelectionForTab='';
 function updateInspector(){const root=$('inspector');root.replaceChildren();const targets=editTargets(),o=targets[0];const selKey=[...selected].sort().join(',');if(selKey&&selKey!==lastSelectionForTab){lastSelectionForTab=selKey;if(activeTab!=='selection')showTab('selection');}else if(!selKey)lastSelectionForTab='';if(!targets.length){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}
  if(targets.length>1){const head=document.createElement('div');head.className='small multi';head.id='multiEdit';head.textContent=`${targets.length} objects selected — edits apply to all.`;root.appendChild(head);
   const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
-  const reset=document.createElement('button');reset.type='button';reset.id='resetAll';reset.className='wide';reset.textContent='Reset all overrides';reset.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(reset);return;}
+  const reset=document.createElement('button');reset.type='button';reset.id='resetAll';reset.className='wide';reset.textContent='Reset all overrides';reset.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(reset);appendResetLabelPosition(root,targets);return;}
 field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
  const sel=document.createElement('select');sel.className='wide';sel.id='objectStyle';sel.setAttribute('aria-label','Object style');for(const name of STYLE_KEYS){const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=o.style;sel.onchange=()=>{const b=snapshot();o.style=sel.value;commit(b);};root.appendChild(sel);
  const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
- const resetAll=document.createElement('button');resetAll.type='button';resetAll.id='resetAll';resetAll.className='wide small';resetAll.textContent='Reset all overrides';resetAll.disabled=!o.override;resetAll.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(resetAll);
+ const resetAll=document.createElement('button');resetAll.type='button';resetAll.id='resetAll';resetAll.className='wide small';resetAll.textContent='Reset all overrides';resetAll.disabled=!o.override;resetAll.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(resetAll);appendResetLabelPosition(root,targets);
  if(o.type==='point'&&!o.parents.length){exactField(root,'x (disk formula)',o.x,v=>{const b=snapshot();o.x=v;commit(b);});exactField(root,'y (disk formula)',o.y,v=>{const b=snapshot();o.y=v;commit(b);});}
  if(o.type==='circle'&&o.mode!=='three')exactField(root,'Exact hyperbolic radius',o.radius,v=>{const b=snapshot();o.radius=v;commit(b);});
  if(o.type==='hypercycle'&&o.distance)exactField(root,'Exact distance',o.distance,v=>{const b=snapshot();o.distance=v;commit(b);});
@@ -1789,6 +1803,7 @@ const CONTEXT_ITEMS=[
  {id:'points',label:'Points',submenu:()=>[{header:'Size'},{label:'tiny',action:()=>setOverride(contextIds(),'pointSize',2)},{label:'normal',action:()=>setOverride(contextIds(),'pointSize',3)},{label:'large',action:()=>setOverride(contextIds(),'pointSize',5)},{header:'Shape'},...POINT_SHAPES.map(sh=>({label:sh,action:()=>setOverride(contextIds(),'pointShape',sh)}))]},
  {id:'style',label:'Style',submenu:()=>[{header:'Apply style'},...STYLE_KEYS.map(k=>({label:k,action:()=>setStyleName(contextIds(),k)})),{header:'Preset'},...PRESET_NAMES.map(n=>({label:STYLE_PRESETS[n].label,action:()=>{const b=snapshot();state.styles.preset=n;commit(b);renderStyles();}})),{header:'Reset'},{id:'reset-all',label:'Reset all overrides',action:()=>resetAllOverrides(contextIds())}]},
  {id:'label',label:'Label…',action:()=>setLabelDialog()},
+ {id:'reset-label-position',label:'Reset label position',action:()=>resetLabelPositions(contextIds())},
  ...(contextIds().map(objectById).some(o=>o&&o.type==='text')?[{id:'textmenu',label:'Text',submenu:()=>textSubmenu()}]:[]),
  {id:'hide',label:'Hide',action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.visible=false;commit(b);}},
  {id:'layer',label:'Layer',submenu:()=>[{header:'Move to layer'},...state.layers.map(l=>({label:l.name,action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.layer=l.name;commit(b);}}))]},
@@ -1892,6 +1907,11 @@ function finishPolygon(){if(tool!=='polygon')return;
  if(parents.length>=3){addObject('polygon',{parents});steps=[];polyCursor=null;message('Polygon created.');}
  else message('A polygon needs at least three vertices.',true);schedule();}
 function cancelPolygon(){if(tool!=='polygon')return;steps=[];polyCursor=null;message('Polygon cancelled.');schedule();}
+function startMeasurementLabelDrag(ev,o){if(tool!=='select'||textEditor||ev.button!==0)return;if(layerLocked(o))return message('Layer is locked.',true);ev.preventDefault();ev.stopPropagation();
+ drag={kind:'measurementLabel',id:o.id,start:pointerPos(ev),before:snapshot(),moved:false};selected=new Set([o.id]);$('canvas').setPointerCapture(ev.pointerId);}
+function bindMeasurementLabel(div,o){div.addEventListener('pointerdown',ev=>{if(ev.button===0&&ev.detail===2){ev.preventDefault();ev.stopPropagation();resetLabelPositions([o.id]);return;}startMeasurementLabelDrag(ev,o);});
+ div.addEventListener('dblclick',ev=>{ev.preventDefault();ev.stopPropagation();resetLabelPositions([o.id]);});
+ div.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selected=new Set([o.id]);openContextMenu(ev.clientX,ev.clientY,[o.id]);});}
 function startDrag(ev){if(tool==='text'||textEditor)return; // the Text tool places the text on click, no drag to start
  const p=pointerPos(ev),z=fromScreen(p);let id=targetId(ev),o=objectById(id);
  if(tool==='select'){const q=pickAtScreenPoint(p),picked=objectById(q);if(picked){id=q;o=picked;}const txt=picked;
@@ -1907,6 +1927,7 @@ function textTangentAt(o){if(!o||!o.pin||o.pin.kind!=='curve')return null;const 
  if(nearest){id=nearest.id;o=nearest;}
  if(o&&layerLocked(o))return message('Layer is locked.',true);
  const r=o&&resolve(id);drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,text:o&&o.type==='text'?id:null,lastTangent:o&&o.type==='text'?textTangentAt(o):null,id:o&&o.type==='point'?id:o&&o.type==='polygon'?id:null,polygon:r&&r.points};selected=id?new Set([id]):new Set();if(drag.id)$('canvas').setPointerCapture(ev.pointerId);schedule();}function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p);updateCoords(p,z);if(!drag){if(tool==='circle'&&steps.length===1&&$('circleMode').value==='radius'){const c=resolve(steps[0]).point,q=$('quantity').value.trim();message('Hyperbolic radius = '+(q?H.pretty(H.parseExpr(q)):fmt(H.dist(c,z))));}return;}
+ if(drag.kind==='measurementLabel'){const o=objectById(drag.id);if(!o)return;const d=measureData(o),base=defaultMeasurementLabelPoint(o,d,false);if(!base)return;const s=toScreen(base),dx=p.x-s.x,dy=p.y-s.y;o.labelOffset={angle:Math.atan2(dy,dx),dist:Math.max(6,Math.min(400,Math.hypot(dx,dy)))};drag.moved=true;schedule();return;}
  if(drag.kind==='label'){const o=objectById(drag.id),r=o&&resolve(drag.id);if(!o||!r)return;const base=r.point||(r.points&&centroid(r.points));if(!base)return;const s=toScreen(base),dx=p.x-s.x,dy=p.y-s.y;o.labelOffset={angle:Math.atan2(dy,dx),dist:Math.max(6,Math.min(400,Math.hypot(dx,dy)))};drag.moved=true;schedule();return;}
  if(drag.kind==='pan'){autoFit=false;drag.moved=true;const s=state.view.scale;state.view.cx=drag.view.cx-(p.x-drag.start.x)/s;state.view.cy=drag.view.cy+(p.y-drag.start.y)/s;schedule();return;}
  if(drag.text){const o=objectById(drag.text);if(o&&o.type==='text'){const now=textPosition(o);const delta=H.sub(z,drag.last);const q=H.add(now.point,delta);
@@ -1914,7 +1935,7 @@ function textTangentAt(o){if(!o||!o.pin||o.pin.kind!=='curve')return null;const 
   else if(o.pin&&o.pin.kind==='curve'){o.pin.offset=(o.pin.offset||0)+H.dot(delta,{x:-o.lastTangent.y,y:o.lastTangent.x});}
   else{o.x=numberExpr(q.x);o.y=numberExpr(q.y);}drag.moved=true;schedule();return;}}
  if(drag.id){const o=objectById(drag.id);if(o.type==='point'&&!o.parents.length){let q=snapPoint(z,o.id).z;if(state.view.model!=='halfplane'&&!o.ideal&&H.abs(q)>.999999)q=H.scale(q,.999999/H.abs(q));if(o.ideal)q=H.unit(q);if(state.angleSnap&&steps.length){const other=resolve(steps[0]).point;const a=Math.atan2(q.y-other.y,q.x-other.x),inc=state.angleSnap*Math.PI/180,len=H.abs(H.sub(q,other)),an=Math.round(a/inc)*inc;q=H.add(other,H.C(len*Math.cos(an),len*Math.sin(an)));}o.x=numberExpr(q.x);o.y=numberExpr(q.y);}else if(o.type==='polygon'){const delta=H.sub(z,drag.last);for(const pid of o.parents){const point=objectById(pid);if(point&&!point.parents.length){const v=pointValue(point),q=H.add(v,delta);point.x=numberExpr(q.x);point.y=numberExpr(q.y);}}}drag.last=z;drag.moved=true;refreshMeasurements();schedule();}}
-function endDrag(ev){if(!drag)return;if((drag.id||drag.kind==='label')&&drag.moved)commit(drag.before);if(drag.kind==='pan'||!drag.moved)schedule();drag=null;refreshMeasurements();}
+function endDrag(ev){if(!drag)return;const keepLabel=drag.kind==='measurementLabel'&&!drag.moved;if((drag.id||drag.kind==='label')&&drag.moved)commit(drag.before);if((drag.kind==='pan'||!drag.moved)&&!keepLabel)schedule();drag=null;refreshMeasurements();}
 function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.view.model==='disk'?`z = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |z| = ${H.abs(z).toFixed(4)}`:state.view.model==='klein'?`Klein k = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |k| = ${H.abs(m).toFixed(4)}`:`x + iy = ${m.x.toFixed(4)} + ${m.y.toFixed(4)}i`;}
 function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h}=size(),factor=Math.exp(-ev.deltaY*.001),before=state.view.scale,after=Math.max(20,Math.min(100000,before*factor)),world=H.C((p.x-w/2)/before+state.view.cx,(h/2-p.y)/before+state.view.cy);state.view.scale=after;state.view.cx=world.x-(p.x-w/2)/after;state.view.cy=world.y+(h/2-p.y)/after;schedule();}
 // A label's content for TeX: $...$ when it has it; else a bare control word (\alpha) is a formula; else a short, simple
@@ -1927,7 +1948,7 @@ function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangl
  if(draw!=='triangles'){const colours=colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)add(tile,i++,'polygon',!!colours&&colours[i],o.style);}
  return out;
 }
-function exportItems(){
+function exportItems(forSvg=false){
  const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
  if(r.kind==='triangleTiling'){items.push(...triangleTilingExportItems(o,r,state.view.model));continue;}
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'klein'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
@@ -1936,15 +1957,15 @@ function exportItems(){
  if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'disk'));
  }
  // Shown measurements are figure annotations; hidden ones are not exported at all.
- for(const o of state.objects){if(o.type!=='measure'||!o.show||!o.visible||!layerOK(o))continue;const ann=annotationItems(o,state.view.model,true);if(ann.length)items.push(...ann);}
+ for(const o of state.objects){if(o.type!=='measure'||!o.show||!o.visible||!layerOK(o))continue;const ann=annotationItems(o,state.view.model,!forSvg);if(ann.length){if(forSvg)for(const it of ann){if(it.point)it.point=screenFromModel(it.point);if(it.points)it.points=it.points.map(screenFromModel);if(it.vertex)it.vertex=screenFromModel(it.vertex);}items.push(...ann);}}
  return items;
 }
 // The TikZ items of a shown measurement: the mark (a perpendicular, a segment, an angle arc, a fill) and a label
 // with the value in LaTeX (a fraction or a logarithm when the expression layer keeps it exact).
 function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
  const val=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
- const angleRatio=tex?1:(3*96/2.54)/state.view.scale,lp=d.kind==='angle'?angleLabelPoint(d,angleRatio):offsetPast(o,d.anchor);
- const label=(p,text,extra={})=>{const metadata=d.kind==='angle'?{paperFixedLabel:true,vertex:M(d.at)}:extra;return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:M(p),text,screenTex:tex?undefined:tlabel(name,val),anchor:'west',styleName:'measurementLabel',...metadata});};
+ const angleRatio=tex?1:(3*96/2.54)/state.view.scale;
+ const label=(p,text,extra={})=>{const metadata={paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:'west',styleName:'measurementLabel',...metadata});};
  const paths=[];
  if(d.path)paths.push(d.path);
  if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
@@ -1953,7 +1974,7 @@ function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupp
  if(d.kind==='angle'){const ratio=angleRatio;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement'});}
  if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement'});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
- const plainAngleValue=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(lp,tex?tlabel(name,val):name+plainAngleValue);
+ const plainAngleValue=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(measurementLabelPoint(o,d,model,tex),tex?tlabel(name,val):name+plainAngleValue);
  return items;}
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
 function texMeasurementName(kind,labels){const L=(labels||[]).map(x=>x);
@@ -1966,7 +1987,7 @@ function exportTikZ(){refreshScreenTextBoxes();return tikzDocument(exportItems()
 // brought up to date with the drawing, which is what the export and picking read.
 function refreshScreenTextBoxes(){const layer=$('labelLayer');if(!layer)return;layoutLabelLayer();}
 function exportSvgSkeleton(){refreshScreenTextBoxes();
- const M=z=>toScreen(state.view.model==='klein'?H.klein(z):state.view.model==='halfplane'?H.uhp(z):z),items=exportItems();
+ const M=z=>toScreen(z),items=exportItems(true);
  for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);
  }
@@ -1985,8 +2006,8 @@ function exportContentBox(){const {w,h}=size();if(state.view.model==='halfplane'
 }
 function exportSVG(){refreshScreenTextBoxes();
  // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
- const M=z=>toScreen(state.view.model==='klein'?H.klein(z):state.view.model==='halfplane'?H.uhp(z):z);
- const items=exportItems();
+ const M=z=>toScreen(z);
+ const items=exportItems(true);
  for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);}
  // text objects are added here, not by exportItems, so the SVG gets their boxes in the page's pixels
@@ -2015,7 +2036,7 @@ async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources
 function printFigure(){const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(()=>frame.remove(),1000);}};document.body.appendChild(frame);frame.srcdoc='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>'+exportSVG();}
 function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperfig-scene(\.|$)/i.test(base)?base:base)+'.json';}
 function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
-function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!ANGLE_UNITS.includes(state.angleUnit))state.angleUnit='radians';if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];syncUI();schedule();message('Scene loaded.');}
+function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!ANGLE_UNITS.includes(state.angleUnit))state.angleUnit='radians';if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];renderCache.clear();saveMeasurementLabelOffsets();syncUI();schedule();message('Scene loaded.');}
 // Tool options fold away when a narrow window needs the room; the state is remembered for the session.
 let toolOptionsOpen=true;
 function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
@@ -2026,6 +2047,7 @@ $('canvas').addEventListener('click',e=>{if(tool==='text'){textClick(e);return;}
  $('canvas').addEventListener('pointerup',e=>{if(tool!=='polygon')return;if(drag&&drag.moved&&drag.kind!=='pan')return;polygonClick(e);});
 $('canvas').addEventListener('pointerup',e=>{if(tool==='select'&&drag&&drag.kind==='select'&&!drag.moved&&(e.shiftKey||e.ctrlKey||e.metaKey)){const id=targetId({target:e.target});if(id&&clickSelection(e,id))drag=null;}});
 $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefault();finishPolygon();}});
+ document.addEventListener('dblclick',e=>{if(tool!=='select'||textEditor)return;for(const div of document.querySelectorAll('#labelLayer .tex-measure')){const r=div.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){e.preventDefault();e.stopPropagation();resetLabelPositions([div.dataset.measureLabel]);return;}}},true);
  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';try{localStorage.setItem('hyperfig.theme',state.theme);}catch(e){}syncUI();syncHeader();schedule();};
  for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>setModel(b.dataset.model);
  initMenus();initHeaderTools();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');$('hypertrigBtn').onclick=()=>{closeMenus();window.open('hypertrig.html','_blank','noopener');};
