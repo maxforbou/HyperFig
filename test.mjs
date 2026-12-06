@@ -303,6 +303,20 @@ test('all eight TikZ export configurations compile, with hyperfig.sty in a two-f
  }
 });
 
+test('width mode computes a TikZ scale and keeps label glyphs at natural size',()=>{
+ const items=[{kind:'point',point:C(),comment:'origin'},{kind:'label',point:C(.1,.1),text:'$A$',anchor:'west',comment:'label A'},{kind:'geodesic',geo:geo([-.6,-.2],[.5,.4]),comment:'line',styleName:'main'}];
+ const natural=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'inline',size:'natural'}).tex;
+ const wide=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'inline',size:'width',width:'8cm'}).tex;
+ assert(!wide.includes('\\resizebox')&&wide.includes('scale=\\hypWidthScale'),'width mode must use a computed TikZ scale, not resizebox');
+ if(latexCheck.status!==0)return;
+ const a=compileTikZ('hyperfig-width-natural',natural,true),b=compileTikZ('hyperfig-width-computed',wide,true);
+ assert(Math.abs(b.w-8*72/2.54)/b.w<.01,`8cm target: got ${b.w}pt`);
+ const words=name=>{const xml=spawnSync('pdftotext',['-bbox',path.join(root,'.scratch',name+'.pdf'),'-'],{encoding:'utf8'}).stdout;return Object.fromEntries([...xml.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]+)<\/word>/g)].map(m=>[m[5],{w:Number(m[3])-Number(m[1]),h:Number(m[4])-Number(m[2])}]));};
+ const left=words('hyperfig-width-natural'),right=words('hyperfig-width-computed');
+ assert(left.A&&right.A,'label glyph A is missing from PDF text');
+ close(right.A.w,left.A.w,.02,'label glyph width');close(right.A.h,left.A.h,.02,'label glyph height');
+});
+
 // Round 10: a named style a \node takes must colour its text, never draw a frame around it.
 const TIKZSET_RE=/\\tikzset\{([^/}]+)\/\.style=\{([^}]*)\}\}/g;
 function nodeStyleText(tex,key){for(const m of tex.matchAll(TIKZSET_RE))if(m[1]===key)return m[2];return null;}
