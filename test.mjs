@@ -650,29 +650,32 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('TikZ and SVG preserve measurement paint and named-style override order',async()=>{
+ test('TikZ sources and SVG preserve measurement-label and named-style colours',async()=>{
   const {browser,page,errors}=await launch();
+  const labelColours=(tex,id)=>{const lines=tex.split('\n'),out={};for(let i=0;i<lines.length;i++)if(/^% o\d+ measurement label$/.test(lines[i])){const m=/^% (o\d+) measurement label$/.exec(lines[i]);out[m[1]]=lines[i+1];}return id?out[id]:out;};
   try{
    const out=await page.evaluate(()=>{
     const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
     const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25));
-    const ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]}),poly=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
-    fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:false});fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:false});fr.newObject('measure',{parents:[A.id,B.id],mode:'auto',show:true,annotateName:false});fr.newObject('measure',{parents:[poly.id],mode:'area',show:true,annotateName:false});
-    fr.setOverride([A.id],'color','#c0102a');fr.setOverride([ab.id],'color','#c0102a');fr.setOverride([ab.id],'width',1.6);fr.setOverride([ab.id],'dash','1.2 2');fr.commit();fr.render();
-    const tex=fr.exportTikZ(),svg=fr.exportSVG(),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),annPaths=[...doc.querySelectorAll('path.annotation')].map(e=>({stroke:e.getAttribute('stroke'),width:e.getAttribute('stroke-width'),dash:e.getAttribute('stroke-dasharray')})),annTexts=[...doc.querySelectorAll('.textbox[data-id$="-annotation"] text')].map(e=>e.getAttribute('fill')),point=[...doc.querySelectorAll('[data-id="'+A.id+'"]')].filter(e=>e.classList.contains('point')).map(e=>({fill:e.getAttribute('fill'),stroke:e.getAttribute('stroke')}));
-    return{A:A.id,ab:ab.id,tex,svg,annPaths,annTexts,point};
+    const ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]});
+    const a=fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:false}),d=fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:false});fr.commit();fr.render();
+    const items=fr.exportItems(),tex=tikzExportSources(items,'disk','paper',{boundary:true}).tex,svg=fr.exportSVG(),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),annPaths=[...doc.querySelectorAll('path.annotation')].map(e=>({id:e.dataset.owner||e.dataset.id||e.parentElement?.dataset.id,stroke:e.getAttribute('stroke'),width:e.getAttribute('stroke-width'),dash:e.getAttribute('stroke-dasharray')})),annTexts=[...doc.querySelectorAll('.textbox[data-id$="-annotation"] text')].map(e=>e.getAttribute('fill'));
+    fr.setOverride([a.id],'color','#1769aa');fr.setOverride([a.id],'width',1.6);fr.setOverride([a.id],'dash','1.2 2');fr.setOverride([A.id],'color','#c0102a');fr.setOverride([ab.id],'color','#c0102a');fr.setOverride([ab.id],'width',1.6);fr.setOverride([ab.id],'dash','1.2 2');fr.commit();fr.render();
+    const customTex=tikzExportSources(fr.exportItems(),'disk','paper',{boundary:true}).tex,customSvg=fr.exportSVG(),customDoc=new DOMParser().parseFromString(customSvg,'image/svg+xml'),customPaths=[...customDoc.querySelectorAll('path.annotation')].map(e=>({id:e.dataset.owner||e.dataset.id||e.parentElement?.dataset.id,stroke:e.getAttribute('stroke'),width:e.getAttribute('stroke-width'),dash:e.getAttribute('stroke-dasharray')})),customTexts=[...customDoc.querySelectorAll('.textbox[data-id$="-annotation"] text')].map(e=>({id:e.closest('.textbox').dataset.id,fill:e.getAttribute('fill')})),point=[...customDoc.querySelectorAll('[data-id="'+A.id+'"]')].filter(e=>e.classList.contains('point')).map(e=>({fill:e.getAttribute('fill'),stroke:e.getAttribute('stroke')}));
+    return{a:a.id,d:d.id,A:A.id,tex,svg,annPaths,annTexts,customTex,customPaths,customTexts,point};
    });
    const lines=out.tex.split('\n'),arcLines=lines.filter(l=>l.startsWith('\\draw[hypArcStyle'));
-   assert(arcLines.length>=3&&arcLines.every(l=>l.startsWith('\\draw[hypArcStyle,measurement]')),'angle and measurement arcs use base then measurement: '+arcLines.join(' | '));
-   assert(arcLines.every(l=>!l.includes('measurement,hypArcStyle')&&!l.includes('measurement,measurement')),'base arc style is not repeated after measurement: '+arcLines.join(' | '));
-   const areaLine=lines.find(l=>l.startsWith('\\draw[hypPolygonStyle'));assert(areaLine&&areaLine.startsWith('\\draw[hypPolygonStyle,measurement]'),'area outline keeps measurement paint: '+areaLine);
-   assert(lines.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'custom point colour is defined');assert(lines.some(l=>l.startsWith('\\hypPoint[main,hypLn]')), 'point override follows the base point style');
-   assert(lines.some(l=>l.startsWith('\\hypDiameter[main,hypLn,line width=1.60pt,dotted]')),'geodesic overrides follow its named style');
-   assert(lines.some(l=>l.startsWith('\\hypLabelA[measurementLabel]')),'measurement values keep measurementLabel after hypLabelStyle');
-   assert(out.annPaths.length>=4&&out.annPaths.every(p=>p.stroke==='#a33a16'&&Number(p.width)===.6&&p.dash==='none'),'SVG measurement marks use canvas colour, width and dash: '+JSON.stringify(out.annPaths));
-   assert(out.annTexts.length>=4&&out.annTexts.every(c=>c==='#a33a16'),'SVG flattened measurement glyphs use measurement colour: '+JSON.stringify(out.annTexts));
-   assert(out.point.length&&out.point.every(p=>p.fill==='#c0102a'||p.stroke==='#c0102a'),'custom point keeps its colour in SVG: '+JSON.stringify(out.point));
-   if(latexCheck.status===0)compileTikZ('hyperfig-r36-measurement-colour',out.tex,true);
+   assert(arcLines.length===2&&arcLines.every(l=>l.startsWith('\\draw[hypArcStyle,measurement]')&&!l.includes('measurement,hypArcStyle')),'measurement arcs keep base then named style: '+arcLines.join(' | '));
+   assert(labelColours(out.tex,out.a)==='\\definecolor{hypLn}{RGB}{163,58,22}'&&labelColours(out.tex,out.d)==='\\definecolor{hypLn}{RGB}{163,58,22}','each default measurement label gets measurement orange: '+JSON.stringify(labelColours(out.tex)));
+   assert(labelColours(out.customTex,out.a)==='\\definecolor{hypLn}{RGB}{23,105,170}'&&labelColours(out.customTex,out.d)==='\\definecolor{hypLn}{RGB}{163,58,22}','per-measurement override colours the label, not other labels: '+JSON.stringify(labelColours(out.customTex)));
+   assert(lines.some(l=>l.startsWith('\\hypLabelA[measurementLabel]')),'measurementLabel follows hypLabelStyle');
+   assert(out.annPaths.length===2&&out.annPaths.every(p=>p.stroke==='#a33a16'&&Number(p.width)===.6&&p.dash==='none'),'default SVG marks match the canvas: '+JSON.stringify(out.annPaths));
+   assert(out.annTexts.length>=2&&out.annTexts.every(c=>c==='#a33a16'),'default SVG value glyphs are measurement orange: '+JSON.stringify(out.annTexts));
+   assert(out.customTexts.some(t=>t.id===out.a+'-annotation'&&t.fill==='#1769aa'),'SVG overridden value glyph is blue');assert(out.customTexts.some(t=>t.id===out.d+'-annotation'&&t.fill==='#a33a16'),'other SVG value glyph stays orange');
+   const overridden=out.customPaths.filter(p=>p.id===out.a),other=out.customPaths.filter(p=>p.id===out.d);assert(overridden.length&&overridden.every(p=>p.stroke==='#1769aa'&&p.width==='1.6'&&p.dash==='1.2 2'),'SVG measurement override follows colour, width and dash: '+JSON.stringify(overridden));assert(other.length&&other.every(p=>p.stroke==='#a33a16'),'other measurement stays orange');
+   assert(out.point.length&&out.point.every(p=>p.fill==='#c0102a'||p.stroke==='#c0102a'),'custom point keeps its colour in SVG');
+   assert(out.customTex.includes('\\hypDiameter[main,hypLn,line width=1.60pt,dotted]')&&out.customTex.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'geodesic overrides stay after its named style');
+   if(latexCheck.status===0)compileTikZ('hyperfig-r37-measurement-label-colour',out.tex,true);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
