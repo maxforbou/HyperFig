@@ -558,6 +558,21 @@ else{
    assert(/^area\(P1\) = [\d.]+ \(perimeter [\d.\u221e]+, \u2220sum [\d.\u221e]+\)$/.test(areaRow),'the area row carries its extent: '+areaRow);
    assert(!/plot(\[smooth\])? coordinates \{\}/.test(tex2),'no empty plot coordinates for the area');
    if(latexCheck.status===0)compileTikZ('hyperdraw-measurement-area',tex2);
+   // The shaded region is bounded by the geodesic sides, not by the chords between the vertices: a point between
+   // one geodesic side and its chord is outside the shaded path.
+   const outline=await page.evaluate(()=>{const H=window.HyperGeometry;
+    const A=H.C(0,0),B=H.C(.35,0),C=H.C(0,.35),pts=[A,B,C];
+    const g=H.geodesicFromPoints(B,C),arc=H.geodesicSegmentSamples(g,B,C,24)[12],chord=H.lerp(B,C,.5),mid=H.lerp(chord,arc,.5);
+    const out=polygonGeodesicOutline(pts,'disk');
+    return {between:mid,n:out.length,
+     chordInside:pointInDrawnPolygon(mid,pts),
+     arcInside:pointInDrawnPolygon(mid,out),
+     arcVeryDiff:Math.hypot(chord.x-arc.x,chord.y-arc.y)};});
+   assert(outline.n>20,'the area outline follows the geodesic sides: samples '+outline.n);
+   assert(outline.arcVeryDiff>1e-3,'the side is genuinely curved in these coordinates');
+   assert(outline.chordInside&&!outline.arcInside,'a point between the geodesic side and its chord is outside the shaded path: '+JSON.stringify(outline));
+   const texOutline=await page.evaluate(()=>{const H=window.HyperGeometry;const o=window.HyperDraw.state.objects.find(x=>x.type==='measure'&&measureData(x).kind==='area'&&x.show);return o?annotationItems(o,'disk',true).find(i=>i.kind==='polygon').points.length:0;});
+   assert(texOutline>20,'the exported area outline uses the same geodesic path: points '+texOutline);
    assert(await page.evaluate(()=>document.querySelectorAll('[data-annotation="1"]').length>0),'the shown angle must be drawn on the figure');
    // the panel's live values, as text
    const panelRows=()=>page.evaluate(()=>[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent).join('§'));

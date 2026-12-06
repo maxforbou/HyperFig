@@ -598,6 +598,19 @@ const MEASUREMENT_FIELD=['colours','dash','width','pointSize','pointShape','labe
 function measurementStyle(){return {color:'#a33a16',width:.6,dash:'',fill:'none',fillOpacity:.08,pointSize:2,pointShape:'disk',labelSize:12,labelVisible:true};}
 // ==== END MEASUREMENTS ====
 // ==== END EXPORT ====
+// ==== ANNOTATION GEOMETRY (page only; the pure export block never needs the DOM) ====
+// A polygon's outline the way the figure itself is drawn: every side is a geodesic segment, so an annotation of
+// its area shades the region bounded by the geodesic sides (a straight chord would bulge past the drawn sides
+// in the disk model). In Klein the same sampled points go straight through the chords; the upper half-plane
+// maps them with the model change, as every other object is drawn.
+function polygonGeodesicOutline(points,model){const out=[];
+ for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];
+  const seg=H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,24);
+  for(let k=0;k<seg.length-1;k++)out.push(seg[k]);}
+ const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
+ return out.map(M);}
+// ==== END ANNOTATION GEOMETRY ====
+
 
 const H=window.HyperGeometry, $=id=>document.getElementById(id);
 const TOOLS=[
@@ -943,8 +956,8 @@ function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint
  if(d.kind==='distance'&&d.segment)shape.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.kind==='geoGeo'&&d.segments)shape.push(...d.segments);
  if(d.kind==='angle'){shape.push(...(d.arc||[]));}
- if(d.kind==='area'&&d.points){shape.push([...d.points,d.points[0]]);}
- for(const s2 of shape){const dd=pathD(state.view.model==='klein'?s2.map(kmap):s2,false,state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
+ if(d.kind==='area'&&d.points){const outline=polygonGeodesicOutline(d.points,state.view.model);shape.push(outline);}
+ for(const s2 of shape){const dd=pathD(state.view.model==='klein'?s2.map(kmap):s2,d.kind==='area',state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
  labelAt(offsetPast(o,d.anchor),annotationText(o,d.kind,d.value,state.decimals,d.labels));}
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
@@ -1158,7 +1171,7 @@ function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupp
  if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.segments)paths.push(...d.segments);
  if(d.kind==='angle'){items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,points:(d.arc||[]).map(z=>M(z)),styleName:'measurement'});}
- if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline`,points:d.points.map(z=>M(z)),fillExact:true,styleName:'measurement'});}
+ if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),fillExact:true,styleName:'measurement'});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
  label(lp,tex?tlabel(name,val):(name+(exactValue(d.value)||Number(d.value).toFixed(state.decimals))));
  return items;}
