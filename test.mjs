@@ -560,25 +560,40 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('angle marks keep their radius between natural and 8cm TikZ and the SVG uses the same physical radius',async()=>{
+ test('angle marks keep default and per-angle paper radii in SVG, natural and 8cm TikZ',async()=>{
   const {browser,page,errors}=await launch();
   try{
    const scene=await page.evaluate(()=>{
-    const fr=window.HyperFig,H=window.HyperGeometry;fr.state.objects=[];
-    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.4,0)),D=fr.constructPoint(H.C(0,.4));
-    const g=fr.newObject('geodesic',{parents:[A.id,B.id]}),h=fr.newObject('geodesic',{parents:[A.id,D.id]});
-    const m=fr.newObject('measure',{parents:[g.id,h.id],mode:'angle',show:true});fr.commit();fr.render();
-    const ann=annotationItems(m,'disk',false).find(it=>it.kind==='angleArc'),p=ann.points[0],v=ann.vertex;
-    return{svgRadius:Math.hypot(p.x-v.x,p.y-v.y)*fr.state.view.scale,
-     natural:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,
-     wide:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:true}).tex};
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.4,0)),D=fr.constructPoint(H.C(0,.4)),g=fr.newObject('geodesic',{parents:[A.id,B.id]}),h=fr.newObject('geodesic',{parents:[A.id,D.id]}),m=fr.newObject('measure',{parents:[g.id,h.id],mode:'angle',show:true});fr.commit();fr.render();
+    const capture=()=>{const ann=annotationItems(m,'disk',false).find(it=>it.kind==='angleArc'),p=ann.points[0],v=ann.vertex,lp=annotationItems(m,'disk',true).find(it=>it.kind==='label').point;return{svgRadius:Math.hypot(p.x-v.x,p.y-v.y)*fr.state.view.scale,labelRadius:Math.hypot(lp.x-v.x,lp.y-v.y),natural:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,wide:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:true}).tex};};
+    const initial=capture();m.arcRadius=12;fr.commit();fr.render();return{initial,custom:capture(),saved:JSON.parse(saveText()).objects.find(o=>o.id===m.id).arcRadius};
    });
-   close(scene.svgRadius,.35*3*96/2.54,1e-8,'SVG angle radius in CSS pixels');
+   close(scene.initial.svgRadius,.2*3*96/2.54,1e-8,'default SVG radius is 6mm in CSS pixels');close(scene.initial.labelRadius,.2+9*2.54/72/3,1e-10,'default label gap follows the 6mm arc');
+   close(scene.custom.svgRadius,.4*3*96/2.54,1e-8,'custom SVG radius is 12mm in CSS pixels');close(scene.custom.labelRadius,.4+9*2.54/72/3,1e-10,'custom label gap follows the 12mm arc');assert(scene.saved===12,'arcRadius is saved on the angle measurement');
    if(latexCheck.status===0){
-    compileTikZ('hyperfig-angle-natural',scene.natural,true);compileTikZ('hyperfig-angle-width',scene.wide,true);
+    for(const[size,mm]of[['default',6],['custom',12]]){const src=size==='default'?scene.initial:scene.custom;compileTikZ('hyperfig-angle-'+size+'-natural',src.natural,true);compileTikZ('hyperfig-angle-'+size+'-width',src.wide,true);}
     const radius=name=>{const pdf=path.join(root,'.scratch',name+'.pdf'),svgPath=path.join(root,'.scratch',name+'.svg'),r=spawnSync('pdftocairo',['-svg',pdf,svgPath],{encoding:'utf8'});assert(r.status===0,r.stderr);const svg=fs.readFileSync(svgPath,'utf8'),paths=[...svg.matchAll(/<path\b[^>]*>/g)].map(m=>m[0]).filter(t=>t.includes('transform="matrix(')&&t.includes(' d="')&&!t.includes('clip-rule')&&t.includes('stroke-linecap="round"'));assert(paths.length>=2,name+': angle path missing');const tag=paths.at(-1),m=/matrix\(([^)]+)\)/.exec(tag),nums=m[1].split(/[, ]+/).filter(Boolean).map(Number),p=/\sd="M ([\d.-]+) ([\d.-]+)/.exec(tag);assert(p,tag);return Math.hypot(nums[0]*Number(p[1])+nums[2]*Number(p[2]),nums[1]*Number(p[1])+nums[3]*Number(p[2]));};
-    const a=radius('hyperfig-angle-natural'),b=radius('hyperfig-angle-width');close(a,.35*3*72/2.54,.1,'natural angle radius');close(b,a,a*.03,'8cm angle radius');
+    for(const[size,mm]of[['default',6],['custom',12]]){const a=radius('hyperfig-angle-'+size+'-natural'),b=radius('hyperfig-angle-'+size+'-width');close(a,mm*72/25.4,.15,size+' natural paper radius in pt');close(b,a,a*.03,size+' 8cm paper radius in pt');}
    }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('arc radius inspector updates several angles and measurement styles supply defaults',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25)),ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]}),a=fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true}),d=fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true});fr.commit();fr.render();fr.selected=new Set([a.id,d.id]);fr.updateInspector();
+    const input=document.getElementById('arcRadius'),initial={value:input.value,min:input.min,max:input.max};input.value='14';input.dispatchEvent(new Event('change',{bubbles:true}));
+    const saved=JSON.parse(saveText()),values=saved.objects.filter(o=>o.type==='measure').map(o=>o.arcRadius),legacy=JSON.parse(JSON.stringify(saved));for(const o of legacy.objects.filter(o=>o.type==='measure'))delete o.arcRadius;window.HyperFigApp.loadScene(JSON.stringify(legacy));const legacyDefaults=fr.state.objects.filter(o=>o.type==='measure').map(o=>measureData(o).arcRadiusMm);
+    const select=document.getElementById('styleSelect');select.value='measurement';select.dispatchEvent(new Event('change',{bubbles:true}));const radius=document.getElementById('styleArcRadius');radius.value='18';radius.dispatchEvent(new Event('change',{bubbles:true}));for(const o of fr.state.objects.filter(o=>o.type==='measure'))delete o.arcRadius;fr.commit();fr.render();
+    return{initial,values,legacyDefaults,styleDefault:styleFor(fr.state.styles,'measurement').arcRadius,documentDefaults:fr.state.objects.filter(o=>o.type==='measure').map(o=>measureData(o).arcRadiusMm),rowHidden:document.getElementById('styleArcRadiusRow').hidden};
+   });
+   assert(out.initial.value==='6'&&out.initial.min==='2'&&out.initial.max==='30','new-angle inspector starts at 6mm with the requested range');
+   assert(out.values.length===2&&out.values.every(v=>v===14),'one inspector edit sets all selected angles and is saved');
+   assert(out.legacyDefaults.every(v=>v===6),'files without arcRadius use the 6mm default');
+   assert(out.styleDefault===18&&out.documentDefaults.every(v=>v===18)&&!out.rowHidden,'measurement style supplies the radius when no per-angle field is set');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -638,8 +653,8 @@ else{
     const noOverlap=rects.every(r=>!([...document.querySelectorAll('#labelLayer > div[data-annotation]')].some(e=>{const m=e.getBoundingClientRect();return r.left<m.right&&r.right>m.left&&r.top<m.bottom&&r.bottom>m.top;})));
     return{aArc,dArc,aTangents:ad.tangents,dTangents:dd.tangents,lp:label.point,aValue:ad.value,dValue:dd.value,dDegree:formatAngle(dd.value,fr.state.decimals,fr.state.angleUnit).body,tex:fr.exportTikZ(),wide:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:true}).tex,svg:fr.exportSVG(),noOverlap,rects};
    });
-   close(out.aArc[0].x,.35,1e-9,'first ray points toward B');close(out.aArc[0].y,0,1e-9);
-   close(out.aArc.at(-1).x,.35*Math.cos(Math.PI/3),1e-9,'last ray points toward C');close(out.aArc.at(-1).y,.35*Math.sin(Math.PI/3),1e-9);
+   close(out.aArc[0].x,.2,1e-9,'first ray points toward B');close(out.aArc[0].y,0,1e-9);
+   close(out.aArc.at(-1).x,.2*Math.cos(Math.PI/3),1e-9,'last ray points toward C');close(out.aArc.at(-1).y,.2*Math.sin(Math.PI/3),1e-9);
    close(Math.atan2(out.lp.y,out.lp.x),Math.PI/6,1e-9,'value label follows arc midpoint toward '+Math.PI/6);
    close(out.aValue,Math.PI/3,1e-9,'60-degree angle');assert(Number.isFinite(out.dValue)&&out.dValue>0,'second geodesic measured value is unchanged');
    assert(out.tex.includes('60^\\circ')&&!out.tex.includes('60.000000'),'exact degree is simple, not fixed to six decimals');
