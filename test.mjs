@@ -212,11 +212,46 @@ test('measurements: names and exact values as the panel and the annotation show 
  eq(exact('exactLog')(Math.log(2)),'ln 2');eq(exact('exactRational')(0.5),'1/2');
  eq(exact('exactTex')(Math.log(2)),'\\ln 2');eq(exact('exactTex')(Math.PI/3),'\\frac{\\pi}{3}');eq(exact('exactTex')(Math.PI),'\\pi');
  // an annotation's text: a decimal with the configured decimals unless the value is exact
- const ann=exact('annotationText');
- eq(ann(null,'length',Math.log(2),3),'ln 2'); // a logarithm is exact
- eq(ann(null,'length',1.234567,3),'1.235');eq(ann(null,'angle',Math.PI/3,6),'π/3');
- eq(ann({annotateName:true},'distance',Math.PI/2,6,['A','B']),'d(A,B) = π/2'); // names come from the caller's labels, never from a lookup
- eq(ann({annotateName:true},'distance',Math.PI/2,6,undefined),'d(#1,#2) = π/2');
+ // annotationText gives {text, tex}: the plain text for the panel, and the same in LaTeX for the figure and the file
+ const annText=(o,k,v,d,l)=>exact('annotationText')(o,k,v,d,l).text;
+ const annTex=(o,k,v,d,l)=>exact('annotationText')(o,k,v,d,l).tex;
+ // the text block's helpers are pure too: they must load in Node with no DOM
+ const P2=k=>vm.runInContext(k,context);
+ eq(annText(null,'length',Math.log(2),3),'ln 2'); // a logarithm is exact
+ eq(annText(null,'length',1.234567,3),'1.235');eq(annText(null,'angle',Math.PI/3,6),'π/3');
+ eq(annText({annotateName:true},'distance',Math.PI/2,6,['A','B']),'d(A,B) = π/2'); // names come from the caller's labels, never from a lookup
+ eq(annText({annotateName:true},'distance',Math.PI/2,6,undefined),'d(#1,#2) = π/2');
+ // the LaTeX form: the name is maths, the value is maths when it is exact
+ eq(annTex({annotateName:true},'distance',Math.PI/2,6,['A','B']),'$\\operatorname{d}(A,B)$ = $\\frac{\\pi}{2}$');
+ eq(annTex(null,'length',Math.log(2),3),'$\\ln 2$');eq(annTex(null,'length',1.234567,3),'$1.235$');
+ // a text object's content: text mode with $...$ maths, or one formula
+ const ts=exact('textSource');
+ eq(ts('the geodesic $\\gamma$ has length $\\ln 2$',false).tex,'\\text{the geodesic }\\gamma\\text{ has length }\\ln 2');
+ eq(ts('E = mc^2',true).tex,'E = mc^2');
+ eq(ts('   ',false),null);
+ // LaTeX's specials would end \\text{...} early: they are escaped, and nothing else is touched
+ eq(ts('100% #1 & a_b',false).tex,'\\text{100\\% \\#1 \\& a\\_b}');
+ // tilde is a non-breaking space in LaTeX: the classic paper is written without; < is not (it would open a );
+ eq(exact('textTikzContent')('a~b',false),'a\\textasciitilde{}b');
+ eq(exact('textTikzContent')('E = mc^2',true),'E = mc^2');
+ // ipe's sizes, and the anchor each alignment gives a node
+ eq(exact('TEXT_SIZES').normal.pt,10);eq(exact('TEXT_SIZES').large.pt,14.4);
+ eq(exact('textAnchorFor')('left'),'base west');eq(exact('textAnchorFor')('center'),'base');eq(exact('textAnchorFor')('right'),'base east');
+ eq(exact('textAlign')({align:'center'}),'center');eq(exact('textAlign')({}),'left');
+ // a label's TeX: $...$ already, a bare control word, a short name as maths, else text
+ const tl=exact('texLabel');
+ eq(tl('\\alpha'),'\\alpha');eq(tl('A'),'$A$');eq(tl('A_1'),'$A_1$');eq(tl('two words'),'\\text{two words}');eq(tl('$x+y$'),'$x+y$');
+ // the TikZ form compiles on its own: maths under \\ensuremath, text as it is
+ eq(exact('texLabelTikz')('\\alpha'),'\\ensuremath{\\alpha}');eq(exact('texLabelTikz')('A'),'\\ensuremath{A}');eq(exact('texLabelTikz')('two words'),'\\text{two words}');
+ // a pinned text follows its object: a point's offset, or a curve's parameter and signed distance along the normal
+ const tp=exact('textPlacement');
+ const cur={point:(id)=>id==='p'?{x:1,y:2}:null,curve:(id,t)=>({point:{x:t,y:0},tangent:{x:1,y:0}})};
+ const at=tp({pin:{kind:'point',target:'p',offset:{x:.5,y:-.5}}},cur);close(at.point.x,1.5);close(at.point.y,1.5);
+ const on=tp({pin:{kind:'curve',target:'c',t:.25,offset:.1}},cur);close(on.point.x,.25);close(on.point.y,.1);
+ eq(tp({pin:{kind:'point',target:'gone'}},cur),null);
+ // the display pieces: a $...$ piece is maths, the rest text; nothing is wrapped twice
+ const dp=exact('displayPiecesOf');
+ eq(dp('$\\ln 2$'),['\\ln 2']);eq(dp('a $x$ b'),['\\text{a }','x','\\text{ b}']);
 });
 test('a measurement is only made for a pairing that can be measured',()=>{
  const kind=vm.runInContext('measureKind',context);
@@ -418,7 +453,7 @@ else{
    // two points
    await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
-   await showAll();let t=await texts();assert(t.some(x=>x.startsWith('d(A,B) = ')&&Number.isFinite(Number(x.slice(9)))),'two points must give a distance, as d(A,B) = <number>: '+JSON.stringify(t));
+   await showAll();let t=await texts();assert(t.some(x=>x.startsWith('d(A,B) = ')&&Number.isFinite(Number(x.replace(/^d\(A,B\) = /,'')))),'two points must give a distance, as d(A,B) = <number>: '+JSON.stringify(t));
    assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
    // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
    // distance — a point within the pick tolerance beats the curve it lies on.
@@ -505,10 +540,12 @@ else{
    await page.evaluate(()=>{const fr=window.HyperDraw;const id=window.__ids;
     for(const [k,parents] of [['dist',[id.A,id.B]],['angle',[id.g3,id.g2]],['area',[id.poly]]]){const m=fr.newObject('measure',{parents,mode:k==='area'?'area':'auto',show:false,annotateName:true,style:'measurement'});fr.commit();fr.render();}});
    await page.click('[data-tab="measurements"]');await page.waitForTimeout(150);
-   const rows=await page.evaluate(()=>[...document.querySelectorAll('.mrow')].map(r=>r.querySelector('.mrow-main').textContent));
-   assert(rows.some(t=>t.startsWith('d(A,B) = ln 2')),'the distance must read ln 2 exactly: '+rows.join(' | '));
-   assert(rows.some(t=>t.startsWith('∠(')&&t.includes('π/2')),'the angle must read π/2 exactly: '+rows.join(' | '));
-   assert(rows.some(t=>t.startsWith('area(')),'an area row: '+rows.join(' | '));
+   // the rows are typeset (KaTeX): their source is in textContent, their look is in the DOM
+   const rows=await page.evaluate(()=>[...document.querySelectorAll('.mrow')].map(r=>({text:r.querySelector('.mrow-main').textContent,src:r.querySelector('.mval').textContent})));
+   assert(rows.some(r=>r.text.startsWith('d(A,B) = ln 2')),'the distance must read ln 2 exactly: '+JSON.stringify(rows));
+   assert(rows.some(r=>r.text.startsWith('∠(')&&r.src.includes('π/2')),'the angle must read π/2 exactly: '+JSON.stringify(rows));
+   assert(await page.evaluate(()=>document.querySelectorAll('.mrow .mval .katex').length===3),'every row value is typeset by KaTeX');
+   assert(rows.some(r=>r.text.startsWith('area(')),'an area row: '+JSON.stringify(rows));
    // hidden by default: nothing exported, nothing drawn
    const hidden=await page.evaluate(()=>({tikz:exportItems().filter(it=>it.annotation).length,dom:document.querySelectorAll('[data-annotation="1"]').length}));
    assert(hidden.tikz===0&&hidden.dom===0,'a hidden measurement must not be drawn or exported: '+JSON.stringify(hidden));
@@ -586,6 +623,10 @@ else{
    // starts); the panel must follow while the button is down, and lose the values again on one undo.
    await page.evaluate(()=>{const fr=window.HyperDraw;fr.selected=new Set();for(const o of fr.state.objects)if(o.type==='measure')o.show=true;fr.commit();fr.render();});
    await page.waitForTimeout(120);
+   // Only the angle stays on the figure: the area's fill covers the triangle (vertices included), and this is a test
+   // of live values, not of polygon picking.
+   await page.evaluate(()=>{const fr=window.HyperDraw;for(const o of fr.state.objects)if(o.type==='measure'&&measureData(o).kind==='area')o.show=false;fr.commit();fr.render();});
+   await page.waitForTimeout(80);
    // a shown measurement's mark takes no pointer: its own path is transparent to picking
    assert(await page.evaluate(()=>{const a=document.querySelector('#sceneLayer path.annotation');return !!a&&getComputedStyle(a).pointerEvents==='none';}),'a shown measurement\'s mark must not intercept the pointer');
    // The scene is degenerate (vertices on each other's edges), so pan it in steps until one point's marker is the top
