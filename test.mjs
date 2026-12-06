@@ -20,6 +20,17 @@ function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Pr
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
+// Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
+// each displayed vertex and deduplicates centres (Euclidean distance <= 1e-9).
+function coronaOracle(seed,orders,count){const eps=1e-9,bins=new Map(),seen=[];
+ const avg=poly=>H.scale(poly.reduce(H.add,C()),1/poly.length);
+ function add(poly){const c=avg(poly),x=Math.floor(c.x/eps),y=Math.floor(c.y/eps);for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)for(const k of bins.get(i+','+j)||[])if(H.abs(H.sub(seen[k],c))<=eps)return false;seen.push(c);if(!bins.has(x+','+y))bins.set(x+','+y,[]);bins.get(x+','+y).push(seen.length-1);return true;}
+ let front=seed;for(const p of seed)add(p);const out=[seed];while(out.length<count){const next=[];for(const poly of front)for(let i=0;i<poly.length;i++){const order=typeof orders==='number'?orders:orders[i];for(let k=1;k<order;k++){const image=poly.map(z=>H.rotatePoint(z,poly[i],H.TAU*k/order));if(add(image))next.push(image);}}front=next;out.push(front);}return out;
+}
+function assertUniqueTiles(polys,label){const eps=1e-9,bins=new Map();for(const poly of polys){const c=H.tileCentre(poly.points||poly),x=Math.floor(c.x/eps),y=Math.floor(c.y/eps);for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)for(const q of bins.get(i+','+j)||[])assert(H.abs(H.sub(q,c))>eps,'duplicate centre in '+label);if(!bins.has(x+','+y))bins.set(x+','+y,[]);bins.get(x+','+y).push(c);}}
+function assertSameLayers(actual,expected,label){assert(actual.length===expected.length,label+' layer count');for(let n=0;n<actual.length;n++){assert(actual[n].length===expected[n].length,`${label}: layer ${n+1}: ${actual[n].length} != ${expected[n].length}`);const remaining=expected[n].slice();for(const a0 of actual[n]){const a=a0.points||a0,c=H.tileCentre(a);let best=-1,d=Infinity;for(let i=0;i<remaining.length;i++){const dd=H.abs(H.sub(c,H.tileCentre(remaining[i])));if(dd<d){d=dd;best=i;}}assert(best>=0&&d<2e-7,`${label}: unmatched tile in layer ${n+1} at distance ${d}`);remaining.splice(best,1);}}
+}
+function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const vertices=new Set();for(const poly0 of layers[n-1])for(const z of(poly0.points||poly0))vertices.add(Math.round(z.x*1e6)+','+Math.round(z.y*1e6));for(const poly0 of layers[n])assert((poly0.points||poly0).some(z=>vertices.has(Math.round(z.x*1e6)+','+Math.round(z.y*1e6))),`${label}: layer ${n+1} tile does not touch layer ${n}`);}}
 
 // §12.1 and required harness: metric and orthogonal geodesics.
 test('distance formula: d(0,tanh(1/2)) = 1',()=>close(H.dist(C(0,0),C(Math.tanh(.5),0)),1,1e-12));
@@ -33,6 +44,55 @@ test('polygon reflection is involutive and preserves edge lengths',()=>{const g=
 test('translation and rotation preserve hyperbolic distance',()=>{const g=geo([-1,0],[1,0]),a=C(.1,.2),b=C(-.1,.3),ta=H.translatePoint(a,g,.7),tb=H.translatePoint(b,g,.7);close(H.dist(a,b),H.dist(ta,tb),1e-8);const ra=H.rotatePoint(a,C(.05,.1),1.1),rb=H.rotatePoint(b,C(.05,.1),1.1);close(H.dist(a,b),H.dist(ra,rb),1e-8);});
 // §12.4.
 test('{7,3} reflection tessellation is regular, hyperbolic and disk-clipped',()=>{assert(H.seedTessellation(3,3,0).polygons.length===1);const t=H.seedTessellation(7,3,1);close(t.polygons.length,8);assert(t.polygons.every(p=>p.every(z=>H.abs(z)<=1+1e-8)));for(const a of H.polygonAngles(t.polygons[0]))close(a,2*Math.PI/3,1e-9);});
+// Round 21: layered regular and triangle-group tilings, checked against independent geometric coronas.
+test('regular {p,q} vertex-corona layers match geometric rotation BFS through four layers',()=>{
+ for(const[p,q]of[[7,3],[8,3],[5,4],[4,5],[6,4],[3,7]]){
+  const got=H.regularTiling(p,q,4),expected=coronaOracle([got.layers[0][0]],q,4);
+  assert(got.branch===(q>p?'geometric-bfs':'triangle-group'),`${p},${q}: wrong generator branch`);
+  assertSameLayers(got.layers,expected,`{${p},${q}}`);assertUniqueTiles(got.polygons,`{${p},${q}}`);assertVertexTouch(got.layers,`{${p},${q}}`);
+  const seed=got.layers[0][0],side=H.dist(seed[0],seed[1]);
+  close(Math.cosh(side/2),Math.cos(Math.PI/p)/Math.sin(Math.PI/q),1e-9,`{${p},${q}} side`);
+  const mid=H.geodesicSegmentSamples(H.geodesicFromPoints(seed[0],seed[1]),seed[0],seed[1],2)[1];
+  close(Math.cosh(H.dist(C(),mid)),Math.cos(Math.PI/q)/Math.sin(Math.PI/p),1e-9,`{${p},${q}} apothem`);
+  for(const angle of H.polygonAngles(seed))close(angle,2*Math.PI/q,1e-9);
+  console.log(`   {${p},${q}} layers: ${got.layers.map(x=>x.length).join(', ')}`);
+ }
+});
+test('(P,Q,R) C-star layers and their 2R triangles match independent geometric coronas',()=>{
+ for(const[P,Q,R]of[[2,3,7],[2,4,5],[2,3,8],[3,3,4],[3,4,5],[4,4,4],[5,5,5]]){
+  const count=P===5?3:4,got=H.triangleTiling(P,Q,R,count),orders=P===2?Q:Array.from({length:2*R},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,count);
+  assertSameLayers(got.polygonLayers.map(layer=>layer.map(x=>x.points)),expected,`(${P},${Q},${R}) stars`);
+  for(let n=0;n<count;n++)assert(got.triangleLayers[n].length===2*R*expected[n].length,`(${P},${Q},${R}) layer ${n+1} triangle expansion`);
+  assertUniqueTiles(got.triangles,`(${P},${Q},${R}) triangles`);assertUniqueTiles(got.polygons,`(${P},${Q},${R}) stars`);assertVertexTouch(got.polygonLayers,`(${P},${Q},${R})`);
+  assert(got.polygons.length===got.triangles.length/(2*R),'one R-polygon per C image');
+  for(const tile of got.polygons)assert(tile.points.length===(P===2?R:2*R),'R-polygon vertex count');
+  const white=H.polygonAngles(got.triangles[0].points),shaded=H.polygonAngles(got.triangles[1].points);
+  [Math.PI/P,Math.PI/Q,Math.PI/R].forEach((v,i)=>close(white[i],v,1e-9,'white triangle angle'));
+  [Math.PI/P,Math.PI/R,Math.PI/Q].forEach((v,i)=>close(shaded[i],v,1e-9,'shaded triangle angle'));
+  console.log(`   (${P},${Q},${R}) triangle layers: ${got.triangleLayers.map(x=>x.length).join(', ')}; R-polygon layers: ${got.polygonLayers.map(x=>x.length).join(', ')}`);
+ }
+});
+test('unordered P=2 needs the geometric fallback for q>p, and R-polygon colouring is conditional',()=>{
+ const a=H.triangleTiling(2,5,4,4,false),aRef=coronaOracle([a.polygonLayers[0][0].points],5,4),b=H.triangleTiling(2,7,3,4,false),bRef=coronaOracle([b.polygonLayers[0][0].points],7,4);
+ const works=a.polygonLayers.every((l,i)=>l.length===aRef[i].length)&&b.polygonLayers.every((l,i)=>l.length===bRef[i].length);
+ assert(!works,'the unordered P=2 automaton unexpectedly matched every corona');
+ console.log(`   P=2, q>p automaton reliable: ${works}; using geometric BFS`);
+ assert(H.bipartiteTileColours(H.triangleTiling(2,4,5,2).polygons.map(x=>x.points))!==null,'even {5,4} adjacency should be bipartite');
+ assert(H.bipartiteTileColours(H.triangleTiling(2,3,7,2).polygons.map(x=>x.points))===null,'odd {7,3} adjacency must fall back to outline');
+ assert(H.bipartiteTileColours(H.triangleTiling(4,4,4,2).polygons.map(x=>x.points))!==null,'even P,Q triangle stars');
+ assert(H.bipartiteTileColours(H.triangleTiling(3,4,5,2).polygons.map(x=>x.points))===null,'odd P must suppress checkerboard');
+});
+test('tiling parameters reject non-hyperbolic data and excessive layer counts inline',()=>{
+ const checks=[
+  [()=>H.regularTiling(4,4,1),/>4/],
+  [()=>H.regularTiling(7,3,0),/Layers|positive/],
+  [()=>H.triangleTiling(3,3,3,1),/1\/P/],
+  [()=>H.triangleTiling(2,3,7,0),/Layers|positive/],
+  [()=>H.triangleTiling(5,5,5,4),/40,000/],
+  [()=>H.regularTiling(3,7,12),/20,000/]
+ ];
+ for(const[fn,pattern]of checks){let message='';try{fn();}catch(e){message=e.message;}assert(pattern.test(message),'expected '+pattern+', got '+message);}
+});
 // §12.5.
 test('ideal triangle area is exactly pi numerically (Gauss–Bonnet)',()=>close(H.polygonArea([C(1,0),C(-.5,Math.sqrt(3)/2),C(-.5,-Math.sqrt(3)/2)]),Math.PI,1e-10));
 test('perpendicular geodesic tangents measure 90 degrees',()=>{const a=geo([-1,0],[1,0]),b=geo([0,-1],[0,1]),p=C(),t1=H.tangentAt(a,p,C(1,0)),t2=H.tangentAt(b,p,C(0,1));close(Math.abs(H.dot(t1,t2))/(H.abs(t1)*H.abs(t2)),0,1e-12);});
@@ -885,6 +945,44 @@ test('selection opens its own tab; the context strip shows the active tool only'
     let i=tex.indexOf(macro,clip);if(i>=0)assert(i>end,macro+' belongs after the scope ended');
    }
    if(latexCheck.status===0)compileTikZ('hyperdraw-clip-order',tex,true);
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('three-layer {7,3} and (2,3,7) SVG/TikZ exports contain every tile and compile',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const regular=await page.evaluate(()=>{const fr=window.HyperDraw;fr.newObject('tessellation',{p:7,q:3,layers:3});fr.commit();fr.render();window.confirm=()=>false;return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG()};});
+   assert(regular.items===29,'{7,3} three layers: '+regular.items);
+   const regularSvgTiles=new Set([...regular.svg.matchAll(/data-tile-index="(\d+)"/g)].map(m=>m[1]));assert(regularSvgTiles.size===29,'SVG regular tile count '+regularSvgTiles.size);
+   if(latexCheck.status===0)compileTikZ('hyperdraw-corona-73',regular.tex);
+   const triangle=await page.evaluate(()=>{const fr=window.HyperDraw;fr.state.objects=[];fr.newObject('triangleTiling',{p:7,q:3,r:2,layers:3,colouring:'checkerboard',draw:'triangles'});fr.commit();fr.render();const o=fr.state.objects[0],r=fr.resolve(o.id);return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG(),p:r.tiling.p,q:r.tiling.q,r:r.tiling.r,triangles:r.tiling.triangles.length,polygons:r.tiling.polygons.length};});
+   assert(triangle.p===2&&triangle.q===3&&triangle.r===7,'triangle parameters sorted in resolve');
+   assert(triangle.items===406&&triangle.triangles===406&&triangle.polygons===29,JSON.stringify(triangle));
+   assert((triangle.svg.match(/data-tile-kind="triangle"/g)||[]).length===406,'SVG triangle count');
+   if(latexCheck.status===0)compileTikZ('hyperdraw-corona-237',triangle.tex);
+   const modes=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects[0];o.draw='polygons';fr.render();const polygons=fr.exportItems();o.draw='both';fr.render();const both=fr.exportItems();return{polygons:polygons.length,both:both.length,polyStyles:both.filter(x=>x.comment?.includes('polygon')===false).length};});
+   assert(modes.polygons===29&&modes.both===435,'R-polygon and combined export modes: '+JSON.stringify(modes));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('tiling tool options sort inline, reject invalid input, and legacy depth still loads',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{window.prompt=()=>{throw Error('prompt() must not be used');};});
+   await page.click('[data-tool="triangleTiling"]');await page.evaluate(()=>setToolOptionsOpen(true));
+   await page.fill('#triP','7');await page.fill('#triQ','3');await page.fill('#triR','2');await page.fill('#triLayers','1');
+   assert((await page.textContent('#triCount')).startsWith('14 triangles'),'initial 2R triangle count');
+   await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='triangleTiling'));
+   let obj=await page.evaluate(()=>window.HyperDraw.state.objects.find(x=>x.type==='triangleTiling'));
+   assert(obj.p===2&&obj.q===3&&obj.r===7&&obj.layers===1,'canvas construction sorts P,Q,R: '+JSON.stringify(obj));
+   await page.fill('#triP','3');await page.fill('#triQ','3');await page.fill('#triR','3');
+   assert((await page.textContent('#triCount')).includes('1/P'),'non-hyperbolic triangle rejected inline');
+   await page.fill('#triP','5');await page.fill('#triQ','5');await page.fill('#triR','5');await page.fill('#triLayers','4');
+   assert((await page.textContent('#triCount')).includes('40,000'),'triangle cap shown inline');
+   await page.click('[data-tool="tessellation"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.fill('#tessP','3');await page.fill('#tessQ','7');await page.fill('#tessLayers','4');
+   assert((await page.textContent('#tessCount')).startsWith('181 polygons'),'q>p geometric BFS polygon count');
+   const legacy=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.newObject('tessellation',{p:7,q:3,depth:0});fr.commit();return{depth:o.depth,layers:o.layers??null,count:fr.resolve(o.id).tessellation.polygons.length};});
+   assert(legacy.depth===0&&legacy.layers===null&&legacy.count===1,'old depth object uses old renderer: '+JSON.stringify(legacy));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
