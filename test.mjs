@@ -117,13 +117,13 @@ test('hypercycle at ln(2): both branches have constant point-to-geodesic distanc
 // §12.8.
 test('horocycle is tangent to the boundary at chosen ideal point',()=>{const xi=C(Math.cos(.7),Math.sin(.7)),p=C(.2,.3),h=H.horocycle(xi,p);close(H.abs(h.center)+h.radius,1,1e-10);close(H.abs(H.sub(xi,h.center)),h.radius,1e-10);close(H.dot(H.unit(h.center),xi),1,1e-10);});
 // §12.9 and parser requirements.
-test('ln(2) remains symbolic, pretty-prints, evaluates and exports exactly',()=>{const e=H.parseExpr('ln(2)');assert(e.k==='fn');assert(H.pretty(e)==='ln 2');close(H.evalExpr(e),Math.log(2),1e-14);assert(H.latex(e).includes('\\ln(2)'),H.latex(e));const round=JSON.parse(JSON.stringify(e));assert(JSON.stringify(round)===JSON.stringify(e));assert(H.pretty(round)==='ln 2');assert(context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(e),comment:'ln circle'}]).includes('\\ln(2)'));});
+test('ln(2) and log(2) share natural value with symbolic output, pretty-prints, evaluates and exports exactly',()=>{const e=H.parseExpr('ln(2)');assert(e.k==='fn');assert(H.pretty(e)==='log 2');close(H.evalExpr(e),Math.log(2),1e-14);close(H.evalExpr(H.parseExpr('log(2)')),Math.log(2),1e-14);assert(H.latex(e).includes('\\log(2)'),H.latex(e));const round=JSON.parse(JSON.stringify(e));assert(JSON.stringify(round)===JSON.stringify(e));assert(H.pretty(round)==='log 2');assert(context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(e),comment:'log circle'}]).includes('\\log(2)'));});
 test('rationals use exact BigInt arithmetic and grammar evaluates',()=>{const e=H.parseExpr('3/4+1/4');assert(e.k==='rat'&&e.n==='1'&&e.d==='1');close(H.evalExpr(H.parseExpr('sqrt(4)+log(8,2)+sinh(0)^2')),5);close(H.evalExpr(H.parseExpr('atanh(1/2)')),Math.atanh(.5));assert(H.pretty(H.parseExpr('e')).trim()==='e');});
 // §12.11 scene round-trip including exact expressions and dependencies.
-test('JSON scene save/load reproduces objects and symbolic quantities exactly',()=>{const scene={version:1,name:'round trip',nextId:3,objects:[{id:'o1',type:'point',label:'$A_1$',visible:true,layer:'Layer 1',style:'main',parents:[],x:H.parseExpr('1/4'),y:H.parseExpr('sqrt(1/16)')},{id:'o2',type:'circle',label:'c',visible:true,layer:'Layer 1',style:'accent',parents:['o1'],mode:'radius',radius:H.parseExpr('ln(2)')}],layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'#000',width:1,dash:''}},view:{model:'disk',cx:0,cy:0,scale:300}};const loaded=JSON.parse(JSON.stringify(scene));assert(JSON.stringify(loaded)===JSON.stringify(scene));assert(H.pretty(loaded.objects[1].radius)==='ln 2');});
+test('JSON scene save/load reproduces objects and symbolic quantities exactly',()=>{const scene={version:1,name:'round trip',nextId:3,objects:[{id:'o1',type:'point',label:'$A_1$',visible:true,layer:'Layer 1',style:'main',parents:[],x:H.parseExpr('1/4'),y:H.parseExpr('sqrt(1/16)')},{id:'o2',type:'circle',label:'c',visible:true,layer:'Layer 1',style:'accent',parents:['o1'],mode:'radius',radius:H.parseExpr('ln(2)')}],layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'#000',width:1,dash:''}},view:{model:'disk',cx:0,cy:0,scale:300}};const loaded=JSON.parse(JSON.stringify(scene));assert(JSON.stringify(loaded)===JSON.stringify(scene));assert(H.pretty(loaded.objects[1].radius)==='log 2');});
 // §12.10: every semantic macro appears and the same document is compiled below.
 let tex='';
-test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\ln(2)',radiusPGF:'ln(2)',measureTex:'radius = \\ln(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperdraw-export.tex'),tex);});
+test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\log(2)',radiusPGF:'log(2)',measureTex:'radius = \\log(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperdraw-export.tex'),tex);});
 // Round 2: labels (naming sequence, offsets, loaded labels preserved).
 test('default point naming is A..Z, then A_1.. and skips names already in use',()=>{
  const seq=context.pointLabelNameSequence(29,[]);
@@ -181,7 +181,7 @@ test('numeric nodes evaluate, print and export as decimals; typed rationals stay
  const back=JSON.parse(JSON.stringify(n));assert(back.k==='num'&&back.v===n.v,'JSON round trip');
  const q=H.parseExpr('3/4');assert(q.k==='rat'&&q.n==='3'&&q.d==='4','typed 3/4 must stay a rational');
  assert(H.latex(q)==='\\frac{3}{4}','typed latex '+H.latex(q));
- assert(H.pretty(H.parseExpr('ln(2)'))==='ln 2','typed symbolic value changed');
+ assert(H.pretty(H.parseExpr('ln(2)'))==='log 2','typed symbolic value changed');
  const doc=context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(n),radiusPGF:context.pgfExpression(n)},{kind:'circle',center:C(.1,0),radiusTex:H.latex(q),radiusPGF:context.pgfExpression(q)}]);
  if(!doc.includes('{0.5677055116034047}'))throw Error('decimal circle missing');
  if(!doc.includes('{(3/4)}'))throw Error('exact circle missing');
@@ -289,24 +289,24 @@ test('measurements: names and exact values as the panel and the annotation show 
  eq(nm('pointGeo',['P','g']),'d(P,g)');eq(nm('angle',['g1','A','g2']),'∠(A;g1,g2)'); // the vertex is the middle parent
  const exact=k=>vm.runInContext(k,context);
  eq(exact('exactPi')(Math.PI/3),'π/3');eq(exact('exactPi')(Math.PI),'π');eq(exact('exactPi')(Math.PI/2),'π/2');eq(exact('exactPi')(2*Math.PI/3),'2π/3');
- eq(exact('exactLog')(Math.log(2)),'ln 2');eq(exact('exactRational')(0.5),'1/2');
- eq(exact('exactTex')(Math.log(2)),'\\ln 2');eq(exact('exactTex')(Math.PI/3),'\\frac{\\pi}{3}');eq(exact('exactTex')(Math.PI),'\\pi');
+ eq(exact('exactLog')(Math.log(2)),'log 2');eq(exact('exactRational')(0.5),'1/2');
+ eq(exact('exactTex')(Math.log(2)),'\\log 2');eq(exact('exactTex')(Math.PI/3),'\\frac{\\pi}{3}');eq(exact('exactTex')(Math.PI),'\\pi');
  // an annotation's text: a decimal with the configured decimals unless the value is exact
  // annotationText gives {text, tex}: the plain text for the panel, and the same in LaTeX for the figure and the file
  const annText=(o,k,v,d,l)=>exact('annotationText')(o,k,v,d,l).text;
  const annTex=(o,k,v,d,l)=>exact('annotationText')(o,k,v,d,l).tex;
  // the text block's helpers are pure too: they must load in Node with no DOM
  const P2=k=>vm.runInContext(k,context);
- eq(annText(null,'length',Math.log(2),3),'ln 2'); // a logarithm is exact
+ eq(annText(null,'length',Math.log(2),3),'log 2'); // a logarithm is exact
  eq(annText(null,'length',1.234567,3),'1.235');eq(annText(null,'angle',Math.PI/3,6),'π/3');
  eq(annText({annotateName:true},'distance',Math.PI/2,6,['A','B']),'d(A,B) = π/2'); // names come from the caller's labels, never from a lookup
  eq(annText({annotateName:true},'distance',Math.PI/2,6,undefined),'d(#1,#2) = π/2');
  // the LaTeX form: the name is maths, the value is maths when it is exact
  eq(annTex({annotateName:true},'distance',Math.PI/2,6,['A','B']),'$\\operatorname{d}(A,B)$ = $\\frac{\\pi}{2}$');
- eq(annTex(null,'length',Math.log(2),3),'$\\ln 2$');eq(annTex(null,'length',1.234567,3),'$1.235$');
+ eq(annTex(null,'length',Math.log(2),3),'$\\log 2$');eq(annTex(null,'length',1.234567,3),'$1.235$');
  // a text object's content: text mode with $...$ maths, or one formula
  const ts=exact('textSource');
- eq(ts('the geodesic $\\gamma$ has length $\\ln 2$',false).tex,'\\text{the geodesic }\\gamma\\text{ has length }\\ln 2');
+ eq(ts('the geodesic $\\gamma$ has length $\\log 2$',false).tex,'\\text{the geodesic }\\gamma\\text{ has length }\\log 2');
  eq(ts('E = mc^2',true).tex,'E = mc^2');
  eq(ts('   ',false),null);
  // LaTeX's specials would end \\text{...} early: they are escaped, and nothing else is touched
@@ -331,7 +331,7 @@ test('measurements: names and exact values as the panel and the annotation show 
  eq(tp({pin:{kind:'point',target:'gone'}},cur),null);
  // the display pieces: a $...$ piece is maths, the rest text; nothing is wrapped twice
  const dp=exact('displayPiecesOf');
- eq(dp(String.raw`$\ln 2$`).join('|'),String.raw`\ln 2`);eq(dp('a $x$ b').join('|'),String.raw`\text{a }|x|\text{ b}`);
+ eq(dp(String.raw`$\log 2$`).join('|'),String.raw`\log 2`);eq(dp('a $x$ b').join('|'),String.raw`\text{a }|x|\text{ b}`);
 });
 test('a measurement is only made for a pairing that can be measured',()=>{
  const kind=vm.runInContext('measureKind',context);
@@ -421,6 +421,16 @@ test('documentation prose, literal LaTeX, conjugate and model arc are correct',(
  assert(pts[0].y<0&&pts.at(-1).y<0,'both illustration endpoints are below centre');
  assert(docs.includes('<text x="42" y="88"'),'space below model circles before captions');
 });
+test('natural logarithm is log in docs, visible app strings, and TikZ of typed ln(2)',()=>{
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8');
+ assert(!/\\ln|ln\(/.test(docs),'ln remains in generated documentation');
+ const visible=html.slice(0,html.indexOf('<script id="katex-script">'))+html.slice(html.lastIndexOf('<script>'));
+ assert(!/\\ln|ln\(/.test(visible),'ln remains in visible app strings');
+ const e=H.parseExpr('ln(2)');
+ const tex=context.tikzDocument([{kind:'circle',center:C(),radiusTex:H.latex(e),radiusPGF:context.pgfExpression(e),measureTex:'radius = '+H.latex(e)}]);
+ assert(tex.includes('\\log(2)')&&!/\\ln|ln\(/.test(tex),'TikZ must export log, not ln');
+ assert(H.pretty(e)==='log 2'&&JSON.stringify(e).includes('"ln"'),'display changes, stored typed function stays compatible');
+});
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -486,7 +496,7 @@ else{
     assert(labels.length>=2,labels.join(' | '));
     assert(labels.every(l=>l.endsWith('pt}')&&l.slice(-14).includes('{')),'label shift must be a pt length: '+labels.join(' | '));
     assert(/\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),'override options missing: '+tex.split('\n').find(l=>/^\\hypDia/.test(l)));
-    assert(/\\hypCircle\[main\]\{-?\d/.test(tex)&&tex.includes('ln(2)'),'circle with its exact radius');
+    assert(/\\hypCircle\[main\]\{-?\d/.test(tex)&&tex.includes('log(2)'),'circle with its exact radius');
     assert(tex.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'object colour not defined');
     for(const key of['main','construction','accent','measure','label'])assert(new RegExp('\\\\tikzset\\{'+key+'/\\.style=').test(tex),`style key ${key} not defined`);
     assert(!/\[[^\]]*palette:/.test(tex.split('\n').filter(l=>/^\\hyp/.test(l)).join('\n')),'a palette slot leaked into the options');
@@ -641,8 +651,8 @@ else{
  test('measurements: the panel lists live values, a shown measurement exports as an arc + label, a hidden one does not',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   // A scene whose values are exact (d = ln 2, an angle of π/2), spread over the canvas: the default view fits the
-   // drawing into the shorter side, so points at tanh(ln 2 / 2) ≈ 0.33 of the radius would sit on the frame's edge.
+   // A scene whose values are exact (d = log 2, an angle of π/2), spread over the canvas: the default view fits the
+   // drawing into the shorter side, so points at tanh(log 2 / 2) ≈ 0.33 of the radius would sit on the frame's edge.
    await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
     const r=Math.tanh(Math.log(2)/2);const A=fr.constructPoint(H.C(0,0));const B=fr.constructPoint(H.C(r,0));
     const C2=fr.constructPoint(H.C(0,-r));const D=fr.constructPoint(H.C(-r,0));
@@ -656,7 +666,7 @@ else{
    await page.click('[data-tab="measurements"]');await page.waitForTimeout(150);
    // the rows are typeset (KaTeX): their source is in textContent, their look is in the DOM
    const rows=await page.evaluate(()=>[...document.querySelectorAll('.mrow')].map(r=>({text:r.querySelector('.mrow-main').textContent,src:r.querySelector('.mval').textContent})));
-   assert(rows.some(r=>r.text.startsWith('d(A,B) = ln 2')),'the distance must read ln 2 exactly: '+JSON.stringify(rows));
+   assert(rows.some(r=>r.text.startsWith('d(A,B) = log 2')),'the distance must read log 2 exactly: '+JSON.stringify(rows));
    assert(rows.some(r=>r.text.startsWith('∠(')&&r.src.includes('π/2')),'the angle must read π/2 exactly: '+JSON.stringify(rows));
    assert(await page.evaluate(()=>document.querySelectorAll('.mrow .mval .katex').length===0),'panel values stay plain text (only annotations and TikZ use LaTeX)');
    assert(rows.some(r=>r.text.startsWith('area(')),'an area row: '+JSON.stringify(rows));
@@ -678,8 +688,8 @@ else{
     const texAll=await page.evaluate(()=>window.HyperDraw.exportTikZ());
     const labels=texAll.split('\n').filter(l=>/^\\hypLabel/.test(l)&&/\[measurementLabel\]/.test(l));
     assert(labels.length===3,'three shown measurements, three labels: '+labels.join(' | '));
-    const others=labels.filter(l=>!/\\ln 2/.test(l)&&!/\\angle/.test(l));
-    assert(labels.some(l=>/ln 2/.test(l))&&labels.some(l=>/\\angle/.test(l))&&others.length===1&&/ = \d+\.\d+\$/.test(others[0]),'one per kind (exact distance, exact angle, decimal area): '+labels.join(' | '));
+    const others=labels.filter(l=>!/\\log 2/.test(l)&&!/\\angle/.test(l));
+    assert(labels.some(l=>/log 2/.test(l))&&labels.some(l=>/\\angle/.test(l))&&others.length===1&&/ = \d+\.\d+\$/.test(others[0]),'one per kind (exact distance, exact angle, decimal area): '+labels.join(' | '));
     if(latexCheck.status===0)compileTikZ('hyperdraw-measurement-all',texAll);
    }
    // the area: shown, it is a closed outline with the label inside, and it compiles
@@ -690,7 +700,7 @@ else{
    assert(/measurementLabel[^\n]*area/.test(tex2),'and a label naming its area: '+tex2.split('\n').filter(l=>/hypLabelA?\[measurementLabel/.test(l)).join(' | '));
    // the label's anchor is inside the figure (west anchor at the position), and it names the area (and its extent) in the panel
    const alabel=await page.evaluate(()=>{const fr=window.HyperDraw;
-    const line=fr.exportTikZ().split('\n').filter(l=>/\[measurementLabel\]/.test(l)).filter(l=>!/\\ln 2|\\angle/.test(l))[0]||'';
+    const line=fr.exportTikZ().split('\n').filter(l=>/\[measurementLabel\]/.test(l)).filter(l=>!/\\log 2|\\angle/.test(l))[0]||'';
     const pts=fr.state.objects.filter(o=>o.type==='point').map(p=>fr.resolve(p.id).point);
     return{text:line,points:pts};});
    assert(/\[measurementLabel\]\{[^{}]*\}\{[^{}]*\}\{west\}/.test(alabel.text),'the area label is anchored west at its point: '+alabel.text);
@@ -702,13 +712,13 @@ else{
     assert(gap>0.02,'the area label must not sit on a vertex: distance '+gap);
    }
    // Plain-valued rows and LaTeX annotations are deliberately different paths now: the panel reads
-   // `d(A,B) = ln 2`, the annotation in the figure says `d(A,B) = \ln 2`, with its name in maths.
+   // `d(A,B) = log 2`, the annotation in the figure says `d(A,B) = \log 2`, with its name in maths.
    {
     const pair=await page.evaluate(()=>({rows:[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent),labels:[...document.querySelectorAll('text.annotation-label')].map(t=>t.textContent)}));
     assert(pair.labels.length===3,'three labels on the figure: '+JSON.stringify(pair));
-    assert(pair.labels.some(l=>l.includes('\\operatorname{d}(A,B)')&&l.includes('\\ln 2')),'the distance annotation carries ln 2 in LaTeX: '+pair.labels.join(' | '));
+    assert(pair.labels.some(l=>l.includes('\\operatorname{d}(A,B)')&&l.includes('\\log 2')),'the distance annotation carries log 2 in LaTeX: '+pair.labels.join(' | '));
     assert(pair.labels.some(l=>l.includes('\\angle(g3,g2)')&&l.includes('\\frac{\\pi}{2}')),'the angle annotation carries pi/2 in LaTeX: '+pair.labels.join(' | '));
-    assert(pair.rows.some(r=>r==='d(A,B) = ln 2'),'and the row itself stays plain: '+pair.rows.join(' | '));
+    assert(pair.rows.some(r=>r==='d(A,B) = log 2'),'and the row itself stays plain: '+pair.rows.join(' | '));
     assert(!/#\d/.test(pair.labels.join(' ')),'no placeholder names on the figure: '+pair.labels.join(' | '));
    }
    const areaRow=await page.evaluate(()=>[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent).find(t=>t.startsWith('area(')));
@@ -734,7 +744,7 @@ else{
    // the panel's live values, as text
    const panelRows=()=>page.evaluate(()=>[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent).join('§'));
    const before=await panelRows();
-   assert(/d\(A,B\) = ln 2§/.test(before)&&before.split('§').length===3,'three rows before the drag: '+before);
+   assert(/d\(A,B\) = log 2§/.test(before)&&before.split('§').length===3,'three rows before the drag: '+before);
    // Dragging a point with the panel open: press on empty canvas and move onto the point with the button down (in this
    // degenerate scene every vertex lies under one of the drawing paths, so that is how a drag on a crowded figure
    // starts); the panel must follow while the button is down, and lose the values again on one undo.
@@ -756,7 +766,7 @@ else{
    // stay pinned to the figure we just built.
    const pointA=await page.evaluate(()=>window.__ids.A);const pos=(await handles()).find(q=>q.id===pointA&&q.top===q.id);
    assert(pos,'a point must be draggable somewhere on the figure: '+JSON.stringify(await handles()));
-   assert(/d\(A,B\) = ln 2/.test(before),'the exact value before any pan: '+before);
+   assert(/d\(A,B\) = log 2/.test(before),'the exact value before any pan: '+before);
    const before2=await panelRows();
 await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.mouse.move(pos.x+90,pos.y+50,{steps:8});await page.waitForTimeout(80);
    const during=await panelRows();
@@ -805,11 +815,11 @@ test('selection opens its own tab; the context strip shows the active tool only'
    // real text creation at a canvas point (outside the disk is allowed), with a new line on Shift+Enter
    await page.click('[data-tool="text"]');await page.mouse.click(330,210);
    await page.locator('#textEditorInput').fill('the geodesic $\\gamma$');
-   await page.keyboard.press('Shift+Enter');await page.keyboard.type('has length $\\ln 2$');await page.waitForTimeout(100);
+   await page.keyboard.press('Shift+Enter');await page.keyboard.type('has length $\\log 2$');await page.waitForTimeout(100);
    await page.keyboard.press('Enter');await page.waitForTimeout(150);
    const made=await page.evaluate(()=>{const o=window.HyperDraw.state.objects.find(x=>x.type==='text');return {n:window.HyperDraw.state.objects.filter(x=>x.type==='text').length,text:o&&o.text,
     render:document.querySelector('#labelLayer .tex-object')&&document.querySelector('#labelLayer .tex-object').textContent,katex:document.querySelectorAll('#labelLayer .tex-object .katex').length,empty:document.querySelectorAll('#textEditor').length};});
-   assert(made.n===1&&made.text==='the geodesic $\\gamma$\nhas length $\\ln 2$','the typed content is preserved with its new line: '+JSON.stringify(made));
+   assert(made.n===1&&made.text==='the geodesic $\\gamma$\nhas length $\\log 2$','the typed content is preserved with its new line: '+JSON.stringify(made));
    assert(made.empty===0,'the inline editor closes on Enter');
    assert(made.katex>0&&/γ/.test(made.render)&&!made.render.includes('$'),'the text inline maths is typeset, not printed as source: '+made.render);
    // size, alignment and the math option are in the inspector (the same object JSON as the editor writes)

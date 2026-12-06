@@ -207,6 +207,13 @@ test('no marker falls outside the drawn figure: I markers are corners, never the
 
 // ---- Round 12 (spec 3e): four page patterns, an ideal pair entered as angle 0 ----
 const pageSource2=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
+test('single-argument log and ln both mean the natural logarithm',()=>{
+ const src=pageSource2.slice(pageSource2.indexOf('function evaluateFormula('),pageSource2.indexOf('const $=id=>document.getElementById'));
+ const ctx={};vm.createContext(ctx);vm.runInContext(src+'\nthis.evaluate=evaluateFormula;',ctx);
+ close(ctx.evaluate('log(2)'),Math.log(2),1e-12);close(ctx.evaluate('ln(2)'),Math.log(2),1e-12);
+ close(ctx.evaluate('log(2)+ln(3)'),Math.log(2)+Math.log(3),1e-12);
+ close(ctx.evaluate('log(8,2)'),3,1e-12);
+});
 test('the picker is the four page patterns (spec 3e), with the crossed toggle kept',()=>{
  const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
  assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
