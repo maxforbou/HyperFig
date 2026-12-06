@@ -705,19 +705,28 @@ function statusHint(t){$('message').textContent=t;$('message').classList.remove(
 // A new measurement: not on the figure until its switch is turned on, and selected in the Measurements tab.
 // A new measurement starts off the figure, with the name shown on it once it is switched on (the 'name' toggle clears it).
 function addMeasurement(parents,mode){const before=snapshot();const o=newObject('measure',{parents,mode,show:false,annotateName:true,style:'measurement'});selected=new Set([o.id]);commit(before);showTab('measurements');const d=measureData(o);message(d.kind==='unsupported'?'Measured: this selection cannot be measured.':measureText(o,d));return o;}
-function measureClick(ev){let id=targetId(ev);
- // Pick what the click means from the pixels under it: a polygon's fill or edge means the polygon (its vertices
- // may be drawn on top of it); otherwise the candidates are the objects drawn there, and clicking the same spot
- // again cycles through them (a geodesic hidden under a polygon edge, say).
- if(ev&&ev.target){const stack=(document.elementsFromPoint(ev.clientX,ev.clientY)||[]).map(e=>e.dataset&&e.dataset.id).filter(x=>x&&objectById(x));
-  const poly=stack.find(x=>objectById(x).type==='polygon');
-  // The element actually under the pointer is the intended object; the rest are only alternatives to cycle to.
-  if(ev.target&&ev.target.dataset&&ev.target.dataset.id&&objectById(ev.target.dataset.id))id=ev.target.dataset.id;
-  const pool=stack.filter(x=>objectById(x).type!=='measure');
-  const sig=ev.clientX+','+ev.clientY;
-  if(poly&&(!id||objectById(id).type==='point'))id=poly;
-  else if(pool.length>1){if(measureCycle.sig!==sig)measureCycle.i=0;measureCycle.sig=sig;if(measureCycle.i<pool.length&&pool.includes(steps[steps.length-1])){measureCycle.i=(measureCycle.i+1)%pool.length;}id=pool[measureCycle.i];}}
- if(!id)id=targetId(ev);
+// The one picking rule for every tool that picks an object from a click: a point within the pick tolerance wins,
+// then the nearest curve (a hit stroke within reach, else the nearest drawn path), then a polygon's interior.
+// Picking from the pixels the browser reports is not enough — a point sits on top of its geodesics, and the DOM
+// target at a vertex is whichever path happens to be drawn last.
+function pickAtScreenPoint(p){const tol=10,tolPoint=Math.max(7,Math.min(14,state.view.scale*0.028)),ids=state.objects.filter(o=>o.visible&&layerOK(o)&&!layerLocked(o)).map(o=>o.id);
+ let pointId=null,pd=tolPoint;
+ for(const id of ids){const o=objectById(id);if(!o||o.type!=='point')continue;const r=resolve(id);if(!r||!r.point)continue;const s=toScreen(r.point);if(!Number.isFinite(s.x)||!Number.isFinite(s.y))continue;const d=Math.hypot(s.x-p.x,s.y-p.y);if(d<pd){pd=d;pointId=id;}}
+ if(pointId)return pointId;
+ // the nearest curve by its drawn path, polygons excluded: their edge is an alternative to their interior, below
+ let curveId=null,cd=tol;const order=ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
+ for(const id of order){const o=objectById(id);if(!o||o.type==='polygon')continue;for(const branch of screenPaths.get(id)||[])for(let k=1;k<branch.length;k++){const a=toScreen(branch[k-1]),b=toScreen(branch[k]);if(!Number.isFinite(a.x)||!Number.isFinite(b.x))continue;const d=segmentDistance(p,a,b);if(d<cd){cd=d;curveId=id;}}}
+ if(curveId)return curveId;
+ // a polygon edge within reach, then its interior
+ let polyId=null,bd=12;for(const id of order){const o=objectById(id);if(!o||o.type!=='polygon')continue;for(const branch of screenPaths.get(id)||[])for(let k=1;k<branch.length;k++){const a=toScreen(branch[k-1]),b=toScreen(branch[k]);if(!Number.isFinite(a.x)||!Number.isFinite(b.x))continue;const d=segmentDistance(p,a,b);if(d<bd){bd=d;polyId=id;}}}
+ if(polyId)return polyId;
+ for(const id of order){const o=objectById(id);if(!o||o.type!=='polygon')continue;const r=resolve(id);if(!r||!r.points)continue;if(pointInDrawnPolygon(p,r.points.map(toScreen)))return id;}
+ return null;}
+// Point in polygon on screen, by the even-odd rule: the polygons are drawn with their geodesic edges sampled.
+function pointInDrawnPolygon(p,pts){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;}return inside;}
+// The click's screen position in the canvas, and the object the picking rule gives there (null for empty canvas).
+function pickFromEvent(ev){const r=$('canvas').getBoundingClientRect(),p={x:ev.clientX-r.left,y:ev.clientY-r.top};return{id:pickAtScreenPoint(p),p};}
+function measureClick(ev){const picked=pickFromEvent(ev);const id=picked.id;
  const o=objectById(id);if(!o)return message('Choose an object for measurement.',true);
  const mode=measurePlan(),kindOf=x=>{const r=resolve(x);if(!r||r.kind==='error')return 'error';if(r.kind==='point')return 'point';if(r.kind==='polygon')return 'polygon';if(r.kind==='geodesic')return 'geodesic';if(r.geo||r.circle||r.hypercycle||r.horocycle||r.kind==='commonPerp')return 'curve';return 'other';};
  const kind=kindOf(id);
@@ -732,7 +741,11 @@ function measureClick(ev){let id=targetId(ev);
  // automatic: two points -> their distance; a polygon -> area, perimeter and angle sum; two curves through a
  // chosen vertex -> their angle; two geodesics -> their angle or distance; a point and a geodesic -> their distance.
  // A click on the figure's fill or edge is already turned into the polygon above; a point pick is a point.
- if(kind==='polygon'){addMeasurement([id],'auto');steps=[];statusHint('Measured.');schedule();return;}
+ if(kind==='polygon'){
+  // picking the same polygon again (or a polygon it already measured) must not make a second identical measurement
+  const same=state.objects.find(x=>x.type==='measure'&&x.parents.length===1&&x.parents[0]===id);
+  if(same){selected=new Set([same.id]);showTab('measurements');steps=[];statusHint('That polygon is already measured: its row is selected.');schedule();return;}
+  addMeasurement([id],'auto');steps=[];statusHint('Measured.');schedule();return;}
  if(kind==='point'){
   if(!steps.length){statusHint('Point A chosen: choose a second point for the distance.');steps.push(id);return;}
   const first=objectById(steps[0]),firstKind=first&&kindOf(first.id);
@@ -1110,7 +1123,7 @@ function startDrag(ev){const p=pointerPos(ev),z=fromScreen(p);let id=targetId(ev
  if(tool!=='select')return;
  if(labelId){id=labelId;o=objectById(id);const before=snapshot();autoFit=false;drag={kind:'label',start:p,id,before,moved:false};selected=new Set([id]);$('canvas').setPointerCapture(ev.pointerId);schedule();return;}
  // Points win over overlapping curve hit strokes so their defining handles stay draggable.
- let nearest=null,nd=9;o=objectById(id);for(const point of state.objects){if(point.type!=='point'||!point.visible||!layerOK(point)||layerLocked(point))continue;const q=toScreen(resolve(point.id).point),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<nd){nd=d;nearest=point;}}
+ let nearest=null,nd=Math.max(7,Math.min(14,state.view.scale*0.028));o=objectById(id);for(const point of state.objects){if(point.type!=='point'||!point.visible||!layerOK(point)||layerLocked(point))continue;const q=toScreen(resolve(point.id).point),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<nd){nd=d;nearest=point;}}
  if(nearest){id=nearest.id;o=nearest;}
  if(o&&layerLocked(o))return message('Layer is locked.',true);
  const r=o&&resolve(id);drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,id:o&&o.type==='point'?id:o&&o.type==='polygon'?id:null,polygon:r&&r.points};selected=id?new Set([id]):new Set();if(drag.id)$('canvas').setPointerCapture(ev.pointerId);schedule();}function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p);updateCoords(p,z);if(!drag){if(tool==='circle'&&steps.length===1&&$('circleMode').value==='radius'){const c=resolve(steps[0]).point,q=$('quantity').value.trim();message('Hyperbolic radius = '+(q?H.pretty(H.parseExpr(q)):fmt(H.dist(c,z))));}return;}

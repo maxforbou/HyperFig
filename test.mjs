@@ -417,6 +417,23 @@ else{
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();let t=await texts();assert(t.some(x=>x.startsWith('d(A,B) = ')&&Number.isFinite(Number(x.slice(9)))),'two points must give a distance, as d(A,B) = <number>: '+JSON.stringify(t));
    assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
+   // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
+   // distance — a point within the pick tolerance beats the curve it lies on.
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.4,.1)),B=fr.constructPoint(H.C(.3,-.15));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
+   await measure([await pnt('point',0),await pnt('point',1)]);
+   await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'A and B on a geodesic must give their distance: '+JSON.stringify(t));
+   // Two vertices of one polygon give their distance; one click inside the polygon measures it once.
+   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const P=[fr.constructPoint(H.C(-.45,.2)),fr.constructPoint(H.C(.35,.25)),fr.constructPoint(H.C(.1,-.35))];fr.newObject('polygon',{parents:P.map(q=>q.id)});fr.commit();});
+   await measure([await pnt('point',0),await pnt('point',1)]);
+   await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'two polygon vertices must give their distance, not the polygon: '+JSON.stringify(t));
+   const inside=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+r.height*0.45};});
+   await measure([inside]);
+   await showAll();t=await texts();assert(t.length===2&&t.some(x=>/^area = /.test(x)&&x.includes('perimeter = ')&&x.includes('∠sum = ')),'one click inside the polygon measures it once: '+JSON.stringify(t));
+   await measure([inside]);
+   let n=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='measure').length);
+   assert(n===2,'picking the same polygon again must not duplicate its measurement: '+n);
    // a pick that cannot be measured: an empty spot -> status only, no object
    const nObj=await page.evaluate(()=>window.HyperDraw.state.objects.length);
    await page.mouse.click(60,60);await page.waitForTimeout(120);
