@@ -424,8 +424,11 @@ function commonPerpendicular(g,h){
  if(hh.diameter)throw Error('Invalid ultraparallel configuration');
  if(Math.abs(hh.c.x)<1e-8)q={diameter:true,c:C(0,0),r:0,endpoints:[C(0,1),C(0,-1)]};
  else{const s=1/hh.c.x,c=C(s,0),r=Math.sqrt(Math.max(0,s*s-1)),u=scale(c,1/abs2(c)),v=scale(perp(unit(c)),r/abs(c));q={diameter:false,c,r,endpoints:[add(u,v),sub(u,v)]};}
- const geo=geodesicFromPoints(f.inv(q.endpoints[0]),f.inv(q.endpoints[1]));const f1=geodesicIntersection(g,geo),f2=geodesicIntersection(h,geo);
- if(!f1||!f2)throw Error('Could not locate common-perpendicular feet');return{kind:'ultraparallel',distance:dist(f1,f2),geodesic:geo,feet:[f1,f2]};
+ const geo=geodesicFromPoints(f.inv(q.endpoints[0]),f.inv(q.endpoints[1])),f2=geodesicIntersection(h,geo);
+ if(!f2)throw Error('Could not locate common-perpendicular feet');
+ // A diameter has two intersections with the perpendicular circle. Choose by projection onto g,
+ // not by which signed x happens to appear first in geodesicIntersection.
+ const f1=pointToGeodesic(f2,g).foot;return{kind:'ultraparallel',distance:dist(f1,f2),geodesic:geo,feet:[f1,f2]};
 }
 function endpointCrossRatio(g,h){const[a,b]=g.endpoints,[c,d]=h.endpoints;return div(mul(sub(a,c),sub(b,d)),mul(sub(a,d),sub(b,c))).x;}
 // For disjoint geodesics cosh(d)=|(CR+1)/(CR-1)|. The often miscopied
