@@ -495,6 +495,19 @@ test('HyperFig branding has no legacy name outside compatibility code, including
  const trig=fs.readFileSync(path.join(root,'hypertrig.html'),'utf8');assert(trig.includes('<title>HyperTrig')&&trig.includes('<h1>HyperTrig'),'HyperTrig title and header');
  assert(fs.readFileSync(path.join(root,'docs.html'),'utf8').includes('href="hypertrig.html">HyperTrig</a>'),'documentation links to HyperTrig');
 });
+test('angle units cover radians, degrees, pi coefficients and exact small-denominator multiples',()=>{
+ const f=(v,d,u)=>vm.runInContext('formatAngle',context)(v,d,u);
+ const r=f(1.4995,4,'radians');eq(r.text,'1.4995');eq(r.tex,'$1.4995$');
+ const d=f(1.4995,2,'degrees');eq(d.text,'85.92°');eq(d.tex,'$85.92^\\circ$');
+ const p=f(1.4995,4,'pi');eq(p.text,'0.4773π');eq(p.tex,'$0.4773\\pi$');
+ for(const[v,text,body]of[[Math.PI/3,'π/3','\\frac{\\pi}{3}'],[2*Math.PI/5,'2π/5','\\frac{2\\pi}{5}'],[Math.PI/2,'π/2','\\frac{\\pi}{2}'],[Math.PI,'π','\\pi'],[0,'0','0']]){
+  const x=f(v,4,'pi');eq(x.text,text);eq(x.body,body);
+ }
+ eq(f(Math.PI/25,4,'pi').text,'0.0400π','denominator 25 must stay decimal');
+ eq(f(Math.PI/2,2,'degrees').text,'90.00°');
+ const a=vm.runInContext('annotationText',context)(null,'angle',Math.PI/3,2,null,'pi');
+ eq(a.text,'π/3');eq(a.tex,'$\\frac{\\pi}{3}$');
+});
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -566,6 +579,31 @@ else{
     const radius=name=>{const pdf=path.join(root,'.scratch',name+'.pdf'),svgPath=path.join(root,'.scratch',name+'.svg'),r=spawnSync('pdftocairo',['-svg',pdf,svgPath],{encoding:'utf8'});assert(r.status===0,r.stderr);const svg=fs.readFileSync(svgPath,'utf8'),paths=[...svg.matchAll(/<path\b[^>]*>/g)].map(m=>m[0]).filter(t=>t.includes('transform="matrix(')&&t.includes(' d="')&&!t.includes('clip-rule')&&t.includes('stroke-linecap="round"'));assert(paths.length>=2,name+': angle path missing');const tag=paths.at(-1),m=/matrix\(([^)]+)\)/.exec(tag),nums=m[1].split(/[, ]+/).filter(Boolean).map(Number),p=/\sd="M ([\d.-]+) ([\d.-]+)/.exec(tag);assert(p,tag);return Math.hypot(nums[0]*Number(p[1])+nums[2]*Number(p[2]),nums[1]*Number(p[1])+nums[3]*Number(p[2]));};
     const a=radius('hyperfig-angle-natural'),b=radius('hyperfig-angle-width');close(a,.35*3*72/2.54,.1,'natural angle radius');close(b,a,a*.03,'8cm angle radius');
    }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('angle-unit setting updates TikZ/SVG, JSON, localStorage and degree input',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];fr.state.decimals=2;
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.4,0)),D=fr.constructPoint(H.C(0,.4));
+    const g=fr.newObject('geodesic',{parents:[A.id,B.id]}),h=fr.newObject('geodesic',{parents:[A.id,D.id]}),m=fr.newObject('measure',{parents:[g.id,h.id],mode:'angle',show:true,annotateName:true});fr.commit();fr.render();
+    const setUnit=u=>{const e=document.getElementById('angleUnit');e.value=u;e.dispatchEvent(new Event('change',{bubbles:true}));},annotation=()=>annotationItems(m,'disk',true).find(it=>it.kind==='label').text;
+    setUnit('degrees');const degree={tex:fr.exportTikZ(),svg:fr.exportSVG(),annotation:annotation(),panel:document.querySelector('.mval').textContent,inspector:(fr.selected=new Set([m.id]),updateInspector(),document.getElementById('inspector').textContent)};
+    setUnit('pi');const pi={tex:fr.exportTikZ(),annotation:annotation(),panel:document.querySelector('.mval').textContent,inspector:(updateInspector(),document.getElementById('inspector').textContent)};
+    const saved=JSON.parse(saveText()),legacy={...saved};delete legacy.angleUnit;
+    const degree60=H.evalExpr(parseAngleExpr('60deg')),degreeSymbol=H.evalExpr(parseAngleExpr('60°')),plain=H.evalExpr(parseAngleExpr('1.5'));
+    window.HyperFigApp.loadScene(JSON.stringify(legacy));const oldUnit=fr.state.angleUnit;
+    window.HyperFigApp.loadScene(JSON.stringify(saved));
+    return{degree,pi,savedUnit:saved.angleUnit,storedUnit:localStorage.getItem('hyperfig.angleUnit'),restoredUnit:fr.state.angleUnit,oldUnit,degree60,degreeSymbol,plain};
+   });
+   assert(out.degree.annotation.includes('90.00^\\circ')&&out.degree.panel==='90.00°'&&out.degree.inspector.includes('90.00°'),'degree annotation, panel and inspector');
+   assert(out.degree.tex.includes('90.00^\\circ')&&out.degree.svg.includes('90.0')&&out.degree.svg.includes('∘'),'degree text and circle glyph in TikZ and SVG');
+   assert(out.pi.annotation.includes('\\frac{\\pi}{2}')&&out.pi.tex.includes('\\frac{\\pi}{2}')&&out.pi.panel==='π/2'&&out.pi.inspector.includes('π/2'),'pi annotation, panel and inspector');
+   assert(out.savedUnit==='pi'&&out.storedUnit==='pi'&&out.restoredUnit==='pi','angle-unit JSON and localStorage persistence');
+   assert(out.oldUnit==='radians','old JSON without angleUnit loads as radians');
+   close(out.degree60,Math.PI/3,1e-12,'60deg input');close(out.degreeSymbol,Math.PI/3,1e-12,'60° input');close(out.plain,1.5,1e-12,'plain angle input is radians');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
