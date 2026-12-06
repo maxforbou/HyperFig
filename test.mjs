@@ -814,6 +814,19 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('panel tab labels fit in two compact rows with full names on hover',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const tabs=await page.evaluate(()=>[...document.querySelectorAll('.tabstrip .tab')].map(t=>({id:t.dataset.tab,text:t.textContent,title:t.title,client:t.clientWidth,scroll:t.scrollWidth,overflow:getComputedStyle(t).textOverflow})));
+   assert(tabs.length===6,'all six tabs remain');
+   assert(tabs.every(t=>t.title&&t.text&&t.text.length>0&&!t.text.trim().endsWith('…')&&t.overflow!=='ellipsis'),'no ellipsis in a tab label: '+JSON.stringify(tabs));
+   assert(tabs.some(t=>t.title==='Selection')&&tabs.some(t=>t.title==='Measurements'),'full names stay on hover');
+   for(const t of tabs)assert(t.scroll<=t.client+1,'a label is wider than its tab: '+JSON.stringify(t));
+   const dims=await page.evaluate(()=>({row:document.querySelector('.tabstrip').getBoundingClientRect().height,tabs:[...document.querySelectorAll('.tab')].map(t=>t.getBoundingClientRect().top)}));
+   assert(Math.min(...dims.tabs)<Math.max(...dims.tabs),'tabs use more than one row at 246 px or narrower');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('TikZ keeps labels outside the clip scope and fills an area outline',async()=>{
   const {browser,page,errors}=await launch();
   try{
