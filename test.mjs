@@ -845,6 +845,29 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('TikZ emits every clipped geometry item before ending the scope',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const A=fr.constructPoint(H.C(-.25,.1)),B=fr.constructPoint(H.C(.35,-.1)),C=fr.constructPoint(H.C(0,.35));
+    A.label='\\alpha';
+    const g=fr.newObject('geodesic',{parents:[A.id,B.id]}),p=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
+    fr.newObject('arc',{parents:[g.id,A.id,B.id]});
+    fr.newObject('measure',{parents:[p.id],mode:'area',show:true,annotateName:true,style:'measurement'});fr.commit();fr.render();});
+   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const clip=tex.indexOf('\\clip'),end=tex.lastIndexOf('\\end{scope}');
+   assert(clip>=0&&end>clip,'one scope holds all curves, then ends');
+   for(const macro of ['\\hypPoint','\\hypPolygon','\\hypGeodesic','\\hypArc','\\fill']){
+    let i=tex.indexOf(macro,clip);assert(i>=0,'a '+macro+' is expected in the figure');
+    assert(i>clip&&i<end,macro+' must be between \\clip and \\end{scope}, got '+i+' (clip '+clip+', end '+end+')');
+   }
+   for(const macro of ['\\hypLabelA[','\\hypLabelD[','\\node[']){
+    let i=tex.indexOf(macro,clip);if(i>=0)assert(i>end,macro+' belongs after the scope ended');
+   }
+   if(latexCheck.status===0)compileTikZ('hyperdraw-clip-order',tex,true);
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
