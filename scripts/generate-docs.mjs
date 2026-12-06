@@ -1,11 +1,11 @@
-// Rebuild docs.html from app.html's own tool and shortcut lists. No network requests are made.
-// Usage: node scripts/generate-docs.mjs [app.html] [docs.html]
+// Rebuild docs.html from index.html's own tool and shortcut lists. No network requests are made.
+// Usage: node scripts/generate-docs.mjs [index.html] [docs.html]
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const appPath=process.argv[2]||'app.html',outPath=process.argv[3]||'docs.html';
+const appPath=process.argv[2]||'index.html',outPath=process.argv[3]||'docs.html';
 const app=fs.readFileSync(appPath,'utf8');
 function between(a,b){return app.slice(app.indexOf(a)+a.length,app.indexOf(b,app.indexOf(a)+a.length));}
 const metadataSource=[
@@ -225,7 +225,7 @@ document.getElementById('docSearch').addEventListener('input',event=>{
 });`;
 const lic=fs.readFileSync(path.join(katexPackage,'..','LICENSE'),'utf8');
 const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HyperFig documentation</title>\n<style id="katex-style">'+katexCss+'</style><style>'+mainStyle+'</style></head><body>' +
-`<div class="layout"><aside class="toc"><header><a href="app.html" class="brand">← HyperFig</a><h1 id="documentation"><a href="#documentation">Documentation</a></h1><label for="docSearch">Search</label><input id="docSearch" type="search" placeholder="filter tools and pages" autocomplete="off" /></header><nav>${toc}</nav></aside><main>
+`<div class="layout"><aside class="toc"><header><a href="index.html" class="brand">← HyperFig</a><h1 id="documentation"><a href="#documentation">Documentation</a></h1><label for="docSearch">Search</label><input id="docSearch" type="search" placeholder="filter tools and pages" autocomplete="off" /></header><nav>${toc}</nav></aside><main>
 <p>This page is the offline reference for constructing, measuring, styling and exporting figures in HyperFig.</p>
 <div id="empty" hidden>No matching section or tool.</div>
 ${docsSections.join('\n')}

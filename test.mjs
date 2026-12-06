@@ -5,11 +5,11 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const html=fs.readFileSync(path.join(root,'app.html'),'utf8');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 function extract(begin,end){if(!html.includes(begin)||!html.includes(end))throw Error(`Missing block ${begin}`);return html.split(begin)[1].split(end)[0];}
 const context={console};vm.createContext(context);
-vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'app.html#geometry'});
-vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'app.html#export'});
+vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'index.html#geometry'});
+vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'index.html#export'});
 const H=context.HyperGeometry,C=H.C;
 const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
 const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
@@ -512,7 +512,7 @@ test('natural logarithm is log in docs, visible app strings, and TikZ of typed l
 });
 test('HyperFig branding has no legacy name outside compatibility code, including docs and HyperTrig',()=>{
  const oldNameLines=source=>source.split('\n').filter(line=>/HyperDraw|hyperdraw/.test(line)&&!/STOR(?:AGE_MIGRATIONS)|window\.HyperDraw|HyperDrawIO/.test(line));
- for(const file of['app.html','docs.html','hypertrig.html','README.md'])assert(!oldNameLines(fs.readFileSync(path.join(root,file),'utf8')).length,file+' has old user-visible branding');
+ for(const file of['index.html','docs.html','hypertrig.html','README.md'])assert(!oldNameLines(fs.readFileSync(path.join(root,file),'utf8')).length,file+' has old user-visible branding');
  assert(html.includes('Hyper<span>Fig</span>')&&html.includes('<title>HyperFig'),'HyperFig title and header');
  const trig=fs.readFileSync(path.join(root,'hypertrig.html'),'utf8');assert(trig.includes('<title>HyperTrig')&&trig.includes('<h1>HyperTrig'),'HyperTrig title and header');
  assert(fs.readFileSync(path.join(root,'docs.html'),'utf8').includes('href="hypertrig.html">HyperTrig</a>'),'documentation links to HyperTrig');
@@ -538,9 +538,23 @@ else{
   if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
   if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
+  await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
   return{browser,page,errors};};
  const scene=async page=>page.evaluate(()=>{const fr=window.HyperFig;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
+ test('index.html is HyperFig and app.html redirects with query, hash and saved browser data intact',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   assert(page.url()==='file://'+path.join(root,'index.html'),'the main test suite loads index.html');
+   await page.evaluate(()=>localStorage.setItem('hyperfig.test.rename','preserved'));
+   await page.goto('file://'+path.join(root,'app.html')+'?source=legacy%20path&x=1#shortcuts');
+   await page.waitForFunction(()=>window.HyperFig&&location.pathname.endsWith('/index.html'));
+   const out=await page.evaluate(()=>({path:location.pathname,query:location.search,hash:location.hash,stored:localStorage.getItem('hyperfig.test.rename'),title:document.title}));
+   assert(out.path.endsWith('/index.html')&&out.query==='?source=legacy%20path&x=1'&&out.hash==='#shortcuts','app redirect destination: '+JSON.stringify(out));
+   assert(out.stored==='preserved'&&out.title.includes('HyperFig'),'old browser data and application state load after the rename');
+   const redirect=fs.readFileSync(path.join(root,'app.html'),'utf8');assert(redirect.length<600&&redirect.includes('index.html')&&redirect.includes('location.search+location.hash'),'app.html is a tiny preserving redirect');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
   const {browser,page,errors}=await launch();
   try{
@@ -1011,12 +1025,12 @@ else{
    assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
    // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
    // distance — a point within the pick tolerance beats the curve it lies on.
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.4,.1)),B=fr.constructPoint(H.C(.3,-.15));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'A and B on a geodesic must give their distance: '+JSON.stringify(t));
    // Two vertices of one polygon give their distance; one click inside the polygon measures it once.
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const P=[fr.constructPoint(H.C(-.45,.2)),fr.constructPoint(H.C(.35,.25)),fr.constructPoint(H.C(.1,-.35))];fr.newObject('polygon',{parents:P.map(q=>q.id)});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'two polygon vertices must give their distance, not the polygon: '+JSON.stringify(t));
@@ -1031,22 +1045,22 @@ else{
    await page.mouse.click(60,60);await page.waitForTimeout(120);
    assert((await page.evaluate(()=>window.HyperFig.state.objects.length))===nObj,'an unmeasurable pick must not create an object');
    // one segment -> its length (two clicks on the same segment: the automatic mode's own reading)
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const M=H.C(-.35,.05),N=H.C(.4,-.1);const A=fr.constructPoint(H.lerp(M,H.unit(M),.25)),B=fr.constructPoint(H.lerp(N,H.unit(N),.25));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    const g=await onPath('geodesic',0,0.5);await measure([g,g]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('s(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'a segment must give its length: '+t.join(' | '));
    // a polygon -> area, perimeter and angles
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
    const edge=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+2};});
    await measure([edge]);
    await showAll();t=await texts();assert(t.some(x=>x.includes('area = ')&&x.includes('perimeter ')&&x.includes('∠sum ')),'a polygon must give area/perimeter/angles: '+t.join(' | '));
    // two disjoint geodesics -> distance; two crossing -> angle
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.3),await onPath('geodesic',1,0.7)]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('d(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'disjoint geodesics must give their distance: '+t.join(' | '));
-   await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.4)),B=fr.constructPoint(H.C(.5,-.4)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,.4));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.15),await onPath('geodesic',1,0.85)]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('∠(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'crossing geodesics must give their angle: '+t.join(' | '));
