@@ -979,7 +979,7 @@ function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.set
  else{for(const branch of samplesFor(r))drawPath(o,group,branch,r.kind==='polygon');if(r.kind==='polygon'){const d=pathD(r.points,true),paint=objectPaint(o);if(d)el('path',{d,fill:paint.fill==='none'?'none':paint.stroke,'fill-opacity':paint['fill-opacity']??.09,stroke:'none',class:'poly-fill','data-id':o.id},group);}addLabel(o,group,labelPoint(r));}
  }
  // Boundary is semantic model furniture, not an object.
- if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.C()).y,x2:w,y2:toScreen(H.C()).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
+ if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.fromUhp(H.C(0,0))).y,x2:w,y2:toScreen(H.fromUhp(H.C(0,0))).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
  for(const id of selected){const r=resolve(id);if(!r)continue;const points=r.point?[r.point]:r.kind==='polygon'?r.points:[];for(const p of points){const s=toScreen(p);if(Number.isFinite(s.x)&&Number.isFinite(s.y))el('rect',{x:s.x-4,y:s.y-4,width:8,height:8,class:'handle','data-id':id},over);}const selObj=objectById(id),lbl=selObj&&selObj.label&&(r.kind==='point'||r.kind==='polygon');if(lbl){const base=r.point||centroid(r.points),s=toScreen(base),q=labelScreenPosition(selObj,s);el('circle',{cx:q.x,cy:q.y,r:5,fill:'transparent',stroke:'var(--accent)','stroke-dasharray':'2 2',class:'label-handle','data-id':id,'data-label-handle':'1'},over);}}
  // A pending measurement: mark what is chosen so far.
  if(tool==='measure'&&steps.length){for(const id of steps){const r=resolve(id);if(!r)continue;const pts=r.point?[r.point]:r.kind==='polygon'?r.points:(r.geo?H.sampleGeodesic(r.geo).filter((_,i)=>i%8===0):[]);
@@ -1407,10 +1407,10 @@ function textControls(root,o,where){const b=()=>snapshot();
  root.appendChild(mathRow);
  const sizeRow=document.createElement('label');sizeRow.className='ovrow';sizeRow.textContent='Size';const sizeSel=document.createElement('select');sizeSel.id='textSize';
  for(const [key,v] of Object.entries(TEXT_SIZES)){const op=document.createElement('option');op.value=key;op.textContent=key+' ('+v.px+'px)';sizeSel.appendChild(op);}
- sizeSel.value=o.fs||'normal';sizeSel.onchange=()=>editObject(o,x=>{x.fs=sizeSel.value;});sizeRow.appendChild(sizeSel);root.appendChild(sizeRow);
+ sizeSel.value=o.fs||'normal';{const apply=()=>editObject(o,x=>{x.fs=sizeSel.value;});sizeSel.onchange=apply;sizeSel.oninput=apply;}sizeRow.appendChild(sizeSel);root.appendChild(sizeRow);
  const alignRow=document.createElement('label');alignRow.className='ovrow';alignRow.textContent='Align';const alignSel=document.createElement('select');alignSel.id='textAlign';
  for(const a of TEXT_ALIGN){const op=document.createElement('option');op.value=a;op.textContent=a;alignSel.appendChild(op);}
- alignSel.value=textAlign(o);alignSel.onchange=()=>editObject(o,x=>{x.align=alignSel.value;});alignRow.appendChild(alignSel);root.appendChild(alignRow);
+ alignSel.value=textAlign(o);{const apply=()=>editObject(o,x=>{x.align=alignSel.value;});alignSel.onchange=apply;alignSel.oninput=apply;}alignRow.appendChild(alignSel);root.appendChild(alignRow);
  // colour: the object's style, as every other object's is chosen
  const colRow=document.createElement('label');colRow.className='ovrow';colRow.textContent='Colour';const colSel=document.createElement('select');colSel.id='textColour';
  for(const name of STYLE_KEYS){const op=document.createElement('option');op.value=name;op.textContent=name;colSel.appendChild(op);}
