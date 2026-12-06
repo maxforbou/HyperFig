@@ -1096,6 +1096,34 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('boundary-off SVG and TikZ crop to content plus margin in all three models',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1000,height:700});
+   for(const model of['disk','klein','halfplane']){
+    const result=await page.evaluate(model=>{
+     const fr=window.HyperDraw;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
+     const A=fr.constructPoint(HyperGeometry.C(-.1,-.1)),B=fr.constructPoint(HyperGeometry.C(.15,-.06)),D=fr.constructPoint(HyperGeometry.C(.03,.17));A.label='A';
+     fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();window.confirm=()=>false;exportPrefs.boundary=false;saveExportPrefs();exportPrefs.svgMarginPx=96/25.4*2;
+     const box=exportContentBox(),ptPerModelUnit=3*72/25.4,marginPt=4*72/25.4;
+     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),box,ptPerModelUnit,marginPt,marginPx:exportPrefs.svgMarginPx};
+    },model);
+    const viewBox=(result.svg.match(/viewBox="([^"]+)"/)||[])[1]||'';
+    const view=viewBox.split(/\s+/).map(Number);
+    assert(view.length===4&&view.every(non=>Number.isFinite(non)),'crop viewBox is numeric '+model);
+    assert(Math.abs(view[2]-(result.box.x1-result.box.x0+2*result.marginPx))<1e-7,'SVG crop width in '+model);
+    assert(Math.abs(view[3]-(result.box.y1-result.box.y0+2*result.marginPx))<1e-7,'SVG crop height in '+model);
+    const corners=/\(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\) rectangle \(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\)/.exec(result.tex),expectedW=(corners[3]-corners[1])*3*72/2.54+4*72/25.4,expectedH=(corners[4]-corners[2])*3*72/2.54+4*72/25.4;
+    if(latexCheck.status===0){const dims=compileTikZ('hyperdraw-crop-'+model,result.tex,true);assert(Math.abs(dims.w-expectedW)<.5,`${model}: expected width ${expectedW}, got ${dims.w}`);assert(Math.abs(dims.h-expectedH)<.5,`${model}: expected height ${expectedH}, got ${dims.h}`);}
+    assert(result.tex.includes('\\pgfresetboundingbox')&&!result.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'),'no model-boundary path in TikZ');
+    const on=await page.evaluate(()=>{exportPrefs.boundary=true;return{svg:exportSVG(),tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,viewBox:'0 0 '+size().w+' '+size().h};});
+    assert((model==='halfplane'||on.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'))&&!on.tex.includes('\\pgfresetboundingbox'),'boundary-on TikZ is unchanged');
+    assert(on.svg.includes('viewBox="'+on.viewBox+'"')&&on.svg.includes('data-boundary="1"'),'boundary-on SVG keeps original view and boundary');
+    // The next model creates its crop with the same boundary-off preference.
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('TikZ dialog remembers choices, owns keyboard, downloads package files, and copies only the picture in sty mode',async()=>{
   const {browser,page,errors}=await launch();
   try{
