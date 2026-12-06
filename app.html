@@ -655,7 +655,7 @@ function tikzDocument(items,model='disk',preset='paper',paperScale=false){const 
   else if(it.kind==='hypercycle')for(const e of it.circles)lines.push(`\\hypHypercycle[${s}]{${e.c.x.toFixed(6)}}{${e.c.y.toFixed(6)}}{${e.r.toFixed(6)}}`);
   else if(it.kind==='horocycle')lines.push(`\\hypHorocycle[${s}]{${it.xi.x.toFixed(6)}}{${it.xi.y.toFixed(6)}}{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='path'){if(it.mark)lines.push(`\\draw[hypArcStyle,${styleList}] plot coordinates {${tikzCoordinates(it.points)}};`);else lines.push(`\\hypArc[${s}]{${tikzCoordinates(it.points)}}`);}
-  else if(it.kind==='label'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y)){const hasOffset=it.direction!==undefined&&it.shift!==undefined;lines.push(hasOffset?`\\hypLabelD[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.anchor||'west'}}{${it.text}}{${it.direction}}{${it.shift}}`:it.anchor?`\\hypLabelA[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.anchor}}{${it.text}}`:`\\hypLabel[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.text}}`);}
+  else if(it.kind==='label'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y)){const hasOffset=it.direction!==undefined&&it.shift!==undefined,point=it.paperFixedLabel&&it.vertex&&paperScale?(lines.push(`\\pgfmathsetmacro{\\hypLabelX}{${it.vertex.x}+(${it.point.x}-${it.vertex.x})*3/\\hypWidthScale}`,`\\pgfmathsetmacro{\\hypLabelY}{${it.vertex.y}+(${it.point.y}-${it.vertex.y})*3/\\hypWidthScale}`),{x:'\\hypLabelX',y:'\\hypLabelY'}):it.point;lines.push(hasOffset?`\\hypLabelD[${s}]{${point.x.toFixed?point.x.toFixed(6):point.x}}{${point.y.toFixed?point.y.toFixed(6):point.y}}{${it.anchor||'west'}}{${it.text}}{${it.direction}}{${it.shift}}`:it.anchor?`\\hypLabelA[${s}]{${point.x.toFixed?point.x.toFixed(6):point.x}}{${point.y.toFixed?point.y.toFixed(6):point.y}}{${it.anchor}}{${it.text}}`:`\\hypLabel[${s}]{${point.x.toFixed?point.x.toFixed(6):point.x}}{${point.y.toFixed?point.y.toFixed(6):point.y}}{${it.text}}`);}
   else if(it.kind==='text'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(tikzTextNode(it,s));
   if(it.measureTex)lines.push(`% measured value: ${it.measureTex}`);
  }
@@ -896,14 +896,18 @@ function texMeasName(kind,labels){const L=labels||[];
 const ANGLE_UNITS=['radians','degrees','pi'];
 // All angle readouts share plain and math-mode forms. Small-denominator pi forms belong to pi
 // mode; the default radians mode keeps the existing exact-value behaviour.
+function exactPiFraction(v){const ratio=v/Math.PI,gcd=(a,b)=>b?gcd(b,a%b):a;
+ for(let d=1;d<=24;d++){const n=Math.round(ratio*d);if(Math.abs(ratio-n/d)<1e-9){const g=gcd(Math.abs(n),d);return{n:n/g,d:d/g};} }return null;}
 function formatAngle(value,decimals=6,unit='radians'){
  unit=ANGLE_UNITS.includes(unit)?unit:'radians';const finite=Number.isFinite(value);
- if(finite&&unit==='degrees'){const text=(value*180/Math.PI).toFixed(decimals);return{text:text+'°',tex:'$'+text+'^\\circ$',body:text+'^\\circ'};}
+ if(finite&&unit==='degrees'){
+  const exact=exactPiFraction(value),simple=exact?String(Number((exact.n/exact.d*180).toFixed(decimals))):null;
+  const text=simple===null?(value*180/Math.PI).toFixed(decimals):simple;return{text:text+'°',tex:'$'+text+'^\\circ$',body:text+'^\\circ'};
+ }
  if(finite&&unit==='pi'){
   if(value===0)return{text:'0',tex:'$0$',body:'0'};
-  const ratio=value/Math.PI,gcd=(a,b)=>b?gcd(b,a%b):a;
-  for(let d=1;d<=24;d++){const n=Math.round(ratio*d);if(Math.abs(ratio-n/d)<1e-9){const g=gcd(Math.abs(n),d),nn=n/g,dd=d/g,num=nn===1?'π':nn===-1?'-π':nn+'π';if(dd===1){const body=nn===1?'\\pi':nn===-1?'-\\pi':nn+'\\pi';return{text:num,tex:'$'+body+'$',body};}const texBody=nn===1?`\\frac{\\pi}{${dd}}`:nn===-1?`\\frac{-\\pi}{${dd}}`:`\\frac{${nn}\\pi}{${dd}}`;return{text:num+'/'+dd,tex:'$'+texBody+'$',body:texBody};}}
-  const text=ratio.toFixed(decimals);return{text:text+'π',tex:'$'+text+'\\pi$',body:text+'\\pi'};
+  const exact=exactPiFraction(value);if(exact){const nn=exact.n,dd=exact.d,num=nn===1?'π':nn===-1?'-π':nn+'π';if(dd===1){const body=nn===1?'\\pi':nn===-1?'-\\pi':nn+'\\pi';return{text:num,tex:'$'+body+'$',body};}const texBody=nn===1?`\\frac{\\pi}{${dd}}`:nn===-1?`\\frac{-\\pi}{${dd}}`:`\\frac{${nn}\\pi}{${dd}}`;return{text:num+'/'+dd,tex:'$'+texBody+'$',body:texBody};}
+  const ratio=value/Math.PI,text=ratio.toFixed(decimals);return{text:text+'π',tex:'$'+text+'\\pi$',body:text+'\\pi'};
  }
  const exact=(finite&&value>0?exactPi(value):null)||exactRational(value)||(finite&&value>0?exactLog(value):null);
  const text=exact||(finite?Number(value).toFixed(decimals):String(value));
@@ -1520,13 +1524,25 @@ function measureData(o){const rs=o.parents.map(id=>resolve(id));const kind=measu
   if(v===null)out.kind='unsupported';else{out.value=v;out.at=at;out.anchor=at;
    // each tangent from the geodesic's own parametrisation, pointing away from the vertex (an arc is drawn there)
    out.tangents=rs.filter(r=>r.geo).map(r=>{const sa=H.sampleGeodesic(r.geo,64);const q=H.C(at.x+1e-6,at.y);let i=0,best=Infinity;for(let k=0;k<sa.length;k++){const d2=H.abs(H.sub(sa[k],at));if(d2<best){best=d2;i=k;}}
-    return H.unit(H.sub(sa[Math.min(sa.length-1,i+2)],sa[Math.max(0,i-2)]));});out.arc=angleArc(at,out.tangents,0.35);}}
+    return H.unit(H.sub(sa[Math.min(sa.length-1,i+2)],sa[Math.max(0,i-2)]));});out.tangents=directedAngleTangents(o,at,out.tangents);out.arc=angleArc(at,out.tangents,0.35);}}
  else if(kind==='area'){const v=rs[0].points;out.value=H.polygonArea(v);out.perimeter=H.polygonPerimeter(v);out.sum=H.polygonAngles(v).reduce((a,b)=>a+b,0);out.anchor=centroid(v.filter(q=>H.abs(q)<1));out.points=v;}
  else if(kind==='length'){const r=rs[0],a=r.from||(r.geo&&r.geo.endpoints[0]),b=r.to||(r.geo&&r.geo.endpoints[1]);
   if(r.geo&&a&&b){out.value=H.dist(a,b);out.segment=[a,b];out.anchor=centroid([a,b]);out.path=H.geodesicSegmentSamples(r.geo,a,b,24);}
   else if(r.points){out.value=H.polygonPerimeter(r.points);out.anchor=centroid(r.points);out.points=r.points;}
   else out.kind='unsupported';}
  return out;}
+// Point-defined curves pick the ray toward the named vertex of the construction,
+// not the arbitrary orientation of the sampled geodesic. Other angle measurements keep their old sector.
+function directedAngleTangents(o,at,fallback){
+ const curves=o.parents.map(id=>objectById(id)).filter(g=>g&&g.type==='geodesic');if(curves.length!==2)return fallback;
+ const out=[];for(const g of curves){if(g.parents.length!==2)return fallback;
+  const a=resolve(g.parents[0])&&resolve(g.parents[0]).point,b=resolve(g.parents[1])&&resolve(g.parents[1]).point;if(!a||!b)return fallback;
+  const da=H.dist(a,at),db=H.dist(b,at);if((da<1e-8)===(db<1e-8))return fallback;
+  const other=da<1e-8?b:a,carrier=resolve(g.id).geo;
+  // The carrier is an orthogonal circle or a diameter, so its exact tangent needs no sampling.
+  let tangent=carrier.diameter?H.unit(H.sub(carrier.endpoints[1],carrier.endpoints[0])):H.unit(H.perp(H.sub(at,carrier.c)));if(H.dot(tangent,H.sub(other,at))<0)tangent=H.scale(tangent,-1);out.push(tangent);
+ }return out;
+}
 // The text the panel and the annotation show.
 // A measurement's text with its maths in $...$: what the figure and the panel show with symbols (π, ∠, ∞) is
 // \pi, \angle, \infty in LaTeX, and a name (d(A,B)) is \operatorname{d}(A,B). Names are built here, not rewritten.
@@ -1592,12 +1608,18 @@ function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint
  if(d.kind==='angle'){shape.push(...(d.arc||[]));}
  if(d.kind==='area'&&d.points){shape.push(polygonGeodesicOutline(d.points,'disk'));}
  for(const s2 of shape){const dd=pathD(s2,d.kind==='area',state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
- labelAt(offsetPast(o,d.anchor),{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
+ labelAt(d.kind==='angle'?angleLabelPoint(d,(3*96/2.54)/state.view.scale):offsetPast(o,d.anchor),{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
 function angleArc(at,tangents,radius=0.35){if(!at||!tangents||tangents.length<2)return[];
  const u=H.unit(tangents[0]),v=H.unit(tangents[1]);const a0=Math.atan2(u.y,u.x);let delta=Math.atan2(v.y,v.x)-a0;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
  const n=24,scale=radius;return[Array.from({length:n+1},(_,i)=>{const a=a0+delta*i/n;const q=H.C(at.x+scale*Math.cos(a),at.y+scale*Math.sin(a));return H.abs(q)>0.999?H.scale(q,0.999/H.abs(q)):q;})];}
+// Nine points beyond the arc's fixed radius, at its actual angular midpoint.
+function angleLabelPoint(d,ratio=1){
+ if(!d.at)return d.anchor;const branch=d.arc&&d.arc.length?d.arc[0]:[],mid=branch[Math.floor(branch.length/2)];if(!mid)return d.anchor;
+ const radial=H.unit(H.sub(mid,d.at)),base=(0.35+(9*2.54/72)/3)*ratio;
+ return H.add(d.at,H.scale(radial,base));
+}
 function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
 // ---- Text objects, page side: the inline editor, placement, and the panel/menu controls ----------------------
 // Each text control edits one property of one object as a single undo step; the context menu edits the whole
@@ -1921,14 +1943,14 @@ function exportItems(){
 // with the value in LaTeX (a fraction or a logarithm when the expression layer keeps it exact).
 function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
  const val=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
- const lp=offsetPast(o,d.anchor);
- const label=(p,text,extra={})=>items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:M(p),text,screenTex:tex?undefined:tlabel(name,val),anchor:'west',styleName:'measurementLabel',...extra});
+ const angleRatio=tex?1:(3*96/2.54)/state.view.scale,lp=d.kind==='angle'?angleLabelPoint(d,angleRatio):offsetPast(o,d.anchor);
+ const label=(p,text,extra={})=>{const metadata=d.kind==='angle'?{paperFixedLabel:true,vertex:M(d.at)}:extra;return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:M(p),text,screenTex:tex?undefined:tlabel(name,val),anchor:'west',styleName:'measurementLabel',...metadata});};
  const paths=[];
  if(d.path)paths.push(d.path);
  if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
  if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.segments)paths.push(...d.segments);
- if(d.kind==='angle'){const ratio=tex?1:(3*96/2.54)/state.view.scale;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement'});}
+ if(d.kind==='angle'){const ratio=angleRatio;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement'});}
  if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement'});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
  const plainAngleValue=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(lp,tex?tlabel(name,val):name+plainAngleValue);
