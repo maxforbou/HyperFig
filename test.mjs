@@ -121,17 +121,20 @@ test('the tool hint has a single home: the status bar',()=>{
  if(/\$\('hint'\)/.test(html))throw Error('floating hint still updated');
  if(!/message\(HINTS\[t\]/.test(html))throw Error('status-bar hint not wired');
 });
-// Round 4: fixed Tool options/Selection over an accessible tab strip.
-test('right panel has fixed Tool options and Selection over four accessible tabs',()=>{
+// Round 17: thin context strip for tool options, Selection as a tab; right panel tabs full-height.
+test('tool options sit in a context strip; Selection is the first tab; panel ids stay stable',()=>{
  const ids=['quantity','circleMode','measureMode','inspector','layers','styles','objectList','snapToggle','gridSelect','gridStep','angleSnap','decimals','styleSelect','styleColor','styleWidth','styleDash','addLayer'];
  for(const id of ids)if(!html.includes(`id="${id}"`))throw Error('missing control #'+id);
- for(const t of['layers','styles','objects','settings'])if(!html.includes(`id="tab-${t}"`)||!html.includes(`data-tab="${t}"`))throw Error('missing tab '+t);
+ if(!/id="toolStrip"/.test(html))throw Error('the thin context strip is missing');
+ const strip=html.indexOf('id="toolStrip"'),canvas=html.indexOf('id="canvasWrap"');
+ if(strip<0||strip>canvas)throw Error('the tool options strip must sit above the canvas');
+ for(const t of['selection','layers','styles','objects','settings'])if(!html.includes(`id="tab-${t}"`))throw Error('missing tab '+t);
+ const first=/data-tab="([a-z]+)"/.exec(html.slice(html.indexOf('class="tabstrip"')));
+ if(first[1]!=='selection')throw Error('Selection must be the first tab');
+ if(!/id="panel-selection"[\s\S]*id="inspector"/.test(html))throw Error('the inspector must be inside the Selection tab');
  if(!/role="tablist"/.test(html))throw Error('tab strip lacks role=tablist');
- if(!/id="toolOptionsTitle"/.test(html)||!/id="selectionTitle"/.test(html))throw Error('fixed sections missing');
- const stripStart=html.indexOf('class="tabstrip"'),fixed=html.indexOf('class="side-fixed"');
- if(fixed<0||fixed>stripStart)throw Error('fixed sections must precede the tab strip');
- if(!/\$\('snapToggle'\)/.test(html))throw Error('settings handlers missing');
  if(!/function showTab\(/.test(html)||!/ArrowRight/.test(html))throw Error('keyboard tab navigation missing');
+ if(!/function updateToolOptions\(/.test(html))throw Error('the strip does not follow the active tool');
 });
 // Round 5: menus + switches in the top bar.
 test('top bar has File/Export menus, model switch, icon actions and a scene bar',()=>{
@@ -608,6 +611,34 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+test('selection opens its own tab; the context strip shows the active tool only',async()=>{
+ const {browser,page,errors}=await launch();
+ try{
+  // no active options with the select tool
+  const start=await page.evaluate(()=>({empty:document.getElementById('toolStrip').classList.contains('empty'),tab:document.querySelector('.tab[aria-selected="true"]').dataset.tab,inspector:document.getElementById('inspector').textContent}));
+  assert(start.empty,'the context strip is empty for the Select tool');
+  assert(/Nothing selected/.test(start.inspector),'the Selection tab says so when nothing is selected');
+  // the strip shows the measure options alone when measuring, and the circle ones for the circle tool
+  await page.click('[data-tool="measure"]');await page.waitForTimeout(120);
+  const opts=await page.evaluate(()=>({hidden:document.getElementById('toolStrip').classList.contains('empty'),
+   measure:document.querySelector('[data-options-for="measure"]').hidden,
+   circle:document.querySelector('[data-options-for="circle"]').hidden,
+   quantity:document.querySelector('[data-options-for="circle atDistance hypercycle horocycle rotate translate"]').hidden}));
+  assert(opts.hidden===false&&!opts.measure,'the Measure tool must show its options: '+JSON.stringify(opts));
+  assert(opts.circle&&opts.quantity,'only the active tool has options in the strip');
+  await page.click('[data-tool="circle"]');await page.waitForTimeout(120);
+  assert(await page.evaluate(()=>!document.querySelector('[data-options-for="circle"]').hidden&&!document.getElementById('circleMode').closest('.optgroup').hidden),'the circle construction belongs to the circle tool');
+  // selecting a geodesic opens the Selection tab, and another tab sticks afterwards
+  const pt=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.35,-.1));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();fr.selected=new Set([g.id]);fr.render();return g.id;});
+  const tab=await page.evaluate(()=>document.querySelector('.tab[aria-selected="true"]').dataset.tab);
+  assert(tab==='selection','selecting an object activates the Selection tab: '+tab);
+  assert(await page.evaluate(()=>!!document.getElementById('objectStyle')),'the Selection inspector carries the object style');
+  await page.click('[data-tab="layers"]');await page.waitForTimeout(80);
+  assert(await page.evaluate(()=>document.querySelector('.tab[aria-selected="true"]').dataset.tab)==='layers','another tab stays open while the selection is kept');
+  assert(!errors.length,errors.join(' | '));
+ }finally{await browser.close();}
+});
  test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
