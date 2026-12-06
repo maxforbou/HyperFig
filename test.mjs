@@ -208,6 +208,15 @@ test('top bar has File/Export menus, model switch, icon actions and a scene bar'
  const snap=ui.slice(ui.indexOf('function snapshot(){'),ui.indexOf('\n',ui.indexOf('function snapshot(){')));
  if(!/dirty/.test(snap))throw Error('undo snapshot must not depend on the dirty flag');
 });
+// Round 22: unique tool keys never collide with global navigation keys.
+test('tool shortcuts are unique and reserved global keys stay global',()=>{
+ const tools=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const ICONS=')};this.TOOLS=TOOLS;`);
+ const keyed=tools.filter(t=>t[2]),keys=keyed.map(t=>t[2].toLowerCase());
+ assert(new Set(keys).size===keys.length,'two TOOLS entries share a key');
+ for(const key of keys)assert(!['m','?','delete','enter','escape'].includes(key),'tool key is globally reserved: '+key);
+ const byId=Object.fromEntries(tools.map(t=>[t[0],t]));assert(byId.measure[2]==='R'&&byId.text[2]==='T'&&!byId.tessellation[2]&&!byId.triangleTiling[2],'R=Measure, T=Text, tilings unassigned');
+ assert(html.includes("text:'Click anywhere to place text; $...$ for formulas; Enter to finish.'"),'real Text status hint');
+});
 // Round 6: Klein (projective) view.
 test('Klein maps round-trip and put ideal points on the circle',()=>{
  let worst=0;for(let i=0;i<500;i++){const r=.998*Math.sqrt(i/500),a=2.399*i;const z=C(r*Math.cos(a),r*Math.sin(a)),b=H.fromKlein(H.klein(z));worst=Math.max(worst,Math.abs(b.x-z.x),Math.abs(b.y-z.y));}
@@ -379,7 +388,7 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
   if(key)assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),`shortcut ${key} is not keyed to ${id}`);
  }
  for(const [id,key]of Object.entries(meta.SHORTCUTS))assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),'SHORTCUTS parity '+id);
- assert(docs.includes('id="shortcut-t-tessellation"')&&docs.includes('id="shortcut-t-text"'),'the two T entries need distinct anchors');
+ const toolShortcutRows=[...docs.matchAll(/data-shortcut="([^"]+)" data-tool="([^"]+)"/g)].map(m=>m[1].toLowerCase()+'|'+m[2]);assert(new Set(toolShortcutRows).size===toolShortcutRows.length,'duplicate tool/key shortcut entry');
  for(const h of docs.matchAll(/<h[1-3]\b[^>]*>/g))assert(/\bid="[^"]+"/.test(h[0]),'heading without an anchor: '+h[0]);
  assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(docs),'external resource reference');
  assert(!/@import|<script[^>]+src=|<link[^>]+href=|url\(["']?(?:https?:)?\/\//i.test(docs),'external CSS/script/font asset');
@@ -992,6 +1001,19 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const before=await boxes();const ids=await scene(page);
    await page.evaluate(({ids})=>window.HyperDraw.openContextMenu(300,200,[ids.geodesic]),{ids});
    const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
+  }finally{await browser.close();}
+ });
+ test('R activates Measure, T activates Text, and M still cycles models',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.keyboard.press('r');await page.waitForFunction(()=>document.getElementById('toolStrip').dataset.tool==='measure');
+   assert(await page.getAttribute('[data-tool="measure"]','aria-pressed')==='true','R did not activate Measure');
+   await page.keyboard.press('t');await page.waitForFunction(()=>document.getElementById('toolStrip').dataset.tool==='text');
+   assert(await page.getAttribute('[data-tool="text"]','aria-pressed')==='true','T did not activate Text');
+   assert((await page.textContent('#message')).includes('Click anywhere to place text'),'Text status hint');
+   await page.keyboard.press('m');await page.waitForFunction(()=>window.HyperDraw.state.view.model==='klein');
+   assert(await page.getAttribute('#toolStrip','data-tool')==='text','M must not change the active tool');
+   assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
  test('Help and ? open offline docs in noopener tabs; docs search filters tools and sections',async()=>{
