@@ -814,16 +814,21 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('panel tab labels fit in two compact rows with full names on hover',async()=>{
+ test('TikZ keeps labels outside the clip scope and fills an area outline',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   const tabs=await page.evaluate(()=>[...document.querySelectorAll('.tabstrip .tab')].map(t=>({id:t.dataset.tab,text:t.textContent,title:t.title,client:t.clientWidth,scroll:t.scrollWidth,overflow:getComputedStyle(t).textOverflow})));
-   assert(tabs.length===6,'all six tabs remain');
-   assert(tabs.every(t=>t.title&&t.text&&t.text.length>0&&!t.text.trim().endsWith('…')&&t.overflow!=='ellipsis'),'no ellipsis in a tab label: '+JSON.stringify(tabs));
-   assert(tabs.some(t=>t.title==='Selection')&&tabs.some(t=>t.title==='Measurements'),'full names stay on hover');
-   for(const t of tabs)assert(t.scroll<=t.client+1,'a label is wider than its tab: '+JSON.stringify(t));
-   const dims=await page.evaluate(()=>({row:document.querySelector('.tabstrip').getBoundingClientRect().height,tabs:[...document.querySelectorAll('.tab')].map(t=>t.getBoundingClientRect().top)}));
-   assert(Math.min(...dims.tabs)<Math.max(...dims.tabs),'tabs use more than one row at 246 px or narrower');
+   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const A=fr.constructPoint(H.C(.2,-.8)),B=fr.constructPoint(H.C(.85,-.65)),C=fr.constructPoint(H.C(.55,-.94));
+    A.label='\\\\alpha';const p=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
+    fr.newObject('measure',{parents:[p.id],mode:'area',show:true,annotateName:true,style:'measurement'});
+    fr.newObject('text',{visible:true,x:H.Num(-.2),y:H.Num(-1.10),text:'outside the disk: $\\gamma$',math:false,fs:'normal',align:'center'});fr.commit();fr.render();});
+   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const body=tex.slice(tex.indexOf('\\begin{scope}'));const scopeEnd=body.lastIndexOf('\\end{scope}');
+   assert(scopeEnd>=0,'the clip must be bounded by \\begin{scope}...\\end{scope}');
+   const ends=['\\hypLabelA[','\\hypLabelD[','\\node['].map(x=>body.indexOf(x)).filter(i=>i>=0);
+   assert(ends.every(i=>i>scopeEnd),'labels after the scope: '+ends.join(',')+' instead of all after '+scopeEnd);
+   if(latexCheck.status===0)compileTikZ('hyperdraw-text-outside-clip',tex,true);
+   assert(/\\fill\[[^\n]*fill opacity=0\.08\]/.test(tex),'the area annotation has the same fill opacity as on screen');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });

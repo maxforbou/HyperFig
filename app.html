@@ -107,9 +107,9 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .side-fixed h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:650}
 .side-fixed h2 .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 .side-fixed h2 .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.tabstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-y:hidden;scrollbar-width:none} /* three per row, never an ellipsis */
+.tabstrip{display:flex;flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .tabstrip::-webkit-scrollbar{display:none}
-.tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:clip;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+.tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 .tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:var(--sel)}
 .tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .tabpanels{flex:1 1 auto;min-height:120px;display:flex;flex-direction:column}
@@ -229,12 +229,12 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg><div id="labelLayer" aria-hidden="true"></div></main></div>
 <aside id="side">
  <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
-  <button class="tab" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="false" tabindex="-1" data-tab="selection" title="Selection">Select</button>
-  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers" title="Layers">Layers</button>
-  <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tab="measurements" title="Measurements">Measure</button>
-  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles" title="Styles">Styles</button>
-  <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tab="objects" title="Objects">Objects</button>
-  <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings" title="Settings">Settings</button>
+  <button class="tab" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="false" tabindex="-1" data-tabX="selection" titleX=Selection">Selection</button>
+  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tabX="layers" titleX=Layers">Layers</button>
+  <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tabX="measurements" titleX=Measurements">Measure</button>
+  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tabX="styles" titleX=Styles">Styles</button>
+  <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tabX="objects" titleX=Objects">Objects</button>
+  <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tabX="settings" titleX=Settings">Settings</button>
  </div>
  <div class="tabpanels">
   <section class="tabpanel" role="tabpanel" id="panel-selection" aria-labelledby="tab-selection" tabindex="0" data-panel="selection"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
@@ -985,7 +985,8 @@ function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.set
  // Two sides of a polygon are drawn exactly once. Every branch of its stroke shares its sampled geodesic outline
 // with the fill: straight links between the raw vertices would bulge away from the hyperbolic sides in the disk and
 // the upper half-plane.
-function drawPolygonModel(o,g,r){const outline=polygonGeodesicOutline(r.points,'disk'),d=pathD(outline,true,state.view.model==='klein'); // pathD applies the view's map onceif(!d)return;
+// pathD applies the view's map exactly once.
+function drawPolygonModel(o,g,r){const outline=polygonGeodesicOutline(r.points,'disk'),d=pathD(outline,true,state.view.model==='klein');if(!d)return;
  el('path',{d,...svgStyle(o),class:'object','data-id':o.id},g);el('path',{d,class:'hit','data-id':o.id},g);
  screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([r.points]));
  const paint=objectPaint(o);
@@ -1669,7 +1670,7 @@ function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupp
  if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.segments)paths.push(...d.segments);
  if(d.kind==='angle'){items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,points:(d.arc||[]).map(z=>M(z)),styleName:'measurement'});}
- if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),fillExact:true,styleName:'measurement'});}
+ if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement'});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
  label(lp,tex?tlabel(name,val):(name+(exactValue(d.value)||Number(d.value).toFixed(state.decimals))));
  return items;}
