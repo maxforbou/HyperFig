@@ -634,7 +634,7 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('measurement value labels drag in screen units, export, crop, reset, persist, and undo/redo',async()=>{
+ test('measurement value labels drag in model coordinates, export, crop, reset, persist, and undo/redo',async()=>{
   const {browser,page,errors}=await launch();
   const labelBlock=(tex,id)=>{const lines=tex.split('\n'),i=lines.indexOf('% '+id+' measurement label');assert(i>=0,id+': label comment missing');return lines.slice(i).join('\n').split(/\n% /)[0];};
   const naturalPoint=(tex,id)=>{const m=/\\hypLabelA\[[^\]]*\]\{(-?[\d.]+)\}\{(-?[\d.]+)\}/.exec(labelBlock(tex,id));assert(m,labelBlock(tex,id));return{x:+m[1],y:+m[2]};};
@@ -656,42 +656,82 @@ else{
    const from={x:box.x+box.width/2,y:box.y+box.height/2},end={x:from.x+150,y:from.y-100};
    await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:8});await page.mouse.up();await page.waitForTimeout(180);
    const moved=await page.evaluate(({id,end})=>{
-    const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id),off=o.labelOffset,d=measureData(o),base=defaultMeasurementLabelPoint(o,d,false),s=toScreen(base),rect=document.getElementById('canvas').getBoundingClientRect();
-    const expected={dx:end.x-(rect.left+s.x),dy:end.y-(rect.top+s.y)},item=annotationItems(o,'disk',true).find(it=>it.kind==='label'),before=window.__round31.defaultPoint;
+    const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id),position=o.labelPosition,rect=document.getElementById('canvas').getBoundingClientRect();
+    const expected=fromScreen({x:end.x-rect.left,y:end.y-rect.top}),item=annotationItems(o,'disk',true).find(it=>it.kind==='label'),before=window.__round31.defaultPoint;
     const options=()=>({output:'standalone',macros:'inline',size:'natural',boundary:true}),natural=makeTikZSources(options()).tex,wide=makeTikZSources({...options(),size:'width',width:'8cm'}).tex,svg=fr.exportSVG();
-    const saved=JSON.parse(saveText()).objects.find(x=>x.id===id),stored=JSON.parse(localStorage.getItem('hyperfig.measurementLabelOffsets'));
-    fr.undo();const undone={offset:fr.state.objects.find(x=>x.id===id).labelOffset||null,stored:JSON.parse(localStorage.getItem('hyperfig.measurementLabelOffsets'))};
-    fr.redo();const redone=fr.state.objects.find(x=>x.id===id).labelOffset;fr.selected=new Set([id]);fr.updateInspector();fr.render();
+    const saved=JSON.parse(saveText()).objects.find(x=>x.id===id),stored=JSON.parse(localStorage.getItem('hyperfig.measurementLabelPositions'));
+    fr.undo();const undone={position:fr.state.objects.find(x=>x.id===id).labelPosition||null,stored:JSON.parse(localStorage.getItem('hyperfig.measurementLabelPositions'))};
+    fr.redo();const redone=fr.state.objects.find(x=>x.id===id).labelPosition;fr.selected=new Set([id]);fr.updateInspector();fr.render();
     exportPrefs.boundary=false;const crop=exportContentBox(),clone=exportSvgSkeleton();clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);clone.style.cssText='position:fixed;left:-10000px;top:0;width:'+size().w+'px;height:'+size().h+'px;visibility:hidden;pointer-events:none';document.body.appendChild(clone);
     const rootRect=clone.getBoundingClientRect(),glyph=clone.querySelector('.textbox[data-id="'+id+'-annotation"]').getBoundingClientRect(),glyphBox={x0:glyph.left-rootRect.left,y0:glyph.top-rootRect.top,x1:glyph.right-rootRect.left,y1:glyph.bottom-rootRect.top};clone.remove();
     const cropped=makeTikZSources({...options(),boundary:false,margin:'2mm'}).tex,croppedWide=makeTikZSources({...options(),size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,croppedSvg=fr.exportSVG();exportPrefs.boundary=true;
-    return{off,expected,item:item.point,before,natural,wide,svg,savedOffset:saved.labelOffset,stored,undone,redone,inspector:document.getElementById('resetLabelPosition')?.textContent||'',crop,glyphBox,cropped,croppedWide,croppedSvg};
+    return{position,expected,item:item.point,screen:toScreen(position),before,natural,wide,svg,savedPosition:saved.labelPosition,stored,undone,redone,inspector:document.getElementById('resetLabelPosition')?.textContent||'',crop,glyphBox,cropped,croppedWide,croppedSvg};
    },{id,end});
-   const expectedAngle=Math.atan2(moved.expected.dy,moved.expected.dx),expectedDist=Math.hypot(moved.expected.dx,moved.expected.dy);
-   close(moved.off.angle,expectedAngle,1e-10,'stored radial direction');close(moved.off.dist,expectedDist,1e-8,'stored CSS-pixel distance');
-   assert(moved.savedOffset&&moved.savedOffset.dist===moved.off.dist&&moved.stored[id]?.dist===moved.off.dist,'scene JSON and localStorage retain the dragged offset');
-   assert(!moved.undone.offset&&!moved.undone.stored[id],'undo clears both the custom label and its browser-local copy');
-   close(moved.redone.angle,moved.off.angle,1e-12,'redo angle');close(moved.redone.dist,moved.off.dist,1e-12,'redo distance');
+   close(moved.position.x,moved.expected.x,1e-10,'stored model x');close(moved.position.y,moved.expected.y,1e-10,'stored model y');
+   assert(moved.savedPosition&&moved.savedPosition.x===moved.position.x&&moved.stored[id]?.y===moved.position.y,'scene JSON and localStorage retain the dragged model anchor');
+   assert(!moved.undone.position&&!moved.undone.stored[id],'undo clears both the custom label and its browser-local copy');
+   close(moved.redone.x,moved.position.x,1e-12,'redo x');close(moved.redone.y,moved.position.y,1e-12,'redo y');
    assert(moved.inspector==='Reset label position','Selection inspector offers label reset');
-   close(moved.item.x-moved.before.x,moved.off.dist*Math.cos(moved.off.angle)/(3*96/2.54),1e-10,'TikZ x offset in model coordinates');
-   close(moved.item.y-moved.before.y,-moved.off.dist*Math.sin(moved.off.angle)/(3*96/2.54),1e-10,'TikZ y offset in model coordinates');
+   close(moved.item.x,moved.position.x,1e-10,'TikZ x is the dragged model anchor');
+   close(moved.item.y,moved.position.y,1e-10,'TikZ y is the dragged model anchor');
    for(const tex of[moved.natural,moved.cropped]){const p=naturalPoint(tex,id);close(p.x,moved.item.x,1e-6,'natural/cropped TikZ x');close(p.y,moved.item.y,1e-6,'natural/cropped TikZ y');}
-   for(const tex of[moved.wide,moved.croppedWide]){const block=labelBlock(tex,id);assert(block.includes('*3/\\hypWidthScale}'),'8cm mode compensates the complete label position');assert(tex.includes('scale=\\hypWidthScale'),'8cm mode uses its computed scale');assert(/pgfresetboundingbox/.test(moved.croppedWide),'cropped width export has explicit bounds');}
-   const s0=svgPoint(setup.svg,id),s1=svgPoint(moved.svg,id);close(s1.x-s0.x,moved.off.dist*Math.cos(moved.off.angle),.03,'uncropped SVG x offset');close(s1.y-s0.y,moved.off.dist*Math.sin(moved.off.angle),.03,'uncropped SVG y offset');
+   for(const tex of[moved.wide,moved.croppedWide]){const block=labelBlock(tex,id);assert(!block.includes('*3/\\hypWidthScale}'),'a dragged label scales with the figure, not the paper-fixed default');assert(tex.includes('scale=\\hypWidthScale'),'8cm mode uses its computed scale');assert(/pgfresetboundingbox/.test(moved.croppedWide),'cropped width export has explicit bounds');}
+   const s1=svgPoint(moved.svg,id);close(s1.x,moved.screen.x,.01,'uncropped SVG matches canvas x');close(s1.y,moved.screen.y,.01,'uncropped SVG matches canvas y');
    assert(moved.glyphBox.x0>=moved.crop.x0-.1&&moved.glyphBox.y0>=moved.crop.y0-.1&&moved.glyphBox.x1<=moved.crop.x1+.1&&moved.glyphBox.y1<=moved.crop.y1+.1,'crop includes the whole moved glyph label: '+JSON.stringify(moved));
    const cs=svgPoint(moved.croppedSvg,id),vb=(moved.croppedSvg.match(/viewBox="([^"]+)"/)||[])[1].split(/\s+/).map(Number);close(cs.x,s1.x,.01,'cropped SVG keeps x placement');close(cs.y,s1.y,.01,'cropped SVG keeps y placement');assert(vb[0]<=moved.glyphBox.x0&&vb[1]<=moved.glyphBox.y0&&vb[0]+vb[2]>=moved.glyphBox.x1&&vb[1]+vb[3]>=moved.glyphBox.y1,'cropped SVG viewBox contains the moved glyph label');
    if(latexCheck.status===0){compileTikZ('hyperfig-measurement-label-natural',moved.natural,true);compileTikZ('hyperfig-measurement-label-width',moved.wide,true);compileTikZ('hyperfig-measurement-label-cropped-width',moved.croppedWide,true);}
 
    await page.locator(selector).click({button:'right'});await page.click('[data-ctx="reset-label-position"]');await page.waitForTimeout(120);
-   assert(await page.evaluate(id=>!window.HyperFig.state.objects.find(o=>o.id===id).labelOffset,id),'context-menu reset deletes the custom offset');
+   assert(await page.evaluate(id=>!window.HyperFig.state.objects.find(o=>o.id===id).labelPosition,id),'context-menu reset deletes the custom position');
    const box2=await page.locator(selector).boundingBox(),from2={x:box2.x+box2.width/2,y:box2.y+box2.height/2};await page.mouse.move(from2.x,from2.y);await page.mouse.down();await page.mouse.move(from2.x+48,from2.y+27,{steps:5});await page.mouse.up();await page.waitForTimeout(120);
-   const savedCustom=await page.evaluate(id=>{const text=saveText(),o=window.HyperFig.state.objects.find(x=>x.id===id);return{text,offset:o.labelOffset};},id);assert(savedCustom.offset,'second drag establishes a position for double-click and scene-load checks');
+   const savedCustom=await page.evaluate(id=>{const text=saveText(),o=window.HyperFig.state.objects.find(x=>x.id===id);return{text,position:o.labelPosition};},id);assert(savedCustom.position,'second drag establishes a position for double-click and scene-load checks');
    assert(await page.evaluate(()=>document.getElementById('resetLabelPosition')?.textContent)==='Reset label position','inspector reset stays available after the second drag');
    await page.locator(selector).dblclick();await page.waitForTimeout(120);
-   const afterDouble=await page.evaluate(id=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id);return{offset:o.labelOffset||null,point:annotationItems(o,'disk',true).find(it=>it.kind==='label').point};},id);
-   assert(!afterDouble.offset,'double-click reset deletes the offset');close(afterDouble.point.x,setup.defaultPoint.x,1e-10,'double-click restores default x');close(afterDouble.point.y,setup.defaultPoint.y,1e-10,'double-click restores default y');
-   const loaded=await page.evaluate(({text,id})=>{const saved=JSON.parse(text),legacy=JSON.parse(text);delete legacy.objects.find(o=>o.id===id).labelOffset;window.HyperFigApp.loadScene(JSON.stringify(legacy));const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id),point=annotationItems(o,'disk',true).find(it=>it.kind==='label').point,stored=JSON.parse(localStorage.getItem('hyperfig.measurementLabelOffsets'));window.HyperFigApp.loadScene(text);return{point,stored,restored:fr.state.objects.find(x=>x.id===id).labelOffset};},{text:savedCustom.text,id});
-   assert(!loaded.stored[id],'legacy JSON clears an unrelated previous browser-local offset');close(loaded.point.x,setup.defaultPoint.x,1e-10,'legacy JSON uses default x');close(loaded.point.y,setup.defaultPoint.y,1e-10,'legacy JSON uses default y');close(loaded.restored.dist,savedCustom.offset.dist,1e-12,'saved JSON restores its own offset');
+   const afterDouble=await page.evaluate(id=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id);return{position:o.labelPosition||null,point:annotationItems(o,'disk',true).find(it=>it.kind==='label').point};},id);
+   assert(!afterDouble.position,'double-click reset deletes the custom position');close(afterDouble.point.x,setup.defaultPoint.x,1e-10,'double-click restores default x');close(afterDouble.point.y,setup.defaultPoint.y,1e-10,'double-click restores default y');
+   const loaded=await page.evaluate(({text,id})=>{const legacy=JSON.parse(text),old=legacy.objects.find(o=>o.id===id);delete old.labelPosition;old.labelOffset={angle:.2757,dist:134.3};window.HyperFigApp.loadScene(JSON.stringify(legacy));const fr=window.HyperFig,o=fr.state.objects.find(x=>x.id===id),point=annotationItems(o,'disk',true).find(it=>it.kind==='label').point,stored=JSON.parse(localStorage.getItem('hyperfig.measurementLabelPositions')),oldOffset=o.labelOffset||null;window.HyperFigApp.loadScene(text);return{point,stored,oldOffset,restored:fr.state.objects.find(x=>x.id===id).labelPosition};},{text:savedCustom.text,id});
+   assert(!loaded.stored[id]&&!loaded.oldOffset,'legacy JSON drops the Round-31 pixel offset and clears the browser-local map');close(loaded.point.x,setup.defaultPoint.x,1e-10,'legacy JSON uses default x');close(loaded.point.y,setup.defaultPoint.y,1e-10,'legacy JSON uses default y');close(loaded.restored.x,savedCustom.position.x,1e-12,'saved JSON restores its own model anchor');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('dragged angle labels keep canvas-relative positions in natural and cropped 8cm PDFs',async()=>{
+  const {browser,page,errors}=await launch();
+  const words=name=>{const xml=spawnSync('pdftotext',['-bbox',path.join(root,'.scratch',name+'.pdf'),'-'],{encoding:'utf8'}).stdout;return[...xml.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]+)<\/word>/g)].map(m=>({x0:+m[1],y0:+m[2],x1:+m[3],y1:+m[4],text:m[5]}));};
+  const diskCentre=name=>{const svgPath=path.join(root,'.scratch',name+'.svg'),r=spawnSync('pdftocairo',['-svg',path.join(root,'.scratch',name+'.pdf'),svgPath],{encoding:'utf8'});assert(r.status===0,r.stderr);const svg=fs.readFileSync(svgPath,'utf8');
+   for(const m of svg.matchAll(/<clipPath[^>]*>\s*<path[^>]*d="([^"]+)"/g)){if((m[1].match(/ C /g)||[]).length!==4)continue;const n=[...m[1].matchAll(/-?\d*\.?\d+/g)].map(x=>+x[0]),xs=n.filter((_,i)=>i%2===0),ys=n.filter((_,i)=>i%2===1);return{x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2,r:(Math.max(...xs)-Math.min(...xs)+Math.max(...ys)-Math.min(...ys))/4};}throw Error('no disk clip circle in '+name);};
+  const word60=name=>{const w=words(name),word=w.find(x=>x.text==='60°')||w.find(x=>x.text.startsWith('60'));assert(word,'60-degree label missing from '+name+': '+JSON.stringify(w));return{...word,x:(word.x0+word.x1)/2,y:(word.y0+word.y1)/2};};
+  const assertRatio=(label,centre,canvas,msg)=>{close((label.x-centre.x)/centre.r,canvas.x,.05,msg+' x');close((centre.y-label.y)/centre.r,canvas.y,.05,msg+' y');};
+  try{
+   await page.setViewportSize({width:800,height:600});await page.evaluate(()=>document.fonts.ready);
+   const setup=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25));
+    const ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]});
+    const a=fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:false}),d=fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:false});fr.commit();
+    const e=document.getElementById('angleUnit');e.value='degrees';e.dispatchEvent(new Event('change',{bubbles:true}));fitView();fr.render();
+    const item=annotationItems(a,'disk',true).find(it=>it.kind==='label'),defaultNatural=makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex;window.__round32={id:a.id,defaultPoint:item.point,defaultPaperFixed:item.paperFixedLabel===true};return{id:a.id,defaultPoint:item.point,defaultPaperFixed:item.paperFixedLabel===true,defaultNatural};
+   });
+   const target=await page.evaluate(()=>{const rect=document.getElementById('canvas').getBoundingClientRect(),c=toScreen(HyperGeometry.C());return{x:rect.left+c.x+.55*HyperFig.state.view.scale,y:rect.top+c.y+.08*HyperFig.state.view.scale};});
+   const selector=`#labelLayer .tex-measure[data-measure-label="${setup.id}"]`,box=await page.locator(selector).boundingBox();assert(box,'default angle label is missing');
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(target.x,target.y,{steps:10});await page.mouse.up();await page.waitForTimeout(180);
+   const scene=await page.evaluate(()=>{
+    const fr=window.HyperFig,id=window.__round32.id,o=fr.state.objects.find(x=>x.id===id),rect=document.getElementById('canvas').getBoundingClientRect(),c=toScreen(HyperGeometry.C()),label=document.querySelector('#labelLayer .tex-measure[data-measure-label="'+id+'"]').getBoundingClientRect(),cx=rect.left+c.x,cy=rect.top+c.y,r=fr.state.view.scale;
+    const canvas={x:((label.left+label.right)/2-cx)/r,y:(cy-(label.top+label.bottom)/2)/r},position=o.labelPosition;
+    const natural=makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped=makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,crop=tikzExportContentBox('disk',false);
+    const saved=position;delete o.labelPosition;const restored=annotationItems(o,'disk',true).find(it=>it.kind==='label');o.labelPosition=saved;fr.render();
+    return{canvas,position,natural,cropped,crop,defaultAfter:restored.point,defaultPaperFixedAfter:restored.paperFixedLabel===true};
+   });
+   close(scene.position.x,.55,1e-6,'dragged model x');close(scene.position.y,-.08,1e-6,'dragged model y');
+   close(scene.defaultAfter.x,setup.defaultPoint.x,1e-12,'undragged default x is unchanged');close(scene.defaultAfter.y,setup.defaultPoint.y,1e-12,'undragged default y is unchanged');assert(setup.defaultPaperFixed&&scene.defaultPaperFixedAfter,'undragged label stays paper-fixed');
+   if(latexCheck.status===0){
+    const baseline=compileTikZ('hyperfig-r32-default-natural',setup.defaultNatural,true),natural=compileTikZ('hyperfig-r32-natural',scene.natural,true),wide=compileTikZ('hyperfig-r32-cropped-8cm',scene.cropped,true),nl=word60('hyperfig-r32-natural'),wl=word60('hyperfig-r32-cropped-8cm'),centre=diskCentre('hyperfig-r32-natural');
+    close(natural.w,baseline.w,.1,'in-disk drag does not widen the natural page');close(natural.h,baseline.h,.1,'in-disk drag does not change the natural page height');
+    assertRatio(nl,centre,scene.canvas,'natural PDF/canvas');
+    const ptPerCm=72/2.54,scale=7.6/(scene.crop.x1-scene.crop.x0),margin=2*72/25.4,wideCentre={x:margin-scene.crop.x0*scale*ptPerCm,y:margin+scene.crop.y1*scale*ptPerCm,r:scale*ptPerCm};
+    assertRatio(wl,wideCentre,scene.canvas,'cropped 8cm PDF/canvas');
+    assert(wl.x0>=0&&wl.y0>=0&&wl.x1<=wide.w&&wl.y1<=wide.h,'complete 60-degree glyph lies inside the cropped page: '+JSON.stringify({wl,wide}));
+    close(wide.w,8*72/2.54,1,'cropped width stays 8cm');
+   }
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
