@@ -46,15 +46,15 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
    inspector is a tab like the others, and the tabs take the right panel's whole height. */
 #canvasColumn{grid-area:canvas;display:flex;flex-direction:column;min-height:0;min-width:0}
 #canvasColumn>#canvasWrap{flex:1 1 auto;min-height:0;width:auto;height:auto;overflow:hidden;position:relative;background:var(--canvas)}
-#toolStrip{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 8px;border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap;overflow-x:auto}
+#toolStrip{flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;row-gap:3px;column-gap:8px;min-height:32px;padding:2px 8px;border-bottom:1px solid var(--line);background:var(--panel);white-space:normal;overflow-x:hidden}
 #toolStrip[hidden]{display:none}
 #toolStrip.empty{visibility:hidden} /* the empty row still takes its height: the figure does not jump */
 #toolStrip h2{margin:0;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 #toolStrip .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 #toolStrip .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#toolOptionsBody{display:flex;align-items:center;gap:10px}
+#toolOptionsBody{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;min-width:0}
 #toolOptionsBody[hidden]{display:none}
-#toolStrip .optgroup{display:flex;align-items:center;gap:6px}
+#toolStrip .optgroup{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-width:0}
 #toolStrip .optgroup[hidden]{display:none}
 #toolStrip .row{margin:0;gap:4px}
 #toolStrip #quantity{width:170px}
