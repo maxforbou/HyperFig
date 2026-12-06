@@ -277,6 +277,30 @@ function compileTikZ(name,tex,allowLabelsOutside=false){const dir=path.join(root
  assert(m,`${name}: no page size in pdfinfo`);const [w,h]=[Number(m[1]),Number(m[2])];
  if(!allowLabelsOutside)assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
  return{w,h};}
+// Round 24: paper-oriented TikZ sources: both outputs, both macro modes, both sizes.
+test('all eight TikZ export configurations produce and compile valid sources',()=>{
+ const sample=[{kind:'geodesic',geo:geo([-.6,-.2],[.5,.4]),comment:'red line',styleName:'main',override:{color:'#c0102a'}},{kind:'label',point:C(.1,.1),text:'$\\alpha$',anchor:'west',comment:'alpha'},{kind:'text',point:C(-.8,.6),text:'paper note',math:false,align:'left',fs:'normal',comment:'text'}];
+ for(const output of['standalone','picture'])for(const macros of['inline','sty'])for(const size of['natural','width']){
+  const result=context.tikzExportSources(sample,'disk','paper',{output,macros,size,width:'8cm'}),key=`${output}-${macros}-${size}`;
+  assert(result.tex.length>500,'empty TikZ '+key);
+  if(output==='standalone'&&latexCheck.status===0){const info=compileTikZ('hyperdraw-'+key,result.tex,size==='width');if(size==='width')close(info.w,8*72/2.54,(8*72/2.54)*.006,'8cm target');}
+  else{
+   assert(!result.tex.includes('\\documentclass')&&!result.tex.includes('\\begin{document}'),'picture-only has a document wrapper');
+   if(latexCheck.status===0){
+    if(result.sty)fs.writeFileSync(path.join(root,'.scratch','hyperdraw.sty'),result.sty);
+    const base=`hyperdraw-paper-${key}`,figure=`${base}-figure`;
+    fs.writeFileSync(path.join(root,'.scratch',figure+'.tex'),result.tex);
+    const paper='\\documentclass{article}\\usepackage{tikz,amsmath}'+(macros==='sty'?'\\usepackage{hyperdraw}':'')+'\\begin{document}\\input{'+figure+'.tex}\\input{'+figure+'.tex}\\end{document}';
+    compileTikZ(base,paper,true);
+   }
+  }
+  if(macros==='sty'){
+   assert(result.sty.includes('\\ProvidesPackage{hyperdraw}')&&result.sty.includes('\\RequirePackage{tikz,amsmath}'),'proper package');
+   assert(!result.sty.includes('192,16,42')&&result.tex.includes('192,16,42'),'object colour stays in picture');
+  }
+ }
+});
+
 // Round 10: a named style a \node takes must colour its text, never draw a frame around it.
 const TIKZSET_RE=/\\tikzset\{([^/}]+)\/\.style=\{([^}]*)\}\}/g;
 function nodeStyleText(tex,key){for(const m of tex.matchAll(TIKZSET_RE))if(m[1]===key)return m[2];return null;}
@@ -1069,6 +1093,39 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert((await page.textContent('#message')).includes('Click anywhere to place text'),'Text status hint');
    await page.keyboard.press('m');await page.waitForFunction(()=>window.HyperDraw.state.view.model==='klein');
    assert(await page.getAttribute('#toolStrip','data-tool')==='text','M must not change the active tool');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('TikZ dialog remembers choices, owns keyboard, downloads package files, and copies only the picture in sty mode',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{window.__downloads=[];io.saveText=(name,text,type)=>window.__downloads.push({name,text,type});});
+   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   assert(await page.evaluate(()=>document.activeElement.id)==='tikzOutput','dialog focuses its first option');
+   await page.selectOption('#tikzOutput','picture');await page.selectOption('#tikzMacros','sty');await page.selectOption('#tikzSize','width');await page.fill('#tikzWidth','8cm');
+   await page.click('#tikzDownload');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
+   let downloads=await page.evaluate(()=>window.__downloads);
+   assert(downloads.length===2&&downloads[0].name==='hyperdraw-figure.tex'&&downloads[1].name==='hyperdraw.sty','package download pair: '+JSON.stringify(downloads.map(x=>x.name)));
+   assert(downloads[0].text.startsWith('% needs \\usepackage{hyperdraw}')&&!downloads[0].text.includes('\\documentclass'),'picture-only package source');
+   assert(downloads[1].text.includes('\\ProvidesPackage{hyperdraw}'),'proper downloaded package');
+   const remembered=await page.evaluate(()=>JSON.parse(localStorage.getItem('hyperdraw.tikzExport')));
+   assert(remembered.output==='picture'&&remembered.macros==='sty'&&remembered.size==='width'&&remembered.width==='8cm','localStorage choices: '+JSON.stringify(remembered));
+
+   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   assert(await page.inputValue('#tikzOutput')==='picture'&&await page.inputValue('#tikzMacros')==='sty'&&await page.inputValue('#tikzSize')==='width'&&await page.inputValue('#tikzWidth')==='8cm','dialog restores choices');
+   await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});document.execCommand=cmd=>{if(cmd==='copy'){window.__clipboard=document.activeElement.value;return true;}return false;};});
+   await page.click('#tikzCopy');await page.waitForFunction(()=>typeof window.__clipboard==='string');
+   const clipboard=await page.evaluate(()=>window.__clipboard);
+   assert(clipboard.startsWith('% needs \\usepackage{hyperdraw}')&&!clipboard.includes('\\ProvidesPackage')&&!clipboard.includes('\\documentclass'),'sty clipboard copies only picture: '+clipboard.slice(0,150));
+   assert((await page.textContent('#message')).includes('hyperdraw.sty is not copied'),'package-only copy is explained');
+   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
+
+   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   await page.selectOption('#tikzOutput','standalone');await page.selectOption('#tikzMacros','inline');await page.selectOption('#tikzSize','natural');await page.keyboard.press('Enter');
+   await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
+   downloads=await page.evaluate(()=>window.__downloads);
+   assert(downloads.length===3&&downloads[2].name==='hyperdraw-figure.tex'&&downloads[2].text.includes('\\documentclass[tikz,border=4pt]{standalone}')&&downloads[2].text.includes('\\ifdefined\\hypPoint'),'Enter downloads inline standalone');
+   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);await page.click('#tikzCancel');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });

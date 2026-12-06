@@ -60,6 +60,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip #quantity{width:170px}
 #toolStrip #quantityInfo{display:none}
 #toolStrip .tileparam{width:48px}#toolStrip .tilelayers{width:54px}#toolStrip .tilecount{font-size:11px;color:var(--muted)}#toolStrip [data-error=true]{color:#b42318}:root[data-theme=dark] #toolStrip [data-error=true]{color:#ff9b9b}
+#tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
@@ -187,7 +188,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <div class="menu">
     <button class="menubtn" id="menuBtn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-export" data-menu="export">Export</button>
     <div class="menu-list" role="menu" id="menuList-export" aria-labelledby="menuBtn-export" hidden>
-     <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ<span class="shortcut">Ctrl+Shift+T</span></button>
+     <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ…<span class="shortcut">Ctrl+Shift+T</span></button>
      <button role="menuitem" id="svgBtn" data-action="svg">SVG<span class="shortcut">Ctrl+Shift+S</span></button>
      <button role="menuitem" id="pdfBtn" data-action="print">Print / PDF<span class="shortcut">Ctrl+P</span></button>
     </div>
@@ -277,6 +278,17 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 </aside>
 <footer id="status"><span id="modelLabel" class="badge">Disk</span><span id="coords">—</span><span id="message">Select a tool to begin.</span><span class="spacer"></span><span id="zoom">100%</span></footer>
 </div>
+<dialog id="tikzExportDialog" aria-labelledby="tikzDialogTitle">
+ <form id="tikzExportForm">
+  <h2 id="tikzDialogTitle">Export TikZ</h2>
+  <label for="tikzOutput">Output<select id="tikzOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></label>
+  <label for="tikzMacros">Macros<select id="tikzMacros"><option value="inline">inline (safe to load twice)</option><option value="sty">separate hyperdraw.sty</option></select></label>
+  <label for="tikzSize">Size<select id="tikzSize"><option value="natural">natural</option><option value="width">width</option></select></label>
+  <label for="tikzWidth">TeX width<input id="tikzWidth" type="text" value="0.6\textwidth" placeholder="0.6\textwidth or 8cm" spellcheck="false" disabled></label>
+  <p class="hint">Width uses a resizebox, so the whole picture has the requested width; standalone width output has no outer padding.</p>
+  <div class="actions"><button id="tikzCopy" type="button">Copy to clipboard</button><button id="tikzCancel" type="button">Cancel</button><button id="tikzDownload" type="submit" class="primary">Download</button></div>
+ </form>
+</dialog>
 <!-- KaTeX 0.16.25 (MIT licence, https://katex.org), inlined so the app stays one offline file:
      the minified script, the minified stylesheet, and all 20 fonts as woff2 data URLs. -->
 <style id="katex-css">
@@ -637,6 +649,21 @@ function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model
 // A text object as a TikZ node. `text` holds the content verbatim (LaTeX text with $...$ maths, or a display formula),
 // so the document's own packages typeset it exactly as the user would; only ~ is escaped, as LaTeX reads it as a
 // non-breaking space. The node's anchor follows the object's alignment, and its colour comes from the style preset.
+function tikzMacroBlock(preset){const doc=tikzPreamble(preset),colour=doc.indexOf('\\definecolor{hypLn}'),macros=doc.indexOf('\\newcommand{\\hypPoint}');return doc.slice(colour>=0?colour:macros);}
+function tikzExportSources(items,model='disk',preset='paper',options={}){const output=options.output||'standalone',macroMode=options.macros||'inline',size=options.size||'natural',width=String(options.width||'0.6\\textwidth').trim();
+ if(!['standalone','picture'].includes(output)||!['inline','sty'].includes(macroMode)||!['natural','width'].includes(size))throw Error('Invalid TikZ export options.');
+ if(size==='width'&&!width)throw Error('Enter a TeX width, for example 0.6\\textwidth or 8cm.');
+ const original=tikzDocument(items,model,preset),start=original.indexOf('\\begin{tikzpicture}'),endMark='\\end{tikzpicture}',end=original.indexOf(endMark,start)+endMark.length;let picture=original.slice(start,end);
+ if(size==='width')picture='\\resizebox{'+width+'}{!}{%\n'+picture+'\n}';
+ const macroBlock=tikzMacroBlock(preset),guarded='\\ifdefined\\hypPoint\\else\n'+macroBlock+'\\fi\n',sty='\\ProvidesPackage{hyperdraw}\n\\RequirePackage{tikz,amsmath}\n'+macroBlock;
+ let tex;
+ if(output==='standalone'){
+  const border=size==='width'?'0pt':'4pt';
+  tex=(size==='width'?'\\documentclass[varwidth,border=0pt]{standalone}\n\\usepackage{tikz,amsmath}':'\\documentclass[tikz,border='+border+']{standalone}\n\\usepackage{amsmath}')+'\n\\usetikzlibrary{arrows.meta}\n'+(macroMode==='sty'?'\\usepackage{hyperdraw}\n':guarded)+'\\begin{document}\n'+picture+'\n\\end{document}\n';
+ }else tex=macroMode==='sty'?'% needs \\usepackage{hyperdraw}\n':'';
+ if(output==='picture')tex+=(macroMode==='inline'?guarded:'')+picture+'\n';
+ return{tex,sty:macroMode==='sty'?sty:null,packageText:macroMode==='sty'?sty:'',copyOnlyPicture:macroMode==='sty'};
+}
 function tikzTextNode(it,s){const align=it.align==='center'?'center':it.align==='right'?'right':'left';
  const size=it.fs==='small'?'\\small':it.fs==='large'?'\\large':'';
  // a text node is text: no frame, and no extra inner separation (the on-screen box sets its own spacing)
@@ -1860,6 +1887,17 @@ function exportSVG(){refreshScreenTextBoxes();
  const clone=$('canvas').cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);if(!confirm('Include the grid?'))clone.querySelectorAll('[data-grid]').forEach(e=>e.remove());if(!confirm('Include the model boundary?'))clone.querySelectorAll('[data-boundary]').forEach(e=>e.remove());const includeLabels=confirm('Include labels?');if(!includeLabels)clone.querySelectorAll('[data-label]').forEach(e=>e.remove());clone.querySelectorAll('.hit,.handle').forEach(e=>e.remove());
  // the model boundary's clip keeps labels inside the disk; the export has no such frame
  if(includeLabels!==false)flattenTextBoxes(clone,boxItems);for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}'+(clone.querySelector('.textbox')?texFontStyles():'');clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
+const TIKZ_PREFS_KEY='hyperdraw.tikzExport';
+let tikzPrefs={output:'standalone',macros:'inline',size:'natural',width:'0.6\\textwidth'};
+try{const saved=JSON.parse(localStorage.getItem(TIKZ_PREFS_KEY)||'null');if(saved)tikzPrefs={...tikzPrefs,...saved};}catch(e){}
+function tikzOptions(){const options={output:$('tikzOutput').value,macros:$('tikzMacros').value,size:$('tikzSize').value,width:$('tikzWidth').value};tikzPrefs={...options};try{localStorage.setItem(TIKZ_PREFS_KEY,JSON.stringify(options));}catch(e){}return options;}
+function makeTikZSources(options){return tikzExportSources(exportItems(),state.view.model,state.styles.preset||'paper',options);}
+function syncTikzWidth(){$('tikzWidth').disabled=$('tikzSize').value!=='width';}
+function openTikZExport(){const d=$('tikzExportDialog');if(d.open)return;for(const k of['output','macros','size'])if(['standalone','picture','inline','sty','natural','width'].includes(tikzPrefs[k]))$('tikz'+k[0].toUpperCase()+k.slice(1)).value=tikzPrefs[k];$('tikzWidth').value=tikzPrefs.width||'0.6\\textwidth';syncTikzWidth();d.showModal();$('tikzOutput').focus();}
+function downloadTikZ(){try{const result=makeTikZSources(tikzOptions());io.saveText('hyperdraw-figure.tex',result.tex,'text/x-tex');if(result.sty)io.saveText('hyperdraw.sty',result.sty,'text/x-tex');$('tikzExportDialog').close();message(result.sty?'Downloaded TikZ and hyperdraw.sty.':'Downloaded TikZ.');}catch(e){message(e.message,true);}}
+async function copyText(text){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);return true;}}catch(e){}
+ const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';($('tikzExportDialog').open?$('tikzExportForm'):document.body).appendChild(area);area.focus();area.select();let copied=false;try{copied=document.execCommand('copy');}catch(e){}area.remove();return copied;}
+async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources(options),text=result.sty?makeTikZSources({...options,output:'picture'}).tex:result.tex,copied=await copyText(text);message(result.sty?'Copied only the TikZ picture; hyperdraw.sty is not copied.':copied?'Copied TikZ source.':'Clipboard copy failed.');}catch(e){message(e.message,true);}}
 function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperdraw-scene(\.|$)/i.test(base)?base:base)+'.json';}
 function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
 function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperDraw v1 scene');for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];syncUI();schedule();message('Scene loaded.');}
@@ -1880,7 +1918,9 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?')){state=initialState();autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}};
  $('openBtn').onclick=()=>io.openText('.json,application/json',text=>{try{loadScene(text);syncHeader();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
- $('tikzBtn').onclick=()=>io.saveText('hyperdraw-figure.tex',exportTikZ(),'text/x-tex');$('svgBtn').onclick=()=>io.saveText('hyperdraw-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=()=>io.print();
+ $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperdraw-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=()=>io.print();
+ $('tikzExportForm').addEventListener('submit',e=>{e.preventDefault();downloadTikZ();});$('tikzCopy').onclick=copyTikZ;$('tikzCancel').onclick=()=>$('tikzExportDialog').close();$('tikzSize').onchange=syncTikzWidth;
+ $('tikzExportDialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('tikzExportDialog').close();}else if(e.key==='Enter'&&e.target.id!=='tikzCancel'){e.preventDefault();downloadTikZ();}});
  $('sceneName').addEventListener('input',e=>{state.name=e.target.value.trim()||'Untitled';if(state.name!==e.target.value)e.target.value=state.name;syncHeader();});
  $('sceneName').addEventListener('blur',()=>syncHeader());
  $('gridSelect').onchange=e=>{state.grid=e.target.value;schedule();};$('gridStep').onchange=e=>{state.gridStep=Math.max(.01,+e.target.value||.25);schedule();};$('snapToggle').onchange=e=>state.snap=e.target.checked;$('angleSnap').onchange=e=>state.angleSnap=Math.max(0,+e.target.value||0);$('decimals').onchange=e=>{state.decimals=Math.max(0,Math.min(12,parseInt(e.target.value)||0));schedule();};
