@@ -588,7 +588,8 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
   `\\tikzset{hypPointStyle/.style={fill=${colOf('main')},draw=${colOf('main')}}}`,styleLine('hypGeodesicStyle','main'),styleLine('hypCircleStyle','main'),
   styleLine('hypArcStyle','main'),styleLine('hypPolygonStyle','main'),styleLine('hypHypercycleStyle','accent'),styleLine('hypHorocycleStyle','accent'),
   `\\tikzset{hypLabelStyle/.style={text=${colOf('main')}}}`].join('\n');
- const macros=String.raw`\newcommand{\hypPoint}[3][]{\fill[hypPointStyle,#1] (#2,#3) circle[radius=.018];}
+ const macros=String.raw`% Point dots are paper marks: their radius is a physical length, not a model distance.
+\newcommand{\hypPoint}[3][]{\node[hypPointStyle,circle,inner sep=0pt,minimum size=3.068pt,anchor=center,#1,draw=none] at (#2,#3) {};}
 \newcommand{\hypGeodesic}[5][]{%
 \pgfmathsetmacro{\hmx}{((#2)+(#4))/2}\pgfmathsetmacro{\hmy}{((#3)+(#5))/2}%
 \pgfmathsetmacro{\hmtwo}{\hmx*\hmx+\hmy*\hmy}%

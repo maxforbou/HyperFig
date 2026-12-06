@@ -324,6 +324,16 @@ function assertNoNodeFrames(tex){const problems=[];
  for(const m of tex.matchAll(TIKZSET_RE)){const key=m[1],body=m[2];if((key==='label'||/^hypLabel/.test(key))&&/(^|,)\s*draw\s*=/.test(body))problems.push(key+': '+m[0]);}
  for(const line of tex.split('\n')){if(/^\\hypLabel[A-D]?\[/.test(line)){const opts=line.slice(line.indexOf('[')+1,line.indexOf(']'));if(/(^|,)\s*draw\s*=/.test(opts))problems.push(line);}}
  if(problems.length)throw Error('a label style draws a frame: '+problems.join(' | '));}
+test('point dot diameter is constant between natural mode and computed-scale 8cm mode',()=>{
+ const items=[{kind:'point',point:C(),comment:'dot'}];
+ const natural=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'inline',size:'natural'}).tex;
+ const wide=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'inline',size:'width',width:'8cm'}).tex;
+ if(latexCheck.status!==0)return;
+ compileTikZ('hyperfig-point-natural',natural,true);compileTikZ('hyperfig-point-width',wide,true);
+ const diameter=name=>{const pdf=path.join(root,'.scratch',name+'.pdf'),svgPath=path.join(root,'.scratch',name+'.svg'),result=spawnSync('pdftocairo',['-svg',pdf,svgPath],{encoding:'utf8'});assert(result.status===0,result.stderr);const svg=fs.readFileSync(svgPath,'utf8'),paths=[...svg.matchAll(/<path fill-rule="nonzero"[^>]*\sd="([^"]+)"/g)];assert(paths.length===1,`${name}: expected one point path, found ${paths.length}`);const numbers=[...paths[0][1].matchAll(/-?\d*\.?\d+/g)].map(m=>Number(m[0]));return Math.max(...numbers)-Math.min(...numbers);};
+ const a=diameter('hyperfig-point-natural'),b=diameter('hyperfig-point-width'),expected=2*.018*3*72/2.54;
+ close(a,expected,.05,'natural dot diameter');close(b,a,a*.03,'width-mode dot diameter');
+});
 if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const r=compileTikZ('hyperfig-export',context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','paper'));});
 else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
