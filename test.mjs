@@ -774,6 +774,22 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('point drags do not select measurement labels, while inline text inputs stay selectable',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;fr.state.objects=[];fr.state.snap=false;window.getSelection().removeAllRanges();
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25)),ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]});
+    fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:false});fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:false});fr.commit();const e=document.getElementById('angleUnit');e.value='degrees';e.dispatchEvent(new Event('change',{bubbles:true}));fitView();fr.render();return{A:A.id};
+   });
+   const points=await page.evaluate(()=>{const rect=document.getElementById('canvas').getBoundingClientRect(),a=toScreen(HyperFig.resolve(window.HyperFig.state.objects.find(o=>o.type==='point').id).point);return{from:{x:rect.left+a.x,y:rect.top+a.y},to:{x:rect.left+a.x-70,y:rect.top+a.y+35}};});
+   await page.mouse.move(points.from.x,points.from.y);await page.mouse.down();await page.mouse.move(points.to.x,points.to.y,{steps:10});await page.mouse.up();await page.waitForTimeout(150);
+   const result=await page.evaluate(()=>({selection:window.getSelection().toString(),styles:Object.fromEntries([['wrap',document.getElementById('canvasWrap')],['canvas',document.getElementById('canvas')],['overlay',document.querySelector('.tex-measure')],['source',document.querySelector('text.annotation-label')]].map(([k,e])=>[k,getComputedStyle(e).userSelect])),labels:document.querySelectorAll('.tex-measure').length}));
+   assert(result.labels===2,'test scene has two measurement overlays');assert(result.selection==='','dragging a point leaves no browser-selected text: '+JSON.stringify(result.selection));for(const[k,v]of Object.entries(result.styles))assert(v==='none',k+' must disable user selection, got '+v);
+   await page.click('[data-tool="text"]');await page.mouse.click(390,250);await page.waitForSelector('#textEditorInput');assert(await page.evaluate(()=>getComputedStyle(document.getElementById('textEditorInput')).userSelect)==='text','the inline text editor keeps text selection enabled');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  for(const name of ['switching the preset in the Styles tab changes the exported TikZ style lines','an override survives save/load and shows in TikZ and SVG, reset removes it','a selection of several objects takes one override edit','right-click ▸ Dash ▸ dotted on a geodesic shows in SVG and TikZ, and undo restores it']){
   test(name,async()=>{
    const {browser,page,errors}=await launch();

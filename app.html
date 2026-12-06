@@ -85,10 +85,12 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .tool:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tool-tip{position:fixed;z-index:10;pointer-events:none;max-width:230px;padding:4px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px rgba(0,0,0,.18);font-size:11px;line-height:1.3;display:none;white-space:normal}
 .tool-tip b{font-weight:650}.tool-tip kbd{margin-left:5px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font:10px ui-monospace,monospace;color:var(--muted)}
-#canvasWrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--canvas)}
+#canvasWrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--canvas);-webkit-user-select:none;user-select:none}
+#canvasWrap input,#canvasWrap textarea{-webkit-user-select:text;user-select:text}
 /* Typeset labels live over the canvas as HTML (KaTeX), and text objects as SVG boxes with an HTML overlay of the
    same rendering: the overlay is what the eye reads; the SVG copy is what an export carries. */
 #labelLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labelLayer,#labelLayer *{-webkit-user-select:none;user-select:none}
 #labelLayer .tex-overlay{position:absolute;white-space:nowrap;line-height:1.2}
 #labelLayer .tex-overlay.tex-measure{pointer-events:auto;cursor:move;touch-action:none}
 #labelLayer .tex-overlay .katex{font-size:inherit}
@@ -1916,6 +1918,7 @@ function bindMeasurementLabel(div,o){div.addEventListener('pointerdown',ev=>{if(
  div.addEventListener('dblclick',ev=>{ev.preventDefault();ev.stopPropagation();resetLabelPositions([o.id]);});
  div.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selected=new Set([o.id]);openContextMenu(ev.clientX,ev.clientY,[o.id]);});}
 function startDrag(ev){if(tool==='text'||textEditor)return; // the Text tool places the text on click, no drag to start
+ if(tool==='select')ev.preventDefault(); // dragging geometry must not select measurement text under the pointer
  const p=pointerPos(ev),z=fromScreen(p);let id=targetId(ev),o=objectById(id);
  if(tool==='select'){const q=pickAtScreenPoint(p),picked=objectById(q);if(picked){id=q;o=picked;}const txt=picked;
   if(txt&&txt.type==='text'){id=q;o=txt;drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,text:txt.id,lastTangent:textTangentAt(txt),id:null};
@@ -2046,7 +2049,7 @@ function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array
 let toolOptionsOpen=true;
 function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
 function bindUI(){
- $('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
+ $('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('mousedown',ev=>{if(tool==='select'&&!textEditor)ev.preventDefault();});$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
 $('canvas').addEventListener('click',e=>{if(tool==='text'){textClick(e);return;}if(tool!=='select'&&tool!=='polygon')constructionClick(e);});
  // Polygons take their clicks on pointerup: a click that began as a drag (panning) is not a vertex.
  $('canvas').addEventListener('pointerup',e=>{if(tool!=='polygon')return;if(drag&&drag.moved&&drag.kind!=='pan')return;polygonClick(e);});
