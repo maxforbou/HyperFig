@@ -1435,6 +1435,47 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('triangle tilings use two independent fills in inspector, canvas, SVG, compiled TikZ, swap and legacy JSON',async()=>{
+  const {browser,page,errors}=await launch();
+  const change=async(id,value)=>page.locator('#'+id).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
+  try{
+   const defaults=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.newObject('triangleTiling',{p:2,q:4,r:5,layers:2,colouring:'checkerboard',draw:'triangles'});fr.selected=new Set([o.id]);fr.commit();fr.render();fr.updateInspector();return{legacy:saveText(),tiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill}))};});
+   assert(defaults.tiles.length===110&&defaults.tiles.every(t=>t.role==='first'?t.fill==='#20242a'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'legacy checkerboard appearance: '+JSON.stringify(defaults.tiles.slice(0,4)));
+   for(const id of['ovFill','ovFillColor','ovFillOpacity','ovSecondFill','ovSecondFillColor','ovSecondFillOpacity'])assert(await page.locator('#'+id).count()===1,'tiling inspector control '+id);
+   await page.selectOption('#ovFill','light');await change('ovFillColor','#ff0000');await change('ovFillOpacity','0.25');
+   await page.selectOption('#ovSecondFill','light');await change('ovSecondFillColor','#0000ff');await change('ovSecondFillOpacity','0.40');await change('ovColor','#102030');
+   const custom=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];fr.render();fr.updateInspector();window.confirm=()=>false;const items=fr.exportItems();return{tiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill})),strokes:[...document.querySelectorAll('.tiling-edge')].map(e=>e.getAttribute('stroke')),tex:fr.exportTikZ(),svg:fr.exportSVG(),saved:saveText(),fills:items.filter(x=>x.kind==='tilePolygon'&&x.filled).map(x=>({role:x.tilingFill,colour:x.fillColor,opacity:x.fillOpacity})),controls:Object.fromEntries(['ovFillColor','ovFillOpacity','ovSecondFillColor','ovSecondFillOpacity'].map(id=>[id,document.getElementById(id).value]))};});
+   assert(custom.controls.ovFillColor==='#ff0000'&&custom.controls.ovFillOpacity==='0.25'&&custom.controls.ovSecondFillColor==='#0000ff'&&custom.controls.ovSecondFillOpacity==='0.40','inspector values: '+JSON.stringify(custom.controls));
+   assert(custom.fills.length===110,'all triangle halves have a fill with two colours enabled');
+   for(const[role,colour,opacity]of[['first','#ff0000',.25],['second','#0000ff',.4]]){
+    assert(custom.tiles.filter(t=>t.role===role).length===55&&custom.tiles.filter(t=>t.role===role).every(t=>t.fill===colour&&t.opacity===String(opacity)),role+' canvas fill');
+    assert(custom.fills.filter(t=>t.role===role).length===55&&custom.fills.filter(t=>t.role===role).every(t=>t.colour===colour&&t.opacity===opacity),role+' export-item fill');
+    assert((custom.svg.match(new RegExp(`fill="${colour}" fill-opacity="${opacity}"`,'g'))||[]).length===55,role+' SVG fill colour and opacity');
+   }
+   assert(custom.strokes.length>0&&custom.strokes.every(c=>c==='#102030'),'stroke colour is independent of both fills');
+   assert((custom.tex.match(/\\fill\[red,fill opacity=0\.25\]/g)||[]).length===55,'TikZ first fill colour and opacity');
+   assert((custom.tex.match(/\\fill\[blue,fill opacity=0\.40\]/g)||[]).length===55,'TikZ second fill colour and opacity');
+   assert((custom.tex.match(/\\definecolor\{hypLn\}\{RGB\}\{16,32,48\}/g)||[]).length>0,'TikZ keeps the independent stroke colour');
+   if(latexCheck.status===0)compileTikZ('hyperfig-tiling-two-fills',custom.tex);
+   const swapped=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.shadeABC=true;fr.render();window.confirm=()=>false;return{tiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill})),svg:fr.exportSVG()};});
+   for(let i=0;i<custom.tiles.length;i++){
+    const expected=custom.tiles[i].role==='first'?['#0000ff','0.4','second']:['#ff0000','0.25','first'];
+    assert([swapped.tiles[i].fill,swapped.tiles[i].opacity,swapped.tiles[i].role].join('|')===expected.join('|'),'shade ABC swaps halves at tile '+i);
+   }
+   assert(swapped.svg.includes('data-tiling-fill="first"')&&swapped.svg.includes('data-tiling-fill="second"'),'SVG retains swapped fill roles');
+   const none=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.colouring='outline';fr.render();return{fills:[...document.querySelectorAll('.tiling-tile')].map(e=>e.getAttribute('fill')),exported:fr.exportItems().filter(x=>x.kind==='tilePolygon'&&x.filled).length};});
+   assert(none.fills.every(x=>x==='none')&&none.exported===0,'Colouring none removes both fills on canvas and in exports');
+   const polygons=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.colouring='checkerboard';o.shadeABC=false;o.draw='polygons';fr.render();const r=fr.resolve(o.id),first={roles:[...document.querySelectorAll('.tiling-tile')].map(e=>({kind:e.dataset.tileKind,role:e.dataset.tilingFill,fill:e.getAttribute('fill')})),edges:document.querySelectorAll('.tiling-edge').length,bipartite:HyperGeometry.bipartiteTileColours(r.tiling.polygons.map(x=>x.points))!==null};o.draw='both';fr.render();return{...first,bothEdges:document.querySelectorAll('.tiling-edge').length};});
+   assert(polygons.bipartite&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='first'&&x.fill==='#ff0000')&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='second'&&x.fill==='#0000ff'),'bipartite R-polygons alternate both fills');
+   assert(polygons.edges>0&&polygons.bothEdges>polygons.edges,'R-polygon outlines remain in polygon-only and both modes');
+   const odd=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.p=2;o.q=3;o.r=7;o.draw='polygons';fr.render();const r=fr.resolve(o.id);return{bipartite:HyperGeometry.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)),fills:[...document.querySelectorAll('.tiling-tile')].map(e=>e.getAttribute('fill')),edges:document.querySelectorAll('.tiling-edge').length};});
+   assert(odd.bipartite===null&&odd.fills.length>0&&odd.fills.every(x=>x==='none')&&odd.edges>0,'non-bipartite polygons keep outlines and have no fills');
+   const roundtrip=await page.evaluate(({saved,legacy})=>{const fr=window.HyperFig;HyperFigApp.loadScene(saved);fr.render();const o=fr.state.objects[0],savedOverride={...o.override};HyperFigApp.loadScene(legacy);fr.render();return{savedOverride,oldOverride:fr.state.objects[0].override||null,oldTiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill}))};},{saved:custom.saved,legacy:defaults.legacy});
+   assert(roundtrip.savedOverride.fillColor==='#ff0000'&&roundtrip.savedOverride.secondFill==='#0000ff'&&roundtrip.savedOverride.secondFillOpacity===.4,'both custom fills survive scene JSON');
+   assert(roundtrip.oldOverride===null&&roundtrip.oldTiles.every(t=>t.role==='first'?t.fill==='#20242a'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'old JSON loads with line-colour first fill and no second fill');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('tiling tool preserves input order and R, rejects invalid input without placing an object, and loads legacy depth',async()=>{
   const {browser,page,errors}=await launch();
   try{
