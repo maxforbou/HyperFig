@@ -14,21 +14,21 @@ shows the trigonometric identities that apply, computes the remaining quantities
 
 Build this as a **standalone app**, not inside `app.html` (other work on `app.html` runs in parallel):
 
-- `gtriangles.html`: one self-contained offline file (same rules as HyperDraw: inline HTML/CSS/JS, SVG, no
-  network, works from `file://`), same visual style as HyperDraw, light/dark theme.
+- `hypertrig.html` (HyperTrig): one self-contained offline file (same rules as HyperFig: inline HTML/CSS/JS, SVG, no
+  network, works from `file://`), same visual style as HyperFig, light/dark theme.
 - Inside it, all math in one pure, DOM-free block between `// ==== GTRI ENGINE (pure) ====` and
   `// ==== END GTRI ENGINE ====`: Gram model, figure construction (points, geodesics, feet in disk
   coordinates), solver, identities (as data: plain text, LaTeX, and a numeric check function). It must be
   copyable verbatim into `app.html` later, so it must not depend on anything outside the block except
   `Math`; give it a small documented API (e.g. `GTRI.patterns`, `GTRI.solve(pattern, crossed, given)`,
   `GTRI.figure(solution)`, `GTRI.identities(pattern, crossed)`).
-- For exact formula input, either copy HyperDraw's expression parser into the page (outside the engine
+- For exact formula input, either copy HyperFig's expression parser into the page (outside the engine
   block) or accept plain numbers plus the same function syntax; say which in the report.
-- Tests in `gtri.test.mjs` (Node), which extracts the engine block from `gtriangles.html`; section 5 applies
+- Tests in `hypertrig.test.mjs` (Node), which extracts the engine block from `hypertrig.html`; section 5 applies
   to it. Do not modify `app.html` or `test.mjs`.
 - The standalone page draws the figure in its own Poincaré-disk view (with an option for the half-plane if
   cheap), with the quantities labelled, plus **Export SVG** and **Export TikZ** of the figure.
-- Section 4's last two bullets (moving the figure as a whole, scene objects in HyperDraw) are for the later
+- Section 4's last two bullets (moving the figure as a whole, scene objects in HyperFig) are for the later
   integration task. In the standalone page, provide rotate/translate of the drawn figure if simple.
 
 ## 1. Patterns
@@ -211,7 +211,7 @@ interior angle of the plain figure is π − θ".
   saves to JSON (including the pattern and the given data, so it can be re-opened and edited in the panel)
   and exports to TikZ/SVG like everything else.
 
-## 5. Tests (in `gtri.test.mjs`)
+## 5. Tests (in `hypertrig.test.mjs`)
 
 - For every pattern and variant: generate random valid configurations from three geodesics, measure the six
   quantities from the geometry, then for **every** admissible choice of given quantities solve and recover
@@ -250,7 +250,7 @@ Consequence, e.g. VVU with given α₁, α₂, d: plain toggle → 0 or 1 figure
 (checked on 800 random triples: 486 give none, 229 only a plain figure, 85 one plain and one crossed). Data
 with side lengths can give two solutions as usual. UUU and IUU keep the sign-flip construction of 3b.
 
-Implemented in `gtriangles.html` (engine: `lawData`, `signedSides`, `classify`, `solve` wrapping `solveRaw`,
+Implemented in `hypertrig.html` (engine: `lawData`, `signedSides`, `classify`, `solve` wrapping `solveRaw`,
 `measuredSides`, `identities(pattern, crossed, {solution, right})`).
 
 ## 3d. Right-angle subcases (owner request, 2026-12-05)

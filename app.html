@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HyperDraw — hyperbolic geometry editor</title>
+<title>HyperFig — hyperbolic geometry editor</title>
 <style>
 :root{color-scheme:light;--bg:#f7f7f5;--panel:#fff;--ink:#20242a;--muted:#6d7480;--line:#d9dce1;--accent:#1769aa;--sel:#e8f2fa;--button:#f4f5f6;--canvas:#fff;--disk:#27303a}
 :root{--style-main:#20242a;--style-construction:#7a828c;--style-accent:#1769aa;--style-measure:#a33a16}
@@ -175,7 +175,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 <body>
 <div id="app">
 <header>
-  <div class="brand" title="HyperDraw">Hyper<span>Draw</span></div>
+  <div class="brand" title="HyperFig">Hyper<span>Fig</span></div>
   <nav class="menubar" aria-label="Main menu">
    <div class="menu">
     <button class="menubtn" id="menuBtn-file" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-file" data-menu="file">File</button>
@@ -198,6 +198,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
     <div class="menu-list" role="menu" id="menuList-help" aria-labelledby="menuBtn-help" hidden>
      <button role="menuitem" id="docsBtn" data-action="documentation">Documentation</button>
      <button role="menuitem" id="shortcutsBtn" data-action="shortcuts">Keyboard shortcuts<span class="shortcut">?</span></button>
+     <button role="menuitem" id="hypertrigBtn" data-action="hypertrig">HyperTrig · Generalized triangles</button>
     </div>
    </div>
   </nav>
@@ -283,7 +284,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  <form id="tikzExportForm">
   <h2 id="tikzDialogTitle">Export TikZ</h2>
   <label for="tikzOutput">Output<select id="tikzOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></label>
-  <label for="tikzMacros">Macros<select id="tikzMacros"><option value="inline">inline (safe to load twice)</option><option value="sty">separate hyperdraw.sty</option></select></label>
+  <label for="tikzMacros">Macros<select id="tikzMacros"><option value="inline">inline (safe to load twice)</option><option value="sty">separate hyperfig.sty</option></select></label>
   <label for="tikzBoundary" class="checklabel"><input id="tikzBoundary" type="checkbox" checked> Draw boundary</label>
   <label for="tikzMargin">Margin<input id="tikzMargin" type="text" value="2mm" spellcheck="false" title="TeX margin, for example 2mm or 0.1in"></label>
   <label for="tikzSize">Size<select id="tikzSize"><option value="natural">natural</option><option value="width">width</option></select></label>
@@ -323,7 +324,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 <script>
 'use strict';
 // All persistence and export I/O goes through this wrapper. A desktop shell may
-// inject window.HyperDrawIO with the same methods before this script runs.
+// inject window.HyperFigIO with the same methods before this script runs.
 const io = (() => {
   const browser = {
     saveText(name, text, type='text/plain') {
@@ -337,8 +338,13 @@ const io = (() => {
     },
     print(){window.print();}
   };
-  return window.HyperDrawIO || browser;
+  return window.HyperFigIO || window.HyperDrawIO || browser;
 })();
+
+// Migrate remembered browser preferences once; an existing HyperFig choice always wins.
+const STORAGE_MIGRATIONS=[['hyperdraw.theme','hyperfig.theme'],['hyperdraw.exportOptions','hyperfig.exportOptions'],['hyperdraw.tikzExport','hyperfig.tikzExport']];
+function migrateStorage(){try{for(const[oldKey,newKey]of STORAGE_MIGRATIONS){const value=localStorage.getItem(oldKey);if(value===null)continue;if(localStorage.getItem(newKey)===null)localStorage.setItem(newKey,value);localStorage.removeItem(oldKey);}}catch(e){}}
+migrateStorage();
 
 // ==== GEOMETRY (pure, Node-testable) ====
 // No DOM, browser globals, or application state occurs in this block.
@@ -614,12 +620,12 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
  return String.raw`\documentclass[tikz,border=4pt]{standalone}
 \usepackage{amsmath}
 \usetikzlibrary{arrows.meta}
-% HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
-% HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
+% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
+% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
 function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
- const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperDraw coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
+ const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperFig coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
  let scopeOpen=false;
  if(model==='disk'||model==='klein'){lines.push(String.raw`\begin{scope}`);
@@ -665,14 +671,14 @@ function tikzExportSources(items,model='disk',preset='paper',options={}){const o
   picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[use as bounding box] ([xshift=-{\\dimexpr${margin}/3\\relax},yshift=-{\\dimexpr${margin}/3\\relax}]${x0},${y0}) rectangle ([xshift={\\dimexpr${margin}/3\\relax},yshift={\\dimexpr${margin}/3\\relax}]${x1},${y1});\n${endMark}`);
  }
  if(size==='width')picture='\\resizebox{'+width+'}{!}{%\n'+picture+'\n}';
- const macroBlock=tikzMacroBlock(preset),guarded='\\ifdefined\\hypPoint\\else\n'+macroBlock+'\\fi\n',sty='\\ProvidesPackage{hyperdraw}\n\\RequirePackage{tikz,amsmath}\n'+macroBlock;
+ const macroBlock=tikzMacroBlock(preset),guarded='\\ifdefined\\hypPoint\\else\n'+macroBlock+'\\fi\n',sty='% HyperFig semantic drawing macros\n\\ProvidesPackage{hyperfig}\n\\RequirePackage{tikz,amsmath}\n'+macroBlock;
  let tex;
  if(output==='standalone'){
   const border=size==='width'||!boundary?'0pt':'4pt';
-  tex=(size==='width'?'\\documentclass[varwidth,border=0pt]{standalone}\n\\usepackage{tikz,amsmath}':'\\documentclass[tikz,border='+border+']{standalone}\n\\usepackage{amsmath}')+'\n\\usetikzlibrary{arrows.meta}\n'+(macroMode==='sty'?'\\usepackage{hyperdraw}\n':guarded)+'\\begin{document}\n'+picture+'\n\\end{document}\n';
- }else tex=macroMode==='sty'?'% needs \\usepackage{hyperdraw}\n':'';
+  tex=(size==='width'?'\\documentclass[varwidth,border=0pt]{standalone}\n\\usepackage{tikz,amsmath}':'\\documentclass[tikz,border='+border+']{standalone}\n\\usepackage{amsmath}')+'\n\\usetikzlibrary{arrows.meta}\n'+(macroMode==='sty'?'\\usepackage{hyperfig}\n':guarded)+'\\begin{document}\n'+picture+'\n\\end{document}\n';
+ }else tex=macroMode==='sty'?'% needs \\usepackage{hyperfig}\n':'';
  if(output==='picture')tex+=(macroMode==='inline'?guarded:'')+picture+'\n';
- return{tex,sty:macroMode==='sty'?sty:null,packageText:macroMode==='sty'?sty:'',copyOnlyPicture:macroMode==='sty'};
+ return{tex:'% HyperFig figure\n'+tex,sty:macroMode==='sty'?sty:null,packageText:macroMode==='sty'?sty:'',copyOnlyPicture:macroMode==='sty'};
 }
 function tikzTextNode(it,s){const align=it.align==='center'?'center':it.align==='right'?'right':'left';
  const size=it.fs==='small'?'\\small':it.fs==='large'?'\\large':'';
@@ -985,12 +991,12 @@ const TOOL_GROUPS=[
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',triangleTiling:'Set ordered P, Q, R, Layers, colouring and Draw above, then click to tile by triangles or R-polygons.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
-function preferredTheme(){try{const t=localStorage.getItem('hyperdraw.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+function preferredTheme(){try{const t=localStorage.getItem('hyperfig.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
 function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:clonePreset('paper'),view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:preferredTheme()};}
 let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null,viewScreen={w:0,h:0,left:0,top:0};
 const objectById=id=>state.objects.find(o=>o.id===id);
 const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
-function saveText(){return JSON.stringify({...state,dirty:!!state.dirty},null,2);}
+function saveText(){return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
 function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];state.dirty=true;syncHeader();renderMeasurements();schedule();}
@@ -1004,8 +1010,8 @@ function pointLabelName(existing=state.objects.map(o=>o.label)){return pointLabe
 function newObject(type,props={}){const n=state.nextId++,label=type==='point'?pointLabelNameSequence(1,state.objects.filter(o=>!isPlaceholderLabel(o)).map(o=>o.label))[0]:'';const o={id:'o'+n,type,label,visible:true,layer:state.activeLayer,style:type==='measure'?'measure':type==='hypercycle'||type==='horocycle'?'accent':'main',parents:[],...props};if(type==='point'&&o.labelOffset===undefined)o.labelOffset={angle:-Math.PI/4,dist:14};state.objects.push(o);return o;}
 // Debug/automation handle for browser-console and scripted runs; the UI never reads it. Guarded so the
 // export block also loads in Node, where there is no window.
-if(typeof window!=='undefined')window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),objectAtScreenPoint:(p)=>objectAtScreenPoint(p),segmentDistance:(p,a,b)=>segmentDistance(p,a,b),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
-function hyperDrawHandle(){return typeof window!=='undefined'?window.HyperDraw:null;}
+if(typeof window!=='undefined')window.HyperFig=window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),objectAtScreenPoint:(p)=>objectAtScreenPoint(p),segmentDistance:(p,a,b)=>segmentDistance(p,a,b),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
+function hyperFigHandle(){return typeof window!=='undefined'?window.HyperFig:null;}
 function addObject(type,props={}){const before=snapshot(),o=newObject(type,props);selected=new Set([o.id]);commit(before);return o;}
 function deleteObject(id){const gone=new Set([id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if(o.parents.some(p=>gone.has(p))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
 function pointValue(o){return H.C(val(o.x),val(o.y));}
@@ -1408,7 +1414,7 @@ const TAB_IDS=['selection','layers','measurements','styles','objects','settings'
 function showTab(name,focus=false){if(!TAB_IDS.includes(name))name='layers';activeTab=name;for(const t of document.querySelectorAll('[data-tab]')){const on=t.dataset.tab===name;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;if(on&&focus)t.focus();}for(const panel of document.querySelectorAll('[data-panel]')){const on=panel.dataset.panel===name;panel.classList.toggle('active',on);panel.hidden=!on;}schedule();}
 function initTabs(){const strip=document.querySelector('[data-tabstrip]');strip.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab)showTab(tab.dataset.tab,true);});strip.addEventListener('keydown',e=>{const i=TAB_IDS.indexOf(activeTab);let next=null;if(e.key==='ArrowRight')next=(i+1)%TAB_IDS.length;else if(e.key==='ArrowLeft')next=(i-1+TAB_IDS.length)%TAB_IDS.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=TAB_IDS.length-1;if(next!==null){e.preventDefault();showTab(TAB_IDS[next],true);}});showTab(activeTab);}
 function setModel(model){if(!['disk','klein','halfplane'].includes(model)||state.view.model===model)return;state.view.model=model;syncUI();fitView();message(model==='disk'?'Poincaré disk':model==='klein'?'Klein (projective) model':'Upper half-plane');}
-function syncHeader(){const ml=$('modelLabel');if(ml)ml.textContent=state.view.model==='disk'?'Disk':state.view.model==='klein'?'Klein':'Half-plane';const name=state.name||'Untitled',input=$('sceneName');if(input&&document.activeElement!==input)input.value=name;const dot=$('dirtyDot');if(dot)dot.hidden=!state.dirty;document.title=(state.dirty?'● ':'')+name+' — HyperDraw';const theme=$('themeBtn');if(theme)theme.setAttribute('aria-pressed',state.theme==='dark'?'true':'false');for(const b of document.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===state.view.model?'true':'false');if($('undoBtn'))$('undoBtn').disabled=!history.length;if($('redoBtn'))$('redoBtn').disabled=!future.length;}
+function syncHeader(){const ml=$('modelLabel');if(ml)ml.textContent=state.view.model==='disk'?'Disk':state.view.model==='klein'?'Klein':'Half-plane';const name=state.name||'Untitled',input=$('sceneName');if(input&&document.activeElement!==input)input.value=name;const dot=$('dirtyDot');if(dot)dot.hidden=!state.dirty;document.title=(state.dirty?'● ':'')+name+' — HyperFig';const theme=$('themeBtn');if(theme)theme.setAttribute('aria-pressed',state.theme==='dark'?'true':'false');for(const b of document.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===state.view.model?'true':'false');if($('undoBtn'))$('undoBtn').disabled=!history.length;if($('redoBtn'))$('redoBtn').disabled=!future.length;}
 function openDocs(anchor=''){window.open('docs.html'+(anchor?'#'+anchor:''),'_blank','noopener');}
 function closeMenus(focusButton=false){for(const btn of document.querySelectorAll('[data-menu]')){const list=document.getElementById('menuList-'+btn.dataset.menu);if(!list)continue;const wasOpen=btn.getAttribute('aria-expanded')==='true';list.hidden=true;btn.setAttribute('aria-expanded','false');if(focusButton&&wasOpen)btn.focus();}}
 function openMenu(name,focusFirst=true){closeMenus();const btn=document.getElementById('menuBtn-'+name),list=document.getElementById('menuList-'+name);if(!btn||!list)return;list.hidden=false;btn.setAttribute('aria-expanded','true');if(focusFirst){const first=list.querySelector('[role=menuitem]');if(first)first.focus();}}
@@ -1916,26 +1922,26 @@ function exportSVG(){refreshScreenTextBoxes();
  // the model boundary's clip keeps labels inside the disk; the export has no such frame
  if(includeLabels!==false)flattenTextBoxes(clone,boxItems);for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}
  if(!exportPrefs.boundary){const b=exportContentBox(),m=Math.max(0,Number(exportPrefs.svgMarginPx)||0),x=b.x0-m,y=b.y0-m,w=b.x1-b.x0+2*m,h=b.y1-b.y0+2*m;clone.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);clone.setAttribute('width',w);clone.setAttribute('height',h);clone.dataset.cropped='true';}
- const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}'+(clone.querySelector('.textbox')?texFontStyles():'');clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
-const EXPORT_PREFS_KEY='hyperdraw.exportOptions';
+ clone.setAttribute('data-generator','HyperFig');const metadata=document.createElementNS('http://www.w3.org/2000/svg','metadata');metadata.textContent='Generated by HyperFig';clone.prepend(metadata);const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}'+(clone.querySelector('.textbox')?texFontStyles():'');clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
+const EXPORT_PREFS_KEY='hyperfig.exportOptions';
 let exportPrefs={boundary:true,margin:'2mm',svgMarginPx:96/25.4*2};
 try{const saved=JSON.parse(localStorage.getItem(EXPORT_PREFS_KEY)||'null');if(saved)exportPrefs={...exportPrefs,...saved};}catch(e){}
 function saveExportPrefs(){try{localStorage.setItem(EXPORT_PREFS_KEY,JSON.stringify(exportPrefs));}catch(e){}}
-const TIKZ_PREFS_KEY='hyperdraw.tikzExport';
+const TIKZ_PREFS_KEY='hyperfig.tikzExport';
 let tikzPrefs={output:'standalone',macros:'inline',size:'natural',width:'0.6\\textwidth'};
 try{const saved=JSON.parse(localStorage.getItem(TIKZ_PREFS_KEY)||'null');if(saved)tikzPrefs={...tikzPrefs,...saved};}catch(e){}
 function tikzOptions(){const options={output:$('tikzOutput').value,macros:$('tikzMacros').value,size:$('tikzSize').value,width:$('tikzWidth').value,boundary:$('tikzBoundary').checked,margin:$('tikzMargin').value,svgMarginPx:exportPrefs.svgMarginPx};tikzPrefs={...options};exportPrefs={...exportPrefs,boundary:options.boundary,margin:options.margin};$('exportBoundary').checked=exportPrefs.boundary;saveExportPrefs();try{localStorage.setItem(TIKZ_PREFS_KEY,JSON.stringify(tikzPrefs));}catch(e){}return options;}
 function makeTikZSources(options){return tikzExportSources(exportItems(),state.view.model,state.styles.preset||'paper',options);}
 function syncTikzWidth(){$('tikzWidth').disabled=$('tikzSize').value!=='width';}
 function openTikZExport(){const d=$('tikzExportDialog');if(d.open)return;for(const k of['output','macros','size'])if(['standalone','picture','inline','sty','natural','width'].includes(tikzPrefs[k]))$('tikz'+k[0].toUpperCase()+k.slice(1)).value=tikzPrefs[k];$('tikzWidth').value=tikzPrefs.width||'0.6\\textwidth';$('tikzBoundary').checked=exportPrefs.boundary;$('tikzMargin').value=exportPrefs.margin||'2mm';syncTikzWidth();d.showModal();$('tikzOutput').focus();}
-function downloadTikZ(){try{const result=makeTikZSources(tikzOptions());io.saveText('hyperdraw-figure.tex',result.tex,'text/x-tex');if(result.sty)io.saveText('hyperdraw.sty',result.sty,'text/x-tex');$('tikzExportDialog').close();message(result.sty?'Downloaded TikZ and hyperdraw.sty.':'Downloaded TikZ.');}catch(e){message(e.message,true);}}
+function downloadTikZ(){try{const result=makeTikZSources(tikzOptions());io.saveText('hyperfig-figure.tex',result.tex,'text/x-tex');if(result.sty)io.saveText('hyperfig.sty',result.sty,'text/x-tex');$('tikzExportDialog').close();message(result.sty?'Downloaded TikZ and hyperfig.sty.':'Downloaded TikZ.');}catch(e){message(e.message,true);}}
 async function copyText(text){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);return true;}}catch(e){}
  const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';($('tikzExportDialog').open?$('tikzExportForm'):document.body).appendChild(area);area.focus();area.select();let copied=false;try{copied=document.execCommand('copy');}catch(e){}area.remove();return copied;}
-async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources(options),text=result.sty?makeTikZSources({...options,output:'picture'}).tex:result.tex,copied=await copyText(text);message(result.sty?'Copied only the TikZ picture; hyperdraw.sty is not copied.':copied?'Copied TikZ source.':'Clipboard copy failed.');}catch(e){message(e.message,true);}}
+async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources(options),text=result.sty?makeTikZSources({...options,output:'picture'}).tex:result.tex,copied=await copyText(text);message(result.sty?'Copied only the TikZ picture; hyperfig.sty is not copied.':copied?'Copied TikZ source.':'Clipboard copy failed.');}catch(e){message(e.message,true);}}
 function printFigure(){const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(()=>frame.remove(),1000);}};document.body.appendChild(frame);frame.srcdoc='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>'+exportSVG();}
-function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperdraw-scene(\.|$)/i.test(base)?base:base)+'.json';}
+function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperfig-scene(\.|$)/i.test(base)?base:base)+'.json';}
 function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
-function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperDraw v1 scene');for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];syncUI();schedule();message('Scene loaded.');}
+function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');}state=data;if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];syncUI();schedule();message('Scene loaded.');}
 // Tool options fold away when a narrow window needs the room; the state is remembered for the session.
 let toolOptionsOpen=true;
 function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
@@ -1946,14 +1952,14 @@ $('canvas').addEventListener('click',e=>{if(tool==='text'){textClick(e);return;}
  $('canvas').addEventListener('pointerup',e=>{if(tool!=='polygon')return;if(drag&&drag.moved&&drag.kind!=='pan')return;polygonClick(e);});
 $('canvas').addEventListener('pointerup',e=>{if(tool==='select'&&drag&&drag.kind==='select'&&!drag.moved&&(e.shiftKey||e.ctrlKey||e.metaKey)){const id=targetId({target:e.target});if(id&&clickSelection(e,id))drag=null;}});
 $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefault();finishPolygon();}});
- $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';try{localStorage.setItem('hyperdraw.theme',state.theme);}catch(e){}syncUI();syncHeader();schedule();};
+ $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';try{localStorage.setItem('hyperfig.theme',state.theme);}catch(e){}syncUI();syncHeader();schedule();};
  for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>setModel(b.dataset.model);
- initMenus();initHeaderTools();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');
+ initMenus();initHeaderTools();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');$('hypertrigBtn').onclick=()=>{closeMenus();window.open('hypertrig.html','_blank','noopener');};
  $('toolOptionsFold').onclick=()=>setToolOptionsOpen(!toolOptionsOpen);
  if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?')){state=initialState();autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}};
  $('openBtn').onclick=()=>io.openText('.json,application/json',text=>{try{loadScene(text);syncHeader();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
- $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperdraw-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=printFigure;
+ $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=printFigure;
  $('exportBoundary').checked=exportPrefs.boundary;$('exportBoundary').onchange=e=>{exportPrefs.boundary=e.target.checked;saveExportPrefs();};$('svgMargin').value=Number(exportPrefs.svgMarginPx).toFixed(1);$('svgMargin').oninput=e=>{exportPrefs.svgMarginPx=Math.max(0,Number(e.target.value)||0);saveExportPrefs();};
  $('tikzExportForm').addEventListener('submit',e=>{e.preventDefault();downloadTikZ();});$('tikzCopy').onclick=copyTikZ;$('tikzCancel').onclick=()=>$('tikzExportDialog').close();$('tikzSize').onchange=syncTikzWidth;
  $('tikzExportDialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('tikzExportDialog').close();}else if(e.key==='Enter'&&e.target.id!=='tikzCancel'){e.preventDefault();downloadTikZ();}});
@@ -1983,7 +1989,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&k==='y'){e.preventDefault();redo();return;}if(e.key==='Enter'){if(tool==='polygon'){finishPolygon();e.preventDefault();return;}finishPolygon();return;}if(e.key==='Escape'){if(tool==='polygon'){cancelPolygon();e.preventDefault();return;}closeMenus();steps=[];setTool('select');return;}if(e.key==='Delete'&&selected.size){const before=snapshot();for(const id of[...selected])deleteObject(id);commit(before);return;}if(!mod&&k==='m'){setModel(state.view.model==='disk'?'klein':state.view.model==='klein'?'halfplane':'disk');return;}const found=TOOLS.find(t=>t[2]&&t[2].toLowerCase()===e.key.toLowerCase());if(found)setTool(found[0]);});
  window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
-window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
+window.HyperFigApp=window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
 initTools();initTabs();bindUI();syncUI();updateToolOptions();fitView();schedule();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
 requestAnimationFrame(()=>{fitView();setTimeout(()=>{if(autoFit)fitView();},60);});
