@@ -504,7 +504,7 @@ test('angle units cover radians, degrees, pi coefficients and exact small-denomi
   const x=f(v,4,'pi');eq(x.text,text);eq(x.body,body);
  }
  eq(f(Math.PI/25,4,'pi').text,'0.0400π','denominator 25 must stay decimal');
- eq(f(Math.PI/2,2,'degrees').text,'90.00°');
+ eq(f(Math.PI/2,2,'degrees').text,'90°');eq(f(Math.PI/3,2,'degrees').text,'60°');
  const a=vm.runInContext('annotationText',context)(null,'angle',Math.PI/3,2,null,'pi');
  eq(a.text,'π/3');eq(a.tex,'$\\frac{\\pi}{3}$');
 });
@@ -598,12 +598,39 @@ else{
     window.HyperFigApp.loadScene(JSON.stringify(saved));
     return{degree,pi,savedUnit:saved.angleUnit,storedUnit:localStorage.getItem('hyperfig.angleUnit'),restoredUnit:fr.state.angleUnit,oldUnit,degree60,degreeSymbol,plain};
    });
-   assert(out.degree.annotation.includes('90.00^\\circ')&&out.degree.panel==='90.00°'&&out.degree.inspector.includes('90.00°'),'degree annotation, panel and inspector');
-   assert(out.degree.tex.includes('90.00^\\circ')&&out.degree.svg.includes('90.0')&&out.degree.svg.includes('∘'),'degree text and circle glyph in TikZ and SVG');
+   assert(out.degree.annotation.includes('90^\\circ')&&out.degree.panel==='90°'&&out.degree.inspector.includes('90°'),'degree annotation, panel and inspector');
+   assert(out.degree.tex.includes('90^\\circ')&&out.degree.svg.includes('90')&&out.degree.svg.includes('∘'),'degree text and circle glyph in TikZ and SVG');
    assert(out.pi.annotation.includes('\\frac{\\pi}{2}')&&out.pi.tex.includes('\\frac{\\pi}{2}')&&out.pi.panel==='π/2'&&out.pi.inspector.includes('π/2'),'pi annotation, panel and inspector');
    assert(out.savedUnit==='pi'&&out.storedUnit==='pi'&&out.restoredUnit==='pi','angle-unit JSON and localStorage persistence');
    assert(out.oldUnit==='radians','old JSON without angleUnit loads as radians');
    close(out.degree60,Math.PI/3,1e-12,'60deg input');close(out.degreeSymbol,Math.PI/3,1e-12,'60° input');close(out.plain,1.5,1e-12,'plain angle input is radians');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('angle arcs use defining-point sectors and value labels sit outside them without covering point labels',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>document.fonts.ready);
+   const out=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25));
+    const ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]});
+    const a=fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:true}),d=fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:true});fr.commit();fr.render();
+    const e=document.getElementById('angleUnit');e.value='degrees';e.dispatchEvent(new Event('change',{bubbles:true}));fr.render();
+    const ad=measureData(a),dd=measureData(d),aArc=ad.arc[0],dArc=dd.arc[0],label=annotationItems(a,'disk',true).find(it=>it.kind==='label');
+    const boxes=[A.id,D.id],rects=boxes.map(id=>{const point=document.querySelector(`#labelLayer > div[data-id="${id}"]`).getBoundingClientRect();return{left:point.left,top:point.top,right:point.right,bottom:point.bottom};});
+    const noOverlap=rects.every(r=>!([...document.querySelectorAll('#labelLayer > div[data-annotation]')].some(e=>{const m=e.getBoundingClientRect();return r.left<m.right&&r.right>m.left&&r.top<m.bottom&&r.bottom>m.top;})));
+    return{aArc,dArc,aTangents:ad.tangents,dTangents:dd.tangents,lp:label.point,aValue:ad.value,dValue:dd.value,dDegree:formatAngle(dd.value,fr.state.decimals,fr.state.angleUnit).body,tex:fr.exportTikZ(),wide:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:true}).tex,svg:fr.exportSVG(),noOverlap,rects};
+   });
+   close(out.aArc[0].x,.35,1e-9,'first ray points toward B');close(out.aArc[0].y,0,1e-9);
+   close(out.aArc.at(-1).x,.35*Math.cos(Math.PI/3),1e-9,'last ray points toward C');close(out.aArc.at(-1).y,.35*Math.sin(Math.PI/3),1e-9);
+   close(Math.atan2(out.lp.y,out.lp.x),Math.PI/6,1e-9,'value label follows arc midpoint toward '+Math.PI/6);
+   close(out.aValue,Math.PI/3,1e-9,'60-degree angle');assert(Number.isFinite(out.dValue)&&out.dValue>0,'second geodesic measured value is unchanged');
+   assert(out.tex.includes('60^\\circ')&&!out.tex.includes('60.000000'),'exact degree is simple, not fixed to six decimals');
+   assert(out.tex.includes(out.dDegree),'non-exact degree keeps requested decimals');
+   assert(out.noOverlap,'actual A/D point-label and measurement-label rectangles overlap: '+JSON.stringify(out.rects));
+   assert(out.svg.includes('60')&&out.svg.includes(out.dDegree.slice(0,7)),'SVG carries the same angle labels');
+   if(latexCheck.status===0)compileTikZ('hyperfig-angle-label-sector',out.wide,true);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
