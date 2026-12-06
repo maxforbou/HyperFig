@@ -82,13 +82,27 @@ test('triangle checkerboard flips across every shared edge in all seven triples 
 test('R selects the polygon family in any input order, and R-polygon colouring is conditional',()=>{
  for(const[P,Q,R]of[[2,5,4],[2,7,3],[2,8,3],[3,5,4]]){
   const got=H.triangleTiling(P,Q,R,3),sides=P===2?R:2*R;
-  assert(got.r===R,`(${P},${Q},${R}): requested R was not preserved`);
+  assert(got.p===P&&got.q===Q&&got.r===R,`(${P},${Q},${R}): entered triple was not preserved`);
   assert(got.polygons.every(x=>x.points.length===sides),`(${P},${Q},${R}): wrong R-polygon vertex count`);
-  const orders=P===2?Q:Array.from({length:sides},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,3);
+  const orders=P===2?Q:Array.from({length:sides},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,3),regular=P===2,expectedTriangleLayers=expected.map(layer=>layer.length*2*R);
+  assert(JSON.stringify(got.triangleLayers.map(layer=>layer.length))===JSON.stringify(expectedTriangleLayers),`(${P},${Q},${R}) triangle layers follow requested R`);
+  for(let n=0;n<got.polygonLayers.length;n++)for(let j=0;j<got.polygonLayers[n].length;j++){
+   const poly=got.polygonLayers[n][j],fans=got.triangleLayers[n].slice(j*2*R,(j+1)*2*R),pts=poly.points;
+   assert(fans.length===2*R,'one triangle fan per R-polygon');
+   for(let k=0;k<pts.length;k++){
+    const a=pts[k],b=pts[(k+1)%pts.length],expectedFans=regular?[[poly.center,a,H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,2)[1]],[poly.center,H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,2)[1],b]]:[[poly.center,a,b]];
+    for(const expectedFan of expectedFans){const tri=fans.shift();assert(tri&&tri.points.length===expectedFan.length&&tri.points.every((z,i)=>H.abs(H.sub(z,expectedFan[i]))<1e-9),'both-mode triangle lies in its R-polygon');}
+   }
+   assert(fans.length===0,'every R-polygon side contributes its triangles');
+  }
   assertSameLayers(got.polygonLayers.map(layer=>layer.map(x=>x.points)),expected,`(${P},${Q},${R}) requested-R coronas`);
   assertUniqueTiles(got.polygons,`(${P},${Q},${R}) requested-R polygons`);assertVertexTouch(got.polygonLayers,`(${P},${Q},${R}) requested-R polygons`);
   const angles=H.polygonAngles(got.polygons[0].points);
   angles.forEach((angle,i)=>close(angle,2*Math.PI/(P===2?Q:i%2?Q:P),1e-8,`(${P},${Q},${R}) R-polygon angle`));
+ }
+ for(const[P,Q,R,first,second]of[[2,5,4,8,96],[2,7,3,6,90],[3,5,4,8,128]]){
+  const t=H.triangleTiling(P,Q,R,2);assert(t.p===P&&t.q===Q&&t.r===R,'returned triple for '+[P,Q,R]);
+  assert(t.triangleLayers[0].length===first&&t.triangleLayers[1].length===second,`(${P},${Q},${R}) expected ${first}/${second}, got ${t.triangleLayers.map(x=>x.length)}`);
  }
  assert(H.bipartiteTileColours(H.triangleTiling(2,4,5,2).polygons.map(x=>x.points))!==null,'even {5,4} adjacency should be bipartite');
  assert(H.bipartiteTileColours(H.triangleTiling(2,3,7,2).polygons.map(x=>x.points))===null,'odd {7,3} adjacency must fall back to outline');
@@ -1435,6 +1449,18 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('unordered triangle and polygon families match in both display and export modes',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   for(const[P,Q,R,triangles,polygons,sides]of[[2,5,4,104,13,4],[2,7,3,96,16,3]]){
+    const got=await page.evaluate(({P,Q,R})=>{const fr=window.HyperFig;fr.state.objects=[];const o=fr.newObject('triangleTiling',{p:P,q:Q,r:R,layers:2,draw:'both',colouring:'checkerboard'});fr.commit();fr.render();const t=fr.resolve(o.id).tiling,items=fr.exportItems();return{p:t.p,q:t.q,r:t.r,triangles:t.triangles.length,polygons:t.polygons.length,canvasTriangles:document.querySelectorAll('[data-tile-kind="triangle"]').length,canvasPolygons:document.querySelectorAll('[data-tile-kind="polygon"]').length,exportedTriangles:items.filter(x=>x.kind==='tilePolygon'&&x.comment.includes(' triangle ')).length,exportedPolygons:items.filter(x=>x.kind==='tilePolygon'&&x.comment.includes(' polygon ')).length,firstPolygonSides:t.polygons[0].points.length};},{P,Q,R});
+    assert(got.p===P&&got.q===Q&&got.r===R,'displayed/exported triple uses entered values');
+    assert(got.triangles===triangles&&got.canvasTriangles===triangles&&got.exportedTriangles===triangles,`(${P},${Q},${R}) both-mode triangles: ${JSON.stringify(got)}`);
+    assert(got.polygons===polygons&&got.canvasPolygons===polygons&&got.exportedPolygons===polygons&&got.firstPolygonSides===sides,`(${P},${Q},${R}) both-mode polygons: ${JSON.stringify(got)}`);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('triangle tilings use two independent fills in inspector, canvas, SVG, compiled TikZ, swap and legacy JSON',async()=>{
   const {browser,page,errors}=await launch();
   const change=async(id,value)=>page.locator('#'+id).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
@@ -1486,7 +1512,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.mouse.click(400,300);await page.waitForTimeout(100);
    assert(await page.evaluate(()=>window.HyperFig.state.objects.filter(x=>x.type==='triangleTiling').length===0),'rejected canvas construction placed an object');
    await page.fill('#triP','2');await page.fill('#triQ','5');await page.fill('#triR','4');
-   assert((await page.textContent('#triCount')).startsWith('10 triangles'),'initial sorted 2R triangle count');
+   assert((await page.textContent('#triCount')).startsWith('8 triangles'),'initial 2R triangle count follows entered R');
    await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='triangleTiling'));
    let obj=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='triangleTiling'),t=fr.resolve(o.id).tiling;return{...o,vertices:t.polygons[0].points.length,resolvedR:t.r};});
    assert(obj.p===2&&obj.q===5&&obj.r===4&&obj.layers===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves P,Q,R and requested polygon family: '+JSON.stringify(obj));

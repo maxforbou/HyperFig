@@ -548,29 +548,37 @@ function triangleTiling(P,Q,R,layers=1,sort=true){
   if(children.some(x=>!x.state))throw Error('The triangle automaton reached an unclassified state.');
   total+=children.length;parents=children;records.push(parents);
  }
- const triangleLayers=records.map(layer=>layer.flatMap(e=>[
+ let triangleLayers=records.map(layer=>layer.flatMap(e=>[
   {points:[disk(e.m,A),disk(e.m,B),disk(e.m,origin)],shaded:false,starKey:e.starKey},
   {points:[disk(e.m,A),disk(e.m,origin),disk(e.m,D)],shaded:true,starKey:e.starKey}
  ]));
- const polygonLayers=records.map(layer=>{const stars=new Map();for(const e of layer)if(!stars.has(e.starKey))stars.set(e.starKey,e.starMatrix);return[...stars].map(([starKey,m])=>{const points=[];for(let j=0;j<R;j++){const z=mm(m,Z[j]);if(P>2)points.push(disk(z,A));points.push(disk(z,B));}return{points,starKey};});});
- // The sorted automaton supplies reliable triangle layers. If the user's R names another vertex,
- // construct just that polygon family: regular coronas for P=2, native alternating stars otherwise.
- let requestedLayers=polygonLayers;
+ const polygonLayers=records.map(layer=>{const stars=new Map();for(const e of layer)if(!stars.has(e.starKey))stars.set(e.starKey,e.starMatrix);return[...stars].map(([starKey,m])=>{const points=[];for(let j=0;j<R;j++){const z=mm(m,Z[j]);if(P>2)points.push(disk(z,A));points.push(disk(z,B));}return{points,center:disk(m,origin),starKey};});});
+ // An alternative R needs the triangle fan of its own polygons, not the sorted family's layers.
+ // Regular P=2 polygons split each side at its hyperbolic midpoint; alternating stars already have 2R sides.
+ let requestedLayers=polygonLayers,regularFan=false;
  if(sort&&requestedR!==R){
-  if(P===2&&requestedR>=3)requestedLayers=regularCoronaTiling(requestedR,R,layers).map(layer=>layer.map(points=>({points})));
-  else if(P>2)requestedLayers=triangleTiling(requestedP,requestedQ,requestedR,layers,false).polygonLayers;
+  if(P===2&&requestedR>=3){requestedLayers=regularCoronaTiling(requestedR,R,layers,true);regularFan=true;}
+  else requestedLayers=tileCoronaLayers(triangleTiling(requestedP,requestedQ,requestedR,1,false).polygonLayers[0][0],Array.from({length:2*requestedR},(_,i)=>i%2?requestedQ:requestedP),layers);
+  triangleLayers=coronaTriangleLayers(requestedLayers,regularFan);
  }
+ if(requestedLayers.flat().length*2*requestedR>40000)throw Error('More than 40,000 triangles; reduce Layers.');
  const triangles=triangleLayers.flat(),colours=checkerTriangleColours(triangles);if(colours)triangles.forEach((tile,i)=>tile.shaded=colours[i]);
- return{p:P,q:Q,r:requestedR,triangleLayers,polygonLayers:requestedLayers,triangles,polygons:requestedLayers.flat()};
+ return{p:requestedP,q:requestedQ,r:requestedR,triangleLayers,polygonLayers:requestedLayers,triangles,polygons:requestedLayers.flat()};
 }
 function tileCentre(poly){return scale(poly.reduce(add,C()),1/poly.length);}
-// A regular polygon has the same vertex cycle everywhere. Rotating about every vertex therefore gives
-// its entire next vertex corona, including contacts at one vertex only. Used when the P=2 automaton is unordered.
-function regularCoronaTiling(p,q,layers){const seed=triangleTiling(2,q,p,1,false).polygonLayers[0][0].points,eps=1e-9,bins=new Map(),seen=[];
+// Rotating a seed around every displayed vertex gives the full vertex corona, including vertex-only
+// contacts. Centres travel with the polygons so their triangle fans are available without a second family.
+function tileCoronaLayers(seed,orders,layers){const eps=1e-9,bins=new Map(),seen=[];
  const find=c=>{const x=Math.floor(c.x/eps),y=Math.floor(c.y/eps);for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)for(const k of bins.get(i+','+j)||[])if(abs(sub(seen[k],c))<=eps)return true;return false;};
- const addUnique=poly=>{const c=tileCentre(poly);if(find(c))return false;const n=seen.length,x=Math.floor(c.x/eps),y=Math.floor(c.y/eps),key=x+','+y;seen.push(c);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(n);return true;};
- let front=[seed];addUnique(seed);const out=[front];while(out.length<layers){const next=[];for(const poly of front)for(let i=0;i<p;i++)for(let k=1;k<q;k++){const image=poly.map(z=>rotatePoint(z,poly[i],TAU*k/q));if(addUnique(image))next.push(image);}if(out.reduce((n,x)=>n+x.length,0)+next.length>20000)throw Error('More than 20,000 polygons; reduce Layers.');front=next;out.push(front);}return out;
+ const addUnique=tile=>{const c=tileCentre(tile.points);if(find(c))return false;const n=seen.length,x=Math.floor(c.x/eps),y=Math.floor(c.y/eps),key=x+','+y;seen.push(c);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(n);return true;};
+ let front=[seed];addUnique(seed);const out=[front];while(out.length<layers){const next=[];for(const tile of front)for(let i=0;i<tile.points.length;i++){const order=typeof orders==='number'?orders:orders[i];for(let k=1;k<order;k++){const points=tile.points.map(z=>rotatePoint(z,tile.points[i],TAU*k/order)),image={points,center:rotatePoint(tile.center,tile.points[i],TAU*k/order)};if(addUnique(image))next.push(image);}}if(out.reduce((n,x)=>n+x.length,0)+next.length>20000)throw Error('More than 20,000 polygons; reduce Layers.');front=next;out.push(front);}return out;
 }
+function regularCoronaTiling(p,q,layers,details=false){const seed=triangleTiling(2,q,p,1,false).polygonLayers[0][0],out=tileCoronaLayers({points:seed.points,center:C()},q,layers);return details?out:out.map(layer=>layer.map(tile=>tile.points));}
+function coronaTriangleLayers(layers,regular){return layers.map(layer=>layer.flatMap(tile=>{const c=tile.center,p=tile.points;
+ if(!regular)return p.map((a,i)=>({points:[c,a,p[(i+1)%p.length]],shaded:false}));
+ return p.flatMap((a,i)=>{const b=p[(i+1)%p.length],mid=geodesicSegmentSamples(geodesicFromPoints(a,b),a,b,2)[1];return[{points:[c,a,mid],shaded:false},{points:[c,mid,b],shaded:false}];});
+ }));}
+
 function regularTiling(p,q,layers=1){p=Number(p);q=Number(q);layers=Number(layers);if(![p,q,layers].every(Number.isInteger)||p<3||q<3||layers<1)throw Error('p and q must be integers at least 3, and Layers a positive integer.');if((p-2)*(q-2)<=4)throw Error('A hyperbolic {p,q} tiling needs (p−2)(q−2)>4.');
  const out=q>p?regularCoronaTiling(p,q,layers):triangleTiling(2,q,p,layers).polygonLayers.map(layer=>layer.map(x=>x.points));if(out.reduce((n,x)=>n+x.length,0)>20000)throw Error('More than 20,000 polygons; reduce Layers.');return{polygons:out.flat(),layers:out,branch:q>p?'geometric-bfs':'triangle-group'};
 }
