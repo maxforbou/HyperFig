@@ -292,10 +292,12 @@ function mini(name){const types=[...name],colours=['A','B','C'],lines=['M8 46C12
 const SHOWCASE_DATA={III:[0.7,0.8,0.9],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,0.6],IAU:[1.3,0,0.7],AAU:[0,0,0.8],IUU:[1.3,0.7,0.8],AUU:[0,0.9,0.9],UUU:[0.9,0.9,0.9]};
 // Crossed icon data: chosen so GTRI.figure builds a genuinely crossed figure (f.crossed), found by searching the
 // solver's own crossed solutions; the outline self-intersects (asserted in gtri.test.mjs, not a fallback).
+// Each icon's Klein outline crosses itself close to the disk's centre into two comparable lobes (measured ratios
+// about .96, .84 and 1.00): both are visible and shaded, not a hairline lobe on an edge.
 // Crossed icon data, chosen so GTRI.figure builds a crossed figure, GTRI.classify calls the same data crossed, and the
 // data the UI would enter (IIU: θ1, θ2, d3; IUU: θ1, d1, d3) solve to the crossed solution drawn here. The Klein
 // outline self-intersects; gtri.test.mjs asserts all of that, and iconFigure refuses anything else (no fallback).
-const SHOWCASE_CROSSED={IIU:[0.2,2,1.8],IUU:[2,1.2,2.4],UUU:[0.2,0.85,1.55]};
+const SHOWCASE_CROSSED={IIU:[0.3,2.8,2.7],IUU:[2.8,0.1,2.7],UUU:[0.08,0.08,0.5]};
 const ICON_CACHE=new Map();
 function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
 // The engine's exact figure for a pattern from the representative data (crossed Gram for U-only patterns).

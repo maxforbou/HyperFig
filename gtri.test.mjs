@@ -302,7 +302,7 @@ test('the picker icons draw no hyperideal squares and no dotted extensions outsi
 // ---- Round 13: crossed buttons with genuinely crossed icons ----
 const selfIntersects=P=>{const seg=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return false;const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;return t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6;};
  for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;if(seg(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]))return true;}return false;};
-const CROSSED_ICON={IIU:[0.2,2,1.8],IUU:[2,1.2,2.4],UUU:[0.2,0.85,1.55]};
+const CROSSED_ICON={IIU:[0.3,2.8,2.7],IUU:[2.8,0.1,2.7],UUU:[0.08,0.08,0.5]};
 // how much the outline overlaps itself, as a fraction of the disk: a visible crossing, not a hairline
 function overlapArea(P){const segs=[];for(let i=0;i<P.length;i++)segs.push([P[i],P[(i+1)%P.length]]);
  const inside=(x,y)=>{let n=false;for(let i=0,j=P.length-1;i<P.length;j=i++){if(((P[i].y>y)!==(P[j].y>y))&&(x<(P[j].x-P[i].x)*(y-P[i].y)/(P[j].y-P[i].y)+P[i].x))n=!n;}return n;};
@@ -332,12 +332,33 @@ test('× buttons: every crossed icon is a crossed figure whose outline self-inte
   assert(margin*2*Math.min(256,208)/2>=5,`${name}: the crossing is only ${(margin*2*104).toFixed(1)} px from an edge end in the icon`);
  }
 });
+// Round 17, item 1: each crossed icon must read as a bow-tie, not a plain figure with a hairline lobe.
+// Lobes are computed from the engine's own Klein outline at its self-crossing, not from a screenshot.
+function crossedIntersection(A,B,C,D){const r={x:B.x-A.x,y:B.y-A.y},s={x:D.x-C.x,y:D.y-C.y},det=r.x*s.y-r.y*s.x;if(Math.abs(det)<1e-14)return null;
+ const t=((C.x-A.x)*s.y-(C.y-A.y)*s.x)/det,u=((C.x-A.x)*r.y-(C.y-A.y)*r.x)/det;
+ if(!(t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6))return null;return {x:A.x+t*r.x,y:A.y+t*r.y,t,u};}
+function crossingLobes(P,c){const N=P.length,pa=[c],pb=[c];let k=(c.i+1)%N;while(true){pa.push(P[k]);if(k===c.j)break;k=(k+1)%N;}k=(c.j+1)%N;while(true){pb.push(P[k]);if(k===c.i)break;k=(k+1)%N;}
+ return [Math.abs(polygonArea(pa)),Math.abs(polygonArea(pb))];}
+test('× icons: both lobes of every crossed figure are visible and comparable',()=>{
+ for(const name of ['IIU','IUU','UUU']){
+  const f=G.figure({pattern:name,crossed:true,gramCrossed:true,vertices:CROSSED_ICON[name]});
+  const P=kleinContext.kleinConstruction(f).corners;let checked=0;
+  for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;
+   const q=crossedIntersection(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]);if(!q)continue;
+   const [a,b]=crossingLobes(P,{i,j,x:q.x,y:q.y});checked++;
+   assert(a>1e-6&&b>1e-6,`${name}: a lobe has no visible area (${a}, ${b})`);
+   assert(Math.min(a,b)/Math.max(a,b)>=1/3,`${name}: lobe ratio ${Math.min(a,b)/Math.max(a,b)} (areas ${a}, ${b}), need >= 1/3`);
+   assert(Math.hypot(q.x,q.y)<0.2,`${name}: the crossing sits at radius ${Math.hypot(q.x,q.y)}, not near the disk centre`);
+  }
+  assert(checked>0,`${name}: the outline does not cross itself`);
+ }
+});
 test('the crossed icon path has no fallback to the plain figure',()=>{
  const src=pageSource2.slice(pageSource2.indexOf('function iconFigure('));
  const body=src.slice(0,src.indexOf('\nconst LK='));
  assert(!/catch/.test(body),'iconFigure must not swallow a failure and draw plain');
  assert(/if\(!f\.crossed\)throw/.test(body),'iconFigure must refuse a plain figure for a crossed icon');
- assert(/const SHOWCASE_CROSSED=\{IIU:\[0\.2,2,1\.8\],IUU:\[2,1\.2,2\.4\],UUU:\[0\.2,0\.85,1\.55\]\}/.test(pageSource2),'crossed icon data');
+ assert(/const SHOWCASE_CROSSED=\{IIU:\[0\.3,2\.8,2\.7\],IUU:\[2\.8,0\.1,2\.7\],UUU:\[0\.08,0\.08,0\.5\]\}/.test(pageSource2),'crossed icon data');
 });
 
 test('× buttons: the seven buttons, each crossed button solving with crossed=true and no checkbox anywhere',async()=>{
