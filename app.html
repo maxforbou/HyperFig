@@ -42,6 +42,23 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .scene-name:focus{outline:1px solid var(--accent);background:var(--panel)}
 .dirty-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .dirty-dot[hidden]{display:none}
+/* The active tool's options live in a thin context strip over the canvas, not in the panel: the Selection
+   inspector is a tab like the others, and the tabs take the right panel's whole height. */
+#canvasColumn{grid-area:canvas;display:flex;flex-direction:column;min-height:0;min-width:0}
+#canvasColumn>#canvasWrap{flex:1 1 auto;min-height:0;width:auto;height:auto;overflow:hidden;position:relative;background:var(--canvas)}
+#toolStrip{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 8px;border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap;overflow-x:auto}
+#toolStrip[hidden]{display:none}
+#toolStrip.empty{visibility:hidden} /* the empty row still takes its height: the figure does not jump */
+#toolStrip h2{margin:0;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+#toolStrip .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
+#toolStrip .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#toolOptionsBody{display:flex;align-items:center;gap:10px}
+#toolOptionsBody[hidden]{display:none}
+#toolStrip .optgroup{display:flex;align-items:center;gap:6px}
+#toolStrip .optgroup[hidden]{display:none}
+#toolStrip .row{margin:0;gap:4px}
+#toolStrip #quantity{width:170px}
+#toolStrip #quantityInfo{display:none}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
@@ -176,19 +193,26 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <div class="scenebar"><input id="sceneName" class="scene-name" value="Untitled" aria-label="Scene name" autocomplete="off" spellcheck="false"><span id="dirtyDot" class="dirty-dot" title="Unsaved changes" aria-label="Unsaved changes" hidden></span></div>
 </header>
 <nav id="tools" aria-label="Construction tools" role="toolbar" aria-orientation="vertical"></nav>
-<main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg></main>
-<aside id="side">
- <div class="side-fixed">
-  <section class="block" aria-labelledby="toolOptionsTitle"><h2 id="toolOptionsTitle" class="fold"><button type="button" id="toolOptionsFold" aria-expanded="true" aria-controls="toolOptionsBody" title="Collapse tool options">▾ Tool options</button></h2><div id="toolOptionsBody">
-   <div class="row"><label for="quantity">Exact quantity</label><span class="badge">optional</span></div>
-   <input id="quantity" class="wide" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
+<div id="canvasColumn"><section id="toolStrip" aria-label="Tool options">
+ <h2 id="toolOptionsTitle" class="fold"><button type="button" id="toolOptionsFold" aria-expanded="true" aria-controls="toolOptionsBody" title="Collapse tool options">▾ Tool options</button></h2>
+ <div id="toolOptionsBody">
+  <div class="optgroup" data-options-for="circle atDistance hypercycle horocycle rotate translate">
+   <div class="row"><label for="quantity">Exact quantity</label></div>
+   <input id="quantity" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
    <div id="quantityInfo" class="small">Used by circle, distance, angle, hypercycle and horocycle tools.</div>
+  </div>
+  <div class="optgroup" data-options-for="circle">
    <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">center + radius</option><option value="three">through 3 points</option></select></div>
-   <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</option></select></div></div>
-  </section>
-  <section class="block" aria-labelledby="selectionTitle"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
+  </div>
+  <div class="optgroup" data-options-for="measure">
+   <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
+  </div>
  </div>
+</section>
+<main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg></main></div>
+<aside id="side">
  <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
+  <button class="tab" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="false" tabindex="-1" data-tab="selection">Selection</button>
   <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers">Layers</button>
   <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tab="measurements">Measure</button>
   <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles">Styles</button>
@@ -196,6 +220,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
  </div>
  <div class="tabpanels">
+  <section class="tabpanel" role="tabpanel" id="panel-selection" aria-labelledby="tab-selection" tabindex="0" data-panel="selection"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
   <section class="tabpanel active" role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" tabindex="0" data-panel="layers"><h2>Layers</h2><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></section>
   <section class="tabpanel" role="tabpanel" id="panel-measurements" aria-labelledby="tab-measurements" tabindex="0" data-panel="measurements"><h2>Measurements</h2><div id="measureList" class="measure-list"></div><div class="small" id="measureHint">The Measure tool adds a row here. A row's switch puts the measurement on the figure.</div></section>
   <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Style preset</h2><div id="presetList" class="presetlist" role="radiogroup" aria-label="Style preset"></div><div class="small" id="presetInfo">Each object takes one of four styles: main, construction, accent or measure. Individual properties can be overridden per object (Selection).</div><h2 style="margin-top:8px">Stylesheet</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"><select id="styleColorRole" aria-label="Colour role"><option value="hex">colour</option><option value="palette">palette slot</option></select></div><div class="row"><label for="styleWidth">Stroke width (pt)</label><input id="styleWidth" type="number" min="0.2" step="0.1" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><select id="styleDash"><option value="">solid</option><option value="5 3">dashed</option><option value="1.2 2">dotted</option><option value="5 2 1.2 2">dash-dotted</option></select></div><div class="row"><label for="stylePointShape">Point shape</label><select id="stylePointShape"><option>disk</option><option>circle</option><option>square</option><option>cross</option></select></div><div class="row"><label for="stylePointSize">Point size</label><input id="stylePointSize" type="number" min="1" step="0.5" value="3"></div><div class="row"><label for="styleLabelSize">Label size</label><input id="styleLabelSize" type="number" min="6" step="1" value="13"></div><div class="row"><button id="styleReset" class="wide" title="Restore this preset to its built-in values">Reset preset</button></div></section>
@@ -717,7 +742,8 @@ const TOOL_HINT={measure:'Choose length, angle, area, point–geodesic or geodes
 function statusHint(t){$('message').textContent=t;$('message').classList.remove('error');}
 // A new measurement: not on the figure until its switch is turned on, and selected in the Measurements tab.
 // A new measurement starts off the figure, with the name shown on it once it is switched on (the 'name' toggle clears it).
-function addMeasurement(parents,mode){const before=snapshot();const o=newObject('measure',{parents,mode,show:false,annotateName:true,style:'measurement'});selected=new Set([o.id]);commit(before);showTab('measurements');const d=measureData(o);message(d.kind==='unsupported'?'Measured: this selection cannot be measured.':measureText(o,d));return o;}
+function addMeasurement(parents,mode){const before=snapshot();const o=newObject('measure',{parents,mode,show:false,annotateName:true,style:'measurement'});selected=new Set([o.id]);commit(before);showTab('measurements');// a new measurement is read in its own tab first (the Selection tab opens on the next direct pick)
+ lastSelectionForTab=o.id;const d=measureData(o);message(d.kind==='unsupported'?'Measured: this selection cannot be measured.':measureText(o,d));return o;}
 // The one picking rule for every tool that picks an object from a click: a point within the pick tolerance wins,
 // then the nearest curve (a hit stroke within reach, else the nearest drawn path), then a polygon's interior.
 // Picking from the pixels the browser reports is not enough — a point sits on top of its geodesics, and the DOM
@@ -849,7 +875,7 @@ function renderGrid(parent){if(state.grid==='none')return;const {w,h}=size();if(
 let renderQueued=false,renderDirty=false;
 function schedule(){renderDirty=true;if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(renderDirty){renderDirty=false;render();}});}
 function syncUI(){document.documentElement.dataset.theme=state.theme;syncHeader();$('gridSelect').value=state.grid;$('gridStep').value=state.gridStep;$('snapToggle').checked=state.snap;$('angleSnap').value=state.angleSnap;$('decimals').value=state.decimals;renderLayers();renderStyles();renderMeasurements();}
-const TAB_IDS=['layers','measurements','styles','objects','settings'];
+const TAB_IDS=['selection','layers','measurements','styles','objects','settings'];
 function showTab(name,focus=false){if(!TAB_IDS.includes(name))name='layers';activeTab=name;for(const t of document.querySelectorAll('[data-tab]')){const on=t.dataset.tab===name;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;if(on&&focus)t.focus();}for(const panel of document.querySelectorAll('[data-panel]')){const on=panel.dataset.panel===name;panel.classList.toggle('active',on);panel.hidden=!on;}schedule();}
 function initTabs(){const strip=document.querySelector('[data-tabstrip]');strip.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab)showTab(tab.dataset.tab,true);});strip.addEventListener('keydown',e=>{const i=TAB_IDS.indexOf(activeTab);let next=null;if(e.key==='ArrowRight')next=(i+1)%TAB_IDS.length;else if(e.key==='ArrowLeft')next=(i-1+TAB_IDS.length)%TAB_IDS.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=TAB_IDS.length-1;if(next!==null){e.preventDefault();showTab(TAB_IDS[next],true);}});showTab(activeTab);}
 function setModel(model){if(!['disk','klein','halfplane'].includes(model)||state.view.model===model)return;state.view.model=model;syncUI();fitView();message(model==='disk'?'Poincaré disk':model==='klein'?'Klein (projective) model':'Upper half-plane');}
@@ -863,7 +889,13 @@ function initHeaderTools(){const tip=$('toolTip');let anchor=null;const target=e
  const show=el=>{if(!el||el.nodeType!==1){return;}anchor=el;const name=el.dataset.toolName||el.dataset.tip||el.textContent.trim();const key=el.dataset.tool?SHORTCUTS[el.dataset.tool]:el.dataset.shortcut;tip.innerHTML=`<b>${name}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=el.getBoundingClientRect();const inHeader=!!el.closest('header');tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,r.left))+'px';tip.style.top=(inHeader?r.bottom+5:Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top)))+'px';};
  const hide=()=>{anchor=null;tip.style.display='none';};
  document.addEventListener('pointerover',e=>{const t=target(e.target);if(t&&t!==anchor)show(t);if(!t)hide();});document.addEventListener('pointerout',e=>{const t=target(e.target);if(t&&!t.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>show(target(e.target)));document.addEventListener('focusout',e=>{if(target(e.target))hide();});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});document.addEventListener('pointerdown',hide);window.addEventListener('blur',hide);}
-function setTool(t){tool=t;steps=[];document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
+function setTool(t){tool=t;steps=[];updateToolOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
+// The thin context strip across the canvas shows only what the active tool takes; an empty strip is hidden
+// (the Select tool has no tool options). The controls keep their ids and handlers, wherever they sit.
+function updateToolOptions(){const strip=$('toolStrip');if(!strip)return;let any=false;
+ for(const g of strip.querySelectorAll('[data-options-for]')){const on=g.dataset.optionsFor.split(/\s+/).includes(tool);g.hidden=!on;any=any||on;}
+ // an empty strip is a blank row, so the canvas does not resize when a tool gains options
+ strip.classList.toggle('empty',!any);strip.setAttribute('aria-hidden',String(!any));strip.dataset.tool=tool;}
 function initTools(){const root=$('tools');root.replaceChildren();const tip=$('toolTip');const show=ev=>{const b=ev.currentTarget,key=SHORTCUTS[b.dataset.tool];tip.innerHTML=`<b>${b.dataset.toolName||b.dataset.tool}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=b.getBoundingClientRect();tip.style.left=(r.right+7)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top))+'px';};const hide=()=>{tip.style.display='none';};
  for(const[group,tools]of TOOL_GROUPS){const section=document.createElement('section');section.className='toolgroup';section.setAttribute('aria-label',group);const cap=document.createElement('div');cap.className='caption';cap.textContent=group;const grid=document.createElement('div');grid.className='toolgrid';section.append(cap,grid);
   for(const[t,label,key]of tools.map(id=>TOOLS.find(x=>x[0]===id))){const b=document.createElement('button');b.type='button';b.className='tool';b.dataset.tool=t;b.dataset.toolName=label;b.setAttribute('aria-label',label+(key?` (${key})`:''));b.setAttribute('aria-pressed','false');b.tabIndex=0;b.innerHTML=`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[t]||''}</svg>`;b.onclick=()=>setTool(t);b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setTool(t);}});grid.appendChild(b);}root.appendChild(section);}
@@ -996,7 +1028,8 @@ function overrideControls(host,o,targets){host.replaceChildren();const ids=targe
  const shape=document.createElement('select');shape.id='ovPointShape';shape.innerHTML=POINT_SHAPES.map(n=>`<option value="${n}">${n}</option>`).join('');shape.value=eff.pointShape;shape.onchange=()=>setOverride(ids,'pointShape',shape.value);overrideRow(host,o,'pointShape','Point shape',shape,true);
  const lsize=document.createElement('input');lsize.type='number';lsize.min='6';lsize.step='1';lsize.id='ovLabelSize';lsize.value=eff.labelSize;lsize.onchange=()=>setOverride(ids,'labelSize',Math.max(6,Number(lsize.value)||13));overrideRow(host,o,'labelSize','Label size',lsize,true);
  const lchk=document.createElement('input');lchk.type='checkbox';lchk.id='ovLabelVisible';lchk.checked=eff.labelVisible;lchk.onchange=()=>setOverride(ids,'labelVisible',lchk.checked);overrideRow(host,o,'labelVisible','Show label',lchk,true);}
-function updateInspector(){const root=$('inspector');root.replaceChildren();const targets=editTargets(),o=targets[0];if(!targets.length){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}
+let lastSelectionForTab='';
+function updateInspector(){const root=$('inspector');root.replaceChildren();const targets=editTargets(),o=targets[0];const selKey=[...selected].sort().join(',');if(selKey&&selKey!==lastSelectionForTab){lastSelectionForTab=selKey;if(activeTab!=='selection')showTab('selection');}else if(!selKey)lastSelectionForTab='';if(!targets.length){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}
  if(targets.length>1){const head=document.createElement('div');head.className='small multi';head.id='multiEdit';head.textContent=`${targets.length} objects selected — edits apply to all.`;root.appendChild(head);
   const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
   const reset=document.createElement('button');reset.type='button';reset.id='resetAll';reset.className='wide';reset.textContent='Reset all overrides';reset.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(reset);return;}
@@ -1228,7 +1261,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
-initTools();initTabs();bindUI();syncUI();fitView();schedule();
+initTools();initTabs();bindUI();syncUI();updateToolOptions();fitView();schedule();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
 requestAnimationFrame(()=>{fitView();setTimeout(()=>{if(autoFit)fitView();},60);});
 </script>
