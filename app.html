@@ -289,7 +289,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <label for="tikzMargin">Margin<input id="tikzMargin" type="text" value="2mm" spellcheck="false" title="TeX margin, for example 2mm or 0.1in"></label>
   <label for="tikzSize">Size<select id="tikzSize"><option value="natural">natural</option><option value="width">width</option></select></label>
   <label for="tikzWidth">TeX width<input id="tikzWidth" type="text" value="0.6\textwidth" placeholder="0.6\textwidth or 8cm" spellcheck="false" disabled></label>
-  <p class="hint">Width uses a resizebox, so the whole picture has the requested width; standalone width output has no outer padding.</p>
+  <p class="hint">Width changes the TikZ scale, so labels and line widths keep their natural size; standalone width output has no outer padding.</p>
   <div class="actions"><button id="tikzCopy" type="button">Copy to clipboard</button><button id="tikzCancel" type="button">Cancel</button><button id="tikzDownload" type="submit" class="primary">Download</button></div>
  </form>
 </dialog>
@@ -1954,8 +1954,8 @@ let tikzPrefs={output:'standalone',macros:'inline',size:'natural',width:'0.6\\te
 try{const saved=JSON.parse(localStorage.getItem(TIKZ_PREFS_KEY)||'null');if(saved)tikzPrefs={...tikzPrefs,...saved};}catch(e){}
 function tikzOptions(){const options={output:$('tikzOutput').value,macros:$('tikzMacros').value,size:$('tikzSize').value,width:$('tikzWidth').value,boundary:$('tikzBoundary').checked,margin:$('tikzMargin').value,svgMarginPx:exportPrefs.svgMarginPx};tikzPrefs={...options};exportPrefs={...exportPrefs,boundary:options.boundary,margin:options.margin};$('exportBoundary').checked=exportPrefs.boundary;saveExportPrefs();try{localStorage.setItem(TIKZ_PREFS_KEY,JSON.stringify(tikzPrefs));}catch(e){}return options;}
 function makeTikZSources(options){return tikzExportSources(exportItems(),state.view.model,state.styles.preset||'paper',options);}
-function syncTikzWidth(){$('tikzWidth').disabled=$('tikzSize').value!=='width';}
-function openTikZExport(){const d=$('tikzExportDialog');if(d.open)return;for(const k of['output','macros','size'])if(['standalone','picture','inline','sty','natural','width'].includes(tikzPrefs[k]))$('tikz'+k[0].toUpperCase()+k.slice(1)).value=tikzPrefs[k];$('tikzWidth').value=tikzPrefs.width||'0.6\\textwidth';$('tikzBoundary').checked=exportPrefs.boundary;$('tikzMargin').value=exportPrefs.margin||'2mm';syncTikzWidth();d.showModal();$('tikzOutput').focus();}
+function syncTikzOptions(){$('tikzWidth').disabled=$('tikzSize').value!=='width';$('tikzMargin').disabled=$('tikzBoundary').checked;}
+function openTikZExport(){const d=$('tikzExportDialog');if(d.open)return;for(const k of['output','macros','size'])if(['standalone','picture','inline','sty','natural','width'].includes(tikzPrefs[k]))$('tikz'+k[0].toUpperCase()+k.slice(1)).value=tikzPrefs[k];$('tikzWidth').value=tikzPrefs.width||'0.6\\textwidth';$('tikzBoundary').checked=exportPrefs.boundary;$('tikzMargin').value=exportPrefs.margin||'2mm';syncTikzOptions();d.showModal();$('tikzOutput').focus();}
 function downloadTikZ(){try{const result=makeTikZSources(tikzOptions());io.saveText('hyperfig-figure.tex',result.tex,'text/x-tex');if(result.sty)io.saveText('hyperfig.sty',result.sty,'text/x-tex');$('tikzExportDialog').close();message(result.sty?'Downloaded TikZ and hyperfig.sty.':'Downloaded TikZ.');}catch(e){message(e.message,true);}}
 async function copyText(text){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);return true;}}catch(e){}
  const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';($('tikzExportDialog').open?$('tikzExportForm'):document.body).appendChild(area);area.focus();area.select();let copied=false;try{copied=document.execCommand('copy');}catch(e){}area.remove();return copied;}
@@ -1983,7 +1983,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('openBtn').onclick=()=>io.openText('.json,application/json',text=>{try{loadScene(text);syncHeader();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
  $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('pdfBtn').onclick=printFigure;
  $('exportBoundary').checked=exportPrefs.boundary;$('exportBoundary').onchange=e=>{exportPrefs.boundary=e.target.checked;saveExportPrefs();};$('svgMargin').value=Number(exportPrefs.svgMarginPx).toFixed(1);$('svgMargin').oninput=e=>{exportPrefs.svgMarginPx=Math.max(0,Number(e.target.value)||0);saveExportPrefs();};
- $('tikzExportForm').addEventListener('submit',e=>{e.preventDefault();downloadTikZ();});$('tikzCopy').onclick=copyTikZ;$('tikzCancel').onclick=()=>$('tikzExportDialog').close();$('tikzSize').onchange=syncTikzWidth;
+ $('tikzExportForm').addEventListener('submit',e=>{e.preventDefault();downloadTikZ();});$('tikzCopy').onclick=copyTikZ;$('tikzCancel').onclick=()=>$('tikzExportDialog').close();$('tikzSize').onchange=syncTikzOptions;$('tikzBoundary').onchange=syncTikzOptions;
  $('tikzExportDialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('tikzExportDialog').close();}else if(e.key==='Enter'&&e.target.id!=='tikzCancel'){e.preventDefault();downloadTikZ();}});
  $('sceneName').addEventListener('input',e=>{state.name=e.target.value.trim()||'Untitled';if(state.name!==e.target.value)e.target.value=state.name;syncHeader();});
  $('sceneName').addEventListener('blur',()=>syncHeader());

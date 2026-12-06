@@ -1214,6 +1214,23 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('TikZ dialog disables Margin with the boundary on and TeX width in natural mode',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>openTikZExport());
+   let fields=await page.evaluate(()=>({width:tikzWidth.disabled,margin:tikzMargin.disabled}));
+   assert(fields.width&&fields.margin,'natural size with boundary on disables both fields: '+JSON.stringify(fields));
+   await page.uncheck('#tikzBoundary');
+   fields=await page.evaluate(()=>({width:tikzWidth.disabled,margin:tikzMargin.disabled}));assert(fields.width&&!fields.margin,'boundary off enables only margin: '+JSON.stringify(fields));
+   await page.selectOption('#tikzSize','width');
+   fields=await page.evaluate(()=>({width:tikzWidth.disabled,margin:tikzMargin.disabled}));assert(!fields.width&&!fields.margin,'width and boundary off enable both fields: '+JSON.stringify(fields));
+   await page.check('#tikzBoundary');
+   fields=await page.evaluate(()=>({width:tikzWidth.disabled,margin:tikzMargin.disabled}));assert(!fields.width&&fields.margin,'width mode keeps width enabled and disables margin: '+JSON.stringify(fields));
+   await page.selectOption('#tikzSize','natural');
+   fields=await page.evaluate(()=>({width:tikzWidth.disabled,margin:tikzMargin.disabled}));assert(fields.width&&fields.margin,'returning to natural disables width again');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('TikZ dialog remembers choices, owns keyboard, downloads package files, and copies only the picture in sty mode',async()=>{
   const {browser,page,errors}=await launch();
   try{
