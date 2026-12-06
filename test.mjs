@@ -754,6 +754,36 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('Klein paths and polygons meet their own vertices (model map applied once)',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.35,0)),C=fr.constructPoint(H.C(0,.35));
+    const ids={g:fr.newObject('geodesic',{parents:[A.id,B.id]}).id,polygon:fr.newObject('polygon',{parents:[A.id,B.id,C.id]}).id};
+    window.__kleinIds=ids;fr.commit();fr.render();});
+   await page.click('[data-model="klein"]');await page.waitForTimeout(160);
+   const geometry=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const vertices=fr.state.objects.filter(o=>o.type==='point').map(o=>{const p=fr.resolve(o.id).point;return {id:o.id,x:toScreen(p).x,y:toScreen(p).y}; // toScreen changes model already
+    });
+    const reads=(id)=>{const el=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.object');
+     const raw=el.getAttribute('d').replace(/z/gi,'');
+     return [...raw.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(m=>[Number(m[1]),Number(m[2])]);};
+    return {vertices,polygon:reads(window.__kleinIds.polygon),geodesic:reads(window.__kleinIds.g)};});
+   assert(geometry.polygon.length>=3,'the polygon outline has its vertices: '+JSON.stringify(geometry));
+   for(const v of geometry.vertices){
+    const best=geometry.polygon.reduce((min,p)=>Math.min(min,Math.hypot(p[0]-v.x,p[1]-v.y)),Infinity);
+    assert(best<=0.5,'polygon path must pass within 0.5 px of '+v.id+': '+best);
+   }
+   const segDist=(v,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],kk=dx*dx+dy*dy;
+    if(!(kk>0))return Math.hypot(v.x-a[0],v.y-a[1]);
+    const t=Math.max(0,Math.min(1,((v.x-a[0])*dx+(v.y-a[1])*dy)/kk));return Math.hypot(v.x-a[0]-t*dx,v.y-a[1]-t*dy);};
+   for(const v of geometry.vertices.filter(v=>v.id!==geometry.vertices[2].id)){
+    const best=geometry.geodesic.reduce((min,p,i)=>i?Math.min(min,segDist(v,geometry.geodesic[i-1],p)):min,Infinity);
+    assert(best<=0.5,'the geodesic must pass through its two defining points: '+best);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
