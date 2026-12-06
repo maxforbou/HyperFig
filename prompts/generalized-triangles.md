@@ -12,20 +12,20 @@ shows the trigonometric identities that apply, computes the remaining quantities
 
 ## 0. Delivery: standalone first, integration later
 
-Build this as a **standalone app**, not inside `app.html` (other work on `app.html` runs in parallel):
+Build this as a **standalone app**, not inside `index.html` (other work on `index.html` runs in parallel):
 
 - `hypertrig.html` (HyperTrig): one self-contained offline file (same rules as HyperFig: inline HTML/CSS/JS, SVG, no
   network, works from `file://`), same visual style as HyperFig, light/dark theme.
 - Inside it, all math in one pure, DOM-free block between `// ==== GTRI ENGINE (pure) ====` and
   `// ==== END GTRI ENGINE ====`: Gram model, figure construction (points, geodesics, feet in disk
   coordinates), solver, identities (as data: plain text, LaTeX, and a numeric check function). It must be
-  copyable verbatim into `app.html` later, so it must not depend on anything outside the block except
+  copyable verbatim into `index.html` later, so it must not depend on anything outside the block except
   `Math`; give it a small documented API (e.g. `GTRI.patterns`, `GTRI.solve(pattern, crossed, given)`,
   `GTRI.figure(solution)`, `GTRI.identities(pattern, crossed)`).
 - For exact formula input, either copy HyperFig's expression parser into the page (outside the engine
   block) or accept plain numbers plus the same function syntax; say which in the report.
 - Tests in `hypertrig.test.mjs` (Node), which extracts the engine block from `hypertrig.html`; section 5 applies
-  to it. Do not modify `app.html` or `test.mjs`.
+  to it. Do not modify `index.html` or `test.mjs`.
 - The standalone page draws the figure in its own Poincaré-disk view (with an option for the half-plane if
   cheap), with the quantities labelled, plus **Export SVG** and **Export TikZ** of the figure.
 - Section 4's last two bullets (moving the figure as a whole, scene objects in HyperFig) are for the later

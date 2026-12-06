@@ -1,6 +1,6 @@
 # Build a single-file web app for drawing precise figures in 2D hyperbolic geometry
 
-> **SCOPE — v1 MVP:** build ONLY what this file specifies (Context + sections 1-12). The full prompt's section 13 (additional features: loci/traces, sliders+animation, command bar, markings, rays/sectors, {p,q,r} triangle tilings, hyperbolic compass, example gallery, multi-view) is deliberately omitted here — do NOT implement any of it. Deliver `app.html` plus `test.mjs`, run `node test.mjs` until it passes, then verify the section 12 checklist and stop.
+> **SCOPE — v1 MVP:** build ONLY what this file specifies (Context + sections 1-12). The full prompt's section 13 (additional features: loci/traces, sliders+animation, command bar, markings, rays/sectors, {p,q,r} triangle tilings, hyperbolic compass, example gallery, multi-view) is deliberately omitted here — do NOT implement any of it. Deliver `index.html` plus `test.mjs`, run `node test.mjs` until it passes, then verify the section 12 checklist and stop.
 
 You are building a drawing application for 2D hyperbolic geometry (H^2), in the spirit of a mix of **GeoGebra** (live, draggable dynamic geometry) and **ipe** (modal precision drawing tools, snapping, layers, stylesheets, clean vector export for LaTeX papers). The app is for making accurate pictures for research, teaching, and inclusion in math papers.
 

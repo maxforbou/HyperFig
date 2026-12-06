@@ -12,7 +12,7 @@ function close(a,b,tol=1e-8){assert(Number.isFinite(a)&&Number.isFinite(b),`${a}
 test('HyperTrig branding is on the page and its old URL has a meta-refresh redirect plus a link',()=>{
  assert(html.includes('<title>HyperTrig — Generalized triangles</title>'),'HyperTrig page title');
  assert(html.includes('<h1>HyperTrig · Generalized triangles</h1>'),'HyperTrig page header');
- assert(html.includes('href="app.html" title="Open HyperFig"')&&html.includes('href="docs.html#gtriangles"'),'Help links between HyperFig, HyperTrig, and documentation');
+ assert(html.includes('href="index.html" title="Open HyperFig"')&&html.includes('href="docs.html#gtriangles"'),'Help links between HyperFig, HyperTrig, and documentation');
  const redirect=fs.readFileSync(new URL('./gtriangles.html',import.meta.url),'utf8');
  assert(/<meta http-equiv="refresh" content="0; url=hypertrig\.html">/.test(redirect),'meta refresh target');
  assert(/<link rel="canonical" href="hypertrig\.html">/.test(redirect)&&/<a href="hypertrig\.html">HyperTrig/.test(redirect),'canonical and bookmark link target');
