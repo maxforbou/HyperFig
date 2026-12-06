@@ -14,9 +14,9 @@ const H=context.HyperGeometry,C=H.C;
 const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
 const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
 let passed=0,failed=0;
-// Browser tests are async; a test that returns a promise is awaited before the next starts, and the
-// per-test timeout is generous enough for a launch plus a few clicks on a loaded VM.
-async function test(name,fn){try{await Promise.race([Promise.resolve().then(fn),new Promise((_,rej)=>setTimeout(()=>rej(Error('test timed out after 180 s')),180000))]);passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\n  ${e.stack||e}`);}}
+const pendingTests=[];
+// Tests may run concurrently, but the final summary waits for all of them and each timeout is cleared.
+function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Promise.resolve().then(fn),new Promise((_,rej)=>{timer=setTimeout(()=>rej(Error('test timed out after 180 s')),180000);})]);passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\n  ${e.stack||e}`);}finally{clearTimeout(timer);}})();pendingTests.push(run);return run;}
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
@@ -307,6 +307,26 @@ const buildRound8Scene=async(page)=>page.evaluate(()=>{const fr=window.HyperDraw
  const c=fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('ln(2)')});
  fr.setOverride([g.id],'color','#c0102a');fr.setOverride([g.id],'width',1.6);fr.setOverride([g.id],'dash','1.2 2');
  fr.selected=new Set();fr.commit();return{A:A.id,B:B.id,g:g.id,c:c.id};});
+// ---- Round 20: generated, self-contained documentation stays in parity with the app metadata ----
+test('documentation covers every tool and shortcut, with unique anchors and no external assets',()=>{
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8');
+ const meta=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const HINTS=')};this.meta={TOOLS,SHORTCUTS};`);
+ const ids=[...docs.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+ assert(ids.length===new Set(ids).size,'duplicate HTML ids in docs.html');
+ for(const [id,,key]of meta.TOOLS){
+  assert(docs.includes(`id="tool-${id}"`),'missing tool anchor '+id);
+  assert(docs.includes(`data-tool="${id}"`)||!key,'missing tool shortcut row '+id);
+  if(key)assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),`shortcut ${key} is not keyed to ${id}`);
+ }
+ for(const [id,key]of Object.entries(meta.SHORTCUTS))assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),'SHORTCUTS parity '+id);
+ assert(docs.includes('id="shortcut-t-tessellation"')&&docs.includes('id="shortcut-t-text"'),'the two T entries need distinct anchors');
+ for(const h of docs.matchAll(/<h[1-3]\b[^>]*>/g))assert(/\bid="[^"]+"/.test(h[0]),'heading without an anchor: '+h[0]);
+ assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(docs),'external resource reference');
+ assert(!/@import|<script[^>]+src=|<link[^>]+href=|url\(["']?(?:https?:)?\/\//i.test(docs),'external CSS/script/font asset');
+ assert((docs.match(/data:font\/woff2;base64,/g)||[]).length===20,'all 20 KaTeX woff2 fonts must be inlined');
+ assert(docs.includes('class="katex"')&&docs.includes('Permission is hereby granted'),'static KaTeX HTML and its licence');
+ for(const name of ['III','IIA','IAA','AAA','IIU','IAU','AAU','IUU','AUU','UUU'])assert(docs.includes(`<td>${name}</td>`),'missing generalized-triangle type '+name);
+});
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -876,8 +896,53 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
   }finally{await browser.close();}
  });
+ test('Help and ? open offline docs in noopener tabs; docs search filters tools and sections',async()=>{
+  const {browser,page,errors}=await launch(),external=[],popupErrors=[];
+  try{
+   await page.context().route(/^https?:\/\//,route=>{external.push(route.request().url());return route.abort();});
+   await page.evaluate(()=>{window.__docsOpens=[];const open=window.open;window.open=function(...args){window.__docsOpens.push(args);return open.apply(this,args);};});
+   await page.click('#themeBtn'); // docs use the same saved theme, then fall back to prefers-color-scheme
+   const openFrom=async selector=>{const waiting=page.waitForEvent('popup');await page.click(selector);const popup=await waiting;popup.on('pageerror',e=>popupErrors.push(e.message));await popup.waitForLoadState('domcontentloaded');return popup;};
+   await page.click('#menuBtn-help');
+   const doc=await openFrom('#docsBtn');
+   assert(doc.url()=== 'file://'+path.join(root,'docs.html'),'Documentation URL: '+doc.url());
+   assert(await doc.evaluate(()=>window.opener===null),'Documentation retains window.opener');
+   assert(await doc.evaluate(()=>document.documentElement.dataset.theme==='dark'&&document.fonts.size===20),'saved dark theme and 20 bundled fonts');
+   await doc.fill('#docSearch','horocycle');
+   await doc.waitForFunction(()=>!document.getElementById('tool-horocycle').hidden&&document.getElementById('tool-point').hidden);
+   const filtered=await doc.evaluate(()=>({sections:[...document.querySelectorAll('main .doc-section')].filter(x=>!x.hidden).map(x=>x.id),tools:[...document.querySelectorAll('main .tool')].filter(x=>!x.hidden).map(x=>x.id)}));
+   assert(filtered.tools.length===1&&filtered.tools[0]==='tool-horocycle','tool filtering: '+JSON.stringify(filtered));
+   assert(filtered.sections.includes('tools-curves')&&!filtered.sections.includes('getting-started'),'section filtering: '+JSON.stringify(filtered));
+   await doc.fill('#docSearch','no-such-feature-123');
+   assert(await doc.evaluate(()=>!document.getElementById('empty').hidden&&[...document.querySelectorAll('main .doc-section')].every(x=>x.hidden)),'empty search result');
+   await doc.close();
+
+   await page.click('#menuBtn-help');
+   const shortcuts=await openFrom('#shortcutsBtn');
+   assert(new URL(shortcuts.url()).hash==='#shortcuts','Keyboard shortcuts URL: '+shortcuts.url());
+   assert(await shortcuts.evaluate(()=>window.opener===null&&document.getElementById('shortcuts')),'shortcuts anchor and noopener');
+   await shortcuts.close();
+
+   const waitingQuestion=page.waitForEvent('popup');await page.keyboard.press('?');const question=await waitingQuestion;
+   await question.waitForLoadState('domcontentloaded');
+   assert(new URL(question.url()).hash==='#shortcuts','? must open #shortcuts: '+question.url());
+   assert(await question.evaluate(()=>window.opener===null),'? tab retains window.opener');await question.close();
+   const calls=await page.evaluate(()=>window.__docsOpens);
+   assert(calls.length===3&&calls.every(x=>x[1]==='_blank'&&x[2]==='noopener'),'window.open arguments: '+JSON.stringify(calls));
+   assert(calls[0][0]==='docs.html'&&calls[1][0]==='docs.html#shortcuts'&&calls[2][0]==='docs.html#shortcuts',JSON.stringify(calls));
+
+   await page.goto('file://'+path.join(root,'gtriangles.html'));
+   const gtriDoc=await openFrom('#helpLink');
+   assert(new URL(gtriDoc.url()).hash==='#gtriangles','generalized-triangle Help anchor: '+gtriDoc.url());
+   assert(await gtriDoc.evaluate(()=>window.opener===null&&document.getElementById('gtriangles')),'gtriangles Help is a noopener documentation tab');
+   await gtriDoc.close();
+   assert(external.length===0,'external requests: '+JSON.stringify(external));
+   assert(!errors.length&&!popupErrors.length,[...errors,...popupErrors].join(' | '));
+  }finally{await browser.close();}
+ });
  }
 
 
+await Promise.all(pendingTests);
 console.log(`\n${passed} checks passed; ${failed} failed.`);
 process.exitCode=failed?1:0;

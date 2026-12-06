@@ -1,0 +1,214 @@
+// Rebuild docs.html from app.html's own tool and shortcut lists. No network requests are made.
+// Usage: node scripts/generate-docs.mjs [app.html] [docs.html]
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const appPath=process.argv[2]||'app.html',outPath=process.argv[3]||'docs.html';
+const app=fs.readFileSync(appPath,'utf8');
+function between(a,b){return app.slice(app.indexOf(a)+a.length,app.indexOf(b,app.indexOf(a)+a.length));}
+const metadataSource=[
+ `const TOOLS=${between('const TOOLS=','const ICONS=')}`,
+ `const ICONS=${between('const ICONS=','const TOOL_GROUPS=')}`,
+ `const GROUPS=${between('const TOOL_GROUPS=','const SHORTCUTS=')}`,
+ `const HINTS=${between('const HINTS=','function clonePreset')}`,
+ 'this.meta={TOOLS,ICONS,GROUPS,HINTS};'
+].join('\n');
+const metadata=vm.runInNewContext(metadataSource);
+const {TOOLS,ICONS,GROUPS,HINTS}=metadata;
+const katexPackage=path.join('.scratch','katex','package','dist');
+const katex=require(path.resolve(katexPackage,'katex.min.js'));
+const cssFile=path.join(katexPackage,'katex.min.css');
+let katexCss=fs.readFileSync(cssFile,'utf8');
+katexCss=katexCss.replace(/src:url\(fonts\/([A-Za-z0-9_-]+)\.woff2\) format\("woff2"\),url\(fonts\/[A-Za-z0-9_-]+\.woff\) format\("woff"\),url\(fonts\/[A-Za-z0-9_-]+\.ttf\) format\("truetype"\)/g,(_,name)=>`src:url(data:font/woff2;base64,${fs.readFileSync(path.join(katexPackage,'fonts',name+'.woff2')).toString('base64')}) format("woff2")`);
+if(/url\(fonts\//.test(katexCss))throw Error('a KaTeX font is not inlined');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const katexTex=tex=>katex.renderToString(tex,{output:'html',throwOnError:true});
+const math=tex=>`<span class="math">${katexTex(tex)}</span>`;
+const icon=id=>`<svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[id]||''}</svg>`;
+const notes={
+ select:'Click an object to select it. Click in empty space and drag to pan the figure, or use the wheel to zoom. Drag points or polygons to move them. Shift+click adds to the selection.',
+ point:'One click: sets a point. Click on the boundary for an ideal point. New points take the next free letter (A, B, …).',
+ geodesic:'Two points: choose the two endpoints. Empty clicks construct any missing points. The second click finishes it.',
+ bisector:'Two points: the perpendicular bisector of the segment joining them, drawn as a geodesic.',
+ angleBisector:'Three points: a point on one ray, the vertex, then a point on the other ray.',
+ perpendicular:'Two choices: the point, then a geodesic. Constructs the perpendicular from the point to that geodesic.',
+ atDistance:'Origin, then geodesic. The exact quantity in Tool options supplies the distance (for example ln(2), pi/3, 3/4).',
+ circle:'Centre then a radius point. Or switch to Through-3 in Tool options and choose three distinct points.',
+ arc:'First a curve, then two points on or near it: the arc along the curve between the two parameters.',
+ polygon:'Click vertices in cyclic order. The first vertex closes a polygon too; double-click or press Enter to finish. Escape cancels. Its fill follows geodesic arcs, not chords.',
+ hypercycle:'Base geodesic first. Enter an exact distance to finish at once; otherwise choose a point at the desired offset from it.',
+ horocycle:'An ideal point first, then a point on the horocycle — or enter a Busemann level instead. Ideal points lie on the boundary.',
+ commonPerp:'Two geodesics. If they meet or are asymptotic, it reports zero with “no common perpendicular”; otherwise it constructs and measures their common perpendicular.',
+ reflect:'An object, then the mirror geodesic. Constructs the reflection of every object you selected.',
+ rotate:'An object, then the centre point. Enter the rotation angle in radians, e.g. pi/3.',
+ translate:'An object, then a geodesic to translate along. The exact quantity is the signed distance of the translation.',
+ measure:'Select objects to measure (see the Measurements section). Automatic mode keeps choosing a complete measurement, or pick the kind in Tool options. New measurements start with their “show” switch off.',
+ tessellation:'One click for a centred regular {p,q} reflection tessellation. Edit p, q and the reflection depth in Selection.',
+ fundamental:'First choose a polygon, then reflect that fundamental domain in its edges. Reflection depth is set in Selection.',
+ text:'Click anywhere, even outside the disk: start typing text (LaTeX with $...$ maths). Enter finishes, Shift+Enter is a new line, Escape cancels. Size, alignment and pinning are attributes in Selection.',
+ label:'Choose an object and supply its (LaTeX) label. The prompt remains in the Selection inspector and in the right-click Label… entry.',
+ delete:'Click an object to delete it and every dependent. Undo restores everything in one step.'
+};
+function section(id,title,body){return `<section class="doc-section" id="${id}"><h2 id="${id}-heading"><a href="#${id}">${esc(title)}</a></h2>${body}</section>`;}
+const toolsGroup=(group,ids)=>`<section class="doc-section" id="tools-${group.toLowerCase()}"><h2 id="tools-${group.toLowerCase()}-heading"><a href="#tools-${group.toLowerCase()}">Tools: ${esc(group)}</a></h2>${ids.map(id=>{const t=TOOLS.find(t=>t[0]===id);
+return `<article class="tool" id="tool-${id}"><h3 id="tool-${id}-heading"><a href="#tool-${id}">${icon(id)}${esc(t[1])}</a></h3><p>${esc(notes[id]||HINTS[id])}</p><p class="hint"><strong>Hint:</strong> ${esc(HINTS[id]||'Complete it with the stated selections.')}</p><p><strong>Shortcut:</strong> ${t[2]?`<kbd>${t[2]}</kbd>`:'(none)'}</p></article>`;}).join('')}</section>`;
+const modelFigure=(kind,label)=>{
+ const drawing=kind==='klein'
+  ?'<circle cx="42" cy="40" r="32" class="boundary"/><path class="geo" d="M14 52 L70 28"/><circle cx="14" cy="52" r="2"/><circle cx="70" cy="28" r="2"/>'
+  :kind==='halfplane'
+  ?'<path class="boundary" d="M4 58H80"/><path class="geo" d="M18 58A24 24 0 0 1 66 58"/><circle cx="18" cy="58" r="2"/><circle cx="66" cy="58" r="2"/>'
+  :'<circle cx="42" cy="40" r="32" class="boundary"/><path class="geo" d="M14 48C16 18 68 18 70 48"/><circle cx="14" cy="48" r="2"/><circle cx="70" cy="48" r="2"/>';
+ return `<figure class="model-figure"><svg viewBox="0 0 84 80" role="img" aria-label="${kind}">${drawing}<text x="42" y="77" text-anchor="middle">${label}</text></svg></figure>`;};
+const tocIds=['getting-started','models','tools-select','tools-points','tools-lines','tools-curves','tools-shapes','tools-transform','tools-measure','tools-text','tools-delete','editing','measurements','latex','export','gtriangles','shortcuts','limitations'];
+const extraShortcuts=[
+ ['Ctrl+N','New','New scene, if the unsaved-scene question is accepted.'],
+ ['Ctrl+O','Open…','Restore a JSON scene, preserving exact values.'],
+ ['Ctrl+S','Save','Download the JSON scene.'],
+ ['Ctrl+P','Print / PDF','The browser print dialog.'],
+ ['Ctrl+Shift+T','Export TikZ','Download a standalone LaTeX document containing the TikZ figure.'],
+ ['Ctrl+Shift+S','Export SVG','Download the drawing as a self-contained SVG.'],
+ ['Ctrl+Z','Undo','One action, including construction dragging and deletions.'],
+ ['Ctrl+Shift+Z / Ctrl+Y','Redo','Restore an action just undone.'],
+ ['Ctrl+0','Fit view','Show the disk with the current view transform fitted.'],
+ ['M','Cycle model','Disk → Klein → upper half-plane. One scene is stored once, not three times.'],
+ ['Delete','Delete','Remove selected objects and their dependents.'],
+ ['Enter / double-click','Finish','Finish the current polygon (first vertex also closes it).'],
+ ['Escape','Cancel','Cancel a current construction or the text editor.'],
+ ['Arrow keys','Menus / tabs','Move between menu entries, or between tabs.'],
+ ['Shift+pointer','Multi-select','Add or remove objects from the current selection.'],
+ ['Mouse wheel','Zoom','Zoom about the cursor; dragging blank space pans.'],
+ ['?','Documentation','Open this page at the keyboard shortcuts section.']];
+const globalRowsContent=extraShortcuts.map(([key,activity,desc])=>{const id=`shortcut-global-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}`;return `<h3 id="${id}" class="shortcut" data-key="${esc(key)}" data-shortcut="${esc(key)}"><a href="#${id}"><kbd>${esc(key)}</kbd></a> <span>${esc(activity)}</span> <span class="hint">${esc(desc)}</span></h3>`;}).join('');
+const rowsByTool=TOOLS.filter(t=>t[2]).map(([id,title,key])=>{const anchor=`shortcut-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${id}`;return `<h3 id="${anchor}" data-shortcut="${esc(key)}" data-tool="${id}"><a href="#${anchor}"><kbd>${esc(key)}</kbd></a> <span>activate ${esc(title)}</span></h3>`;}).join('');
+const docsSections=[
+section('getting-started','Getting started',`<ol>
+<li>Choose <strong>Point</strong> (${icon('point')}) and click in the disk. Place two or three points.</li>
+<li>Choose <strong>Geodesic</strong> (${icon('geodesic')}), click those points, and finish it. Select them, never the arc running beneath them.</li>
+<li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; double-click or press Enter to finish it.</li>
+<li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
+<li>Use <strong>Export → TikZ</strong> (or SVG). TikZ includes its own macros and needs only <code>\\usepackage{tikz,amsmath}</code>; compile with pdflatex.</li></ol>
+<p>Every object can be dragged or edited later: construction is not a one-way snapshot.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`),
+section('models','Three hyperbolic models',`<div class="model-grid">${modelFigure('disk','Poincaré disk')}${modelFigure('klein','Klein')}${modelFigure('halfplane','Upper half-plane')}</div>
+<ul><li><strong>Poincaré disk:</strong> geodesics are orthogonal circular arcs or diameters. Hyperbolic angles equal the Euclidean angle between their tangents in the drawing.</li>
+<li><strong>Klein disk:</strong> geodesics are straight chords of the unit disk. The coordinate map is projective; angles are not preserved in this screen picture.</li>
+<li><strong>Upper half-plane:</strong> geodesics are semicircles perpendicular to the real axis or vertical rays. Angles are preserved.</li></ul>
+<p>Press <kbd>M</kbd> to cycle models. Objects are stored <strong>once</strong> as hyperbolic objects with defining points and symbolic quantities. Nothing needs reconstruction when you change the view: the same data are redrawn in the other model, then exported in that model.</p>
+<p>The disk's boundary is the unit circle; the upper half-plane's real axis is ${math('\\operatorname{Im}z=0')}. Ideal points live on the boundary and cannot drag off it.</p>`),
+...GROUPS.map(([group,ids])=>toolsGroup(group,ids)),
+section('editing','Selecting and editing',`<h3 id="editing-inspector"><a href="#editing-inspector">Selection and styles</a></h3>
+<p>When something is selected, the <strong>Selection</strong> tab shows its label, numeric defining formulas, style and overrides. It opens on a direct selection and reads “Nothing selected” otherwise.</p>
+<p>Styles: <strong>main</strong> for ordinary objects, <strong>construction</strong> for auxiliary work, <strong>accent</strong> for emphasis and <strong>measure</strong> for the measure tool. The <strong>measurement</strong> style is available for annotation outlines and labels.</p>
+<p>Presets: <strong>Paper</strong> for print, <strong>Lecture</strong> for prominence and <strong>Colour</strong> to distinguish roles while retaining paper-grey construction lines. Each preset is a full stylesheet, not just a palette.</p>
+<p><strong>Overrides</strong> colour, width, dashes, fill and point size can be edited per object and multiple selection. Reset restores that object's preset; the options reset the preset before adding the override, so your dash survives the style key.</p>
+<p>Right-click an object or the canvas for edits from style, override and preset to Label…, layers and deletion. Those menus apply to the selected group, not to unrelated objects.</p>
+<h3 id="editing-layers"><a href="#editing-layers">Layers and Objects</a></h3>
+<p>Layers control visibility and lock their contents against editing. The Objects tab lists objects by kind, lets you select or hide each, and is also the reliable way to delete an object and its dependents.</p>
+<p>Undo/restoration is one operation per command (including drag edits). JSON save/load retains object IDs, visibility, layers, labels and overrides.</p>`),
+section('measurements','Measurements',`<p>Automatic Measure takes the first thing it can measure from these selections:</p>
+<table><tr><th>Selection</th><th>Measurement</th></tr>
+<tr><td>Two points A, B</td><td>their hyperbolic distance ${math('d(A,B) = 2\\operatorname{artanh}\\left|\\frac{A-B}{1-\\overline A B}\\right|')}</td></tr>
+<tr><td>A geodesic (twice)</td><td>its hyperbolic segment length</td></tr>
+<tr><td>A polygon</td><td>area, perimeter and angle sum</td></tr>
+<tr><td>A point and a geodesic</td><td>projection foot and perpendicular distance</td></tr>
+<tr><td>Two geodesics</td><td>angle if they meet; common-perpendicular distance otherwise</td></tr></table>
+<p>Each measurement is a row in <strong>Measurements</strong>, with its name, objects and live value; rows update during dragging. Selecting a row highlights those objects; Delete removes that measurement.</p>
+<p>The <strong>show</strong> switch keeps annotations out of the figure by default. Values and extents appear as exact symbolic quantities where possible, e.g. ${math('\\ln 2,\\ \\frac{\\pi}{2},\\ \\frac{\\pi}{3}')}, or as decimals using Settings' precision. Other measured numbers use ordinary decimals; annotation math in TikZ is a separate LaTeX path.</p>
+<p>Distance between geodesics is zero with an explicit “no common perpendicular” report if they intersect or are asymptotic. Otherwise it is the common-perpendicular length, ${math('d=\\left|\\ln\\operatorname{CR}(e_1,e_2,e_3,e_4)\\right|')} for a suitable ordering of the four ideal endpoints.</p>
+<p>Area annotations shade the boundary sampled along the <em>geodesic</em> sides, not its straight chord, in every model.</p>`),
+section('latex','Text and LaTeX',`<h3 id="latex-usage"><a href="#latex-usage">Text mode, math mode</a></h3>
+<p>Write ${math('\\text{ordinary text with $...$ for inline formulas}')}. For example, <code>the geodesic $\gamma$ has length $\ln 2$</code>. Use the “display formula” checkbox when the entire object is one formula, without the dollar delimiters. Blank text does not make an object.</p>
+<p>Pin text to a point with an offset, or to a curve at a parameter and a signed normal offset. Moving the point (or dragging along the curve) carries the text with it. Alignment is left/center/right with matching anchors; sizes are small, normal (the default) and large.</p>
+<p>KaTeX 0.16.25 is bundled, with its fonts, for offline rendering: relations, fractions, sub/superscripts, Greek letters, radicals, delimiters, stretchable brackets and main TeX text and math alphabets. It is not all of LaTeX: no arbitrary packages or custom macros. Unrenderable content stays as monospace source with a subtle <b>!</b>, never an error popup.</p>
+<h3 id="latex-export"><a href="#latex-export">Exports keep the source</a></h3>
+<p>On screen, labels and text are typeset with KaTeX. TikZ keeps text verbatim in a node with its alignment anchor, so your LaTeX installation does the real typesetting. SVG embeds the glyph runs and font data URLs, not a browser-dependent foreignObject.</p>`),
+section('export','Export',`<h3 id="export-tikz"><a href="#export-tikz">TikZ and how to restyle a paper</a></h3>
+<p>The document has its own standalone preamble. <code>\hypPoint</code>, <code>\hypGeodesic</code>, <code>\hypPolygon</code>, <code>\hypCircle</code>, <code>\hypArc</code>, <code>\hypHypercycle</code>, <code>\hypHorocycle</code> and the label macros <code>\hypLabel</code>, <code>\hypLabelA</code> and <code>\hypLabelD</code> use named styles: main, construction, accent, measure and measurement. Colour options preserve overrides; your custom definitions can go after this generated preamble.</p>
+<p>Curves (points, geodesics, polygons and fills) sit in one <code>\\begin{scope}...\clip...\end{scope}</code>. Every label and text node comes afterward, so text is not clipped at the disk boundary; no scope closes simply because a point has a label.</p>
+<p>The area outline in TikZ has the measurement colour and matching opacity. Only <code>\\usepackage{tikz,amsmath}</code> is required, and the export is compile-checked in the tests with pdflatex.</p>
+<h3 id="export-svg"><a href="#export-svg">SVG and JSON</a></h3>
+<p>SVG writes the drawing and flattened typed text with inline font data. JSON is the complete editable scene: object types, coordinates, parameter formulas, colors, style names, fills, line dashes, layer options, text pins and measurement switches.</p>`),
+section('gtriangles','Generalized triangles page',`<p><a href="gtriangles.html">gtriangles.html</a> constructs figures from three geodesics. Choose a pattern and enter exactly the finite data requested; an asymptotic pair's zero counts as one datum. Press Solve or Enter. Angles are in radians, lengths are hyperbolic, and state JSON, SVG and TikZ exports are separate from the drawing app.</p>
+<p><strong>I</strong> means an ordinary intersection (angle), <strong>A</strong> an asymptotic/ideal vertex, and <strong>U</strong> an ultraparallel pair (orthogeodesic distance). The engine's ten named patterns are:</p>
+<table><tr><th>Pattern</th><th>Figure</th></tr>
+<tr><td>III</td><td>Triangle with three ordinary vertices.</td></tr>
+<tr><td>IIA</td><td>Triangle with one ideal vertex.</td></tr>
+<tr><td>IAA</td><td>Triangle with two ideal vertices.</td></tr>
+<tr><td>AAA</td><td>Ideal triangle, unique up to isometry.</td></tr>
+<tr><td>IIU</td><td>Quadrilateral with two ordinary vertices and one ultraparallel pair; the right-angle case is a Lambert quadrilateral.</td></tr>
+<tr><td>IAU</td><td>Quadrilateral with one ordinary vertex, one ideal vertex and one ultraparallel pair.</td></tr>
+<tr><td>AAU</td><td>Quadrilateral with two ideal vertices and one ultraparallel pair.</td></tr>
+<tr><td>IUU</td><td>Pentagon with one ordinary vertex and two ultraparallel pairs; the right-angle case is a right-angled pentagon.</td></tr>
+<tr><td>AUU</td><td>Pentagon with one ideal vertex and two ultraparallel pairs.</td></tr>
+<tr><td>UUU</td><td>Orthogonal hexagon, with three ultraparallel distances.</td></tr></table>
+<p>The picker exposes <strong>III, IIU, ×IIU, IUU, ×IUU, UUU, ×UUU</strong>. The × variants are self-crossing (bow-tie) figures. Setting a pair's value to zero changes it to A, so the same picker also reaches the asymptotic types above; the underlying solver also handles the other signed configurations.</p>
+<p><strong>Asymptotic data:</strong> enter ${math('\\theta=0')} for an I pair or ${math('d=0')} for a U pair. This zero is the vertex datum, not a side length: sides incident to an ideal vertex are infinite, ${math('s=\\infty')}, and are fixed rather than entered as finite inputs.</p>
+<p><strong>Supplement convention:</strong> ${math('\\theta')} and ${math('\\pi-\\theta')} have the same sine but describe different signed configurations. The solver checks these branches and classifies plain versus crossed figures; at a crossing vertex its laws use the plain angle while the displayed interior angle is its supplement.</p>
+<h3 id="gtriangles-identities"><a href="#gtriangles-identities">Identity laws</a></h3>
+<p><strong>L1 (hyperbolic cosine law):</strong> ${math('\\cosh a = \\cosh b \\cosh c - \\sinh b \\sinh c \\cos \\alpha')}. <strong>L2 (sine law):</strong> ${math('\\frac{\\sin\\alpha}{\\sinh a} = \\frac{\\sin\\beta}{\\sinh b} = \\frac{\\sin\\gamma}{\\sinh c}')}.</p>
+<p><strong>Right-triangle laws:</strong> with hypotenuse ${math('c')}, Pythagoras is ${math('\\cosh c = \\cosh a \\cosh b')}; also ${math('\\sin A = \\frac{\\sinh a}{\\sinh c}')}, ${math('\\cos A = \\frac{\\tanh b}{\\tanh c}')}, and ${math('\\tan A = \\frac{\\tanh a}{\\sinh b}')}. The page displays the applicable Lambert, right-pentagon, ideal and signed-side variants only for configurations that support them, and checks every displayed identity against the explicit solution.</p>`),
+section('shortcuts','Keyboard shortcuts',`<p>Tool entries below come from the app's own TOOLS table. Tool letters are case-insensitive; modifier shortcuts follow the displayed menu items. <kbd>M</kbd> is reserved globally for model cycling, so that global binding takes precedence over the Measure row's legacy toolbar letter.</p>
+<h3 id="shortcuts-tools"><a href="#shortcuts-tools">Tool keys</a></h3>${rowsByTool}
+<h3 id="shortcuts-application"><a href="#shortcuts-application">Application and navigation</a></h3>${globalRowsContent}`),
+section('limitations','Conventions and limits',`<h3 id="coordinates"><a href="#coordinates">Coordinates and precision</a></h3>
+<p>Disk coordinates are centered at the origin with the y-axis pointing up. Distances, radii and angles are hyperbolic, rather than disk-plane distances or circular Euclidean angles. Radians throughout. Exact radius and distance syntax includes <code>ln(2)</code>, <code>pi/3</code> and <code>3/4</code>; symbolic forms persist through JSON and TikZ.</p>
+<p>Values of ${math('"ln 2"')} remain symbolic for exact editing and export; doubles approximate only the drawing. The exact display library keeps simple logarithms, rational multiples of ${math('\\pi')} and small rationals, not arbitrary simplification.</p>
+<h3 id="not-supported"><a href="#not-supported">What is not supported yet</a></h3>
+<ul><li>Two-dimensional construction only: no 3D hyperbolic geometry.</li>
+<li>Only the documented object types, ideal points and curves are available. Arbitrary implicit curves through points are not supported; a dotted construction line is not a separate editable geodesic.</li>
+<li>Ideal points may be attached to the boundary; asymptotic distances and perpendiculars are not silently forced into cases that have no common perpendicular.</li>
+<li>LaTeX is limited to the KaTeX-supported commands named above; arbitrary user macros and packages are not interpreted on canvas. TikZ can of course use whatever LaTeX packages your document loads.</li>
+<li>Tool options depend on the active tool. Some quantities have to be supplied in Tool options in advance, and the choices can depend on earlier picks. Coordinates are saved in hyperbolic model data, not as screen pixels.</li></ul>`),
+];
+const toc=tocIds.map(id=>`<a href="#${id}">${id.replace(/-/g,' ')}</a>`).join('\n');
+const mainStyle=`
+:root{color-scheme:light;--bg:#f7f7f5;--panel:#fff;--ink:#20242a;--muted:#6d7480;--line:#d9dce1;--accent:#1769aa;--sel:#e8f2fa;--button:#f4f5f6;--canvas:#fff;--disk:#27303a}
+:root{--style-main:#20242a;--style-construction:#7a828c;--style-accent:#1769aa;--style-measure:#a33a16}
+:root[data-theme=dark]{color-scheme:dark;--style-main:#e8ebef;--style-construction:#a4abb5;--style-accent:#67b7ed;--style-measure:#ff9b73;--bg:#181b20;--panel:#20242a;--ink:#e8ebef;--muted:#a4abb5;--line:#3b414b;--accent:#67b7ed;--sel:#263b4b;--button:#2a2f37;--canvas:#171a1f;--disk:#e1e5ea}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--style-main:#e8ebef;--style-construction:#a4abb5;--style-accent:#67b7ed;--style-measure:#ff9b73;--bg:#181b20;--panel:#20242a;--ink:#e8ebef;--muted:#a4abb5;--line:#3b414b;--accent:#67b7ed;--sel:#263b4b;--button:#2a2f37;--canvas:#171a1f;--disk:#e1e5ea}}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent);text-decoration:none}h1{font-size:20px;margin:0 0 3px}h2{font-size:17px;line-height:1.25;margin:0 0 12px}h3{font-size:14px;margin:16px 0 5px}a[href^="#"]{text-decoration:none}
+kbd{border:1px solid var(--line);border-radius:3px;background:var(--button);padding:1px 4px;font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+code{font:12px ui-monospace,Menlo,Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:5px 8px 5px 0;vertical-align:top;text-align:left}th{color:var(--muted);font-size:12px}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.toc{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:16px 14px}
+.toc header{position:sticky;top:-16px;background:var(--panel);padding:16px 0 10px;margin:-16px 0 12px}#docSearch{width:100%;border:1px solid var(--line);background:var(--canvas);color:var(--ink);padding:6px 8px;border-radius:4px}
+.toc nav{display:grid;gap:3px}.toc nav a{display:block;color:var(--muted);font-size:12px;text-transform:capitalize}.toc nav a.active,.toc nav a:hover{background:var(--sel);color:var(--accent)}
+main{padding:20px 30px;max-width:925px}.doc-section{margin-bottom:26px;border-bottom:1px solid var(--line);padding-bottom:12px}.hint{color:var(--muted);font-size:12px}.tool{margin-bottom:14px}h2,h3{scroll-margin-top:20px}.tool h3{margin-bottom:5px}.tool h3 a{display:flex;gap:9px;align-items:center}.tool-icon{width:18px;height:18px;flex:none;background:var(--button);border:1px solid var(--line);border-radius:3px;color:var(--ink)}.tool-icon .st{stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}.tool-icon .sf{fill:currentColor;stroke:none}.tool-icon .thin{stroke-width:1;opacity:.7}
+footer pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,monospace}
+.geo{fill:none;stroke:var(--accent);stroke-width:1.5}.boundary{fill:none;stroke:var(--muted);stroke-width:1}.model-grid{display:flex;gap:9px;flex-wrap:wrap}.model-figure{margin:0;width:135px;max-width:33%}.model-figure svg{display:block;width:100%;background:var(--canvas);border:1px solid var(--line);border-radius:4px}.model-figure text{fill:var(--muted);font-size:9px}
+#empty{border:1px dashed var(--line);padding:14px;border-radius:6px;color:var(--muted);margin-bottom:20px}[hidden]{display:none!important}
+@media(max-width:760px){.layout{display:block}.toc{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}.toc header{top:-16px}.toc nav{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:17px}}
+`;
+const script=`
+const settingsKeys=['hyperdraw.theme','HyperDraw.theme','hyperdraw-theme','theme'];
+let chosen=null;try{const s=settingsKeys.find(k=>['dark','light'].includes(localStorage.getItem(k)));if(s)chosen=localStorage.getItem(s);}catch(e){}
+if(!chosen)chosen=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+document.documentElement.dataset.theme=chosen;
+document.getElementById('docSearch').addEventListener('input',event=>{
+ const q=event.target.value.trim().toLowerCase();
+ for(const tool of document.querySelectorAll('main .tool'))tool.hidden=!!q&&!tool.textContent.toLowerCase().includes(q);
+ let shown=0;
+ for(const section of document.querySelectorAll('main .doc-section')){
+  const tools=[...section.querySelectorAll('.tool')];
+  if(tools.length){
+   const heading=section.querySelector('h2').textContent.toLowerCase();
+   if(q&&heading.includes(q))for(const tool of tools)tool.hidden=false;
+   section.hidden=!tools.some(tool=>!tool.hidden);
+  }else section.hidden=!!q&&!section.textContent.toLowerCase().includes(q);
+  if(!section.hidden)shown++;
+ }
+ document.getElementById('empty').hidden=shown>0;
+ let activeSet=false;for(const a of document.querySelectorAll('.toc a')){const href=a.getAttribute('href');const dest=href&&document.querySelector(href),on=!!dest&&!dest.hidden&&!activeSet;if(on)activeSet=true;a.classList.toggle('active',on);}
+});`;
+const lic=fs.readFileSync(path.join(katexPackage,'..','LICENSE'),'utf8');
+const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HyperDraw documentation</title>\n<style id="katex-style">'+katexCss+'</style><style>'+mainStyle+'</style></head><body>' +
+`<div class="layout"><aside class="toc"><header><a href="app.html" class="brand">← HyperDraw</a><h1 id="documentation"><a href="#documentation">Documentation</a></h1><label for="docSearch">Search</label><input id="docSearch" type="search" placeholder="filter tools and pages" autocomplete="off" /></header><nav>${toc}</nav></aside><main>
+<p class="hint">Offline HyperDraw reference. No assets are fetched; formulas are typeset before saving this file with bundled KaTeX, and every heading is an anchor.</p>
+<div id="empty" hidden>No matching section or tool.</div>
+${docsSections.join('\n')}
+<footer class="hint">Built from the current app. Coordinate figures are small inline SVGs, not screenshots.<details><summary>KaTeX licence (MIT)</summary><pre>${esc(lic)}</pre></details></footer>
+</main></div><script>${script}</script></body></html>`;
+fs.writeFileSync(outPath,html, 'utf8');
+console.log(JSON.stringify({output:outPath,bytes:Buffer.byteLength(html),tools:TOOLS.length,shortcuts:TOOLS.filter(x=>x[2]).length,fonts:(katexCss.match(/data:font\/woff2/g)||[]).length}));
