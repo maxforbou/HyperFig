@@ -87,6 +87,20 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .side-fixed .row{flex-wrap:wrap}.side-fixed .row>label{flex:1 1 90px;min-width:0}.side-fixed .row input,.side-fixed .row select{flex:0 1 auto;max-width:100%}.side-fixed .block .small{font-size:11px}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--accent)}
+/* Measurements: one row per measurement, with its switch, name toggle and delete. */
+.measure-list{display:flex;flex-direction:column;gap:3px;margin-bottom:4px}
+.mrow{border:1px solid var(--line);border-radius:5px;padding:4px 6px;cursor:pointer;outline-offset:2px}
+.mrow.selected{border-color:var(--accent);background:var(--sel)}
+.mrow-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+.mname{color:var(--muted);font-size:11px}
+.mval{font-weight:600}
+.mrefs{margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtools{display:flex;align-items:center;gap:8px;margin-top:3px}
+.mshow{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--muted)}
+.mshow input{width:auto;margin:0}
+.mrow .measure-del{padding:0 4px;color:var(--muted)}
+/* A measurement's own mark lies along what it measures: it never takes a pick, only its label does. */
+svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cursor:pointer}
 /* Style presets, per-object overrides and the canvas context menu. */
 .presetlist{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}
 .preset{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;font-size:11px}
@@ -176,12 +190,14 @@ svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;s
  </div>
  <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
   <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers">Layers</button>
+  <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tab="measurements">Measure</button>
   <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles">Styles</button>
   <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tab="objects">Objects</button>
   <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
  </div>
  <div class="tabpanels">
   <section class="tabpanel active" role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" tabindex="0" data-panel="layers"><h2>Layers</h2><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></section>
+  <section class="tabpanel" role="tabpanel" id="panel-measurements" aria-labelledby="tab-measurements" tabindex="0" data-panel="measurements"><h2>Measurements</h2><div id="measureList" class="measure-list"></div><div class="small" id="measureHint">The Measure tool adds a row here. A row's switch puts the measurement on the figure.</div></section>
   <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Style preset</h2><div id="presetList" class="presetlist" role="radiogroup" aria-label="Style preset"></div><div class="small" id="presetInfo">Each object takes one of four styles: main, construction, accent or measure. Individual properties can be overridden per object (Selection).</div><h2 style="margin-top:8px">Stylesheet</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Color</label><input id="styleColor" type="color" value="#20242a"><select id="styleColorRole" aria-label="Colour role"><option value="hex">colour</option><option value="palette">palette slot</option></select></div><div class="row"><label for="styleWidth">Stroke width (pt)</label><input id="styleWidth" type="number" min="0.2" step="0.1" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><select id="styleDash"><option value="">solid</option><option value="5 3">dashed</option><option value="1.2 2">dotted</option><option value="5 2 1.2 2">dash-dotted</option></select></div><div class="row"><label for="stylePointShape">Point shape</label><select id="stylePointShape"><option>disk</option><option>circle</option><option>square</option><option>cross</option></select></div><div class="row"><label for="stylePointSize">Point size</label><input id="stylePointSize" type="number" min="1" step="0.5" value="3"></div><div class="row"><label for="styleLabelSize">Label size</label><input id="styleLabelSize" type="number" min="6" step="1" value="13"></div><div class="row"><button id="styleReset" class="wide" title="Restore this preset to its built-in values">Reset preset</button></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" data-panel="settings"><h2>Settings</h2>
@@ -389,14 +405,19 @@ function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model
  if(model==='disk'||model==='klein')lines.push(String.raw`\draw[gray!55,line width=.4pt] (0,0) circle[radius=1];`+"\n"+String.raw`\clip (0,0) circle[radius=1];`);
  else lines.push(String.raw`\draw[gray!55,line width=.4pt] (-2,0)--(2,0);`);
  for(const it of items){const ovNote=styleComment(it.styleName||'main',it.override);lines.push(`% ${ovNote?String(it.comment||it.id||'object').replace(' / '+ovNote,''):(it.comment||it.id||'object')}`);const usesLn=tikzColour(effectiveColorOf(it,preset),presetOf(preset))==='hypLn';if(usesLn)lines.push(tikzDefineHypLn(tikzObjectColour(effectiveColorOf(it,preset),presetOf(preset))));
- const ovs=tikzStyleOptions(it,preset),styleRef=tikzStyleKey(it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null)),s=[styleRef,...ovs].filter(Boolean).join(',');const note=styleComment(styleRef||it.styleName||'main',it.override);if(note)lines.push(`% ${note}`);
+ const ovs=tikzStyleOptions(it,preset),styleRef=tikzStyleKey(it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null)),s=[styleRef,...ovs].filter(Boolean).join(','),styleList=[...new Set([styleRef,...(['main','construction','accent','measure','measurement'].includes(styleRef)?['hypArcStyle']:[]),...ovs].filter(Boolean))].join(',');const note=styleComment(styleRef||it.styleName||'main',it.override);if(note)lines.push(`% ${note}`);
   if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='geodesic'){const[a,b]=it.geo.endpoints;if(insideKlein){const A=klein(a),B=klein(b);lines.push(`\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`);}else{const macro=it.geo.diameter?'hypDiameter':'hypGeodesic';lines.push(`\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`);}}
   else if(it.kind==='circle')lines.push(`\\hypCircle[${s}]{${it.center.x.toFixed(6)}}{${it.center.y.toFixed(6)}}{${it.radiusPGF||it.radiusTex}}`);
-  else if(it.kind==='polygon')lines.push(`\\hypPolygon[${s}]{${tikzCoordinates(it.points)}}`);
+  else if(it.kind==='polygon'){const pts=it.points||[];const closed=[...pts,pts[0]];
+   // an annotation's area outline is a straight polygon in any view; a drawn polygon keeps its curved edges
+   if(it.mark)lines.push(`\\draw[hypPolygonStyle,${styleList}] ${tikzCoordinates(closed).replace(/ /g,' -- ')} -- cycle;`);
+   else lines.push(`\\hypPolygon[${s}]{${tikzCoordinates(pts)}}`);}
+  else if(it.kind==='angleArc'){const c=(it.points||[]).flat();
+   if(c.length>2)lines.push(`\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${tikzCoordinates(c)}};`);}
   else if(it.kind==='hypercycle')for(const e of it.circles)lines.push(`\\hypHypercycle[${s}]{${e.c.x.toFixed(6)}}{${e.c.y.toFixed(6)}}{${e.r.toFixed(6)}}`);
   else if(it.kind==='horocycle')lines.push(`\\hypHorocycle[${s}]{${it.xi.x.toFixed(6)}}{${it.xi.y.toFixed(6)}}{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
-  else if(it.kind==='path')lines.push(`\\hypArc[${s}]{${tikzCoordinates(it.points)}}`);
+  else if(it.kind==='path'){if(it.mark)lines.push(`\\draw[hypArcStyle,${styleList}] plot coordinates {${tikzCoordinates(it.points)}};`);else lines.push(`\\hypArc[${s}]{${tikzCoordinates(it.points)}}`);}
   else if(it.kind==='label'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y)){const hasOffset=it.direction!==undefined&&it.shift!==undefined;lines.push(hasOffset?`\\hypLabelD[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.anchor||'west'}}{${it.text}}{${it.direction}}{${it.shift}}`:it.anchor?`\\hypLabelA[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.anchor}}{${it.text}}`:`\\hypLabel[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}{${it.text}}`);}
   if(it.measureTex)lines.push(`% measured value: ${it.measureTex}`);
  }
@@ -432,19 +453,22 @@ const STYLE_PRESETS={
   styles:{main:{color:'#20242a',width:.6,dash:'',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
    construction:{color:'#7a828c',width:.4,dash:'3 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
    accent:{color:'#1769aa',width:.8,dash:'',fill:'blue',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
-   measure:{color:'#a33a16',width:.4,dash:'2 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true}}},
+   measure:{color:'#a33a16',width:.4,dash:'2 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
+   measurement:{color:'#a33a16',width:.6,dash:'',fill:'none',fillOpacity:.08,pointSize:2,pointShape:'disk',labelSize:12,labelVisible:true}}},
  lecture:{label:'Lecture',bg:'#ffffff',palette:['#111111','#c0102a','#0b5bb5','#0b7a3b','#7a2ca0','#e08a1e','#555555'],
   styles:{main:{color:'#111111',width:1.6,dash:'',fill:'none',fillOpacity:.18,pointSize:3.5,pointShape:'disk',labelSize:18,labelVisible:true},
    construction:{color:'#777777',width:.9,dash:'5 3',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:14,labelVisible:true},
    accent:{color:'#c0102a',width:2.2,dash:'',fill:'red',fillOpacity:.16,pointSize:3.5,pointShape:'disk',labelSize:18,labelVisible:true},
-   measure:{color:'#0b5bb5',width:1.2,dash:'3 2',fill:'none',fillOpacity:.12,pointSize:3,pointShape:'disk',labelSize:16,labelVisible:true}}},
+   measure:{color:'#0b5bb5',width:1.2,dash:'3 2',fill:'none',fillOpacity:.12,pointSize:3,pointShape:'disk',labelSize:16,labelVisible:true},
+   measurement:{color:'#c0102a',width:1.3,dash:'',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:16,labelVisible:true}}},
  colour:{label:'Colour',bg:'#fffdf6',palette:['#1d3f6e','#d1495b','#2a9d8f','#e9a212','#7b4b94','#3c8f3c','#5b5b5b'],
   styles:{main:{color:'#1d3f6e',width:.8,dash:'',fill:'blue',fillOpacity:.14,pointSize:3,pointShape:'disk',labelSize:13,labelVisible:true},
    construction:{color:'#2a9d8f',width:.6,dash:'4 2',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'circle',labelSize:11,labelVisible:true},
    accent:{color:'#d1495b',width:1.1,dash:'',fill:'red',fillOpacity:.14,pointSize:3,pointShape:'square',labelSize:13,labelVisible:true},
-   measure:{color:'#7b4b94',width:.6,dash:'2 3',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'cross',labelSize:11,labelVisible:true}}}};
+   measure:{color:'#7b4b94',width:.6,dash:'2 3',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'cross',labelSize:11,labelVisible:true},
+   measurement:{color:'#d1495b',width:.9,dash:'',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true}}}};
 const PRESET_NAMES=Object.keys(STYLE_PRESETS);
-const STYLE_KEYS=['main','construction','accent','measure'];
+const STYLE_KEYS=['main','construction','accent','measure','measurement'];
 const OVERRIDE_KEYS=['color','width','dash','fill','fillOpacity','pointSize','pointShape','labelVisible','labelSize'];
 // Dash names used by the context menu and the picker; the stored form is an SVG dash array (pt).
 const DASH_PATTERNS={solid:'',dashed:'5 3',dotted:'1.2 2',dashdotted:'5 2 1.2 2'};
@@ -491,14 +515,15 @@ function effectiveColorOf(it,preset){const p=presetOf(preset),ov=it.override||{}
  return ov.color!==undefined&&ov.color!==null?ov.color:(style.color!==undefined&&style.color!==null?style.color:base.color);}
 // A style name is emitted as a key only when it is a valid TikZ key name (palette slots and the like are not).
 function tikzStyleKey(name){if(name===undefined||name===null)return null;const s=String(name);return /^[A-Za-z][A-Za-z0-9 _-]*$/.test(s)?s:null;}
-const TIKZ_STYLE_KEYS=['main','construction','accent','measure','label'];
+// Every style a key can name, plus the node form of the measurement style (text only, never a frame).
+const TIKZ_STYLE_KEYS=['main','construction','accent','measure','measurement','measurementLabel','label'];
 // Every named style an item can carry is defined for the preset, so no key is ever unknown to pgfkeys.
 function tikzStyleDefinitions(preset){const p=presetOf(preset),out=[];
  for(const key of TIKZ_STYLE_KEYS){const s=key==='label'?{color:(p.styles.main||{}).color}:baseStyleOf(p,key),parts=[];
   const colour=tikzColour(s.color);
   // A style applied to a \\node is a node style: it colours the text and never draws a frame. Only the
   // path styles of the drawing objects carry a stroke.
-  if(key==='label'){if(colour)parts.push(`text=${colour}`);}
+  if(key==='label'||key==='measurementLabel'){if(colour)parts.push(`text=${colour}`);}
   else{if(colour)parts.push(`draw=${colour}`);
    if(Number(s.width)>0)parts.push(`line width=${Number(s.width).toFixed(2)}pt`);const d=dashOptionName(s.dash);if(d)parts.push(d);}
   out.push(`\\tikzset{${key}/.style={${parts.join(',')}}}`);}
@@ -515,6 +540,63 @@ function svgPaintFor(stylesheet,styleName,override,theme='light'){
   pointSize:Number(eff('pointSize')||3),pointShape:eff('pointShape')||'disk',labelSize:Number(eff('labelSize')||13),labelVisible:eff('labelVisible')!==false};
 }
 // ==== END STYLE PRESETS ====
+// ==== MEASUREMENTS AND ANNOTATIONS (pure, Node-testable) ====
+// A measurement is an object of type 'measure' with parents, a mode and a 'show' switch. When shown it is drawn
+// (and exported) as an annotation in the 'measurement' style; a hidden one is kept but not drawn.
+const MEASURE_MODES=['auto','length','angle','area','pointGeo','geoGeo'];
+// Which measurement a set of parent resolutions makes: the same pairing the measure tool uses.
+function measureKind(parents,mode='auto'){const k=r=>!r||r.kind==='error'?'error':r.kind==='point'?'point':r.kind==='polygon'?'polygon':(r.geo?'curve':'other');
+ if(mode==='length')return parents.length===1?'length':'unsupported';
+ if(mode==='area')return parents.length===1&&k(parents[0])==='polygon'?'area':'unsupported';
+ if(mode==='angle'){if(parents.length===3&&parents.some(r=>k(r)==='point'))return 'angle';if(parents.length===2&&parents.every(r=>k(r)==='curve'))return 'angle';return 'unsupported';}
+ if(mode==='pointGeo')return parents.length===2&&parents.some(r=>k(r)==='point')&&parents.some(r=>k(r)==='curve')?'pointGeo':'unsupported';
+ if(mode==='geoGeo')return parents.length===2&&parents.every(r=>k(r)==='curve')?'geoGeo':'unsupported';
+ // automatic
+ const ks=parents.map(k);
+ if(parents.length===1&&ks[0]==='polygon')return 'area';
+ if(parents.length===1&&ks[0]==='curve')return 'length';
+ if(parents.length===2&&ks[0]==='curve'&&ks[1]==='curve'){
+  // two geodesics: the angle where they meet, otherwise the distance between them (section 5)
+  const cp=parents[0]&&parents[0].geo&&parents[1]&&parents[1].geo?globalThis.HyperGeometry.commonPerpendicular(parents[0].geo,parents[1].geo):null;
+  return cp&&cp.kind==='intersecting'?'angle':'geoGeo';}
+ if(parents.length===2&&ks[0]==='point'&&ks[1]==='point')return 'distance';
+ if(parents.length===2&&((ks[0]==='point'&&ks[1]==='curve')||(ks[0]==='curve'&&ks[1]==='point')))return 'distance';
+ if(parents.length===3&&ks.includes('point'))return 'angle';
+ return 'unsupported';}
+// A measurement's name, as the panel shows it: d(A,B), s(g), ∠(g1,g2), area(P), d(P,g), d(g1,g2).
+function measurementName(kind,labels){const L=labels||[];const nm=i=>L[i]||('#'+(i+1));
+ if(kind==='distance')return `d(${nm(0)},${nm(1)})`;
+ if(kind==='length'||kind==='segment')return `s(${nm(0)})`;
+ if(kind==='angle')return L.length>=3?`∠(${nm(1)};${nm(0)},${nm(2)})`:`∠(${nm(0)},${nm(1)})`;
+ if(kind==='area')return L.length>1?`area(${L[1]})`:`area(${nm(0)})`; // [kind placeholder, polygon]
+ if(kind==='pointGeo')return `d(${nm(0)},${nm(1)})`;
+ if(kind==='geoGeo')return `d(${nm(0)},${nm(1)})`;
+ return 'measurement';}
+// Exact display for the values the expression layer keeps exact: a rational multiple of pi, a logarithm, a
+// rational. Anything else uses the configured decimals.
+const PIS=[1,'π','2π','3π','4π','5π','6π']; // multiples of π/6 kept symbolically up to π
+function exactPi(v,den=6){const t=v/(Math.PI),k=Math.round(t*den);if(Math.abs(t-k/den)>1e-9||k===0)return null;
+ const g=(a,b)=>b?g(b,a%b):a;const n=Math.abs(k),d=den,gg=g(n,d);const nn=n/gg,dd=d/gg;
+ if(dd===1)return nn===1?'π':`${nn}π`;
+ return nn===1?(dd===2?'π/2':`π/${dd}`):`${nn}π/${dd}`;}
+function exactLog(v){ // ln n when e^v is the small integer n (ln 2, ln 3, ...); otherwise nothing
+ const e=Math.exp(v);for(let n=2;n<=64;n++){if(Math.abs(e-n)<1e-9*Math.max(1,n))return `ln ${n}`;}
+ return null;}
+function exactValue(v){if(!Number.isFinite(v))return String(v);const p=exactPi(v);if(p)return p;const r=exactRational(v);if(r)return r;const l=exactLog(v);if(l)return l;return null;}
+function exactRational(v){for(let d=1;d<=64;d++){const n=v*d;if(Math.abs(n-Math.round(n))<1e-9&&Math.abs(v)>1e-12)return Math.round(n)===1?`1/${d}`:(d===1?String(Math.round(n)):`${Math.round(n)}/${d}`);}return v===0?'0':null;}
+// A LaTeX form of an exact value for TikZ ("$\ln 2$", "$\pi/3$"), or the decimal.
+function exactTex(v,decimals=6){const l=exactLaTeX(v);if(l)return l;if(Number.isFinite(v))return Number(v).toFixed(decimals);return v>0?'\\infty':'\\text{undefined}';}
+// The LaTeX for a value where it is exact, null where it is not.
+function exactLaTeX(v){const p=exactPi(v);if(p){const m=/^(\d*)π(?:\/(\d+))?$/.exec(p);
+  const n=m[1]?m[1]+'\\pi':'\\pi';return m[2]?`\\frac{${n}}{${m[2]}}`:n;}
+ const r=exactRational(v);if(r){const m=/^(\d+)\/(\d+)$/.exec(r);return m?`\\frac{${m[1]}}{${m[2]}}`:r;}
+ const l=exactLog(v);if(l)return l.replace(/^ln (\d+)$/,'\\ln $1');
+ return v===0?'0':null;}
+// The text of an annotation: the value alone, or "name = value" when the object says so.
+function annotationText(o,kind,value,decimals=6,labels){const x=(value>0?exactPi(value):null)||exactRational(value)||(value>0?exactLog(value):null)||(Number.isFinite(value)?Number(value).toFixed(decimals):String(value));return o&&o.annotateName?`${measurementName(kind,labels)} = ${x}`:x;}
+const MEASUREMENT_FIELD=['colours','dash','width','pointSize','pointShape','labelSize','labelVisible','fill','fillOpacity'];
+function measurementStyle(){return {color:'#a33a16',width:.6,dash:'',fill:'none',fillOpacity:.08,pointSize:2,pointShape:'disk',labelSize:12,labelVisible:true};}
+// ==== END MEASUREMENTS ====
 // ==== END EXPORT ====
 
 const H=window.HyperGeometry, $=id=>document.getElementById(id);
@@ -562,13 +644,13 @@ const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Click to create a centered regular {p,q} reflection tessellation.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:clonePreset('paper'),view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:'light'};}
-let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null;
+let state=initialState(),activeTab='layers',autoFit=true,lastSize={w:0,h:0},tool='select',steps=[],selected=new Set(),history=[],future=[],drag=null,raf=0,renderCache=new Map(),screenPaths=new Map(),lastPointer=null,viewScreen={w:0,h:0,left:0,top:0};
 const objectById=id=>state.objects.find(o=>o.id===id);
 const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
 function saveText(){return JSON.stringify({...state,dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
-function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];state.dirty=true;syncHeader();schedule();}
+function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];state.dirty=true;syncHeader();renderMeasurements();schedule();}
 function restore(s){const keepName=state.name,oldDirty=state.dirty;state=JSON.parse(s);state.name=keepName;state.dirty=!!oldDirty;selected.clear();steps=[];renderCache.clear();syncUI();schedule();}
 function undo(){if(!history.length)return;future.push(snapshot());restore(history.pop());state.dirty=true;syncHeader();message('Undo');}
 function redo(){if(!future.length)return;history.push(snapshot());restore(future.pop());state.dirty=true;syncHeader();message('Redo');}
@@ -620,6 +702,9 @@ function measurePlan(){const mode=$('measureMode').value;return mode;}
 // instruction is restored when the measurement completes).
 const TOOL_HINT={measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.'};
 function statusHint(t){$('message').textContent=t;$('message').classList.remove('error');}
+// A new measurement: not on the figure until its switch is turned on, and selected in the Measurements tab.
+// A new measurement starts off the figure, with the name shown on it once it is switched on (the 'name' toggle clears it).
+function addMeasurement(parents,mode){const before=snapshot();const o=newObject('measure',{parents,mode,show:false,annotateName:true,style:'measurement'});selected=new Set([o.id]);commit(before);showTab('measurements');const d=measureData(o);message(d.kind==='unsupported'?'Measured: this selection cannot be measured.':measureText(o,d));return o;}
 function measureClick(ev){let id=targetId(ev);
  // Pick what the click means from the pixels under it: a polygon's fill or edge means the polygon (its vertices
  // may be drawn on top of it); otherwise the candidates are the objects drawn there, and clicking the same spot
@@ -637,62 +722,42 @@ function measureClick(ev){let id=targetId(ev);
  const mode=measurePlan(),kindOf=x=>{const r=resolve(x);if(!r||r.kind==='error')return 'error';if(r.kind==='point')return 'point';if(r.kind==='polygon')return 'polygon';if(r.kind==='geodesic')return 'geodesic';if(r.geo||r.circle||r.hypercycle||r.horocycle||r.kind==='commonPerp')return 'curve';return 'other';};
  const kind=kindOf(id);
  const reset=msg=>{if(msg)message(msg,true);steps=[];schedule();};
- if(mode==='length'){if(kind!=='geodesic'&&kind!=='curve')return reset('Length: choose a segment (a geodesic) to measure.');addObject('measure',{parents:[id],mode});steps=[];statusHint('Measured.');schedule();return;}
- if(mode==='area'){if(kind!=='polygon')return reset('Area: choose a polygon.');addObject('measure',{parents:[id],mode});steps=[];statusHint('Measured.');schedule();return;}
+ if(mode==='length'){if(kind!=='geodesic'&&kind!=='curve')return reset('Length: choose a segment (a geodesic) to measure.');addMeasurement([id],mode);steps=[];statusHint('Measured.');schedule();return;}
+ if(mode==='area'){if(kind!=='polygon')return reset('Area: choose a polygon.');addMeasurement([id],mode);steps=[];statusHint('Measured.');schedule();return;}
  if(mode==='angle'){if(kind==='point'){statusHint('Now choose two curves meeting at this point.');steps.push(id);return;}return reset('Angle: choose the vertex point first, then two curves through it.');}
  if(mode==='pointGeo'){if(!steps.length){if(kind!=='point')return reset('Point to geodesic: choose the point first.');statusHint('Now choose the geodesic.');steps.push(id);return;}
-  if(kind!=='geodesic'&&kind!=='curve')return reset('Point to geodesic: now choose a geodesic.');addObject('measure',{parents:[steps[0],id],mode});steps=[];statusHint('Measured.');schedule();return;}
+  if(kind!=='geodesic'&&kind!=='curve')return reset('Point to geodesic: now choose a geodesic.');addMeasurement([steps[0],id],mode);steps=[];statusHint('Measured.');schedule();return;}
  if(mode==='geoGeo'){if(!steps.length){if(kind!=='geodesic'&&kind!=='curve')return reset('Geodesic to geodesic: choose the first geodesic.');statusHint('Now choose the second geodesic.');steps.push(id);return;}
-  if(kind!=='geodesic'&&kind!=='curve')return reset('Geodesic to geodesic: now choose the second geodesic.');addObject('measure',{parents:[steps[0],id],mode});steps=[];statusHint('Measured.');schedule();return;}
+  if(kind!=='geodesic'&&kind!=='curve')return reset('Geodesic to geodesic: now choose the second geodesic.');addMeasurement([steps[0],id],mode);steps=[];statusHint('Measured.');schedule();return;}
  // automatic: two points -> their distance; a polygon -> area, perimeter and angle sum; two curves through a
  // chosen vertex -> their angle; two geodesics -> their angle or distance; a point and a geodesic -> their distance.
  // A click on the figure's fill or edge is already turned into the polygon above; a point pick is a point.
- if(kind==='polygon'){addObject('measure',{parents:[id],mode:'auto'});steps=[];statusHint('Measured.');schedule();return;}
+ if(kind==='polygon'){addMeasurement([id],'auto');steps=[];statusHint('Measured.');schedule();return;}
  if(kind==='point'){
   if(!steps.length){statusHint('Point A chosen: choose a second point for the distance.');steps.push(id);return;}
   const first=objectById(steps[0]),firstKind=first&&kindOf(first.id);
-  if(firstKind==='point'){addObject('measure',{parents:[steps[0],id],mode:'auto'});steps=[];statusHint('Distance measured.');schedule();return;}
-  if(firstKind==='geodesic'||firstKind==='curve'){addObject('measure',{parents:[steps[0],id],mode:'auto'});steps=[];statusHint('Measured.');schedule();return;}
+  if(firstKind==='point'){addMeasurement([steps[0],id],'auto');steps=[];statusHint('Distance measured.');schedule();return;}
+  if(firstKind==='geodesic'||firstKind==='curve'){addMeasurement([steps[0],id],'auto');steps=[];statusHint('Measured.');schedule();return;}
   return reset('Choose a second point for the distance, or a geodesic for the angle.');}
  if(kind==='geodesic'||kind==='curve'){
   // Nothing picked yet: this click may be the start of an angle or distance, or the segment's own length. The
   // next click decides; a second click on the same segment measures it.
   if(!steps.length){pendingSegment=id;statusHint('Segment chosen: click another geodesic for the angle or distance, or it again for its length.');steps.push(id);return;}
-  if(steps.length===1&&steps[0]===id){addObject('measure',{parents:[id],mode:'auto'});steps=[];pendingSegment=null;statusHint('Length measured.');schedule();return;}
+  if(steps.length===1&&steps[0]===id){addMeasurement([id],'auto');steps=[];pendingSegment=null;statusHint('Length measured.');schedule();return;}
   const first=objectById(steps[0]),firstKind=first&&kindOf(first.id);
-  if(firstKind==='point'){addObject('measure',{parents:[steps[0],id],mode:'auto'});steps=[];statusHint('Distance measured.');schedule();return;}
+  if(firstKind==='point'){addMeasurement([steps[0],id],'auto');steps=[];statusHint('Distance measured.');schedule();return;}
   if(firstKind!=='geodesic'&&firstKind!=='curve')return reset('That first object cannot be measured with a geodesic.');
   // a geodesic and a point on it: the angle there; two geodesics: their angle if they meet, else the distance
   const a=resolve(steps[0]),b=resolve(id);
   // They meet -> the angle at the meeting point; disjoint -> the distance (section 5).
   const meet=a.geo&&b.geo?H.commonPerpendicular(a.geo,b.geo).kind:null;
-  addObject('measure',{parents:[steps[0],id],mode:meet==='intersecting'?'angle':'auto'});steps=[];pendingSegment=null;statusHint('Measured.');schedule();return;}
+  addMeasurement([steps[0],id],meet==='intersecting'?'angle':'auto');steps=[];pendingSegment=null;statusHint('Measured.');schedule();return;}
  reset('This selection cannot be measured: two points (distance), a segment (length), a polygon (area), a point and a geodesic, or two geodesics.');}
 // A measure whose parents exist as objects but cannot be measured together reports that, rather than failing with a
 // property error half way through the arithmetic.
-function measureResult(o){const missing=o.parents.filter(id=>!resolve(id));if(missing.length)return{kind:'measure',text:'Measure: unsupported selection',point:H.C(0,0)};
- const parents=o.parents.map(id=>resolve(id)),mode=o.mode;
- if(mode==='area'||(mode==='auto'&&parents[0]&&parents[0].points&&parents[0].kind==='polygon')){const v=parents[0].points,area=H.polygonArea(v),sum=H.polygonAngles(v).reduce((a,b)=>a+b,0),ideal=v.every(p=>Math.abs(H.abs(p)-1)<1e-6);return{kind:'measure',text:`area = ${ideal?'('+v.length+'−2)π':' ' +fmt(area)}; perimeter = ${fmt(H.polygonPerimeter(v))}; angles = ${fmt(sum)}`,point:centroid(v.filter(p=>H.abs(p)<1))};}
- // an angle between two curves needs its vertex point; anything else in 'angle' mode falls through
- if(mode==='angle'&&parents.length===3&&parents.some(r=>r.point)||(mode==='auto'&&parents.length===3)){const at=parents.find(r=>r.point).point,curves=parents.filter(r=>!r.point),ts=curves.map(r=>curveTangent(r,at)),angle=Math.acos(Math.max(-1,Math.min(1,H.dot(ts[0],ts[1])/(H.abs(ts[0])*H.abs(ts[1])))));return{kind:'measure',text:`angle = ${fmt(angle)} rad = ${fmt(angle*180/Math.PI)}°`,point:at};}
- if(mode==='pointGeo'||(mode==='auto'&&parents.length===2&&parents.some(r=>r.point)&&parents.some(r=>r.geo))){const p=parents.find(r=>r.point).point,g=parents.find(r=>r.geo).geo,d=H.pointToGeodesic(p,g);return{kind:'measure',text:`distance = ${fmt(d.distance)}; foot = (${fmt(d.foot.x)}, ${fmt(d.foot.y)})`,point:H.lerp(p,d.foot,.5)};}
- if(mode==='angle'&&parents.length===2&&parents.every(r=>r.geo)){
-  const g=parents[0].geo,h=parents[1].geo,x=H.geodesicIntersection(g,h);
-  if(!x||!(H.abs(x)<1-1e-9))return{kind:'measure',text:'the two geodesics do not meet inside the disk (no angle)',point:H.C(0,0)};
-  // the tangents at the meeting point, each taken from the geodesic's own parametrisation
-  const tang=gz=>{const s=H.sampleGeodesic(gz,64);let i=0,best=Infinity;for(let k=0;k<s.length;k++){const d=H.abs(H.sub(s[k],x));if(d<best){best=d;i=k;}}
-   return H.unit(H.sub(s[Math.min(s.length-1,i+2)],s[Math.max(0,i-2)]));};
-  const t1=tang(g),t2=tang(h);const ang=Math.acos(Math.max(-1,Math.min(1,H.dot(t1,t2)/(H.abs(t1)*H.abs(t2)))));const a=Math.min(ang,Math.PI-ang);
-  return{kind:'measure',text:`angle = ${fmt(a)} rad = ${fmt(a*180/Math.PI)}°`,point:x};}
- if(mode==='geoGeo'||(mode==='auto'&&parents.length===2&&parents.every(r=>r.geo))){const cp=H.commonPerpendicular(parents[0].geo,parents[1].geo);return{kind:'measure',text:cp.geodesic?`distance = ${fmt(cp.distance)}`:`distance = 0 — no common perpendicular (${cp.kind})`,point:cp.feet?H.lerp(cp.feet[0],cp.feet[1],.5):H.C(0,0)};}
- if((mode==='auto'||mode==='length')&&parents.length===2&&parents.every(r=>r.point)){const d=H.dist(parents[0].point,parents[1].point);return{kind:'measure',text:`distance = ${fmt(d)}`,point:H.lerp(parents[0].point,parents[1].point,.5)};}
- // A segment: a whole geodesic between its ideal endpoints, or a chain of points (an arc, a polygon's edge).
- if(parents.length===1&&parents[0].geo){const g=parents[0].geo,a=parents[0].from||g.endpoints[0],b=parents[0].to||g.endpoints[1],length=H.dist(a,b);
-  // a finite segment: its midpoint, never an ideal endpoint (an ideal triangle's side is infinite)
-  const mid=H.lerp(a,b,.5);
-  return{kind:'measure',text:`length = ${Number.isFinite(length)?fmt(length):'∞ (the segment reaches the ideal boundary)'}`,point:mid};}
- const r=parents[0];if(r&&r.points){let length=0;for(let i=1;i<r.points.length;i++)length+=H.dist(r.points[i-1],r.points[i]);return{kind:'measure',text:`length = ${fmt(length)}`,point:r.points[Math.floor(r.points.length/2)]};}
- return{kind:'measure',text:'Measure: unsupported selection',point:H.C(0,0)};}
+// What the figure shows for a measurement: its annotation when shown, nothing when hidden.
+function measureResult(o){if(o.type==='measure'&&!o.show)return null;const d=measureData(o);if(d.kind==='unsupported')return{kind:'measure',text:'Measure: unsupported selection',point:H.C(0,0)};
+ return{kind:'measure',text:o.annotateName?measureText(o,d):annotationText(o,d.kind,d.value,state.decimals,d.labels)||fmt(d.value),point:d.anchor||H.C(),data:d};}
 function curveTangent(r,p){if(r.geo){const samples=H.sampleGeodesic(r.geo),i=nearestIndex(samples,p),toward=samples[Math.min(samples.length-1,i+1)];return H.tangentAt(r.geo,p,toward);}const s=samplesFor(r)[0],i=nearestIndex(s,p);return H.unit(H.sub(s[Math.min(s.length-1,i+1)],s[Math.max(0,i-1)]));}
 function centroid(a){return a.length?H.scale(a.reduce(H.add,H.C()),1/a.length):H.C();}
 function fmt(n){return Number.isFinite(n)?n.toFixed(state.decimals):String(n);}
@@ -718,11 +783,11 @@ function styleColor(key,theme=state.theme){const c=String(styleDef(key).color||'
 function objectPaint(o,theme=state.theme){return svgPaintFor(preset(),o.style||'main',o.override,theme);}
 function svgStyle(o,theme=state.theme){const p=objectPaint(o,theme);const attrs={stroke:p.stroke,'stroke-width':p['stroke-width'],'stroke-dasharray':p['stroke-dasharray'],fill:'none','data-style':o.style||'main'};if(o.override)attrs['data-override']=Object.keys(o.override).join(' ');return attrs;}
 function unicodeLabel(s){const greek={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',phi:'φ',omega:'ω'};let t=s.replace(/^\$|\$$/g,'').replace(/\\([A-Za-z]+)/g,(_,n)=>greek[n]||n);const sub='₀₁₂₃₄₅₆₇₈₉',sup='⁰¹²³⁴⁵⁶⁷⁸⁹';t=t.replace(/_\{?([0-9]+)\}?/g,(_,n)=>[...n].map(d=>sub[+d]).join('')).replace(/\^\{?([0-9]+)\}?/g,(_,n)=>[...n].map(d=>sup[+d]).join(''));return t;}
-function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);const scene=$('sceneLayer'),grid=$('gridLayer'),over=$('overlayLayer');scene.replaceChildren();grid.replaceChildren();over.replaceChildren();screenPaths.clear();
+function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);const vx=$('canvas').getBoundingClientRect();viewScreen={w,h,left:vx.left,top:vx.top};const scene=$('sceneLayer'),grid=$('gridLayer'),over=$('overlayLayer');scene.replaceChildren();grid.replaceChildren();over.replaceChildren();screenPaths.clear();
  const clipC=$('clipCircle'),clipR=$('clipRect');if(state.view.model!=='halfplane'){const c=toScreen(H.C());clipC.setAttribute('cx',c.x);clipC.setAttribute('cy',c.y);clipC.setAttribute('r',state.view.scale);clipC.style.display='';clipR.style.display='none';}else{clipC.style.display='none';clipR.style.display='';clipR.setAttribute('x',0);clipR.setAttribute('y',0);clipR.setAttribute('width',w);clipR.setAttribute('height',h);}
  renderGrid(grid);const layerGroup=el('g',{'clip-path':'url(#modelClip)'},scene);
  for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error'){if(r)message((o.label||o.id)+': '+r.error,true);continue;}const group=el('g',{'data-id':o.id,class:'object'},layerGroup);if(r.kind==='point'){const p=toScreen(r.point),paint=objectPaint(o);if(Number.isFinite(p.x)&&Number.isFinite(p.y))pointMark(o,p,group);addLabel(o,group,r.point);}
- else if(r.kind==='measure'){addText(o,group,r.point,r.text,true);}
+ else if(r.kind==='measure'){if(o.show&&r.data)drawAnnotation(o,group,r.data);}
  else if(r.kind==='commonPerp'){if(r.geodesic){for(const branch of[H.sampleGeodesic(r.geodesic),H.geodesicSegmentSamples(r.geodesic,r.feet[0],r.feet[1],24)])drawPath(o,group,branch);for(const p of r.feet){const s=toScreen(p);el('circle',{cx:s.x,cy:s.y,r:3,fill:styleColor(o.style)},group);}addText(o,group,H.lerp(r.feet[0],r.feet[1],.5),'d = '+fmt(r.distance),true);}else addText(o,group,H.C(),'0 — no common perpendicular ('+r.kind+')',true);}
  else if(r.kind==='tessellation'){for(const poly of r.tessellation.polygons)for(let i=0;i<poly.length;i++){const path=H.geodesicSegmentSamples(H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]),poly[i],poly[(i+1)%poly.length],12);drawPath(o,group,path,false,true);}}
  else if(state.view.model==='klein'&&r.kind==='geodesic'){const g=r.geo;drawKleinChord(o,group,g.endpoints[0],g.endpoints[1]);addLabel(o,group,labelPoint(r));}
@@ -743,7 +808,7 @@ function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.set
   for(const z of pts){const s2=toScreen(z);if(Number.isFinite(s2.x))el('circle',{cx:s2.x,cy:s2.y,r:3.5,fill:'var(--canvas)',stroke:'var(--accent)','stroke-width':1.4,class:'poly-vertex'},over);}
   const first=pts[0]&&toScreen(pts[0]);if(first&&Number.isFinite(first.x))el('circle',{cx:first.x,cy:first.y,r:7,fill:'none',stroke:'var(--accent)','stroke-width':1.2,class:'poly-first','data-preview':'poly-first'},over);}
  for(const o of state.objects)if(selected.has(o.id)){const r=resolve(o.id);if(r&&r.geo)for(const p of r.geo.endpoints){const s=toScreen(p);if(Number.isFinite(s.x)&&Number.isFinite(s.y))el('circle',{cx:s.x,cy:s.y,r:4,class:'handle','data-id':o.id},over);}}
- updateObjectList();updateInspector();$('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;$('zoom').textContent=Math.round(state.view.scale/(Math.min(size().w,size().h)*.43)*100)+'%';
+ updateObjectList();updateInspector();renderMeasurements();$('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;$('zoom').textContent=Math.round(state.view.scale/(Math.min(size().w,size().h)*.43)*100)+'%';
 }
 function kmap(z){return H.klein(z);}
 function drawKleinChord(o,parent,a,b){const A=kmap(a),B=kmap(b),sa=toScreen(A),sb=toScreen(B);const d=`M${sa.x.toFixed(2)} ${sa.y.toFixed(2)} L${sb.x.toFixed(2)} ${sb.y.toFixed(2)}`;el('path',{d,...svgStyle(o),class:'object','data-id':o.id},parent);el('path',{d,class:'hit','data-id':o.id},parent);}
@@ -757,8 +822,8 @@ function renderGrid(parent){if(state.grid==='none')return;const {w,h}=size();if(
 }
 let renderQueued=false,renderDirty=false;
 function schedule(){renderDirty=true;if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(renderDirty){renderDirty=false;render();}});}
-function syncUI(){document.documentElement.dataset.theme=state.theme;syncHeader();$('gridSelect').value=state.grid;$('gridStep').value=state.gridStep;$('snapToggle').checked=state.snap;$('angleSnap').value=state.angleSnap;$('decimals').value=state.decimals;renderLayers();renderStyles();}
-const TAB_IDS=['layers','styles','objects','settings'];
+function syncUI(){document.documentElement.dataset.theme=state.theme;syncHeader();$('gridSelect').value=state.grid;$('gridStep').value=state.gridStep;$('snapToggle').checked=state.snap;$('angleSnap').value=state.angleSnap;$('decimals').value=state.decimals;renderLayers();renderStyles();renderMeasurements();}
+const TAB_IDS=['layers','measurements','styles','objects','settings'];
 function showTab(name,focus=false){if(!TAB_IDS.includes(name))name='layers';activeTab=name;for(const t of document.querySelectorAll('[data-tab]')){const on=t.dataset.tab===name;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;if(on&&focus)t.focus();}for(const panel of document.querySelectorAll('[data-panel]')){const on=panel.dataset.panel===name;panel.classList.toggle('active',on);panel.hidden=!on;}schedule();}
 function initTabs(){const strip=document.querySelector('[data-tabstrip]');strip.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab)showTab(tab.dataset.tab,true);});strip.addEventListener('keydown',e=>{const i=TAB_IDS.indexOf(activeTab);let next=null;if(e.key==='ArrowRight')next=(i+1)%TAB_IDS.length;else if(e.key==='ArrowLeft')next=(i-1+TAB_IDS.length)%TAB_IDS.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=TAB_IDS.length-1;if(next!==null){e.preventDefault();showTab(TAB_IDS[next],true);}});showTab(activeTab);}
 function setModel(model){if(!['disk','klein','halfplane'].includes(model)||state.view.model===model)return;state.view.model=model;syncUI();fitView();message(model==='disk'?'Poincaré disk':model==='klein'?'Klein (projective) model':'Upper half-plane');}
@@ -787,6 +852,92 @@ function styleColorSlot(colour){const m=/^palette:(\d+)$/.exec(String(colour||''
 function loadStyleEditor(){const key=$('styleSelect').value,s=styleFor(preset(),key);if(!s)return;const slot=styleColorSlot(s.color);$('styleColorRole').value=slot>=0?'palette':'hex';$('styleColor').value=(slot>=0?preset().palette[slot]:s.color||'#000000').slice(0,7);$('styleWidth').value=s.width;$('styleDash').value=s.dash||'';if(![...$('styleDash').options].some(o=>o.value===(s.dash||''))){const o=document.createElement('option');o.value=s.dash;o.textContent='custom '+s.dash;$('styleDash').appendChild(o);$('styleDash').value=s.dash;}$('stylePointShape').value=s.pointShape||'disk';$('stylePointSize').value=s.pointSize||3;$('styleLabelSize').value=s.labelSize||13;}
 function editStyle(mutate){const key=$('styleSelect').value;if(!STYLE_KEYS.includes(key))return;const before=snapshot();mutate(state.styles.styles[key]);commit(before);renderStyles();}
 function setStyleColour(colour){editStyle(s=>{s.color=colour;});}
+// ---- Measurements: the panel, their live values, and their annotations on the figure ----
+// A measured value and everything needed to annotate it, from the parents' resolutions.
+function measureData(o){const rs=o.parents.map(id=>resolve(id));const kind=measureKind(rs,o.mode||'auto');
+ const labels=o.parents.map(id=>measureLabelOf(id));
+ const out={kind,labels,value:null,detail:null};
+ if(kind==='distance'||kind==='pointGeo'){const p=rs.find(r=>r.point),q=rs.find(r=>!r.point);
+  if(q&&q.geo){const d=H.pointToGeodesic(p.point,q.geo);out.value=d.distance;out.perp=[p.point,d.foot];out.anchor=H.lerp(p.point,d.foot,.5);}
+  else if(kind==='distance'&&rs[0].point&&rs[1].point){out.value=H.dist(rs[0].point,rs[1].point);out.segment=[rs[0].point,rs[1].point];out.anchor=centroid([rs[0].point,rs[1].point]);}
+  else out.kind='unsupported';}
+ else if(kind==='geoGeo'||(kind==='distance'&&rs.length===2&&rs.every(r=>r&&r.geo))){const cp=H.commonPerpendicular(rs[0].geo,rs[1].geo);out.value=cp.distance;if(cp.geodesic){out.segments=[H.geodesicSegmentSamples(cp.geodesic,cp.feet[0],cp.feet[1],24)];out.anchor=H.lerp(cp.feet[0],cp.feet[1],.5);out.note='no common perpendicular ('+cp.kind+')';}
+  else{out.note='no common perpendicular ('+cp.kind+')';out.anchor=H.C();}}
+ else if(kind==='angle'){let v=null,at=null;
+  if(rs.length===3){const at0=rs.find(r=>r.point).point,curves=rs.filter(r=>!r.point),ts=curves.map(r=>curveTangent(r,at0));v=Math.acos(Math.max(-1,Math.min(1,H.dot(ts[0],ts[1])/(H.abs(ts[0])*H.abs(ts[1])))));at=at0;}
+  else{const g=rs[0].geo,h=rs[1].geo,x=H.geodesicIntersection(g,h);
+   // meet inside the disk (the centre counts)
+   if(x&&!(H.abs(x)>1-1e-7)){const tang=gz=>{const sa=H.sampleGeodesic(gz,64);let i=0,best=Infinity;for(let k=0;k<sa.length;k++){const d2=H.abs(H.sub(sa[k],x));if(d2<best){best=d2;i=k;}}return H.unit(H.sub(sa[Math.min(sa.length-1,i+2)],sa[Math.max(0,i-2)]));};
+    const t1=tang(g),t2=tang(h);v=Math.acos(Math.max(-1,Math.min(1,H.dot(t1,t2)/(H.abs(t1)*H.abs(t2)))));v=Math.min(v,Math.PI-v);at=x;}}
+  if(v===null)out.kind='unsupported';else{out.value=v;out.at=at;out.anchor=at;
+   // each tangent from the geodesic's own parametrisation, pointing away from the vertex (an arc is drawn there)
+   out.tangents=rs.filter(r=>r.geo).map(r=>{const sa=H.sampleGeodesic(r.geo,64);const q=H.C(at.x+1e-6,at.y);let i=0,best=Infinity;for(let k=0;k<sa.length;k++){const d2=H.abs(H.sub(sa[k],at));if(d2<best){best=d2;i=k;}}
+    return H.unit(H.sub(sa[Math.min(sa.length-1,i+2)],sa[Math.max(0,i-2)]));});out.arc=angleArc(at,out.tangents,0.35);}}
+ else if(kind==='area'){const v=rs[0].points;out.value=H.polygonArea(v);out.perimeter=H.polygonPerimeter(v);out.sum=H.polygonAngles(v).reduce((a,b)=>a+b,0);out.anchor=centroid(v.filter(q=>H.abs(q)<1));out.points=v;}
+ else if(kind==='length'){const r=rs[0],a=r.from||(r.geo&&r.geo.endpoints[0]),b=r.to||(r.geo&&r.geo.endpoints[1]);
+  if(r.geo&&a&&b){out.value=H.dist(a,b);out.segment=[a,b];out.anchor=centroid([a,b]);out.path=H.geodesicSegmentSamples(r.geo,a,b,24);}
+  else if(r.points){out.value=H.polygonPerimeter(r.points);out.anchor=centroid(r.points);out.points=r.points;}
+  else out.kind='unsupported';}
+ return out;}
+// The text the panel and the annotation show.
+function measureText(o,d,decimals=state.decimals){if(d.kind==='area'){const a=exactPi(d.value);return `area = ${a||d.value.toFixed(decimals)}; perimeter = ${Number.isFinite(d.perimeter)?d.perimeter.toFixed(decimals):'∞'}; ∠sum = ${Number.isFinite(d.sum)?d.sum.toFixed(decimals):'∞'}`;}
+ if(d.value===null||!Number.isFinite(d.value))return d.note||'unsupported selection';
+ return `${measurementName(d.kind,d.labels)} = ${annotationText(null,d.kind,d.value,decimals)}`;}
+// What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
+// the scene's non-point objects, in creation order.
+function measureLabelOf(id){const x=objectById(id);if(!x)return '?';if(x.type==='point')return x.label||'P';
+ const same=state.objects.filter(o=>o.type===x.type);const n=same.indexOf(x)+1;
+ return x.type==='geodesic'?`g${n}`:x.type==='polygon'?`P${n}`:x.type==='circle'?`c${n}`:(x.label||x.type[0].toUpperCase()+n);}
+function measurementObjects(){return state.objects.filter(o=>o.type==='measure');}
+function renderMeasurements(){const host=$('measureList');if(!host)return;host.replaceChildren();
+ const ms=measurementObjects();
+ if(!ms.length){host.innerHTML='<div class="small">No measurements yet.</div>';return;}
+ for(const o of ms){const d=measureData(o),row=document.createElement('div');row.className='mrow'+(selected.has(o.id)?' selected':'');row.dataset.measure=o.id;
+  const main=document.createElement('div');main.className='mrow-main';
+  const name=document.createElement('span');name.className='mname';name.textContent=measurementName(d.kind,d.labels)+' = ';name.title=d.labels.join(', ');
+  const val=document.createElement('span');val.className='mval';val.textContent=annotationText(null,d.kind,d.value,state.decimals);
+  main.append(name,val);
+  if(d.kind==='area'){const extra=document.createElement('span');extra.className='mval small';extra.textContent=` (perimeter ${Number.isFinite(d.perimeter)?d.perimeter.toFixed(state.decimals):'∞'}, ∠sum ${Number.isFinite(d.sum)?d.sum.toFixed(state.decimals):'∞'})`;main.appendChild(extra);}
+  const refs=document.createElement('div');refs.className='small mrefs';refs.textContent=(o.parents.map(id=>{const x=objectById(id);return x?(x.label||x.label||x.id):'?';}).join(' · '))+'  ·  '+(d.kind==='unsupported'?'cannot be measured':d.kind);
+  const tools=document.createElement('div');tools.className='mtools';
+  const show=document.createElement('label');show.className='mshow';const cb=document.createElement('input');cb.type='checkbox';cb.className='measure-show';cb.dataset.id=o.id;cb.checked=!!o.show;cb.title='Show this measurement on the figure';cb.onchange=()=>{const b=snapshot();o.show=cb.checked;commit(b);};
+  show.append(cb,document.createTextNode(' show'));
+  const nm=document.createElement('label');nm.className='mshow';const cb2=document.createElement('input');cb2.type='checkbox';cb2.className='measure-name';cb2.dataset.id=o.id;cb2.checked=!!o.annotateName;cb2.title='Show "name = value" instead of the value alone';cb2.onchange=()=>{const b=snapshot();o.annotateName=cb2.checked;commit(b);};
+  nm.append(cb2,document.createTextNode(' name'));
+  const del=document.createElement('button');del.type='button';del.className='iconbtn measure-del';del.dataset.id=o.id;del.title='Delete this measurement';del.setAttribute('aria-label','Delete measurement');del.textContent='✕';del.onclick=()=>{const b=snapshot();deleteObject(o.id);commit(b);};
+  tools.append(show,nm,del);row.append(main,refs,tools);
+  row.onclick=ev=>{if(ev.target.tagName==='INPUT'||ev.target.tagName==='BUTTON'||ev.target.tagName==='LABEL')return;selected=new Set([o.id]);schedule();};
+  row.onkeydown=ev=>{if(ev.key==='Delete'){ev.preventDefault();const b=snapshot();deleteObject(o.id);commit(b);}};
+  row.tabIndex=0;host.appendChild(row);}}
+// Drags call this: the panel and the shown annotations follow every move.
+function refreshMeasurements(){renderMeasurements();}
+// ---- Annotations on the figure ----
+function annotationPaint(){return objectPaint({style:'measurement'});}
+// An annotation's label sits just past its mark: a short offset along the mark's direction (a segment's midpoint,
+// an angle's bisector), so two annotations at one vertex do not overlap.
+function offsetPast(o,anchor){if(!anchor)return anchor;let dir=null;
+ if(o.type==='measure'){const d=measureData(o);if(d.segment)dir=H.unit(H.sub(d.segment[1],d.segment[0]));else if(d.arc){const a0=d.arc[0],a1=d.arc[d.arc.length-1];dir=H.unit(H.add(H.sub(a0,d.at),H.sub(a1,d.at)));}else if(d.path&&d.path.length>2){dir=H.unit(H.sub(d.path[d.path.length-1],d.path[0]));}
+ else if(d.points){dir=H.unit(H.sub(d.anchor,centroid(d.points)));}} // inside the figure: the label's east anchor stays in
+ if(!dir||!(H.abs(dir)>0.5))dir=H.C(Math.cos(-Math.PI/4),Math.sin(-Math.PI/4));
+ const step=0.07;return H.C(anchor.x+dir.x*step,anchor.y+dir.y*step);}
+function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint.stroke,w=paint['stroke-width']||.6;// a measurement's own mark is not a pick target: it spans what it measures, and a click there is a click on that object
+ const attrs={class:'annotation',stroke:ink,'stroke-width':w,'stroke-dasharray':paint['stroke-dasharray'],fill:'none'};
+ const labelAt=(p,txt)=>{const s=toScreen(p);if(!Number.isFinite(s.x))return;const t=el('text',{x:s.x+6,y:s.y-6,fill:ink,'font-size':paint.labelSize||12,class:'label annotation-label measure-label','data-id':o.id,'data-owner':o.id,'data-label':'1','data-annotation':'1'},group);t.textContent=txt;};
+ if(d.kind==='unsupported')return;
+ const shape=[];
+ if((d.kind==='length')&&d.path)shape.push(d.path);
+ if(d.kind==='distance'&&d.perp)shape.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
+ if(d.kind==='distance'&&d.segment)shape.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
+ if(d.kind==='geoGeo'&&d.segments)shape.push(...d.segments);
+ if(d.kind==='angle'){shape.push(...(d.arc||[]));}
+ if(d.kind==='area'&&d.points){shape.push([...d.points,d.points[0]]);}
+ for(const s2 of shape){const dd=pathD(state.view.model==='klein'?s2.map(kmap):s2,false,state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
+ labelAt(offsetPast(o,d.anchor),annotationText(o,d.kind,d.value,state.decimals,d.labels));}
+// A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
+// the vertex; the drawing is small, so this reads as an angle mark).
+function angleArc(at,tangents,radius=0.35){if(!at||!tangents||tangents.length<2)return[];
+ const u=H.unit(tangents[0]),v=H.unit(tangents[1]);const a0=Math.atan2(u.y,u.x);let delta=Math.atan2(v.y,v.x)-a0;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const n=24,scale=radius;return[Array.from({length:n+1},(_,i)=>{const a=a0+delta*i/n;const q=H.C(at.x+scale*Math.cos(a),at.y+scale*Math.sin(a));return H.abs(q)>0.999?H.scale(q,0.999/H.abs(q)):q;})];}
 function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
 function field(parent,label,value,onchange,placeholder=''){const lab=document.createElement('label');lab.textContent=label;const inp=document.createElement('input');inp.className='wide';inp.value=value;inp.placeholder=placeholder;inp.onchange=()=>{try{onchange(inp.value);}catch(e){message(e.message,true);schedule();}};lab.appendChild(inp);parent.appendChild(lab);return inp;}
 function exactField(parent,label,expr,replace){return H.isNumericExpr(expr)?field(parent,label,'',v=>replace(v?H.parseExpr(v):H.Num(val(expr))),fmt(val(expr))):field(parent,label,H.pretty(expr),v=>replace(v?H.parseExpr(v):expr));}
@@ -885,7 +1036,7 @@ function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;let
 // sample vertices, with the same 12 px tolerance the left-click hit stroke uses. Points are tested first
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p){const ids=state.objects.filter(o=>o.visible&&layerOK(o)).map(o=>o.id);
- let pointId=null,pd=9;
+ let pointId=null,pd=14; // a point's own radius beats everything drawn under it: a label sits ~11 px off its anchor, and rarer picks lose to the object they name
  for(const id of ids){const o=objectById(id);if(!o||o.type!=='point')continue;const r=resolve(id);if(!r||!r.point)continue;const s=toScreen(r.point);if(!Number.isFinite(s.x))continue;const d=Math.hypot(s.x-p.x,s.y-p.y);if(d<pd){pd=d;pointId=id;}}
  if(pointId)return pointId;
  let best=null,bd=12;const order=ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
@@ -965,20 +1116,44 @@ function startDrag(ev){const p=pointerPos(ev),z=fromScreen(p);let id=targetId(ev
  const r=o&&resolve(id);drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,id:o&&o.type==='point'?id:o&&o.type==='polygon'?id:null,polygon:r&&r.points};selected=id?new Set([id]):new Set();if(drag.id)$('canvas').setPointerCapture(ev.pointerId);schedule();}function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p);updateCoords(p,z);if(!drag){if(tool==='circle'&&steps.length===1&&$('circleMode').value==='radius'){const c=resolve(steps[0]).point,q=$('quantity').value.trim();message('Hyperbolic radius = '+(q?H.pretty(H.parseExpr(q)):fmt(H.dist(c,z))));}return;}
  if(drag.kind==='label'){const o=objectById(drag.id),r=o&&resolve(drag.id);if(!o||!r)return;const base=r.point||(r.points&&centroid(r.points));if(!base)return;const s=toScreen(base),dx=p.x-s.x,dy=p.y-s.y;o.labelOffset={angle:Math.atan2(dy,dx),dist:Math.max(6,Math.min(400,Math.hypot(dx,dy)))};drag.moved=true;schedule();return;}
  if(drag.kind==='pan'){autoFit=false;drag.moved=true;const s=state.view.scale;state.view.cx=drag.view.cx-(p.x-drag.start.x)/s;state.view.cy=drag.view.cy+(p.y-drag.start.y)/s;schedule();return;}
- if(drag.id){const o=objectById(drag.id);if(o.type==='point'&&!o.parents.length){let q=snapPoint(z,o.id).z;if(state.view.model!=='halfplane'&&!o.ideal&&H.abs(q)>.999999)q=H.scale(q,.999999/H.abs(q));if(o.ideal)q=H.unit(q);if(state.angleSnap&&steps.length){const other=resolve(steps[0]).point;const a=Math.atan2(q.y-other.y,q.x-other.x),inc=state.angleSnap*Math.PI/180,len=H.abs(H.sub(q,other)),an=Math.round(a/inc)*inc;q=H.add(other,H.C(len*Math.cos(an),len*Math.sin(an)));}o.x=numberExpr(q.x);o.y=numberExpr(q.y);}else if(o.type==='polygon'){const delta=H.sub(z,drag.last);for(const pid of o.parents){const point=objectById(pid);if(point&&!point.parents.length){const v=pointValue(point),q=H.add(v,delta);point.x=numberExpr(q.x);point.y=numberExpr(q.y);}}}drag.last=z;drag.moved=true;schedule();}}
-function endDrag(ev){if(!drag)return;if((drag.id||drag.kind==='label')&&drag.moved)commit(drag.before);if(drag.kind==='pan'||!drag.moved)schedule();drag=null;}
+ if(drag.id){const o=objectById(drag.id);if(o.type==='point'&&!o.parents.length){let q=snapPoint(z,o.id).z;if(state.view.model!=='halfplane'&&!o.ideal&&H.abs(q)>.999999)q=H.scale(q,.999999/H.abs(q));if(o.ideal)q=H.unit(q);if(state.angleSnap&&steps.length){const other=resolve(steps[0]).point;const a=Math.atan2(q.y-other.y,q.x-other.x),inc=state.angleSnap*Math.PI/180,len=H.abs(H.sub(q,other)),an=Math.round(a/inc)*inc;q=H.add(other,H.C(len*Math.cos(an),len*Math.sin(an)));}o.x=numberExpr(q.x);o.y=numberExpr(q.y);}else if(o.type==='polygon'){const delta=H.sub(z,drag.last);for(const pid of o.parents){const point=objectById(pid);if(point&&!point.parents.length){const v=pointValue(point),q=H.add(v,delta);point.x=numberExpr(q.x);point.y=numberExpr(q.y);}}}drag.last=z;drag.moved=true;refreshMeasurements();schedule();}}
+function endDrag(ev){if(!drag)return;if((drag.id||drag.kind==='label')&&drag.moved)commit(drag.before);if(drag.kind==='pan'||!drag.moved)schedule();drag=null;refreshMeasurements();}
 function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.view.model==='disk'?`z = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |z| = ${H.abs(z).toFixed(4)}`:state.view.model==='klein'?`Klein k = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |k| = ${H.abs(m).toFixed(4)}`:`x + iy = ${m.x.toFixed(4)} + ${m.y.toFixed(4)}i`;}
 function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h}=size(),factor=Math.exp(-ev.deltaY*.001),before=state.view.scale,after=Math.max(20,Math.min(100000,before*factor)),world=H.C((p.x-w/2)/before+state.view.cx,(h/2-p.y)/before+state.view.cy);state.view.scale=after;state.view.cx=world.x-(p.x-w/2)/after;state.view.cy=world.y+(h/2-p.y)/after;schedule();}
 function texLabel(s){if(!s)return '';return s.includes('$')?s:'$'+s.replace(/([%&#])/g,'\\$1')+'$';}
-function labelItemsFor(o,r,model){if(!o.label)return[];const lp=labelPoint(r);if(!lp)return[];const off=o.labelOffset||(o.type==='point'?{angle:-Math.PI/4,dist:14}:{angle:-Math.PI/4,dist:7});return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabel(o.label),styleName:'label',override:undefined,style:'label',...tikzLabelPlacement(off,model)}];}
+function labelItemsFor(o,r,model){if(!o.label||o.type==='measure')return[];const lp=labelPoint(r);if(!lp)return[];const off=o.labelOffset||(o.type==='point'?{angle:-Math.PI/4,dist:14}:{angle:-Math.PI/4,dist:7});return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabel(o.label),styleName:'label',override:undefined,style:'label',...tikzLabelPlacement(off,model)}];}
 function exportItems(){
- const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o))continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
+ const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
  switch(r.kind){case'point':items.push({...base,kind:'point',point:r.point});break;case'geodesic':items.push({...base,kind:'geodesic',geo:r.geo});break;case'circle':items.push({...base,kind:'circle',center:r.center,radiusTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?exportQuantity(r.radiusExpr):r.radius.toFixed(6),radiusPGF:r.radiusExpr?pgfExpression(r.radiusExpr):r.radius.toFixed(6),measureTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?'radius = '+exportQuantity(r.radiusExpr):null});break;case'hypercycle':items.push({...base,kind:'hypercycle',circles:r.hypercycle.branches,measureTex:o.distance&&!H.isNumericExpr(o.distance)?exportQuantity(o.distance):null});break;case'horocycle':items.push({...base,kind:'horocycle',xi:r.horocycle.xi,point:r.point,measureTex:r.level&&!H.isNumericExpr(r.level)?exportQuantity(r.level):null});break;case'commonPerp':if(r.geodesic)items.push({...base,kind:'geodesic',geo:r.geodesic,measureTex:'distance '+fmt(r.distance)});break;case'measure':items.push({...base,kind:'label',point:r.point,text:texMathText(r.text)});break;case'polygon':{const points=[];r.points.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,r.points[(i+1)%r.points.length]),v,r.points[(i+1)%r.points.length],24).slice(0,-1)));items.push({...base,kind:'polygon',points});break;}case'tessellation':for(const poly of r.tessellation.polygons){const points=[];poly.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,poly[(i+1)%poly.length]),v,poly[(i+1)%poly.length],12).slice(0,-1)));items.push({...base,kind:'path',points:[...points,points[0]]});}break;default:for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch});}
  if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'disk'));
- }return items;
+ }
+ // Shown measurements are figure annotations; hidden ones are not exported at all.
+ for(const o of state.objects){if(o.type!=='measure'||!o.show||!o.visible||!layerOK(o))continue;const ann=annotationItems(o,state.view.model,true);if(ann.length)items.push(...ann);}
+ return items;
 }
+// The TikZ items of a shown measurement: the mark (a perpendicular, a segment, an angle arc, a fill) and a label
+// with the value in LaTeX (a fraction or a logarithm when the expression layer keeps it exact).
+function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
+ const val=exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
+ const lp=offsetPast(o,d.anchor);
+ const label=(p,text,extra={})=>items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:M(p),text:text,anchor:'west',styleName:'measurementLabel',...extra});
+ const paths=[];
+ if(d.path)paths.push(d.path);
+ if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
+ if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
+ if(d.segments)paths.push(...d.segments);
+ if(d.kind==='angle'){items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,points:(d.arc||[]).map(z=>M(z)),styleName:'measurement'});}
+ if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline`,points:d.points.map(z=>M(z)),fillExact:true,styleName:'measurement'});}
+ if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
+ label(lp,tex?tlabel(name,val):(name+(exactValue(d.value)||Number(d.value).toFixed(state.decimals))));
+ return items;}
+// A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
+function texMeasurementName(kind,labels){const L=(labels||[]).map(x=>x);
+ if(kind==='angle')return L.length>=3?`\\angle(${L[1]};${L[0]},${L[2]})`:`\\angle(${L[0]},${L[1]})`;
+ const nm=measurementName(kind,L);return nm.replace(/^d\(/,'\\operatorname{d}(').replace(/^s\(/,'s(').replace(/^area\(/,'\\operatorname{area}(');}
+function tlabel(name,val){const body=(name?name.replace(' = ',' = '):'')+val;return '$'+body.replace(/π/g,'\\pi ').replace(/(\d+)\\\\pi/g,'$1\\\\pi')+'$';}
 function texMathText(s){return '$'+s.replaceAll('−','-').replaceAll('∞','\\infty ').replaceAll('Infinity','\\infty ').replaceAll('π','\\pi ').replaceAll('°','^\\circ ').replaceAll('↔','\\leftrightarrow ').replaceAll('→','\\to ')+'$';}
 function exportTikZ(){return tikzDocument(exportItems(),state.view.model,state.styles.preset||'paper');}
 function exportSVG(){const clone=$('canvas').cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);if(!confirm('Include the grid?'))clone.querySelectorAll('[data-grid]').forEach(e=>e.remove());if(!confirm('Include the model boundary?'))clone.querySelectorAll('[data-boundary]').forEach(e=>e.remove());if(!confirm('Include labels?'))clone.querySelectorAll('[data-label]').forEach(e=>e.remove());clone.querySelectorAll('.hit,.handle').forEach(e=>e.remove());for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}';clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
