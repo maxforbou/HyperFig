@@ -528,7 +528,8 @@ function triangleTiling(P,Q,R,layers=1,sort=true){
   {points:[disk(e.m,A),disk(e.m,origin),disk(e.m,D)],shaded:true,starKey:e.starKey}
  ]));
  const polygonLayers=records.map(layer=>{const stars=new Map();for(const e of layer)if(!stars.has(e.starKey))stars.set(e.starKey,e.starMatrix);return[...stars].map(([starKey,m])=>{const points=[];for(let j=0;j<R;j++){const z=mm(m,Z[j]);if(P>2)points.push(disk(z,A));points.push(disk(z,B));}return{points,starKey};});});
- return{p:P,q:Q,r:R,triangleLayers,polygonLayers,triangles:triangleLayers.flat(),polygons:polygonLayers.flat()};
+ const triangles=triangleLayers.flat(),colours=checkerTriangleColours(triangles);if(colours)triangles.forEach((tile,i)=>tile.shaded=colours[i]);
+ return{p:P,q:Q,r:R,triangleLayers,polygonLayers,triangles,polygons:polygonLayers.flat()};
 }
 function tileCentre(poly){return scale(poly.reduce(add,C()),1/poly.length);}
 // A regular polygon has the same vertex cycle everywhere. Rotating about every vertex therefore gives
@@ -541,6 +542,12 @@ function regularCoronaTiling(p,q,layers){const seed=triangleTiling(2,q,p,1,false
 function regularTiling(p,q,layers=1){p=Number(p);q=Number(q);layers=Number(layers);if(![p,q,layers].every(Number.isInteger)||p<3||q<3||layers<1)throw Error('p and q must be integers at least 3, and Layers a positive integer.');if((p-2)*(q-2)<=4)throw Error('A hyperbolic {p,q} tiling needs (p−2)(q−2)>4.');
  const out=q>p?regularCoronaTiling(p,q,layers):triangleTiling(2,q,p,layers).polygonLayers.map(layer=>layer.map(x=>x.points));if(out.reduce((n,x)=>n+x.length,0)>20000)throw Error('More than 20,000 polygons; reduce Layers.');return{polygons:out.flat(),layers:out,branch:q>p?'geometric-bfs':'triangle-group'};
 }
+// Checkerboard colours are the reflection parity, propagated across shared edges from
+// the base ABC/ACD pair. No word-traversal assumptions or floating-point tile deduplication.
+function checkerTriangleColours(triangles){const edge=new Map(),neighbours=triangles.map(()=>[]),point=z=>Math.round(z.x*1e9)+','+Math.round(z.y*1e9);
+ triangles.forEach((tile,i)=>tile.points.forEach((a,j)=>{const key=[point(a),point(tile.points[(j+1)%3])].sort().join('|'),old=edge.get(key);if(old===undefined)edge.set(key,i);else if(old!==i){neighbours[old].push(i);neighbours[i].push(old);}}));
+ const colours=Array(triangles.length);for(let start=0;start<triangles.length;start++)if(colours[start]===undefined){colours[start]=false;const queue=[start];for(let at=0;at<queue.length;at++)for(const n of neighbours[queue[at]]){const opposite=!colours[queue[at]];if(colours[n]===undefined){colours[n]=opposite;queue.push(n);}else if(colours[n]!==opposite)return null;}}return colours;
+}
 // Null means that the edge-adjacency graph is not bipartite; otherwise one boolean per polygon.
 function bipartiteTileColours(polygons){const edge=new Map(),neighbours=polygons.map(()=>[]),point=z=>Math.round(z.x*1e8)+','+Math.round(z.y*1e8);
  polygons.forEach((poly,i)=>poly.forEach((a,j)=>{const key=[point(a),point(poly[(j+1)%poly.length])].sort().join('|'),old=edge.get(key);if(old===undefined)edge.set(key,i);else if(old!==i){neighbours[old].push(i);neighbours[i].push(old);}}));
@@ -549,7 +556,7 @@ function bipartiteTileColours(polygons){const edge=new Map(),neighbours=polygons
 function polygonsFix(p){return p;}
 function reflectObjectSamples(samples,g){return samples.map(branch=>branch.map(z=>reflectPoint(z,g)));}
 
-root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,seedTessellation,triangleTiling,regularCoronaTiling,regularTiling,bipartiteTileColours,tileCentre,reflectObjectSamples};
+root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,seedTessellation,triangleTiling,regularCoronaTiling,regularTiling,bipartiteTileColours,checkerTriangleColours,tileCentre,reflectObjectSamples};
 })(typeof window!=='undefined'?window:globalThis);
 // ==== END GEOMETRY ====
 // ==== EXPORT (pure, Node-testable) ====
