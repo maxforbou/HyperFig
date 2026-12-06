@@ -1045,6 +1045,20 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
   }finally{await browser.close();}
  });
+ test('tool options have no horizontal overflow at 1280x800 for any tool',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const tools=await page.locator('#tools [data-tool]').evaluateAll(buttons=>buttons.map(b=>b.dataset.tool));
+   for(const id of tools){
+    await page.click(`[data-tool="${id}"]`);await page.waitForFunction(id=>document.getElementById('toolStrip').dataset.tool===id,id);
+    const result=await page.evaluate(()=>{const strip=document.getElementById('toolStrip'),rect=strip.getBoundingClientRect(),controls=[...strip.querySelectorAll('input,select,.tilecount')].filter(e=>e.getClientRects().length&&!(e.closest('[hidden]'))),bounds=controls.map(e=>{const r=e.getBoundingClientRect();return{tag:e.id||e.tagName,left:r.left,right:r.right};});return{client:strip.clientWidth,scroll:strip.scrollWidth,rect:[rect.left,rect.right],bounds};});
+    assert(result.scroll<=result.client+1,`${id}: strip overflows (${result.scroll} > ${result.client}): ${JSON.stringify(result)}`);
+    for(const b of result.bounds)assert(b.left>=result.rect[0]-1&&b.right<=result.rect[1]+1,`${id}: control ${b.tag} is cut off: ${JSON.stringify(b)}`);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('R activates Measure, T activates Text, and M still cycles models',async()=>{
   const {browser,page,errors}=await launch();
   try{
