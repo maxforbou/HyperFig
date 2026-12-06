@@ -475,9 +475,9 @@ function seedTessellation(p,q,depth=2){const R=acosh(1/Math.tan(Math.PI/p)/Math.
 // Layered (P,Q,R) tilings. This is the owner's finite-state generator, with interval matrices
 // replaced by doubles. Words are retained exactly: no generated element needs floating-point deduplication.
 function triangleTiling(P,Q,R,layers=1,sort=true){
- [P,Q,R]=[P,Q,R].map(Number);if(sort)[P,Q,R]=[P,Q,R].sort((a,b)=>a-b);layers=Number(layers);
+ const requestedP=Number(P),requestedQ=Number(Q),requestedR=Number(R);[P,Q,R]=[P,Q,R].map(Number);if(sort)[P,Q,R]=[P,Q,R].sort((a,b)=>a-b);layers=Number(layers);
  if(![P,Q,R,layers].every(Number.isInteger)||P<2||Q<2||R<2||layers<1)throw Error('P, Q, R must be integers at least 2, and Layers a positive integer.');
- if(1/P+1/Q+1/R>=1)throw Error('A hyperbolic triangle tiling needs 1/P + 1/Q + 1/R < 1.');
+ if(P*Q+Q*R+R*P>=P*Q*R)throw Error('A hyperbolic triangle tiling needs 1/P + 1/Q + 1/R < 1.');
  const I=[1,0,0,1],mm=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]];
  const rot=t=>{const c=Math.cos(t/2),s=Math.sin(t/2);return[c,s,-s,c];},up=t=>[Math.exp(t/2),0,0,Math.exp(-t/2)];
  const apply=(m,z)=>{const nx=m[0]*z.x+m[1],ny=m[0]*z.y,dx=m[2]*z.x+m[3],dy=m[2]*z.y,dd=dx*dx+dy*dy;return{x:(nx*dx+ny*dy)/dd,y:(ny*dx-nx*dy)/dd};};
@@ -553,8 +553,15 @@ function triangleTiling(P,Q,R,layers=1,sort=true){
   {points:[disk(e.m,A),disk(e.m,origin),disk(e.m,D)],shaded:true,starKey:e.starKey}
  ]));
  const polygonLayers=records.map(layer=>{const stars=new Map();for(const e of layer)if(!stars.has(e.starKey))stars.set(e.starKey,e.starMatrix);return[...stars].map(([starKey,m])=>{const points=[];for(let j=0;j<R;j++){const z=mm(m,Z[j]);if(P>2)points.push(disk(z,A));points.push(disk(z,B));}return{points,starKey};});});
+ // The sorted automaton supplies reliable triangle layers. If the user's R names another vertex,
+ // construct just that polygon family: regular coronas for P=2, native alternating stars otherwise.
+ let requestedLayers=polygonLayers;
+ if(sort&&requestedR!==R){
+  if(P===2&&requestedR>=3)requestedLayers=regularCoronaTiling(requestedR,R,layers).map(layer=>layer.map(points=>({points})));
+  else if(P>2)requestedLayers=triangleTiling(requestedP,requestedQ,requestedR,layers,false).polygonLayers;
+ }
  const triangles=triangleLayers.flat(),colours=checkerTriangleColours(triangles);if(colours)triangles.forEach((tile,i)=>tile.shaded=colours[i]);
- return{p:P,q:Q,r:R,triangleLayers,polygonLayers,triangles,polygons:polygonLayers.flat()};
+ return{p:P,q:Q,r:requestedR,triangleLayers,polygonLayers:requestedLayers,triangles,polygons:requestedLayers.flat()};
 }
 function tileCentre(poly){return scale(poly.reduce(add,C()),1/poly.length);}
 // A regular polygon has the same vertex cycle everywhere. Rotating about every vertex therefore gives
@@ -629,6 +636,8 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 % HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
+function tikzTilingSide(s){const point=p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`;if(s.kind==='tileLine')return`${point(s.a)} -- ${point(s.b)}`;
+ return`${point(s.a)} arc[radius=${s.radius.toFixed(6)},start angle=${(s.start*180/Math.PI).toFixed(4)},delta angle=${(s.delta*180/Math.PI).toFixed(4)}]`;}
 function tikzDocument(items,model='disk',preset='paper',paperScale=false){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
  const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperFig coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
@@ -640,7 +649,9 @@ function tikzDocument(items,model='disk',preset='paper',paperScale=false){const 
     a label would put its neighbours and the polygon outside the scope. */
  for(const it of items.filter(it=>it.kind!=='text'&&it.kind!=='label').concat(items.filter(it=>it.kind==='text'||it.kind==='label'))){if(scopeOpen&&(it.kind==='text'||it.kind==='label')){lines.push(String.raw`\end{scope}`);scopeOpen=false;}const ovNote=styleComment(it.styleName||'main',it.override);lines.push(`% ${ovNote?String(it.comment||it.id||'object').replace(' / '+ovNote,''):(it.comment||it.id||'object')}`);const usesLn=tikzColour(effectiveColorOf(it,preset),presetOf(preset))==='hypLn';if(usesLn)lines.push(tikzDefineHypLn(tikzObjectColour(effectiveColorOf(it,preset),presetOf(preset))));
  const ovs=tikzStyleOptions(it,preset),styleRef=tikzStyleKey(it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null)),s=[styleRef,...ovs].filter(Boolean).join(','),styleList=s;const note=styleComment(styleRef||it.styleName||'main',it.override);if(note)lines.push(`% ${note}`);
-  if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
+  if(it.kind==='tilePolygon'&&it.filled){const path=it.sides.map(tikzTilingSide).join(' ')+' -- cycle',colour=tikzColour(effectiveColorOf(it,preset),presetOf(preset))||tikzObjectColour(effectiveColorOf(it,preset),presetOf(preset));lines.push(`\\fill[${colour},fill opacity=${Math.max(0,Math.min(1,it.fillOpacity??.16)).toFixed(2)}] ${path};`);}
+  else if(it.kind==='tileArc'||it.kind==='tileLine')lines.push(`\\draw[hypArcStyle,${s}] ${tikzTilingSide(it)};`);
+  else if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='geodesic'){const[a,b]=it.geo.endpoints;if(insideKlein){const A=klein(a),B=klein(b);lines.push(`\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`);}else{const macro=it.geo.diameter?'hypDiameter':'hypGeodesic';lines.push(`\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`);}}
   else if(it.kind==='circle')lines.push(`\\hypCircle[${s}]{${it.center.x.toFixed(6)}}{${it.center.y.toFixed(6)}}{${it.radiusPGF||it.radiusTex}}`);
   else if(it.kind==='polygon'){const pts=it.points||[];const closed=[...pts,pts[0]];
@@ -1046,7 +1057,7 @@ const TOOL_GROUPS=[
  ['Delete',['delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
-const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',triangleTiling:'Set ordered P, Q, R, Layers, colouring and Draw above, then click to tile by triangles or R-polygons.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function preferredAngleUnit(){try{const unit=localStorage.getItem('hyperfig.angleUnit');if(ANGLE_UNITS.includes(unit))return unit;}catch(e){}return 'radians';}
 function preferredTheme(){try{const t=localStorage.getItem('hyperfig.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
@@ -1241,10 +1252,11 @@ function drawPolygonModel(o,g,r){const outline=polygonGeodesicOutline(r.points,'
  const paint=objectPaint(o);
  el('path',{d,fill:paint.fill==='none'?'none':paint.stroke,'fill-opacity':paint['fill-opacity']??.09,stroke:'none',class:'poly-fill','data-id':o.id},g);}
 function drawTriangleTiling(o,g,r){const showTriangles=r.draw!=='polygons',showPolygons=r.draw!=='triangles';
- const drawTile=(tile,shaded,style,kind,index)=>{const obj={...o,style},paint=objectPaint(obj),outline=polygonGeodesicOutline(tile.points||tile,'disk'),d=pathD(outline,true,state.view.model==='klein');if(!d)return;
-  el('path',{d,stroke:paint.stroke,'stroke-width':paint['stroke-width'],'stroke-dasharray':paint['stroke-dasharray'],fill:shaded?paint.stroke:'none','fill-opacity':shaded?.16:0,class:'object tiling-tile','data-id':o.id,'data-tile-kind':kind,'data-tile-index':index},g);screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([tile.points||tile]));};
- if(showTriangles){const style=r.draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)drawTile(tile,r.colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style,'triangle',i++);}
- if(showPolygons){const colours=r.colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)drawTile(tile,!!colours&&colours[i],o.style,'polygon',i++);}
+ const drawTile=(tile,shaded,style,kind,index)=>{const paint=objectPaint({...o,style}),d=tilingPathD(tilingSides(tile.points||tile,state.view.model),true);if(!d)return;
+  el('path',{d,stroke:'none',fill:shaded?paint.stroke:'none','fill-opacity':shaded?.16:0,class:'object tiling-tile','data-id':o.id,'data-tile-kind':kind,'data-tile-index':index},g);screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([tile.points||tile]));};
+ const outline=(tiles,style)=>{const paint=objectPaint({...o,style});for(const s of tilingUniqueSides(tiles,state.view.model))el('path',{d:tilingPathD([s]),stroke:paint.stroke,'stroke-width':paint['stroke-width'],'stroke-dasharray':paint['stroke-dasharray'],fill:'none',class:'object tiling-edge','data-id':o.id},g);};
+ if(showTriangles){const style=r.draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)drawTile(tile,r.colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style,'triangle',i++);outline(r.tiling.triangles,style);}
+ if(showPolygons){const colours=r.colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)drawTile(tile,!!colours&&colours[i],o.style,'polygon',i++);outline(r.tiling.polygons,o.style);}
 }
 // Boundary is semantic model furniture, not an object.
  if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.fromUhp(H.C(0,0))).y,x2:w,y2:toScreen(H.fromUhp(H.C(0,0))).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
@@ -1265,6 +1277,27 @@ function drawTriangleTiling(o,g,r){const showTriangles=r.draw!=='polygons',showP
  if(!missingObjects.length&&$('message').dataset.missing==='1'){delete $('message').dataset.missing;$('message').classList.remove('error');if(!textEditor)$('message').textContent='';}
  updateObjectList();updateInspector();renderMeasurements();$('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;$('zoom').textContent=Math.round(state.view.scale/(Math.min(size().w,size().h)*.43)*100)+'%';
 }
+// Triangle-tile sides and their keys are shared by the canvas and both exporters.
+function tilingSide(a,b,model){
+ if(model==='klein')return{kind:'tileLine',a:H.klein(a),b:H.klein(b)};
+ const M=model==='halfplane'?z=>H.uhp(z):z=>z,g=H.geodesicFromPoints(a,b),A=M(a),B=M(b),mid=M(H.geodesicSegmentSamples(g,a,b,2)[1]);
+ if(model==='disk'&&g.diameter)return{kind:'tileLine',a:A,b:B};
+ let c=g.c,radius=g.r;
+ if(model==='halfplane'){
+  const det=H.cross(H.sub(B,A),H.sub(mid,A));
+  if(Math.abs(det)<1e-12*Math.max(1,H.abs(H.sub(B,A))*H.abs(H.sub(mid,A))))return{kind:'tileLine',a:A,b:B};
+  const circle=H.circumcircle(A,mid,B);c=circle.center;radius=circle.radius;
+ }
+ const start=Math.atan2(A.y-c.y,A.x-c.x),end=Math.atan2(B.y-c.y,B.x-c.x),midAngle=Math.atan2(mid.y-c.y,mid.x-c.x);
+ let delta=Math.atan2(Math.sin(end-start),Math.cos(end-start));const positive=delta>0,midSweep=positive?((midAngle-start)%H.TAU+H.TAU)%H.TAU:((start-midAngle)%H.TAU+H.TAU)%H.TAU;
+ if(midSweep>Math.abs(delta)+1e-10)delta+=positive?-H.TAU:H.TAU;
+ return{kind:'tileArc',a:A,b:B,c,radius,start,delta,points:[A,B]};
+}
+function tilingSideD(s){const a=screenFromModel(s.a),b=screenFromModel(s.b);if(s.kind==='tileLine')return` L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+ const r=s.radius*state.view.scale,large=Math.abs(s.delta)>Math.PI?1:0,sweep=s.delta>0?0:1;return` A${r.toFixed(2)} ${r.toFixed(2)} 0 ${large} ${sweep} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;}
+function tilingPathD(sides,close=false){if(!sides.length)return'';const a=screenFromModel(sides[0].a);return`M${a.x.toFixed(2)} ${a.y.toFixed(2)}`+sides.map(tilingSideD).join('')+(close?' Z':'');}
+function tilingSides(poly,model){const pts=poly.points||poly;return pts.map((a,i)=>tilingSide(a,pts[(i+1)%pts.length],model));}
+function tilingUniqueSides(polys,model){const seen=new Map();for(const poly of polys)for(const s of tilingSides(poly,model)){const key=[s.a,s.b].map(z=>Math.round(z.x*1e9)+','+Math.round(z.y*1e9)).sort().join('|');if(!seen.has(key))seen.set(key,s);}return[...seen.values()];}
 function kmap(z){return H.klein(z);}
 function drawKleinChord(o,parent,a,b){const sa=toScreen(a),sb=toScreen(b);const d=`M${sa.x.toFixed(2)} ${sa.y.toFixed(2)} L${sb.x.toFixed(2)} ${sb.y.toFixed(2)}`;el('path',{d,...svgStyle(o),class:'object','data-id':o.id},parent);el('path',{d,class:'hit','data-id':o.id},parent);}
 function polyKleinPath(vertices){const pieces=[];for(let i=0;i<vertices.length;i++){const a=vertices[i],b=vertices[(i+1)%vertices.length],sa=toScreen(a),sb=toScreen(b);pieces.push((i?'L':'M')+sa.x.toFixed(2)+' '+sa.y.toFixed(2));pieces.push('L'+sb.x.toFixed(2)+' '+sb.y.toFixed(2));}return pieces.join(' ')+' Z';}
@@ -1899,7 +1932,7 @@ function constructionClick(ev){const z=fromScreen(pointerPos(ev));if(state.view.
  case'reflect':case'rotate':case'translate':{if(!steps.length){id=targetId(ev);if(!objectById(id))return message('Choose an object.',true);steps.push(id);}else if(tool==='reflect'||tool==='translate'){o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);if(tool==='reflect')addObject('image',{parents:[steps[0],o.id],mode:'reflect'});else{const q=exactQuantity(1);addObject('image',{parents:[steps[0],o.id],mode:'translate',distance:q.expr});}steps=[];}else{const p=ensurePoint(ev,z),q=exactQuantity(Math.PI/3);addObject('image',{parents:[steps[0],p],mode:'rotate',angle:q.expr});steps=[];}break;}
  case'measure':{measureClick(ev);break;}
  case'tessellation':{const p=Number($('tessP').value),q=Number($('tessQ').value),layers=Number($('tessLayers').value);try{const t=H.regularTiling(p,q,layers);addObject('tessellation',{parents:[],p,q,layers});message(t.polygons.length.toLocaleString()+' polygons in '+layers+' vertex-corona layers.');}catch(e){message(e.message,true);}break;}
- case'triangleTiling':{const params=[$('triP').value,$('triQ').value,$('triR').value].map(Number).sort((a,b)=>a-b),layers=Number($('triLayers').value),[p,q,r]=params;try{const t=H.triangleTiling(p,q,r,layers);$('triP').value=p;$('triQ').value=q;$('triR').value=r;addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons.');}catch(e){message(e.message,true);}break;}
+ case'triangleTiling':{const [p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(Number),layers=Number($('triLayers').value);try{const t=H.triangleTiling(p,q,r,layers);addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons.');}catch(e){message(e.message,true);}break;}
  case'fundamental':{o=requireType(ev,['polygon']);if(!o)return message('Choose a polygon.',true);const depth=parseInt(prompt('Reflection depth:','2'));addObject('fundamental',{parents:[o.id],depth:Math.max(0,Math.min(5,depth||0)),style:'construction'});break;}
  case'label':{id=targetId(ev);o=objectById(id);if(!o)return;const text=prompt('Label (LaTeX-ish):',o.label);if(text!==null){o.label=text;commit();}break;}
  case'delete':{id=targetId(ev);if(o=objectById(id)){deleteObject(id);commit();}break;}
@@ -1958,9 +1991,10 @@ function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h
 function labelItemsFor(o,r,model){if(!o.label||o.type==='measure')return[];const lp=labelPoint(r);if(!lp)return[];const off=objectLabelOffset(o),styleName=o.style&&o.style!=='main'?o.style:'label';return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName,override:o.override?{...o.override}:undefined,style:styleName,...tikzLabelPlacement(off,model)}];}
 function polygonExportFill(o){const paint=objectPaint(o,'light');return {filled:paint.fill!=='none',fillOpacity:paint['fill-opacity']??.09};}
 function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangles',colouring=r.colouring||'checkerboard';
- const add=(tile,index,kind,shaded,style)=>{const points=polygonGeodesicOutline(tile.points||tile,model);out.push({id:o.id+'-'+kind+'-'+index,comment:o.id+' '+kind+' '+(index+1),kind:'polygon',points,styleName:style,override:o.override?{...o.override}:undefined,filled:!!shaded,fillOpacity:.16,fillExact:true});};
- if(draw!=='polygons'){const style=draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)add(tile,i++,'triangle',colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style);}
- if(draw!=='triangles'){const colours=colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)add(tile,i++,'polygon',!!colours&&colours[i],o.style);}
+ const add=(tile,index,kind,shaded,style)=>{const sides=tilingSides(tile.points||tile,model);out.push({id:o.id+'-'+kind+'-'+index,comment:o.id+' '+kind+' '+(index+1),kind:'tilePolygon',sides,points:sides.flatMap(s=>s.points||[s.a,s.b]),styleName:style,override:o.override?{...o.override}:undefined,filled:!!shaded,fillOpacity:.16,fillExact:true});};
+ const outline=(tiles,kind,style)=>{for(const [i,s]of tilingUniqueSides(tiles,model).entries())out.push({...s,id:o.id+'-'+kind+'-edge-'+i,comment:o.id+' '+kind+' unique edge '+(i+1),styleName:style,override:o.override?{...o.override}:undefined,points:s.points||[s.a,s.b]});};
+ if(draw!=='polygons'){const style=draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)add(tile,i++,'triangle',colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style);outline(r.tiling.triangles,'triangle',style);}
+ if(draw!=='triangles'){const colours=colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)add(tile,i++,'polygon',!!colours&&colours[i],o.style);outline(r.tiling.polygons,'polygon',o.style);}
  return out;
 }
 function exportItems(forSvg=false){

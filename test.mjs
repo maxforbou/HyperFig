@@ -79,11 +79,17 @@ test('triangle checkerboard flips across every shared edge in all seven triples 
   assert(shared>tiling.triangles.length/2,`(${P},${Q},${R}): too few shared edges to check`);
  }
 });
-test('unordered P=2 needs the geometric fallback for q>p, and R-polygon colouring is conditional',()=>{
- const a=H.triangleTiling(2,5,4,4,false),aRef=coronaOracle([a.polygonLayers[0][0].points],5,4),b=H.triangleTiling(2,7,3,4,false),bRef=coronaOracle([b.polygonLayers[0][0].points],7,4);
- const works=a.polygonLayers.every((l,i)=>l.length===aRef[i].length)&&b.polygonLayers.every((l,i)=>l.length===bRef[i].length);
- assert(!works,'the unordered P=2 automaton unexpectedly matched every corona');
- console.log(`   P=2, q>p automaton reliable: ${works}; using geometric BFS`);
+test('R selects the polygon family in any input order, and R-polygon colouring is conditional',()=>{
+ for(const[P,Q,R]of[[2,5,4],[2,7,3],[2,8,3],[3,5,4]]){
+  const got=H.triangleTiling(P,Q,R,3),sides=P===2?R:2*R;
+  assert(got.r===R,`(${P},${Q},${R}): requested R was not preserved`);
+  assert(got.polygons.every(x=>x.points.length===sides),`(${P},${Q},${R}): wrong R-polygon vertex count`);
+  const orders=P===2?Q:Array.from({length:sides},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,3);
+  assertSameLayers(got.polygonLayers.map(layer=>layer.map(x=>x.points)),expected,`(${P},${Q},${R}) requested-R coronas`);
+  assertUniqueTiles(got.polygons,`(${P},${Q},${R}) requested-R polygons`);assertVertexTouch(got.polygonLayers,`(${P},${Q},${R}) requested-R polygons`);
+  const angles=H.polygonAngles(got.polygons[0].points);
+  angles.forEach((angle,i)=>close(angle,2*Math.PI/(P===2?Q:i%2?Q:P),1e-8,`(${P},${Q},${R}) R-polygon angle`));
+ }
  assert(H.bipartiteTileColours(H.triangleTiling(2,4,5,2).polygons.map(x=>x.points))!==null,'even {5,4} adjacency should be bipartite');
  assert(H.bipartiteTileColours(H.triangleTiling(2,3,7,2).polygons.map(x=>x.points))===null,'odd {7,3} adjacency must fall back to outline');
  assert(H.bipartiteTileColours(H.triangleTiling(4,4,4,2).polygons.map(x=>x.points))!==null,'even P,Q triangle stars');
@@ -94,6 +100,8 @@ test('tiling parameters reject non-hyperbolic data and excessive layer counts in
   [()=>H.regularTiling(4,4,1),/>4/],
   [()=>H.regularTiling(7,3,0),/Layers|positive/],
   [()=>H.triangleTiling(3,3,3,1),/1\/P/],
+  [()=>H.triangleTiling(2,3,6,1),/1\/P/],
+  [()=>H.triangleTiling(6,3,2,1),/1\/P/],
   [()=>H.triangleTiling(2,3,7,0),/Layers|positive/],
   [()=>H.triangleTiling(5,5,5,4),/40,000/],
   [()=>H.regularTiling(3,7,12),/20,000/]
@@ -1400,33 +1408,48 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('three-layer {7,3} and (2,3,7) SVG/TikZ exports contain every tile and compile',async()=>{
+ test('three-layer {7,3} and (2,3,7) exact SVG/TikZ exports contain every tile and unique edge, stay small and compile',async()=>{
   const {browser,page,errors}=await launch();
   try{
    const regular=await page.evaluate(()=>{const fr=window.HyperFig;fr.newObject('tessellation',{p:7,q:3,layers:3});fr.commit();fr.render();window.confirm=()=>false;return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG()};});
    assert(regular.items===29,'{7,3} three layers: '+regular.items);
    const regularSvgTiles=new Set([...regular.svg.matchAll(/data-tile-index="(\d+)"/g)].map(m=>m[1]));assert(regularSvgTiles.size===29,'SVG regular tile count '+regularSvgTiles.size);
    if(latexCheck.status===0)compileTikZ('hyperfig-corona-73',regular.tex);
-   const triangle=await page.evaluate(()=>{const fr=window.HyperFig;fr.state.objects=[];fr.newObject('triangleTiling',{p:7,q:3,r:2,layers:3,colouring:'checkerboard',draw:'triangles'});fr.commit();fr.render();const o=fr.state.objects[0],r=fr.resolve(o.id);return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG(),p:r.tiling.p,q:r.tiling.q,r:r.tiling.r,triangles:r.tiling.triangles.length,polygons:r.tiling.polygons.length};});
-   assert(triangle.p===2&&triangle.q===3&&triangle.r===7,'triangle parameters sorted in resolve');
-   assert(triangle.items===406&&triangle.triangles===406&&triangle.polygons===29,JSON.stringify(triangle));
+   const triangle=await page.evaluate(()=>{const fr=window.HyperFig;fr.state.objects=[];fr.newObject('triangleTiling',{p:2,q:3,r:7,layers:3,colouring:'checkerboard',draw:'triangles'});fr.commit();fr.render();const o=fr.state.objects[0],r=fr.resolve(o.id),items=fr.exportItems(),edges=items.filter(x=>x.kind==='tileArc'||x.kind==='tileLine'),point=z=>Math.round(z.x*1e9)+','+Math.round(z.y*1e9),expected=new Set();for(const tile of r.tiling.triangles)for(let i=0;i<3;i++)expected.add([point(tile.points[i]),point(tile.points[(i+1)%3])].sort().join('|'));
+    return{items:items.length,fills:items.filter(x=>x.kind==='tilePolygon').length,edges:edges.length,uniqueEdges:new Set(edges.map(s=>[point(s.a),point(s.b)].sort().join('|'))).size,expectedEdges:expected.size,tex:fr.exportTikZ(),svg:fr.exportSVG(),p:r.tiling.p,q:r.tiling.q,r:r.tiling.r,triangles:r.tiling.triangles.length,polygons:r.tiling.polygons.length};});
+   assert(triangle.p===2&&triangle.q===3&&triangle.r===7,'canonical triangle parameters');
+   assert(triangle.items===1092&&triangle.fills===406&&triangle.edges===686&&triangle.triangles===406&&triangle.polygons===29,JSON.stringify(triangle));
+   assert(triangle.uniqueEdges===triangle.expectedEdges&&triangle.edges===triangle.expectedEdges,'each shared triangle edge is emitted exactly once');
    assert((triangle.svg.match(/data-tile-kind="triangle"/g)||[]).length===406,'SVG triangle count');
+   assert((triangle.svg.match(/class="object tiling-edge"/g)||[]).length===686,'SVG unique triangle-edge count');
+   assert(Buffer.byteLength(triangle.tex)<200000,'three-layer all-triangles TikZ is '+Buffer.byteLength(triangle.tex)+' bytes');
+   assert(/arc\[radius=/.test(triangle.tex)&&!/\\hypArc\[|\\hypPolygon\[/.test(triangle.tex),'TikZ uses direct exact arc commands');
    if(latexCheck.status===0)compileTikZ('hyperfig-corona-237',triangle.tex);
-   const modes=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.draw='polygons';fr.render();const polygons=fr.exportItems();o.draw='both';fr.render();const both=fr.exportItems();return{polygons:polygons.length,both:both.length,polyStyles:both.filter(x=>x.comment?.includes('polygon')===false).length};});
-   assert(modes.polygons===29&&modes.both===435,'R-polygon and combined export modes: '+JSON.stringify(modes));
+   const modes=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0],count=()=>{const items=fr.exportItems();return{items:items.length,fills:items.filter(x=>x.kind==='tilePolygon').length,edges:items.filter(x=>x.kind==='tileArc'||x.kind==='tileLine').length};};o.draw='polygons';fr.render();const polygons=count();o.draw='both';fr.render();return{polygons,both:count(),tex:fr.exportTikZ()};});
+   assert(modes.polygons.items===169&&modes.polygons.fills===29&&modes.polygons.edges===140,'R-polygon fills and unique edges: '+JSON.stringify(modes.polygons));
+   assert(modes.both.items===1261&&modes.both.fills===435&&modes.both.edges===826,'combined export mode: '+JSON.stringify(modes.both));
+   assert(Buffer.byteLength(modes.tex)<200000,'three-layer combined TikZ is '+Buffer.byteLength(modes.tex)+' bytes');
+   if(latexCheck.status===0)compileTikZ('hyperfig-corona-237-both',modes.tex);
+   const geometry=await page.evaluate(()=>{const H=window.HyperGeometry,fr=window.HyperFig,o=fr.state.objects[0],out={};for(const model of['disk','klein','halfplane']){setModel(model);const r=fr.resolve(o.id),M=model==='disk'?z=>z:model==='klein'?H.klein:H.uhp;let radial=0,collinear=0,angular=0;for(const tile of r.tiling.triangles)for(let i=0;i<3;i++){const a=tile.points[i],b=tile.points[(i+1)%3],s=tilingSide(a,b,model),mid=M(H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,2)[1]);if(s.kind==='tileArc'){radial=Math.max(radial,Math.abs(H.abs(H.sub(s.a,s.c))-s.radius),Math.abs(H.abs(H.sub(s.b,s.c))-s.radius),Math.abs(H.abs(H.sub(mid,s.c))-s.radius));const ma=Math.atan2(mid.y-s.c.y,mid.x-s.c.x),span=s.delta>0?((ma-s.start)%H.TAU+H.TAU)%H.TAU:((s.start-ma)%H.TAU+H.TAU)%H.TAU;angular=Math.max(angular,Math.max(0,span-Math.abs(s.delta)));}else{collinear=Math.max(collinear,Math.abs(H.cross(H.sub(s.b,s.a),H.sub(mid,s.a)))/Math.max(1e-15,H.abs(H.sub(s.b,s.a))));}}out[model]={radial,collinear,angular};}return out;});
+   for(const[model,g]of Object.entries(geometry)){close(g.radial,0,2e-8,model+' exact arc radius');close(g.collinear,0,2e-8,model+' straight-side midpoint');close(g.angular,0,1e-8,model+' arc follows the segment');}
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('tiling tool options sort inline, reject invalid input, and legacy depth still loads',async()=>{
+ test('tiling tool preserves input order and R, rejects invalid input without placing an object, and loads legacy depth',async()=>{
   const {browser,page,errors}=await launch();
   try{
    await page.evaluate(()=>{window.prompt=()=>{throw Error('prompt() must not be used');};});
    await page.click('[data-tool="triangleTiling"]');await page.evaluate(()=>setToolOptionsOpen(true));
-   await page.fill('#triP','7');await page.fill('#triQ','3');await page.fill('#triR','2');await page.fill('#triLayers','1');
-   assert((await page.textContent('#triCount')).startsWith('14 triangles'),'initial 2R triangle count');
+   await page.fill('#triP','2');await page.fill('#triQ','3');await page.fill('#triR','6');await page.fill('#triLayers','1');
+   assert((await page.textContent('#triCount')).includes('1/P'),'(2,3,6) is rejected inline by exact integer validation');
+   await page.mouse.click(400,300);await page.waitForTimeout(100);
+   assert(await page.evaluate(()=>window.HyperFig.state.objects.filter(x=>x.type==='triangleTiling').length===0),'rejected canvas construction placed an object');
+   await page.fill('#triP','2');await page.fill('#triQ','5');await page.fill('#triR','4');
+   assert((await page.textContent('#triCount')).startsWith('10 triangles'),'initial sorted 2R triangle count');
    await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='triangleTiling'));
-   let obj=await page.evaluate(()=>window.HyperFig.state.objects.find(x=>x.type==='triangleTiling'));
-   assert(obj.p===2&&obj.q===3&&obj.r===7&&obj.layers===1,'canvas construction sorts P,Q,R: '+JSON.stringify(obj));
+   let obj=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='triangleTiling'),t=fr.resolve(o.id).tiling;return{...o,vertices:t.polygons[0].points.length,resolvedR:t.r};});
+   assert(obj.p===2&&obj.q===5&&obj.r===4&&obj.layers===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves P,Q,R and requested polygon family: '+JSON.stringify(obj));
+   assert(await page.inputValue('#triP')==='2'&&await page.inputValue('#triQ')==='5'&&await page.inputValue('#triR')==='4','inputs are not sorted after construction');
    await page.fill('#triP','3');await page.fill('#triQ','3');await page.fill('#triR','3');
    assert((await page.textContent('#triCount')).includes('1/P'),'non-hyperbolic triangle rejected inline');
    await page.fill('#triP','5');await page.fill('#triQ','5');await page.fill('#triR','5');await page.fill('#triLayers','4');
