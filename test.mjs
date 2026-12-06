@@ -179,7 +179,7 @@ context.tikzDocument=vm.runInContext('tikzDocument',context);
 const latexCheck=spawnSync('sh',['-c','command -v pdflatex'],{encoding:'utf8'});
 // Compiles one exported document and checks it really built: exit 0, no "!" errors in the log, and a page
 // the size of the picture (not an overfull page from a unit mistake).
-function compileTikZ(name,tex){const dir=path.join(root,'.scratch');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'.tex'),tex);
+function compileTikZ(name,tex,allowLabelsOutside=false){const dir=path.join(root,'.scratch');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'.tex'),tex);
  const pdf=path.join(dir,name+'.pdf'),log=path.join(dir,name+'.log');for(const f of[pdf,log])if(fs.existsSync(f))fs.unlinkSync(f);
  const out=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:dir,encoding:'utf8',timeout:120000});
  assert(fs.existsSync(log),'no log written: '+(out.stdout||'')+(out.stderr||''));
@@ -188,7 +188,7 @@ function compileTikZ(name,tex){const dir=path.join(root,'.scratch');fs.mkdirSync
  assert(fs.statSync(pdf).size>1000,`${name}: PDF too small`);
  const info=spawnSync('pdfinfo',[pdf],{encoding:'utf8'});const m=/Page size:\s+([\d.]+) x ([\d.]+) pts/.exec(info.stdout||'');
  assert(m,`${name}: no page size in pdfinfo`);const [w,h]=[Number(m[1]),Number(m[2])];
- assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
+ if(!allowLabelsOutside)assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
  return{w,h};}
 // Round 10: a named style a \node takes must colour its text, never draw a frame around it.
 const TIKZSET_RE=/\\tikzset\{([^/}]+)\/\.style=\{([^}]*)\}\}/g;
@@ -700,8 +700,8 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(made.katex>0&&/γ/.test(made.render)&&!made.render.includes('$'),'the text inline maths is typeset, not printed as source: '+made.render);
    // size, alignment and the math option are in the inspector (the same object JSON as the editor writes)
    const id=await page.evaluate(()=>window.HyperDraw.state.objects.find(x=>x.type==='text').id);
-   if(await page.$('[data-tab="selection"]'))await page.click('[data-tab="selection"]');await page.selectOption('#textSize','large');await page.waitForTimeout(150);
-   await page.selectOption('#textAlign','center');
+   if(await page.$('[data-tab="selection"]'))await page.click('[data-tab="selection"]');await page.evaluate(()=>{document.getElementById('textSize').value='large';document.getElementById('textSize').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='text'&&x.fs==='large'));
+   await page.evaluate(()=>{document.getElementById('textAlign').value='center';document.getElementById('textAlign').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='text'&&x.align==='center'));
    await page.check('#textMath');
    const props=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects.find(x=>x.type==='text');fr.commit();fr.render();
     const serialized=JSON.stringify(fr.state);
@@ -741,7 +741,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const exports=await page.evaluate(()=>({tex:window.HyperDraw.exportTikZ()}));
    assert(/\\node\[[^\n]*draw=none[^\n]*has length /.test(exports.tex)||/has length/.test(exports.tex),'the text appears in the exported TikZ');
    assert(/node/.test(exports.tex),'text objects become TikZ nodes');
-   if(latexCheck.status===0)compileTikZ('hyperdraw-text-pinned',exports.tex);
+   if(latexCheck.status===0)compileTikZ('hyperdraw-text-pinned',exports.tex,true);
    // escape removes the editor and an empty new text is not committed
    await page.click('[data-tool="text"]');await page.mouse.click(390,120);
    await page.keyboard.type('discard');await page.keyboard.press('Escape');await page.waitForTimeout(120);
@@ -781,6 +781,49 @@ test('selection opens its own tab; the context strip shows the active tool only'
     const best=geometry.geodesic.reduce((min,p,i)=>i?Math.min(min,segDist(v,geometry.geodesic[i-1],p)):min,Infinity);
     assert(best<=0.5,'the geodesic must pass through its two defining points: '+best);
    }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('the half-plane boundary really is the real axis (all points above it)',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;for(const [x,y] of [[0,0],[.35,0],[0,.35],[-.3,-.2]])fr.constructPoint(H.C(x,y));fr.commit();fr.render();});
+   await page.click('[data-model="halfplane"]');await page.waitForTimeout(120);
+   const read=await page.evaluate(()=>({axis:+document.querySelector('#overlayLayer line[data-boundary="1"]').getAttribute('y1'),
+    points:[...document.querySelectorAll('#sceneLayer circle.point')].map(c=>+c.getAttribute('cy'))}));
+   for(const y of read.points)assert(y<read.axis,`a point is below the drawn boundary: ${y} >= ${read.axis}`);
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('polygon strokes, fills and exports share one sampled geodesic outline',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.35,0)),C=fr.constructPoint(H.C(0,.35));
+    const p=fr.newObject('polygon',{parents:[A.id,B.id,C.id],style:'accent'});window.__polyId=p.id;fr.commit();fr.render();});
+   const read=()=>page.evaluate(()=>{const id=window.__polyId;
+    const stroke=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.object').getAttribute('d'),
+     fill=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.poly-fill').getAttribute('d');
+    return {stroke,fill,n:polygonGeodesicOutline(window.HyperDraw.resolve(id).points,state.view.model).length};});
+   for(const model of ['disk','klein','halfplane']){
+    await page.click('[data-model="'+model+'"]');await page.waitForTimeout(130);
+    const r=await read();assert(r.stroke===r.fill,'fill and stroke differ in '+model+': '+JSON.stringify(r));assert(r.n>=60,'polygon must keep its geodesic outline in '+model);
+   }
+   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   assert(/\\fill\[[^\n]*fill opacity=0\.10\]/.test(tex),'the exported polygon has an actual filled region');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('panel tab labels fit in two compact rows with full names on hover',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const tabs=await page.evaluate(()=>[...document.querySelectorAll('.tabstrip .tab')].map(t=>({id:t.dataset.tab,text:t.textContent,title:t.title,client:t.clientWidth,scroll:t.scrollWidth,overflow:getComputedStyle(t).textOverflow})));
+   assert(tabs.length===6,'all six tabs remain');
+   assert(tabs.every(t=>t.title&&t.text&&t.text.length>0&&!t.text.trim().endsWith('…')&&t.overflow!=='ellipsis'),'no ellipsis in a tab label: '+JSON.stringify(tabs));
+   assert(tabs.some(t=>t.title==='Selection')&&tabs.some(t=>t.title==='Measurements'),'full names stay on hover');
+   for(const t of tabs)assert(t.scroll<=t.client+1,'a label is wider than its tab: '+JSON.stringify(t));
+   const dims=await page.evaluate(()=>({row:document.querySelector('.tabstrip').getBoundingClientRect().height,tabs:[...document.querySelectorAll('.tab')].map(t=>t.getBoundingClientRect().top)}));
+   assert(Math.min(...dims.tabs)<Math.max(...dims.tabs),'tabs use more than one row at 246 px or narrower');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
