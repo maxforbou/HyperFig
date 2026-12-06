@@ -1053,7 +1053,7 @@ const val=e=>H.evalExpr(e), numberExpr=n=>H.Num(Number(n));
 const MEASUREMENT_LABEL_POSITIONS_KEY='hyperfig.measurementLabelPositions';
 // Keep a browser-local copy of the current scene's custom measurement anchors. Scene JSON remains authoritative:
 // loading a legacy scene clears this map rather than applying positions from an unrelated previous scene.
-function saveMeasurementLabelPositions(){const positions={};for(const o of state.objects)if(o.type==='measure'&&o.labelPosition)positions[o.id]={...o.labelPosition};try{localStorage.setItem(MEASUREMENT_LABEL_POSITIONS_KEY,JSON.stringify(positions));}catch(e){}}
+function saveMeasurementLabelPositions(){const positions={};for(const o of state.objects)if(o.type==='measure'&&o.labelOffset)positions[o.id]={...o.labelOffset};try{localStorage.setItem(MEASUREMENT_LABEL_POSITIONS_KEY,JSON.stringify(positions));}catch(e){}}
 function saveText(){return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
@@ -1626,17 +1626,22 @@ function angleLabelPoint(d,ratio=1){
  const radial=H.unit(H.sub(mid,d.at)),base=(0.35+(9*2.54/72)/3)*ratio;
  return H.add(d.at,H.scale(radial,base));
 }
-// Default labels keep their paper size. A dragged label instead has an absolute disk-model anchor, so canvas,
-// SVG and TikZ all show the same position relative to the figure and width mode scales it with the geometry.
+// Default labels keep their paper size. Dragged labels carry {x,y} in the measurement's current Euclidean disk
+// frame. The angle bisector turns with either arm; lengths use their segment; areas use their centroid's axes.
 function defaultMeasurementLabelPoint(o,d,tex){const ratio=tex?1:(3*96/2.54)/state.view.scale;return d.kind==='angle'?angleLabelPoint(d,ratio):offsetPast(o,d.anchor);}
-function measurementLabelPoint(o,d,model,tex,screen=false){const p=o.labelPosition||defaultMeasurementLabelPoint(o,d,tex);return screen?toScreen(p):(model==='klein'?H.klein(p):model==='halfplane'?H.uhp(p):p);}
+function measurementLabelFrame(o,d){let origin=d.anchor||H.C(),u=H.C(1,0);
+ if(d.kind==='angle'&&d.at){origin=d.at;const branch=d.arc&&d.arc[0]||[];if(branch.length>1){const a=H.unit(H.sub(branch[0],d.at)),b=H.unit(H.sub(branch[branch.length-1],d.at));u=H.unit(H.add(a,b));if(!(H.abs(u)>.5))u=a;}}
+ else{let ends=d.segment||(d.perp)||(d.segments&&d.segments[0]&&[d.segments[0][0],d.segments[0][d.segments[0].length-1]])||(d.path&&d.path.length>1&&[d.path[0],d.path[d.path.length-1]]);if(ends)u=H.unit(H.sub(ends[1],ends[0]));}
+ if(!(H.abs(u)>.5))u=H.C(1,0);return{origin,u,v:H.perp(u)};}
+function measurementLabelOffsetFromPoint(o,d,p){const f=measurementLabelFrame(o,d),q=H.sub(p,f.origin);return{x:H.dot(q,f.u),y:H.dot(q,f.v)};}
+function measurementLabelPoint(o,d,model,tex,screen=false){let p=defaultMeasurementLabelPoint(o,d,tex);if(o.labelOffset){const f=measurementLabelFrame(o,d);p=H.add(f.origin,H.add(H.scale(f.u,o.labelOffset.x),H.scale(f.v,o.labelOffset.y)));}else if(o.labelPosition)p=o.labelPosition;return screen?toScreen(p):(model==='klein'?H.klein(p):model==='halfplane'?H.uhp(p):p);}
 function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
 // ---- Text objects, page side: the inline editor, placement, and the panel/menu controls ----------------------
 // Each text control edits one property of one object as a single undo step; the context menu edits the whole
 // selection through the same functions.
 function editObject(o,fn){const b=snapshot();fn(o);commit(b);}
 function resetLabelPositions(ids){const before=snapshot();for(const o of ids.map(objectById).filter(Boolean)){delete o.labelPosition;if(o.type==='measure')delete o.labelOffset;}commit(before);schedule();}
-function appendResetLabelPosition(root,targets){if(!targets.some(o=>o.type==='measure'||o.label||o.labelOffset))return;const b=document.createElement('button');b.type='button';b.id='resetLabelPosition';b.className='wide small';b.textContent='Reset label position';b.disabled=!targets.some(o=>o.labelPosition||(o.type==='point'&&o.labelOffset));b.onclick=()=>resetLabelPositions(targets.map(o=>o.id));root.appendChild(b);}
+function appendResetLabelPosition(root,targets){if(!targets.some(o=>o.type==='measure'||o.label||o.labelOffset))return;const b=document.createElement('button');b.type='button';b.id='resetLabelPosition';b.className='wide small';b.textContent='Reset label position';b.disabled=!targets.some(o=>o.labelPosition||o.labelOffset);b.onclick=()=>resetLabelPositions(targets.map(o=>o.id));root.appendChild(b);}
 function allTextTargets(){return contextIds().map(objectById).filter(o=>o&&o.type==='text');}
 // The placement of a text object: its own point (screen and model coordinates), or the place its pin gives it.
 function textPosition(o){if(!o)return null;
@@ -1925,7 +1930,7 @@ function textTangentAt(o){if(!o||!o.pin||o.pin.kind!=='curve')return null;const 
  if(nearest){id=nearest.id;o=nearest;}
  if(o&&layerLocked(o))return message('Layer is locked.',true);
  const r=o&&resolve(id);drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,text:o&&o.type==='text'?id:null,lastTangent:o&&o.type==='text'?textTangentAt(o):null,id:o&&o.type==='point'?id:o&&o.type==='polygon'?id:null,polygon:r&&r.points};selected=id?new Set([id]):new Set();if(drag.id)$('canvas').setPointerCapture(ev.pointerId);schedule();}function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p);updateCoords(p,z);if(!drag){if(tool==='circle'&&steps.length===1&&$('circleMode').value==='radius'){const c=resolve(steps[0]).point,q=$('quantity').value.trim();message('Hyperbolic radius = '+(q?H.pretty(H.parseExpr(q)):fmt(H.dist(c,z))));}return;}
- if(drag.kind==='measurementLabel'){const o=objectById(drag.id);if(!o)return;o.labelPosition={x:z.x,y:z.y};drag.moved=true;schedule();return;}
+ if(drag.kind==='measurementLabel'){const o=objectById(drag.id);if(!o)return;o.labelOffset=measurementLabelOffsetFromPoint(o,measureData(o),z);delete o.labelPosition;drag.moved=true;schedule();return;}
  if(drag.kind==='label'){const o=objectById(drag.id),r=o&&resolve(drag.id);if(!o||!r)return;const base=r.point||(r.points&&centroid(r.points));if(!base)return;const s=toScreen(base),dx=p.x-s.x,dy=p.y-s.y;o.labelOffset={angle:Math.atan2(dy,dx),dist:Math.max(6,Math.min(400,Math.hypot(dx,dy)))};drag.moved=true;schedule();return;}
  if(drag.kind==='pan'){autoFit=false;drag.moved=true;const s=state.view.scale;state.view.cx=drag.view.cx-(p.x-drag.start.x)/s;state.view.cy=drag.view.cy+(p.y-drag.start.y)/s;schedule();return;}
  if(drag.text){const o=objectById(drag.text);if(o&&o.type==='text'){const now=textPosition(o);const delta=H.sub(z,drag.last);const q=H.add(now.point,delta);
@@ -1963,7 +1968,7 @@ function exportItems(forSvg=false){
 function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
  const val=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
  const angleRatio=tex?1:(3*96/2.54)/state.view.scale;
- const label=(p,text,extra={})=>{const metadata=o.labelPosition?extra:{paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:o.labelPosition?'base west':'west',styleName:'measurementLabel',...metadata});};
+ const label=(p,text,extra={})=>{const custom=o.labelOffset||o.labelPosition,metadata=custom?extra:{paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:custom?'base west':'west',styleName:'measurementLabel',...metadata});};
  const paths=[];
  if(d.path)paths.push(d.path);
  if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
@@ -2034,7 +2039,9 @@ async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources
 function printFigure(){const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(()=>frame.remove(),1000);}};document.body.appendChild(frame);frame.srcdoc='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>'+exportSVG();}
 function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperfig-scene(\.|$)/i.test(base)?base:base)+'.json';}
 function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
-function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects){if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');if(o.type==='measure'){delete o.labelOffset;if(o.labelPosition&&!(Number.isFinite(o.labelPosition.x)&&Number.isFinite(o.labelPosition.y)))delete o.labelPosition;}}state=data;if(!ANGLE_UNITS.includes(state.angleUnit))state.angleUnit='radians';if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];renderCache.clear();saveMeasurementLabelPositions();syncUI();schedule();message('Scene loaded.');}
+function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects)||!data.view||!data.styles)throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects)if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');state=data;renderCache.clear();
+ for(const o of state.objects)if(o.type==='measure'){if(o.labelPosition){if(Number.isFinite(o.labelPosition.x)&&Number.isFinite(o.labelPosition.y)){const d=measureData(o);if(d.kind!=='unsupported')o.labelOffset=measurementLabelOffsetFromPoint(o,d,o.labelPosition);}delete o.labelPosition;}if(o.labelOffset&&!(Number.isFinite(o.labelOffset.x)&&Number.isFinite(o.labelOffset.y)))delete o.labelOffset;}
+ if(!ANGLE_UNITS.includes(state.angleUnit))state.angleUnit='radians';if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];renderCache.clear();saveMeasurementLabelPositions();syncUI();schedule();message('Scene loaded.');}
 // Tool options fold away when a narrow window needs the room; the state is remembered for the session.
 let toolOptionsOpen=true;
 function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
