@@ -773,7 +773,7 @@ const DASH_PATTERNS={solid:'',dashed:'5 3',dotted:'1.2 2',dashdotted:'5 2 1.2 2'
 const POINT_SHAPES=['disk','circle','square','cross'];
 const FILL_NAMES=['none','light','palette'];
 function presetOf(name){return STYLE_PRESETS[name]||STYLE_PRESETS.paper;}
-function styleFor(stylesheet,style){if(!stylesheet)return null;const s=stylesheet.styles||{};return {...(s.main||{}),...(s[style]||{})};}
+function styleFor(stylesheet,style){if(!stylesheet)return null;const s=stylesheet.styles||{},key=style==='measurementLabel'?'measurement':style;return {...(s.main||{}),...(s[key]||{})};}
 const TIKZ_FILL_COLOURS={blue:'blue!12',red:'red!14',green:'green!14',orange:'orange!18',purple:'violet!14',teal:'teal!14',gray:'gray!14',black:'black!8'};
 const TIKZ_XCOLOR={black:[0,0,0],white:[255,255,255],gray:[128,128,128],darkgray:[64,64,64],lightgray:[191,191,191],red:[255,0,0],green:[0,255,0],blue:[0,0,255],cyan:[0,255,255],magenta:[255,0,255],yellow:[255,255,0],orange:[255,128,0],violet:[128,0,128],purple:[191,64,191],brown:[191,128,64],olive:[128,128,0],teal:[0,128,128],lime:[191,255,0],pink:[255,128,191],bluegray:[51,51,153]};
 function tikzColourName(hex){const names=TIKZ_XCOLOR;
@@ -797,7 +797,7 @@ function tikzDefineHypLn(c){const rgb=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})
  const parts=rgb?[parseInt(rgb[1],16),parseInt(rgb[2],16),parseInt(rgb[3],16)]:[0,0,0];
  return `\\definecolor{hypLn}{RGB}{${parts.join(',')}}`;}
 // The base style a style name draws from (its own entry, else main).
-function baseStyleOf(p,styleName){return (p.styles&&(p.styles[styleName]||p.styles.main))||{};}
+function baseStyleOf(p,styleName){const key=styleName==='measurementLabel'?'measurement':styleName;return (p.styles&&(p.styles[key]||p.styles.main))||{};}
 // TikZ options for an exported item: the semantic style key plus the overrides that were set.
 // A change against the object's own style is written as an explicit option (never as a bare colour name
 // that could be mistaken for a key), so the named style keys carry the preset and the options the edit.
@@ -1449,7 +1449,7 @@ function escapeXml(t){return String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&l
 // One exported box (a text object or a label) as a group of glyph runs, positioned at its model point in the file.
 // An exported SVG uses the page's coordinate system, with its own width/height for the same pixels (the app draws in
 // CSS pixels, then an export carries that geometry 1:1), so no scaling is applied between the two.
-function texBoxGroup(item){const isLabel=!!item.label,ink=item.styleName==='measurementLabel'?annotationPaint().stroke:item.paint&&item.paint.stroke;let px,html;
+function texBoxGroup(item){const isLabel=!!item.label,ink=item.styleName==='measurementLabel'?item.paint&&item.paint.stroke||annotationPaint().stroke:item.paint&&item.paint.stroke;let px,html;
  if(isLabel){const src=textSource(item.screenTex!=null?item.screenTex:item.tex,false);if(!src)return null;const r=katexRender(src.tex,false);html=r.html;px=13;} // a label's TeX is a text-mode source: $...$ holds its maths
  else{const src=textSource(item.annotation?(item.screenTex||item.text):item.text,!!item.math);if(!src)return null;const disp=src.mode==='text'?katexDisplayHTML(item.text,false)||katexRender(src.tex,false).html:katexRender(src.tex,false).html;html=disp;px=(TEXT_SIZES[item.fs]||TEXT_SIZES.normal).px;}
  // the box's width comes from the same rendering on screen (the overlay), never from the flattened copy
@@ -1595,7 +1595,7 @@ function renderMeasurements(){const host=$('measureList');if(!host)return;host.r
 // Drags call this: the panel and the shown annotations follow every move.
 function refreshMeasurements(){renderMeasurements();}
 // ---- Annotations on the figure ----
-function annotationPaint(){return objectPaint({style:'measurement'});}
+function annotationPaint(o){return objectPaint({style:'measurement',override:o&&o.override});}
 // An annotation's label sits just past its mark: a short offset along the mark's direction (a segment's midpoint,
 // an angle's bisector), so two annotations at one vertex do not overlap.
 function offsetPast(o,anchor){if(!anchor)return anchor;let dir=null;
@@ -1603,7 +1603,7 @@ function offsetPast(o,anchor){if(!anchor)return anchor;let dir=null;
  else if(d.points){dir=H.unit(H.sub(d.anchor,centroid(d.points)));}} // inside the figure: the label's east anchor stays in
  if(!dir||!(H.abs(dir)>0.5))dir=H.C(Math.cos(-Math.PI/4),Math.sin(-Math.PI/4));
  const step=0.07;return H.C(anchor.x+dir.x*step,anchor.y+dir.y*step);}
-function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint.stroke,w=paint['stroke-width']||.6;// a measurement's own mark is not a pick target: it spans what it measures, and a click there is a click on that object
+function drawAnnotation(o,group,d){const paint=annotationPaint(o);const ink=paint.stroke,w=paint['stroke-width']||.6;// a measurement's own mark is not a pick target: it spans what it measures, and a click there is a click on that object
  const attrs={class:'annotation',stroke:ink,'stroke-width':w,'stroke-dasharray':paint['stroke-dasharray'],fill:'none'};
  // the annotation's text is LaTeX: the drawing keeps a copy of the source (an export carries it), and what the reader
  // sees is its typesetting, placed over the canvas at the same point
@@ -1973,15 +1973,15 @@ function exportItems(forSvg=false){
 function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
  const val=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
  const angleRatio=tex?1:(3*96/2.54)/state.view.scale;
- const label=(p,text,extra={})=>{const custom=o.labelOffset||o.labelPosition,metadata=custom?extra:{paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:custom?'base west':'west',styleName:'measurementLabel',...metadata});};
+ const label=(p,text,extra={})=>{const custom=o.labelOffset||o.labelPosition,metadata=custom?extra:{paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:custom?'base west':'west',styleName:'measurementLabel',override:o.override?{...o.override}:undefined,paint:annotationPaint(o),...metadata});};
  const paths=[];
  if(d.path)paths.push(d.path);
  if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
  if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.segments)paths.push(...d.segments);
- if(d.kind==='angle'){const ratio=angleRatio;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement'});}
- if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement'});}
- if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
+ if(d.kind==='angle'){const ratio=angleRatio;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement',override:o.override?{...o.override}:undefined});}
+ if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement',override:o.override?{...o.override}:undefined});}
+ if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement',override:o.override?{...o.override}:undefined});
  const plainAngleValue=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(measurementLabelPoint(o,d,model,tex),tex?tlabel(name,val):name+plainAngleValue);
  return items;}
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
@@ -2023,7 +2023,7 @@ function exportSVG(){refreshScreenTextBoxes();
  const boxItems=texts.concat(items.filter(i=>i.kind==='text'||i.annotation));
  const clone=$('canvas').cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',size().w);clone.setAttribute('height',size().h);if(!confirm('Include the grid?'))clone.querySelectorAll('[data-grid]').forEach(e=>e.remove());if(!exportPrefs.boundary)clone.querySelectorAll('[data-boundary]').forEach(e=>e.remove());const includeLabels=confirm('Include labels?');if(!includeLabels)clone.querySelectorAll('[data-label]').forEach(e=>e.remove());clone.querySelectorAll('.hit,.handle').forEach(e=>e.remove());
  // the model boundary's clip keeps labels inside the disk; the export has no such frame
- if(includeLabels!==false)flattenTextBoxes(clone,boxItems);for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=e.dataset.annotation==='1'||e.classList.contains('annotation')?objectPaint({style:'measurement'},'light'):objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}
+ if(includeLabels!==false)flattenTextBoxes(clone,boxItems);for(const e of clone.querySelectorAll('[data-id]')){const o=objectById(e.dataset.id);if(!o)continue;const paint=e.dataset.annotation==='1'||e.classList.contains('annotation')?objectPaint({style:'measurement',override:o.override},'light'):objectPaint(o,'light');if(e.dataset.override)e.setAttribute('data-override',e.dataset.override);if(e.hasAttribute('stroke')&&e.getAttribute('stroke')!=='none')e.setAttribute('stroke',paint.stroke);if(e.hasAttribute('stroke-width'))e.setAttribute('stroke-width',paint['stroke-width']);if(e.hasAttribute('stroke-dasharray'))e.setAttribute('stroke-dasharray',paint['stroke-dasharray']);if(e.hasAttribute('fill')&&e.getAttribute('fill')!=='none'&&e.getAttribute('fill')!=='var(--canvas)')e.setAttribute('fill',paint.stroke);if(e.hasAttribute('fill-opacity'))e.setAttribute('fill-opacity',paint['fill-opacity']??.09);if(e.dataset.label)e.setAttribute('fill',paint.stroke);if(e.hasAttribute('font-size')&&Number(paint.labelSize))e.setAttribute('font-size',paint.labelSize);}
  if(!exportPrefs.boundary){const b=exportContentBox(),m=Math.max(0,Number(exportPrefs.svgMarginPx)||0),x=b.x0-m,y=b.y0-m,w=b.x1-b.x0+2*m,h=b.y1-b.y0+2*m;clone.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);clone.setAttribute('width',w);clone.setAttribute('height',h);clone.dataset.cropped='true';}
  clone.setAttribute('data-generator','HyperFig');const metadata=document.createElementNS('http://www.w3.org/2000/svg','metadata');metadata.textContent='Generated by HyperFig';clone.prepend(metadata);const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}'+(clone.querySelector('.textbox')?texFontStyles():'');clone.prepend(style);return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);}
 const EXPORT_PREFS_KEY='hyperfig.exportOptions';
