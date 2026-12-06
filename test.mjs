@@ -101,6 +101,17 @@ test('common perpendicular: 90° at both feet and cross-ratio distance',()=>{con
 test('common perpendicular can be a diameter',()=>{const g=geo([0,-1],[0,1]),h=geo([.5,Math.sqrt(.75)],[.5,-Math.sqrt(.75)]),cp=H.commonPerpendicular(g,h);assert(cp.geodesic.diameter,'expected diameter');close(cp.distance,Math.log(Math.sqrt(3)),1e-8);close(cp.distance,H.crossRatioDistance(g,h),1e-8);});
 test('intersecting and asymptotic geodesics report zero/no common perpendicular',()=>{const a=geo([-1,0],[1,0]);for(const [b,kind]of[[geo([0,-1],[0,1]),'intersecting'],[geo([-1,0],[0,1]),'asymptotic']]){const cp=H.commonPerpendicular(a,b);assert(cp.kind===kind,cp.kind);assert(cp.distance===0);assert(cp.geodesic===null);assert(/No common perpendicular/i.test(cp.reason));}});
 test('point projection is orthogonal to the geodesic',()=>{const g=geo([-1,0],[1,0]),p=C(.35,.27),d=H.pointToGeodesic(p,g),footgeo=H.geodesicFromPoints(p,d.foot),t=H.tangentAt(g,d.foot,C(.1,0)),q=H.tangentAt(footgeo,d.foot,p);close(Math.abs(H.dot(t,q))/(H.abs(t)*H.abs(q)),0,1e-8);close(d.distance,H.dist(p,d.foot),1e-10);});
+test('documented upper-half-plane formula matches 20 random ultraparallel distances',()=>{
+ for(let n=0;n<20;n++){
+  const t=.173+n*.371,a=t+.13+(n%4)*.11,b=t+Math.PI-.12-(n%3)*.13;
+  const at=x=>C(Math.cos(x),Math.sin(x)),g=H.geodesicFromEndpoints(at(t),at(t+Math.PI)),h=H.geodesicFromEndpoints(at(a),at(b)),cp=H.commonPerpendicular(g,h);
+  assert(cp.kind==='ultraparallel','test pair is not ultraparallel: '+cp.kind);
+  const f=H.canonical(g),xs=h.endpoints.map(z=>H.uhp(f.phi(z)).x).sort((x,y)=>x-y);if(xs[0]<0){xs[0]=-xs[0];xs[1]=-xs[1];xs.sort((x,y)=>x-y);}
+  const [u,v]=xs;assert(u>0&&v>u,'canonical endpoints are not 0<a<b: '+xs);
+  const documented=Math.log((Math.sqrt(v)+Math.sqrt(u))/(Math.sqrt(v)-Math.sqrt(u)));
+  close(documented,cp.distance,1e-9,'upper-half-plane log formula');close(2*Math.atanh(Math.sqrt(u/v)),cp.distance,1e-9,'artanh form');
+ }
+});
 // §12.7.
 test('hypercycle at ln(2): both branches have constant point-to-geodesic distance',()=>{const g=geo([-1,0],[1,0]),hc=H.hypercycle(g,Math.log(2)),branches=H.sampleHypercycle(hc,30);assert(branches.length===2);for(const b of branches)for(const p of b.slice(1,-1))close(H.pointToGeodesic(p,g).distance,Math.log(2),1e-8);});
 // §12.8.
@@ -395,6 +406,20 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
  assert((docs.match(/data:font\/woff2;base64,/g)||[]).length===20,'all 20 KaTeX woff2 fonts must be inlined');
  assert(docs.includes('class="katex"')&&docs.includes('Permission is hereby granted'),'static KaTeX HTML and its licence');
  for(const name of ['III','IIA','IAA','AAA','IIU','IAU','AAU','IUU','AUU','UUU'])assert(docs.includes(`<td>${name}</td>`),'missing generalized-triangle type '+name);
+});
+test('documentation prose, literal LaTeX, conjugate and model arc are correct',()=>{
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),readable=docs.replaceAll('&#92;','\\');
+ assert(readable.includes('<code>the geodesic $\\gamma$ has length'),'Text section lacks literal $\\gamma$ in code');
+ for(const title of ['Tools: Select','Text and LaTeX','Generalized triangles'])assert(docs.includes(`>${title}</a>`),'TOC title '+title);
+ assert(!docs.includes('No assets are fetched')&&!docs.includes('legacy toolbar letter')&&!docs.includes('no 3D hyperbolic geometry'),'stale documentation prose');
+ assert(docs.includes('Overrides</strong> change')&&docs.includes('Reset removes an object'),'plain override/reset explanation');
+ assert(docs.includes('Φ')&&docs.includes('Ψ')&&docs.includes('ε')&&docs.includes('second cosine law')&&docs.includes('first cosine law'),'unified generalized-triangle identities');
+ const measurements=docs.slice(docs.indexOf('id="measurements"'),docs.indexOf('id="latex"'));assert(measurements.includes('overline'),'point-distance conjugate is not rendered');
+ const m=/aria-label="disk"><circle[^>]+><path class="geo" d="([^"]+)"/.exec(docs);assert(m,'generated disk geodesic');
+ const pts=[...m[1].matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(x=>C((Number(x[1])-42)/32,(40-Number(x[2]))/32));assert(pts.length>20,'sampled disk arc');
+ const g=H.geodesicFromEndpoints(pts[0],pts.at(-1)),radial=H.unit(pts[0]),tangent=H.tangentAt(g,pts[0],pts[1]);close(H.dot(H.perp(radial),tangent)/H.abs(tangent),0,1e-8,'disk arc meets boundary orthogonally');
+ assert(pts[0].y<0&&pts.at(-1).y<0,'both illustration endpoints are below centre');
+ assert(docs.includes('<text x="42" y="88"'),'space below model circles before captions');
 });
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');

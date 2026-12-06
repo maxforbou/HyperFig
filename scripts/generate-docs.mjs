@@ -17,6 +17,7 @@ const metadataSource=[
 ].join('\n');
 const metadata=vm.runInNewContext(metadataSource);
 const {TOOLS,ICONS,GROUPS,HINTS}=metadata;
+const sandbox={};vm.runInNewContext(between('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),sandbox);const HG=sandbox.HyperGeometry;
 const katexPackage=path.join('.scratch','katex','package','dist');
 const katex=require(path.resolve(katexPackage,'katex.min.js'));
 const cssFile=path.join(katexPackage,'katex.min.css');
@@ -55,14 +56,24 @@ const notes={
 function section(id,title,body){return `<section class="doc-section" id="${id}"><h2 id="${id}-heading"><a href="#${id}">${esc(title)}</a></h2>${body}</section>`;}
 const toolsGroup=(group,ids)=>`<section class="doc-section" id="tools-${group.toLowerCase()}"><h2 id="tools-${group.toLowerCase()}-heading"><a href="#tools-${group.toLowerCase()}">Tools: ${esc(group)}</a></h2>${ids.map(id=>{const t=TOOLS.find(t=>t[0]===id);
 return `<article class="tool" id="tool-${id}"><h3 id="tool-${id}-heading"><a href="#tool-${id}">${icon(id)}${esc(t[1])}</a></h3><p>${esc(notes[id]||HINTS[id])}</p><p class="hint"><strong>Hint:</strong> ${esc(HINTS[id]||'Complete it with the stated selections.')}</p><p><strong>Shortcut:</strong> ${t[2]?`<kbd>${t[2]}</kbd>`:'(none)'}</p></article>`;}).join('')}</section>`;
+const modelEndpoints=[205,320].map(a=>{const t=a*Math.PI/180;return HG.C(Math.cos(t),Math.sin(t));});
+const modelSamples=HG.sampleGeodesic(HG.geodesicFromEndpoints(...modelEndpoints),48);
+const modelPath=kind=>modelSamples.map(z=>kind==='klein'?HG.klein(z):kind==='halfplane'?HG.uhp(z):z);
+const svgPath=(pts,project)=>pts.map((z,i)=>{const [x,y]=project(z);return `${i?'L':'M'}${x.toFixed(6)} ${y.toFixed(6)}`;}).join(' ');
 const modelFigure=(kind,label)=>{
- const drawing=kind==='klein'
-  ?'<circle cx="42" cy="40" r="32" class="boundary"/><path class="geo" d="M14 52 L70 28"/><circle cx="14" cy="52" r="2"/><circle cx="70" cy="28" r="2"/>'
-  :kind==='halfplane'
-  ?'<path class="boundary" d="M4 58H80"/><path class="geo" d="M18 58A24 24 0 0 1 66 58"/><circle cx="18" cy="58" r="2"/><circle cx="66" cy="58" r="2"/>'
-  :'<circle cx="42" cy="40" r="32" class="boundary"/><path class="geo" d="M14 48C16 18 68 18 70 48"/><circle cx="14" cy="48" r="2"/><circle cx="70" cy="48" r="2"/>';
- return `<figure class="model-figure"><svg viewBox="0 0 84 80" role="img" aria-label="${kind}">${drawing}<text x="42" y="77" text-anchor="middle">${label}</text></svg></figure>`;};
-const tocIds=['getting-started','models','tools-select','tools-points','tools-lines','tools-curves','tools-shapes','tools-transform','tools-measure','tools-text','tools-delete','editing','measurements','latex','export','gtriangles','shortcuts','limitations'];
+ const endpoint=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.6"/>`;
+ let drawing;
+ if(kind==='halfplane'){
+  const points=modelPath(kind),a=points[0].x,b=points.at(-1).x,mid=(a+b)/2,scale=56/Math.abs(b-a),project=z=>[42+(z.x-mid)*scale,58-z.y*scale];
+  drawing=`<path class="boundary" d="M4 58H80"/><path class="geo" d="${svgPath(points,project)}"/>`;
+  const first=project(points[0]),last=project(points.at(-1));drawing+=endpoint(first[0],first[1])+endpoint(last[0],last[1]);
+ }else{
+  const points=modelPath(kind),project=z=>[42+32*z.x,40-32*z.y];
+  drawing=`<circle cx="42" cy="40" r="32" class="boundary"/><path class="geo" d="${svgPath(points,project)}"/>`;
+  const first=project(points[0]),last=project(points.at(-1));drawing+=endpoint(first[0],first[1])+endpoint(last[0],last[1]);
+ }
+ return `<figure class="model-figure"><svg viewBox="0 0 84 92" role="img" aria-label="${kind}">${drawing}<text x="42" y="88" text-anchor="middle">${label}</text></svg></figure>`;};
+const tocEntries=[['getting-started','Getting started'],['models','Three hyperbolic models'],['tools-select','Tools: Select'],['tools-points','Tools: Points'],['tools-lines','Tools: Lines'],['tools-curves','Tools: Curves'],['tools-shapes','Tools: Shapes'],['tools-transform','Tools: Transform'],['tools-measure','Tools: Measure'],['tools-text','Tools: Text'],['tools-delete','Tools: Delete'],['editing','Selecting and editing'],['measurements','Measurements'],['latex','Text and LaTeX'],['export','Export'],['gtriangles','Generalized triangles'],['shortcuts','Keyboard shortcuts'],['limitations','Conventions and limits']];
 const extraShortcuts=[
  ['Ctrl+N','New','New scene, if the unsaved-scene question is accepted.'],
  ['Ctrl+O','Open…','Restore a JSON scene, preserving exact values.'],
@@ -86,7 +97,7 @@ const rowsByTool=TOOLS.filter(t=>t[2]).map(([id,title,key])=>{const anchor=`shor
 const docsSections=[
 section('getting-started','Getting started',`<ol>
 <li>Choose <strong>Point</strong> (${icon('point')}) and click in the disk. Place two or three points.</li>
-<li>Choose <strong>Geodesic</strong> (${icon('geodesic')}), click those points, and finish it. Select them, never the arc running beneath them.</li>
+<li>Choose <strong>Geodesic</strong> (${icon('geodesic')}), click the two points (a click on empty space creates a point there), and finish it.</li>
 <li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; double-click or press Enter to finish it.</li>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). TikZ includes its own macros and needs only <code>\\usepackage{tikz,amsmath}</code>; compile with pdflatex.</li></ol>
@@ -102,7 +113,7 @@ section('editing','Selecting and editing',`<h3 id="editing-inspector"><a href="#
 <p>When something is selected, the <strong>Selection</strong> tab shows its label, numeric defining formulas, style and overrides. It opens on a direct selection and reads “Nothing selected” otherwise.</p>
 <p>Styles: <strong>main</strong> for ordinary objects, <strong>construction</strong> for auxiliary work, <strong>accent</strong> for emphasis and <strong>measure</strong> for the measure tool. The <strong>measurement</strong> style is available for annotation outlines and labels.</p>
 <p>Presets: <strong>Paper</strong> for print, <strong>Lecture</strong> for prominence and <strong>Colour</strong> to distinguish roles while retaining paper-grey construction lines. Each preset is a full stylesheet, not just a palette.</p>
-<p><strong>Overrides</strong> colour, width, dashes, fill and point size can be edited per object and multiple selection. Reset restores that object's preset; the options reset the preset before adding the override, so your dash survives the style key.</p>
+<p><strong>Overrides</strong> change colour, width, dashes, fill or point size on the selected objects without changing other objects. They survive a preset change: changing preset replaces the underlying style, not your overrides. Reset removes an object's overrides, so its current style and preset apply again.</p>
 <p>Right-click an object or the canvas for edits from style, override and preset to Label…, layers and deletion. Those menus apply to the selected group, not to unrelated objects.</p>
 <h3 id="editing-layers"><a href="#editing-layers">Layers and Objects</a></h3>
 <p>Layers control visibility and lock their contents against editing. The Objects tab lists objects by kind, lets you select or hide each, and is also the reliable way to delete an object and its dependents.</p>
@@ -116,10 +127,11 @@ section('measurements','Measurements',`<p>Automatic Measure takes the first thin
 <tr><td>Two geodesics</td><td>angle if they meet; common-perpendicular distance otherwise</td></tr></table>
 <p>Each measurement is a row in <strong>Measurements</strong>, with its name, objects and live value; rows update during dragging. Selecting a row highlights those objects; Delete removes that measurement.</p>
 <p>The <strong>show</strong> switch keeps annotations out of the figure by default. Values and extents appear as exact symbolic quantities where possible, e.g. ${math('\\ln 2,\\ \\frac{\\pi}{2},\\ \\frac{\\pi}{3}')}, or as decimals using Settings' precision. Other measured numbers use ordinary decimals; annotation math in TikZ is a separate LaTeX path.</p>
-<p>Distance between geodesics is zero with an explicit “no common perpendicular” report if they intersect or are asymptotic. Otherwise it is the common-perpendicular length, ${math('d=\\left|\\ln\\operatorname{CR}(e_1,e_2,e_3,e_4)\\right|')} for a suitable ordering of the four ideal endpoints.</p>
+<p>Distance between geodesics is zero with an explicit “no common perpendicular” report if they intersect or are asymptotic. For ultraparallel geodesics, send the first to ${math('(0,\\infty)')} in the upper half-plane. If the second then has endpoints ${math('0<a<b')}, its distance is the common-perpendicular length ${math('d=\\ln\\frac{\\sqrt b+\\sqrt a}{\\sqrt b-\\sqrt a}=2\\operatorname{artanh}\\sqrt{\\frac ab}')}.</p>
 <p>Area annotations shade the boundary sampled along the <em>geodesic</em> sides, not its straight chord, in every model.</p>`),
 section('latex','Text and LaTeX',`<h3 id="latex-usage"><a href="#latex-usage">Text mode, math mode</a></h3>
-<p>Write ${math('\\text{ordinary text with $...$ for inline formulas}')}. For example, <code>the geodesic $\gamma$ has length $\ln 2$</code>. Use the “display formula” checkbox when the entire object is one formula, without the dollar delimiters. Blank text does not make an object.</p>
+<p>Write ordinary text and delimit inline formulas with <code>$...$</code>. Source: <code>the geodesic $&#92;gamma$ has length $&#92;ln 2$</code></p>
+<p>Rendered: the geodesic ${math('\\gamma')} has length ${math('\\ln 2')}. Use the “display formula” checkbox when the entire object is one formula, without dollar delimiters. Blank text does not make an object.</p>
 <p>Pin text to a point with an offset, or to a curve at a parameter and a signed normal offset. Moving the point (or dragging along the curve) carries the text with it. Alignment is left/center/right with matching anchors; sizes are small, normal (the default) and large.</p>
 <p>KaTeX 0.16.25 is bundled, with its fonts, for offline rendering: relations, fractions, sub/superscripts, Greek letters, radicals, delimiters, stretchable brackets and main TeX text and math alphabets. It is not all of LaTeX: no arbitrary packages or custom macros. Unrenderable content stays as monospace source with a subtle <b>!</b>, never an error popup.</p>
 <h3 id="latex-export"><a href="#latex-export">Exports keep the source</a></h3>
@@ -147,22 +159,24 @@ section('gtriangles','Generalized triangles page',`<p><a href="gtriangles.html">
 <p><strong>Asymptotic data:</strong> enter ${math('\\theta=0')} for an I pair or ${math('d=0')} for a U pair. This zero is the vertex datum, not a side length: sides incident to an ideal vertex are infinite, ${math('s=\\infty')}, and are fixed rather than entered as finite inputs.</p>
 <p><strong>Supplement convention:</strong> ${math('\\theta')} and ${math('\\pi-\\theta')} have the same sine but describe different signed configurations. The solver checks these branches and classifies plain versus crossed figures; at a crossing vertex its laws use the plain angle while the displayed interior angle is its supplement.</p>
 <h3 id="gtriangles-identities"><a href="#gtriangles-identities">Identity laws</a></h3>
-<p><strong>L1 (hyperbolic cosine law):</strong> ${math('\\cosh a = \\cosh b \\cosh c - \\sinh b \\sinh c \\cos \\alpha')}. <strong>L2 (sine law):</strong> ${math('\\frac{\\sin\\alpha}{\\sinh a} = \\frac{\\sin\\beta}{\\sinh b} = \\frac{\\sin\\gamma}{\\sinh c}')}.</p>
+<p>The page uses unified laws, not separate formulas for each pattern. For each vertex, ${math('C=\\cos\\theta')}, ${math('S=\\sin\\theta')}, ${math('\\varepsilon=1')} for an ordinary angle; ${math('C=1')}, ${math('S=0')}, ${math('\\varepsilon=0')} for an ideal vertex; and ${math('C=\\cosh d')}, ${math('S=\\sinh d')}, ${math('\\varepsilon=-1')} for an ultraparallel pair. Except for the middle sign in a crossed hexagon, the defining table is used unchanged.</p>
+<p>For a side between vertices of the same type, ${math('\\Phi(s)=\\operatorname{sgn}(s)\\cosh s')} and ${math('\\Psi(s)=\\sinh s')}; between an ordinary and an ultraparallel vertex, ${math('\\Phi(s)=\\sinh s')} and ${math('\\Psi(s)=\\cosh s')}. Sides incident to an ideal vertex are infinite and are omitted. With ${math('(i,j,k)')} cyclic:</p>
+<p><strong>L2 (second cosine law), three vertex data give a side:</strong> ${math('\\Phi(s_i)=\\frac{C_i+C_jC_k}{S_jS_k}')}. <strong>L1 (first cosine law), the sides give a vertex datum:</strong> ${math('C_i=\\frac{-\\varepsilon_i\\Phi(s_i)+\\Phi(s_j)\\Phi(s_k)}{\\Psi(s_j)\\Psi(s_k)}')}. <strong>Sine law:</strong> ${math('\\frac{S_1}{\\Psi(s_1)}=\\frac{S_2}{\\Psi(s_2)}=\\frac{S_3}{\\Psi(s_3)}')}.</p>
+<p>For an ordinary III triangle these reduce to the two hyperbolic cosine laws and the sine law: ${math('\\cosh a=\\cosh b\\cosh c-\\sinh b\\sinh c\\cos\\alpha')}, ${math('\\cos\\alpha=-\\cos\\beta\\cos\\gamma+\\sin\\beta\\sin\\gamma\\cosh a')}, and ${math('\\frac{\\sin\\alpha}{\\sinh a}=\\frac{\\sin\\beta}{\\sinh b}=\\frac{\\sin\\gamma}{\\sinh c}')}.</p>
 <p><strong>Right-triangle laws:</strong> with hypotenuse ${math('c')}, Pythagoras is ${math('\\cosh c = \\cosh a \\cosh b')}; also ${math('\\sin A = \\frac{\\sinh a}{\\sinh c}')}, ${math('\\cos A = \\frac{\\tanh b}{\\tanh c}')}, and ${math('\\tan A = \\frac{\\tanh a}{\\sinh b}')}. The page displays the applicable Lambert, right-pentagon, ideal and signed-side variants only for configurations that support them, and checks every displayed identity against the explicit solution.</p>`),
-section('shortcuts','Keyboard shortcuts',`<p>Tool entries below come from the app's own TOOLS table. Tool letters are case-insensitive; modifier shortcuts follow the displayed menu items. <kbd>M</kbd> is reserved globally for model cycling, so that global binding takes precedence over the Measure row's legacy toolbar letter.</p>
+section('shortcuts','Keyboard shortcuts',`<p>Each key is listed once. Tool letters are case-insensitive; modifier shortcuts follow the displayed menu items.</p>
 <h3 id="shortcuts-tools"><a href="#shortcuts-tools">Tool keys</a></h3>${rowsByTool}
 <h3 id="shortcuts-application"><a href="#shortcuts-application">Application and navigation</a></h3>${globalRowsContent}`),
 section('limitations','Conventions and limits',`<h3 id="coordinates"><a href="#coordinates">Coordinates and precision</a></h3>
 <p>Disk coordinates are centered at the origin with the y-axis pointing up. Distances, radii and angles are hyperbolic, rather than disk-plane distances or circular Euclidean angles. Radians throughout. Exact radius and distance syntax includes <code>ln(2)</code>, <code>pi/3</code> and <code>3/4</code>; symbolic forms persist through JSON and TikZ.</p>
 <p>Values of ${math('"ln 2"')} remain symbolic for exact editing and export; doubles approximate only the drawing. The exact display library keeps simple logarithms, rational multiples of ${math('\\pi')} and small rationals, not arbitrary simplification.</p>
 <h3 id="not-supported"><a href="#not-supported">What is not supported yet</a></h3>
-<ul><li>Two-dimensional construction only: no 3D hyperbolic geometry.</li>
-<li>Only the documented object types, ideal points and curves are available. Arbitrary implicit curves through points are not supported; a dotted construction line is not a separate editable geodesic.</li>
-<li>Ideal points may be attached to the boundary; asymptotic distances and perpendiculars are not silently forced into cases that have no common perpendicular.</li>
-<li>LaTeX is limited to the KaTeX-supported commands named above; arbitrary user macros and packages are not interpreted on canvas. TikZ can of course use whatever LaTeX packages your document loads.</li>
-<li>Tool options depend on the active tool. Some quantities have to be supplied in Tool options in advance, and the choices can depend on earlier picks. Coordinates are saved in hyperbolic model data, not as screen pixels.</li></ul>`),
+<ul><li>Drawing and exports use double-precision coordinates and sampled geodesic segments, not interval arithmetic. Very large or strongly boundary-hugging figures can lose detail; tessellations are also limited by their stated layer-count caps.</li>
+<li>Stored exact quantities support numbers, rational arithmetic, common hyperbolic functions, logarithms and multiples of π. The app is not a general computer-algebra simplifier.</li>
+<li>LaTeX on canvas is limited to the KaTeX-supported commands and text pinning offered here. Arbitrary packages and custom macros are not interpreted, although exported TikZ may use packages available in your document.</li>
+<li>Measurements cover the combinations listed above. Unsupported or degenerate selections, intersecting or asymptotic geodesic pairs, and non-realizable generalized triangles are reported rather than assigned a fictitious finite value.</li></ul>`),
 ];
-const toc=tocIds.map(id=>`<a href="#${id}">${id.replace(/-/g,' ')}</a>`).join('\n');
+const toc=tocEntries.map(([id,title])=>`<a href="#${id}">${esc(title)}</a>`).join('\n');
 const mainStyle=`
 :root{color-scheme:light;--bg:#f7f7f5;--panel:#fff;--ink:#20242a;--muted:#6d7480;--line:#d9dce1;--accent:#1769aa;--sel:#e8f2fa;--button:#f4f5f6;--canvas:#fff;--disk:#27303a}
 :root{--style-main:#20242a;--style-construction:#7a828c;--style-accent:#1769aa;--style-measure:#a33a16}
@@ -206,7 +220,7 @@ document.getElementById('docSearch').addEventListener('input',event=>{
 const lic=fs.readFileSync(path.join(katexPackage,'..','LICENSE'),'utf8');
 const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HyperDraw documentation</title>\n<style id="katex-style">'+katexCss+'</style><style>'+mainStyle+'</style></head><body>' +
 `<div class="layout"><aside class="toc"><header><a href="app.html" class="brand">← HyperDraw</a><h1 id="documentation"><a href="#documentation">Documentation</a></h1><label for="docSearch">Search</label><input id="docSearch" type="search" placeholder="filter tools and pages" autocomplete="off" /></header><nav>${toc}</nav></aside><main>
-<p class="hint">Offline HyperDraw reference. No assets are fetched; formulas are typeset before saving this file with bundled KaTeX, and every heading is an anchor.</p>
+<p>This page is the offline reference for constructing, measuring, styling and exporting figures in HyperDraw.</p>
 <div id="empty" hidden>No matching section or tool.</div>
 ${docsSections.join('\n')}
 <footer class="hint">Built from the current app. Coordinate figures are small inline SVGs, not screenshots.<details><summary>KaTeX licence (MIT)</summary><pre>${esc(lic)}</pre></details></footer>
