@@ -607,6 +607,22 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('readout decimals default to two, saved values win, and exact readouts stay exact',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{
+    const fr=window.HyperFig,initial=initialState().decimals;fr.syncUI();const input={value:document.getElementById('decimals').value,min:document.getElementById('decimals').min,max:document.getElementById('decimals').max},data=JSON.parse(saveText());
+    data.decimals=9;window.HyperFigApp.loadScene(JSON.stringify(data));const saved=fr.state.decimals;delete data.decimals;window.HyperFigApp.loadScene(JSON.stringify(data));const missing=fr.state.decimals,missingInput=document.getElementById('decimals').value;
+    data.decimals=0;window.HyperFigApp.loadScene(JSON.stringify(data));const zero=fr.state.decimals;
+    return{initial,input,saved,missing,missingInput,zero,degree:formatAngle(1.4995,2,'degrees').text,decimal:exactTex(1.4995,2),pi:formatAngle(1.4995,2,'pi').text,exactDegree:formatAngle(Math.PI/3,2,'degrees').text,exactPi:formatAngle(Math.PI/3,2,'pi').body};
+   });
+   assert(out.initial===2&&out.missing===2,'new figures and files without decimals default to 2');assert(out.saved===9,'a scene keeps its saved decimals');assert(out.zero===0,'zero remains a valid saved precision');
+   assert(out.input.value==='2'&&out.missingInput==='2'&&out.input.min==='0'&&out.input.max==='12','the control shows 2 and keeps the 0–12 range: '+JSON.stringify(out));
+   assert(out.degree==='85.92°'&&out.decimal==='1.50'&&out.pi==='0.48π','default examples: '+JSON.stringify(out));
+   assert(out.exactDegree==='60°'&&out.exactPi==='\\frac{\\pi}{3}','exact values stay exact: '+JSON.stringify(out));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('angle arcs use defining-point sectors and value labels sit outside them without covering point labels',async()=>{
   const {browser,page,errors}=await launch();
   try{
