@@ -659,6 +659,18 @@ function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model
 // so the document's own packages typeset it exactly as the user would; only ~ is escaped, as LaTeX reads it as a
 // non-breaking space. The node's anchor follows the object's alignment, and its colour comes from the style preset.
 function tikzMacroBlock(preset){const doc=tikzPreamble(preset),colour=doc.indexOf('\\definecolor{hypLn}'),macros=doc.indexOf('\\newcommand{\\hypPoint}');return doc.slice(colour>=0?colour:macros);}
+// Model-space bounds for width mode. In the browser this includes the rendered labels and text;
+// Node checks without a DOM use the model boundary, which contains their sample labels.
+function tikzExportContentBox(model,boundary){
+ let x0=-1,y0=-1,x1=1,y1=1;
+ if(typeof exportContentBox==='function'&&typeof fromScreen==='function'){
+  const box=exportContentBox(),M=z=>model==='klein'?H.klein(z):model==='halfplane'?H.uhp(z):z;
+  const map=(x,y)=>M(fromScreen({x,y})),a=map(box.x0,box.y0),b=map(box.x1,box.y1);
+  x0=Math.min(a.x,b.x);y0=Math.min(a.y,b.y);x1=Math.max(a.x,b.x);y1=Math.max(a.y,b.y);
+ }else if(!boundary||model==='halfplane')throw Error('The current view is needed to fit this figure.');
+ if(boundary&&model!=='halfplane'){x0=Math.min(x0,-1);y0=Math.min(y0,-1);x1=Math.max(x1,1);y1=Math.max(y1,1);}
+ return{x0,y0,x1,y1};
+}
 function tikzExportSources(items,model='disk',preset='paper',options={}){const output=options.output||'standalone',macroMode=options.macros||'inline',size=options.size||'natural',width=String(options.width||'0.6\\textwidth').trim(),boundary=options.boundary!==false,margin=String(options.margin||'2mm').trim();
  if(!['standalone','picture'].includes(output)||!['inline','sty'].includes(macroMode)||!['natural','width'].includes(size))throw Error('Invalid TikZ export options.');
  if(size==='width'&&!width)throw Error('Enter a TeX width, for example 0.6\\textwidth or 8cm.');
@@ -670,7 +682,17 @@ function tikzExportSources(items,model='disk',preset='paper',options={}){const o
   const map=(x,y)=>{const z=M(fromScreen({x,y}));return{x:z.x,y:z.y};},a=map(box.x0,box.y0),b=map(box.x1,box.y1),x0=Math.min(a.x,b.x).toFixed(6),y0=Math.min(a.y,b.y).toFixed(6),x1=Math.max(a.x,b.x).toFixed(6),y1=Math.max(a.y,b.y).toFixed(6);
   picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ([xshift=-${margin},yshift=-${margin}]${x0}*3,${y0}*3) rectangle ([xshift=${margin},yshift=${margin}]${x1}*3,${y1}*3);\n${endMark}`);
  }
- if(size==='width')picture='\\resizebox{'+width+'}{!}{%\n'+picture+'\n}';
+ if(size==='width'){
+  const box=tikzExportContentBox(model,boundary),span=box.x1-box.x0;
+  if(!(span>0))throw Error('The figure needs a nonzero width for width mode.');
+  const scale=`((${width})${boundary?'':'-2*('+margin+')'})/(${span.toFixed(8)}*1cm)`;
+  const metrics=['\\pgfmathsetmacro{\\hypWidthScale}{'+scale+'}','\\pgfmathsetmacro{\\hypBoxXa}{('+box.x0.toFixed(6)+')*\\hypWidthScale}','\\pgfmathsetmacro{\\hypBoxYa}{('+box.y0.toFixed(6)+')*\\hypWidthScale}','\\pgfmathsetmacro{\\hypBoxXb}{('+box.x1.toFixed(6)+')*\\hypWidthScale}','\\pgfmathsetmacro{\\hypBoxYb}{('+box.y1.toFixed(6)+')*\\hypWidthScale}'].join('\n')+'\n';
+  picture=metrics+picture.replace('scale=3,','scale=\\hypWidthScale,');
+  const boxPath=`\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ${boundary?'(':`([xshift=-${margin},yshift=-${margin}]`}\\hypBoxXa,\\hypBoxYa${boundary?')':')'} rectangle ${boundary?'(':`([xshift=${margin},yshift=${margin}]`}\\hypBoxXb,\\hypBoxYb${boundary?')':')'};\n`;
+  // In boundary-off width mode this replaces the natural-size crop path just added.
+  if(!boundary)picture=picture.replace(/\\pgfresetboundingbox\n\\path\[reset cm,use as bounding box\][\s\S]*?;\n(?=\\end\{tikzpicture\})/,'');
+  picture=picture.replace(endMark,boxPath+endMark);
+ }
  const macroBlock=tikzMacroBlock(preset),guarded='\\ifdefined\\hypPoint\\else\n'+macroBlock+'\\fi\n',sty='% HyperFig semantic drawing macros\n\\ProvidesPackage{hyperfig}\n\\RequirePackage{tikz,amsmath}\n'+macroBlock;
  let tex;
  if(output==='standalone'){
