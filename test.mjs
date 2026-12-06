@@ -650,6 +650,32 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('TikZ and SVG preserve measurement paint and named-style override order',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;window.confirm=()=>true;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(.25,Math.sqrt(3)/4)),D=fr.constructPoint(H.C(.1,.05)),E=fr.constructPoint(H.C(.3,.12)),F=fr.constructPoint(H.C(.02,.25));
+    const ab=fr.newObject('geodesic',{parents:[A.id,B.id]}),ac=fr.newObject('geodesic',{parents:[A.id,C.id]}),de=fr.newObject('geodesic',{parents:[D.id,E.id]}),df=fr.newObject('geodesic',{parents:[D.id,F.id]}),poly=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
+    fr.newObject('measure',{parents:[ab.id,ac.id],mode:'angle',show:true,annotateName:false});fr.newObject('measure',{parents:[de.id,df.id],mode:'angle',show:true,annotateName:false});fr.newObject('measure',{parents:[A.id,B.id],mode:'auto',show:true,annotateName:false});fr.newObject('measure',{parents:[poly.id],mode:'area',show:true,annotateName:false});
+    fr.setOverride([A.id],'color','#c0102a');fr.setOverride([ab.id],'color','#c0102a');fr.setOverride([ab.id],'width',1.6);fr.setOverride([ab.id],'dash','1.2 2');fr.commit();fr.render();
+    const tex=fr.exportTikZ(),svg=fr.exportSVG(),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),annPaths=[...doc.querySelectorAll('path.annotation')].map(e=>({stroke:e.getAttribute('stroke'),width:e.getAttribute('stroke-width'),dash:e.getAttribute('stroke-dasharray')})),annTexts=[...doc.querySelectorAll('.textbox[data-id$="-annotation"] text')].map(e=>e.getAttribute('fill')),point=[...doc.querySelectorAll('[data-id="'+A.id+'"]')].filter(e=>e.classList.contains('point')).map(e=>({fill:e.getAttribute('fill'),stroke:e.getAttribute('stroke')}));
+    return{A:A.id,ab:ab.id,tex,svg,annPaths,annTexts,point};
+   });
+   const lines=out.tex.split('\n'),arcLines=lines.filter(l=>l.startsWith('\\draw[hypArcStyle'));
+   assert(arcLines.length>=3&&arcLines.every(l=>l.startsWith('\\draw[hypArcStyle,measurement]')),'angle and measurement arcs use base then measurement: '+arcLines.join(' | '));
+   assert(arcLines.every(l=>!l.includes('measurement,hypArcStyle')&&!l.includes('measurement,measurement')),'base arc style is not repeated after measurement: '+arcLines.join(' | '));
+   const areaLine=lines.find(l=>l.startsWith('\\draw[hypPolygonStyle'));assert(areaLine&&areaLine.startsWith('\\draw[hypPolygonStyle,measurement]'),'area outline keeps measurement paint: '+areaLine);
+   assert(lines.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'custom point colour is defined');assert(lines.some(l=>l.startsWith('\\hypPoint[main,hypLn]')), 'point override follows the base point style');
+   assert(lines.some(l=>l.startsWith('\\hypDiameter[main,hypLn,line width=1.60pt,dotted]')),'geodesic overrides follow its named style');
+   assert(lines.some(l=>l.startsWith('\\hypLabelA[measurementLabel]')),'measurement values keep measurementLabel after hypLabelStyle');
+   assert(out.annPaths.length>=4&&out.annPaths.every(p=>p.stroke==='#a33a16'&&Number(p.width)===.6&&p.dash==='none'),'SVG measurement marks use canvas colour, width and dash: '+JSON.stringify(out.annPaths));
+   assert(out.annTexts.length>=4&&out.annTexts.every(c=>c==='#a33a16'),'SVG flattened measurement glyphs use measurement colour: '+JSON.stringify(out.annTexts));
+   assert(out.point.length&&out.point.every(p=>p.fill==='#c0102a'||p.stroke==='#c0102a'),'custom point keeps its colour in SVG: '+JSON.stringify(out.point));
+   if(latexCheck.status===0)compileTikZ('hyperfig-r36-measurement-colour',out.tex,true);
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('measurement value labels drag in model coordinates, export, crop, reset, persist, and undo/redo',async()=>{
   const {browser,page,errors}=await launch();
   const labelBlock=(tex,id)=>{const lines=tex.split('\n'),i=lines.indexOf('% '+id+' measurement label');assert(i>=0,id+': label comment missing');return lines.slice(i).join('\n').split(/\n% /)[0];};
