@@ -130,7 +130,7 @@ test('rationals use exact BigInt arithmetic and grammar evaluates',()=>{const e=
 test('JSON scene save/load reproduces objects and symbolic quantities exactly',()=>{const scene={version:1,name:'round trip',nextId:3,objects:[{id:'o1',type:'point',label:'$A_1$',visible:true,layer:'Layer 1',style:'main',parents:[],x:H.parseExpr('1/4'),y:H.parseExpr('sqrt(1/16)')},{id:'o2',type:'circle',label:'c',visible:true,layer:'Layer 1',style:'accent',parents:['o1'],mode:'radius',radius:H.parseExpr('ln(2)')}],layers:[{name:'Layer 1',visible:true,locked:false}],styles:{main:{color:'#000',width:1,dash:''}},view:{model:'disk',cx:0,cy:0,scale:300}};const loaded=JSON.parse(JSON.stringify(scene));assert(JSON.stringify(loaded)===JSON.stringify(scene));assert(H.pretty(loaded.objects[1].radius)==='log 2');});
 // §12.10: every semantic macro appears and the same document is compiled below.
 let tex='';
-test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\log(2)',radiusPGF:'log(2)',measureTex:'radius = \\log(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperdraw-export.tex'),tex);});
+test('TikZ export contains preamble and all semantic object macros',()=>{const g=geo([-.8,-.2],[.4,.8]),hc=H.hypercycle(g,Math.log(2)),hor=H.horocycle(C(1,0),C(.2,.2)),items=[{kind:'point',point:C(),comment:'origin'},{kind:'geodesic',geo:g,comment:'geodesic'},{kind:'circle',center:C(.1,.1),radiusTex:'\\log(2)',radiusPGF:'log(2)',measureTex:'radius = \\log(2)',comment:'circle'},{kind:'polygon',points:[C(),C(.3,0),C(.1,.3)],comment:'polygon'},{kind:'hypercycle',circles:hc.branches,comment:'hypercycle'},{kind:'horocycle',xi:hor.xi,point:C(.2,.2),comment:'horocycle'},{kind:'path',points:[C(),C(.1,.1),C(.2,.2)],comment:'arc'},{kind:'label',point:C(),text:'$A_1$',comment:'label'}];tex=context.tikzDocument(items);for(const macro of['hypPoint','hypGeodesic','hypCircle','hypPolygon','hypHypercycle','hypHorocycle','hypArc','hypLabel'])assert(tex.includes('\\newcommand{\\'+macro+'}'),macro);for(const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g))assert(p[0].length>8);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});fs.writeFileSync(path.join(root,'.scratch','hyperfig-export.tex'),tex);});
 // Round 2: labels (naming sequence, offsets, loaded labels preserved).
 test('default point naming is A..Z, then A_1.. and skips names already in use',()=>{
  const seq=context.pointLabelNameSequence(29,[]);
@@ -278,24 +278,26 @@ function compileTikZ(name,tex,allowLabelsOutside=false){const dir=path.join(root
  if(!allowLabelsOutside)assert(w<220&&h<220,`${name}: page ${w}x${h} pt is larger than the 6 cm disk plus border`);
  return{w,h};}
 // Round 24: paper-oriented TikZ sources: both outputs, both macro modes, both sizes.
-test('all eight TikZ export configurations produce and compile valid sources',()=>{
+test('all eight TikZ export configurations compile, with hyperfig.sty in a two-figure article',()=>{
  const sample=[{kind:'geodesic',geo:geo([-.6,-.2],[.5,.4]),comment:'red line',styleName:'main',override:{color:'#c0102a'}},{kind:'label',point:C(.1,.1),text:'$\\alpha$',anchor:'west',comment:'alpha'},{kind:'text',point:C(-.8,.6),text:'paper note',math:false,align:'left',fs:'normal',comment:'text'}];
  for(const output of['standalone','picture'])for(const macros of['inline','sty'])for(const size of['natural','width']){
   const result=context.tikzExportSources(sample,'disk','paper',{output,macros,size,width:'8cm'}),key=`${output}-${macros}-${size}`;
   assert(result.tex.length>500,'empty TikZ '+key);
-  if(output==='standalone'&&latexCheck.status===0){const info=compileTikZ('hyperdraw-'+key,result.tex,size==='width');if(size==='width')close(info.w,8*72/2.54,(8*72/2.54)*.006,'8cm target');}
+  assert(result.tex.includes('% HyperFig'),'exports use HyperFig comments: '+key);
+  assert(!/HyperDraw|hyperdraw/i.test(result.tex+(result.sty||'')),'old application name in export: '+key);
+  if(result.sty)fs.writeFileSync(path.join(root,'.scratch','hyperfig.sty'),result.sty);
+  if(output==='standalone'&&latexCheck.status===0){const info=compileTikZ('hyperfig-'+key,result.tex,size==='width');if(size==='width')close(info.w,8*72/2.54,(8*72/2.54)*.006,'8cm target');}
   else{
    assert(!result.tex.includes('\\documentclass')&&!result.tex.includes('\\begin{document}'),'picture-only has a document wrapper');
    if(latexCheck.status===0){
-    if(result.sty)fs.writeFileSync(path.join(root,'.scratch','hyperdraw.sty'),result.sty);
-    const base=`hyperdraw-paper-${key}`,figure=`${base}-figure`;
+    const base=`hyperfig-paper-${key}`,figure=`${base}-figure`;
     fs.writeFileSync(path.join(root,'.scratch',figure+'.tex'),result.tex);
-    const paper='\\documentclass{article}\\usepackage{tikz,amsmath}'+(macros==='sty'?'\\usepackage{hyperdraw}':'')+'\\begin{document}\\input{'+figure+'.tex}\\input{'+figure+'.tex}\\end{document}';
+    const paper='\\documentclass{article}\\usepackage{tikz,amsmath}'+(macros==='sty'?'\\usepackage{hyperfig}':'')+'\\begin{document}\\input{'+figure+'.tex}\\input{'+figure+'.tex}\\end{document}';
     compileTikZ(base,paper,true);
    }
   }
   if(macros==='sty'){
-   assert(result.sty.includes('\\ProvidesPackage{hyperdraw}')&&result.sty.includes('\\RequirePackage{tikz,amsmath}'),'proper package');
+   assert(result.sty.includes('\\ProvidesPackage{hyperfig}')&&result.sty.includes('\\RequirePackage{tikz,amsmath}'),'proper package');
    assert(!result.sty.includes('192,16,42')&&result.tex.includes('192,16,42'),'object colour stays in picture');
   }
  }
@@ -308,7 +310,7 @@ function assertNoNodeFrames(tex){const problems=[];
  for(const m of tex.matchAll(TIKZSET_RE)){const key=m[1],body=m[2];if((key==='label'||/^hypLabel/.test(key))&&/(^|,)\s*draw\s*=/.test(body))problems.push(key+': '+m[0]);}
  for(const line of tex.split('\n')){if(/^\\hypLabel[A-D]?\[/.test(line)){const opts=line.slice(line.indexOf('[')+1,line.indexOf(']'));if(/(^|,)\s*draw\s*=/.test(opts))problems.push(line);}}
  if(problems.length)throw Error('a label style draws a frame: '+problems.join(' | '));}
-if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const r=compileTikZ('hyperdraw-export',context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','paper'));});
+if(latexCheck.status===0)test('exported TikZ compiles with pdflatex',()=>{const r=compileTikZ('hyperfig-export',context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','paper'));});
 else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
 // ---- Round 15: measurements, the panel and annotations ----
@@ -413,7 +415,7 @@ test('override options reset the preset first so a dash override is not shadowed
 // ---- Round 8: the export of a real scene compiles, and right-click finds curves between sample vertices ----
 // A scene with two labelled points, a geodesic (with a colour, width and dotted override) and a circle with an
 // exact radius, exported from the running app.
-const buildRound8Scene=async(page)=>page.evaluate(()=>{const fr=window.HyperDraw;
+const buildRound8Scene=async(page)=>page.evaluate(()=>{const fr=window.HyperFig;
  const A=fr.constructPoint(H.C(-.4,.2)),B=fr.constructPoint(H.C(.4,-.2));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});
  const c=fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('ln(2)')});
  fr.setOverride([g.id],'color','#c0102a');fr.setOverride([g.id],'width',1.6);fr.setOverride([g.id],'dash','1.2 2');
@@ -441,7 +443,7 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
 test('documentation prose, literal LaTeX, conjugate and model arc are correct',()=>{
  const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),readable=docs.replaceAll('&#92;','\\');
  assert(readable.includes('<code>the geodesic $\\gamma$ has length'),'Text section lacks literal $\\gamma$ in code');
- for(const title of ['Tools: Select','Text and LaTeX','Generalized triangles'])assert(docs.includes(`>${title}</a>`),'TOC title '+title);
+ for(const title of ['Tools: Select','Text and LaTeX','HyperTrig'])assert(docs.includes(`>${title}</a>`),'TOC title '+title);
  assert(!docs.includes('No assets are fetched')&&!docs.includes('legacy toolbar letter')&&!docs.includes('no 3D hyperbolic geometry'),'stale documentation prose');
  assert(docs.includes('Overrides</strong> change')&&docs.includes('Reset removes an object'),'plain override/reset explanation');
  assert(docs.includes('Φ')&&docs.includes('Ψ')&&docs.includes('ε')&&docs.includes('second cosine law')&&docs.includes('first cosine law'),'unified generalized-triangle identities');
@@ -462,6 +464,13 @@ test('natural logarithm is log in docs, visible app strings, and TikZ of typed l
  assert(tex.includes('\\log(2)')&&!/\\ln|ln\(/.test(tex),'TikZ must export log, not ln');
  assert(H.pretty(e)==='log 2'&&JSON.stringify(e).includes('"ln"'),'display changes, stored typed function stays compatible');
 });
+test('HyperFig branding has no legacy name outside compatibility code, including docs and HyperTrig',()=>{
+ const oldNameLines=source=>source.split('\n').filter(line=>/HyperDraw|hyperdraw/.test(line)&&!/STOR(?:AGE_MIGRATIONS)|window\.HyperDraw|HyperDrawIO/.test(line));
+ for(const file of['app.html','docs.html','hypertrig.html','README.md'])assert(!oldNameLines(fs.readFileSync(path.join(root,file),'utf8')).length,file+' has old user-visible branding');
+ assert(html.includes('Hyper<span>Fig</span>')&&html.includes('<title>HyperFig'),'HyperFig title and header');
+ const trig=fs.readFileSync(path.join(root,'hypertrig.html'),'utf8');assert(trig.includes('<title>HyperTrig')&&trig.includes('<h1>HyperTrig'),'HyperTrig title and header');
+ assert(fs.readFileSync(path.join(root,'docs.html'),'utf8').includes('href="hypertrig.html">HyperTrig</a>'),'documentation links to HyperTrig');
+});
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -470,48 +479,89 @@ else{
   if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
   if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperDraw&&window.HyperDraw.syncUI();});
+  await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
   return{browser,page,errors};};
- const scene=async page=>page.evaluate(()=>{const fr=window.HyperDraw;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
+ const scene=async page=>page.evaluate(()=>{const fr=window.HyperFig;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
+ test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const result=await page.evaluate(()=>{
+    if(window.HyperDraw!==window.HyperFig||window.HyperDrawApp!==window.HyperFigApp)throw Error('legacy JS globals are not aliases');
+    const legacy=window.HyperFigApp.getScene();legacy.format='HyperDraw';legacy.app='HyperDraw';
+    window.HyperFigApp.loadScene(JSON.stringify(legacy));
+    legacy.format='HyperFig';window.HyperFigApp.loadScene(JSON.stringify(legacy));
+    const saved=JSON.parse(saveText());return{savedFormat:saved.format,savedApp:saved.app,svg:window.HyperFig.exportSVG(),tex:window.HyperFig.exportTikZ(),title:document.title,header:document.querySelector('.brand').textContent};
+   });
+   assert(result.savedFormat==='HyperFig'&&result.savedApp==='HyperFig','new scene tags: '+result.savedFormat+' / '+result.savedApp);
+   assert(result.title.includes('HyperFig')&&result.header==='HyperFig','renamed browser title/header');
+   assert(result.svg.includes('data-generator="HyperFig"')&&result.svg.includes('<metadata>Generated by HyperFig</metadata>'),'SVG application metadata missing');
+   assert(result.tex.includes('% HyperFig')&&result.tex.includes('\\newcommand{\\hypPoint}'),'HyperFig export keeps hyp macros');
+   for(const output of[result.svg,result.tex])assert(!/HyperDraw|hyperdraw/i.test(output),'legacy name leaked into an export');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('old HyperDraw localStorage keys migrate once to theme, boundary, margin, and TikZ choices',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{
+    localStorage.removeItem('hyperfig.theme');localStorage.removeItem('hyperfig.exportOptions');localStorage.removeItem('hyperfig.tikzExport');
+    localStorage.setItem('hyperdraw.theme','dark');
+    localStorage.setItem('hyperdraw.exportOptions',JSON.stringify({boundary:false,margin:'3mm',svgMarginPx:31}));
+    localStorage.setItem('hyperdraw.tikzExport',JSON.stringify({output:'picture',macros:'sty',size:'width',width:'9cm'}));
+   });
+   await page.reload();await page.waitForTimeout(400);
+   const migrated=await page.evaluate(()=>({
+    oldKeys:['hyperdraw.theme','hyperdraw.exportOptions','hyperdraw.tikzExport'].map(k=>localStorage.getItem(k)),
+    theme:localStorage.getItem('hyperfig.theme'),exportOptions:JSON.parse(localStorage.getItem('hyperfig.exportOptions')),tikz:JSON.parse(localStorage.getItem('hyperfig.tikzExport')),stateTheme:window.HyperFig.state.theme,
+   }));
+   assert(migrated.oldKeys.every(v=>v===null),'legacy keys were not removed: '+JSON.stringify(migrated.oldKeys));
+   assert(migrated.theme==='dark'&&migrated.stateTheme==='dark','old theme survived and applies');
+   assert(migrated.exportOptions.boundary===false&&migrated.exportOptions.margin==='3mm'&&migrated.exportOptions.svgMarginPx===31,'boundary or margin migration failed');
+   await page.click('#menuBtn-export');await page.click('#tikzBtn');
+   const options=await page.evaluate(()=>({output:tikzOutput.value,macros:tikzMacros.value,size:tikzSize.value,width:tikzWidth.value,boundary:tikzBoundary.checked,margin:tikzMargin.value}));
+   assert(options.output==='picture'&&options.macros==='sty'&&options.size==='width'&&options.width==='9cm'&&!options.boundary&&options.margin==='3mm','remembered export choices: '+JSON.stringify(options));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  for(const name of ['switching the preset in the Styles tab changes the exported TikZ style lines','an override survives save/load and shows in TikZ and SVG, reset removes it','a selection of several objects takes one override edit','right-click ▸ Dash ▸ dotted on a geodesic shows in SVG and TikZ, and undo restores it']){
   test(name,async()=>{
    const {browser,page,errors}=await launch();
    try{const ids=await scene(page);
-    if(/^switching/.test(name)){await page.click('#tab-styles');const first=await page.evaluate(()=>window.HyperDraw.exportTikZ());await page.click('.preset[data-preset="lecture"]');await page.waitForTimeout(150);
-     const second=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+    if(/^switching/.test(name)){await page.click('#tab-styles');const first=await page.evaluate(()=>window.HyperFig.exportTikZ());await page.click('.preset[data-preset="lecture"]');await page.waitForTimeout(150);
+     const second=await page.evaluate(()=>window.HyperFig.exportTikZ());
      assert(first!==second,'export identical after the preset switch');
      const geoL=t=>t.split('\n').find(l=>/^\\tikzset\{hypGeodesicStyle/.test(l));
      assert(geoL(first)!==geoL(second),geoL(first)+' vs '+geoL(second));assert(page.url()!==null);}
-    else if(/^an override survives/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.setOverride([ids.geodesic],'dash','1.2 2');fr.setOverride([ids.geodesic],'color','#c0102a');}, {ids});
+    else if(/^an override survives/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperFig;fr.setOverride([ids.geodesic],'dash','1.2 2');fr.setOverride([ids.geodesic],'color','#c0102a');}, {ids});
      await page.waitForTimeout(150);
-     const tikz=await page.evaluate(()=>window.HyperDraw.exportTikZ());const line=tikz.split('\n').find(l=>/^\\hypGeodesic\[/.test(l));
+     const tikz=await page.evaluate(()=>window.HyperFig.exportTikZ());const line=tikz.split('\n').find(l=>/^\\hypGeodesic\[/.test(l));
      assert(/dotted/.test(line)&&/hypLn/.test(line),line);
      assert(tikz.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'object colour not defined: '+tikz.split('\n').filter(l=>l.startsWith('\\definecolor')));
      const svgPaint=await page.evaluate(({ids})=>{const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return[e.getAttribute('stroke-dasharray'),e.getAttribute('stroke')];},{ids});
      assert(svgPaint[0]==='1.2 2'&&svgPaint[1]==='#c0102a',JSON.stringify(svgPaint));
-     const saved=await page.evaluate(()=>JSON.stringify(window.HyperDraw.state));const fresh=await page.evaluate(text=>{const data=JSON.parse(text);const fr=window.HyperDraw;fr.state=data;fr.syncUI();fr.updateInspector();return data.objects.find(o=>o.override).override;},saved);
+     const saved=await page.evaluate(()=>JSON.stringify(window.HyperFig.state));const fresh=await page.evaluate(text=>{const data=JSON.parse(text);const fr=window.HyperFig;fr.state=data;fr.syncUI();fr.updateInspector();return data.objects.find(o=>o.override).override;},saved);
      assert(fresh&&fresh.dash==='1.2 2','override lost in the scene JSON');
-     await page.evaluate(({ids})=>window.HyperDraw.resetAllOverrides([ids.geodesic]),{ids});await page.waitForTimeout(150);
-     const after=await page.evaluate(({ids})=>{const o=window.HyperDraw.state.objects.find(x=>x.id===ids.geodesic);return{tikz:window.HyperDraw.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),override:o.override||null};},{ids});
+     await page.evaluate(({ids})=>window.HyperFig.resetAllOverrides([ids.geodesic]),{ids});await page.waitForTimeout(150);
+     const after=await page.evaluate(({ids})=>{const o=window.HyperFig.state.objects.find(x=>x.id===ids.geodesic);return{tikz:window.HyperFig.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),override:o.override||null};},{ids});
      assert(/^\\hypGeodesic\[main\]/.test(after.tikz),after.tikz);assert(after.override===null,'override still present');}
-    else if(/^a selection/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.selected=new Set([ids.geodesic,ids.polygon]);fr.render();}, {ids});await page.waitForTimeout(150);
+    else if(/^a selection/.test(name)){await page.evaluate(({ids})=>{const fr=window.HyperFig;fr.selected=new Set([ids.geodesic,ids.polygon]);fr.render();}, {ids});await page.waitForTimeout(150);
      const panel=await page.evaluate(()=>document.getElementById('multiEdit')&&document.getElementById('multiEdit').textContent);
      assert(/2 objects selected/.test(panel||''),panel);
-     await page.evaluate(({ids})=>{const fr=window.HyperDraw;fr.setOverride([ids.geodesic,ids.polygon],'width',1.6);}, {ids});await page.waitForTimeout(150);
-     const both=await page.evaluate(()=>window.HyperDraw.exportTikZ().split('\n').filter(l=>/^\\hyp(Geo|Poly)/.test(l)));
+     await page.evaluate(({ids})=>{const fr=window.HyperFig;fr.setOverride([ids.geodesic,ids.polygon],'width',1.6);}, {ids});await page.waitForTimeout(150);
+     const both=await page.evaluate(()=>window.HyperFig.exportTikZ().split('\n').filter(l=>/^\\hyp(Geo|Poly)/.test(l)));
      assert(both.length===2&&both.every(l=>l.includes('line width=1.60pt')),JSON.stringify(both));}
-    else{const pt=await page.evaluate(({ids})=>{const fr=window.HyperDraw,Hh=window.HyperGeometry;const r=fr.resolve(ids.geodesic);const svg=document.getElementById('canvas');const vb=svg.getBoundingClientRect();const s=Hh.sampleGeodesic(r.geo);const q=s[Math.floor(s.length*.15)];const sc=fr.state.view.scale;return[Math.round(vb.left+svg.clientWidth/2+(q.x-fr.state.view.cx)*sc),Math.round(vb.top+svg.clientHeight/2-(q.y-fr.state.view.cy)*sc)];},{ids});
+    else{const pt=await page.evaluate(({ids})=>{const fr=window.HyperFig,Hh=window.HyperGeometry;const r=fr.resolve(ids.geodesic);const svg=document.getElementById('canvas');const vb=svg.getBoundingClientRect();const s=Hh.sampleGeodesic(r.geo);const q=s[Math.floor(s.length*.15)];const sc=fr.state.view.scale;return[Math.round(vb.left+svg.clientWidth/2+(q.x-fr.state.view.cx)*sc),Math.round(vb.top+svg.clientHeight/2-(q.y-fr.state.view.cy)*sc)];},{ids});
      // The canvas' contextmenu listener calls exactly this; headless right-clicks are unreliable, so the test calls it.
      // The menu opens on the canvas' contextmenu event; the point sits on the geodesic's hit stroke.
      for(let attempt=0;attempt<3&&!await page.evaluate(()=>!!document.getElementById('contextMenu'));attempt++){
-      await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y)||document.getElementById('canvas');window.HyperDraw.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},pt);await page.waitForTimeout(200);}
+      await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y)||document.getElementById('canvas');window.HyperFig.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},pt);await page.waitForTimeout(200);}
      assert(await page.evaluate(()=>!!document.getElementById('contextMenu')),'context menu not open');
      await page.click('#contextMenu .ctx-item:has-text("Dash")');await page.waitForTimeout(150);
      await page.click('#contextMenu .ctx-item[data-ctx="2.3"]');await page.waitForTimeout(200);
-     const after=await page.evaluate(({ids})=>{const fr=window.HyperDraw;const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return{dash:e.getAttribute('stroke-dasharray'),tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),menu:!!document.getElementById('contextMenu')};},{ids});
+     const after=await page.evaluate(({ids})=>{const fr=window.HyperFig;const e=document.querySelector(`#sceneLayer [data-id="${ids.geodesic}"] path.object`);return{dash:e.getAttribute('stroke-dasharray'),tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l)),menu:!!document.getElementById('contextMenu')};},{ids});
      assert(after.dash==='1.2 2'&&/dotted/.test(after.tikz),JSON.stringify(after));assert(!after.menu,'menu stayed open');
      await page.keyboard.press('Control+z');await page.waitForTimeout(200);
-     const undone=await page.evaluate(({ids})=>{const fr=window.HyperDraw;const o=fr.state.objects.find(x=>x.id===ids.geodesic);return{o:o.override||null,tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l))};},{ids});
+     const undone=await page.evaluate(({ids})=>{const fr=window.HyperFig;const o=fr.state.objects.find(x=>x.id===ids.geodesic);return{o:o.override||null,tikz:fr.exportTikZ().split('\n').find(l=>/^\\hypGeodesic\[/.test(l))};},{ids});
      assert(undone.o===null&&/^\\hypGeodesic\[main\]/.test(undone.tikz),JSON.stringify(undone));}
     assert(!errors.length,errors.join(' | '));
    }finally{await browser.close();}
@@ -520,7 +570,7 @@ else{
   test('the TikZ export of a real scene (points, labels, geodesic, circle, override) compiles and is disk-sized',async()=>{
    const {browser,page}=await launch();
    try{await buildRound8Scene(page);
-    const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+    const tex=await page.evaluate(()=>window.HyperFig.exportTikZ());
     assert(/\\hypPoint\[main\]/.test(tex),'points keep the main style key');
     assert(/\\hypLabelD\[label\]/.test(tex),'labels keep the label style key');
     const labels=tex.split('\n').filter(l=>l.startsWith('\\hypLabelD'));
@@ -534,12 +584,12 @@ else{
     assertNoNodeFrames(tex);
     assert(/text=/.test(nodeStyleText(tex,'label')||''),'the label style must set the text colour: '+nodeStyleText(tex,'label'));
     assert(/\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),'the dotted override must survive');
-    const size=compileTikZ('hyperdraw-scene',tex);assert(size.w<220&&size.h<220,`page ${size.w}x${size.h}`);
+    const size=compileTikZ('hyperfig-scene',tex);assert(size.w<220&&size.h<220,`page ${size.w}x${size.h}`);
    }finally{await browser.close();}
   });
  test('right-click on a long geodesic between two sample vertices opens its menu',async()=>{
  const {browser,page}=await launch();
- try{const info=await page.evaluate(()=>{const fr=window.HyperDraw;const A=fr.constructPoint(H.C(-.9,-.2)),B=fr.constructPoint(H.C(.9,.2));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.selected=new Set();fr.commit();fr.render();
+ try{const info=await page.evaluate(()=>{const fr=window.HyperFig;const A=fr.constructPoint(H.C(-.9,-.2)),B=fr.constructPoint(H.C(.9,.2));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.selected=new Set();fr.commit();fr.render();
   const r=fr.resolve(g.id),rect=document.getElementById('canvas').getBoundingClientRect(),svg=document.getElementById('canvas'),s=fr.state.view.scale;
   const scr=z=>{const k=fr.state.view.model==='klein'?H.klein(z):z;return{x:rect.left+svg.clientWidth/2+(k.x-fr.state.view.cx)*s,y:rect.top+svg.clientHeight/2-(k.y-fr.state.view.cy)*s};};
   const samples=H.sampleGeodesic(r.geo,20).map(scr);
@@ -552,7 +602,7 @@ else{
   assert(info.sampleGap>5,`samples too close for the test to mean anything: ${info.sampleGap}`);
   assert(info.curveMisses===0,`${info.curveMisses} between-vertex midpoints found neither the geodesic nor a point`);
   assert(info.hits.filter(h=>h===info.gid).length>=info.hits.length-2,'the great majority of midpoints must find the geodesic');
-  await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y);window.HyperDraw.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},[info.mid.x,info.mid.y]);
+  await page.evaluate(([x,y])=>{const t=document.elementFromPoint(x,y);window.HyperFig.openCanvasContextMenu({preventDefault(){},stopPropagation(){},clientX:x,clientY:y,target:t});},[info.mid.x,info.mid.y]);
   const opened=await page.evaluate(()=>{const m=document.getElementById('contextMenu');return m&&m.dataset.for;});
   assert(opened===info.gid,`menu opened for ${opened}, expected ${info.gid}`);
  }finally{await browser.close();}
@@ -561,34 +611,34 @@ else{
   const {browser,page,errors}=await launch();
   try{
    const sq=[[300,250],[420,250],[430,360],[290,350]];
-   const fresh=async()=>{await page.evaluate(()=>{window.HyperDraw.state=window.HyperDraw.state?window.HyperDraw.state:null;});};
+   const fresh=async()=>{await page.evaluate(()=>{window.HyperFig.state=window.HyperFig.state?window.HyperFig.state:null;});};
    // (a) click the first vertex again (a few px off, inside the snap tolerance)
    await page.click('[data-tool="polygon"]');
    for(const [x,y] of sq){await page.mouse.click(x,y);await page.waitForTimeout(60);}
    await page.mouse.move(360,300);await page.waitForTimeout(80);
    const band=await page.evaluate(()=>({rubber:!!document.querySelector('[data-preview="poly-rubber"]'),close:!!document.querySelector('[data-preview="poly-close"]'),first:!!document.querySelector('[data-preview="poly-first"]')}));
    assert(band.rubber&&band.close&&band.first,'rubber band and closing edge: '+JSON.stringify(band));
-   const n0=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   const n0=await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length);
    await page.mouse.click(sq[0][0]+4,sq[0][1]-3);await page.waitForTimeout(150);
-   const n1=await page.evaluate(()=>({polys:window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length,points:window.HyperDraw.state.objects.filter(o=>o.type==='point').length,msg:document.getElementById('message').textContent}));
+   const n1=await page.evaluate(()=>({polys:window.HyperFig.state.objects.filter(o=>o.type==='polygon').length,points:window.HyperFig.state.objects.filter(o=>o.type==='point').length,msg:document.getElementById('message').textContent}));
    assert(n1.polys===n0+1,'clicking the first vertex must close the polygon: '+JSON.stringify(n1));
    assert(n1.points===4,'no extra vertex may be added: '+JSON.stringify(n1));
    assert(!(await page.evaluate(()=>document.querySelectorAll('[data-preview]').length)),'the band goes when the polygon closes');
    // (b) double-click on the last vertex
-   await page.click('[data-tool="polygon"]');const before2=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   await page.click('[data-tool="polygon"]');const before2=await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length);
    for(const [x,y] of [[320,240],[440,240],[400,350]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
    await page.mouse.dblclick(400,350);await page.waitForTimeout(150);
-   assert((await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length))===before2+1,'double-click must finish the polygon');
+   assert((await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length))===before2+1,'double-click must finish the polygon');
    // (c) Enter finishes
-   await page.click('[data-tool="polygon"]');const before3=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   await page.click('[data-tool="polygon"]');const before3=await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length);
    for(const [x,y] of [[330,260],[450,260],[410,370]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
    await page.keyboard.press('Enter');await page.waitForTimeout(150);
-   assert((await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length))===before3+1,'Enter must finish the polygon');
+   assert((await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length))===before3+1,'Enter must finish the polygon');
    // (d) Escape cancels: no polygon, no preview left
-   await page.click('[data-tool="polygon"]');const before4=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length);
+   await page.click('[data-tool="polygon"]');const before4=await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='polygon').length);
    for(const [x,y] of [[340,270],[460,270]]){await page.mouse.click(x,y);await page.waitForTimeout(60);}
    await page.keyboard.press('Escape');await page.waitForTimeout(150);
-   const esc=await page.evaluate(()=>({polys:window.HyperDraw.state.objects.filter(o=>o.type==='polygon').length,previews:document.querySelectorAll('[data-preview]').length}));
+   const esc=await page.evaluate(()=>({polys:window.HyperFig.state.objects.filter(o=>o.type==='polygon').length,previews:document.querySelectorAll('[data-preview]').length}));
    assert(esc.polys===before4&&esc.previews===0,'Escape must cancel cleanly: '+JSON.stringify(esc));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -596,59 +646,59 @@ else{
  test('measure tool, automatic: two points give their distance, a segment its length, a polygon its area, two geodesics angle or distance',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   const build=async(src)=>{await page.evaluate(src);await page.evaluate(()=>window.HyperDraw.render());};
-   const texts=()=>page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='measure').map(o=>{o.show=true;return o.id;}).map(id=>{const r=window.HyperDraw.resolve(id);return r&&r.text||'';}));
-   const showAll=()=>page.evaluate(()=>{for(const o of window.HyperDraw.state.objects)if(o.type==='measure')o.show=true;window.HyperDraw.render();});
-   const objects=()=>page.evaluate(()=>window.HyperDraw.state.objects.map(o=>o.type));
-   const pnt=async(type,index)=>page.evaluate(([type,index])=>{const fr=window.HyperDraw,o=fr.state.objects.filter(x=>x.type===type)[index],r=fr.resolve(o.id);
+   const build=async(src)=>{await page.evaluate(src);await page.evaluate(()=>window.HyperFig.render());};
+   const texts=()=>page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='measure').map(o=>{o.show=true;return o.id;}).map(id=>{const r=window.HyperFig.resolve(id);return r&&r.text||'';}));
+   const showAll=()=>page.evaluate(()=>{for(const o of window.HyperFig.state.objects)if(o.type==='measure')o.show=true;window.HyperFig.render();});
+   const objects=()=>page.evaluate(()=>window.HyperFig.state.objects.map(o=>o.type));
+   const pnt=async(type,index)=>page.evaluate(([type,index])=>{const fr=window.HyperFig,o=fr.state.objects.filter(x=>x.type===type)[index],r=fr.resolve(o.id);
     const svg=document.getElementById('canvas'),vb=svg.getBoundingClientRect(),s=fr.state.view.scale;return{x:vb.left+svg.clientWidth/2+r.point.x*s,y:vb.top+svg.clientHeight/2-r.point.y*s};},[type,index]);
-   const onPath=async(type,index,f)=>page.evaluate(([type,index,f])=>{const fr=window.HyperDraw,o=fr.state.objects.filter(x=>x.type===type)[index];
+   const onPath=async(type,index,f)=>page.evaluate(([type,index,f])=>{const fr=window.HyperFig,o=fr.state.objects.filter(x=>x.type===type)[index];
     const e=[...document.querySelectorAll('#sceneLayer path.hit')].filter(el=>el.dataset.id===o.id)[0];const L=e.getTotalLength(),pt=e.getPointAtLength(L*f);const vb=document.getElementById('canvas').getBoundingClientRect();return{x:vb.left+pt.x,y:vb.top+pt.y};},[type,index,f]);
    const measure=async clicks=>{await page.click('[data-tool="measure"]');for(const q of clicks){await page.mouse.click(q.x,q.y);await page.waitForTimeout(110);}await page.waitForTimeout(100);};
    // two points
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();let t=await texts();assert(t.some(x=>x.startsWith('d(A,B) = ')&&Number.isFinite(Number(x.replace(/^d\(A,B\) = /,'')))),'two points must give a distance, as d(A,B) = <number>: '+JSON.stringify(t));
    assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
    // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
    // distance — a point within the pick tolerance beats the curve it lies on.
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.4,.1)),B=fr.constructPoint(H.C(.3,-.15));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.4,.1)),B=fr.constructPoint(H.C(.3,-.15));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'A and B on a geodesic must give their distance: '+JSON.stringify(t));
    // Two vertices of one polygon give their distance; one click inside the polygon measures it once.
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const P=[fr.constructPoint(H.C(-.45,.2)),fr.constructPoint(H.C(.35,.25)),fr.constructPoint(H.C(.1,-.35))];fr.newObject('polygon',{parents:P.map(q=>q.id)});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const P=[fr.constructPoint(H.C(-.45,.2)),fr.constructPoint(H.C(.35,.25)),fr.constructPoint(H.C(.1,-.35))];fr.newObject('polygon',{parents:P.map(q=>q.id)});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'two polygon vertices must give their distance, not the polygon: '+JSON.stringify(t));
    const inside=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+r.height*0.45};});
    await measure([inside]);
    await showAll();t=await texts();assert(t.length===2&&t.some(x=>/^area = /.test(x)&&x.includes(' (perimeter ')&&x.includes('∠sum ')),'one click inside the polygon measures it once: '+JSON.stringify(t));
    await measure([inside]);
-   let n=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='measure').length);
+   let n=await page.evaluate(()=>window.HyperFig.state.objects.filter(o=>o.type==='measure').length);
    assert(n===2,'picking the same polygon again must not duplicate its measurement: '+n);
    // a pick that cannot be measured: an empty spot -> status only, no object
-   const nObj=await page.evaluate(()=>window.HyperDraw.state.objects.length);
+   const nObj=await page.evaluate(()=>window.HyperFig.state.objects.length);
    await page.mouse.click(60,60);await page.waitForTimeout(120);
-   assert((await page.evaluate(()=>window.HyperDraw.state.objects.length))===nObj,'an unmeasurable pick must not create an object');
+   assert((await page.evaluate(()=>window.HyperFig.state.objects.length))===nObj,'an unmeasurable pick must not create an object');
    // one segment -> its length (two clicks on the same segment: the automatic mode's own reading)
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const M=H.C(-.35,.05),N=H.C(.4,-.1);const A=fr.constructPoint(H.lerp(M,H.unit(M),.25)),B=fr.constructPoint(H.lerp(N,H.unit(N),.25));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const M=H.C(-.35,.05),N=H.C(.4,-.1);const A=fr.constructPoint(H.lerp(M,H.unit(M),.25)),B=fr.constructPoint(H.lerp(N,H.unit(N),.25));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    const g=await onPath('geodesic',0,0.5);await measure([g,g]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('s(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'a segment must give its length: '+t.join(' | '));
    // a polygon -> area, perimeter and angles
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
    const edge=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+2};});
    await measure([edge]);
    await showAll();t=await texts();assert(t.some(x=>x.includes('area = ')&&x.includes('perimeter ')&&x.includes('∠sum ')),'a polygon must give area/perimeter/angles: '+t.join(' | '));
    // two disjoint geodesics -> distance; two crossing -> angle
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.3),await onPath('geodesic',1,0.7)]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('d(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'disjoint geodesics must give their distance: '+t.join(' | '));
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
-   await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.4)),B=fr.constructPoint(H.C(.5,-.4)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,.4));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
+   await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.4)),B=fr.constructPoint(H.C(.5,-.4)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,.4));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.15),await onPath('geodesic',1,0.85)]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('∠(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'crossing geodesics must give their angle: '+t.join(' | '));
    assert(!errors.length,errors.join(' | '));
@@ -657,24 +707,24 @@ else{
  test('the Measurements tab: the tool selects its row (switch off), the switch shows it, Delete removes it, JSON keeps the switches',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
-   const pnt=async i=>page.evaluate(i=>{const fr=window.HyperDraw,o=fr.state.objects.filter(x=>x.type==='point')[i],r=fr.resolve(o.id);const svg=document.getElementById('canvas'),vb=svg.getBoundingClientRect(),s=fr.state.view.scale;return{x:vb.left+svg.clientWidth/2+r.point.x*s,y:vb.top+svg.clientHeight/2-r.point.y*s};},i);
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;fr.constructPoint(H.C(-.3,.2));fr.constructPoint(H.C(.35,-.1));fr.commit();});
+   const pnt=async i=>page.evaluate(i=>{const fr=window.HyperFig,o=fr.state.objects.filter(x=>x.type==='point')[i],r=fr.resolve(o.id);const svg=document.getElementById('canvas'),vb=svg.getBoundingClientRect(),s=fr.state.view.scale;return{x:vb.left+svg.clientWidth/2+r.point.x*s,y:vb.top+svg.clientHeight/2-r.point.y*s};},i);
    const a=await pnt(0),b2=await pnt(1);
    await page.click('[data-tool="measure"]');await page.mouse.click(a.x,a.y);await page.waitForTimeout(110);await page.mouse.click(b2.x,b2.y);await page.waitForTimeout(200);
-   const made=await page.evaluate(()=>({tab:document.querySelector('.tab[aria-selected="true"]').dataset.tab,rows:document.querySelectorAll('.mrow').length,show:document.querySelector('.measure-show')&&document.querySelector('.measure-show').checked,selected:[...window.HyperDraw.selected]}));
+   const made=await page.evaluate(()=>({tab:document.querySelector('.tab[aria-selected="true"]').dataset.tab,rows:document.querySelectorAll('.mrow').length,show:document.querySelector('.measure-show')&&document.querySelector('.measure-show').checked,selected:[...window.HyperFig.selected]}));
    assert(made.tab==='measurements'&&made.rows===1,'the tool must add a row in the Measurements tab: '+JSON.stringify(made));
    assert(made.show===false,'a new measurement starts off the figure');
    assert(made.selected.length===1,'and its row (object) is selected');
    // the switch puts it on the figure
    await page.check('.measure-show');await page.waitForTimeout(150);
    assert(await page.evaluate(()=>document.querySelectorAll('[data-annotation="1"]').length>0),'the switch must draw the annotation');
-   assert(/measurementLabel/.test(await page.evaluate(()=>window.HyperDraw.exportTikZ())),'and export it');
+   assert(/measurementLabel/.test(await page.evaluate(()=>window.HyperFig.exportTikZ())),'and export it');
    // JSON keeps the switch; a reload restores it
-   const json=await page.evaluate(()=>JSON.stringify(window.HyperDraw.state));
+   const json=await page.evaluate(()=>JSON.stringify(window.HyperFig.state));
    assert(/\"show\":true/.test(json),'JSON must keep the switch');
    // Delete removes the measurement (and its annotation)
    await page.click('.measure-del');await page.waitForTimeout(150);
-   const gone=await page.evaluate(()=>({n:window.HyperDraw.state.objects.filter(o=>o.type==='measure').length,dom:document.querySelectorAll('[data-annotation="1"]').length,rows:document.querySelectorAll('.mrow').length}));
+   const gone=await page.evaluate(()=>({n:window.HyperFig.state.objects.filter(o=>o.type==='measure').length,dom:document.querySelectorAll('[data-annotation="1"]').length,rows:document.querySelectorAll('.mrow').length}));
    assert(gone.n===0&&gone.dom===0&&gone.rows===0,'Delete must remove the measurement: '+JSON.stringify(gone));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -684,7 +734,7 @@ else{
   try{
    // A scene whose values are exact (d = log 2, an angle of π/2), spread over the canvas: the default view fits the
    // drawing into the shorter side, so points at tanh(log 2 / 2) ≈ 0.33 of the radius would sit on the frame's edge.
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const r=Math.tanh(Math.log(2)/2);const A=fr.constructPoint(H.C(0,0));const B=fr.constructPoint(H.C(r,0));
     const C2=fr.constructPoint(H.C(0,-r));const D=fr.constructPoint(H.C(-r,0));
     const g1=fr.newObject('geodesic',{parents:[A.id,B.id]}),g2=fr.newObject('geodesic',{parents:[A.id,C2.id]}),g3=fr.newObject('geodesic',{parents:[D.id,A.id]});
@@ -692,7 +742,7 @@ else{
     window.__ids={A:A.id,B:B.id,g1:g1.id,g2:g2.id,g3:g3.id,poly:poly.id};fr.commit();fr.render();});
    const md=async(src)=>page.evaluate(src);
    // measurements made directly (the tool is covered in the round-14 test): distance A-B, angle g1/g2, area
-   await page.evaluate(()=>{const fr=window.HyperDraw;const id=window.__ids;
+   await page.evaluate(()=>{const fr=window.HyperFig;const id=window.__ids;
     for(const [k,parents] of [['dist',[id.A,id.B]],['angle',[id.g3,id.g2]],['area',[id.poly]]]){const m=fr.newObject('measure',{parents,mode:k==='area'?'area':'auto',show:false,annotateName:true,style:'measurement'});fr.commit();fr.render();}});
    await page.click('[data-tab="measurements"]');await page.waitForTimeout(150);
    // the rows are typeset (KaTeX): their source is in textContent, their look is in the DOM
@@ -705,32 +755,32 @@ else{
    const hidden=await page.evaluate(()=>({tikz:exportItems().filter(it=>it.annotation).length,dom:document.querySelectorAll('[data-annotation="1"]').length}));
    assert(hidden.tikz===0&&hidden.dom===0,'a hidden measurement must not be drawn or exported: '+JSON.stringify(hidden));
    // show the angle: an arc and a label in TikZ, in the figure, and it compiles
-   await page.evaluate(()=>{const fr=window.HyperDraw;const m=fr.state.objects.filter(o=>o.type==='measure').find(o=>measureData(o).kind==='angle');m.show=true;fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig;const m=fr.state.objects.filter(o=>o.type==='measure').find(o=>measureData(o).kind==='angle');m.show=true;fr.commit();fr.render();});
    await page.waitForTimeout(150);
-   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const tex=await page.evaluate(()=>window.HyperFig.exportTikZ());
    assert(/plot\[smooth\] coordinates/.test(tex),'a shown angle must export as an arc');
    assert(/hypLabelA?\[measurementLabel\].*\\angle/.test(tex),'and a label with the angle: '+tex.split('\n').filter(l=>/measurementLabel/.test(l)).join(' | '));
-   if(latexCheck.status===0)compileTikZ('hyperdraw-measurement',tex);
+   if(latexCheck.status===0)compileTikZ('hyperfig-measurement',tex);
    assert(!/plot(\[smooth\])? coordinates \{\}/.test(tex),'no empty plot coordinates in the export: '+tex.split('\n').filter(l=>/coordinates \{\}/.test(l)).join(' | '));
    // every shown measurement exports, each with its own label
-   await page.evaluate(()=>{const fr=window.HyperDraw;fr.state.objects.filter(o=>o.type==='measure').forEach(o=>{o.show=true;});fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig;fr.state.objects.filter(o=>o.type==='measure').forEach(o=>{o.show=true;});fr.commit();fr.render();});
    await page.waitForTimeout(150);
    {
-    const texAll=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+    const texAll=await page.evaluate(()=>window.HyperFig.exportTikZ());
     const labels=texAll.split('\n').filter(l=>/^\\hypLabel/.test(l)&&/\[measurementLabel\]/.test(l));
     assert(labels.length===3,'three shown measurements, three labels: '+labels.join(' | '));
     const others=labels.filter(l=>!/\\log 2/.test(l)&&!/\\angle/.test(l));
     assert(labels.some(l=>/log 2/.test(l))&&labels.some(l=>/\\angle/.test(l))&&others.length===1&&/ = \d+\.\d+\$/.test(others[0]),'one per kind (exact distance, exact angle, decimal area): '+labels.join(' | '));
-    if(latexCheck.status===0)compileTikZ('hyperdraw-measurement-all',texAll);
+    if(latexCheck.status===0)compileTikZ('hyperfig-measurement-all',texAll);
    }
    // the area: shown, it is a closed outline with the label inside, and it compiles
-   await page.evaluate(()=>{const fr=window.HyperDraw;const m=fr.state.objects.filter(o=>o.type==='measure').find(o=>measureData(o).kind==='area');m.show=true;fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig;const m=fr.state.objects.filter(o=>o.type==='measure').find(o=>measureData(o).kind==='area');m.show=true;fr.commit();fr.render();});
    await page.waitForTimeout(150);
-   const tex2=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const tex2=await page.evaluate(()=>window.HyperFig.exportTikZ());
    assert(/\\draw\[hypPolygonStyle[^\]]*measurement[^\]]*\][^\n]*-- cycle;/.test(tex2),'a shown area must export as a closed outline: '+tex2.split('\n').filter(l=>/hypPolygonStyle/.test(l)).join(' | '));
    assert(/measurementLabel[^\n]*area/.test(tex2),'and a label naming its area: '+tex2.split('\n').filter(l=>/hypLabelA?\[measurementLabel/.test(l)).join(' | '));
    // the label's anchor is inside the figure (west anchor at the position), and it names the area (and its extent) in the panel
-   const alabel=await page.evaluate(()=>{const fr=window.HyperDraw;
+   const alabel=await page.evaluate(()=>{const fr=window.HyperFig;
     const line=fr.exportTikZ().split('\n').filter(l=>/\[measurementLabel\]/.test(l)).filter(l=>!/\\log 2|\\angle/.test(l))[0]||'';
     const pts=fr.state.objects.filter(o=>o.type==='point').map(p=>fr.resolve(p.id).point);
     return{text:line,points:pts};});
@@ -755,7 +805,7 @@ else{
    const areaRow=await page.evaluate(()=>[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent).find(t=>t.startsWith('area(')));
    assert(/^area\(P1\) = [\d.]+ \(perimeter [\d.\u221e]+, \u2220sum [\d.\u221e]+\)$/.test(areaRow),'the area row carries its extent: '+areaRow);
    assert(!/plot(\[smooth\])? coordinates \{\}/.test(tex2),'no empty plot coordinates for the area');
-   if(latexCheck.status===0)compileTikZ('hyperdraw-measurement-area',tex2);
+   if(latexCheck.status===0)compileTikZ('hyperfig-measurement-area',tex2);
    // The shaded region is bounded by the geodesic sides, not by the chords between the vertices: a point between
    // one geodesic side and its chord is outside the shaded path.
    const outline=await page.evaluate(()=>{const H=window.HyperGeometry;
@@ -769,7 +819,7 @@ else{
    assert(outline.n>20,'the area outline follows the geodesic sides: samples '+outline.n);
    assert(outline.arcVeryDiff>1e-3,'the side is genuinely curved in these coordinates');
    assert(outline.chordInside&&!outline.arcInside,'a point between the geodesic side and its chord is outside the shaded path: '+JSON.stringify(outline));
-   const texOutline=await page.evaluate(()=>{const H=window.HyperGeometry;const o=window.HyperDraw.state.objects.find(x=>x.type==='measure'&&measureData(x).kind==='area'&&x.show);return o?annotationItems(o,'disk',true).find(i=>i.kind==='polygon').points.length:0;});
+   const texOutline=await page.evaluate(()=>{const H=window.HyperGeometry;const o=window.HyperFig.state.objects.find(x=>x.type==='measure'&&measureData(x).kind==='area'&&x.show);return o?annotationItems(o,'disk',true).find(i=>i.kind==='polygon').points.length:0;});
    assert(texOutline>20,'the exported area outline uses the same geodesic path: points '+texOutline);
    assert(await page.evaluate(()=>document.querySelectorAll('[data-annotation="1"]').length>0),'the shown angle must be drawn on the figure');
    // the panel's live values, as text
@@ -779,17 +829,17 @@ else{
    // Dragging a point with the panel open: press on empty canvas and move onto the point with the button down (in this
    // degenerate scene every vertex lies under one of the drawing paths, so that is how a drag on a crowded figure
    // starts); the panel must follow while the button is down, and lose the values again on one undo.
-   await page.evaluate(()=>{const fr=window.HyperDraw;fr.selected=new Set();for(const o of fr.state.objects)if(o.type==='measure')o.show=true;fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig;fr.selected=new Set();for(const o of fr.state.objects)if(o.type==='measure')o.show=true;fr.commit();fr.render();});
    await page.waitForTimeout(120);
    // Only the angle stays on the figure: the area's fill covers the triangle (vertices included), and this is a test
    // of live values, not of polygon picking.
-   await page.evaluate(()=>{const fr=window.HyperDraw;for(const o of fr.state.objects)if(o.type==='measure'&&measureData(o).kind==='area')o.show=false;fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig;for(const o of fr.state.objects)if(o.type==='measure'&&measureData(o).kind==='area')o.show=false;fr.commit();fr.render();});
    await page.waitForTimeout(80);
    // a shown measurement's mark takes no pointer: its own path is transparent to picking
    assert(await page.evaluate(()=>{const a=document.querySelector('#sceneLayer path.annotation');return !!a&&getComputedStyle(a).pointerEvents==='none';}),'a shown measurement\'s mark must not intercept the pointer');
    // The scene is degenerate (vertices on each other's edges), so pan it in steps until one point's marker is the top
    // target — then drag that one. A point is only draggable where nothing is drawn over its handle.
-   const handles=()=>page.evaluate(()=>{const svg=document.getElementById('canvas'),fr=window.HyperDraw;
+   const handles=()=>page.evaluate(()=>{const svg=document.getElementById('canvas'),fr=window.HyperFig;
     return fr.state.objects.filter(o=>o.type==='point').map(o=>{const mark=[...svg.querySelectorAll('circle')].find(c=>c.closest('[data-id]')&&c.closest('[data-id]').dataset.id===o.id);
      const r=mark.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;const hit=document.elementFromPoint(cx,cy);
      return{id:o.id,x:cx,y:cy,top:pickAtScreenPoint({x:cx-document.getElementById('canvas').getBoundingClientRect().left,y:cy-document.getElementById('canvas').getBoundingClientRect().top})};});});
@@ -827,7 +877,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   await page.click('[data-tool="circle"]');await page.waitForTimeout(120);
   assert(await page.evaluate(()=>!document.querySelector('[data-options-for="circle"]').hidden&&!document.getElementById('circleMode').closest('.optgroup').hidden),'the circle construction belongs to the circle tool');
   // selecting a geodesic opens the Selection tab, and another tab sticks afterwards
-  const pt=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+  const pt=await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
    const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.35,-.1));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();fr.selected=new Set([g.id]);fr.render();return g.id;});
   const tab=await page.evaluate(()=>document.querySelector('.tab[aria-selected="true"]').dataset.tab);
   assert(tab==='selection','selecting an object activates the Selection tab: '+tab);
@@ -848,59 +898,59 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.locator('#textEditorInput').fill('the geodesic $\\gamma$');
    await page.keyboard.press('Shift+Enter');await page.keyboard.type('has length $\\log 2$');await page.waitForTimeout(100);
    await page.keyboard.press('Enter');await page.waitForTimeout(150);
-   const made=await page.evaluate(()=>{const o=window.HyperDraw.state.objects.find(x=>x.type==='text');return {n:window.HyperDraw.state.objects.filter(x=>x.type==='text').length,text:o&&o.text,
+   const made=await page.evaluate(()=>{const o=window.HyperFig.state.objects.find(x=>x.type==='text');return {n:window.HyperFig.state.objects.filter(x=>x.type==='text').length,text:o&&o.text,
     render:document.querySelector('#labelLayer .tex-object')&&document.querySelector('#labelLayer .tex-object').textContent,katex:document.querySelectorAll('#labelLayer .tex-object .katex').length,empty:document.querySelectorAll('#textEditor').length};});
    assert(made.n===1&&made.text==='the geodesic $\\gamma$\nhas length $\\log 2$','the typed content is preserved with its new line: '+JSON.stringify(made));
    assert(made.empty===0,'the inline editor closes on Enter');
    assert(made.katex>0&&/γ/.test(made.render)&&!made.render.includes('$'),'the text inline maths is typeset, not printed as source: '+made.render);
    // size, alignment and the math option are in the inspector (the same object JSON as the editor writes)
-   const id=await page.evaluate(()=>window.HyperDraw.state.objects.find(x=>x.type==='text').id);
-   if(await page.$('[data-tab="selection"]'))await page.click('[data-tab="selection"]');await page.evaluate(()=>{document.getElementById('textSize').value='large';document.getElementById('textSize').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='text'&&x.fs==='large'));
-   await page.evaluate(()=>{document.getElementById('textAlign').value='center';document.getElementById('textAlign').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='text'&&x.align==='center'));
+   const id=await page.evaluate(()=>window.HyperFig.state.objects.find(x=>x.type==='text').id);
+   if(await page.$('[data-tab="selection"]'))await page.click('[data-tab="selection"]');await page.evaluate(()=>{document.getElementById('textSize').value='large';document.getElementById('textSize').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='text'&&x.fs==='large'));
+   await page.evaluate(()=>{document.getElementById('textAlign').value='center';document.getElementById('textAlign').dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='text'&&x.align==='center'));
    await page.check('#textMath');
-   const props=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects.find(x=>x.type==='text');fr.commit();fr.render();
+   const props=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='text');fr.commit();fr.render();
     const serialized=JSON.stringify(fr.state);
     return {fs:o.fs,align:o.align,math:o.math,pin:o.pin,saved:/"text"/.test(serialized)};});
    assert(props.fs==='large'&&props.align==='center'&&props.math===true&&props.saved,'size, alignment and math are object data: '+JSON.stringify(props));
    // pinning follows the point, with its offset in the object's coordinates
-   const before=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   const before=await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const A=fr.constructPoint(H.C(-.25,.1));A.label='\\alpha';fr.commit();
     const t=fr.state.objects.find(x=>x.type==='text');t.pin={kind:'point',target:A.id,offset:{x:.02,y:.04}};fr.commit();fr.render();
     const at=textPosition(t).point;
     return {A:fr.resolve(A.id).point,at,id:A.id};});
    assert(Math.abs(before.at.x-(before.A.x+.02))<1e-8&&Math.abs(before.at.y-(before.A.y+.04))<1e-8,'the pinned text sits at the point with its offset');
-   const moved=await page.evaluate(id=>{const fr=window.HyperDraw,H=window.HyperGeometry,o=fr.state.objects.find(x=>x.id===id);
+   const moved=await page.evaluate(id=>{const fr=window.HyperFig,H=window.HyperGeometry,o=fr.state.objects.find(x=>x.id===id);
     const p=fr.resolve(id).point;o.x=numberExpr(p.x+.1);o.y=numberExpr(p.y-.06);fr.commit();fr.render();
     return {A:fr.resolve(id).point,at:textPosition(fr.state.objects.find(x=>x.type==='text')).point};},before.id);
    assert(Math.abs(moved.at.x-(moved.A.x+.02))<1e-8&&Math.abs(moved.at.y-(moved.A.y+.04))<1e-8,'and follows the moved point: '+JSON.stringify(moved));
    assert(await page.evaluate(()=>document.querySelector('#labelLayer .tex-overlay:not(.tex-object)')&&document.querySelector('#labelLayer .tex-overlay:not(.tex-object)').textContent.includes('α')),'an object label is typeset with its LaTeX control word');
    // direct dragging (as a free text object): the pointer moves the whole text box, not its source string
    await page.click('[data-tool="select"]');
-   const dp=await page.evaluate(()=>{const fr=window.HyperDraw,t=fr.state.objects.find(x=>x.type==='text');
+   const dp=await page.evaluate(()=>{const fr=window.HyperFig,t=fr.state.objects.find(x=>x.type==='text');
     t.pin=null;for(const q of fr.state.objects)if(q.type==='point')q.visible=false;fr.commit();fr.render();const svg=document.getElementById('canvas'),rect=svg.getBoundingClientRect(),s=toScreen(textPosition(t).point);fr.selected=new Set([t.id]);return {id:t.id,x:rect.left+s.x,y:rect.top+s.y,orig:{x:textPosition(t).point.x,y:textPosition(t).point.y}}});
    await page.mouse.move(dp.x,dp.y);await page.mouse.down();await page.mouse.move(dp.x+80,dp.y+35,{steps:5});await page.mouse.up();await page.waitForTimeout(180);
-   const after=await page.evaluate(()=>{const fr=window.HyperDraw;const t=fr.state.objects.find(x=>x.type==='text');return{id:t.id,text:t.text,x:t.pin===null,position:textPosition(t).point};});
+   const after=await page.evaluate(()=>{const fr=window.HyperFig;const t=fr.state.objects.find(x=>x.type==='text');return{id:t.id,text:t.text,x:t.pin===null,position:textPosition(t).point};});
    assert(after.id===dp.id&&after.text&&after.position.x!==dp.orig.x,'dragging moves the text, not its text: '+JSON.stringify({dp,after}));
    // TikZ gets the content verbatim and compiles; SVG gets flattened text with its fonts, no foreignObject.
    // JSON: round-trip the scene, not just its tags: the text, its size/alignment and its pin must survive
-   const round=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects.find(x=>x.type==='text');const stored=JSON.stringify(fr.state);
-    window.HyperDrawApp.loadScene(stored);const read=window.HyperDraw.state.objects.find(x=>x.type==='text');
+   const round=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='text');const stored=JSON.stringify(fr.state);
+    window.HyperFigApp.loadScene(stored);const read=window.HyperFig.state.objects.find(x=>x.type==='text');
     return {id:read.id,text:read.text,fs:read.fs,align:read.align,math:read.math,pin:read.pin};});
    assert(round.id===after.id&&round.fs==='large'&&round.align==='center'&&round.math===true&&round.text,'JSON must preserve a text object');
    await page.evaluate(()=>{window.confirm=()=>true;});
-   const svg=await page.evaluate(()=>window.HyperDraw.exportSVG());
+   const svg=await page.evaluate(()=>window.HyperFig.exportSVG());
    assert(/<text/.test(svg)&&svg.includes('@font-face'),'the SVG keeps glyph runs and their fonts: '+JSON.stringify({hasFont:svg.includes('@font-face'),boxes:(svg.match(/textbox/g)||[]).length}));
    assert(!/foreignObject/.test(svg),'SVG must not rely on foreignObject: it carries flattened glyph runs');
    assert(/data:font\/woff2/.test(svg),'the KaTeX fonts travel inside the SVG as data URLs');
 
-   const exports=await page.evaluate(()=>({tex:window.HyperDraw.exportTikZ()}));
+   const exports=await page.evaluate(()=>({tex:window.HyperFig.exportTikZ()}));
    assert(/\\node\[[^\n]*draw=none[^\n]*has length /.test(exports.tex)||/has length/.test(exports.tex),'the text appears in the exported TikZ');
    assert(/node/.test(exports.tex),'text objects become TikZ nodes');
-   if(latexCheck.status===0)compileTikZ('hyperdraw-text-pinned',exports.tex,true);
+   if(latexCheck.status===0)compileTikZ('hyperfig-text-pinned',exports.tex,true);
    // escape removes the editor and an empty new text is not committed
    await page.click('[data-tool="text"]');await page.mouse.click(390,120);
    await page.keyboard.type('discard');await page.keyboard.press('Escape');await page.waitForTimeout(120);
-   const left=await page.evaluate(()=>({n:window.HyperDraw.state.objects.filter(o=>o.type==='text').length,ed:document.querySelectorAll('#textEditor').length}));
+   const left=await page.evaluate(()=>({n:window.HyperFig.state.objects.filter(o=>o.type==='text').length,ed:document.querySelectorAll('#textEditor').length}));
    assert(left.n===1&&left.ed===0,'Escape cancels the editor, leaving no blank text object: '+JSON.stringify(left));
    // no network even after a file:// reload (the browser would fail a network font/script fetch here)
    await page.reload();await page.waitForTimeout(600);
@@ -912,12 +962,12 @@ test('selection opens its own tab; the context strip shows the active tool only'
  test('Klein paths and polygons meet their own vertices (model map applied once)',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.35,0)),C=fr.constructPoint(H.C(0,.35));
     const ids={g:fr.newObject('geodesic',{parents:[A.id,B.id]}).id,polygon:fr.newObject('polygon',{parents:[A.id,B.id,C.id]}).id};
     window.__kleinIds=ids;fr.commit();fr.render();});
    await page.click('[data-model="klein"]');await page.waitForTimeout(160);
-   const geometry=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   const geometry=await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const vertices=fr.state.objects.filter(o=>o.type==='point').map(o=>{const p=fr.resolve(o.id).point;return {id:o.id,x:toScreen(p).x,y:toScreen(p).y}; // toScreen changes model already
     });
     const reads=(id)=>{const el=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.object');
@@ -942,7 +992,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
  test('the half-plane boundary really is the real axis (all points above it)',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;for(const [x,y] of [[0,0],[.35,0],[0,.35],[-.3,-.2]])fr.constructPoint(H.C(x,y));fr.commit();fr.render();});
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;for(const [x,y] of [[0,0],[.35,0],[0,.35],[-.3,-.2]])fr.constructPoint(H.C(x,y));fr.commit();fr.render();});
    await page.click('[data-model="halfplane"]');await page.waitForTimeout(120);
    const read=await page.evaluate(()=>({axis:+document.querySelector('#overlayLayer line[data-boundary="1"]').getAttribute('y1'),
     points:[...document.querySelectorAll('#sceneLayer circle.point')].map(c=>+c.getAttribute('cy'))}));
@@ -953,18 +1003,18 @@ test('selection opens its own tab; the context strip shows the active tool only'
  test('polygon strokes, fills and exports share one sampled geodesic outline',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.35,0)),C=fr.constructPoint(H.C(0,.35));
     const p=fr.newObject('polygon',{parents:[A.id,B.id,C.id],style:'accent'});window.__polyId=p.id;fr.commit();fr.render();});
    const read=()=>page.evaluate(()=>{const id=window.__polyId;
     const stroke=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.object').getAttribute('d'),
      fill=document.querySelector('#sceneLayer g[data-id="'+id+'"] path.poly-fill').getAttribute('d');
-    return {stroke,fill,n:polygonGeodesicOutline(window.HyperDraw.resolve(id).points,state.view.model).length};});
+    return {stroke,fill,n:polygonGeodesicOutline(window.HyperFig.resolve(id).points,state.view.model).length};});
    for(const model of ['disk','klein','halfplane']){
     await page.click('[data-model="'+model+'"]');await page.waitForTimeout(130);
     const r=await read();assert(r.stroke===r.fill,'fill and stroke differ in '+model+': '+JSON.stringify(r));assert(r.n>=60,'polygon must keep its geodesic outline in '+model);
    }
-   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const tex=await page.evaluate(()=>window.HyperFig.exportTikZ());
    assert(/\\fill\[[^\n]*fill opacity=0\.10\]/.test(tex),'the exported polygon has an actual filled region');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -985,17 +1035,17 @@ test('selection opens its own tab; the context strip shows the active tool only'
  test('TikZ keeps labels outside the clip scope and fills an area outline',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const A=fr.constructPoint(H.C(.2,-.8)),B=fr.constructPoint(H.C(.85,-.65)),C=fr.constructPoint(H.C(.55,-.94));
     A.label='\\\\alpha';const p=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
     fr.newObject('measure',{parents:[p.id],mode:'area',show:true,annotateName:true,style:'measurement'});
     fr.newObject('text',{visible:true,x:H.Num(-.2),y:H.Num(-1.10),text:'outside the disk: $\\gamma$',math:false,fs:'normal',align:'center'});fr.commit();fr.render();});
-   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const tex=await page.evaluate(()=>window.HyperFig.exportTikZ());
    const body=tex.slice(tex.indexOf('\\begin{scope}'));const scopeEnd=body.lastIndexOf('\\end{scope}');
    assert(scopeEnd>=0,'the clip must be bounded by \\begin{scope}...\\end{scope}');
    const ends=['\\hypLabelA[','\\hypLabelD[','\\node['].map(x=>body.indexOf(x)).filter(i=>i>=0);
    assert(ends.every(i=>i>scopeEnd),'labels after the scope: '+ends.join(',')+' instead of all after '+scopeEnd);
-   if(latexCheck.status===0)compileTikZ('hyperdraw-text-outside-clip',tex,true);
+   if(latexCheck.status===0)compileTikZ('hyperfig-text-outside-clip',tex,true);
    assert(/\\fill\[[^\n]*fill opacity=0\.08\]/.test(tex),'the area annotation has the same fill opacity as on screen');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -1003,13 +1053,13 @@ test('selection opens its own tab; the context strip shows the active tool only'
  test('TikZ emits every clipped geometry item before ending the scope',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+   await page.evaluate(()=>{const fr=window.HyperFig,H=window.HyperGeometry;
     const A=fr.constructPoint(H.C(-.25,.1)),B=fr.constructPoint(H.C(.35,-.1)),C=fr.constructPoint(H.C(0,.35));
     A.label='\\alpha';
     const g=fr.newObject('geodesic',{parents:[A.id,B.id]}),p=fr.newObject('polygon',{parents:[A.id,B.id,C.id]});
     fr.newObject('arc',{parents:[g.id,A.id,B.id]});
     fr.newObject('measure',{parents:[p.id],mode:'area',show:true,annotateName:true,style:'measurement'});fr.commit();fr.render();});
-   const tex=await page.evaluate(()=>window.HyperDraw.exportTikZ());
+   const tex=await page.evaluate(()=>window.HyperFig.exportTikZ());
    const clip=tex.indexOf('\\clip'),end=tex.lastIndexOf('\\end{scope}');
    assert(clip>=0&&end>clip,'one scope holds all curves, then ends');
    for(const macro of ['\\hypPoint','\\hypPolygon','\\hypGeodesic','\\hypArc','\\fill']){
@@ -1019,23 +1069,23 @@ test('selection opens its own tab; the context strip shows the active tool only'
    for(const macro of ['\\hypLabelA[','\\hypLabelD[','\\node[']){
     let i=tex.indexOf(macro,clip);if(i>=0)assert(i>end,macro+' belongs after the scope ended');
    }
-   if(latexCheck.status===0)compileTikZ('hyperdraw-clip-order',tex,true);
+   if(latexCheck.status===0)compileTikZ('hyperfig-clip-order',tex,true);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
  test('three-layer {7,3} and (2,3,7) SVG/TikZ exports contain every tile and compile',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   const regular=await page.evaluate(()=>{const fr=window.HyperDraw;fr.newObject('tessellation',{p:7,q:3,layers:3});fr.commit();fr.render();window.confirm=()=>false;return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG()};});
+   const regular=await page.evaluate(()=>{const fr=window.HyperFig;fr.newObject('tessellation',{p:7,q:3,layers:3});fr.commit();fr.render();window.confirm=()=>false;return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG()};});
    assert(regular.items===29,'{7,3} three layers: '+regular.items);
    const regularSvgTiles=new Set([...regular.svg.matchAll(/data-tile-index="(\d+)"/g)].map(m=>m[1]));assert(regularSvgTiles.size===29,'SVG regular tile count '+regularSvgTiles.size);
-   if(latexCheck.status===0)compileTikZ('hyperdraw-corona-73',regular.tex);
-   const triangle=await page.evaluate(()=>{const fr=window.HyperDraw;fr.state.objects=[];fr.newObject('triangleTiling',{p:7,q:3,r:2,layers:3,colouring:'checkerboard',draw:'triangles'});fr.commit();fr.render();const o=fr.state.objects[0],r=fr.resolve(o.id);return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG(),p:r.tiling.p,q:r.tiling.q,r:r.tiling.r,triangles:r.tiling.triangles.length,polygons:r.tiling.polygons.length};});
+   if(latexCheck.status===0)compileTikZ('hyperfig-corona-73',regular.tex);
+   const triangle=await page.evaluate(()=>{const fr=window.HyperFig;fr.state.objects=[];fr.newObject('triangleTiling',{p:7,q:3,r:2,layers:3,colouring:'checkerboard',draw:'triangles'});fr.commit();fr.render();const o=fr.state.objects[0],r=fr.resolve(o.id);return{items:fr.exportItems().length,tex:fr.exportTikZ(),svg:fr.exportSVG(),p:r.tiling.p,q:r.tiling.q,r:r.tiling.r,triangles:r.tiling.triangles.length,polygons:r.tiling.polygons.length};});
    assert(triangle.p===2&&triangle.q===3&&triangle.r===7,'triangle parameters sorted in resolve');
    assert(triangle.items===406&&triangle.triangles===406&&triangle.polygons===29,JSON.stringify(triangle));
    assert((triangle.svg.match(/data-tile-kind="triangle"/g)||[]).length===406,'SVG triangle count');
-   if(latexCheck.status===0)compileTikZ('hyperdraw-corona-237',triangle.tex);
-   const modes=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects[0];o.draw='polygons';fr.render();const polygons=fr.exportItems();o.draw='both';fr.render();const both=fr.exportItems();return{polygons:polygons.length,both:both.length,polyStyles:both.filter(x=>x.comment?.includes('polygon')===false).length};});
+   if(latexCheck.status===0)compileTikZ('hyperfig-corona-237',triangle.tex);
+   const modes=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.draw='polygons';fr.render();const polygons=fr.exportItems();o.draw='both';fr.render();const both=fr.exportItems();return{polygons:polygons.length,both:both.length,polyStyles:both.filter(x=>x.comment?.includes('polygon')===false).length};});
    assert(modes.polygons===29&&modes.both===435,'R-polygon and combined export modes: '+JSON.stringify(modes));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -1047,8 +1097,8 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.click('[data-tool="triangleTiling"]');await page.evaluate(()=>setToolOptionsOpen(true));
    await page.fill('#triP','7');await page.fill('#triQ','3');await page.fill('#triR','2');await page.fill('#triLayers','1');
    assert((await page.textContent('#triCount')).startsWith('14 triangles'),'initial 2R triangle count');
-   await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperDraw.state.objects.some(x=>x.type==='triangleTiling'));
-   let obj=await page.evaluate(()=>window.HyperDraw.state.objects.find(x=>x.type==='triangleTiling'));
+   await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='triangleTiling'));
+   let obj=await page.evaluate(()=>window.HyperFig.state.objects.find(x=>x.type==='triangleTiling'));
    assert(obj.p===2&&obj.q===3&&obj.r===7&&obj.layers===1,'canvas construction sorts P,Q,R: '+JSON.stringify(obj));
    await page.fill('#triP','3');await page.fill('#triQ','3');await page.fill('#triR','3');
    assert((await page.textContent('#triCount')).includes('1/P'),'non-hyperbolic triangle rejected inline');
@@ -1056,7 +1106,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert((await page.textContent('#triCount')).includes('40,000'),'triangle cap shown inline');
    await page.click('[data-tool="tessellation"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.fill('#tessP','3');await page.fill('#tessQ','7');await page.fill('#tessLayers','4');
    assert((await page.textContent('#tessCount')).startsWith('181 polygons'),'q>p geometric BFS polygon count');
-   const legacy=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.newObject('tessellation',{p:7,q:3,depth:0});fr.commit();return{depth:o.depth,layers:o.layers??null,count:fr.resolve(o.id).tessellation.polygons.length};});
+   const legacy=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.newObject('tessellation',{p:7,q:3,depth:0});fr.commit();return{depth:o.depth,layers:o.layers??null,count:fr.resolve(o.id).tessellation.polygons.length};});
    assert(legacy.depth===0&&legacy.layers===null&&legacy.count===1,'old depth object uses old renderer: '+JSON.stringify(legacy));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -1065,7 +1115,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
    const before=await boxes();const ids=await scene(page);
-   await page.evaluate(({ids})=>window.HyperDraw.openContextMenu(300,200,[ids.geodesic]),{ids});
+   await page.evaluate(({ids})=>window.HyperFig.openContextMenu(300,200,[ids.geodesic]),{ids});
    const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
   }finally{await browser.close();}
  });
@@ -1091,7 +1141,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.keyboard.press('t');await page.waitForFunction(()=>document.getElementById('toolStrip').dataset.tool==='text');
    assert(await page.getAttribute('[data-tool="text"]','aria-pressed')==='true','T did not activate Text');
    assert((await page.textContent('#message')).includes('Click anywhere to place text'),'Text status hint');
-   await page.keyboard.press('m');await page.waitForFunction(()=>window.HyperDraw.state.view.model==='klein');
+   await page.keyboard.press('m');await page.waitForFunction(()=>window.HyperFig.state.view.model==='klein');
    assert(await page.getAttribute('#toolStrip','data-tool')==='text','M must not change the active tool');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -1102,7 +1152,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.setViewportSize({width:1000,height:700});await page.evaluate(()=>document.fonts.ready);
    for(const model of['disk','klein','halfplane']){
     const result=await page.evaluate(model=>{
-     fitView();const fr=window.HyperDraw;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
+     fitView();const fr=window.HyperFig;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
      const A=fr.constructPoint(HyperGeometry.C(-.007,.274)),B=fr.constructPoint(HyperGeometry.C(-.245,-.262)),D=fr.constructPoint(HyperGeometry.C(.249,-.262));for(const[o,l]of[[A,'A'],[B,'B'],[D,'C']])o.label=l;
      fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();exportPrefs.boundary=false;exportPrefs.svgMarginPx=96/25.4*2;
      const coords=[];for(const it of fr.exportItems()){if(it.point)coords.push(it.point);if(it.points)coords.push(...it.points);if(it.geo)coords.push(...it.geo.endpoints);}
@@ -1114,8 +1164,8 @@ test('selection opens its own tab; the context strip shows the active tool only'
     const view=(result.svg.match(/viewBox="([^"]+)"/)||[])[1].split(/\s+/).map(Number);
     for(const p of result.screenCoords)assert(p.x>=view[0]&&p.x<=view[0]+view[2]&&p.y>=view[1]&&p.y<=view[1]+view[3],`${model}: screen point ${JSON.stringify(p)} outside viewBox ${view}`);
     if(latexCheck.status===0){
-     const pdf=compileTikZ('hyperdraw-crop-placement-'+model,result.tex,true).pdf||null;
-     const text=spawnSync('pdftotext',[path.join(root,'.scratch','hyperdraw-crop-placement-'+model+'.pdf'),'-'],{encoding:'utf8'}).stdout;
+     const pdf=compileTikZ('hyperfig-crop-placement-'+model,result.tex,true).pdf||null;
+     const text=spawnSync('pdftotext',[path.join(root,'.scratch','hyperfig-crop-placement-'+model+'.pdf'),'-'],{encoding:'utf8'}).stdout;
      for(const label of['A','B','C'])assert(new RegExp('\\b'+label+'\\b').test(text),`${model}: label ${label} missing from PDF text`);
     }
    }
@@ -1128,7 +1178,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.setViewportSize({width:1000,height:700});
    for(const model of['disk','klein','halfplane']){
     const result=await page.evaluate(model=>{
-     const fr=window.HyperDraw;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
+     const fr=window.HyperFig;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
      const A=fr.constructPoint(HyperGeometry.C(-.1,-.1)),B=fr.constructPoint(HyperGeometry.C(.15,-.06)),D=fr.constructPoint(HyperGeometry.C(.03,.17));A.label='A';
      fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();window.confirm=()=>false;exportPrefs.boundary=false;saveExportPrefs();exportPrefs.svgMarginPx=96/25.4*2;
      const box=exportContentBox(),ptPerModelUnit=3*72/25.4,marginPt=4*72/25.4;
@@ -1140,7 +1190,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
     assert(Math.abs(view[2]-(result.box.x1-result.box.x0+2*result.marginPx))<1e-7,'SVG crop width in '+model);
     assert(Math.abs(view[3]-(result.box.y1-result.box.y0+2*result.marginPx))<1e-7,'SVG crop height in '+model);
     const corners=/\(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\) rectangle \(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\)/.exec(result.tex),expectedW=(corners[3]-corners[1])*3*72/2.54+4*72/25.4,expectedH=(corners[4]-corners[2])*3*72/2.54+4*72/25.4;
-    if(latexCheck.status===0){const dims=compileTikZ('hyperdraw-crop-'+model,result.tex,true);assert(Math.abs(dims.w-expectedW)<.5,`${model}: expected width ${expectedW}, got ${dims.w}`);assert(Math.abs(dims.h-expectedH)<.5,`${model}: expected height ${expectedH}, got ${dims.h}`);}
+    if(latexCheck.status===0){const dims=compileTikZ('hyperfig-crop-'+model,result.tex,true);assert(Math.abs(dims.w-expectedW)<.5,`${model}: expected width ${expectedW}, got ${dims.w}`);assert(Math.abs(dims.h-expectedH)<.5,`${model}: expected height ${expectedH}, got ${dims.h}`);}
     assert(result.tex.includes('\\pgfresetboundingbox')&&!result.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'),'no model-boundary path in TikZ');
     const on=await page.evaluate(()=>{exportPrefs.boundary=true;return{svg:exportSVG(),tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,viewBox:'0 0 '+size().w+' '+size().h};});
     assert((model==='halfplane'||on.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'))&&!on.tex.includes('\\pgfresetboundingbox'),'boundary-on TikZ is unchanged');
@@ -1159,10 +1209,10 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.selectOption('#tikzOutput','picture');await page.selectOption('#tikzMacros','sty');await page.selectOption('#tikzSize','width');await page.fill('#tikzWidth','8cm');
    await page.click('#tikzDownload');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    let downloads=await page.evaluate(()=>window.__downloads);
-   assert(downloads.length===2&&downloads[0].name==='hyperdraw-figure.tex'&&downloads[1].name==='hyperdraw.sty','package download pair: '+JSON.stringify(downloads.map(x=>x.name)));
-   assert(downloads[0].text.startsWith('% needs \\usepackage{hyperdraw}')&&!downloads[0].text.includes('\\documentclass'),'picture-only package source');
-   assert(downloads[1].text.includes('\\ProvidesPackage{hyperdraw}'),'proper downloaded package');
-   const remembered=await page.evaluate(()=>JSON.parse(localStorage.getItem('hyperdraw.tikzExport')));
+   assert(downloads.length===2&&downloads[0].name==='hyperfig-figure.tex'&&downloads[1].name==='hyperfig.sty','package download pair: '+JSON.stringify(downloads.map(x=>x.name)));
+   assert(downloads[0].text.includes('% needs \\usepackage{hyperfig}')&&!downloads[0].text.includes('\\documentclass'),'picture-only package source');
+   assert(downloads[1].text.includes('\\ProvidesPackage{hyperfig}'),'proper downloaded package');
+   const remembered=await page.evaluate(()=>JSON.parse(localStorage.getItem('hyperfig.tikzExport')));
    assert(remembered.output==='picture'&&remembered.macros==='sty'&&remembered.size==='width'&&remembered.width==='8cm','localStorage choices: '+JSON.stringify(remembered));
 
    await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
@@ -1170,15 +1220,15 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});document.execCommand=cmd=>{if(cmd==='copy'){window.__clipboard=document.activeElement.value;return true;}return false;};});
    await page.click('#tikzCopy');await page.waitForFunction(()=>typeof window.__clipboard==='string');
    const clipboard=await page.evaluate(()=>window.__clipboard);
-   assert(clipboard.startsWith('% needs \\usepackage{hyperdraw}')&&!clipboard.includes('\\ProvidesPackage')&&!clipboard.includes('\\documentclass'),'sty clipboard copies only picture: '+clipboard.slice(0,150));
-   assert((await page.textContent('#message')).includes('hyperdraw.sty is not copied'),'package-only copy is explained');
+   assert(clipboard.includes('% needs \\usepackage{hyperfig}')&&!clipboard.includes('\\ProvidesPackage')&&!clipboard.includes('\\documentclass'),'sty clipboard copies only picture: '+clipboard.slice(0,150));
+   assert((await page.textContent('#message')).includes('hyperfig.sty is not copied'),'package-only copy is explained');
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
 
    await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
    await page.selectOption('#tikzOutput','standalone');await page.selectOption('#tikzMacros','inline');await page.selectOption('#tikzSize','natural');await page.keyboard.press('Enter');
    await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    downloads=await page.evaluate(()=>window.__downloads);
-   assert(downloads.length===3&&downloads[2].name==='hyperdraw-figure.tex'&&downloads[2].text.includes('\\documentclass[tikz,border=4pt]{standalone}')&&downloads[2].text.includes('\\ifdefined\\hypPoint'),'Enter downloads inline standalone');
+   assert(downloads.length===3&&downloads[2].name==='hyperfig-figure.tex'&&downloads[2].text.includes('\\documentclass[tikz,border=4pt]{standalone}')&&downloads[2].text.includes('\\ifdefined\\hypPoint'),'Enter downloads inline standalone');
    await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);await page.click('#tikzCancel');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -1218,10 +1268,10 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(calls.length===3&&calls.every(x=>x[1]==='_blank'&&x[2]==='noopener'),'window.open arguments: '+JSON.stringify(calls));
    assert(calls[0][0]==='docs.html'&&calls[1][0]==='docs.html#shortcuts'&&calls[2][0]==='docs.html#shortcuts',JSON.stringify(calls));
 
-   await page.goto('file://'+path.join(root,'gtriangles.html'));
+   await page.goto('file://'+path.join(root,'hypertrig.html'));
    const gtriDoc=await openFrom('#helpLink');
    assert(new URL(gtriDoc.url()).hash==='#gtriangles','generalized-triangle Help anchor: '+gtriDoc.url());
-   assert(await gtriDoc.evaluate(()=>window.opener===null&&document.getElementById('gtriangles')),'gtriangles Help is a noopener documentation tab');
+   assert(await gtriDoc.evaluate(()=>window.opener===null&&document.getElementById('gtriangles')),'HyperTrig Help is a noopener documentation tab');
    await gtriDoc.close();
    assert(external.length===0,'external requests: '+JSON.stringify(external));
    assert(!errors.length&&!popupErrors.length,[...errors,...popupErrors].join(' | '));
