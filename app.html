@@ -59,6 +59,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip .row{margin:0;gap:4px}
 #toolStrip #quantity{width:170px}
 #toolStrip #quantityInfo{display:none}
+#toolStrip .tileparam{width:48px}#toolStrip .tilelayers{width:54px}#toolStrip .tilecount{font-size:11px;color:var(--muted)}#toolStrip [data-error=true]{color:#b42318}:root[data-theme=dark] #toolStrip [data-error=true]{color:#ff9b9b}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
@@ -230,6 +231,22 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   </div>
   <div class="optgroup" data-options-for="measure">
    <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
+  </div>
+  <div class="optgroup" data-options-for="tessellation">
+   <label for="tessP">p</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7">
+   <label for="tessQ">q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3">
+   <label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3">
+   <span id="tessCount" class="tilecount" role="status"></span>
+  </div>
+  <div class="optgroup" data-options-for="triangleTiling">
+   <label for="triP">P</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2">
+   <label for="triQ">Q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3">
+   <label for="triR">R</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7">
+   <label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2">
+   <label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">outline only</option></select>
+   <label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">R-polygons only</option><option value="both">both</option></select>
+   <label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label>
+   <span id="triCount" class="tilecount" role="status"></span>
   </div>
  </div>
 </section>
@@ -427,10 +444,109 @@ function polygonAngles(vertices){return vertices.map((v,i)=>{if(Math.abs(abs(v)-
 function polygonArea(vertices){return Math.max(0,(vertices.length-2)*Math.PI-polygonAngles(vertices).reduce((a,b)=>a+b,0));}
 function polygonPerimeter(vertices){return vertices.reduce((s,v,i)=>s+(abs(v)<1-1e-7&&abs(vertices[(i+1)%vertices.length])<1-1e-7?dist(v,vertices[(i+1)%vertices.length]):Infinity),0);}
 function seedTessellation(p,q,depth=2){const R=acosh(1/Math.tan(Math.PI/p)/Math.tan(Math.PI/q)),rho=Math.tanh(R/2),seed=Array.from({length:p},(_,i)=>C(rho*Math.cos(TAU*i/p),rho*Math.sin(TAU*i/p)));const polys=[seed],seen=new Set();const key=v=>{const c=v.reduce(add,C(0,0));return v.map(z=>Math.round(z.x*1e6)+','+Math.round(z.y*1e6)).sort().join('|')+'@'+Math.round(c.x*1e6)+','+Math.round(c.y*1e6);};seen.add(key(seed));let frontier=[seed];for(let d=0;d<depth;d++){const next=[];for(const poly of frontier)for(let i=0;i<p;i++){const g=geodesicFromPoints(poly[i],poly[(i+1)%p]),mirror=poly.map(z=>reflectPoint(z,g)),k=key(mirror);if(!seen.has(k)&&mirror.every(z=>abs(z)<1+1e-6)){seen.add(k);polys.push(mirror);next.push(mirror);}}frontier=next;}return{polygons:polygonsFix(polys),radius:R,rho};}
+// Layered (P,Q,R) tilings. This is the owner's finite-state generator, with interval matrices
+// replaced by doubles. Words are retained exactly: no generated element needs floating-point deduplication.
+function triangleTiling(P,Q,R,layers=1,sort=true){
+ [P,Q,R]=[P,Q,R].map(Number);if(sort)[P,Q,R]=[P,Q,R].sort((a,b)=>a-b);layers=Number(layers);
+ if(![P,Q,R,layers].every(Number.isInteger)||P<2||Q<2||R<2||layers<1)throw Error('P, Q, R must be integers at least 2, and Layers a positive integer.');
+ if(1/P+1/Q+1/R>=1)throw Error('A hyperbolic triangle tiling needs 1/P + 1/Q + 1/R < 1.');
+ const I=[1,0,0,1],mm=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]];
+ const rot=t=>{const c=Math.cos(t/2),s=Math.sin(t/2);return[c,s,-s,c];},up=t=>[Math.exp(t/2),0,0,Math.exp(-t/2)];
+ const apply=(m,z)=>{const nx=m[0]*z.x+m[1],ny=m[0]*z.y,dx=m[2]*z.x+m[3],dy=m[2]*z.y,dd=dx*dx+dy*dy;return{x:(nx*dx+ny*dy)/dd,y:(ny*dx-nx*dy)/dd};};
+ const disk=(m,z)=>{const w=apply(m,z),d=w.x*w.x+(w.y+1)**2;return C((w.x*w.x+w.y*w.y-1)/d,-2*w.x/d);};
+ const alpha=Math.PI/P,beta=Math.PI/Q,gamma=Math.PI/R;
+ const a=acosh((Math.cos(alpha)+Math.cos(beta)*Math.cos(gamma))/(Math.sin(beta)*Math.sin(gamma)));
+ const b=acosh((Math.cos(beta)+Math.cos(alpha)*Math.cos(gamma))/(Math.sin(alpha)*Math.sin(gamma)));
+ const A={x:0,y:Math.exp(b)},B=apply(mm(rot(gamma),up(a)),{x:0,y:1}),D=apply(mm(rot(-gamma),up(a)),{x:0,y:1}),origin={x:0,y:1};
+ const X=Array.from({length:P+1},()=>I),Y=Array.from({length:Q+1},()=>I),Z=Array.from({length:R+1},()=>I);
+ for(let k=1;k<P;k++)X[k]=mm(mm(up(b),rot(2*alpha*k)),up(-b));
+ for(let k=1;k<Q;k++)Y[k]=mm(mm(mm(mm(rot(gamma),up(a)),rot(2*beta*k)),up(-a)),rot(-gamma));
+ for(let k=1;k<R;k++)Z[k]=rot(2*gamma*k);
+ const seqAdd=(seq,...xs)=>seq.concat(xs.filter(x=>x[1]).map(x=>[x])),wordKey=seq=>seq.map(x=>x.join(':')).join(';');
+ function child(parent,j,k,l){const preSeq=seqAdd(parent.seq,[1,j],[2,k]),pre=mm(mm(parent.m,X[j]),Y[k]);return{seq:l?[...preSeq,[3,l]]:preSeq,m:mm(pre,Z[l]),starKey:wordKey(preSeq),starMatrix:pre,state:null};}
+ let parents=Array.from({length:R},(_,j)=>({seq:j?[[3,j]]:[],m:Z[j],starKey:'',starMatrix:I,state:P===2?'M':'MM'}));
+ const records=[parents];let total=parents.length;
+ while(records.length<layers){
+  const children=[];
+  for(const parent of parents){
+   if(P===2){
+    if(parent.state==='M')for(let k=0;k<Q-2;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k+1,j+1);
+     if(k===0){if(j===2)ch.state='R';else if(j>=3&&j<R-2)ch.state='M';else if(j===R-2)ch.state='L';else ch.state='I';}
+     else{if(j===0||j===R-1)ch.state='I';else if(j===1)ch.state='R';else if(j>=2&&j<R-2)ch.state='M';else if(j===R-2)ch.state='L';}
+     children.push(ch);
+    }else if(parent.state==='L')for(let k=0;k<Q-2;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k+1,j+1);
+     if(Q>3){
+      if(k===0){if(j===2)ch.state='R';else if(j>=3&&j<R-2)ch.state='M';else if(j===R-2)ch.state='L';else ch.state='I';}
+      else if(k>=1&&k<Q-3){if(j===0||j===R-1)ch.state='I';else if(j===1)ch.state='R';else if(j>=2&&j<R-2)ch.state='M';else if(j===R-2)ch.state='L';}
+      else if(k===Q-3){if(j===0||j===R-1||j===R-2)ch.state='I';else if(j===1)ch.state='R';else if(j>=2&&j<R-3)ch.state='M';else if(j===R-3)ch.state='L';}
+     }else{if(j===2)ch.state='R';else if(j>=3&&j<R-3)ch.state='M';else if(j===R-3)ch.state='L';else ch.state='I';}
+     children.push(ch);
+    }else if(parent.state==='R')for(let k=1;k<Q-2;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k+1,j+1);
+     if(j===0||j===R-1)ch.state='I';else if(j===1)ch.state='R';else if(j>=2&&j<R-2)ch.state='M';else if(j===R-2)ch.state='L';children.push(ch);
+    }
+   }else{
+    if(parent.state[1]==='M')for(let k=1;k<P-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,k,0,j);
+     if(k===1){if(j===0)ch.state='II';else if(j===1)ch.state='RI';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='LM';}
+     else{if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='LM';}
+     children.push(ch);
+    }else if(parent.state[1]==='R')for(let k=2;k<P-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,k,0,j);if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='LM';children.push(ch);
+    }else if(parent.state[1]==='L')for(let k=1;k<P-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,k,0,j);if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='LM';if(k===1&&j===1)ch.state='RI';if(k===P-2&&j===R-1)ch.state='IL';children.push(ch);
+    }
+    if(parent.state[0]==='M')for(let k=1;k<Q-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k,j+1);
+     if(Q===3){if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';}
+     else if(k===1){if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';}
+     else{if(j===0)ch.state='RI';else if(j>=1&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';}
+     children.push(ch);
+    }else if(parent.state[0]==='L')for(let k=1;k<Q-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k,j+1);
+     if(Q===3){if(j===0||j===R-1)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-2)ch.state='MM';else if(j===R-2)ch.state='LM';}
+     else if(k===1){if(j===0)ch.state='II';else if(j===1)ch.state='MR';else if(j>=2&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';}
+     else if(k===Q-2){if(j===0)ch.state='RI';else if(j>=1&&j<R-2)ch.state='MM';else if(j===R-2)ch.state='LM';else if(j===R-1)ch.state='II';}
+     else{if(j===0)ch.state='RI';else if(j>=1&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';}
+     children.push(ch);
+    }else if(parent.state[0]==='R')for(let k=2;k<Q-1;k++)for(let j=0;j<R;j++){
+     const ch=child(parent,0,k,j+1);if(j===0)ch.state='RI';else if(j>=1&&j<R-1)ch.state='MM';else if(j===R-1)ch.state='IL';children.push(ch);
+    }
+   }
+   if(2*(total+children.length)>40000)throw Error('More than 40,000 triangles; reduce Layers.');
+  }
+  if(children.some(x=>!x.state))throw Error('The triangle automaton reached an unclassified state.');
+  total+=children.length;parents=children;records.push(parents);
+ }
+ const triangleLayers=records.map(layer=>layer.flatMap(e=>[
+  {points:[disk(e.m,A),disk(e.m,B),disk(e.m,origin)],shaded:false,starKey:e.starKey},
+  {points:[disk(e.m,A),disk(e.m,origin),disk(e.m,D)],shaded:true,starKey:e.starKey}
+ ]));
+ const polygonLayers=records.map(layer=>{const stars=new Map();for(const e of layer)if(!stars.has(e.starKey))stars.set(e.starKey,e.starMatrix);return[...stars].map(([starKey,m])=>{const points=[];for(let j=0;j<R;j++){const z=mm(m,Z[j]);if(P>2)points.push(disk(z,A));points.push(disk(z,B));}return{points,starKey};});});
+ return{p:P,q:Q,r:R,triangleLayers,polygonLayers,triangles:triangleLayers.flat(),polygons:polygonLayers.flat()};
+}
+function tileCentre(poly){return scale(poly.reduce(add,C()),1/poly.length);}
+// A regular polygon has the same vertex cycle everywhere. Rotating about every vertex therefore gives
+// its entire next vertex corona, including contacts at one vertex only. Used when the P=2 automaton is unordered.
+function regularCoronaTiling(p,q,layers){const seed=triangleTiling(2,q,p,1,false).polygonLayers[0][0].points,eps=1e-9,bins=new Map(),seen=[];
+ const find=c=>{const x=Math.floor(c.x/eps),y=Math.floor(c.y/eps);for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)for(const k of bins.get(i+','+j)||[])if(abs(sub(seen[k],c))<=eps)return true;return false;};
+ const addUnique=poly=>{const c=tileCentre(poly);if(find(c))return false;const n=seen.length,x=Math.floor(c.x/eps),y=Math.floor(c.y/eps),key=x+','+y;seen.push(c);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(n);return true;};
+ let front=[seed];addUnique(seed);const out=[front];while(out.length<layers){const next=[];for(const poly of front)for(let i=0;i<p;i++)for(let k=1;k<q;k++){const image=poly.map(z=>rotatePoint(z,poly[i],TAU*k/q));if(addUnique(image))next.push(image);}if(out.reduce((n,x)=>n+x.length,0)+next.length>20000)throw Error('More than 20,000 polygons; reduce Layers.');front=next;out.push(front);}return out;
+}
+function regularTiling(p,q,layers=1){p=Number(p);q=Number(q);layers=Number(layers);if(![p,q,layers].every(Number.isInteger)||p<3||q<3||layers<1)throw Error('p and q must be integers at least 3, and Layers a positive integer.');if((p-2)*(q-2)<=4)throw Error('A hyperbolic {p,q} tiling needs (p−2)(q−2)>4.');
+ const out=q>p?regularCoronaTiling(p,q,layers):triangleTiling(2,q,p,layers).polygonLayers.map(layer=>layer.map(x=>x.points));if(out.reduce((n,x)=>n+x.length,0)>20000)throw Error('More than 20,000 polygons; reduce Layers.');return{polygons:out.flat(),layers:out,branch:q>p?'geometric-bfs':'triangle-group'};
+}
+// Null means that the edge-adjacency graph is not bipartite; otherwise one boolean per polygon.
+function bipartiteTileColours(polygons){const edge=new Map(),neighbours=polygons.map(()=>[]),point=z=>Math.round(z.x*1e8)+','+Math.round(z.y*1e8);
+ polygons.forEach((poly,i)=>poly.forEach((a,j)=>{const key=[point(a),point(poly[(j+1)%poly.length])].sort().join('|'),old=edge.get(key);if(old===undefined)edge.set(key,i);else if(old!==i){neighbours[old].push(i);neighbours[i].push(old);}}));
+ const colours=Array(polygons.length);for(let start=0;start<polygons.length;start++)if(colours[start]===undefined){colours[start]=false;const queue=[start];for(let at=0;at<queue.length;at++)for(const n of neighbours[queue[at]]){if(colours[n]===undefined){colours[n]=!colours[queue[at]];queue.push(n);}else if(colours[n]===colours[queue[at]])return null;}}return colours;
+}
 function polygonsFix(p){return p;}
 function reflectObjectSamples(samples,g){return samples.map(branch=>branch.map(z=>reflectPoint(z,g)));}
 
-root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,seedTessellation,reflectObjectSamples};
+root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,seedTessellation,triangleTiling,regularCoronaTiling,regularTiling,bipartiteTileColours,tileCentre,reflectObjectSamples};
 })(typeof window!=='undefined'?window:globalThis);
 // ==== END GEOMETRY ====
 // ==== EXPORT (pure, Node-testable) ====
@@ -777,7 +893,7 @@ const TOOLS=[
  ['bisector','Perpendicular bisector',''],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular',''],['atDistance','Point at distance','D'],
  ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
  ['commonPerp','Common perpendicular','X'],['reflect','Reflect',''],['rotate','Rotate',''],['translate','Translate',''],
- ['measure','Measure','M'],['tessellation','{p,q} tessellation','T'],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
+ ['measure','Measure','M'],['tessellation','{p,q} tessellation','T'],['triangleTiling','(P,Q,R) triangle tiling',''],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
 const ICONS={
  select:'<path class="st" d="M5 2.5v13l3.5-3.2 2.3 4.6 2-1-2.3-4.6 4.6-.4z"/>',
@@ -798,6 +914,7 @@ const ICONS={
  translate:'<path class="st" d="M2.4 8h9.6"/><path class="st" d="M9.1 5.3 11.9 8l-2.8 2.7"/><path class="st" d="M5.2 3.8v8.4" stroke-dasharray="1.2 1.5"/><path class="st thin" d="M3.2 3.8h4M3.2 12.2h4"/>',
  measure:'<path class="st" d="M2.2 10.8 10.8 2.2l3 3L5.2 13.8z"/><path class="st thin" d="M5.1 7.9l1.4 1.4M7.3 5.7l1.4 1.4M9.5 3.5l1.4 1.4M3 10 13 10" stroke-dasharray="1 1.3"/>',
  tessellation:'<path class="st" d="M8 2 13 5v6l-5 3-5-3V5z"/><path class="st thin" d="M3 5l5 3 5-3M8 8v6"/>',
+ triangleTiling:'<path class="st" d="M8 2.2 14 13H2z"/><path class="st thin" d="M8 2.2v5.1M2 13l6-5.7 6 5.7M5 7.6h6"/>',
  fundamental:'<path class="st" d="M5.8 3.2 10.2 3.2 10.2 12.8 5.8 12.8z"/><path class="st thin" d="M2.2 6 4 8l-1.8 2M13.8 6 12 8l1.8 2" stroke-dasharray="1.1 1.4"/>',
  label:'<path class="st" d="M2.6 3.2h10.8M8 3.2v9.6M6.2 12.8h3.6"/>',
  text:'<path class="st" d="M3 4.6V3.2h10v1.4M8 3.2v9.6M6.2 12.8h3.6"/>',
@@ -808,14 +925,14 @@ const TOOL_GROUPS=[
  ['Points',['point','atDistance']],
  ['Lines',['geodesic','bisector','angleBisector','perpendicular','commonPerp','arc']],
  ['Curves',['circle','hypercycle','horocycle']],
- ['Shapes',['polygon','tessellation','fundamental']],
+ ['Shapes',['polygon','tessellation','triangleTiling','fundamental']],
  ['Transform',['reflect','rotate','translate']],
  ['Measure',['measure']],
  ['Text',['text','label']],
  ['Delete',['delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
-const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Click to create a centered regular {p,q} reflection tessellation.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',triangleTiling:'Set ordered P, Q, R, Layers, colouring and Draw above, then click to tile by triangles or R-polygons.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function preferredTheme(){try{const t=localStorage.getItem('hyperdraw.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
 function initialState(){return{version:1,name:'Untitled',objects:[],nextId:1,activeLayer:'Layer 1',layers:[{name:'Layer 1',visible:true,locked:false}],styles:clonePreset('paper'),view:{model:'disk',cx:0,cy:0,scale:300},grid:'none',gridStep:.25,snap:true,angleSnap:0,decimals:6,theme:preferredTheme()};}
@@ -860,7 +977,8 @@ function resolve(id,stack=new Set()){
  case'image':{const src=resolve(o.parents[0],stack),tr=transformFunction(o);r=transformResult(src,tr);break;}
  case'measure':r=measureResult(o);break;
  case'text':{const at=textPosition(o);r=at?{kind:'text',point:at.point,text:String(o.text??''),math:!!o.math}:{kind:'text',missing:true,text:String(o.text??''),math:!!o.math};break;}
- case'tessellation':r={kind:'tessellation',tessellation:H.seedTessellation(o.p,o.q,o.depth)};break;
+ case'tessellation':r={kind:'tessellation',tessellation:o.layers!==undefined?H.regularTiling(o.p,o.q,o.layers):H.seedTessellation(o.p,o.q,o.depth)};break;
+ case'triangleTiling':r={kind:'triangleTiling',tiling:H.triangleTiling(o.p,o.q,o.r,o.layers),draw:o.draw||'triangles',colouring:o.colouring||'checkerboard',shadeABC:!!o.shadeABC};break;
  case'fundamental':{const src=resolve(o.parents[0],stack),polys=reflectionGroup(src.points,o.depth);r={kind:'tessellation',tessellation:{polygons:polys}};break;}
  default:r=null;
  }}catch(e){r={kind:'error',error:e.message};}
@@ -868,7 +986,7 @@ function resolve(id,stack=new Set()){
 }
 function transformFunction(o){if(o.mode==='reflect'){const g=resolve(o.parents[1]).geo;return z=>H.reflectPoint(z,g);}if(o.mode==='rotate'){const a=resolve(o.parents[1]).point,t=val(o.angle);return z=>H.rotatePoint(z,a,t);}const g=resolve(o.parents[1]).geo,d=val(o.distance);return z=>H.translatePoint(z,g,d);}
 function transformResult(r,tr){if(!r)return null;if(r.point)return{...r,point:tr(r.point)};if(r.geo){const g=r.geo,a=tr(g.endpoints[0]),b=tr(g.endpoints[1]),mid=tr(H.sampleGeodesic(g,2)[1]);const geo=H.geodesicFromPoints(a,b);return{...r,geo};}if(r.points)return{...r,points:r.points.map(tr)};if(r.circle){const e=r.circle,a=tr(H.add(e.center,H.C(e.radius,0))),b=tr(H.add(e.center,H.C(0,e.radius))),c=tr(H.sub(e.center,H.C(e.radius,0))),cc=H.circumcircle(a,b,c);return{kind:'path',points:H.sampleCircle(cc.center,cc.radius)}}if(r.hypercycle||r.horocycle||r.tessellation)return{kind:'paths',branches:samplesFor(r).map(s=>s.map(tr))};return r;}
-function samplesFor(r){if(!r)return[];if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
+function samplesFor(r){if(!r)return[];if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
 function nearestIndex(a,p){let k=0,d=Infinity;a.forEach((z,i)=>{const q=H.abs2(H.sub(z,p));if(q<d){d=q;k=i;}});return k;}
 function reflectionGroup(points,depth){let polys=[points],front=[points];const keys=new Set([points.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|')]);for(let d=0;d<depth;d++){const next=[];for(const poly of front)for(let i=0;i<poly.length;i++){const mirror=poly.map(z=>H.reflectPoint(z,H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]))),key=mirror.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|');if(!keys.has(key)){keys.add(key);polys.push(mirror);next.push(mirror);}}front=next;}return polys;}
 // A measurement is only made when the picked objects can be measured together; a pick that cannot be measured
@@ -987,7 +1105,8 @@ function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.set
  else if(r.kind==='text'){if(r.text&&r.text.trim())drawTextObject(o,group,r);}
  if(r.kind==='text'&&r.missing)missingObjects.push(o.id);
  else if(r.kind==='commonPerp'){if(r.geodesic){for(const branch of[H.sampleGeodesic(r.geodesic),H.geodesicSegmentSamples(r.geodesic,r.feet[0],r.feet[1],24)])drawPath(o,group,branch);for(const p of r.feet){const s=toScreen(p);el('circle',{cx:s.x,cy:s.y,r:3,fill:styleColor(o.style)},group);}addText(o,group,H.lerp(r.feet[0],r.feet[1],.5),'d = '+fmt(r.distance),true);}else addText(o,group,H.C(),'0 — no common perpendicular ('+r.kind+')',true);}
- else if(r.kind==='tessellation'){for(const poly of r.tessellation.polygons)for(let i=0;i<poly.length;i++){const path=H.geodesicSegmentSamples(H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]),poly[i],poly[(i+1)%poly.length],12);drawPath(o,group,path,false,true);}}
+ else if(r.kind==='tessellation'){for(const[n,poly]of r.tessellation.polygons.entries())for(let i=0;i<poly.length;i++){const path=H.geodesicSegmentSamples(H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]),poly[i],poly[(i+1)%poly.length],12),line=drawPath(o,group,path,false,true);if(line){line.dataset.tileKind='regular';line.dataset.tileIndex=n;}}}
+ else if(r.kind==='triangleTiling')drawTriangleTiling(o,group,r);
  else if(state.view.model==='klein'&&r.kind==='geodesic'){const g=r.geo;drawKleinChord(o,group,g.endpoints[0],g.endpoints[1]);addLabel(o,group,labelPoint(r));}
  else if(r.kind==='polygon'){drawPolygonModel(o,group,r);addLabel(o,group,labelPoint(r));}
  else{for(const branch of samplesFor(r))drawPath(o,group,branch,r.kind==='polygon');if(r.kind==='polygon'){drawPolygonModel(o,group,r);addLabel(o,group,labelPoint(r));}}
@@ -1001,6 +1120,12 @@ function drawPolygonModel(o,g,r){const outline=polygonGeodesicOutline(r.points,'
  screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([r.points]));
  const paint=objectPaint(o);
  el('path',{d,fill:paint.fill==='none'?'none':paint.stroke,'fill-opacity':paint['fill-opacity']??.09,stroke:'none',class:'poly-fill','data-id':o.id},g);}
+function drawTriangleTiling(o,g,r){const showTriangles=r.draw!=='polygons',showPolygons=r.draw!=='triangles';
+ const drawTile=(tile,shaded,style,kind,index)=>{const obj={...o,style},paint=objectPaint(obj),outline=polygonGeodesicOutline(tile.points||tile,'disk'),d=pathD(outline,true,state.view.model==='klein');if(!d)return;
+  el('path',{d,stroke:paint.stroke,'stroke-width':paint['stroke-width'],'stroke-dasharray':paint['stroke-dasharray'],fill:shaded?paint.stroke:'none','fill-opacity':shaded?.16:0,class:'object tiling-tile','data-id':o.id,'data-tile-kind':kind,'data-tile-index':index},g);screenPaths.set(o.id,(screenPaths.get(o.id)||[]).concat([tile.points||tile]));};
+ if(showTriangles){const style=r.draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)drawTile(tile,r.colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style,'triangle',i++);}
+ if(showPolygons){const colours=r.colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)drawTile(tile,!!colours&&colours[i],o.style,'polygon',i++);}
+}
 // Boundary is semantic model furniture, not an object.
  if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.fromUhp(H.C(0,0))).y,x2:w,y2:toScreen(H.fromUhp(H.C(0,0))).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
  for(const id of selected){const r=resolve(id);if(!r)continue;const points=r.point?[r.point]:r.kind==='polygon'?r.points:[];for(const p of points){const s=toScreen(p);if(Number.isFinite(s.x)&&Number.isFinite(s.y))el('rect',{x:s.x-4,y:s.y-4,width:8,height:8,class:'handle','data-id':id},over);}const selObj=objectById(id),lbl=selObj&&selObj.label&&(r.kind==='point'||r.kind==='polygon');if(lbl){const base=r.point||centroid(r.points),s=toScreen(base),q=labelScreenPosition(selObj,s);el('circle',{cx:q.x,cy:q.y,r:5,fill:'transparent',stroke:'var(--accent)','stroke-dasharray':'2 2',class:'label-handle','data-id':id,'data-label-handle':'1'},over);}}
@@ -1243,13 +1368,18 @@ function initHeaderTools(){const tip=$('toolTip');let anchor=null;const target=e
  const show=el=>{if(!el||el.nodeType!==1){return;}anchor=el;const name=el.dataset.toolName||el.dataset.tip||el.textContent.trim();const key=el.dataset.tool?SHORTCUTS[el.dataset.tool]:el.dataset.shortcut;tip.innerHTML=`<b>${name}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=el.getBoundingClientRect();const inHeader=!!el.closest('header');tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,r.left))+'px';tip.style.top=(inHeader?r.bottom+5:Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top)))+'px';};
  const hide=()=>{anchor=null;tip.style.display='none';};
  document.addEventListener('pointerover',e=>{const t=target(e.target);if(t&&t!==anchor)show(t);if(!t)hide();});document.addEventListener('pointerout',e=>{const t=target(e.target);if(t&&!t.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>show(target(e.target)));document.addEventListener('focusout',e=>{if(target(e.target))hide();});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});document.addEventListener('pointerdown',hide);window.addEventListener('blur',hide);}
-function setTool(t){tool=t;steps=[];updateToolOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
+function setTool(t){tool=t;steps=[];updateToolOptions();updateTilingOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
 // The thin context strip across the canvas shows only what the active tool takes; an empty strip is hidden
 // (the Select tool has no tool options). The controls keep their ids and handlers, wherever they sit.
 function updateToolOptions(){const strip=$('toolStrip');if(!strip)return;let any=false;
  for(const g of strip.querySelectorAll('[data-options-for]')){const on=g.dataset.optionsFor.split(/\s+/).includes(tool);g.hidden=!on;any=any||on;}
  // an empty strip is a blank row, so the canvas does not resize when a tool gains options
  strip.classList.toggle('empty',!any);strip.setAttribute('aria-hidden',String(!any));strip.dataset.tool=tool;}
+function tilingCount(id,text,error=false){const el=$(id);if(!el)return;el.textContent=text;if(error)el.dataset.error='true';else delete el.dataset.error;}
+function updateTilingOptions(){if(!$('tessCount')||!$('triCount'))return;
+ try{const p=Number($('tessP').value),q=Number($('tessQ').value),layers=Number($('tessLayers').value),t=H.regularTiling(p,q,layers);tilingCount('tessCount',t.polygons.length.toLocaleString()+' polygons');}catch(e){tilingCount('tessCount',e.message,true);}
+ try{const p=Number($('triP').value),q=Number($('triQ').value),r=Number($('triR').value),layers=Number($('triLayers').value),t=H.triangleTiling(p,q,r,layers);tilingCount('triCount',t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons');}catch(e){tilingCount('triCount',e.message,true);}
+}
 function initTools(){const root=$('tools');root.replaceChildren();const tip=$('toolTip');const show=ev=>{const b=ev.currentTarget,key=SHORTCUTS[b.dataset.tool];tip.innerHTML=`<b>${b.dataset.toolName||b.dataset.tool}</b>${key?`<kbd>${key}</kbd>`:''}`;tip.style.display='block';const r=b.getBoundingClientRect();tip.style.left=(r.right+7)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top))+'px';};const hide=()=>{tip.style.display='none';};
  for(const[group,tools]of TOOL_GROUPS){const section=document.createElement('section');section.className='toolgroup';section.setAttribute('aria-label',group);const cap=document.createElement('div');cap.className='caption';cap.textContent=group;const grid=document.createElement('div');grid.className='toolgrid';section.append(cap,grid);
   for(const[t,label,key]of tools.map(id=>TOOLS.find(x=>x[0]===id))){const b=document.createElement('button');b.type='button';b.className='tool';b.dataset.tool=t;b.dataset.toolName=label;b.setAttribute('aria-label',label+(key?` (${key})`:''));b.setAttribute('aria-pressed','false');b.tabIndex=0;b.innerHTML=`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[t]||''}</svg>`;b.onclick=()=>setTool(t);b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setTool(t);}});grid.appendChild(b);}root.appendChild(section);}
@@ -1506,7 +1636,8 @@ field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
  if(o.type==='horocycle'&&o.level)exactField(root,'Busemann level',o.level,v=>{const b=snapshot();o.level=v;commit(b);});
  if(o.type==='image'&&o.mode==='rotate')exactField(root,'Angle (radians)',o.angle,v=>{const b=snapshot();o.angle=v;commit(b);});
  if(o.type==='image'&&o.mode==='translate')exactField(root,'Translation distance',o.distance,v=>{const b=snapshot();o.distance=v;commit(b);});
- if(o.type==='tessellation'){for(const key of['p','q','depth'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='depth'?0:3,parseInt(v)||3);commit(b);});}
+ if(o.type==='tessellation'){for(const key of o.layers!==undefined?['p','q','layers']:['p','q','depth'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='depth'?0:key==='layers'?1:3,parseInt(v)||3);commit(b);});}
+ if(o.type==='triangleTiling'){for(const key of['p','q','r','layers'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='layers'?1:2,parseInt(v)||2);if(key!=='layers'){const sorted=['p','q','r'].map(k=>o[k]).sort((a,b)=>a-b);[o.p,o.q,o.r]=sorted;}commit(b);});}
  if(o.type==='text'){textControls(root,o,'inspector');}
  const r=resolve(o.id),info=document.createElement('div');info.className='small';if(r){if(r.kind==='circle')info.textContent=`r = ${o.radius&&!H.isNumericExpr(o.radius)?H.pretty(o.radius)+' = ':''}${fmt(r.radius)}; Euclidean center (${fmt(r.circle.center.x)}, ${fmt(r.circle.center.y)}), radius ${fmt(r.circle.radius)}`;else if(r.kind==='measure')info.textContent=r.text;else if(r.kind==='commonPerp')info.textContent=r.geodesic?'distance = '+fmt(r.distance):'distance 0; no common perpendicular';else if(r.kind==='hypercycle')info.textContent='distance = '+fmt(r.distance);else if(r.kind==='point')info.textContent=`(${fmt(r.point.x)}, ${fmt(r.point.y)}); from origin: ${fmt(H.dist(H.C(),r.point))}`;}root.appendChild(info);
 }
@@ -1607,7 +1738,8 @@ function constructionClick(ev){const z=fromScreen(pointerPos(ev));if(state.view.
  case'commonPerp':{o=requireType(ev,['geodesic']);if(!o)return message('Choose two geodesics.',true);steps.push(o.id);if(steps.length===2){const cp=addObject('commonPerp',{parents:[...steps]});steps=[];const rr=resolve(cp.id);if(rr.kind==='error')message(rr.error,true);else message(rr.geodesic?'Common perpendicular; distance '+fmt(rr.distance):'Distance 0 — no common perpendicular ('+rr.kind+')');}break;}
  case'reflect':case'rotate':case'translate':{if(!steps.length){id=targetId(ev);if(!objectById(id))return message('Choose an object.',true);steps.push(id);}else if(tool==='reflect'||tool==='translate'){o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);if(tool==='reflect')addObject('image',{parents:[steps[0],o.id],mode:'reflect'});else{const q=exactQuantity(1);addObject('image',{parents:[steps[0],o.id],mode:'translate',distance:q.expr});}steps=[];}else{const p=ensurePoint(ev,z),q=exactQuantity(Math.PI/3);addObject('image',{parents:[steps[0],p],mode:'rotate',angle:q.expr});steps=[];}break;}
  case'measure':{measureClick(ev);break;}
- case'tessellation':{const p=parseInt(prompt('p (polygon sides):','7')),q=parseInt(prompt('q (polygons at each vertex):','3')),depth=parseInt(prompt('Reflection depth:','2'));if((p-2)*(q-2)<=4)return message('A hyperbolic {p,q} tiling needs (p−2)(q−2)>4.',true);addObject('tessellation',{parents:[],p,q,depth:Math.max(0,Math.min(5,depth||0))});break;}
+ case'tessellation':{const p=Number($('tessP').value),q=Number($('tessQ').value),layers=Number($('tessLayers').value);try{const t=H.regularTiling(p,q,layers);addObject('tessellation',{parents:[],p,q,layers});message(t.polygons.length.toLocaleString()+' polygons in '+layers+' vertex-corona layers.');}catch(e){message(e.message,true);}break;}
+ case'triangleTiling':{const params=[$('triP').value,$('triQ').value,$('triR').value].map(Number).sort((a,b)=>a-b),layers=Number($('triLayers').value),[p,q,r]=params;try{const t=H.triangleTiling(p,q,r,layers);$('triP').value=p;$('triQ').value=q;$('triR').value=r;addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons.');}catch(e){message(e.message,true);}break;}
  case'fundamental':{o=requireType(ev,['polygon']);if(!o)return message('Choose a polygon.',true);const depth=parseInt(prompt('Reflection depth:','2'));addObject('fundamental',{parents:[o.id],depth:Math.max(0,Math.min(5,depth||0)),style:'construction'});break;}
  case'label':{id=targetId(ev);o=objectById(id);if(!o)return;const text=prompt('Label (LaTeX-ish):',o.label);if(text!==null){o.label=text;commit();}break;}
  case'delete':{id=targetId(ev);if(o=objectById(id)){deleteObject(id);commit();}break;}
@@ -1658,8 +1790,15 @@ function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h
 // label (A_1, D') reads as maths, as it always has; anything else with spaces or punctuation is text.
 function labelItemsFor(o,r,model){if(!o.label||o.type==='measure')return[];const lp=labelPoint(r);if(!lp)return[];const off=o.labelOffset||(o.type==='point'?{angle:-Math.PI/4,dist:14}:{angle:-Math.PI/4,dist:7});return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName:'label',override:undefined,style:'label',...tikzLabelPlacement(off,model)}];}
 function polygonExportFill(o){const paint=objectPaint(o,'light');return {filled:paint.fill!=='none',fillOpacity:paint['fill-opacity']??.09};}
+function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangles',colouring=r.colouring||'checkerboard';
+ const add=(tile,index,kind,shaded,style)=>{const points=polygonGeodesicOutline(tile.points||tile,model);out.push({id:o.id+'-'+kind+'-'+index,comment:o.id+' '+kind+' '+(index+1),kind:'polygon',points,styleName:style,override:o.override?{...o.override}:undefined,filled:!!shaded,fillOpacity:.16,fillExact:true});};
+ if(draw!=='polygons'){const style=draw==='both'?'construction':o.style;let i=0;for(const tile of r.tiling.triangles)add(tile,i++,'triangle',colouring==='checkerboard'&&(r.shadeABC?!tile.shaded:tile.shaded),style);}
+ if(draw!=='triangles'){const colours=colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)add(tile,i++,'polygon',!!colours&&colours[i],o.style);}
+ return out;
+}
 function exportItems(){
  const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
+ if(r.kind==='triangleTiling'){items.push(...triangleTilingExportItems(o,r,state.view.model));continue;}
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'klein'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'halfplane'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
  switch(r.kind){case'point':items.push({...base,kind:'point',point:r.point});break;case'geodesic':items.push({...base,kind:'geodesic',geo:r.geo});break;case'circle':items.push({...base,kind:'circle',center:r.center,radiusTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?exportQuantity(r.radiusExpr):r.radius.toFixed(6),radiusPGF:r.radiusExpr?pgfExpression(r.radiusExpr):r.radius.toFixed(6),measureTex:r.radiusExpr&&!H.isNumericExpr(r.radiusExpr)?'radius = '+exportQuantity(r.radiusExpr):null});break;case'hypercycle':items.push({...base,kind:'hypercycle',circles:r.hypercycle.branches,measureTex:o.distance&&!H.isNumericExpr(o.distance)?exportQuantity(o.distance):null});break;case'horocycle':items.push({...base,kind:'horocycle',xi:r.horocycle.xi,point:r.point,measureTex:r.level&&!H.isNumericExpr(r.level)?exportQuantity(r.level):null});break;case'commonPerp':if(r.geodesic)items.push({...base,kind:'geodesic',geo:r.geodesic,measureTex:'distance '+fmt(r.distance)});break;case'measure':items.push({...base,kind:'label',point:r.point,text:texMathText(r.text)});break;case'text':{if(!r.point||!String(r.text||'').trim())break;const at=modelPoint(r.point),p2=at;items.push({...base,kind:'text',point:p2,text:String(r.text),math:!!o.math,align:textAlign(o),fs:o.fs||'normal',display:!!o.math,anchor:textAnchorFor(textAlign(o))});break;}case'polygon':{const points=[];r.points.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,r.points[(i+1)%r.points.length]),v,r.points[(i+1)%r.points.length],24).slice(0,-1)));items.push({...base,kind:'polygon',points,...polygonExportFill(o)});break;}case'tessellation':for(const poly of r.tessellation.polygons){const points=[];poly.forEach((v,i)=>points.push(...H.geodesicSegmentSamples(H.geodesicFromPoints(v,poly[(i+1)%poly.length]),v,poly[(i+1)%poly.length],12).slice(0,-1)));items.push({...base,kind:'path',points:[...points,points[0]]});}break;default:for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch});}
@@ -1732,6 +1871,8 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('sceneName').addEventListener('blur',()=>syncHeader());
  $('gridSelect').onchange=e=>{state.grid=e.target.value;schedule();};$('gridStep').onchange=e=>{state.gridStep=Math.max(.01,+e.target.value||.25);schedule();};$('snapToggle').onchange=e=>state.snap=e.target.checked;$('angleSnap').onchange=e=>state.angleSnap=Math.max(0,+e.target.value||0);$('decimals').onchange=e=>{state.decimals=Math.max(0,Math.min(12,parseInt(e.target.value)||0));schedule();};
  $('quantity').onchange=()=>{try{const e=H.parseExpr($('quantity').value);$('quantityInfo').textContent=H.pretty(e)+' = '+fmt(H.evalExpr(e));}catch(err){$('quantityInfo').textContent=err.message;}};
+ for(const id of['tessP','tessQ','tessLayers','triP','triQ','triR','triLayers'])$(id).addEventListener('input',updateTilingOptions);
+ for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();
  $('addLayer').onclick=()=>{const name=prompt('Layer name:','Layer '+(state.layers.length+1));if(name&&!state.layers.some(l=>l.name===name)){state.layers.push({name,visible:true,locked:false});state.activeLayer=name;commit();}};
  $('styleSelect').onchange=loadStyleEditor;
  $('styleColorRole').onchange=e=>{const key=$('styleSelect').value,slot=Number($('styleColorRole').value.split(':')[1]);setStyleColour(e.target.value==='palette'?`palette:${Number.isFinite(slot)&&slot>=0?slot:0}`:e.target.value);};
