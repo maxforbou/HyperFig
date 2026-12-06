@@ -223,7 +223,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  <div id="toolOptionsBody">
   <div class="optgroup" data-options-for="circle atDistance hypercycle horocycle rotate translate">
    <div class="row"><label for="quantity">Exact quantity</label></div>
-   <input id="quantity" placeholder="e.g. ln(2), pi/3, 3/4" autocomplete="off">
+   <input id="quantity" placeholder="e.g. log(2), pi/3, 3/4" autocomplete="off">
    <div id="quantityInfo" class="small">Used by circle, distance, angle, hypercycle and horocycle tools.</div>
   </div>
   <div class="optgroup" data-options-for="circle">
@@ -378,10 +378,10 @@ function parseExpr(source){
  const expr=()=>{let a=term();while(peek('+')||peek('-')){const op=ts[p++].t;a=exactOp(op,a,term());}return a;};
  const result=expr();take('end');return result;
 }
-function evalExpr(e){switch(e.k){case'num':return Number(e.v);case'rat':return rval(e);case'const':return e.name==='pi'?Math.PI:Math.E;case'op':{const a=evalExpr(e.l),b=evalExpr(e.r);return e.op==='+'?a+b:e.op==='-'?a-b:e.op==='*'?a*b:e.op==='/'?a/b:a**b;}case'fn':{const a=e.args.map(evalExpr),v=a[0];switch(e.name){case'sqrt':return Math.sqrt(v);case'abs':return Math.abs(v);case'exp':return Math.exp(v);case'ln':return Math.log(v);case'log':return a.length===1?Math.log10(v):Math.log(v)/Math.log(a[1]);case'sinh':return Math.sinh(v);case'cosh':return Math.cosh(v);case'tanh':return Math.tanh(v);case'asinh':return Math.asinh(v);case'acosh':return Math.acosh(v);case'atanh':return Math.atanh(v);}}}throw Error('Invalid expression');}
+function evalExpr(e){switch(e.k){case'num':return Number(e.v);case'rat':return rval(e);case'const':return e.name==='pi'?Math.PI:Math.E;case'op':{const a=evalExpr(e.l),b=evalExpr(e.r);return e.op==='+'?a+b:e.op==='-'?a-b:e.op==='*'?a*b:e.op==='/'?a/b:a**b;}case'fn':{const a=e.args.map(evalExpr),v=a[0];switch(e.name){case'sqrt':return Math.sqrt(v);case'abs':return Math.abs(v);case'exp':return Math.exp(v);case'ln':return Math.log(v);case'log':return a.length===1?Math.log(v):Math.log(v)/Math.log(a[1]);case'sinh':return Math.sinh(v);case'cosh':return Math.cosh(v);case'tanh':return Math.tanh(v);case'asinh':return Math.asinh(v);case'acosh':return Math.acosh(v);case'atanh':return Math.atanh(v);}}}throw Error('Invalid expression');}
 function precedence(e){return e.k==='op'?({'+':1,'-':1,'*':2,'/':2,'^':4}[e.op]):9;}
-function pretty(e,parent=0){if(e.k==='num'){const v=Number(e.v);return Number.isFinite(v)?String(v):'0';}if(e.k==='rat'){if(e.d==='1')return e.n;if(bigint(e.n)<0n)return -1<parent?'-('+e.n+'/'+e.d+')':'-'+e.n+'/'+e.d;return parent>2?'('+e.n+'/'+e.d+')':e.n+'/'+e.d;}if(e.k==='const')return e.name;if(e.k==='fn'){return e.name+' '+e.args.map(a=>{const s=pretty(a);return a.k==='rat'?s:'('+s+')';}).join(', ');}const prec=precedence(e),l=pretty(e.l,prec),r=pretty(e.r,prec+(e.op==='^'?-1:1)),s=l+' '+e.op+' '+r;return prec<parent?'('+s+')':s;}
-function latex(e,parent=0){if(e.k==='num'){const v=Number(e.v);return(v<0?'-':'')+Math.abs(v).toFixed(9).replace(/0+$/,'').replace(/\.$/,'');}if(e.k==='rat'){if(e.d==='1')return e.n;const s='\\frac{'+e.n+'}{'+e.d+'}';return parent>2?'\\left('+s+'\\right)':s;}if(e.k==='const')return e.name==='pi'?'\\pi':'e';if(e.k==='fn'){const names={sqrt:'\\sqrt',abs:'\\left|',exp:'\\exp',ln:'\\ln',log:'\\log',sinh:'\\sinh',cosh:'\\cosh',tanh:'\\tanh',asinh:'\\operatorname{asinh}',acosh:'\\operatorname{acosh}',atanh:'\\operatorname{atanh}'};if(e.name==='sqrt')return '\\sqrt{'+latex(e.args[0])+'}';if(e.name==='abs')return '\\left|'+latex(e.args[0])+'\\right|';if(e.name==='log'&&e.args.length===2)return '\\log_{'+latex(e.args[1])+'}\\left('+latex(e.args[0])+'\\right)';return names[e.name]+'('+latex(e.args[0])+')';}const prec=precedence(e);let l=latex(e.l,prec),r=latex(e.r,prec+(e.op==='^'?-1:1)),s;if(e.op==='/')s='\\frac{'+latex(e.l)+'}{'+latex(e.r)+'}';else if(e.op==='^')s='{'+l+'}^{'+latex(e.r)+'}';else{s=l+(e.op==='*'?' \\cdot ':e.op)+r;}return prec<parent?'\\left('+s+'\\right)':s;}
+function pretty(e,parent=0){if(e.k==='num'){const v=Number(e.v);return Number.isFinite(v)?String(v):'0';}if(e.k==='rat'){if(e.d==='1')return e.n;if(bigint(e.n)<0n)return -1<parent?'-('+e.n+'/'+e.d+')':'-'+e.n+'/'+e.d;return parent>2?'('+e.n+'/'+e.d+')':e.n+'/'+e.d;}if(e.k==='const')return e.name;if(e.k==='fn'){return(e.name==='ln'?'log':e.name)+' '+e.args.map(a=>{const s=pretty(a);return a.k==='rat'?s:'('+s+')';}).join(', ');}const prec=precedence(e),l=pretty(e.l,prec),r=pretty(e.r,prec+(e.op==='^'?-1:1)),s=l+' '+e.op+' '+r;return prec<parent?'('+s+')':s;}
+function latex(e,parent=0){if(e.k==='num'){const v=Number(e.v);return(v<0?'-':'')+Math.abs(v).toFixed(9).replace(/0+$/,'').replace(/\.$/,'');}if(e.k==='rat'){if(e.d==='1')return e.n;const s='\\frac{'+e.n+'}{'+e.d+'}';return parent>2?'\\left('+s+'\\right)':s;}if(e.k==='const')return e.name==='pi'?'\\pi':'e';if(e.k==='fn'){const names={sqrt:'\\sqrt',abs:'\\left|',exp:'\\exp',ln:'\\log',log:'\\log',sinh:'\\sinh',cosh:'\\cosh',tanh:'\\tanh',asinh:'\\operatorname{asinh}',acosh:'\\operatorname{acosh}',atanh:'\\operatorname{atanh}'};if(e.name==='sqrt')return '\\sqrt{'+latex(e.args[0])+'}';if(e.name==='abs')return '\\left|'+latex(e.args[0])+'\\right|';if(e.name==='log'&&e.args.length===2)return '\\log_{'+latex(e.args[1])+'}\\left('+latex(e.args[0])+'\\right)';return names[e.name]+'('+latex(e.args[0])+')';}const prec=precedence(e);let l=latex(e.l,prec),r=latex(e.r,prec+(e.op==='^'?-1:1)),s;if(e.op==='/')s='\\frac{'+latex(e.l)+'}{'+latex(e.r)+'}';else if(e.op==='^')s='{'+l+'}^{'+latex(e.r)+'}';else{s=l+(e.op==='*'?' \\cdot ':e.op)+r;}return prec<parent?'\\left('+s+'\\right)':s;}
 
 function geodesicFromPoints(a,b){
  if(samePoint(a,b))throw Error('A geodesic needs two distinct points');
@@ -593,6 +593,7 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 \usepackage{amsmath}
 \usetikzlibrary{arrows.meta}
 % HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
+% HyperDraw semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
 function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
@@ -655,7 +656,10 @@ function tikzLabelPlacement(offset,model='disk'){const angle=Number(offset&&offs
  return{anchor:'west'};
 }
 function exportQuantity(e){const tex=(typeof HyperGeometry!=='undefined'?HyperGeometry:globalThis.HyperGeometry).latex(e);return e.k==='op'&&e.op==='/'?tex:'$'+tex+'$';}
-function pgfExpression(e){if(e.k==='num')return String(Number(e.v));if(e.k==='rat')return e.d==='1'?e.n:'('+e.n+'/'+e.d+')';if(e.k==='const')return e.name==='pi'?'pi':'exp(1)';if(e.k==='fn'){const a=e.args.map(pgfExpression);return e.name==='log'&&a.length===2?'(ln('+a[0]+')/ln('+a[1]+'))':e.name+'('+a[0]+')';}return'('+pgfExpression(e.l)+e.op+pgfExpression(e.r)+')';}
+function hasLogFunction(e){return e.k==='fn'&&(e.name==='ln'||e.name==='log'||e.args.some(hasLogFunction))||e.k==='op'&&(hasLogFunction(e.l)||hasLogFunction(e.r));}
+function pgfExpression(e){// PGF has no log function that can share its name with LaTeX's log operator.
+ // Only the arithmetic is evaluated: exact annotations below keep the symbolic log form.
+ if(hasLogFunction(e))return String(globalThis.HyperGeometry.evalExpr(e));if(e.k==='num')return String(Number(e.v));if(e.k==='rat')return e.d==='1'?e.n:'('+e.n+'/'+e.d+')';if(e.k==='const')return e.name==='pi'?'pi':'exp(1)';if(e.k==='fn'){const a=e.args.map(pgfExpression);return e.name+'('+a[0]+')';}return'('+pgfExpression(e.l)+e.op+pgfExpression(e.r)+')';}
 // ==== STYLE PRESETS AND PER-OBJECT OVERRIDES (pure, Node-testable) ====
 // A preset is a stylesheet: four semantic styles plus the colour palette the context menu offers.
 // An object carries a `style` name (which preset entry it takes) and an `override` of individual
@@ -791,18 +795,18 @@ function exactPi(v,den=6){const t=v/(Math.PI),k=Math.round(t*den);if(Math.abs(t-
  const g=(a,b)=>b?g(b,a%b):a;const n=Math.abs(k),d=den,gg=g(n,d);const nn=n/gg,dd=d/gg;
  if(dd===1)return nn===1?'π':`${nn}π`;
  return nn===1?(dd===2?'π/2':`π/${dd}`):`${nn}π/${dd}`;}
-function exactLog(v){ // ln n when e^v is the small integer n (ln 2, ln 3, ...); otherwise nothing
- const e=Math.exp(v);for(let n=2;n<=64;n++){if(Math.abs(e-n)<1e-9*Math.max(1,n))return `ln ${n}`;}
+function exactLog(v){ // log n when e^v is the small integer n (log 2, log 3, ...); otherwise nothing
+ const e=Math.exp(v);for(let n=2;n<=64;n++){if(Math.abs(e-n)<1e-9*Math.max(1,n))return `log ${n}`;}
  return null;}
 function exactValue(v){if(!Number.isFinite(v))return String(v);const p=exactPi(v);if(p)return p;const r=exactRational(v);if(r)return r;const l=exactLog(v);if(l)return l;return null;}
 function exactRational(v){for(let d=1;d<=64;d++){const n=v*d;if(Math.abs(n-Math.round(n))<1e-9&&Math.abs(v)>1e-12)return Math.round(n)===1?`1/${d}`:(d===1?String(Math.round(n)):`${Math.round(n)}/${d}`);}return v===0?'0':null;}
-// A LaTeX form of an exact value for TikZ ("$\ln 2$", "$\pi/3$"), or the decimal.
+// A LaTeX form of an exact value for TikZ ("$\log 2$", "$\pi/3$"), or the decimal.
 function exactTex(v,decimals=6){const l=exactLaTeX(v);if(l)return l;if(Number.isFinite(v))return Number(v).toFixed(decimals);return v>0?'\\infty':'\\text{undefined}';}
 // The LaTeX for a value where it is exact, null where it is not.
 function exactLaTeX(v){const p=exactPi(v);if(p){const m=/^(\d*)π(?:\/(\d+))?$/.exec(p);
   const n=m[1]?m[1]+'\\pi':'\\pi';return m[2]?`\\frac{${n}}{${m[2]}}`:n;}
  const r=exactRational(v);if(r){const m=/^(\d+)\/(\d+)$/.exec(r);return m?`\\frac{${m[1]}}{${m[2]}}`:r;}
- const l=exactLog(v);if(l)return l.replace(/^ln (\d+)$/,'\\ln $1');
+ const l=exactLog(v);if(l)return l.replace(/^log (\d+)$/,'\\log $1');
  return v===0?'0':null;}
 // The text of an annotation: the value alone, or "name = value" when the object says so.
 // A measurement's name with its LaTeX parts, without any DOM: d(A,B), \angle(g1,g2), area(P1), s(g1).

@@ -35,7 +35,7 @@ const notes={
  bisector:'Two points: the perpendicular bisector of the segment joining them, drawn as a geodesic.',
  angleBisector:'Three points: a point on one ray, the vertex, then a point on the other ray.',
  perpendicular:'Two choices: the point, then a geodesic. Constructs the perpendicular from the point to that geodesic.',
- atDistance:'Origin, then geodesic. The exact quantity in Tool options supplies the distance (for example ln(2), pi/3, 3/4).',
+ atDistance:'Origin, then geodesic. The exact quantity in Tool options supplies the distance (for example log(2), pi/3, 3/4).',
  circle:'Centre then a radius point. Or switch to Through-3 in Tool options and choose three distinct points.',
  arc:'First a curve, then two points on or near it: the arc along the curve between the two parameters.',
  polygon:'Click vertices in cyclic order. The first vertex closes a polygon too; double-click or press Enter to finish. Escape cancels. Its fill follows geodesic arcs, not chords.',
@@ -126,12 +126,12 @@ section('measurements','Measurements',`<p>Automatic Measure takes the first thin
 <tr><td>A point and a geodesic</td><td>projection foot and perpendicular distance</td></tr>
 <tr><td>Two geodesics</td><td>angle if they meet; common-perpendicular distance otherwise</td></tr></table>
 <p>Each measurement is a row in <strong>Measurements</strong>, with its name, objects and live value; rows update during dragging. Selecting a row highlights those objects; Delete removes that measurement.</p>
-<p>The <strong>show</strong> switch keeps annotations out of the figure by default. Values and extents appear as exact symbolic quantities where possible, e.g. ${math('\\ln 2,\\ \\frac{\\pi}{2},\\ \\frac{\\pi}{3}')}, or as decimals using Settings' precision. Other measured numbers use ordinary decimals; annotation math in TikZ is a separate LaTeX path.</p>
-<p>Distance between geodesics is zero with an explicit “no common perpendicular” report if they intersect or are asymptotic. For ultraparallel geodesics, send the first to ${math('(0,\\infty)')} in the upper half-plane. If the second then has endpoints ${math('0<a<b')}, its distance is the common-perpendicular length ${math('d=\\ln\\frac{\\sqrt b+\\sqrt a}{\\sqrt b-\\sqrt a}=2\\operatorname{artanh}\\sqrt{\\frac ab}')}.</p>
+<p>The <strong>show</strong> switch keeps annotations out of the figure by default. Values and extents appear as exact symbolic quantities where possible, e.g. ${math('\\log 2,\\ \\frac{\\pi}{2},\\ \\frac{\\pi}{3}')}, or as decimals using Settings' precision. Other measured numbers use ordinary decimals; annotation math in TikZ is a separate LaTeX path.</p>
+<p>Distance between geodesics is zero with an explicit “no common perpendicular” report if they intersect or are asymptotic. For ultraparallel geodesics, send the first to ${math('(0,\\infty)')} in the upper half-plane. If the second then has endpoints ${math('0<a<b')}, its distance is the common-perpendicular length ${math('d=\\log\\frac{\\sqrt b+\\sqrt a}{\\sqrt b-\\sqrt a}=2\\operatorname{artanh}\\sqrt{\\frac ab}')}.</p>
 <p>Area annotations shade the boundary sampled along the <em>geodesic</em> sides, not its straight chord, in every model.</p>`),
 section('latex','Text and LaTeX',`<h3 id="latex-usage"><a href="#latex-usage">Text mode, math mode</a></h3>
-<p>Write ordinary text and delimit inline formulas with <code>$...$</code>. Source: <code>the geodesic $&#92;gamma$ has length $&#92;ln 2$</code></p>
-<p>Rendered: the geodesic ${math('\\gamma')} has length ${math('\\ln 2')}. Use the “display formula” checkbox when the entire object is one formula, without dollar delimiters. Blank text does not make an object.</p>
+<p>Write ordinary text and delimit inline formulas with <code>$...$</code>. Source: <code>the geodesic $&#92;gamma$ has length $&#92;log 2$</code></p>
+<p>Rendered: the geodesic ${math('\\gamma')} has length ${math('\\log 2')}. Use the “display formula” checkbox when the entire object is one formula, without dollar delimiters. Blank text does not make an object.</p>
 <p>Pin text to a point with an offset, or to a curve at a parameter and a signed normal offset. Moving the point (or dragging along the curve) carries the text with it. Alignment is left/center/right with matching anchors; sizes are small, normal (the default) and large.</p>
 <p>KaTeX 0.16.25 is bundled, with its fonts, for offline rendering: relations, fractions, sub/superscripts, Greek letters, radicals, delimiters, stretchable brackets and main TeX text and math alphabets. It is not all of LaTeX: no arbitrary packages or custom macros. Unrenderable content stays as monospace source with a subtle <b>!</b>, never an error popup.</p>
 <h3 id="latex-export"><a href="#latex-export">Exports keep the source</a></h3>
@@ -168,8 +168,8 @@ section('shortcuts','Keyboard shortcuts',`<p>Each key is listed once. Tool lette
 <h3 id="shortcuts-tools"><a href="#shortcuts-tools">Tool keys</a></h3>${rowsByTool}
 <h3 id="shortcuts-application"><a href="#shortcuts-application">Application and navigation</a></h3>${globalRowsContent}`),
 section('limitations','Conventions and limits',`<h3 id="coordinates"><a href="#coordinates">Coordinates and precision</a></h3>
-<p>Disk coordinates are centered at the origin with the y-axis pointing up. Distances, radii and angles are hyperbolic, rather than disk-plane distances or circular Euclidean angles. Radians throughout. Exact radius and distance syntax includes <code>ln(2)</code>, <code>pi/3</code> and <code>3/4</code>; symbolic forms persist through JSON and TikZ.</p>
-<p>Values of ${math('"ln 2"')} remain symbolic for exact editing and export; doubles approximate only the drawing. The exact display library keeps simple logarithms, rational multiples of ${math('\\pi')} and small rationals, not arbitrary simplification.</p>
+<p>Disk coordinates are centered at the origin with the y-axis pointing up. Distances, radii and angles are hyperbolic, rather than disk-plane distances or circular Euclidean angles. Radians throughout. Exact radius and distance syntax includes <code>log(2)</code>, <code>pi/3</code> and <code>3/4</code>; symbolic forms persist through JSON and TikZ.</p>
+<p>Values of ${math('"log 2"')} remain symbolic for exact editing and export; doubles approximate only the drawing. The exact display library keeps simple logarithms, rational multiples of ${math('\\pi')} and small rationals, not arbitrary simplification.</p>
 <h3 id="not-supported"><a href="#not-supported">What is not supported yet</a></h3>
 <ul><li>Drawing and exports use double-precision coordinates and sampled geodesic segments, not interval arithmetic. Very large or strongly boundary-hugging figures can lose detail; tessellations are also limited by their stated layer-count caps.</li>
 <li>Stored exact quantities support numbers, rational arithmetic, common hyperbolic functions, logarithms and multiples of π. The app is not a general computer-algebra simplifier.</li>
