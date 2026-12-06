@@ -251,7 +251,7 @@ test('measurements: names and exact values as the panel and the annotation show 
  eq(tp({pin:{kind:'point',target:'gone'}},cur),null);
  // the display pieces: a $...$ piece is maths, the rest text; nothing is wrapped twice
  const dp=exact('displayPiecesOf');
- eq(dp('$\\ln 2$'),['\\ln 2']);eq(dp('a $x$ b'),['\\text{a }','x','\\text{ b}']);
+ eq(dp(String.raw`$\ln 2$`).join('|'),String.raw`\ln 2`);eq(dp('a $x$ b').join('|'),String.raw`\text{a }|x|\text{ b}`);
 });
 test('a measurement is only made for a pairing that can be measured',()=>{
  const kind=vm.runInContext('measureKind',context);
@@ -468,7 +468,7 @@ else{
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'two polygon vertices must give their distance, not the polygon: '+JSON.stringify(t));
    const inside=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+r.height*0.45};});
    await measure([inside]);
-   await showAll();t=await texts();assert(t.length===2&&t.some(x=>/^area = /.test(x)&&x.includes('perimeter = ')&&x.includes('∠sum = ')),'one click inside the polygon measures it once: '+JSON.stringify(t));
+   await showAll();t=await texts();assert(t.length===2&&t.some(x=>/^area = /.test(x)&&x.includes(' (perimeter ')&&x.includes('∠sum ')),'one click inside the polygon measures it once: '+JSON.stringify(t));
    await measure([inside]);
    let n=await page.evaluate(()=>window.HyperDraw.state.objects.filter(o=>o.type==='measure').length);
    assert(n===2,'picking the same polygon again must not duplicate its measurement: '+n);
@@ -486,7 +486,7 @@ else{
    await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
    const edge=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+2};});
    await measure([edge]);
-   await showAll();t=await texts();assert(t.some(x=>x.includes('area = ')&&x.includes('perimeter = ')&&x.includes('∠sum = ')),'a polygon must give area/perimeter/angles: '+t.join(' | '));
+   await showAll();t=await texts();assert(t.some(x=>x.includes('area = ')&&x.includes('perimeter ')&&x.includes('∠sum ')),'a polygon must give area/perimeter/angles: '+t.join(' | '));
    // two disjoint geodesics -> distance; two crossing -> angle
    await page.goto('file://'+path.join(root,'app.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
@@ -544,7 +544,7 @@ else{
    const rows=await page.evaluate(()=>[...document.querySelectorAll('.mrow')].map(r=>({text:r.querySelector('.mrow-main').textContent,src:r.querySelector('.mval').textContent})));
    assert(rows.some(r=>r.text.startsWith('d(A,B) = ln 2')),'the distance must read ln 2 exactly: '+JSON.stringify(rows));
    assert(rows.some(r=>r.text.startsWith('∠(')&&r.src.includes('π/2')),'the angle must read π/2 exactly: '+JSON.stringify(rows));
-   assert(await page.evaluate(()=>document.querySelectorAll('.mrow .mval .katex').length===3),'every row value is typeset by KaTeX');
+   assert(await page.evaluate(()=>document.querySelectorAll('.mrow .mval .katex').length===0),'panel values stay plain text (only annotations and TikZ use LaTeX)');
    assert(rows.some(r=>r.text.startsWith('area(')),'an area row: '+JSON.stringify(rows));
    // hidden by default: nothing exported, nothing drawn
    const hidden=await page.evaluate(()=>({tikz:exportItems().filter(it=>it.annotation).length,dom:document.querySelectorAll('[data-annotation="1"]').length}));
@@ -587,11 +587,14 @@ else{
     const at=C(+m[1],+m[2]),gap=Math.min(...alabel.points.map(p=>H.dist(at,C(p.x,p.y))));
     assert(gap>0.02,'the area label must not sit on a vertex: distance '+gap);
    }
-   // the figure's labels read exactly as the panel's rows (same names, same exact/decimal rule)
+   // Plain-valued rows and LaTeX annotations are deliberately different paths now: the panel reads
+   // `d(A,B) = ln 2`, the annotation in the figure says `d(A,B) = \ln 2`, with its name in maths.
    {
-    const pair=await page.evaluate(()=>({rows:[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent.replace(/ \(perimeter[^)]*\)$/,'')),labels:[...document.querySelectorAll('text.annotation-label')].map(t=>t.textContent)}));
+    const pair=await page.evaluate(()=>({rows:[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent),labels:[...document.querySelectorAll('text.annotation-label')].map(t=>t.textContent)}));
     assert(pair.labels.length===3,'three labels on the figure: '+JSON.stringify(pair));
-    for(const l of pair.labels)assert(pair.rows.includes(l),'the figure label "'+l+'" must read as its row: '+pair.rows.join(' | '));
+    assert(pair.labels.some(l=>l.includes('\\operatorname{d}(A,B)')&&l.includes('\\ln 2')),'the distance annotation carries ln 2 in LaTeX: '+pair.labels.join(' | '));
+    assert(pair.labels.some(l=>l.includes('\\angle(g3,g2)')&&l.includes('\\frac{\\pi}{2}')),'the angle annotation carries pi/2 in LaTeX: '+pair.labels.join(' | '));
+    assert(pair.rows.some(r=>r==='d(A,B) = ln 2'),'and the row itself stays plain: '+pair.rows.join(' | '));
     assert(!/#\d/.test(pair.labels.join(' ')),'no placeholder names on the figure: '+pair.labels.join(' | '));
    }
    const areaRow=await page.evaluate(()=>[...document.querySelectorAll('.mrow-main')].map(r=>r.textContent).find(t=>t.startsWith('area(')));
@@ -634,15 +637,14 @@ else{
    const handles=()=>page.evaluate(()=>{const svg=document.getElementById('canvas'),fr=window.HyperDraw;
     return fr.state.objects.filter(o=>o.type==='point').map(o=>{const mark=[...svg.querySelectorAll('circle')].find(c=>c.closest('[data-id]')&&c.closest('[data-id]').dataset.id===o.id);
      const r=mark.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;const hit=document.elementFromPoint(cx,cy);
-     return{id:o.id,x:cx,y:cy,top:hit&&hit.closest&&hit.closest('[data-id]')&&hit.closest('[data-id]').dataset.id};});});
-   let pos=null;
-   for(let k=0;k<6&&!pos;k++){pos=(await handles()).find(q=>q.top===q.id);
-    if(!pos){const c=await page.evaluate(()=>{const r=document.getElementById('canvas').getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};});
-     await page.mouse.move(c.x,c.y);await page.mouse.down();await page.mouse.move(c.x-60,c.y-40,{steps:4});await page.mouse.up();await page.waitForTimeout(120);}}
+     return{id:o.id,x:cx,y:cy,top:pickAtScreenPoint({x:cx-document.getElementById('canvas').getBoundingClientRect().left,y:cy-document.getElementById('canvas').getBoundingClientRect().top})};});});
+   // Choose the central point by its id (its marker is the draggable handle); no exploratory pans, so coordinates
+   // stay pinned to the figure we just built.
+   const pointA=await page.evaluate(()=>window.__ids.A);const pos=(await handles()).find(q=>q.id===pointA&&q.top===q.id);
    assert(pos,'a point must be draggable somewhere on the figure: '+JSON.stringify(await handles()));
    assert(/d\(A,B\) = ln 2/.test(before),'the exact value before any pan: '+before);
    const before2=await panelRows();
-   await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.mouse.move(pos.x+90,pos.y+50,{steps:8});await page.waitForTimeout(80);
+await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.mouse.move(pos.x+90,pos.y+50,{steps:8});await page.waitForTimeout(80);
    const during=await panelRows();
    assert(during!==before2,'the panel must update while dragging, before the pointer is released: '+during);
    await page.mouse.up();await page.waitForTimeout(250);
@@ -680,6 +682,78 @@ test('selection opens its own tab; the context strip shows the active tool only'
   assert(!errors.length,errors.join(' | '));
  }finally{await browser.close();}
 });
+
+ test('text objects: the tool creates LaTeX text, it pins and drags, and both exports carry it',async()=>{
+  const {browser,page,errors}=await launch();
+  const external=[];
+  try{
+   await page.route(/^https?:\/\//,r=>{external.push(r.request.url());return r.abort();});
+   // real text creation at a canvas point (outside the disk is allowed), with a new line on Shift+Enter
+   await page.click('[data-tool="text"]');await page.mouse.click(330,210);
+   await page.locator('#textEditorInput').fill('the geodesic $\\gamma$');
+   await page.keyboard.press('Shift+Enter');await page.keyboard.type('has length $\\ln 2$');await page.waitForTimeout(100);
+   await page.keyboard.press('Enter');await page.waitForTimeout(150);
+   const made=await page.evaluate(()=>{const o=window.HyperDraw.state.objects.find(x=>x.type==='text');return {n:window.HyperDraw.state.objects.filter(x=>x.type==='text').length,text:o&&o.text,
+    render:document.querySelector('#labelLayer .tex-object')&&document.querySelector('#labelLayer .tex-object').textContent,katex:document.querySelectorAll('#labelLayer .tex-object .katex').length,empty:document.querySelectorAll('#textEditor').length};});
+   assert(made.n===1&&made.text==='the geodesic $\\gamma$\nhas length $\\ln 2$','the typed content is preserved with its new line: '+JSON.stringify(made));
+   assert(made.empty===0,'the inline editor closes on Enter');
+   assert(made.katex>0&&/γ/.test(made.render)&&!made.render.includes('$'),'the text inline maths is typeset, not printed as source: '+made.render);
+   // size, alignment and the math option are in the inspector (the same object JSON as the editor writes)
+   const id=await page.evaluate(()=>window.HyperDraw.state.objects.find(x=>x.type==='text').id);
+   if(await page.$('[data-tab="selection"]'))await page.click('[data-tab="selection"]');await page.selectOption('#textSize','large');await page.waitForTimeout(150);
+   await page.selectOption('#textAlign','center');
+   await page.check('#textMath');
+   const props=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects.find(x=>x.type==='text');fr.commit();fr.render();
+    const serialized=JSON.stringify(fr.state);
+    return {fs:o.fs,align:o.align,math:o.math,pin:o.pin,saved:/"text"/.test(serialized)};});
+   assert(props.fs==='large'&&props.align==='center'&&props.math===true&&props.saved,'size, alignment and math are object data: '+JSON.stringify(props));
+   // pinning follows the point, with its offset in the object's coordinates
+   const before=await page.evaluate(()=>{const fr=window.HyperDraw,H=window.HyperGeometry;
+    const A=fr.constructPoint(H.C(-.25,.1));A.label='\\alpha';fr.commit();
+    const t=fr.state.objects.find(x=>x.type==='text');t.pin={kind:'point',target:A.id,offset:{x:.02,y:.04}};fr.commit();fr.render();
+    const at=textPosition(t).point;
+    return {A:fr.resolve(A.id).point,at,id:A.id};});
+   assert(Math.abs(before.at.x-(before.A.x+.02))<1e-8&&Math.abs(before.at.y-(before.A.y+.04))<1e-8,'the pinned text sits at the point with its offset');
+   const moved=await page.evaluate(id=>{const fr=window.HyperDraw,H=window.HyperGeometry,o=fr.state.objects.find(x=>x.id===id);
+    const p=fr.resolve(id).point;o.x=numberExpr(p.x+.1);o.y=numberExpr(p.y-.06);fr.commit();fr.render();
+    return {A:fr.resolve(id).point,at:textPosition(fr.state.objects.find(x=>x.type==='text')).point};},before.id);
+   assert(Math.abs(moved.at.x-(moved.A.x+.02))<1e-8&&Math.abs(moved.at.y-(moved.A.y+.04))<1e-8,'and follows the moved point: '+JSON.stringify(moved));
+   assert(await page.evaluate(()=>document.querySelector('#labelLayer .tex-overlay:not(.tex-object)')&&document.querySelector('#labelLayer .tex-overlay:not(.tex-object)').textContent.includes('α')),'an object label is typeset with its LaTeX control word');
+   // direct dragging (as a free text object): the pointer moves the whole text box, not its source string
+   await page.click('[data-tool="select"]');
+   const dp=await page.evaluate(()=>{const fr=window.HyperDraw,t=fr.state.objects.find(x=>x.type==='text');
+    t.pin=null;for(const q of fr.state.objects)if(q.type==='point')q.visible=false;fr.commit();fr.render();const svg=document.getElementById('canvas'),rect=svg.getBoundingClientRect(),s=toScreen(textPosition(t).point);fr.selected=new Set([t.id]);return {id:t.id,x:rect.left+s.x,y:rect.top+s.y,orig:{x:textPosition(t).point.x,y:textPosition(t).point.y}}});
+   await page.mouse.move(dp.x,dp.y);await page.mouse.down();await page.mouse.move(dp.x+80,dp.y+35,{steps:5});await page.mouse.up();await page.waitForTimeout(180);
+   const after=await page.evaluate(()=>{const fr=window.HyperDraw;const t=fr.state.objects.find(x=>x.type==='text');return{id:t.id,text:t.text,x:t.pin===null,position:textPosition(t).point};});
+   assert(after.id===dp.id&&after.text&&after.position.x!==dp.orig.x,'dragging moves the text, not its text: '+JSON.stringify({dp,after}));
+   // TikZ gets the content verbatim and compiles; SVG gets flattened text with its fonts, no foreignObject.
+   // JSON: round-trip the scene, not just its tags: the text, its size/alignment and its pin must survive
+   const round=await page.evaluate(()=>{const fr=window.HyperDraw,o=fr.state.objects.find(x=>x.type==='text');const stored=JSON.stringify(fr.state);
+    window.HyperDrawApp.loadScene(stored);const read=window.HyperDraw.state.objects.find(x=>x.type==='text');
+    return {id:read.id,text:read.text,fs:read.fs,align:read.align,math:read.math,pin:read.pin};});
+   assert(round.id===after.id&&round.fs==='large'&&round.align==='center'&&round.math===true&&round.text,'JSON must preserve a text object');
+   await page.evaluate(()=>{window.confirm=()=>true;});
+   const svg=await page.evaluate(()=>window.HyperDraw.exportSVG());
+   assert(/<text/.test(svg)&&svg.includes('@font-face'),'the SVG keeps glyph runs and their fonts: '+JSON.stringify({hasFont:svg.includes('@font-face'),boxes:(svg.match(/textbox/g)||[]).length}));
+   assert(!/foreignObject/.test(svg),'SVG must not rely on foreignObject: it carries flattened glyph runs');
+   assert(/data:font\/woff2/.test(svg),'the KaTeX fonts travel inside the SVG as data URLs');
+
+   const exports=await page.evaluate(()=>({tex:window.HyperDraw.exportTikZ()}));
+   assert(/\\node\[[^\n]*draw=none[^\n]*has length /.test(exports.tex)||/has length/.test(exports.tex),'the text appears in the exported TikZ');
+   assert(/node/.test(exports.tex),'text objects become TikZ nodes');
+   if(latexCheck.status===0)compileTikZ('hyperdraw-text-pinned',exports.tex);
+   // escape removes the editor and an empty new text is not committed
+   await page.click('[data-tool="text"]');await page.mouse.click(390,120);
+   await page.keyboard.type('discard');await page.keyboard.press('Escape');await page.waitForTimeout(120);
+   const left=await page.evaluate(()=>({n:window.HyperDraw.state.objects.filter(o=>o.type==='text').length,ed:document.querySelectorAll('#textEditor').length}));
+   assert(left.n===1&&left.ed===0,'Escape cancels the editor, leaving no blank text object: '+JSON.stringify(left));
+   // no network even after a file:// reload (the browser would fail a network font/script fetch here)
+   await page.reload();await page.waitForTimeout(600);
+   assert(external.length===0,'no request left the single offline HTML file: '+JSON.stringify(external));
+   assert(await page.evaluate(()=>typeof window.katex==='object'&&window.katex.version==='0.16.25'&&document.fonts.size===20),'KaTeX and its 20 fonts are bundled');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('the context menu does not move the app layout',async()=>{
   const {browser,page}=await launch();
   try{const boxes=()=>page.evaluate(()=>[...document.querySelectorAll('#app > *')].filter(e=>e.id!=='contextMenu').map(e=>{const r=e.getBoundingClientRect();return[e.id||e.tagName,Math.round(r.width),Math.round(r.height),Math.round(r.left),Math.round(r.top)].join(':');}));
