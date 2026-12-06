@@ -1096,6 +1096,32 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('boundary-off crop covers every exported point and label anchor, and compiled PDFs keep A, B, C',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1000,height:700});await page.evaluate(()=>document.fonts.ready);
+   for(const model of['disk','klein','halfplane']){
+    const result=await page.evaluate(model=>{
+     fitView();const fr=window.HyperDraw;fr.state.objects=[];if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();
+     const A=fr.constructPoint(HyperGeometry.C(-.007,.274)),B=fr.constructPoint(HyperGeometry.C(-.245,-.262)),D=fr.constructPoint(HyperGeometry.C(.249,-.262));for(const[o,l]of[[A,'A'],[B,'B'],[D,'C']])o.label=l;
+     fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();exportPrefs.boundary=false;exportPrefs.svgMarginPx=96/25.4*2;
+     const coords=[];for(const it of fr.exportItems()){if(it.point)coords.push(it.point);if(it.points)coords.push(...it.points);if(it.geo)coords.push(...it.geo.endpoints);}
+     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),coords,screenCoords:coords.map(toScreen)};
+    },model);
+    const corners=/\(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\) rectangle \(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\)/.exec(result.tex).slice(1).map(Number),[x0,y0,x1,y1]=corners;
+    assert(result.coords.length>2,'coordinate samples available in '+model);
+    for(const p of result.coords)assert(p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1,`${model}: ${JSON.stringify(p)} outside crop ${corners}`);
+    const view=(result.svg.match(/viewBox="([^"]+)"/)||[])[1].split(/\s+/).map(Number);
+    for(const p of result.screenCoords)assert(p.x>=view[0]&&p.x<=view[0]+view[2]&&p.y>=view[1]&&p.y<=view[1]+view[3],`${model}: screen point ${JSON.stringify(p)} outside viewBox ${view}`);
+    if(latexCheck.status===0){
+     const pdf=compileTikZ('hyperdraw-crop-placement-'+model,result.tex,true).pdf||null;
+     const text=spawnSync('pdftotext',[path.join(root,'.scratch','hyperdraw-crop-placement-'+model+'.pdf'),'-'],{encoding:'utf8'}).stdout;
+     for(const label of['A','B','C'])assert(new RegExp('\\b'+label+'\\b').test(text),`${model}: label ${label} missing from PDF text`);
+    }
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('boundary-off SVG and TikZ crop to content plus margin in all three models',async()=>{
   const {browser,page,errors}=await launch();
   try{
