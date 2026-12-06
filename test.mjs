@@ -72,6 +72,13 @@ test('(P,Q,R) C-star layers and their 2R triangles match independent geometric c
   console.log(`   (${P},${Q},${R}) triangle layers: ${got.triangleLayers.map(x=>x.length).join(', ')}; R-polygon layers: ${got.polygonLayers.map(x=>x.length).join(', ')}`);
  }
 });
+test('triangle checkerboard flips across every shared edge in all seven triples through three layers',()=>{
+ const cases=[[2,3,7],[2,4,5],[2,3,8],[3,3,4],[3,4,5],[4,4,4],[5,5,5]];
+ for(const[P,Q,R]of cases){const tiling=H.triangleTiling(P,Q,R,3),edges=new Map();let shared=0;const point=z=>Math.round(z.x*1e9)+','+Math.round(z.y*1e9);
+  for(const tile of tiling.triangles)for(let i=0;i<3;i++){const key=[point(tile.points[i]),point(tile.points[(i+1)%3])].sort().join('|'),old=edges.get(key);if(old){shared++;assert(old.shaded!==tile.shaded,`(${P},${Q},${R}): same colour across shared edge`);}else edges.set(key,tile);}
+  assert(shared>tiling.triangles.length/2,`(${P},${Q},${R}): too few shared edges to check`);
+ }
+});
 test('unordered P=2 needs the geometric fallback for q>p, and R-polygon colouring is conditional',()=>{
  const a=H.triangleTiling(2,5,4,4,false),aRef=coronaOracle([a.polygonLayers[0][0].points],5,4),b=H.triangleTiling(2,7,3,4,false),bRef=coronaOracle([b.polygonLayers[0][0].points],7,4);
  const works=a.polygonLayers.every((l,i)=>l.length===aRef[i].length)&&b.polygonLayers.every((l,i)=>l.length===bRef[i].length);
