@@ -668,7 +668,7 @@ function tikzExportSources(items,model='disk',preset='paper',options={}){const o
   picture=picture.replace(/\\draw\[gray!55,line width=\.4pt\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,'');
   const box=exportContentBox(),M=z=>model==='klein'?H.klein(z):model==='halfplane'?H.uhp(z):z;
   const map=(x,y)=>{const z=M(fromScreen({x,y}));return{x:z.x,y:z.y};},a=map(box.x0,box.y0),b=map(box.x1,box.y1),x0=Math.min(a.x,b.x).toFixed(6),y0=Math.min(a.y,b.y).toFixed(6),x1=Math.max(a.x,b.x).toFixed(6),y1=Math.max(a.y,b.y).toFixed(6);
-  picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[use as bounding box] ([xshift=-{\\dimexpr${margin}/3\\relax},yshift=-{\\dimexpr${margin}/3\\relax}]${x0},${y0}) rectangle ([xshift={\\dimexpr${margin}/3\\relax},yshift={\\dimexpr${margin}/3\\relax}]${x1},${y1});\n${endMark}`);
+  picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ([xshift=-${margin},yshift=-${margin}]${x0}*3,${y0}*3) rectangle ([xshift=${margin},yshift=${margin}]${x1}*3,${y1}*3);\n${endMark}`);
  }
  if(size==='width')picture='\\resizebox{'+width+'}{!}{%\n'+picture+'\n}';
  const macroBlock=tikzMacroBlock(preset),guarded='\\ifdefined\\hypPoint\\else\n'+macroBlock+'\\fi\n',sty='% HyperFig semantic drawing macros\n\\ProvidesPackage{hyperfig}\n\\RequirePackage{tikz,amsmath}\n'+macroBlock;
