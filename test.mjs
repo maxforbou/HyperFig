@@ -547,6 +547,28 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('angle marks keep their radius between natural and 8cm TikZ and the SVG uses the same physical radius',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const scene=await page.evaluate(()=>{
+    const fr=window.HyperFig,H=window.HyperGeometry;fr.state.objects=[];
+    const A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.4,0)),D=fr.constructPoint(H.C(0,.4));
+    const g=fr.newObject('geodesic',{parents:[A.id,B.id]}),h=fr.newObject('geodesic',{parents:[A.id,D.id]});
+    const m=fr.newObject('measure',{parents:[g.id,h.id],mode:'angle',show:true});fr.commit();fr.render();
+    const ann=annotationItems(m,'disk',false).find(it=>it.kind==='angleArc'),p=ann.points[0],v=ann.vertex;
+    return{svgRadius:Math.hypot(p.x-v.x,p.y-v.y)*fr.state.view.scale,
+     natural:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,
+     wide:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:true}).tex};
+   });
+   close(scene.svgRadius,.35*3*96/2.54,1e-8,'SVG angle radius in CSS pixels');
+   if(latexCheck.status===0){
+    compileTikZ('hyperfig-angle-natural',scene.natural,true);compileTikZ('hyperfig-angle-width',scene.wide,true);
+    const radius=name=>{const pdf=path.join(root,'.scratch',name+'.pdf'),svgPath=path.join(root,'.scratch',name+'.svg'),r=spawnSync('pdftocairo',['-svg',pdf,svgPath],{encoding:'utf8'});assert(r.status===0,r.stderr);const svg=fs.readFileSync(svgPath,'utf8'),paths=[...svg.matchAll(/<path\b[^>]*>/g)].map(m=>m[0]).filter(t=>t.includes('transform="matrix(')&&t.includes(' d="')&&!t.includes('clip-rule')&&t.includes('stroke-linecap="round"'));assert(paths.length>=2,name+': angle path missing');const tag=paths.at(-1),m=/matrix\(([^)]+)\)/.exec(tag),nums=m[1].split(/[, ]+/).filter(Boolean).map(Number),p=/\sd="M ([\d.-]+) ([\d.-]+)/.exec(tag);assert(p,tag);return Math.hypot(nums[0]*Number(p[1])+nums[2]*Number(p[2]),nums[1]*Number(p[1])+nums[3]*Number(p[2]));};
+    const a=radius('hyperfig-angle-natural'),b=radius('hyperfig-angle-width');close(a,.35*3*72/2.54,.1,'natural angle radius');close(b,a,a*.03,'8cm angle radius');
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  for(const name of ['switching the preset in the Styles tab changes the exported TikZ style lines','an override survives save/load and shows in TikZ and SVG, reset removes it','a selection of several objects takes one override edit','right-click ▸ Dash ▸ dotted on a geodesic shows in SVG and TikZ, and undo restores it']){
   test(name,async()=>{
    const {browser,page,errors}=await launch();

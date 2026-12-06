@@ -625,7 +625,7 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 % HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
-function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
+function tikzDocument(items,model='disk',preset='paper',paperScale=false){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
  const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperFig coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
  let scopeOpen=false;
@@ -645,7 +645,12 @@ function tikzDocument(items,model='disk',preset='paper'){const insideKlein=model
    if(it.mark)lines.push(`\\draw[hypPolygonStyle,${styleList}] ${tikzCoordinates(closed).replace(/ /g,' -- ')} -- cycle;`);
    else lines.push(`\\hypPolygon[${s}]{${tikzCoordinates(pts)}}`);}
   else if(it.kind==='angleArc'){const c=(it.points||[]).flat();
-   if(c.length>2)lines.push(`\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${tikzCoordinates(c)}};`);}
+   if(c.length>2){
+    if(it.paperFixed&&it.vertex&&paperScale){
+     const tag=n=>{let id='';do{id=String.fromCharCode(97+n%26)+id;n=Math.floor(n/26)-1;}while(n>=0);return id;},metrics=[],coords=[];c.forEach((q,i)=>{const names=['hypa'+tag(i)+'x','hypa'+tag(i)+'y'];metrics.push(`\\pgfmathsetmacro{\\${names[0]}}{${it.vertex.x}+(${q.x}-${it.vertex.x})*3/\\hypWidthScale}`,`\\pgfmathsetmacro{\\${names[1]}}{${it.vertex.y}+(${q.y}-${it.vertex.y})*3/\\hypWidthScale}`);coords.push(`(\\${names[0]},\\${names[1]})`);});
+     lines.push(metrics.join('\n'));lines.push(`\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${coords.join(' ')}};`);
+    }else lines.push(`\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${tikzCoordinates(c)}};`);
+   }}
   else if(it.kind==='hypercycle')for(const e of it.circles)lines.push(`\\hypHypercycle[${s}]{${e.c.x.toFixed(6)}}{${e.c.y.toFixed(6)}}{${e.r.toFixed(6)}}`);
   else if(it.kind==='horocycle')lines.push(`\\hypHorocycle[${s}]{${it.xi.x.toFixed(6)}}{${it.xi.y.toFixed(6)}}{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='path'){if(it.mark)lines.push(`\\draw[hypArcStyle,${styleList}] plot coordinates {${tikzCoordinates(it.points)}};`);else lines.push(`\\hypArc[${s}]{${tikzCoordinates(it.points)}}`);}
@@ -675,7 +680,7 @@ function tikzExportContentBox(model,boundary){
 function tikzExportSources(items,model='disk',preset='paper',options={}){const output=options.output||'standalone',macroMode=options.macros||'inline',size=options.size||'natural',width=String(options.width||'0.6\\textwidth').trim(),boundary=options.boundary!==false,margin=String(options.margin||'2mm').trim();
  if(!['standalone','picture'].includes(output)||!['inline','sty'].includes(macroMode)||!['natural','width'].includes(size))throw Error('Invalid TikZ export options.');
  if(size==='width'&&!width)throw Error('Enter a TeX width, for example 0.6\\textwidth or 8cm.');
- const original=tikzDocument(items,model,preset),start=original.indexOf('\\begin{tikzpicture}'),endMark='\\end{tikzpicture}',end=original.indexOf(endMark,start)+endMark.length;let picture=original.slice(start,end);
+ const original=tikzDocument(items,model,preset,size==='width'),start=original.indexOf('\\begin{tikzpicture}'),endMark='\\end{tikzpicture}',end=original.indexOf(endMark,start)+endMark.length;let picture=original.slice(start,end);
  if(!boundary){
   if(!margin)throw Error('Enter a TeX margin, for example 2mm.');
   picture=picture.replace(/\\draw\[gray!55,line width=\.4pt\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,'');
@@ -1899,7 +1904,7 @@ function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupp
  if(d.perp)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.perp[0],d.perp[1]),d.perp[0],d.perp[1],24));
  if(d.segment)paths.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.segments)paths.push(...d.segments);
- if(d.kind==='angle'){items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,points:(d.arc||[]).map(z=>M(z)),styleName:'measurement'});}
+ if(d.kind==='angle'){const ratio=tex?1:(3*96/2.54)/state.view.scale;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement'});}
  if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement'});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement'});
  label(lp,tex?tlabel(name,val):(name+(exactValue(d.value)||Number(d.value).toFixed(state.decimals))));
