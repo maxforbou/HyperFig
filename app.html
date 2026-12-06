@@ -1894,12 +1894,13 @@ function exportSvgSkeleton(){refreshScreenTextBoxes();
  const boxItems=texts.concat(items.filter(i=>i.kind==='text'&&i.label)),clone=$('canvas').cloneNode(true);flattenTextBoxes(clone,boxItems);return clone;
 }
 function exportContentBox(){const {w,h}=size();if(state.view.model==='halfplane')return{x0:0,y0:0,x1:w,y1:h};
- const clone=exportSvgSkeleton();clone.querySelectorAll('defs,[data-boundary],[data-grid],.hit,.handle').forEach(e=>e.remove());clone.setAttribute('width',w);clone.setAttribute('height',h);clone.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';document.body.appendChild(clone);
+ const clone=exportSvgSkeleton();clone.querySelectorAll('defs,[data-boundary],[data-grid],.hit,.handle').forEach(e=>e.remove());clone.setAttribute('width',w);clone.setAttribute('height',h);clone.style.cssText=`position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px;visibility:hidden;pointer-events:none`;document.body.appendChild(clone);
  const rootRect=clone.getBoundingClientRect();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
  for(const e of clone.querySelectorAll('path,rect,circle,line,polyline,polygon,text')){let b;try{b=e.getBoundingClientRect();}catch(err){continue;}if(![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width===0&&b.height===0)continue;
   const x=b.x-rootRect.x,y=b.y-rootRect.y;
   if(getComputedStyle(e).display==='none')continue;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+b.width);y1=Math.max(y1,y+b.height);
  }
+ for(const item of exportItems()){const points=[];if(item.point)points.push(item.point);if(item.points)points.push(...item.points);if(item.geo)points.push(...item.geo.endpoints);for(const modelPoint of points){const p=toScreen(modelPoint);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);}}
  clone.remove();return Number.isFinite(x0)?{x0,y0,x1,y1}:{x0:0,y0:0,x1:w,y1:h};
 }
 function exportSVG(){refreshScreenTextBoxes();
