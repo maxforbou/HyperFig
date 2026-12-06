@@ -79,7 +79,7 @@ const extraShortcuts=[
  ['Ctrl+O','Open…','Restore a JSON scene, preserving exact values.'],
  ['Ctrl+S','Save','Download the JSON scene.'],
  ['Ctrl+P','Print / PDF','The browser print dialog.'],
- ['Ctrl+Shift+T','Export TikZ','Download a standalone LaTeX document containing the TikZ figure.'],
+ ['Ctrl+Shift+T','Export TikZ…','Open the remembered output, macro and width choices, then download or copy the figure.'],
  ['Ctrl+Shift+S','Export SVG','Download the drawing as a self-contained SVG.'],
  ['Ctrl+Z','Undo','One action, including construction dragging and deletions.'],
  ['Ctrl+Shift+Z / Ctrl+Y','Redo','Restore an action just undone.'],
@@ -136,12 +136,13 @@ section('latex','Text and LaTeX',`<h3 id="latex-usage"><a href="#latex-usage">Te
 <p>KaTeX 0.16.25 is bundled, with its fonts, for offline rendering: relations, fractions, sub/superscripts, Greek letters, radicals, delimiters, stretchable brackets and main TeX text and math alphabets. It is not all of LaTeX: no arbitrary packages or custom macros. Unrenderable content stays as monospace source with a subtle <b>!</b>, never an error popup.</p>
 <h3 id="latex-export"><a href="#latex-export">Exports keep the source</a></h3>
 <p>On screen, labels and text are typeset with KaTeX. TikZ keeps text verbatim in a node with its alignment anchor, so your LaTeX installation does the real typesetting. SVG embeds the glyph runs and font data URLs, not a browser-dependent foreignObject.</p>`),
-section('export','Export',`<h3 id="export-tikz"><a href="#export-tikz">TikZ and how to restyle a paper</a></h3>
-<p>The document has its own standalone preamble. <code>\hypPoint</code>, <code>\hypGeodesic</code>, <code>\hypPolygon</code>, <code>\hypCircle</code>, <code>\hypArc</code>, <code>\hypHypercycle</code>, <code>\hypHorocycle</code> and the label macros <code>\hypLabel</code>, <code>\hypLabelA</code> and <code>\hypLabelD</code> use named styles: main, construction, accent, measure and measurement. Colour options preserve overrides; your custom definitions can go after this generated preamble.</p>
-<p>Curves (points, geodesics, polygons and fills) sit in one <code>\\begin{scope}...\clip...\end{scope}</code>. Every label and text node comes afterward, so text is not clipped at the disk boundary; no scope closes simply because a point has a label.</p>
-<p>The area outline in TikZ has the measurement colour and matching opacity. Only <code>\\usepackage{tikz,amsmath}</code> is required, and the export is compile-checked in the tests with pdflatex.</p>
+section('export','Export',`<h3 id="export-tikz"><a href="#export-tikz">TikZ for a paper</a></h3>
+<p><strong>Export → TikZ…</strong> or <kbd>Ctrl+Shift+T</kbd> opens the export dialog, which remembers its last choices. Output is either a standalone document or just a tikzpicture suitable for <code>\\input{fig.tex}</code>; picture-only output has no document class or document environment. Enter downloads, Escape cancels.</p>
+<p><strong>Inline macros</strong> are guarded by <code>\\ifdefined\\hypPoint</code>, so two picture files can be input into one paper without redefining anything. <strong>Separate hyperdraw.sty</strong> downloads the proper package <code>\\ProvidesPackage{hyperdraw}</code> alongside the figure; standalone package mode uses <code>\\usepackage{hyperdraw}</code> and picture-only output carries a comment saying it is needed. Copy to clipboard uses the Clipboard API with a textarea fallback; in separate-package mode it copies only the picture, not the package, and says so.</p>
+<p><strong>Natural</strong> keeps the usual scale. <strong>Width</strong> accepts any TeX length, such as <code>0.6\\textwidth</code> or <code>8cm</code>, and uses a resizebox so the entire picture has that width (including line widths and text). Standalone width mode uses varwidth with no outer padding, so an 8cm PDF is 8cm wide.</p>
+<p>The semantic macros use named styles: main, construction, accent, measure and measurement. Object-specific colour overrides stay in the picture rather than in hyperdraw.sty. Geometry and fills stay in one clip scope; every label and text node comes afterward, so labels still work in all modes.</p>
 <h3 id="export-svg"><a href="#export-svg">SVG and JSON</a></h3>
-<p>SVG writes the drawing and flattened typed text with inline font data. JSON is the complete editable scene: object types, coordinates, parameter formulas, colors, style names, fills, line dashes, layer options, text pins and measurement switches.</p>`),
+<p>SVG writes the drawing and flattened typed text with inline font data. JSON is the complete editable scene: object types, coordinates, parameter formulas, colors, style names, fills, line dashes, layer options, text pins and measurement switches. Standalone exports and picture files input twice into a minimal article are compile-checked with pdflatex, including the 8cm option.</p>`),
 section('gtriangles','Generalized triangles page',`<p><a href="gtriangles.html">gtriangles.html</a> constructs figures from three geodesics. Choose a pattern and enter exactly the finite data requested; an asymptotic pair's zero counts as one datum. Press Solve or Enter. Angles are in radians, lengths are hyperbolic, and state JSON, SVG and TikZ exports are separate from the drawing app.</p>
 <p><strong>I</strong> means an ordinary intersection (angle), <strong>A</strong> an asymptotic/ideal vertex, and <strong>U</strong> an ultraparallel pair (orthogeodesic distance). The engine's ten named patterns are:</p>
 <table><tr><th>Pattern</th><th>Figure</th></tr>
