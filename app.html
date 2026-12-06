@@ -1330,8 +1330,8 @@ function drawAnnotation(o,group,d){const paint=annotationPaint();const ink=paint
  if(d.kind==='distance'&&d.segment)shape.push(H.geodesicSegmentSamples(H.geodesicFromPoints(d.segment[0],d.segment[1]),d.segment[0],d.segment[1],24));
  if(d.kind==='geoGeo'&&d.segments)shape.push(...d.segments);
  if(d.kind==='angle'){shape.push(...(d.arc||[]));}
- if(d.kind==='area'&&d.points){shape.push([...d.points,d.points[0]]);}
- for(const s2 of shape){const dd=pathD(state.view.model==='klein'?s2.map(kmap):s2,false,state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
+ if(d.kind==='area'&&d.points){shape.push(polygonGeodesicOutline(d.points,'disk'));}
+ for(const s2 of shape){const dd=pathD(s2,d.kind==='area',state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
  labelAt(offsetPast(o,d.anchor),{text:annotationText(null,d.kind,d.value,state.decimals).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels).tex},true);}
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
