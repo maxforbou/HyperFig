@@ -1158,7 +1158,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
      const coords=[];for(const it of fr.exportItems()){if(it.point)coords.push(it.point);if(it.points)coords.push(...it.points);if(it.geo)coords.push(...it.geo.endpoints);}
      return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),coords,screenCoords:coords.map(toScreen)};
     },model);
-    const corners=/\(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\) rectangle \(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\)/.exec(result.tex).slice(1).map(Number),[x0,y0,x1,y1]=corners;
+    const corners=(result.tex.match(/-?\d+(?:\.\d+)?(?=\*3)/g)||[]).map(x=>Number(x)*3);assert(corners.length===4,model+': crop coordinates not found');const[x0,y0,x1,y1]=corners;
     assert(result.coords.length>2,'coordinate samples available in '+model);
     for(const p of result.coords)assert(p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1,`${model}: ${JSON.stringify(p)} outside crop ${corners}`);
     const view=(result.svg.match(/viewBox="([^"]+)"/)||[])[1].split(/\s+/).map(Number);
@@ -1172,7 +1172,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('boundary-off SVG and TikZ crop to content plus margin in all three models',async()=>{
+ test('boundary-off SVG and TikZ crops use the full given margin in all three models',async()=>{
   const {browser,page,errors}=await launch();
   try{
    await page.setViewportSize({width:1000,height:700});
@@ -1182,15 +1182,15 @@ test('selection opens its own tab; the context strip shows the active tool only'
      const A=fr.constructPoint(HyperGeometry.C(-.1,-.1)),B=fr.constructPoint(HyperGeometry.C(.15,-.06)),D=fr.constructPoint(HyperGeometry.C(.03,.17));A.label='A';
      fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();window.confirm=()=>false;exportPrefs.boundary=false;saveExportPrefs();exportPrefs.svgMarginPx=96/25.4*2;
      const box=exportContentBox(),ptPerModelUnit=3*72/25.4,marginPt=4*72/25.4;
-     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),box,ptPerModelUnit,marginPt,marginPx:exportPrefs.svgMarginPx};
+     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,tex4mm:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'4mm'}).tex,svg:exportSVG(),box,ptPerModelUnit,marginPt,marginPx:exportPrefs.svgMarginPx};
     },model);
     const viewBox=(result.svg.match(/viewBox="([^"]+)"/)||[])[1]||'';
     const view=viewBox.split(/\s+/).map(Number);
     assert(view.length===4&&view.every(non=>Number.isFinite(non)),'crop viewBox is numeric '+model);
     assert(Math.abs(view[2]-(result.box.x1-result.box.x0+2*result.marginPx))<1e-7,'SVG crop width in '+model);
     assert(Math.abs(view[3]-(result.box.y1-result.box.y0+2*result.marginPx))<1e-7,'SVG crop height in '+model);
-    const corners=/\(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\) rectangle \(\[xshift=[^\]]+\]([-\d.]+),([-\d.]+)\)/.exec(result.tex),expectedW=(corners[3]-corners[1])*3*72/2.54+4*72/25.4,expectedH=(corners[4]-corners[2])*3*72/2.54+4*72/25.4;
-    if(latexCheck.status===0){const dims=compileTikZ('hyperfig-crop-'+model,result.tex,true);assert(Math.abs(dims.w-expectedW)<.5,`${model}: expected width ${expectedW}, got ${dims.w}`);assert(Math.abs(dims.h-expectedH)<.5,`${model}: expected height ${expectedH}, got ${dims.h}`);}
+    assert(!result.tex.includes('/3\\relax'),model+': margin was divided by the TikZ scale');
+    if(latexCheck.status===0){const small=compileTikZ('hyperfig-crop-2mm-'+model,result.tex,true),large=compileTikZ('hyperfig-crop-4mm-'+model,result.tex4mm,true),increase=4*72/25.4;assert(Math.abs((large.w-small.w)-increase)<.5,`${model}: 2mm→4mm width margin grew by ${large.w-small.w} instead of ${increase}`);assert(Math.abs((large.h-small.h)-increase)<.5,`${model}: 2mm→4mm height margin grew by ${large.h-small.h} instead of ${increase}`);}
     assert(result.tex.includes('\\pgfresetboundingbox')&&!result.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'),'no model-boundary path in TikZ');
     const on=await page.evaluate(()=>{exportPrefs.boundary=true;return{svg:exportSVG(),tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,viewBox:'0 0 '+size().w+' '+size().h};});
     assert((model==='halfplane'||on.tex.includes('\\draw[gray!55,line width=.4pt] (0,0) circle[radius=1]'))&&!on.tex.includes('\\pgfresetboundingbox'),'boundary-on TikZ is unchanged');
