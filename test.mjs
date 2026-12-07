@@ -19,6 +19,8 @@ const pendingTests=[];
 function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Promise.resolve().then(fn),new Promise((_,rej)=>{timer=setTimeout(()=>rej(Error('test timed out after 180 s')),180000);})]);passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\n  ${e.stack||e}`);}finally{clearTimeout(timer);}})();pendingTests.push(run);return run;}
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
+vm.runInContext('const H=HyperGeometry;\n'+extract('// ==== ISOMETRY (pure, Node-testable) ====','// ==== END ISOMETRY ===='),context,{filename:'index.html#isometry'});
+const ISO=P('ISO');
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
 function sideMidpoint(a,b){const f=H.canonical(H.geodesicFromPoints(a,b));return f.inv(C(Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2),0));}
 // Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
@@ -33,6 +35,22 @@ function assertSameLayers(actual,expected,label){assert(actual.length===expected
 }
 function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const vertices=new Set();for(const poly0 of layers[n-1])for(const z of(poly0.points||poly0))vertices.add(Math.round(z.x*1e6)+','+Math.round(z.y*1e6));for(const poly0 of layers[n])assert((poly0.points||poly0).some(z=>vertices.has(Math.round(z.x*1e6)+','+Math.round(z.y*1e6))),`${label}: layer ${n+1} tile does not touch layer ${n}`);}}
 
+// Round 46: Möbius and anti-Möbius isometries, with real matrices and exact object parameters.
+test('isometry definitions map known points and classify by trace and involution',()=>{
+ const g=geo([1,0],[-1,0]),L=.8,T=ISO.translation(g,L),z=ISO.apply(T,C());close(z.x,Math.tanh(L/2),1e-10);close(z.y,0,1e-10);assert(ISO.info(T).kind==='hyperbolic');close(ISO.info(T).length,L,1e-8);
+ const p=C(.3,.4),r=ISO.apply(ISO.reflection(g),p);close(r.x,p.x,1e-10);close(r.y,-p.y,1e-10);assert(ISO.info(ISO.reflection(g)).kind==='reflection');
+ const center=C(.1,.2),R=ISO.rotation(center,Math.PI/3);close(H.abs(H.sub(ISO.apply(R,center),center)),0,1e-10);assert(ISO.info(R).kind==='elliptic');
+ const glide=ISO.glide(g,.7);assert(ISO.info(glide).kind==='glide');const direct=ISO.apply(glide,p),sequence=ISO.apply(ISO.translation(g,.7),ISO.apply(ISO.reflection(g),p));close(H.abs(H.sub(direct,sequence)),0,1e-9);
+ const xi=C(1,0),par=ISO.parabolic(xi,.65);close(H.abs(H.sub(ISO.apply(par,xi),xi)),0,1e-9);assert(ISO.info(par).kind==='parabolic');assert(H.abs(H.sub(ISO.apply(par,p),p))>1e-4);
+ const M=ISO.fromUhpMatrix([[Math.exp(L/2),0],[0,Math.exp(-L/2)]]),mz=ISO.apply(M,C());close(mz.x,Math.tanh(L/2),1e-10);assert(ISO.info(M).kind==='hyperbolic');
+});
+test('isometry composition, inverse, pair maps and reflected pair maps preserve their defining points',()=>{
+ const g=geo([1,0],[-1,0]),T=ISO.translation(g,.8),R=ISO.rotation(C(.1,-.05),.7),p=C(.2,.3),both=ISO.compose(R,T),q=ISO.apply(both,p),expected=ISO.apply(R,ISO.apply(T,p));close(H.abs(H.sub(q,expected)),0,1e-9);close(H.abs(H.sub(ISO.apply(ISO.inverse(both),q),p)),0,1e-9);
+ const back=ISO.apply(ISO.power(T,-1),ISO.apply(T,p));close(H.abs(H.sub(back,p)),0,1e-9);
+ const A=C(-.2,.1),B=C(.3,.2),A1=ISO.apply(R,A),B1=ISO.apply(R,B),map=ISO.pairMap(A,B,A1,B1);close(H.abs(H.sub(ISO.apply(map,A),A1)),0,1e-8);close(H.abs(H.sub(ISO.apply(map,B),B1)),0,1e-8);
+ const reflected=ISO.pairMap(A,B,A1,B1,true);close(H.abs(H.sub(ISO.apply(reflected,A),A1)),0,1e-8);close(H.abs(H.sub(ISO.apply(reflected,B),B1)),0,1e-8);assert(reflected.reflection&&ISO.info(reflected).reflection);
+ let mismatch=false,singular=false;try{ISO.pairMap(A,B,A1,C(.8,.2));}catch(e){mismatch=/Distance mismatch/.test(e.message);}try{ISO.fromUhpMatrix([[1,2],[2,4]]);}catch(e){singular=/invertible/.test(e.message);}assert(mismatch&&singular,'distance mismatch and singular matrix must be rejected');
+});
 // §12.1 and required harness: metric and orthogonal geodesics.
 test('distance formula: d(0,tanh(1/2)) = 1',()=>close(H.dist(C(0,0),C(Math.tanh(.5),0)),1,1e-12));
 test('geodesic is orthogonal to boundary and samples remain in disk',()=>{const g=geo([.2,.2],[.5,.4]);close(H.orthogonalResidual(g),0,1e-9);for(const p of H.sampleGeodesic(g,30)){assert(H.abs(p)<=1+1e-8);if(H.abs(p)>.95){const radial=H.unit(p),tangent=H.tangentAt(g,p,H.C());close(H.dot(H.perp(radial),tangent),0,1e-7);}}});
@@ -512,6 +530,7 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
 });
 test('documentation prose, literal LaTeX, conjugate and model arc are correct',()=>{
  const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),readable=docs.replaceAll('&#92;','\\');
+ for(const text of['id="isometries"','PSL','PGL','normal form','Detach','distance mismatch'])assert(readable.includes(text),'missing Isometries documentation: '+text);
  assert(readable.includes('<code>the geodesic $\\gamma$ has length'),'Text section lacks literal $\\gamma$ in code');
  for(const title of ['Tools: Select','Text and LaTeX','HyperTrig'])assert(docs.includes(`>${title}</a>`),'TOC title '+title);
  assert(!docs.includes('No assets are fetched')&&!docs.includes('legacy toolbar letter')&&!docs.includes('no 3D hyperbolic geometry'),'stale documentation prose');
@@ -655,6 +674,45 @@ else{
    assert(!setup.tikz.includes('s(d')&&!setup.tikz.includes('s(s')&&!setup.tikz.includes('Generalized triangle UUU'),'generic measurement names and controller text stay out of TikZ');
    assert(setup.patterns===7&&setup.idealBoxes===3,'seven HyperTrig-style picker icons and three labelled ideal toggles');
    if(latexCheck.status===0){compileTikZ('hyperfig-gtri-uuu-round46-full',setup.full,true);compileTikZ('hyperfig-gtri-uuu-round46-cropped',setup.cropped,true);}
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('isometry copies follow sources and parameters, detach, move freely, save and undo',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const initial=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(.12,.08)),B=fr.constructPoint(H.C(.38,.16)),g=fr.newObject('geodesic',{parents:[A.id,B.id]}),poly=fr.newObject('polygon',{parents:[A.id,B.id,fr.constructPoint(H.C(.05,.35)).id]}),text=fr.newObject('text',{parents:[],x:H.Num(-.2),y:H.Num(.1),text:'linked',math:false}),measure=fr.newObject('measure',{parents:[A.id,B.id],mode:'distance',show:true,style:'measurement'}),tiling=fr.newObject('triangleTiling',{parents:[],p:2,q:3,r:7,layers:1,draw:'both',colouring:'checkerboard',shadeABC:false}),iso=fr.newObject('isometry',{parents:[g.id],mode:'translate',distance:H.parseExpr('acosh(2)'),label:'T'}),config={variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},placed=gtriPlace(config,{x:0,y:0});if(!placed.ok)throw Error(placed.error);const tri=fr.state.objects.find(o=>o.type==='gtri'),ids=[A.id,B.id,g.id,poly.id,text.id,measure.id,tiling.id,tri.id],before=snapshot(),made=applySelection(ids,iso.id,'copy',3,before);fr.render();return{A:A.id,B:B.id,g:g.id,poly:poly.id,text:text.id,measure:measure.id,tiling:tiling.id,tri:tri.id,iso:iso.id,made,count:fr.state.objects.filter(o=>o.type==='image').length,sourceCount:applySourceIds(ids).length,labels:made.filter(id=>objectById(id).sourceType==='point').map(id=>objectById(id).label),tilingImages:made.filter(id=>objectById(id).sourceType==='triangleTiling').length,measureImages:made.filter(id=>objectById(id).sourceType==='measure').length};});
+   assert(initial.made.length===initial.sourceCount*3&&initial.count===initial.sourceCount*3,'three copies of the mixed selection: '+JSON.stringify(initial));
+   assert(initial.labels.includes('A′')&&initial.labels.includes('A″')&&initial.labels.includes('A‴'),'prime labels on successive copies: '+JSON.stringify(initial.labels));
+   assert(initial.tilingImages===3&&initial.measureImages>=3,'tilings and measurements are linked images too: '+JSON.stringify(initial));
+   const updated=await page.evaluate(({A,iso,made})=>{const fr=window.HyperFig,a=objectById(A);a.x=H.Num(.18);fr.render();const isoObj=objectById(iso),image=made.find(id=>objectById(id).sourceType==='point'&&objectById(id).label==='A′'),afterSource=HyperFig.resolve(image).point,expected=ISO.apply(resolve(iso).transform,objectById(A).point?pointValue(objectById(A)):HyperFig.resolve(A).point);isoObj.distance=H.parseExpr('acosh(3)');fr.render();const afterParameter=HyperFig.resolve(image).point,expectedParameter=ISO.apply(resolve(iso).transform,pointValue(objectById(A)));const detachedBefore=HyperFig.resolve(image).point,[detached]=detachImages([image]);a.x=H.Num(.25);fr.render();return{image,detached,afterSource,expected,afterParameter,expectedParameter,detachedBefore,detachedAfter:HyperFig.resolve(detached).point};},initial);
+   const near=(a,b,msg)=>close(H.abs(H.sub(a,b)),0,2e-7,msg);
+   // Coordinates cross the Node/browser boundary as plain points.
+   assert(Math.abs(updated.afterSource.x-updated.expected.x)<2e-7&&Math.abs(updated.afterSource.y-updated.expected.y)<2e-7,'image follows original edit');
+   assert(Math.abs(updated.afterParameter.x-updated.expectedParameter.x)<2e-7&&Math.abs(updated.afterParameter.y-updated.expectedParameter.y)<2e-7,'image follows isometry edit');
+   assert(Math.abs(updated.detachedBefore.x-updated.detachedAfter.x)<1e-12&&Math.abs(updated.detachedBefore.y-updated.detachedAfter.y)<1e-12,'detach is independent of original');
+   const moved=await page.evaluate(({A,g,iso})=>{const before=JSON.stringify(resolve(g).geo),source=pointValue(objectById(A));applySelection([A,g],iso,'move',1);const after=pointValue(objectById(A)),expected=ISO.apply(resolve(iso).transform,source);return{after,expected,sameGeo:before===JSON.stringify(resolve(g).geo),message:document.getElementById('message').textContent,saved:saveText()};},initial);
+   assert(Math.abs(moved.after.x-moved.expected.x)<2e-7&&Math.abs(moved.after.y-moved.expected.y)<2e-7&&moved.sameGeo&&/constrained/.test(moved.message),'Move only edits free objects and reports constraints');
+   const persisted=await page.evaluate(saved=>{HyperFigApp.loadScene(saved);return{defs:HyperFig.state.objects.filter(o=>o.type==='isometry').map(o=>o.mode),images:HyperFig.state.objects.filter(o=>o.type==='image').length,detached:HyperFig.state.objects.some(o=>o.staticPoint&&!o.isometryId)};},moved.saved);
+   assert(persisted.defs.includes('translate')&&persisted.images>0&&persisted.detached,'save/load keeps definitions, linked images and detached geometry');
+   const undone=await page.evaluate(({A,iso})=>{const before=HyperFig.state.objects.filter(o=>o.type==='image').length;applySelection([A],iso,'copy',1);HyperFig.undo();return{before,after:HyperFig.state.objects.filter(o=>o.type==='image').length};},initial);
+   assert(undone.before===undone.after,'one undo removes the application as one operation');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('the isometry dialog saves inline definitions and mixed exports compile in all models',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(.1,.15)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('text',{parents:[],x:H.Num(-.15),y:H.Num(.2),text:'test'});gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.selected=new Set([A.id,fr.state.objects.find(o=>o.type==='gtri').id]);window.__isoTest={A:A.id,g:g.id};});
+   await page.keyboard.press('i');await page.waitForFunction(()=>document.getElementById('isometryDialog').open);
+   await page.selectOption('#isoMode','translate');await page.selectOption('#isoExisting','');await page.evaluate(()=>{refreshIsoDefinition();const data=window.__isoTest;$('isoRef0').value=data.g;$('isoName').value='Dialog translation';$('isoParam').value='acosh(2)';$('isoCopies').value='2';});
+   await page.click('#isoApply');await page.waitForFunction(()=>!document.getElementById('isometryDialog').open);
+   const out=await page.evaluate(()=>{const defs=HyperFig.state.objects.filter(o=>o.type==='isometry'),images=HyperFig.state.objects.filter(o=>o.type==='image');HyperFig.fitView();return{names:defs.map(o=>o.label),count:images.length,powers:images.map(o=>o.power),sources:{}};});
+   assert(out.names.includes('Dialog translation')&&out.count>2&&new Set(out.powers).size===2&&out.powers.every(x=>x===1||x===2),'inline dialog definition and two linked powers, including GTRI parts: '+JSON.stringify(out));
+   for(const model of['disk','klein','halfplane']){
+    const result=await page.evaluate(model=>{window.confirm=()=>false;const fr=window.HyperFig;fr.state.view.model=model;fitView();fr.render();return{model:fr.state.view.model,full:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,svg:exportSVG()};},model);
+    assert(result.model===model&&result.svg.includes('data-generator="HyperFig"'),'SVG export in '+model);
+    if(latexCheck.status===0){compileTikZ('hyperfig-isometry-'+model+'-full',result.full,true);compileTikZ('hyperfig-isometry-'+model+'-cropped',result.cropped,true);}
+   }
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -1707,6 +1765,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.setViewportSize({width:1280,height:800});
    const tools=await page.locator('#tools [data-tool]').evaluateAll(buttons=>buttons.map(b=>b.dataset.tool));
    for(const id of tools){
+    if(id==='applyIsometry')continue; // action button: opens a modal rather than owning a context-strip option group
     await page.click(`[data-tool="${id}"]`);await page.waitForFunction(id=>document.getElementById('toolStrip').dataset.tool===id,id);
     const result=await page.evaluate(()=>{const strip=document.getElementById('toolStrip'),rect=strip.getBoundingClientRect(),controls=[...strip.querySelectorAll('input,select,.tilecount')].filter(e=>e.getClientRects().length&&!(e.closest('[hidden]'))),bounds=controls.map(e=>{const r=e.getBoundingClientRect();return{tag:e.id||e.tagName,left:r.left,right:r.right};});return{client:strip.clientWidth,scroll:strip.scrollWidth,rect:[rect.left,rect.right],bounds};});
     assert(result.scroll<=result.client+1,`${id}: strip overflows (${result.scroll} > ${result.client}): ${JSON.stringify(result)}`);

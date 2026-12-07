@@ -61,6 +61,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip #quantityInfo{display:none}
 #toolStrip .tileparam{width:48px}#toolStrip .tilelayers{width:54px}#toolStrip .tilecount{font-size:11px;color:var(--muted)}#toolStrip [data-error=true]{color:#b42318}:root[data-theme=dark] #toolStrip [data-error=true]{color:#ff9b9b}
 .gt-patterns{display:inline-flex;gap:2px}.gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
+#isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}#isometryReferences{display:grid;gap:6px}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
@@ -302,6 +303,26 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <label for="tikzWidth">TeX width<input id="tikzWidth" type="text" value="0.6\textwidth" placeholder="0.6\textwidth or 8cm" spellcheck="false" disabled></label>
   <p class="hint">Width changes the TikZ scale, so labels and line widths keep their natural size; standalone width output has no outer padding.</p>
   <div class="actions"><button id="tikzCopy" type="button">Copy to clipboard</button><button id="tikzCancel" type="button">Cancel</button><button id="tikzDownload" type="submit" class="primary">Download</button></div>
+ </form>
+</dialog>
+<dialog id="isometryDialog" aria-labelledby="isometryDialogTitle">
+ <form id="isometryForm">
+  <h2 id="isometryDialogTitle">Apply isometry</h2>
+  <label for="isoExisting">Existing isometry<select id="isoExisting"><option value="">Define inline…</option></select></label>
+  <div id="isoInline">
+   <label for="isoName">Name<input id="isoName" autocomplete="off"></label>
+   <label for="isoMode">Definition<select id="isoMode"><option value="reflect">reflection in a geodesic</option><option value="rotate">rotation about a point</option><option value="translate">translation along a geodesic</option><option value="glide">glide reflection</option><option value="parabolic">parabolic about an ideal point</option><option value="pair">(A,B) → (A′,B′)</option><option value="compose">composition</option><option value="inverse">inverse</option><option value="matrix">half-plane matrix</option></select></label>
+   <div id="isoReferences"></div>
+   <label for="isoParam" id="isoParamRow"><span id="isoParamLabel">Parameter</span><input id="isoParam" value="1" spellcheck="false" autocomplete="off"></label>
+   <label for="isoReflected" id="isoReflectedRow" class="checklabel"><input id="isoReflected" type="checkbox"> reflected / conjugated</label>
+   <div id="isoComponents" class="small"></div>
+   <div id="isoMatrix"><input id="isoM00" value="1" aria-label="matrix 1,1"><input id="isoM01" value="0" aria-label="matrix 1,2"><input id="isoM10" value="0" aria-label="matrix 2,1"><input id="isoM11" value="1" aria-label="matrix 2,2"></div>
+  </div>
+  <label for="isoAction">Action<select id="isoAction"><option value="copy">Copy (linked images)</option><option value="move">Move (free objects only)</option></select></label>
+  <label for="isoCopies">Number of copies / power<input id="isoCopies" type="number" min="1" step="1" value="1"></label>
+  <p class="hint">Parabolic uses the half-plane chart at the ideal point and the normal form z ↦ z + t. Move applies the chosen power once; Copy creates g(X), …, gⁿ(X).</p>
+  <p id="isoError" class="error" role="alert"></p>
+  <div class="actions"><button id="isoCancel" type="button">Cancel</button><button id="isoApply" type="submit" class="primary">Apply</button></div>
  </form>
 </dialog>
 <!-- KaTeX 0.16.25 (MIT licence, https://katex.org), inlined so the app stays one offline file:
@@ -1157,7 +1178,7 @@ function textItem(o,model,M,screen){if(!o||o.type!=='text')return null;const at=
 function labelItem(o,r,model,M,screen){if(!o.label||o.type==='measure'||o.type==='text'||o.type==='measure')return null;const lp=labelPoint(r);if(!lp)return null;
  const off=objectLabelOffset(o);const base=screen?screen(lp):M(lp);
  return {id:o.id+'-label',kind:'text',annotation:true,label:true,model,point:{x:base.x+Math.cos(off.angle),y:base.y+Math.sin(off.angle)},angle:off.angle,dist:off.dist,tex:texLabelTikz(o.label),screenTex:texLabel(o.label),label:true,styleName:o.style||'main',paint:objectPaint(o,'light')};}
-function texLabel(s){if(!s)return '';
+function texLabel(s){if(!s)return '';s=String(s).replaceAll('‴',"'''").replaceAll('″',"''").replaceAll('′',"'");
  // a label may be LaTeX already ($...$ or a bare control word); a short simple name reads as maths (A_1, D'); any
  // other text is text. The TikZ file gets the maths forms under \ensuremath, so a control word like \alpha compiles.
  if(/^\$[\s\S]*\$$/.test(s.trim()))return s.trim();
@@ -1192,11 +1213,40 @@ function polygonGeodesicOutline(points,model){const out=[];
 
 
 const H=window.HyperGeometry, $=id=>document.getElementById(id);
+// ==== ISOMETRY (pure, Node-testable) ====
+// Each transform is (a,b,reflection): z -> M(z) or M(conj(z)), with M(z)=(a z+b)/(conj(b) z+conj(a)).
+const ISO=(()=>{
+'use strict';
+const C=H.C,one=()=>C(1),zero=()=>C(),conj=H.conj,EPS=1e-9;
+function make(a,b,reflection=false){const n=Math.sqrt(Math.max(1e-30,H.abs2(a)-H.abs2(b)));if(!(n>1e-12))throw Error('Degenerate isometry matrix');return{a:H.scale(a,1/n),b:H.scale(b,1/n),reflection:!!reflection};}
+const identity=()=>make(one(),zero());
+const conjMatrix=t=>({a:conj(t.a),b:conj(t.b),reflection:t.reflection});
+function apply(t,z){if(t.reflection)z=conj(z);return H.div(H.add(H.mul(t.a,z),t.b),H.add(H.mul(conj(t.b),z),conj(t.a)));}
+function compose(s,t){const u=s.reflection?conjMatrix(t):t;return make(H.add(H.mul(s.a,u.a),H.mul(s.b,conj(u.b))),H.add(H.mul(s.a,u.b),H.mul(s.b,conj(u.a))),s.reflection!==t.reflection);}
+function inverse(t){const u=make(conj(t.a),H.neg(t.b));return t.reflection?{...conjMatrix(u),reflection:true}:u;}
+function power(t,n){if(n<0)return power(inverse(t),-n);let out=identity();for(let i=0;i<n;i++)out=compose(t,out);return out;}
+function same(s,t,eps=1e-7){const direct=H.abs(H.sub(s.a,t.a))<eps&&H.abs(H.sub(s.b,t.b))<eps,negative=H.abs(H.add(s.a,t.a))<eps&&H.abs(H.add(s.b,t.b))<eps;return s.reflection===t.reflection&&(direct||negative);}
+function rotation(a,angle){return compose(make(one(),a),compose(make(H.rot(one(),angle/2),zero()),make(one(),H.neg(a))));}
+function canonical(g){const f=H.canonical(g),m=f.m,th=f.theta;return{phi:make(H.rot(one(),th/2),H.neg(H.mul(m,H.rot(one(),-th/2)))),inv:make(H.rot(one(),-th/2),H.mul(m,H.rot(one(),th/2)))};}
+function translation(g,length){const f=canonical(g);return compose(f.inv,compose(make(one(),C(Math.tanh(length/2))),f.phi));}
+function reflection(g){const f=canonical(g);return compose(f.inv,compose(make(one(),zero(),true),f.phi));}
+function glide(g,length){return compose(translation(g,length),reflection(g));}
+const mm=(A,B)=>A.map((r,i)=>B[0].map((_,j)=>r.reduce((s,x,k)=>H.add(s,H.mul(x,B[k][j])),zero())));
+const F=[[C(0,1),C(0,1)],[C(-1),C(1)]],Fi=[[C(1),C(0,-1)],[C(1),C(0,1)]];
+function fromUhpMatrix(matrix,reflection=false){if(!Array.isArray(matrix)||matrix.length!==2||matrix.some(r=>r.length!==2))throw Error('Enter a 2×2 real matrix');const det=matrix[0][0]*matrix[1][1]-matrix[0][1]*matrix[1][0];if(!(Math.abs(det)>1e-14))throw Error('The matrix must be invertible');const scale=Math.sqrt(Math.abs(det)),M=matrix.map(r=>r.map(x=>C(x/scale))),T=mm(mm(Fi,M),F),a=T[0][0],ratio=H.div(conj(a),T[1][1]),theta=Math.atan2(ratio.y,ratio.x)/2,phase=C(Math.cos(theta),Math.sin(theta));return make(H.mul(phase,a),H.mul(phase,T[0][1]),reflection);}
+function toUhp(t){const T=mm(mm(F,[[t.a,t.b],[conj(t.b),conj(t.a)]]),Fi),flat=T.flat(),pivot=flat.reduce((best,x)=>H.abs(x)>H.abs(best)?x:best,zero()),scale=H.div(conj(pivot),C(H.abs(pivot)||1)),M=T.map(r=>r.map(z=>{const q=H.mul(z,scale);if(Math.abs(q.y)>1e-6)throw Error('Could not realify the half-plane matrix');return q.x;})),det=M[0][0]*M[1][1]-M[0][1]*M[1][0],n=Math.sqrt(Math.abs(det)||1);return M.map(r=>r.map(x=>x/n));}
+function parabolic(xi,t){const q=make(conj(xi),zero());return compose(inverse(q),compose(fromUhpMatrix([[1,t],[0,1]]),q));}
+function pairMap(A,B,A1,B1,reflected=false){const d=H.dist(A,B),d1=H.dist(A1,B1);if(Math.abs(d-d1)>2e-7*Math.max(1,d,d1))throw Error(`Distance mismatch: ${d.toFixed(6)} ≠ ${d1.toFixed(6)}`);
+ const frame=(P,Q)=>{const start=make(one(),H.neg(P)),at=apply(start,Q),u=H.unit(at),turn=make(H.rot(one(),-Math.atan2(u.y,u.x)/2),zero());return compose(turn,start);},source=frame(A,B),target=frame(A1,B1);return compose(inverse(target),compose(reflected?make(one(),zero(),true):identity(),source));}
+function info(t){const M=toUhp(t),trace=M[0][0]+M[1][1];let kind;if(t.reflection)kind=same(power(t,2),identity())?'reflection':'glide';else kind=same(t,identity())||Math.abs(trace)<2-1e-8?'elliptic':Math.abs(Math.abs(trace)-2)<1e-8?'parabolic':'hyperbolic';return{kind,trace,matrix:M,reflection:t.reflection,length:kind==='hyperbolic'?2*Math.acosh(Math.min(1e12,Math.abs(trace)/2)):kind==='glide'?Math.acosh(Math.min(1e12,Math.abs(toUhp(power(t,2))[0][0]+toUhp(power(t,2))[1][1])/2)/2):null,angle:kind==='elliptic'?2*Math.acos(Math.max(-1,Math.min(1,Math.abs(trace)/2))):null};}
+return{make,identity,apply,compose,inverse,power,same,rotation,translation,reflection,glide,parabolic,pairMap,fromUhpMatrix,toUhp,info};
+})();
+// ==== END ISOMETRY ====
 const TOOLS=[
  ['select','Select / Move','V'],['point','Point','P'],['geodesic','Geodesic','G'],
  ['bisector','Perpendicular bisector','B'],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular','E'],['atDistance','Point at distance','D'],
  ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
- ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],
+ ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['applyIsometry','Apply isometry…','I'],
  ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
 const ICONS={
@@ -1216,6 +1266,7 @@ const ICONS={
  reflect:'<path class="st thin" d="M8 2v12" stroke-dasharray="1.2 1.5"/><path class="st" d="M6.6 4 2.4 8l4.2 4zM9.4 4l4.2 4-4.2 4z"/>',
  rotate:'<path class="st" d="M12.9 8A4.9 4.9 0 1 1 10.5 3.7"/><path class="st" d="M10.4 1.7v2.7h2.7"/><circle class="sf" cx="8" cy="8" r="1.1"/>',
  translate:'<path class="st" d="M2.4 8h9.6"/><path class="st" d="M9.1 5.3 11.9 8l-2.8 2.7"/><path class="st" d="M5.2 3.8v8.4" stroke-dasharray="1.2 1.5"/><path class="st thin" d="M3.2 3.8h4M3.2 12.2h4"/>',
+ applyIsometry:'<path class="st" d="M3 12.5 12.5 3M9 2.5h3.5V6M3 5.5l7 7"/><path class="st thin" d="M2 2v12h12" stroke-dasharray="1.2 1.5"/>',
  measure:'<path class="st" d="M2.2 10.8 10.8 2.2l3 3L5.2 13.8z"/><path class="st thin" d="M5.1 7.9l1.4 1.4M7.3 5.7l1.4 1.4M9.5 3.5l1.4 1.4M3 10 13 10" stroke-dasharray="1 1.3"/>',
  tessellation:'<path class="st" d="M8 8 4.5 6V2.5L8 1l3.5 1.5V6ZM8 8l3.5-2 3.3 2v4l-3.3 2-3.5-2ZM8 8v4l-3.5 2-3.3-2V8l3.3-2Z"/>',
  triangleTiling:'<path class="st" d="M8 2.2 14 13H2z"/><path class="st thin" d="M8 2.2v5.1M2 13l6-5.7 6 5.7M5 7.6h6"/>',
@@ -1231,13 +1282,14 @@ const TOOL_GROUPS=[
  ['Lines',['geodesic','bisector','angleBisector','perpendicular','commonPerp','arc']],
  ['Curves',['circle','hypercycle','horocycle']],
  ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','fundamental']],
- ['Transform',['reflect','rotate','translate']],
+ ['Transform',['reflect','rotate','translate','applyIsometry']],
  ['Measure',['measure']],
  ['Text',['text','label']],
  ['Delete',['delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+HINTS.applyIsometry='Apply a named isometry to the current selection, with linked copies or a free-object move.';
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function preferredAngleUnit(){try{const unit=localStorage.getItem('hyperfig.angleUnit');if(ANGLE_UNITS.includes(unit))return unit;}catch(e){}return 'radians';}
 function preferredTheme(){try{const t=localStorage.getItem('hyperfig.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
@@ -1266,14 +1318,14 @@ function newObject(type,props={}){const n=state.nextId++,label=type==='point'?po
 if(typeof window!=='undefined')window.HyperFig=window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),objectAtScreenPoint:(p)=>objectAtScreenPoint(p),segmentDistance:(p,a,b)=>segmentDistance(p,a,b),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
 function hyperFigHandle(){return typeof window!=='undefined'?window.HyperFig:null;}
 function addObject(type,props={}){const before=snapshot(),o=newObject(type,props);selected=new Set([o.id]);commit(before);return o;}
-function deleteObject(id){const initial=objectById(id),groupId=initial&&(initial.type==='gtri'?initial.id:initial.groupId),gone=new Set(groupId?[groupId]:[id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if((groupId&&o.groupId===groupId||o.parents.some(p=>gone.has(p)))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
+function deleteObject(id){const initial=objectById(id),groupId=initial&&(initial.type==='gtri'?initial.id:initial.groupId),gone=new Set(groupId?[groupId]:[id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if((groupId&&o.groupId===groupId||o.parents.some(p=>gone.has(p))||(o.components||[]).some(p=>gone.has(p)))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
 function pointValue(o){const z=H.C(val(o.x),val(o.y));if(!o.groupId)return z;const controller=objectById(o.groupId);return gtriApply(controller.transform||gtriIdentity(),z);}
 function resolve(id,stack=new Set()){
  if(renderCache.has(id))return renderCache.get(id);const o=objectById(id);if(!o)return null;if(stack.has(id))throw Error('Dependency cycle at '+id);stack.add(id);
  const P=i=>{const r=resolve(o.parents[i],stack);return r&&r.point}, G=i=>{const r=resolve(o.parents[i],stack);return r&&r.geo};let r=null;
  try{switch(o.type){
- case'point':{let p;if(o.mode==='atDistance'){const a=P(0),g=G(1),f=H.canonical(g),x=f.phi(a).x,t=Math.tanh(H.artanh(x)+val(o.distance)/2);p=f.inv(H.C(t,0));}else p=pointValue(o);r={kind:'point',point:p};break;}
- case'geodesic':{let a,b;
+ case'point':{let p;if(o.staticPoint)p=o.staticPoint;else if(o.mode==='atDistance'){const a=P(0),g=G(1),f=H.canonical(g),x=f.phi(a).x,t=Math.tanh(H.artanh(x)+val(o.distance)/2);p=f.inv(H.C(t,0));}else p=pointValue(o);r={kind:'point',point:p};break;}
+ case'geodesic':{if(o.staticGeo){r={kind:'geodesic',geo:o.staticGeo,from:o.staticGeo.endpoints[0],to:o.staticGeo.endpoints[1]};break;}let a,b;
   if(o.mode==='bisector'){const u=P(0),v=P(1),base=H.geodesicFromPoints(u,v),f=H.canonical(base),x=f.phi(u).x,y=f.phi(v).x,m=f.inv(H.C(Math.tanh((H.artanh(x)+H.artanh(y))/2),0)),z=f.phi(m).x;let q=Math.abs(z)<1e-8?{diameter:true,endpoints:[H.C(0,1),H.C(0,-1)]}:null;if(!q){const c=H.C(1/z,0),rr=Math.sqrt(Math.max(0,H.abs2(c)-1));q=H.geodesicFromPoints(H.C(c.x,rr),H.C(c.x,-rr));}a=f.inv(q.endpoints[0]);b=f.inv(q.endpoints[1]);}
   else if(o.mode==='angleBisector'){const u=P(0),v=P(1),w=P(2),f=z=>H.mobiusMinus(z,v),du=H.unit(f(u)),dw=H.unit(f(w)),d=H.unit(H.add(du,dw));a=v;b=H.mobiusPlus(v,d);}
   else if(o.mode==='perpendicular'){a=P(0);b=H.pointToGeodesic(a,G(1)).foot;}
@@ -1284,6 +1336,8 @@ function resolve(id,stack=new Set()){
  case'horocycle':{const xi=P(0),point=o.level?H.scale(xi,1-2*Math.exp(-val(o.level))/(1+Math.exp(-val(o.level)))):P(1);r={kind:'horocycle',horocycle:H.horocycle(xi,point),point,level:o.level};break;}
  case'commonPerp':r={kind:'commonPerp',...H.commonPerpendicular(G(0),G(1))};break;
  case'arc':{const base=resolve(o.parents[0],stack),a=P(1),b=P(2),branches=samplesFor(base);let best=[];for(const branch of branches){const ia=nearestIndex(branch,a),ib=nearestIndex(branch,b);const direct=[];if(ia<=ib)for(let i=ia;i<=ib;i++)direct.push(branch[i]);else for(let i=ia;i>=ib;i--)direct.push(branch[i]);const wrap=ia<=ib?[...branch.slice(ia),...branch.slice(0,ib+1)]:[...branch.slice(ib),...branch.slice(0,ia+1)];best=wrap.length&&wrap.length<direct.length?wrap:direct;if(best.length)break;}r={kind:'arc',points:base.geo?H.geodesicSegmentSamples(base.geo,a,b,24):best,from:a,to:b,geo:base.geo};break;}
+ case'freeGeometry':r=o.staticResult||null;break;
+ case'isometry':r={kind:'isometry',mode:o.mode,transform:isometryTransform(o,stack)};break;
  case'image':{const src=resolve(o.parents[0],stack),tr=transformFunction(o);r=transformResult(src,tr);break;}
  case'measure':r=measureResult(o);break;
  case'text':{const at=textPosition(o);r=at?{kind:'text',point:at.point,text:String(o.text??''),math:!!o.math}:{kind:'text',missing:true,text:String(o.text??''),math:!!o.math};break;}
@@ -1409,8 +1463,52 @@ function gtriInspector(root,controller){
  root.prepend(section);
 }
 
-function transformFunction(o){if(o.mode==='reflect'){const g=resolve(o.parents[1]).geo;return z=>H.reflectPoint(z,g);}if(o.mode==='rotate'){const a=resolve(o.parents[1]).point,t=val(o.angle);return z=>H.rotatePoint(z,a,t);}const g=resolve(o.parents[1]).geo,d=val(o.distance);return z=>H.translatePoint(z,g,d);}
-function transformResult(r,tr){if(!r)return null;if(r.point)return{...r,point:tr(r.point)};if(r.geo){const g=r.geo,a=tr(g.endpoints[0]),b=tr(g.endpoints[1]),mid=tr(H.sampleGeodesic(g,2)[1]);const geo=H.geodesicFromPoints(a,b);return{...r,geo};}if(r.points)return{...r,points:r.points.map(tr)};if(r.circle){const e=r.circle,a=tr(H.add(e.center,H.C(e.radius,0))),b=tr(H.add(e.center,H.C(0,e.radius))),c=tr(H.sub(e.center,H.C(e.radius,0))),cc=H.circumcircle(a,b,c);return{kind:'path',points:H.sampleCircle(cc.center,cc.radius)}}if(r.hypercycle||r.horocycle||r.tessellation)return{kind:'paths',branches:samplesFor(r).map(s=>s.map(tr))};return r;}
+const ISOMETRY_TYPES={reflect:'Reflection',rotate:'Rotation',translate:'Translation',glide:'Glide reflection',parabolic:'Parabolic',pair:'Two-point map',compose:'Composition',inverse:'Inverse',matrix:'Half-plane matrix'};
+function isometryTransform(o,stack){
+ const geo=id=>{const r=resolve(id,stack);if(!r||!r.geo)throw Error('Choose a geodesic');return r.geo;},point=id=>{const r=resolve(id,stack);if(!r||!r.point)throw Error('Choose a point');return r.point;},iso=id=>{const r=resolve(id,stack);if(!r||!r.transform)throw Error('Choose an isometry');return r.transform;};
+ switch(o.mode){
+  case'reflect':return ISO.reflection(geo(o.parents[0]));
+  case'rotate':return ISO.rotation(point(o.parents[0]),val(o.angle));
+  case'translate':return ISO.translation(geo(o.parents[0]),val(o.distance));
+  case'glide':return ISO.glide(geo(o.parents[0]),val(o.distance));
+  case'parabolic':{const xi=point(o.parents[0]);if(Math.abs(H.abs(xi)-1)>1e-6)throw Error('A parabolic isometry needs an ideal point');return ISO.parabolic(xi,val(o.t));}
+  case'pair':return ISO.pairMap(...o.parents.map(point),!!o.reflected);
+  case'compose':{let t=ISO.identity();for(const id of o.components||[])t=ISO.compose(iso(id),t);return t;}
+  case'inverse':return ISO.inverse(iso(o.parents[0]));
+  case'matrix':return ISO.fromUhpMatrix(o.matrix.map(row=>row.map(val)),!!o.reflected);
+  default:throw Error('Unknown isometry definition');
+ }
+}
+function transformFunction(o){if(o.isometryId||(o.parents[1]&&objectById(o.parents[1])?.type==='isometry')){const id=o.isometryId||o.parents[1],t=resolve(id).transform,n=o.power||1;return z=>ISO.apply(ISO.power(t,n),z);}if(o.mode==='reflect'){const g=resolve(o.parents[1]).geo;return z=>H.reflectPoint(z,g);}if(o.mode==='rotate'){const a=resolve(o.parents[1]).point,t=val(o.angle);return z=>H.rotatePoint(z,a,t);}const g=resolve(o.parents[1]).geo,d=val(o.distance);return z=>H.translatePoint(z,g,d);}
+function transformResult(r,tr){if(!r)return null;
+ if(r.kind==='arc')return{...r,points:r.points.map(tr),from:r.from&&tr(r.from),to:r.to&&tr(r.to),geo:r.geo&&transformResult({geo:r.geo},tr).geo};
+ if(r.kind==='measure'){const d=r.data||{};return{...r,point:tr(r.point),data:{...d,path:d.path&&d.path.map(tr),arc:d.arc&&d.arc.map(branch=>branch.map(tr)),segment:d.segment&&d.segment.map(tr),perp:d.perp&&d.perp.map(tr),segments:d.segments&&d.segments.map(s=>s.map(tr)),points:d.points&&d.points.map(tr),anchor:d.anchor&&tr(d.anchor),at:d.at&&tr(d.at)}};}
+ if(r.kind==='commonPerp'){const q=r.geodesic&&transformResult({geo:r.geodesic},tr).geo;return{...r,geodesic:q,feet:r.feet&&r.feet.map(tr)};}
+ if(r.tiling)return{...r,tiling:{...r.tiling,triangles:r.tiling.triangles.map(t=>({...t,points:t.points.map(tr),center:t.center&&tr(t.center)})),polygons:r.tiling.polygons.map(t=>({...t,points:t.points.map(tr),center:t.center&&tr(t.center)}))}};
+ if(r.tessellation)return{...r,tessellation:{...r.tessellation,polygons:r.tessellation.polygons.map(poly=>poly.map(tr))}};
+ if(r.point)return{...r,point:tr(r.point)};
+ if(r.geo){const g=r.geo,a=tr(g.endpoints[0]),b=tr(g.endpoints[1]);return{...r,geo:H.geodesicFromPoints(a,b),from:r.from&&tr(r.from),to:r.to&&tr(r.to)};}
+ if(r.points)return{...r,points:r.points.map(tr)};
+ if(r.circle){const e=r.circle,a=tr(H.add(e.center,H.C(e.radius,0))),b=tr(H.add(e.center,H.C(0,e.radius))),c=tr(H.sub(e.center,H.C(e.radius,0))),cc=H.circumcircle(a,b,c);return{...r,kind:'path',points:H.sampleCircle(cc.center,cc.radius)};}
+ const branches=samplesFor(r);if(branches.length)return{...r,kind:'paths',branches:branches.map(s=>s.map(tr))};return r;
+}
+function primeLabel(label,n=1){if(!label)return'';const marks=['','′','″','‴'];return label+(n<=3?marks[n]:'_'+n);}
+function linkedImage(src,isoId,n){return newObject('image',{parents:[src.id,isoId],isometryId:isoId,power:n,sourceType:src.type,label:primeLabel(src.label,n),style:src.style,override:src.override?JSON.parse(JSON.stringify(src.override)):undefined,visible:src.visible,layer:src.layer,show:src.show,annotateName:src.annotateName,gtriName:src.gtriName,gtriValue:src.gtriValue});}
+function applySourceIds(ids){const out=[];for(const id of ids){const o=objectById(id);if(!o||o.type==='isometry')continue;if(o.type==='gtri'){for(const child of state.objects)if(child.groupId===o.id)out.push(child.id);}else out.push(id);}return[...new Set(out)];}
+function applySelection(ids,isoId,action='copy',copies=1,before=snapshot()){
+ copies=Math.max(1,Math.floor(Number(copies)||1));if(action!=='move')action='copy';const sources=applySourceIds(ids).map(objectById).filter(Boolean);if(!sources.length)throw Error('Select at least one drawable object');const made=[];
+ if(action==='copy')for(let n=1;n<=copies;n++)for(const src of sources)made.push(linkedImage(src,isoId,n).id);
+ else{const constrained=[];for(let i=0;i<sources.length;i++){const src=sources[i],free=src.type==='point'&&!src.parents.length&&!src.groupId||src.type==='text'&&!src.parents.length&&!src.pin;if(!free){constrained.push(src.label||src.id);continue;}const transformed=ISO.apply(ISO.power(resolve(isoId).transform,copies),resolve(src.id).point);src.x=numberExpr(transformed.x);src.y=numberExpr(transformed.y);made.push(src.id);}if(constrained.length)message('Move changed free objects only; constrained objects were left alone: '+constrained.join(', '),true);}
+ selected=new Set(made);commit(before);if(action==='copy')message(`${made.length} linked image${made.length===1?'':'s'} created (${copies} ${copies===1?'copy':'copies'}).`);return made;
+}
+function detachImages(ids){const images=ids.map(objectById).filter(o=>o&&o.type==='image');if(!images.length)throw Error('Select linked images to detach');const before=snapshot(),made=[];
+ for(const image of images){const r=resolve(image.id),common={parents:[],label:image.label,style:image.style,override:image.override?JSON.parse(JSON.stringify(image.override)):undefined,visible:image.visible,layer:image.layer,show:image.show,annotateName:image.annotateName,gtriName:image.gtriName,gtriValue:image.gtriValue};let o;
+  if(r.kind==='point')o=newObject('point',{...common,staticPoint:r.point,x:numberExpr(r.point.x),y:numberExpr(r.point.y),ideal:image.ideal});
+  else if(r.kind==='geodesic')o=newObject('geodesic',{...common,staticGeo:r.geo});
+  else o=newObject('freeGeometry',{...common,staticResult:JSON.parse(JSON.stringify(r))});made.push(o.id);
+ }
+ selected=new Set(made);commit(before);message(`${made.length} image${made.length===1?'':'s'} detached: independent geometry, no isometry link.`);return made;
+}
 function samplesFor(r){if(!r)return[];if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
 function nearestIndex(a,p){let k=0,d=Infinity;a.forEach((z,i)=>{const q=H.abs2(H.sub(z,p));if(q<d){d=q;k=i;}});return k;}
 function reflectionGroup(points,depth){let polys=[points],front=[points];const keys=new Set([points.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|')]);for(let d=0;d<depth;d++){const next=[];for(const poly of front)for(let i=0;i<poly.length;i++){const mirror=poly.map(z=>H.reflectPoint(z,H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]))),key=mirror.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|');if(!keys.has(key)){keys.add(key);polys.push(mirror);next.push(mirror);}}front=next;}return polys;}
@@ -1822,7 +1920,7 @@ function initHeaderTools(){const tip=$('toolTip');let anchor=null;const target=e
  const show=el=>{if(!el||el.nodeType!==1){return;}anchor=el;const name=el.dataset.toolName||el.dataset.tip||el.textContent.trim();const key=el.dataset.tool?SHORTCUTS[el.dataset.tool]:el.dataset.shortcut,description=el.dataset.tool?HINTS[el.dataset.tool]:el.dataset.description;tip.innerHTML=tooltipMarkup(name,key,description);tip.style.display='block';const r=el.getBoundingClientRect();const inHeader=!!el.closest('header');tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,r.left))+'px';tip.style.top=(inHeader?r.bottom+5:Math.max(4,Math.min(innerHeight-tip.offsetHeight-4,r.top)))+'px';};
  const hide=()=>{anchor=null;tip.style.display='none';};
  document.addEventListener('pointerover',e=>{const t=target(e.target);if(t&&t!==anchor)show(t);if(!t)hide();});document.addEventListener('pointerout',e=>{const t=target(e.target);if(t&&!t.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>show(target(e.target)));document.addEventListener('focusout',e=>{if(target(e.target))hide();});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});document.addEventListener('pointerdown',hide);window.addEventListener('blur',hide);}
-function setTool(t){tool=t;steps=[];updateToolOptions();updateTilingOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
+function setTool(t){if(t==='applyIsometry'){openIsometryDialog();t='select';}tool=t;steps=[];updateToolOptions();updateTilingOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});message(HINTS[t]||t);schedule();}
 // The thin context strip across the canvas shows only what the active tool takes; an empty strip is hidden
 // (the Select tool has no tool options). The controls keep their ids and handlers, wherever they sit.
 function updateToolOptions(){const strip=$('toolStrip');if(!strip)return;let any=false;
@@ -1850,7 +1948,7 @@ function editStyle(mutate){const key=$('styleSelect').value;if(!STYLE_KEYS.inclu
 function setStyleColour(colour){editStyle(s=>{s.color=colour;});}
 // ---- Measurements: the panel, their live values, and their annotations on the figure ----
 // A measured value and everything needed to annotate it, from the parents' resolutions.
-function measureData(o){const rs=o.parents.map(id=>resolve(id));const kind=measureKind(rs,o.mode||'auto');
+function measureData(o){if(o.type==='image'&&o.sourceType==='measure')return resolve(o.id).data;const rs=o.parents.map(id=>resolve(id));const kind=measureKind(rs,o.mode||'auto');
  const labels=o.parents.map(id=>measureLabelOf(id));
  const out={kind,labels,value:null,detail:null};
  if(kind==='distance'||kind==='pointGeo'){const p=rs.find(r=>r.point),q=rs.find(r=>!r.point);
@@ -1907,7 +2005,7 @@ function texExact(v,decimals=state.decimals){if(!Number.isFinite(v))return v===I
 function measureLabelOf(id){const x=objectById(id);if(!x)return '?';if(x.type==='point')return x.label||'P';
  const same=state.objects.filter(o=>o.type===x.type);const n=same.indexOf(x)+1;
  return x.type==='geodesic'?`g${n}`:x.type==='polygon'?`P${n}`:x.type==='circle'?`c${n}`:(x.label||x.type[0].toUpperCase()+n);}
-function measurementObjects(){return state.objects.filter(o=>o.type==='measure');}
+function measurementObjects(){return state.objects.filter(o=>o.type==='measure'||o.sourceType==='measure');}
 function renderMeasurements(){const host=$('measureList');if(!host)return;host.replaceChildren();
  const ms=measurementObjects();
  if(!ms.length){host.innerHTML='<div class="small">No measurements yet.</div>';return;}
@@ -1979,7 +2077,8 @@ function measurementLabelFrame(o,d){let origin=d.anchor||H.C(),u=H.C(1,0);
  if(!(H.abs(u)>.5))u=H.C(1,0);return{origin,u,v:H.perp(u)};}
 function measurementLabelOffsetFromPoint(o,d,p){const f=measurementLabelFrame(o,d),q=H.sub(p,f.origin);return{x:H.dot(q,f.u),y:H.dot(q,f.v)};}
 function measurementLabelPoint(o,d,model,tex,screen=false){let p=defaultMeasurementLabelPoint(o,d,tex);if(o.labelOffset){const f=measurementLabelFrame(o,d);p=H.add(f.origin,H.add(H.scale(f.u,o.labelOffset.x),H.scale(f.v,o.labelOffset.y)));}else if(o.labelPosition)p=o.labelPosition;return screen?toScreen(p):(model==='klein'?H.klein(p):model==='halfplane'?H.uhp(p):p);}
-function updateObjectList(){const root=$('objectList');root.replaceChildren();for(const o of state.objects){const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type;const eye=toggle(o.visible?'◉':'○',ev=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);}}
+function updateObjectList(){const root=$('objectList');root.replaceChildren();const add=o=>{const row=document.createElement('div');row.className='obj'+(selected.has(o.id)?' selected':'');row.dataset.id=o.id;const name=document.createElement('span');name.className='name';name.textContent=o.label;const kind=document.createElement('span');kind.className='kind';kind.textContent=o.type==='isometry'?ISOMETRY_TYPES[o.mode]:o.type;const eye=toggle(o.visible?'◉':'○',()=>{const before=snapshot();o.visible=!o.visible;commit(before);});row.append(name,kind,eye);row.onclick=ev=>{if(ev.target.tagName==='BUTTON')return;selected=new Set([o.id]);schedule();};root.appendChild(row);};
+ const defs=state.objects.filter(o=>o.type==='isometry');if(defs.length){const title=document.createElement('h3');title.textContent='Isometries';root.appendChild(title);defs.forEach(add);const other=document.createElement('h3');other.textContent='Scene objects';root.appendChild(other);}for(const o of state.objects)if(o.type!=='isometry')add(o);}
 // ---- Text objects, page side: the inline editor, placement, and the panel/menu controls ----------------------
 // Each text control edits one property of one object as a single undo step; the context menu edits the whole
 // selection through the same functions.
@@ -2132,11 +2231,21 @@ function overrideControls(host,o,targets){host.replaceChildren();const ids=targe
  const shape=document.createElement('select');shape.id='ovPointShape';shape.innerHTML=POINT_SHAPES.map(n=>`<option value="${n}">${n}</option>`).join('');shape.value=eff.pointShape;shape.onchange=()=>setOverride(ids,'pointShape',shape.value);overrideRow(host,o,'pointShape','Point shape',shape,true);
  const lsize=document.createElement('input');lsize.type='number';lsize.min='6';lsize.step='1';lsize.id='ovLabelSize';lsize.value=eff.labelSize;lsize.onchange=()=>setOverride(ids,'labelSize',Math.max(6,Number(lsize.value)||13));overrideRow(host,o,'labelSize','Label size',lsize,true);
  const lchk=document.createElement('input');lchk.type='checkbox';lchk.id='ovLabelVisible';lchk.checked=eff.labelVisible;lchk.onchange=()=>setOverride(ids,'labelVisible',lchk.checked);overrideRow(host,o,'labelVisible','Show label',lchk,true);}
+function isometryInspector(root,o){field(root,'Name',o.label,v=>{const b=snapshot();o.label=v;commit(b);});const title=document.createElement('h3');title.textContent=ISOMETRY_TYPES[o.mode]||'Isometry';root.appendChild(title);
+ if(o.mode==='rotate')angleField(root,'Angle',o.angle,v=>{const b=snapshot();o.angle=v;commit(b);});
+ if(o.mode==='translate'||o.mode==='glide')exactField(root,'Signed length',o.distance,v=>{const b=snapshot();o.distance=v;commit(b);});
+ if(o.mode==='parabolic')exactField(root,'Half-plane parameter t (z ↦ z + t at the ideal point)',o.t,v=>{const b=snapshot();o.t=v;commit(b);});
+ if(o.mode==='pair'||o.mode==='matrix'){const row=document.createElement('label');row.className='row';const box=document.createElement('input');box.type='checkbox';box.checked=!!o.reflected;box.onchange=()=>{const b=snapshot();o.reflected=box.checked;commit(b);};row.append(box,document.createTextNode(o.mode==='pair'?' orientation-reversing map':' apply after conjugating z (PGL(2,ℝ))'));root.appendChild(row);}
+ if(o.mode==='matrix')for(let i=0;i<2;i++)for(let j=0;j<2;j++)exactField(root,`Matrix [${i+1},${j+1}] (half-plane)`,o.matrix[i][j],v=>{const b=snapshot();o.matrix[i][j]=v;commit(b);});
+ const refs=document.createElement('p');refs.className='small';refs.textContent=o.mode==='compose'?'Composition order: '+(o.components||[]).map(id=>(objectById(id)||{}).label||id).join(' ∘ '):'References: '+o.parents.map(id=>(objectById(id)||{}).label||id).join(', ');root.appendChild(refs);
+ const info=ISO.info(resolve(o.id).transform),detail=document.createElement('div');detail.className='small';const terms=[`Type: ${info.kind}`,`Trace: ${fmt(info.trace)}`];if(info.length!==null)terms.push(`Translation length: ${fmt(info.length)}`);if(info.angle!==null)terms.push(`Rotation angle: ${formatAngle(info.angle,state.decimals,state.angleUnit).text}`);if(o.mode==='rotate'||o.mode==='parabolic')terms.push('Fixed point: '+((objectById(o.parents[0])||{}).label||o.parents[0]));else if(o.mode==='reflect'||o.mode==='translate'||o.mode==='glide')terms.push('Axis: '+((objectById(o.parents[0])||{}).label||o.parents[0]));terms.push('Half-plane matrix: '+info.matrix.map(row=>'['+row.map(x=>Number(x).toFixed(6)).join(', ')+']').join(' '));detail.textContent=terms.join('\n');detail.style.whiteSpace='pre-wrap';root.appendChild(detail);
+}
 let lastSelectionForTab='';
 function updateInspector(){const root=$('inspector');root.replaceChildren();const targets=editTargets(),o=targets[0];const selKey=[...selected].sort().join(',');if(selKey&&selKey!==lastSelectionForTab){lastSelectionForTab=selKey;if(activeTab!=='selection')showTab('selection');}else if(!selKey)lastSelectionForTab='';if(!targets.length){root.innerHTML='<span class="small">Nothing selected. Click objects or points.</span>';return;}
  if(targets.length>1){const head=document.createElement('div');head.className='small multi';head.id='multiEdit';head.textContent=`${targets.length} objects selected — edits apply to all.`;root.appendChild(head);
   const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
   const reset=document.createElement('button');reset.type='button';reset.id='resetAll';reset.className='wide';reset.textContent='Reset all overrides';reset.onclick=()=>resetAllOverrides(targets.map(x=>x.id));root.appendChild(reset);appendResetLabelPosition(root,targets);appendAngleArcRadiusControl(root,targets);return;}
+ if(o.type==='isometry'){isometryInspector(root,o);return;}
 field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
  const sel=document.createElement('select');sel.className='wide';sel.id='objectStyle';sel.setAttribute('aria-label','Object style');for(const name of STYLE_KEYS){const op=document.createElement('option');op.value=name;op.textContent=name;sel.appendChild(op);}sel.value=o.style;sel.onchange=()=>{const b=snapshot();o.style=sel.value;commit(b);};root.appendChild(sel);
  const ovHost=document.createElement('div');ovHost.id='overrides';root.appendChild(ovHost);overrideControls(ovHost,o,targets);
@@ -2171,6 +2280,8 @@ const CONTEXT_ITEMS=[
  {id:'style',label:'Style',submenu:()=>[{header:'Apply style'},...STYLE_KEYS.map(k=>({label:k,action:()=>setStyleName(contextIds(),k)})),{header:'Preset'},...PRESET_NAMES.map(n=>({label:STYLE_PRESETS[n].label,action:()=>{const b=snapshot();state.styles.preset=n;commit(b);renderStyles();}})),{header:'Reset'},{id:'reset-all',label:'Reset all overrides',action:()=>resetAllOverrides(contextIds())}]},
  {id:'label',label:'Label…',action:()=>setLabelDialog()},
  {id:'reset-label-position',label:'Reset label position',action:()=>resetLabelPositions(contextIds())},
+ {id:'apply-isometry',label:'Apply isometry…',action:()=>openIsometryDialog()},
+ ...(contextIds().map(objectById).some(o=>o&&o.type==='image')?[{id:'detach-isometry',label:'Detach',action:()=>detachImages(contextIds())}]:[]),
  ...(contextIds().map(objectById).some(o=>o&&o.type==='text')?[{id:'textmenu',label:'Text',submenu:()=>textSubmenu()}]:[]),
  {id:'hide',label:'Hide',action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.visible=false;commit(b);}},
  {id:'layer',label:'Layer',submenu:()=>[{header:'Move to layer'},...state.layers.map(l=>({label:l.name,action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.layer=l.name;commit(b);}}))]},
@@ -2311,7 +2422,7 @@ function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.v
 function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h}=size(),factor=Math.exp(-ev.deltaY*.001),before=state.view.scale,after=Math.max(20,Math.min(100000,before*factor)),world=H.C((p.x-w/2)/before+state.view.cx,(h/2-p.y)/before+state.view.cy);state.view.scale=after;state.view.cx=world.x-(p.x-w/2)/after;state.view.cy=world.y+(h/2-p.y)/after;schedule();}
 // A label's content for TeX: $...$ when it has it; else a bare control word (\alpha) is a formula; else a short, simple
 // label (A_1, D') reads as maths, as it always has; anything else with spaces or punctuation is text.
-function labelItemsFor(o,r,model){if(!o.label||o.type==='measure'||o.type==='gtri')return[];const lp=labelPoint(r);if(!lp)return[];const off=objectLabelOffset(o),styleName=o.style&&o.style!=='main'?o.style:'label';return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName,override:o.override?{...o.override}:undefined,style:styleName,...tikzLabelPlacement(off,model)}];}
+function labelItemsFor(o,r,model){if(!o.label||o.type==='measure'||o.type==='gtri'||o.type==='isometry')return[];const lp=labelPoint(r);if(!lp)return[];const off=objectLabelOffset(o),styleName=o.style&&o.style!=='main'?o.style:'label';return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName,override:o.override?{...o.override}:undefined,style:styleName,...tikzLabelPlacement(off,model)}];}
 function polygonExportFill(o){const paint=objectPaint(o,'light');return {filled:paint.fill!=='none',fillOpacity:paint['fill-opacity']??.09};}
 function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangles',colouring=r.colouring||'checkerboard';
  const add=(tile,index,kind,role,style)=>{const sides=tilingSides(tile.points||tile,model),spec=role==='first'?tilingFirstFill(o,'light',style):role==='second'?tilingSecondFill(o,'light'):null;out.push({id:o.id+'-'+kind+'-'+index,comment:o.id+' '+kind+' '+(index+1),kind:'tilePolygon',sides,points:sides.flatMap(s=>s.points||[s.a,s.b]),styleName:style,override:o.override?{...o.override}:undefined,filled:!!spec,fillColor:spec?.color,fillOpacity:spec?.opacity??.16,fillExact:true,tilingFill:role});};
@@ -2322,7 +2433,7 @@ function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangl
  return out;
 }
 function exportItems(forSvg=false){
- const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
+ const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.sourceType==='measure'||o.type==='gtri'||o.type==='isometry')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
  if(r.kind==='triangleTiling'){items.push(...triangleTilingExportItems(o,r,state.view.model));continue;}
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'klein'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'halfplane'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
@@ -2330,7 +2441,7 @@ function exportItems(forSvg=false){
  if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'disk'));
  }
  // Shown measurements are figure annotations; hidden ones are not exported at all.
- for(const o of state.objects){if(o.type!=='measure'||!o.show||!o.visible||!layerOK(o))continue;const ann=annotationItems(o,state.view.model,!forSvg);if(ann.length){if(forSvg)for(const it of ann){if(it.point)it.point=screenFromModel(it.point);if(it.points)it.points=it.points.map(screenFromModel);if(it.vertex)it.vertex=screenFromModel(it.vertex);}items.push(...ann);}}
+ for(const o of state.objects){if((o.type!=='measure'&&o.sourceType!=='measure')||!o.show||!o.visible||!layerOK(o))continue;const ann=annotationItems(o,state.view.model,!forSvg);if(ann.length){if(forSvg)for(const it of ann){if(it.point)it.point=screenFromModel(it.point);if(it.points)it.points=it.points.map(screenFromModel);if(it.vertex)it.vertex=screenFromModel(it.vertex);}items.push(...ann);}}
  return items;
 }
 // The TikZ items of a shown measurement: the mark (a perpendicular, a segment, an angle arc, a fill) and a label
@@ -2361,7 +2472,7 @@ function exportTikZ(){refreshScreenTextBoxes();return tikzDocument(exportItems()
 function refreshScreenTextBoxes(){const layer=$('labelLayer');if(!layer)return;layoutLabelLayer();}
 function exportSvgSkeleton(){refreshScreenTextBoxes();
  const M=z=>toScreen(z),items=exportItems(true);
- for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
+ for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.sourceType==='measure'||o.type==='gtri'||o.type==='isometry'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);
  }
  const texts=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type!=='text')continue;const it=textItem(o,state.view.model,M,null);if(it)texts.push(it);}
@@ -2381,7 +2492,7 @@ function exportSVG(){refreshScreenTextBoxes();
  // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
  const M=z=>toScreen(z);
  const items=exportItems(true);
- for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
+ for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.sourceType==='measure'||o.type==='gtri'||o.type==='isometry'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);}
  // text objects are added here, not by exportItems, so the SVG gets their boxes in the page's pixels
  const texts=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type!=='text')continue;const it=textItem(o,state.view.model,M,null);if(it)texts.push(it);}
@@ -2415,6 +2526,21 @@ function loadScene(text){const data=JSON.parse(text);if(data.version!==1||!Array
 // Tool options fold away when a narrow window needs the room; the state is remembered for the session.
 let toolOptionsOpen=true;
 function setToolOptionsOpen(open){toolOptionsOpen=!!open;const body=$('toolOptionsBody'),btn=$('toolOptionsFold');if(body)body.hidden=!toolOptionsOpen;if(btn){btn.setAttribute('aria-expanded',String(toolOptionsOpen));btn.textContent=(toolOptionsOpen?'▾ ':'▸ ')+'Tool options';}}
+let isometrySelection=[];
+function isoOptionsFor(mode){if(['reflect','translate','glide'].includes(mode))return state.objects.filter(o=>o.type==='geodesic');if(mode==='parabolic')return state.objects.filter(o=>o.type==='point'&&o.ideal);if(mode==='inverse'||mode==='compose')return state.objects.filter(o=>o.type==='isometry');return state.objects.filter(o=>o.type==='point');}
+function refreshIsoDefinition(){const mode=$('isoMode').value,count=mode==='pair'?4:['reflect','rotate','translate','glide','parabolic','inverse'].includes(mode)?1:0,host=$('isoReferences');host.replaceChildren();
+ for(let i=0;i<count;i++){const lab=document.createElement('label'),select=document.createElement('select');select.id='isoRef'+i;lab.textContent=mode==='pair'?['A','B','A′','B′'][i]:mode==='rotate'||mode==='parabolic'?'Point':'Reference';for(const o of isoOptionsFor(mode)){const op=document.createElement('option');op.value=o.id;op.textContent=(o.label||o.type+' '+o.id);select.appendChild(op);}lab.appendChild(select);host.appendChild(lab);}
+ $('isoParamRow').hidden=['reflect','pair','compose','inverse','matrix'].includes(mode);$('isoParamLabel').textContent=mode==='rotate'?'Angle (radians or degrees)':'Signed length / t';$('isoReflectedRow').hidden=!['pair','matrix'].includes(mode);$('isoMatrix').hidden=mode!=='matrix';
+ const components=$('isoComponents');components.replaceChildren();if(mode==='compose'){const title=document.createElement('strong');title.textContent='Components (selection order is composition order)';components.appendChild(title);for(const o of state.objects)if(o.type==='isometry'){const lab=document.createElement('label');lab.className='row';const cb=document.createElement('input');cb.type='checkbox';cb.value=o.id;cb.className='iso-component';lab.append(cb,document.createTextNode(o.label));components.appendChild(lab);}}
+}
+function openIsometryDialog(){isometrySelection=[...selected];if(!isometrySelection.length){message('Select objects before applying an isometry.',true);return false;}const defs=state.objects.filter(o=>o.type==='isometry'),select=$('isoExisting');select.replaceChildren();const fresh=document.createElement('option');fresh.value='';fresh.textContent='Define inline…';select.appendChild(fresh);for(const o of defs){const op=document.createElement('option');op.value=o.id;op.textContent=o.label;select.appendChild(op);}select.value=defs.length?defs[0].id:'';$('isoInline').hidden=!!select.value;$('isoError').textContent='';refreshIsoDefinition();$('isometryDialog').showModal();return true;}
+function createInlineIsometry(){const mode=$('isoMode').value,parents=Array.from({length:mode==='pair'?4:['reflect','rotate','translate','glide','parabolic','inverse'].includes(mode)?1:0},(_,i)=>$('isoRef'+i)?.value).filter(Boolean),label=$('isoName').value.trim()||`${ISOMETRY_TYPES[mode]} ${state.objects.filter(o=>o.type==='isometry').length+1}`,props={mode,parents,label};
+ if(mode==='rotate')props.angle=parseAngleExpr($('isoParam').value);else if(['translate','glide'].includes(mode))props.distance=H.parseExpr($('isoParam').value);else if(mode==='parabolic')props.t=H.parseExpr($('isoParam').value);props.reflected=$('isoReflected').checked;
+ if(mode==='compose')props.components=[...document.querySelectorAll('.iso-component:checked')].map(x=>x.value);if(mode==='compose'&&!props.components.length)throw Error('Select at least one isometry to compose');if(mode==='matrix')props.matrix=[['isoM00','isoM01'],['isoM10','isoM11']].map(row=>row.map(id=>H.parseExpr($(id).value)));return newObject('isometry',props).id;
+}
+function initIsometryDialog(){$('isoExisting').onchange=()=>{$('isoInline').hidden=!!$('isoExisting').value;$('isoError').textContent='';};$('isoMode').onchange=refreshIsoDefinition;$('isoCancel').onclick=()=>$('isometryDialog').close();$('isometryDialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('isometryDialog').close();}});
+ $('isometryForm').addEventListener('submit',e=>{e.preventDefault();const before=snapshot();try{const id=$('isoExisting').value||createInlineIsometry();applySelection(isometrySelection,id,$('isoAction').value,Math.max(1,parseInt($('isoCopies').value)||1),before);$('isometryDialog').close();}catch(err){restore(before);$('isoError').textContent=err.message;}});
+}
 function bindUI(){
  $('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('mousedown',ev=>{if(tool==='select'&&!textEditor)ev.preventDefault();});$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
 $('canvas').addEventListener('click',e=>{if(tool==='text'){textClick(e);return;}if(tool!=='select'&&tool!=='polygon')constructionClick(e);});
@@ -2425,7 +2551,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  document.addEventListener('dblclick',e=>{if(tool!=='select'||textEditor)return;for(const div of document.querySelectorAll('#labelLayer .tex-measure')){const r=div.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){e.preventDefault();e.stopPropagation();resetLabelPositions([div.dataset.measureLabel]);return;}}},true);
  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';try{localStorage.setItem('hyperfig.theme',state.theme);}catch(e){}syncUI();syncHeader();schedule();};
  for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>setModel(b.dataset.model);
- initMenus();initHeaderTools();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');$('hypertrigBtn').onclick=()=>{closeMenus();window.open('hypertrig.html','_blank','noopener');};
+ initMenus();initHeaderTools();initIsometryDialog();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');$('hypertrigBtn').onclick=()=>{closeMenus();window.open('hypertrig.html','_blank','noopener');};
  $('toolOptionsFold').onclick=()=>setToolOptionsOpen(!toolOptionsOpen);
  if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?')){state=initialState();autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}};
