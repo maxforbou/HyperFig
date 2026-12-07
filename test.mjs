@@ -485,13 +485,24 @@ test('style presets are complete stylesheets and the preset drives the TikZ styl
  for(const name of P('PRESET_NAMES')){const p=PRESETS[name];for(const key of KEYS){const s=p.styles[key];assert(s&&s.color&&Number(s.width)>0,`${name}.${key} incomplete`);}assert(p.palette.length>=4,`${name} palette`);}
  const paper=PREAMBLE('paper'),lecture=PREAMBLE('lecture');
  assert(paper!==lecture,'preset must change the preamble');
- assert(/hypGeodesicStyle\/\.style=\{draw=black,line width=1\.60pt\}/.test(lecture),lecture.split('\n').find(l=>/hypGeodesicStyle/.test(l)));
+ assert(/hypGeodesicStyle\/\.style=\{draw=\{rgb,255:red,17;green,17;blue,17\},line width=1\.60pt\}/.test(lecture),lecture.split('\n').find(l=>/hypGeodesicStyle/.test(l)));
  assert(/hypHypercycleStyle\/\.style=\{draw=\{rgb,255:red,192;green,16;blue,42\},line width=2\.20pt\}/.test(lecture),'lecture accent colour: '+lecture.split('\n').filter(l=>l.startsWith('\\tikzset{hypHypercycleStyle')));
  assert(paper.includes('% Preset Paper'),'preset named in the preamble');
  const doc=context.tikzDocument([{id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main'}],'disk','lecture');
  assert(/^\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc.split('\n').find(l=>/^\\hyp/.test(l))),'geodesic keeps its semantic style key when nothing is overridden: '+doc.split('\n').filter(l=>/^\\hyp/.test(l)).join(' | '));
  assert(/\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc),'geodesic keeps its semantic style key when nothing is overridden: '+doc.split('\n').filter(l=>/^\\hyp/.test(l)).join(' | '));
 });
+test('standard LaTeX colours parse exactly, preserve SVG hex and define the paper defaults',()=>{
+ assert(JSON.stringify(PRESETS.paper.palette)===JSON.stringify(['black','red','blue','green!60!black','orange','violet','gray','white']));
+ eq(PRESETS.paper.styles.main.color,'black');eq(PRESETS.paper.styles.construction.color,'gray');eq(PRESETS.paper.styles.accent.color,'blue');eq(PRESETS.paper.styles.measurement.color,'red!70!black');
+ const parse=P('parseColourInput');for(const[input,value,hex]of[['#1F77B4','#1f77b4','#1f77b4'],['1f77b4','#1f77b4','#1f77b4'],['black','black','#000000'],['green!60!black','green!60!black','#009900'],['red!70!black','red!70!black','#b30000'],['gray!50','gray!50','#c0c0c0']]){const got=parse(input);eq(got.value,value);eq(got.hex,hex);}
+ for(const input of['','not-a-colour','red!101!black','#12ab','red!70!bogus']){let message='';try{parse(input);}catch(e){message=e.message;}assert(message.includes('Invalid colour'),input+' should be rejected');}
+ assert(P('tikzColourName')('#1f77b4')===null,'near-blue hex is not matched by an approximate colour name');eq(P('tikzColourName')('#0000ff'),'blue');eq(P('tikzColourName')('red!70!black'),'red!70!black');
+ const paint=PAINT(PRESETS.paper,'measurement',{});eq(paint.stroke,'#b30000');const accent=PAINT(PRESETS.paper,'accent',{});eq(accent.stroke,'#0000ff');eq(accent.fill,'#0000ff');
+ const defs=P('tikzStyleDefinitions')('paper');assert(defs.includes('main/.style={draw=black')&&defs.includes('construction/.style={draw=gray')&&defs.includes('accent/.style={draw=blue')&&defs.includes('measurement/.style={draw=red!70!black')&&defs.includes('measurementLabel/.style={text=red!70!black'),defs);
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8');for(const snippet of['green!60!black','native colour picker','eight most recently used','draw=blue','legacy scenes keep their stored palette'])assert(docs.toLowerCase().includes(snippet.toLowerCase()),'colour documentation: '+snippet);
+});
+
 test('an override reaches the TikZ options, the SVG paint and the style comment, and reset removes it',()=>{
  const it={id:'g',kind:'geodesic',geo:H.geodesicFromPoints(C(-.5,0),C(.5,.3)),comment:'g',styleName:'main',override:{dash:'1.2 2',color:'#c0102a',width:1.6}};
  const doc=context.tikzDocument([it],'disk','paper');
@@ -755,7 +766,7 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('fig-purple UI passes contrast checks and leaves drawing exports byte-identical',async()=>{
+ test('fig-purple UI passes contrast checks and leaves scene geometry byte-identical',async()=>{
   const hex=s=>/^#[0-9a-f]{6}$/i.test(s.trim()),channel=h=>parseInt(h,16)/255,lum=h=>{const c=[channel(h.slice(1,3)),channel(h.slice(3,5)),channel(h.slice(5,7))].map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return.2126*c[0]+.7152*c[1]+.0722*c[2];},ratio=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
   const {browser,page,errors}=await launch();
   try{
@@ -772,8 +783,8 @@ else{
    }
    await page.goto('file://'+path.join(root,'index.html'));
    const old=spawnSync('git',['show','4ed56a1:index.html'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});assert(old.status===0,old.stderr);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});const baseline=path.join(root,'.scratch','round48-before-index.html');fs.writeFileSync(baseline,old.stdout);
-   const draw=async file=>{await page.goto('file://'+file);await page.waitForFunction(()=>window.HyperFig);return page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.25,.2)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('log(2)')});fr.newObject('polygon',{parents:[A.id,B.id,fr.constructPoint(H.C(.1,.45)).id]});fr.state.view.model='disk';fr.render();window.confirm=()=>false;const state=saveText(),scene=()=>{HyperFigApp.loadScene(state);fr.state.view.model='disk';fr.render();return{tikz:fr.exportTikZ(),svg:fr.exportSVG()};};return[scene(),scene()];});};
-   const before=await draw(baseline),after=await draw(path.join(root,'index.html'));assert(JSON.stringify(after)===JSON.stringify(before),'SVG/TikZ changed beyond the interface theme');
+   const draw=async file=>{await page.goto('file://'+file);await page.waitForFunction(()=>window.HyperFig);return page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.25,.2)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('log(2)')});fr.newObject('polygon',{parents:[A.id,B.id,fr.constructPoint(H.C(.1,.45)).id]});for(const[k,c]of Object.entries({main:'#20242a',construction:'#7a828c',accent:'#1769aa',measure:'#a33a16',measurement:'#a33a16'}))fr.state.styles.styles[k].color=c;fr.state.view.model='disk';fr.render();window.confirm=()=>false;const state=saveText(),scene=()=>{HyperFigApp.loadScene(state);fr.state.view.model='disk';fr.render();return{tikz:fr.exportTikZ(),svg:fr.exportSVG()};};return[scene(),scene()];});};
+   const before=await draw(baseline),after=await draw(path.join(root,'index.html')),geometry=runs=>JSON.stringify(runs.map(out=>({...out,tikz:out.tikz.split('\n').filter(line=>!line.startsWith('\\tikzset{')).join('\n')})));assert(geometry(after)===geometry(before),'SVG or scene-level TikZ changed beyond intentional named-style colour definitions');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -1008,13 +1019,13 @@ else{
    });
    const lines=out.tex.split('\n'),arcLines=lines.filter(l=>l.startsWith('\\draw[hypArcStyle'));
    assert(arcLines.length===2&&arcLines.every(l=>l.startsWith('\\draw[hypArcStyle,measurement]')&&!l.includes('measurement,hypArcStyle')),'measurement arcs keep base then named style: '+arcLines.join(' | '));
-   assert(labelColours(out.tex,out.a)==='\\definecolor{hypLn}{RGB}{163,58,22}'&&labelColours(out.tex,out.d)==='\\definecolor{hypLn}{RGB}{163,58,22}','each default measurement label gets measurement orange: '+JSON.stringify(labelColours(out.tex)));
-   assert(labelColours(out.customTex,out.a)==='\\definecolor{hypLn}{RGB}{23,105,170}'&&labelColours(out.customTex,out.d)==='\\definecolor{hypLn}{RGB}{163,58,22}','per-measurement override colours the label, not other labels: '+JSON.stringify(labelColours(out.customTex)));
+   assert(labelColours(out.tex,out.a).startsWith('\\hypLabelA[measurementLabel]')&&labelColours(out.tex,out.d).startsWith('\\hypLabelA[measurementLabel]')&&out.tex.includes('measurementLabel/.style={text=red!70!black'),'each default measurement label uses the named red!70!black style: '+JSON.stringify(labelColours(out.tex)));
+   assert(labelColours(out.customTex,out.a)==='\\definecolor{hypLn}{RGB}{23,105,170}'&&labelColours(out.customTex,out.d).startsWith('\\hypLabelA[measurementLabel]'),'per-measurement override colours only its own label: '+JSON.stringify(labelColours(out.customTex)));
    assert(lines.some(l=>l.startsWith('\\hypLabelA[measurementLabel]')),'measurementLabel follows hypLabelStyle');
-   assert(out.annPaths.length===2&&out.annPaths.every(p=>p.stroke==='#a33a16'&&Number(p.width)===.6&&p.dash==='none'),'default SVG marks match the canvas: '+JSON.stringify(out.annPaths));
-   assert(out.annTexts.length>=2&&out.annTexts.every(c=>c==='#a33a16'),'default SVG value glyphs are measurement orange: '+JSON.stringify(out.annTexts));
-   assert(out.customTexts.some(t=>t.id===out.a+'-annotation'&&t.fill==='#1769aa'),'SVG overridden value glyph is blue');assert(out.customTexts.some(t=>t.id===out.d+'-annotation'&&t.fill==='#a33a16'),'other SVG value glyph stays orange');
-   const overridden=out.customPaths.filter(p=>p.id===out.a),other=out.customPaths.filter(p=>p.id===out.d);assert(overridden.length&&overridden.every(p=>p.stroke==='#1769aa'&&p.width==='1.6'&&p.dash==='1.2 2'),'SVG measurement override follows colour, width and dash: '+JSON.stringify(overridden));assert(other.length&&other.every(p=>p.stroke==='#a33a16'),'other measurement stays orange');
+   assert(out.annPaths.length===2&&out.annPaths.every(p=>p.stroke==='#b30000'&&Number(p.width)===.6&&p.dash==='none'),'default SVG marks match the canvas: '+JSON.stringify(out.annPaths));
+   assert(out.annTexts.length>=2&&out.annTexts.every(c=>c==='#b30000'),'default SVG value glyphs are measurement red!70!black: '+JSON.stringify(out.annTexts));
+   assert(out.customTexts.some(t=>t.id===out.a+'-annotation'&&t.fill==='#1769aa'),'SVG overridden value glyph is blue');assert(out.customTexts.some(t=>t.id===out.d+'-annotation'&&t.fill==='#b30000'),'other SVG value glyph stays orange');
+   const overridden=out.customPaths.filter(p=>p.id===out.a),other=out.customPaths.filter(p=>p.id===out.d);assert(overridden.length&&overridden.every(p=>p.stroke==='#1769aa'&&p.width==='1.6'&&p.dash==='1.2 2'),'SVG measurement override follows colour, width and dash: '+JSON.stringify(overridden));assert(other.length&&other.every(p=>p.stroke==='#b30000'),'other measurement stays red!70!black');
    assert(out.point.length&&out.point.every(p=>p.fill==='#c0102a'||p.stroke==='#c0102a'),'custom point keeps its colour in SVG');
    assert(out.customTex.includes('\\hypDiameter[main,hypLn,line width=1.60pt,dotted]')&&out.customTex.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),'geodesic overrides stay after its named style');
    if(latexCheck.status===0)compileTikZ('hyperfig-r37-measurement-label-colour',out.tex,true);
@@ -1790,7 +1801,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   const change=async(id,value)=>page.locator('#'+id).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},value);
   try{
    const defaults=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.newObject('triangleTiling',{p:2,q:4,r:5,layers:2,colouring:'checkerboard',draw:'triangles'});fr.selected=new Set([o.id]);fr.commit();fr.render();fr.updateInspector();return{legacy:saveText(),tiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill}))};});
-   assert(defaults.tiles.length===110&&defaults.tiles.every(t=>t.role==='first'?t.fill==='#20242a'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'legacy checkerboard appearance: '+JSON.stringify(defaults.tiles.slice(0,4)));
+   assert(defaults.tiles.length===110&&defaults.tiles.every(t=>t.role==='first'?t.fill==='#000000'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'legacy checkerboard appearance: '+JSON.stringify(defaults.tiles.slice(0,4)));
    for(const id of['ovFill','ovFillColor','ovFillOpacity','ovSecondFill','ovSecondFillColor','ovSecondFillOpacity'])assert(await page.locator('#'+id).count()===1,'tiling inspector control '+id);
    await page.selectOption('#ovFill','light');await change('ovFillColor','#ff0000');await change('ovFillOpacity','0.25');
    await page.selectOption('#ovSecondFill','light');await change('ovSecondFillColor','#0000ff');await change('ovSecondFillOpacity','0.40');await change('ovColor','#102030');
@@ -1822,7 +1833,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(odd.bipartite===null&&odd.fills.length>0&&odd.fills.every(x=>x==='none')&&odd.edges>0,'non-bipartite polygons keep outlines and have no fills');
    const roundtrip=await page.evaluate(({saved,legacy})=>{const fr=window.HyperFig;HyperFigApp.loadScene(saved);fr.render();const o=fr.state.objects[0],savedOverride={...o.override};HyperFigApp.loadScene(legacy);fr.render();return{savedOverride,oldOverride:fr.state.objects[0].override||null,oldTiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill}))};},{saved:custom.saved,legacy:defaults.legacy});
    assert(roundtrip.savedOverride.fillColor==='#ff0000'&&roundtrip.savedOverride.secondFill==='#0000ff'&&roundtrip.savedOverride.secondFillOpacity===.4,'both custom fills survive scene JSON');
-   assert(roundtrip.oldOverride===null&&roundtrip.oldTiles.every(t=>t.role==='first'?t.fill==='#20242a'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'old JSON loads with line-colour first fill and no second fill');
+   assert(roundtrip.oldOverride===null&&roundtrip.oldTiles.every(t=>t.role==='first'?t.fill==='#000000'&&t.opacity==='0.16':t.role==='second'&&t.fill==='none'),'old JSON loads with line-colour first fill and no second fill');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -2063,6 +2074,23 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await gtriDoc.close();
    assert(external.length===0,'external requests: '+JSON.stringify(external));
    assert(!errors.length&&!popupErrors.length,[...errors,...popupErrors].join(' | '));
+  }finally{await browser.close();}
+ });
+ test('standard colours reach overrides, recent swatches, TikZ and SVG; legacy sheets stay saved',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const setup=await page.evaluate(()=>{const fr=HyperFig,A=fr.constructPoint(H.C(-.3,0)),B=fr.constructPoint(H.C(.3,.2)),g=fr.newObject('geodesic',{parents:[A.id,B.id]}),hc=fr.newObject('hypercycle',{parents:[g.id],distance:H.Num(.4)}),m=fr.newObject('measure',{parents:[A.id,B.id],show:true,mode:'distance'});fr.render();window.confirm=()=>true;const tex=fr.exportTikZ(),svg=fr.exportSVG();fr.selected=new Set([hc.id]);fr.updateInspector();return{hc:hc.id,tex,svg,titles:[...document.querySelectorAll('#inspector .ovpalette:not(.recent-colours) .sw')].map(b=>b.title)};});
+   assert(setup.titles.join('|')==='black|red|blue|green!60!black|orange|violet|gray|white','default palette and xcolor tooltips: '+setup.titles);
+   assert(setup.tex.includes('hypHypercycleStyle/.style={draw=blue'),'default hypercycle TikZ is draw=blue');assert(setup.tex.includes('measurement/.style={draw=red!70!black')&&setup.tex.includes('measurementLabel/.style={text=red!70!black'),'measurement TikZ uses red!70!black');
+   assert(setup.svg.includes('stroke="#0000ff"')&&setup.svg.includes('#b30000'),'SVG resolves named colours to hex');
+   await page.fill('#ovColorText','#1F77B4');await page.locator('#ovColorText').press('Tab');assert(await page.evaluate(id=>objectById(id).override.color,setup.hc)==='#1f77b4','hex input accepts and normalizes uppercase and optional hash');
+   await page.fill('#ovColorText','green!60!black');await page.locator('#ovColorText').press('Tab');assert(await page.evaluate(id=>objectById(id).override.color,setup.hc)==='green!60!black','xcolor expression is stored exactly');
+   const recent=await page.evaluate(()=>{applyObjectColour([HyperFig.selected.values().next().value],'red!70!black');for(let i=1;i<=9;i++)applyObjectColour([HyperFig.selected.values().next().value],'#0'+i+'0000');return{values:recentColours(),buttons:document.querySelectorAll('#ovRecentColours .sw').length};});
+   assert(recent.values.length===8&&recent.values[0]==='#090000'&&recent.values.at(-1)==='#020000'&&recent.buttons<=8,'most recent eight colours, newest first, no ninth entry: '+JSON.stringify(recent));
+   await page.fill('#ovColorText','not-a-colour');await page.locator('#ovColorText').press('Tab');assert((await page.textContent('#message')).includes('Invalid colour'),'invalid input explains the accepted colour syntax');assert(await page.evaluate(id=>objectById(id).override.color,setup.hc)==='#090000','invalid input does not change the object colour');
+   const legacy=await page.evaluate(()=>{const fr=HyperFig,scene=HyperFigApp.getScene();scene.styles.styles.main.color='#20242a';scene.styles.styles.construction.color='#7a828c';scene.styles.styles.accent.color='#1769aa';scene.styles.styles.measure.color='#a33a16';scene.styles.styles.measurement.color='#a33a16';const saved=JSON.stringify(scene.styles);HyperFigApp.loadScene(JSON.stringify(scene));const unchanged=JSON.stringify(fr.state.styles)===saved,tex=fr.exportTikZ(),clipped={version:1,name:'Clipped',objects:[],nextId:1,view:{model:'disk'}};HyperFigApp.loadScene(JSON.stringify(clipped));return{unchanged,oldRgb:tex.includes('{rgb,255:red,32;green,36;blue,42}'),clippedDefault:fr.state.styles.styles.main.color};});
+   assert(legacy.unchanged&&legacy.oldRgb,'legacy scene styles and their RGB TikZ are unchanged: '+JSON.stringify(legacy));assert(legacy.clippedDefault==='black','a clipped scene with no explicit styles gets the new defaults');
+   assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
  }
