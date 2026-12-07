@@ -777,6 +777,75 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('measurement sources never paint and generalized-triangle arcs stay inside plain and crossed figures',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   for(const variant of['IUU','×IUU']){
+    const out=await page.evaluate(variant=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.state.theme='dark';gtriPlace({variant,base:'IUU',crossed:variant.startsWith('×'),ideal:[],internal:'IUU',given:gtriDefault(variant),solutionIndex:0},{x:0,y:0});fr.selected=new Set([fr.state.objects.find(o=>o.type==='gtri').id]);fr.render();const angle=fr.state.objects.find(o=>o.partKey==='angle0'),d=measureData(angle),at=d.at,mid=d.arc[0][Math.floor(d.arc[0].length/2)],area=fr.state.objects.find(o=>o.partKey==='area'),points=area?resolve(area.id).points:[],center=points.reduce((q,z)=>H.add(q,H.scale(z,1/points.length)),H.C()),labels=[...document.querySelectorAll('.measure-label')].map(e=>{const s=getComputedStyle(e);return{visibility:s.visibility,stroke:s.stroke}});window.confirm=()=>false;const svg=fr.exportSVG();return{dot:H.dot(H.sub(mid,at),H.sub(center,at)),labels,svg,hidden:[...new DOMParser().parseFromString(svg,'image/svg+xml').querySelectorAll('.measure-label')].every(e=>e.style.visibility==='hidden'&&e.style.stroke==='none'),u:H.unit(H.sub(center,at)),value:d.value,expected:angle.gtriValue};},variant);
+    assert(out.dot>0,`${variant}: angle arc goes outside the figure: ${JSON.stringify(out)}`);
+    assert(out.labels.length>0&&out.labels.every(x=>x.visibility==='hidden'&&x.stroke==='none'),'hidden source labels do not paint a halo: '+JSON.stringify(out.labels));
+    assert(out.hidden,'hidden source is also disabled in SVG export');
+    close(out.value,out.expected,1e-12,variant+' measurement value');
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('Ctrl+A selects visible unlocked objects, Escape clears, and text-input selection is unchanged',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.2,.1)),B=fr.constructPoint(H.C(.3,.2)),C=fr.constructPoint(H.C(.5,.1)),D=fr.constructPoint(H.C(-.3,-.2));A.label='A';A.visible=false;B.layer='Locked';C.layer='Layer 1';D.layer='Layer 1';fr.state.layers.push({name:'Locked',visible:true,locked:true});fr.state.objects.find(o=>o.id===B.id).layer='Locked';window.__selectionIds={A:A.id,B:B.id,C:C.id,D:D.id};document.activeElement.blur();});
+   await page.keyboard.press('Control+a');const selected=await page.evaluate(()=>({ids:[...HyperFig.selected],native:document.getSelection().toString()}));
+   assert(selected.ids.length===2&&selected.ids.includes(await page.evaluate(()=>window.__selectionIds.C))&&selected.ids.includes(await page.evaluate(()=>window.__selectionIds.D))&&!selected.ids.includes(await page.evaluate(()=>window.__selectionIds.A))&&!selected.ids.includes(await page.evaluate(()=>window.__selectionIds.B)),'Ctrl+A includes visible unlocked objects only: '+JSON.stringify(selected));
+   assert(selected.native==='','browser select-all is prevented on the scene');
+   await page.keyboard.press('Escape');assert(await page.evaluate(()=>HyperFig.selected.size===0),'Escape clears selection');
+   await page.focus('#sceneName');await page.keyboard.press('Control+a');assert(await page.evaluate(()=>document.getElementById('sceneName').selectionStart===0&&document.getElementById('sceneName').selectionEnd===document.getElementById('sceneName').value.length),'Ctrl+A in a text field retains native behaviour');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('isometry references use human names, live highlighting, filtered fields and canvas picking',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const ids=await page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.2,.1)),B=fr.constructPoint(H.C(.3,.2)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.selected=new Set([g.id]);openIsometryDialog();return{A:A.id,B:B.id,g:g.id};});
+   await page.selectOption('#isoMode','translate');const initial=await page.evaluate(()=>({text:document.getElementById('isoRef0').textContent,param:getComputedStyle(document.getElementById('isoParamRow')).display,reflected:getComputedStyle(document.getElementById('isoReflectedRow')).display,matrix:getComputedStyle(document.getElementById('isoMatrix')).display,highlight:isoReferenceId}));
+   assert(initial.text.includes('geodesic through A and B')&&initial.text.includes('side a of UUU generalized triangle'),initial.text);assert(initial.param==='grid'&&initial.reflected==='none'&&initial.matrix==='none',JSON.stringify(initial));
+   assert(initial.highlight===ids.g,'choosing the reference highlights its geodesic');
+   await page.selectOption('#isoMode','matrix');assert(await page.locator('#isoReflectedRow').isVisible()&&await page.locator('#isoMatrix').isVisible(),'matrix fields appear only for a matrix definition');assert(!(await page.locator('#isoParamRow').isVisible()),'matrix does not show an unrelated signed length');
+   await page.selectOption('#isoMode','translate');await page.click('#isoReferences button');assert(await page.evaluate(()=>isoCanvasPick!==null),'canvas reference picker starts');
+   const pt=await page.evaluate(id=>{const p=toScreen(H.lerp(resolve(id).from,resolve(id).to,.5)),r=document.getElementById('canvas').getBoundingClientRect();return{x:p.x+r.left,y:p.y+r.top};},ids.g);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>document.getElementById('isometryDialog').open);
+   assert(await page.inputValue('#isoRef0')===ids.g,'canvas click selects its referenced geodesic');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('generated toolbar icons are actually rendered and model glyphs stay geometrically distinct',async()=>{
+  const generated=spawnSync(process.execPath,['scripts/generate-icons.mjs','--check'],{cwd:root,encoding:'utf8',timeout:120000});assert(generated.status===0,generated.stderr||generated.stdout);
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{const canonical=body=>new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`,'image/svg+xml').documentElement.innerHTML;const mismatches=Object.entries(GENERATED_ICONS).filter(([key,body])=>canonical(document.querySelector(`[data-tool="${key}"] svg`).innerHTML)!==canonical(body)).map(([key])=>key);const read=id=>[...document.querySelectorAll(`#${id} path.st`)].map(e=>e.getAttribute('d'));return{mismatches,disk:read('modelDisk'),klein:read('modelKlein'),half:[...document.querySelectorAll('#modelHalf path')].filter(e=>!e.getAttribute('d').includes('h12.4')).map(e=>e.getAttribute('d'))};});
+   assert(!out.mismatches.length,'rendered icons differ from their generated definitions: '+out.mismatches.join(', '));
+   const coords=d=>[...d.matchAll(/-?\d+(?:\.\d+)?/g)].map(m=>Number(m[0])),pairs=d=>{const n=coords(d),out=[];for(let i=0;i<n.length;i+=2)out.push([n[i],n[i+1]]);return out;};
+   for(const d of out.disk){const pts=pairs(d),min=Math.min(...pts.map(([x,y])=>Math.hypot((x-8)/6.2,(y-8)/6.2)));assert(min>.5,'Disk geodesic remains too close to a diameter: '+d);}
+   for(const d of out.klein){const p=pairs(d),a=p[0],b=p.at(-1),dx=b[0]-a[0],dy=b[1]-a[1],worst=Math.max(...p.map(q=>Math.abs(dx*(q[1]-a[1])-dy*(q[0]-a[0]))/Math.hypot(dx,dy)));assert(worst<.02,'Klein icon is not a straight chord: '+d);}
+   assert(out.half.length===2&&out.half.every(d=>!d.includes('Infinity')&&!d.includes('NaN')), 'finite half-plane glyphs');
+   for(const d of out.half){const p=pairs(d);assert(p.some(([x,y])=>Math.abs(y-10)<.11),'half-plane arc meets the drawn axis: '+d);assert(new Set(p.map(([x])=>x.toFixed(2))).size>3,'half-plane geodesic is a semicircle, not a vertical ray: '+d);}
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('ideal-point tools snap to the boundary and horocyclic defaults use the disk centre',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const canvasPoint=async(z,inset=0)=>page.evaluate(([z,inset])=>{const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(H.C(...z));return{x:r.left+p.x-inset,y:r.top+p.y};},[z,inset]);
+   await page.click('[data-tool="coordinateGrid"]');await page.evaluate(()=>{setToolOptionsOpen(true);fitView();});await page.selectOption('#gridMode','horocyclic');await page.waitForTimeout(100);
+   let pt=await canvasPoint([1,0],3);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>steps.length===1&&objectById(steps[0])?.ideal);
+   const first=await page.evaluate(()=>({ideal:objectById(steps[0]).ideal,abs:H.abs(resolve(steps[0]).point)}));assert(first.ideal&&Math.abs(first.abs-1)<1e-10,'near-boundary click creates an ideal point: '+JSON.stringify(first));
+   pt=await canvasPoint([1,0],3);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='coordinateGrid'));
+   const grid=await page.evaluate(()=>{const fr=window.HyperFig,g=fr.state.objects.find(o=>o.type==='coordinateGrid'),p=objectById(g.parents[0]),r=resolve(g.id);return{parents:g.parents,ideal:p.ideal,base:r.level,finite:r.items.every(item=>item.kind!=='horocycle'||Number.isFinite(item.horocycle.center.x)&&Number.isFinite(item.horocycle.center.y)&&Number.isFinite(item.horocycle.radius))};});
+   assert(grid.parents.length===1&&grid.ideal&&grid.finite,'default horocycle remains finite with one ideal parent and the disk-centre base: '+JSON.stringify(grid));
+   await page.evaluate(()=>{setTool('horocycle');fitView();});await page.waitForTimeout(100);pt=await canvasPoint([1,0],3);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>steps.length===1&&objectById(steps[0])?.ideal);
+   pt=await canvasPoint([0,0]);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='horocycle'));
+   assert(await page.evaluate(()=>{const o=HyperFig.state.objects.find(o=>o.type==='horocycle'),h=resolve(o.id).horocycle;return objectById(o.parents[0]).ideal&&Number.isFinite(h.center.x)&&Number.isFinite(h.center.y)&&Number.isFinite(h.radius);}),'plain horocycle also accepts the nearby ideal point and a finite base point');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
   const {browser,page,errors}=await launch();
   try{
