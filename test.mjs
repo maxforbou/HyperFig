@@ -36,6 +36,14 @@ function assertSameLayers(actual,expected,label){assert(actual.length===expected
 }
 function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const vertices=new Set();for(const poly0 of layers[n-1])for(const z of(poly0.points||poly0))vertices.add(Math.round(z.x*1e6)+','+Math.round(z.y*1e6));for(const poly0 of layers[n])assert((poly0.points||poly0).some(z=>vertices.has(Math.round(z.x*1e6)+','+Math.round(z.y*1e6))),`${label}: layer ${n+1} tile does not touch layer ${n}`);}}
 
+test('named expression parameters support exact references, Unicode, evaluation and dependency scans',()=>{
+ const t=H.parseExpr('acosh(2)+t');close(H.evalExpr(t,{t:1}),Math.acosh(2)+1,1e-12);assert([...H.parametersInExpr(t)].join('|')==='t');
+ const theta=H.parseExpr('2*θ');close(H.evalExpr(theta,{θ:.25}),.5,1e-12);eq(H.latex(theta),'2 \\cdot \\theta');eq(H.pretty(theta),'2 * θ');
+ const L=H.parseExpr('L/4');close(H.evalExpr(L,{L:2}),.5,1e-12);assert([...H.parametersInExpr(L)].join('|')==='L');
+ let unknown=false;try{H.evalExpr(L,{});}catch(e){unknown=/Unknown parameter L/.test(e.message);}assert(unknown,'unbound parameters report their name');
+ const legacy=H.parseExpr('acosh(2)+1/4');close(H.evalExpr(legacy),Math.acosh(2)+.25,1e-12,'existing formula grammar is unchanged');
+});
+
 // Round 46: Möbius and anti-Möbius isometries, with real matrices and exact object parameters.
 test('isometry definitions map known points and classify by trace and involution',()=>{
  const g=geo([1,0],[-1,0]),L=.8,T=ISO.translation(g,L),z=ISO.apply(T,C());close(z.x,Math.tanh(L/2),1e-10);close(z.y,0,1e-10);assert(ISO.info(T).kind==='hyperbolic');close(ISO.info(T).length,L,1e-8);
@@ -719,8 +727,8 @@ else{
    assert(Math.abs(updated.afterSource.x-updated.expected.x)<2e-7&&Math.abs(updated.afterSource.y-updated.expected.y)<2e-7,'image follows original edit');
    assert(Math.abs(updated.afterParameter.x-updated.expectedParameter.x)<2e-7&&Math.abs(updated.afterParameter.y-updated.expectedParameter.y)<2e-7,'image follows isometry edit');
    assert(Math.abs(updated.detachedBefore.x-updated.detachedAfter.x)<1e-12&&Math.abs(updated.detachedBefore.y-updated.detachedAfter.y)<1e-12,'detach is independent of original');
-   const moved=await page.evaluate(({A,g,iso})=>{const before=JSON.stringify(resolve(g).geo),source=pointValue(objectById(A));applySelection([A,g],iso,'move',1);const after=pointValue(objectById(A)),expected=ISO.apply(resolve(iso).transform,source);return{after,expected,sameGeo:before===JSON.stringify(resolve(g).geo),message:document.getElementById('message').textContent,saved:saveText()};},initial);
-   assert(Math.abs(moved.after.x-moved.expected.x)<2e-7&&Math.abs(moved.after.y-moved.expected.y)<2e-7&&moved.sameGeo&&/constrained/.test(moved.message),'Move only edits free objects and reports constraints');
+   const moved=await page.evaluate(({A,g,iso})=>{const before=JSON.stringify(objectById(g)),transform=resolve(iso).transform,source=pointValue(objectById(A));applySelection([A,g],iso,'move',1);const after=pointValue(objectById(A)),expected=ISO.apply(transform,source);return{after,expected,sameDefinition:before===JSON.stringify(objectById(g)),message:document.getElementById('message').textContent,saved:saveText()};},initial);
+   assert(Math.abs(moved.after.x-moved.expected.x)<2e-7&&Math.abs(moved.after.y-moved.expected.y)<2e-7&&moved.sameDefinition&&/constrained/.test(moved.message),'Move only edits free objects and reports constraints');
    const persisted=await page.evaluate(saved=>{HyperFigApp.loadScene(saved);return{defs:HyperFig.state.objects.filter(o=>o.type==='isometry').map(o=>o.mode),images:HyperFig.state.objects.filter(o=>o.type==='image').length,detached:HyperFig.state.objects.some(o=>o.staticPoint&&!o.isometryId)};},moved.saved);
    assert(persisted.defs.includes('translate')&&persisted.images>0&&persisted.detached,'save/load keeps definitions, linked images and detached geometry');
    const undone=await page.evaluate(({A,iso})=>{const before=HyperFig.state.objects.filter(o=>o.type==='image').length;applySelection([A],iso,'copy',1);HyperFig.undo();return{before,after:HyperFig.state.objects.filter(o=>o.type==='image').length};},initial);
@@ -929,9 +937,9 @@ else{
     return{initial,values,legacyDefaults,styleDefault:styleFor(fr.state.styles,'measurement').arcRadius,documentDefaults:fr.state.objects.filter(o=>o.type==='measure').map(o=>measureData(o).arcRadiusMm),rowHidden:document.getElementById('styleArcRadiusRow').hidden};
    });
    assert(out.initial.value==='6'&&out.initial.min==='2'&&out.initial.max==='30','new-angle inspector starts at 6mm with the requested range');
-   assert(out.values.length===2&&out.values.every(v=>v===14),'one inspector edit sets all selected angles and is saved');
+   assert(out.values.length===2&&out.values.every(v=>H.evalExpr(v)===14),'one inspector edit sets all selected angles and is saved');
    assert(out.legacyDefaults.every(v=>v===6),'files without arcRadius use the 6mm default');
-   assert(out.styleDefault===18&&out.documentDefaults.every(v=>v===18)&&!out.rowHidden,'measurement style supplies the radius when no per-angle field is set');
+   assert(H.evalExpr(out.styleDefault)===18&&out.documentDefaults.every(v=>v===18)&&!out.rowHidden,'measurement style supplies the radius when no per-angle field is set');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -1850,7 +1858,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert((await page.textContent('#triCount')).startsWith('8 triangles'),'initial 2R triangle count follows entered R');
    await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='triangleTiling'));
    let obj=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='triangleTiling'),t=fr.resolve(o.id).tiling;return{...o,vertices:t.polygons[0].points.length,resolvedR:t.r};});
-   assert(obj.p===2&&obj.q===5&&obj.r===4&&obj.layers===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves P,Q,R and requested polygon family: '+JSON.stringify(obj));
+   assert(H.evalExpr(obj.p)===2&&H.evalExpr(obj.q)===5&&H.evalExpr(obj.r)===4&&H.evalExpr(obj.layers)===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves P,Q,R and requested polygon family: '+JSON.stringify(obj));
    assert(await page.inputValue('#triP')==='2'&&await page.inputValue('#triQ')==='5'&&await page.inputValue('#triR')==='4','inputs are not sorted after construction');
    await page.fill('#triP','3');await page.fill('#triQ','3');await page.fill('#triR','3');
    assert((await page.textContent('#triCount')).includes('1/P'),'non-hyperbolic triangle rejected inline');
@@ -2090,6 +2098,26 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.fill('#ovColorText','not-a-colour');await page.locator('#ovColorText').press('Tab');assert((await page.textContent('#message')).includes('Invalid colour'),'invalid input explains the accepted colour syntax');assert(await page.evaluate(id=>objectById(id).override.color,setup.hc)==='#090000','invalid input does not change the object colour');
    const legacy=await page.evaluate(()=>{const fr=HyperFig,scene=HyperFigApp.getScene();scene.styles.styles.main.color='#20242a';scene.styles.styles.construction.color='#7a828c';scene.styles.styles.accent.color='#1769aa';scene.styles.styles.measure.color='#a33a16';scene.styles.styles.measurement.color='#a33a16';const saved=JSON.stringify(scene.styles);HyperFigApp.loadScene(JSON.stringify(scene));const unchanged=JSON.stringify(fr.state.styles)===saved,tex=fr.exportTikZ(),clipped={version:1,name:'Clipped',objects:[],nextId:1,view:{model:'disk'}};HyperFigApp.loadScene(JSON.stringify(clipped));return{unchanged,oldRgb:tex.includes('{rgb,255:red,32;green,36;blue,42}'),clippedDefault:fr.state.styles.styles.main.color};});
    assert(legacy.unchanged&&legacy.oldRgb,'legacy scene styles and their RGB TikZ are unchanged: '+JSON.stringify(legacy));assert(legacy.clippedDefault==='black','a clipped scene with no explicit styles gets the new defaults');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('parameters update only dependents, save, undo once per drag/play and export frame ZIPs',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.click('#tab-settings');await page.click('#addParameter');
+   await page.fill('#paramValue0','0.2');await page.locator('#paramValue0').press('Tab');
+   const setup=await page.evaluate(()=>{const fr=HyperFig,A=fr.constructPoint(H.C(0,0)),B=fr.constructPoint(H.C(.2,0)),D=fr.constructPoint(H.C(-.2,.1)),E=fr.constructPoint(H.C(.3,.3));fr.newObject('geodesic',{parents:[D.id,E.id]});const c=fr.newObject('circle',{parents:[A.id],radius:H.parseExpr('acosh(2)+t')});fr.commit();fr.render();return{id:c.id,other:fr.state.objects.find(o=>o.type==='geodesic').id,before:history.length};});
+   await page.locator('#paramSlider0').evaluate(el=>{el.value='0.6';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForTimeout(100);
+   const live=await page.evaluate(({id,other,before})=>{const fr=HyperFig,scene=JSON.parse(saveText());return{radius:fr.resolve(id).radius,expected:Math.acosh(2)+.6,history:history.length-before,sameParameter:scene.parameters[0].name==='t'&&scene.parameters[0].value.v===.6,saved:scene,otherId:other};},{...setup});
+   close(live.radius,live.expected,1e-12,'slider updates acosh(2)+t');assert(live.history===1,'one undo step per slider drag');assert(live.sameParameter,'parameter and current value save to JSON');
+   await page.evaluate(()=>HyperFig.undo());close(await page.evaluate(()=>parameterValues().t),.2,1e-12,'undo restores value before drag');
+   const roundtrip=await page.evaluate(saved=>{HyperFigApp.loadScene(JSON.stringify(saved));const fr=HyperFig,c=fr.state.objects.find(o=>o.type==='circle');return{params:fr.state.parameters,radius:fr.resolve(c.id).radius,expr:H.pretty(c.radius)};},live.saved);
+   assert(roundtrip.params.length===1&&roundtrip.radius===live.expected&&roundtrip.expr==='acosh 2 + t','save/load preserves parameters and expressions');
+   const playBefore=await page.evaluate(()=>({value:parameterValues().t,history:history.length}));await page.click('#paramPlay0');await page.waitForTimeout(220);const running=await page.evaluate(()=>({running:parameterAnimations.size,history:history.length}));assert(running.running===1,'play button starts animation');await page.click('#paramPlay0');const stopped=await page.evaluate(()=>({running:parameterAnimations.size,history:history.length,value:parameterValues().t}));assert(stopped.running===0&&stopped.history===running.history+1&&stopped.value!==playBefore.value&&running.history===playBefore.history,'pause creates one history step, not one per animation tick: '+JSON.stringify({playBefore,running,stopped}));
+   const frames=await page.evaluate(async()=>{window.confirm=()=>true;const before=parameterValues().t,tikz=await exportAnimationFrames('t',4,'tikz'),svg=await exportAnimationFrames('t',4,'svg'),header=b=>b.slice(0,4).arrayBuffer().then(a=>[...new Uint8Array(a)]);return{tikCount:tikz.count,tikFiles:tikz.files.map(f=>f.name),tikHeader:await header(tikz.blob),wrapper:tikz.files.at(-1).data,svgCount:svg.count,svgFiles:svg.files.map(f=>f.name),svgHeader:await header(svg.blob),before,after:parameterValues().t};});
+   assert(frames.tikCount===5&&frames.tikFiles.length===5&&frames.tikFiles.at(-1)==='beamer.tex'&&frames.wrapper.includes('\\foreach')&&frames.wrapper.includes('documentclass{beamer}'),'four TikZ frames plus beamer wrapper: '+frames.tikFiles);
+   assert(frames.svgCount===4&&frames.svgFiles.length===4&&frames.svgFiles.every((n,i)=>n===`frame-00${i}.svg`),'four SVG frames: '+frames.svgFiles);
+   assert(frames.tikHeader.join(',')==='80,75,3,4'&&frames.svgHeader.join(',')==='80,75,3,4','valid ZIP signatures');assert(frames.before===frames.after,'frame export restores current parameter value');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
