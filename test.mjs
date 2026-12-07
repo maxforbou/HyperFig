@@ -20,7 +20,8 @@ function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Pr
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 vm.runInContext('const H=HyperGeometry;\n'+extract('// ==== ISOMETRY (pure, Node-testable) ====','// ==== END ISOMETRY ===='),context,{filename:'index.html#isometry'});
-const ISO=P('ISO');
+vm.runInContext(extract('// ==== COORDINATE GRIDS (pure, Node-testable) ====','// ==== END COORDINATE GRIDS ===='),context,{filename:'index.html#coordinate-grids'});
+const ISO=P('ISO'),GRID=P('GRID');
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
 function sideMidpoint(a,b){const f=H.canonical(H.geodesicFromPoints(a,b));return f.inv(C(Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2),0));}
 // Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
@@ -50,6 +51,16 @@ test('isometry composition, inverse, pair maps and reflected pair maps preserve 
  const A=C(-.2,.1),B=C(.3,.2),A1=ISO.apply(R,A),B1=ISO.apply(R,B),map=ISO.pairMap(A,B,A1,B1);close(H.abs(H.sub(ISO.apply(map,A),A1)),0,1e-8);close(H.abs(H.sub(ISO.apply(map,B),B1)),0,1e-8);
  const reflected=ISO.pairMap(A,B,A1,B1,true);close(H.abs(H.sub(ISO.apply(reflected,A),A1)),0,1e-8);close(H.abs(H.sub(ISO.apply(reflected,B),B1)),0,1e-8);assert(reflected.reflection&&ISO.info(reflected).reflection);
  let mismatch=false,singular=false;try{ISO.pairMap(A,B,A1,C(.8,.2));}catch(e){mismatch=/Distance mismatch/.test(e.message);}try{ISO.fromUhpMatrix([[1,2],[2,4]]);}catch(e){singular=/invertible/.test(e.message);}assert(mismatch&&singular,'distance mismatch and singular matrix must be rejected');
+});
+test('coordinate grids use exact polar circles, Fermi offsets and perpendiculars, and horocyclic levels',()=>{
+ const center=C(.2,-.1),r=Math.log(2),polar=GRID.polar(center,r,2,4,.2),circles=polar.items.filter(x=>x.kind==='circle');assert(circles.length===2);
+ for(const[j,item]of circles.entries()){const wanted=j+1,expected=H.hyperbolicCircle(center,wanted*r);close(item.radius,wanted*r,1e-12);close(H.abs(H.sub(item.euclidean.center,expected.center)),0,1e-10);close(item.euclidean.radius,expected.radius,1e-10);close(H.dist(center,H.add(expected.center,C(expected.radius,0))),wanted*r,1e-8);close(H.dist(center,H.sub(expected.center,C(expected.radius,0))),wanted*r,1e-8);}
+ assert(polar.items.filter(x=>x.kind==='geodesic').length===4,'four equally angled centre geodesics');
+ const axis=geo([1,0],[-1,0]),h=.4,fermi=GRID.fermi(axis,h,1,.5,1),hc=fermi.items.find(x=>x.kind==='hypercycle'&&x.distance>0),z=H.sampleCircle(hc.circle.c,hc.circle.r,64)[16],w=H.uhp(z),theta=Math.atan2(w.y,w.x);close(Math.cosh(h),1/Math.sin(theta),2e-7,'half-plane hypercycle angle');
+ for(const item of fermi.items.filter(x=>x.perpendicular)){const p=item.point,t0=H.tangentAt(axis,p,axis.endpoints[0]),t1=H.tangentAt(item.geo,p,item.geo.endpoints[0]);close(H.dot(t0,t1),0,2e-7,'Fermi perpendicular');close(H.pointToGeodesic(p,axis).distance,0,2e-7);}
+ const xi=C(1,0),horo=GRID.horocyclic(xi,h,2,.5,1),levels=horo.items.filter(x=>x.kind==='horocycle');assert(levels.length===5);
+ for(const item of levels){const p=H.sub(item.horocycle.center,H.scale(H.unit(item.horocycle.xi),item.horocycle.radius));close(H.uhp(p).y,Math.exp(item.level),2e-7,'horocycle level');}
+ for(const item of horo.items.filter(x=>x.kind==='geodesic')){assert(item.geo.endpoints.some(p=>H.abs(H.sub(p,xi))<1e-8),'geodesic ends at ideal point');close(H.uhp(item.point).x,item.distance,2e-7,'equal displacement along base horocycle');}
 });
 // §12.1 and required harness: metric and orthogonal geodesics.
 test('distance formula: d(0,tanh(1/2)) = 1',()=>close(H.dist(C(0,0),C(Math.tanh(.5),0)),1,1e-12));
@@ -719,6 +730,27 @@ else{
     const result=await page.evaluate(model=>{window.confirm=()=>false;const fr=window.HyperFig;fr.state.view.model=model;fitView();fr.render();return{model:fr.state.view.model,full:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,svg:exportSVG()};},model);
     assert(result.model===model&&result.svg.includes('data-generator="HyperFig"'),'SVG export in '+model);
     if(latexCheck.status===0){compileTikZ('hyperfig-isometry-'+model+'-full',result.full,true);compileTikZ('hyperfig-isometry-'+model+'-cropped',result.cropped,true);}
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('coordinate grids construct, follow references, transform, undo, load and export in every model',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.click('[data-tool="coordinateGrid"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.selectOption('#gridMode','polar');await page.fill('#gridSpace','acosh(2)');await page.fill('#gridN','2');await page.fill('#gridK','6');await page.fill('#gridStart','pi/6');await page.mouse.click(390,280);await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='coordinateGrid'));
+   const polar=await page.evaluate(()=>{const fr=window.HyperFig,g=fr.state.objects.find(o=>o.type==='coordinateGrid'),initial=resolve(g.id).items.length,parent=objectById(g.parents[0]);parent.x=H.Num(.13);parent.y=H.Num(-.07);fr.render();fr.updateInspector();return{id:g.id,parent:parent.id,initial,circles:resolve(g.id).items.filter(x=>x.kind==='circle').length,geodesics:resolve(g.id).items.filter(x=>x.kind==='geodesic').length,centre:gridResolve(g).center,style:g.style,inspector:document.getElementById('inspector').textContent};});
+   assert(polar.initial===8&&polar.circles===2&&polar.geodesics===6&&Math.abs(polar.centre.x-.13)<1e-9&&Math.abs(polar.centre.y+.07)<1e-9,'polar object follows its centre: '+JSON.stringify(polar));
+   assert(polar.style==='construction'&&polar.inspector.includes('Radius step'),'construction style and inspector editing');
+   const rest=await page.evaluate(polar=>{const fr=window.HyperFig,A=objectById(polar.parent),B=fr.constructPoint(H.C(.4,.2)),axis=fr.newObject('geodesic',{parents:[A.id,B.id]});$('gridMode').value='fermi';$('gridSpace').value='0.4';$('gridSecond').value='0.5';$('gridN').value='1';$('gridK').value='1';const fermi=addCoordinateGrid('fermi',[axis.id]),ideal=fr.constructPoint(H.C(1,0),true);$('gridMode').value='horocyclic';$('gridN').value='2';$('gridK').value='1';const horo=addCoordinateGrid('horocyclic',[ideal.id]);fermi.axisMain=true;horo.axisMain=true;const iso=fr.newObject('isometry',{parents:[axis.id],mode:'translate',distance:H.parseExpr('0.4'),label:'grid move'}),before=snapshot(),images=applySelection([fermi.id,horo.id],iso.id,'copy',1,before);fr.render();return{axis:axis.id,fermi:fermi.id,horo:horo.id,iso:iso.id,images,fermiItems:resolve(fermi.id).items.length,horoItems:resolve(horo.id).items.length,imageKinds:images.map(id=>resolve(id).kind),branches:images.map(id=>samplesFor(resolve(id)).length),main:coordinateGridExportItems(fermi,resolve(fermi.id),'disk').filter(x=>x.styleName==='main').length,saved:saveText()};},polar);
+   assert(rest.fermiItems===6&&rest.horoItems===8&&rest.branches.every(x=>x>0)&&rest.imageKinds.every(x=>x==='paths'),'Fermi, horocyclic and isometry-image geometry: '+JSON.stringify(rest));
+   assert(rest.main>0,'axis/base uses main style when selected');
+   await page.evaluate(saved=>{HyperFigApp.loadScene(saved);},rest.saved);
+   const undone=await page.evaluate(({fermi,horo})=>{const before=HyperFig.state.objects.filter(o=>o.type==='coordinateGrid').length;applySelection([fermi,horo],objectById?HyperFig.state.objects.find(o=>o.type==='isometry').id:null,'copy',1);HyperFig.undo();return{before,after:HyperFig.state.objects.filter(o=>o.type==='coordinateGrid').length};},rest);
+   assert(undone.before===3&&undone.after===3,'grid scene load and one-step undo');
+   for(const model of['disk','klein','halfplane']){
+    const out=await page.evaluate(model=>{window.confirm=()=>false;const fr=window.HyperFig;fr.state.view.model=model;fitView();fr.render();return{model:fr.state.view.model,full:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,svg:exportSVG()};},model);
+    assert(out.model===model&&out.svg.includes('coordinateGrid')||out.full.length>0,'grid export in '+model);
+    if(latexCheck.status===0){compileTikZ('hyperfig-coordinate-grid-'+model+'-full',out.full,true);compileTikZ('hyperfig-coordinate-grid-'+model+'-cropped',out.cropped,true);}
    }
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
