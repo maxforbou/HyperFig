@@ -1,112 +1,52 @@
-// Rebuild the true-hyperbolic toolbar and model icons in index.html.
-// Every icon uses a magnified, local camera of the same constructions as the app.
+// Generate bounded construction schematics and whole model glyphs.
 // Usage: node scripts/generate-icons.mjs [--check]
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {createRequire} from 'node:module';
-const require=createRequire(import.meta.url),GTRI=require('./gtri-engine.js');
-const file=process.argv[2]&&process.argv[2]!=='--check'?process.argv[2]:'index.html',check=process.argv.includes('--check');
+const file=process.argv[2]&&process.argv[2]!=='--check'?process.argv[2]:'index.html';
+const check=process.argv.includes('--check');
 const html=fs.readFileSync(file,'utf8'),geometry=html.split('// ==== GEOMETRY (pure, Node-testable) ====')[1].split('// ==== END GEOMETRY ====')[0],box={};vm.createContext(box);vm.runInContext(geometry,box);
-const H=box.HyperGeometry,C=H.C,dec=x=>Number(x.toFixed(2));
-let view={cx:0,cy:0,k:6.2};
-const P=z=>({x:8+(z.x-view.cx)*view.k,y:8-(z.y-view.cy)*view.k});
-const frame=(centre,radius,body)=>{const before=view;view={cx:centre.x,cy:centre.y,k:5.6/radius};const out=body();view=before;return out;};
-const d=(points,close=false)=>points.length?'M'+points.map((z,i)=>{const p=P(z);return`${i?'L':''}${dec(p.x)} ${dec(p.y)}`;}).join('')+(close?'Z':''):'';
-const path=(points,cls='st',extra='',close=false)=>`<path class="${cls}" d="${d(points,close)}"${extra?' '+extra:''}/>`;
-const dot=(z,r=.6,cls='sf')=>{const p=P(z);return`<circle class="${cls}" cx="${dec(p.x)}" cy="${dec(p.y)}" r="${r}"/>`;};
-// The circle is emitted only for constructions whose endpoint/tangency boundary is meaningful; the crop shows its arc.
-const boundary=()=>{const p=P(C());return`<circle class="st thin" cx="${dec(p.x)}" cy="${dec(p.y)}" r="${dec(view.k)}"/>`;};
-const full=g=>H.sampleGeodesic(g,36),seg=(g,a,b,n=20)=>H.geodesicSegmentSamples(g.endpoints?g:H.geodesicFromPoints(g.a,g.b),a,b,n),poly=points=>{let out=[];for(let i=0;i<points.length;i++)out.push(...seg(H.geodesicFromPoints(points[i],points[(i+1)%points.length]),points[i],points[(i+1)%points.length],7).slice(0,-1));return out;};
-const rightAngle=(v,a,b,s=.17)=>{const u=H.scale(H.unit(H.sub(a,v)),s),w=H.scale(H.unit(H.sub(b,v)),s);return path([H.add(v,u),H.add(H.add(v,u),w),H.add(v,w)],'st');};
-const midpoint=(g,a,b)=>{const f=H.canonical(g);return f.inv(C(Math.tanh((H.artanh(f.phi(a).x)+H.artanh(f.phi(b).x))/2),0));};
-const rotate=(z,a,t)=>H.rotatePoint(z,a,t),translate=(z,g,t)=>H.translatePoint(z,g,t);
+const H=box.HyperGeometry,C=H.C;
+const path=(data,accent=false,extra='')=>`<path class="${accent?'st result':'st'}" d="${data}"${extra?' '+extra:''}/>`;
+const line=(x1,y1,x2,y2,accent=false,extra='')=>`<line class="${accent?'st result':'st'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${extra?' '+extra:''}/>`;
+const dot=(x,y,accent=false,r=.62)=>`<circle class="${accent?'sf result':'sf'}" cx="${x}" cy="${y}" r="${r}"/>`;
+const thin=data=>path(data,false,'stroke-dasharray="1.4 1.5"');
+const right=(x,y)=>path(`M${x} ${y-1.65}L${x+1.65} ${y-1.65}L${x+1.65} ${y}`);
+const neutralTriangle=(x,y)=>path(`M${x} ${y}L${x+2.7} ${y+.9}L${x+.7} ${y+2.4}Z`);
 const icons={};
-icons.point=frame(C(.15,-.1),.35,()=>dot(C(.15,-.1),.85)+path(full(H.geodesicFromPoints(C(-.75,.3),C(.65,-.45))),'st thin','stroke-dasharray="1.2 1.5"'));
+icons.point=dot(8,8,true,.95);
+icons.atDistance=thin('M2 8H11.8')+dot(2.7,8)+path('M7.2 7V9')+dot(12.6,8,true,.9);
+icons.geodesic=path('M2.6 12.4Q7.6 2.8 13.4 3.6',true)+dot(2.6,12.4)+dot(13.4,3.6);
+icons.bisector=line(2.3,11.6,13.7,4.4)+dot(2.8,11.2)+dot(13.2,4.8)+path('M5.2 13.4L6.2 11.6M10.4 8.2L11.4 6.4')+line(8,2.2,8,13.8,true)+path('M7.2 9.5L8.8 7.9L10.4 9.5');
+icons.angleBisector=path('M8 10.4L2.5 3M8 10.4L13.5 3')+dot(8,10.4)+line(8,10.4,8,1.8,true)+path('M5.5 5.8Q6.4 7.5 8 7.6M8 7.6Q9.6 7.5 10.5 5.8',true);
+icons.perpendicular=line(2.3,10.8,13.7,10.8)+dot(10.6,3.2)+line(10.6,4.1,10.6,10.8,true)+right(10.6,10.8);
+icons.commonPerp=path('M2.2 3.2Q5.9 5.2 5.2 13.6M13.8 3.2Q10.1 5.2 10.8 13.6')+line(6.6,8.3,9.4,8.3,true)+path('M6.4 7.1V9.4M9.5 7.1V9.4');
+icons.arc=thin('M8 2.25A5.75 5.75 0 1 1 7.99 2.25')+path('M3.7 4.18A5.75 5.75 0 0 1 12.3 4.18',true)+dot(3.7,4.18)+dot(12.3,4.18);
+icons.circle=`<circle class="st result" cx="8.1" cy="8.1" r="5.7"/>`+dot(8.1,8.1)+line(8.1,8.1,12.5,5.2);
+icons.hypercycle=path('M2.1 13.2L13.9 13.2')+path('M2.1 5.1Q8 12.8 13.9 5.1',true)+line(8.1,8.2,8.1,9.5,true)+right(8.1,9.5);
+icons.horocycle='<circle class="st result" cx="8" cy="9" r="4.5"/><path class="st thin" d="M12.5 9C14.3 7 14.3 5 13.7 3.8"/>'+dot(12.5,9);
+icons.polygon=path('M3.1 6.8L8 2.3L13.1 6.4L11.1 13.6L4.5 12.6Z',true);
 {
- const a=C(-.38,.12),g=H.geodesicFromPoints(a,C(1,0)),b=H.translatePoint(a,g,.9),m=midpoint(g,a,b);
- icons.atDistance=frame(m,.42,()=>path(full(g),'st thin')+path(seg(g,a,b),'st')+dot(a)+dot(b)+path([H.lerp(a,b,.49),H.lerp(a,b,.53)],'st'));
+ const regular=n=>Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return[8+5.5*Math.cos(a),8+5.5*Math.sin(a)];});
+ const hex=regular(7).map((p,i)=>(i?'L':'M')+p.map(x=>x.toFixed(2)).join(' ')).join('')+'Z';
+ icons.tessellation=path(hex,true)+path('M8 2.3L8 4.4M12.5 5.1L10.7 6.1M13.7 10.8L11.5 10M10.2 13.6L9.2 11.7M4.6 13.5L5.7 11.6M2.5 9.5L4.4 8.9M3.5 4.7L5.4 5.6');
 }
-{
- const g=H.geodesicFromPoints(C(-.8,.55),C(.65,-.65)),m=full(g)[Math.floor(full(g).length/2)];
- icons.geodesic=frame(m,.58,()=>boundary()+path(full(g))+dot(g.endpoints[0],.55)+dot(g.endpoints[1],.55));
-}
-{
- const a=C(-.5,.2),b=C(.42,.35),base=H.geodesicFromPoints(a,b),m=midpoint(base,a,b),f=H.canonical(base),perp=H.geodesicFromPoints(f.inv(C(0,1)),f.inv(C(0,-1)));
- icons.bisector=frame(m,.48,()=>path(seg(base,a,b),'st')+path(full(perp),'st thin','stroke-dasharray="1.2 1.4"')+dot(a)+dot(b)+dot(m,.5)+rightAngle(m,a,f.inv(C(0,1))));
-}
-{
- const v=C(.02,.12),a=C(-.7,.55),b=C(.68,.48),f=z=>H.mobiusMinus(z,v),dir=H.unit(H.add(H.unit(f(a)),H.unit(f(b)))),end=H.mobiusPlus(v,dir),bis=H.geodesicFromPoints(v,end);
- icons.angleBisector=frame(v,.56,()=>path(seg(H.geodesicFromPoints(v,a),v,a),'st')+path(seg(H.geodesicFromPoints(v,b),v,b),'st')+path(full(bis),'st thin','stroke-dasharray="1.2 1.4"')+dot(v));
-}
-{
- const g=H.geodesicFromPoints(C(-.75,-.4),C(.8,.15)),p=C(.25,.65),foot=H.pointToGeodesic(p,g).foot,perp=H.geodesicFromPoints(p,foot);
- icons.perpendicular=frame(foot,.48,()=>path(full(g),'st')+path(seg(perp,p,foot),'st')+dot(p)+rightAngle(foot,p,g.endpoints[0]));
-}
-{
- const angle=x=>C(Math.cos(x*Math.PI/180),Math.sin(x*Math.PI/180)),g1=H.geodesicFromEndpoints(angle(140),angle(220)),g2=H.geodesicFromEndpoints(angle(-40),angle(40)),cp=H.commonPerpendicular(g1,g2),m=H.lerp(cp.feet[0],cp.feet[1],.5);
- icons.commonPerp=frame(m,.57,()=>boundary()+path(full(g1),'st')+path(full(g2),'st')+path(seg(cp.geodesic,cp.feet[0],cp.feet[1]),'st')+rightAngle(cp.feet[0],cp.feet[1],g1.endpoints[0])+rightAngle(cp.feet[1],cp.feet[0],g2.endpoints[0]));
-}
-{
- const a=C(-.45,.15),b=C(.5,.35),g=H.geodesicFromPoints(a,b),m=midpoint(g,a,b);icons.arc=frame(m,.4,()=>path(seg(g,a,b,28),'st')+dot(a)+dot(b));
-}
-{
- const c=C(.28,-.12),r=.72,e=H.hyperbolicCircle(c,r);icons.circle=frame(e.center,.65,()=>path(H.sampleCircle(e.center,e.radius,44),'st')+dot(c,.75)+path([c,e.center],'st thin','stroke-dasharray="1.1 1.4"'));
-}
-{
- const g=H.geodesicFromEndpoints(C(-.9,-.436),C(.9,-.436)),hc=H.hypercycle(g,.55),branch=H.sampleHypercycle(hc)[0],m=branch[Math.floor(branch.length/2)];icons.hypercycle=frame(m,.57,()=>boundary()+path(full(g),'st thin','stroke-dasharray="1.2 1.4"')+path(branch,'st'));
-}
-{
- const xi=C(1,0),p=C(-.15,.35),hc=H.horocycle(xi,p),touch=H.lerp(xi,p,.28);icons.horocycle=frame(touch,.52,()=>boundary()+path(H.sampleCircle(hc.center,hc.radius,44),'st')+dot(xi,.8));
-}
-{
- const seed=H.seedTessellation(5,4,0).polygons[0];icons.polygon=frame(C(),.62,()=>path(poly(seed),'st','',true));
-}
-{
- const t=H.regularTiling(7,3,2),seed=t.polygons[0],v=seed[0],near=p=>Math.min(...p.map(z=>H.abs(H.sub(z,v)))),incident=t.polygons.filter(p=>near(p)<1e-6),extra=t.polygons.filter(p=>!incident.includes(p)).sort((a,b)=>near(a)-near(b)).slice(0,2),chosen=[...incident,...extra];
- icons.tessellation=frame(v,.66,()=>chosen.map(p=>path(poly(p),'st','',true)).join(''));
-}
-{
- const t=H.triangleTiling(2,3,7,3),seed=t.triangles[0],centre=seed.points[0],near=x=>Math.min(...x.points.map(z=>H.abs(H.sub(z,centre)))),chosen=t.triangles.filter(x=>near(x)<1e-6).slice(0,5);
- icons.triangleTiling=frame(centre,.27,()=>chosen.map(tri=>(tri.shaded?path(poly(tri.points),'sf','fill-opacity=".28"',true):'')+path(poly(tri.points),'st','',true)).join(''));
-}
-{
- const t=H.triangleTiling(2,3,7,2),main=t.triangles.find(x=>x.shaded)||t.triangles[0],centre=main.points[0],near=x=>Math.min(...x.points.map(z=>H.abs(H.sub(z,centre)))),chosen=t.triangles.filter(x=>near(x)<1e-6).slice(0,4);
- icons.fundamental=frame(centre,.27,()=>chosen.filter(x=>x!==main).map(tri=>path(poly(tri.points),'st thin','opacity=".55"',true)).join('')+path(poly(main.points),'sf','fill-opacity=".45"',true)+path(poly(main.points),'st','',true));
-}
-{
- const f=GTRI.figure({pattern:'UUU',crossed:false,gramCrossed:false,vertices:[.9,.9,.9]}),gtPoints=f.sides.flatMap(side=>[side.a,side.b]).filter(Boolean),centre=H.scale(gtPoints.reduce(H.add,C()),1/gtPoints.length);
- icons.generalizedTriangle=frame(centre,.65,()=>{let body='';for(const side of f.sides)body+=path(seg(f.geodesics[side.line],side.a,side.b),'st');for(let k=0;k<3;k++)body+=path(seg(f.orthogeodesics[k],f.feet[k][0].point,f.feet[k][1].point),'st thin','stroke="var(--accent)" stroke-dasharray="1.3 1.3"');return body;});
-}
-const triangle=[C(-.55,.02),C(-.28,.34),C(-.08,.08)],mirror=H.geodesicFromPoints(C(-1,0),C(1,0));
-{
- const image=triangle.map(z=>H.reflectPoint(z,mirror)),all=[...triangle,...image],m=H.scale(all.reduce(H.add,C()),1/all.length);
- icons.reflect=frame(m,.6,()=>path(full(mirror),'st thin','stroke-dasharray="1.2 1.4"')+path(poly(triangle),'st','',true)+path(poly(image),'st','stroke="var(--accent)"',true));
-}
-{
- const a=C(.04,-.02),image=triangle.map(z=>rotate(z,a,Math.PI/2)),all=[...triangle,...image],m=H.scale(all.reduce(H.add,C()),1/all.length),arc=Array.from({length:13},(_,i)=>H.add(a,H.scale(C(Math.cos(i*Math.PI/24),Math.sin(i*Math.PI/24)),.42)));
- icons.rotate=frame(m,.7,()=>path(poly(triangle),'st','',true)+path(poly(image),'st','stroke="var(--accent)"',true)+path(arc,'st thin')+dot(a,.6)+path([arc.at(-2),arc.at(-1)],'st'));
-}
-{
- const g=mirror,L=.95,image=triangle.map(z=>translate(z,g,L)),all=[...triangle,...image],m=H.scale(all.reduce(H.add,C()),1/all.length),start=H.scale(triangle.reduce(H.add,C()),1/3),end=translate(start,g,L);
- icons.translate=frame(m,.68,()=>path(full(g),'st thin','stroke-dasharray="1.2 1.4"')+path(poly(triangle),'st','',true)+path(poly(image),'st','stroke="var(--accent)"',true)+path([start,end],'st thin')+path([H.lerp(start,end,.88),end],'st'));
-}
-{
- const a=C(.1,-.08),image=triangle.map(z=>rotate(z,a,2.1)),all=[...triangle,...image],m=H.scale(all.reduce(H.add,C()),1/all.length);
- icons.applyIsometry=frame(m,.7,()=>path(poly(triangle),'st','',true)+path(poly(image),'st','stroke="var(--accent)"',true)+path(H.sampleGeodesic(H.geodesicFromPoints(a,C(.8,.45)),28),'st thin','stroke-dasharray="1.2 1.4"')+dot(a,.6));
-}
-{
- const a=C(.12,-.04),ends=[.22,.42].map(radius=>H.hyperbolicCircle(a,radius));
- icons.coordinateGrid=frame(a,.65,()=>ends.map(e=>path(H.sampleCircle(e.center,e.radius,34),'st thin')).join('')+[0,1,2].map(i=>{const end=rotate(C(.95,0),a,i*Math.PI/3);return path(full(H.geodesicFromPoints(a,end)),'st');}).join('')+dot(a,.6));
-}
+icons.triangleTiling=path('M8 2.4L13.5 12.8H2.5Z',true)+path('M8 2.4L8 12.8M2.5 12.8L10.8 7.6M13.5 12.8L5.2 7.6M5.2 7.6H10.8',false,'fill-opacity="0"')+path('M5.2 7.6L8 12.8H2.5Z',true,'fill-opacity="0.18"');
+icons.fundamental=path('M8 2.5L11.6 4.3L13.5 8.2L11.6 12L8 13.5L4.4 12L2.5 8.2L4.4 4.3Z',true,'fill-opacity="0.22"')+path('M5.5 3.1L6.1 4.2M10.2 11.8L10.8 13M3 9.4L4.2 8.9M11.8 7.4L13 8M5.5 12.7L7.1 13.5M4.8 13.4L5.3 12.3M9.1 2.5L10.7 3.3M10 2.1L10.5 3.2');
+icons.generalizedTriangle=path('M2.6 12.8L13.2 13.5L7.8 2.4Z',true)+path('M4.4 10.2L3 7.1M9.2 10.9L12.4 7.6M7.5 6.5L10.7 4.4')+path('M3.7 8.7L5.1 7.5M10.3 9.5L11.6 8.3M8.5 5.1L9.8 4.1');
+icons.coordinateGrid='<circle class="st thin" cx="8" cy="8" r="5.8"/><circle class="st thin" cx="8" cy="8" r="3.4"/>'+line(8,1.8,8,14.2,true)+line(2.2,8,13.8,8,true)+dot(8,8);
+icons.reflect=line(8,2,8,14)+thin('M8 2V14')+path('M2.2 10.6L4.8 11.9L3.1 13.5Z')+path('M13.8 2.5L11.2 3.8L12.9 5.4Z',true);
+icons.rotate=thin('M4.5 10.5A3.8 3.8 0 0 1 11.5 4.2')+path('M10 2.6L13.1 3.5L13.7 6.6')+neutralTriangle(2.4,9)+path('M11 5.1L13.6 4.3L13.1 7Z',true)+dot(8,8);
+icons.translate=neutralTriangle(2.1,8.4)+path('M11.1 10.8L13.8 11.7L12.5 13.4Z',true)+line(4.1,7.7,12,7.7,true)+path('M9.9 6.3L12 7.7L9.9 9.1',true);
+icons.applyIsometry='<text x="8" y="11.8" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="7.5" font-weight="650" fill="currentColor">iso</text>';
 function source(){return'/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+Object.entries(icons).map(([key,value])=>` ${key}:${JSON.stringify(value)}`).join(',\n')+'\n};\n/* END GENERATED HYPERBOLIC ICONS */';}
 const models={};
 {
- const g1=H.geodesicFromEndpoints(H.fromUhp(C(-3.5,0)),H.fromUhp(C(.5,0))),g2=H.geodesicFromEndpoints(H.fromUhp(C(-.5,0)),H.fromUhp(C(3.5,0))),cross=H.geodesicIntersection(g1,g2);
- models.disk=frame(cross,.64,()=>boundary()+path(full(g1),'st')+path(full(g2),'st'));
- models.klein=frame(cross,.64,()=>boundary()+path(full(g1).map(H.klein),'st')+path(full(g2).map(H.klein),'st'));
- const axis='<path class="st thin" d="M1.8 12h12.4"/>',samples=[full(g1).map(H.uhp),full(g2).map(H.uhp)],scale=1.8;
- const half=(points,cls)=>{const d=points.map((z,i)=>`${i?'L':'M'}${dec(8+z.x*scale)} ${dec(12-z.y*scale)}`).join('');return`<path class="${cls}" d="${d}"/>`;};
- models.halfplane=axis+half(samples[0],'st')+half(samples[1],'st');
+ const angle=a=>C(Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)),g1=H.geodesicFromEndpoints(angle(0),angle(90)),g2=H.geodesicFromEndpoints(angle(150),angle(290)),samples=[H.sampleGeodesic(g1,30),H.sampleGeodesic(g2,30)];
+ const pts=(z,klein=false)=>({x:8+(klein?H.klein(z).x:z.x)*6.08,y:8-(klein?H.klein(z).y:z.y)*6.08}),data=(points,klein=false)=>`M${points.map((z,i)=>{const p=pts(z,klein);return`${i?'L':''}${p.x.toFixed(2)} ${p.y.toFixed(2)}`;}).join('')}`,circle=`<circle class="st thin" cx="8" cy="8" r="6.08"/>`;
+ models.disk=circle+path(data(samples[0]),true)+path(data(samples[1]));
+ models.klein=circle+path(data(samples[0],true),true)+path(data(samples[1],true),true);
+ const halfSamples=[[-1.4,1.85],[1.6,1.85]].map(([cx,r])=>Array.from({length:41},(_,i)=>H.C(cx-r*Math.cos(i*Math.PI/40),r*Math.sin(i*Math.PI/40))));
+ models.halfplane='<path class="st thin" d="M1.8 12h12.4"/>'+halfSamples.map((points,i)=>`M${points.map((z,j)=>{const p=H.uhp(z),x=8+p.x*1.75,y=12-p.y*1.75;return`${j?'L':''}${x.toFixed(2)} ${y.toFixed(2)}`;}).join('')}`).map(data=>path(data,true)).join('');
 }
 let output=html.replace(/\/\* BEGIN GENERATED HYPERBOLIC ICONS \*\/[\s\S]*?\/\* END GENERATED HYPERBOLIC ICONS \*\//,()=>source());
 for(const[name,body]of Object.entries(models)){const re=new RegExp(`<!-- GENERATED MODEL ICON ${name} -->[\\s\\S]*?<!-- END GENERATED MODEL ICON ${name} -->`);output=output.replace(re,`<!-- GENERATED MODEL ICON ${name} -->${body}<!-- END GENERATED MODEL ICON ${name} -->`);}
