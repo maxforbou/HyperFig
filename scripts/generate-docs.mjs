@@ -102,7 +102,7 @@ const extraShortcuts=[
  ['Shift+pointer','Multi-select','Add or remove objects from the current selection.'],
  ['Space / Tab','Cycle candidates','Cycle overlapping objects accepted by the current tool or construction step. Space+drag pans instead.'],
  ['Alt / Shift while placing a point','Free point','Temporarily disable snapping so the new point does not acquire an on-object parent.'],
- ['Mouse wheel / trackpad scroll','Pan','Vertical scroll pans vertically; Shift+wheel or horizontal trackpad scroll pans horizontally. Plain empty-space dragging under Select makes a selection rectangle.'],
+ ['Mouse wheel / trackpad scroll','Pan','Wheel-down moves content up, capped at about 50 screen pixels per notch; small trackpad deltas move 1:1. Shift+wheel or horizontal trackpad scroll pans horizontally. Plain empty-space dragging under Select makes a selection rectangle.'],
  ['Ctrl+wheel / trackpad pinch','Zoom','Zoom smoothly about the cursor, from 25% to 4000%. The model is kept partly in view.'],
  ['Space+drag / middle-drag','Pan','Pan without changing the current selection. Mouse-wheel and drag pans are clamped so the canvas cannot become empty.'],
  ['Home / Recentre / empty Select double-click','Recentre','Restore the fitted view. The Recentre button appears when the view differs from fit.'],
