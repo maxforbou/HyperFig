@@ -755,6 +755,28 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('fig-purple UI passes contrast checks and leaves drawing exports byte-identical',async()=>{
+  const hex=s=>/^#[0-9a-f]{6}$/i.test(s.trim()),channel=h=>parseInt(h,16)/255,lum=h=>{const c=[channel(h.slice(1,3)),channel(h.slice(3,5)),channel(h.slice(5,7))].map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return.2126*c[0]+.7152*c[1]+.0722*c[2];},ratio=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+  const {browser,page,errors}=await launch();
+  try{
+   for(const file of['index.html','hypertrig.html','docs.html']){
+    await page.goto('file://'+path.join(root,file));
+    for(const theme of['light','dark']){
+     const values=await page.evaluate(theme=>{if(window.HyperFig){HyperFig.state.theme=theme;HyperFig.syncUI();}else document.documentElement.dataset.theme=theme;const css=getComputedStyle(document.documentElement);const read=k=>css.getPropertyValue(k).trim();return{accent:read('--accent'),sel:read('--sel'),primaryBg:read('--primary-bg'),primaryInk:read('--primary-ink'),selection:read('--selection'),styleAccent:read('--style-accent'),drawAccent:read('--draw-accent')};},theme);
+     for(const key of['accent','sel','primaryBg','primaryInk'])assert(hex(values[key]),`${file} ${theme} invalid ${key}: ${values[key]}`);
+     assert(values.accent===(theme==='light'?'#6B2D5C':'#E1A6D0'),`${file} ${theme} accent`);
+     assert(ratio(values.accent,values.sel)>=4.5&&ratio(values.primaryInk,values.primaryBg)>=4.5,`${file} ${theme} contrast: ${JSON.stringify(values)}`);
+     if(file==='index.html')assert(ratio(values.selection,theme==='light'?'#ffffff':'#20242a')>=4.5&&values.styleAccent===(theme==='light'?'#1769aa':'#67b7ed'),'selection and drawing accent unchanged');
+     if(file==='hypertrig.html')assert(values.drawAccent===(theme==='light'?'#1769aa':'#67b7ed'),'HyperTrig drawings do not inherit the UI accent');
+    }
+   }
+   await page.goto('file://'+path.join(root,'index.html'));
+   const old=spawnSync('git',['show','4ed56a1:index.html'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});assert(old.status===0,old.stderr);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});const baseline=path.join(root,'.scratch','round48-before-index.html');fs.writeFileSync(baseline,old.stdout);
+   const draw=async file=>{await page.goto('file://'+file);await page.waitForFunction(()=>window.HyperFig);return page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.25,.2)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('log(2)')});fr.newObject('polygon',{parents:[A.id,B.id,fr.constructPoint(H.C(.1,.45)).id]});fr.state.view.model='disk';fr.render();window.confirm=()=>false;const state=saveText(),scene=()=>{HyperFigApp.loadScene(state);fr.state.view.model='disk';fr.render();return{tikz:fr.exportTikZ(),svg:fr.exportSVG()};};return[scene(),scene()];});};
+   const before=await draw(baseline),after=await draw(path.join(root,'index.html'));assert(JSON.stringify(after)===JSON.stringify(before),'SVG/TikZ changed beyond the interface theme');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
   const {browser,page,errors}=await launch();
   try{
