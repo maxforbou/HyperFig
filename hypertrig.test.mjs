@@ -140,11 +140,6 @@ test('identities panel passes the selected solution and the right-angle indices 
  assert(/\{solution:sol,right\}/.test(pageSource),'renderIdentities must call GTRI.identities with {solution, right}');
  assert(/const sol=solutions\[selected\]/.test(pageSource),'selected solution must be used');
 });
-test('every V vertex field has a right-angle checkbox that writes pi/2',()=>{
- assert(/rightbox/.test(pageSource)&&/rightAngles/.test(pageSource),'right-angle state missing');
- assert(/field\.value='π\/2'/.test(pageSource),'checkbox must fill π/2');
- assert(/pi\/2/.test(pageSource),'parser form pi/2 must be used');
-});
 test('crossed patterns with a V vertex show the plain/crossed note and the type of each solution',()=>{
  assert(/same three geodesics/.test(pageSource)&&/π − the interior angle/.test(pageSource),'crossed note missing');
  assert(/crossing vertex/.test(pageSource),'crossing vertex not shown');
@@ -486,5 +481,18 @@ test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the tr
   assert(!errors.length,errors.join(' | '));
  });
 });
+test('vertex values infer ideal and right angles, with no checkbox controls and legacy flag mapping',async()=>{
+ await withPage(async(page,errors)=>{
+  assert(!/rightbox|idealbox/.test(pageSource),'ideal/right checkbox code must be gone');
+  await page.click('.pattern[data-pattern="III"]');await page.evaluate(()=>{GTRIPage.setIdeal(0,true);GTRIPage.set(1,'0.8');GTRIPage.set(2,'0.9');GTRIPage.solve();});const old=await page.evaluate(()=>GTRIPage.state());assert(old.internals==='AII'&&old.solutions.length===1,'legacy ideal flag still maps to AII');
+  await page.evaluate(()=>{GTRIPage.set(0,'0deg');GTRIPage.solve();});const zero=await page.evaluate(()=>GTRIPage.state());assert(zero.internals===old.internals&&JSON.stringify(zero.solutions)===JSON.stringify(old.solutions),'typed zero gives the same solutions and pattern as the old ideal checkbox');
+  await page.evaluate(()=>GTRIPage.set(0,''));const cleared=await page.evaluate(()=>GTRIPage.state());assert(cleared.internals==='III'&&!cleared.ideal.length,'clearing the vertex returns to the previous ordinary pattern');
+  await page.evaluate(()=>{rightAngles.add(0);GTRIPage.set(1,'0.4');GTRIPage.set(2,'0.4');GTRIPage.set(0,'pi/2');GTRIPage.solve();});const right=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(right.internals==='III'&&right.right.includes(0)&&right.solutions.length>0,'right angle evaluates and names an ordinary right triangle');
+  await page.evaluate(()=>{GTRIPage.set(0,'90deg');GTRIPage.solve();});const degree=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(JSON.stringify(degree.solutions)===JSON.stringify(right.solutions)&&degree.internals==='III','90deg parses as π/2 without changing the solution classification');
+  await page.evaluate(()=>{GTRIPage.set(0,'π/2');GTRIPage.solve();});const radians=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(JSON.stringify(radians.solutions)===JSON.stringify(right.solutions),'π/2 gives the same right-angle data as pi/2');
+  assert(await page.locator('#q0').getAttribute('title')==='0 = asymptotic (ideal), π/2 = right angle','field tooltip describes the conventions honestly');assert(!errors.length,errors.join(' | '));
+ });
+});
+
 function status0(){return false;}
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
