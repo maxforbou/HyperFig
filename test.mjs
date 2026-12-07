@@ -44,6 +44,12 @@ test('named expression parameters support exact references, Unicode, evaluation 
  const legacy=H.parseExpr('acosh(2)+1/4');close(H.evalExpr(legacy),Math.acosh(2)+.25,1e-12,'existing formula grammar is unchanged');
 });
 
+test('TikZ parameter formulas use portable PGF Math without unsupported functions',()=>{
+ const pgf=P('pgfExpression'),acosh=pgf(H.parseExpr('acosh(2)+t'),{t:.25});assert(!acosh.includes('acosh')&&acosh.includes('log2(')&&acosh.includes('sqrt(')&&acosh.includes('0.25'),acosh);
+ const log=pgf(H.parseExpr('log(8,2)+t'),{t:.25});assert(log==='3.25'&&!/ln\(/.test(log),'direct logarithms retain their established numeric export: '+log);
+ assert(!pgf(H.parseExpr('asinh(t)'),{t:1}).includes('asinh'));assert(!pgf(H.parseExpr('atanh(t)'),{t:.5}).includes('atanh'));
+});
+
 test('band model is the centred exponential chart with horizontal real-axis geodesic',()=>{
  for(const z of[H.C(),H.C(-.4,.2),H.C(.3,-.35),H.C(.7,.1)]){const back=H.fromBand(H.band(z));close(H.abs(H.sub(back,z)),0,1e-10,'band/disk round trip');}
  for(const x of[-.8,-.4,0,.3,.8])close(H.band(H.C(x,0)).y,0,1e-12,'a diameter through the centre is the horizontal axis');
@@ -497,6 +503,13 @@ test('a measurement is only made for a pairing that can be measured',()=>{
 });
 // ---- Round 6: style presets, per-object overrides, the canvas context menu ----
 test('no preset draws a frame around a label: node styles set text=, never draw=',()=>{for(const name of P('PRESET_NAMES')){const doc=PREAMBLE(name);assertNoNodeFrames(doc);const t=nodeStyleText(doc,'label');assert(t!==null&&/text=/.test(t)&&!/draw/.test(t),`${name} label style: ${t}`);}const doc=context.tikzDocument([{id:'l',kind:'label',styleName:'label',style:'label',point:C(0,0),text:'$A$'}],'disk','colour');assertNoNodeFrames(doc);const l=doc.split('\n').find(l=>/^\\hypLabel/.test(l));assert(l&&!/draw=/.test(l),'label item carries a stroke: '+l);});
+test('exact and decimal measurement values include arccosh and respect their display mode',()=>{
+ const ac=Math.acosh(2);eq(P('exactValue')(ac),'acosh 2');eq(P('exactLaTeX')(ac),'\\operatorname{arccosh} 2');
+ const exact=vm.runInContext('annotationText',context)(null,'length',ac,2,null,'radians','exact');eq(exact.text,'acosh 2');eq(exact.tex,'$\\operatorname{arccosh} 2$');
+ const decimal=vm.runInContext('annotationText',context)(null,'length',ac,2,null,'radians','decimal');eq(decimal.text,ac.toFixed(2));eq(decimal.tex,'$'+ac.toFixed(2)+'$');
+ const angle=vm.runInContext('annotationText',context)(null,'angle',Math.PI/3,2,null,'radians','decimal');eq(angle.text,Number(Math.PI/3).toFixed(2));
+});
+
 test('style presets are complete stylesheets and the preset drives the TikZ style keys',()=>{
  for(const name of P('PRESET_NAMES')){const p=PRESETS[name];for(const key of KEYS){const s=p.styles[key];assert(s&&s.color&&Number(s.width)>0,`${name}.${key} incomplete`);}assert(p.palette.length>=4,`${name} palette`);}
  const paper=PREAMBLE('paper'),lecture=PREAMBLE('lecture');
@@ -2121,10 +2134,13 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.evaluate(()=>HyperFig.undo());close(await page.evaluate(()=>parameterValues().t),.2,1e-12,'undo restores value before drag');
    const roundtrip=await page.evaluate(saved=>{HyperFigApp.loadScene(JSON.stringify(saved));const fr=HyperFig,c=fr.state.objects.find(o=>o.type==='circle');return{params:fr.state.parameters,radius:fr.resolve(c.id).radius,expr:H.pretty(c.radius)};},live.saved);
    assert(roundtrip.params.length===1&&roundtrip.radius===live.expected&&roundtrip.expr==='acosh 2 + t','save/load preserves parameters and expressions');
+   await page.fill('#gridStep','t/4');await page.locator('#gridStep').press('Tab');await page.fill('#angleSnap','2*t');await page.locator('#angleSnap').press('Tab');
+   const settings=await page.evaluate(()=>({grid:objectNumber(HyperFig.state.gridStep),angle:objectNumber(HyperFig.state.angleSnap),saved:JSON.parse(saveText())}));close(settings.grid,.15,1e-12,'grid spacing evaluates t/4');close(settings.angle,1.2,1e-12,'angle snapping evaluates 2*t');assert(settings.saved.gridStep.k==='op'&&settings.saved.angleSnap.k==='op','grid and angle expressions persist in JSON');
    const playBefore=await page.evaluate(()=>({value:parameterValues().t,history:history.length}));await page.click('#paramPlay0');await page.waitForTimeout(220);const running=await page.evaluate(()=>({running:parameterAnimations.size,history:history.length}));assert(running.running===1,'play button starts animation');await page.click('#paramPlay0');const stopped=await page.evaluate(()=>({running:parameterAnimations.size,history:history.length,value:parameterValues().t}));assert(stopped.running===0&&stopped.history===running.history+1&&stopped.value!==playBefore.value&&running.history===playBefore.history,'pause creates one history step, not one per animation tick: '+JSON.stringify({playBefore,running,stopped}));
-   const frames=await page.evaluate(async()=>{window.confirm=()=>true;const before=parameterValues().t,tikz=await exportAnimationFrames('t',4,'tikz'),svg=await exportAnimationFrames('t',4,'svg'),header=b=>b.slice(0,4).arrayBuffer().then(a=>[...new Uint8Array(a)]);return{tikCount:tikz.count,tikFiles:tikz.files.map(f=>f.name),tikHeader:await header(tikz.blob),wrapper:tikz.files.at(-1).data,svgCount:svg.count,svgFiles:svg.files.map(f=>f.name),svgHeader:await header(svg.blob),before,after:parameterValues().t};});
-   assert(frames.tikCount===5&&frames.tikFiles.length===5&&frames.tikFiles.at(-1)==='beamer.tex'&&frames.wrapper.includes('\\foreach')&&frames.wrapper.includes('documentclass{beamer}'),'four TikZ frames plus beamer wrapper: '+frames.tikFiles);
+   const frames=await page.evaluate(async()=>{window.confirm=()=>true;const before=parameterValues().t,tikz=await exportAnimationFrames('t',4,'tikz'),svg=await exportAnimationFrames('t',4,'svg'),header=b=>b.slice(0,4).arrayBuffer().then(a=>[...new Uint8Array(a)]);return{tikCount:tikz.count,tikFiles:tikz.files,tikHeader:await header(tikz.blob),wrapper:tikz.files.at(-1).data,svgCount:svg.count,svgFiles:svg.files.map(f=>f.name),svgHeader:await header(svg.blob),before,after:parameterValues().t};});
+   assert(frames.tikCount===5&&frames.tikFiles.length===5&&frames.tikFiles.at(-1).name==='beamer.tex'&&frames.wrapper.includes('\\foreach')&&frames.wrapper.includes('documentclass{beamer}')&&frames.wrapper.includes('{000,001,002,003}'),'four TikZ frames plus beamer wrapper: '+frames.tikFiles);
    assert(frames.svgCount===4&&frames.svgFiles.length===4&&frames.svgFiles.every((n,i)=>n===`frame-00${i}.svg`),'four SVG frames: '+frames.svgFiles);
+   const frameDir=path.join(root,'.scratch','round50-frame-check');fs.mkdirSync(frameDir,{recursive:true});for(const file of frames.tikFiles)fs.writeFileSync(path.join(frameDir,file.name),file.data);const beamer=spawnSync('latexmk',['-pdf','-interaction=nonstopmode','-halt-on-error','-outdir=out','beamer.tex'],{cwd:frameDir,encoding:'utf8',timeout:120000});assert(beamer.status===0,'beamer wrapper compiles generated frames: '+beamer.stdout+beamer.stderr);assert(fs.existsSync(path.join(frameDir,'out','beamer.pdf')),'beamer PDF exists');
    assert(frames.tikHeader.join(',')==='80,75,3,4'&&frames.svgHeader.join(',')==='80,75,3,4','valid ZIP signatures');assert(frames.before===frames.after,'frame export restores current parameter value');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -2164,6 +2180,19 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const repeated=await other.evaluate(async()=>{const json=saveText(),compressed=await transformDeflate(new TextEncoder().encode(json)),decoded=new TextDecoder().decode(await transformDeflate(compressed,true));return decoded===json;});assert(repeated,'deflate round trip preserves JSON byte for byte');
    assert(!errors.length,errors.join(' | '));
   }finally{if(other)await other.close();await browser.close();}
+ });
+ test('measurement and scene value display modes render exact or decimal values in every export',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const setup=await page.evaluate(()=>{const fr=HyperFig,A=fr.constructPoint(H.C()),B=fr.constructPoint(H.C(Math.tanh(Math.acosh(2)/2),0)),m=fr.newObject('measure',{parents:[A.id,B.id],mode:'distance',show:true});fr.commit();fr.render();window.confirm=()=>true;const tex=fr.exportTikZ(),svg=fr.exportSVG();fr.selected=new Set([m.id]);fr.updateInspector();return{id:m.id,tex,svg};});
+   const exactLabel=await page.evaluate(id=>annotationItems(objectById(id),'disk',true).at(-1).text,setup.id);assert(exactLabel==='$\\operatorname{arccosh} 2$',exactLabel);assert(setup.tex.includes('\\operatorname{arccosh} 2'),'TikZ arccosh export');assert(setup.svg.includes('arccosh'),'SVG arccosh rendering');
+   await page.selectOption('#valueDisplay','decimal');const decimal=await page.evaluate(id=>annotationItems(objectById(id),'disk',true).at(-1).text,setup.id);assert(decimal==='$1.32$',decimal);
+   await page.click('#tab-settings');await page.selectOption('#valueLabels','decimal');const globalDecimal=await page.evaluate(id=>annotationItems(objectById(id),'disk',true).at(-1).text,setup.id);assert(globalDecimal==='$1.32$',globalDecimal);
+   await page.click('#tab-selection');await page.selectOption('#valueDisplay','exact');const specific=await page.evaluate(id=>({text:annotationItems(objectById(id),'disk',true).at(-1).text,scene:JSON.parse(saveText())}),setup.id);assert(specific.text==='$\\operatorname{arccosh} 2$',specific.text);assert(specific.scene.objects[2].valueDisplay==='exact'&&specific.scene.valueLabels==='decimal','per-measurement override is saved independently of the global default');
+   const roundtrip=await page.evaluate(scene=>{HyperFigApp.loadScene(JSON.stringify(scene));return{mode:HyperFig.state.valueLabels,obj:HyperFig.state.objects[2].valueDisplay,text:annotationItems(HyperFig.state.objects[2],'disk',true).at(-1).text};},specific.scene);assert(roundtrip.mode==='decimal'&&roundtrip.obj==='exact'&&roundtrip.text==='$\\operatorname{arccosh} 2$','save/load preserves both value display settings');
+   const angle=await page.evaluate(()=>{const fr=HyperFig;fr.state.objects=[];const A=fr.constructPoint(H.C()),B=fr.constructPoint(H.C(.4,0)),C=fr.constructPoint(H.C(0,.4)),m=fr.newObject('measure',{parents:[A.id,B.id,C.id],mode:'angle',show:true,valueDisplay:'decimal'});fr.commit();fr.render();return{text:annotationItems(m,'disk',true).at(-1).text,expected:measureData(m).value.toFixed(2),tex:fr.exportTikZ(),svg:fr.exportSVG()};});assert(angle.text==='$'+angle.expected+'$','decimal angle label: '+angle.text);assert(angle.tex.includes(angle.expected)&&!angle.tex.includes('\\frac{\\pi}{2}'),'TikZ honours decimal angle display');assert(angle.svg.includes(angle.expected),'SVG honours decimal angle display');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
  });
  }
 
