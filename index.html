@@ -253,6 +253,12 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label>
    <span id="triCount" class="tilecount" role="status"></span>
   </div>
+  <div class="optgroup" data-options-for="generalizedTriangle">
+   <label for="gtVariant">Pattern</label><select id="gtVariant"><option>III</option><option>IIU</option><option>×IIU</option><option>IUU</option><option>×IUU</option><option>UUU</option><option>×UUU</option></select>
+   <span id="gtFields" style="display:inline-grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px"></span>
+   <label for="gtSolution" id="gtSolutionRow" hidden>Solution <select id="gtSolution"></select></label>
+   <button id="gtSolve">Solve</button><span id="gtStatus" class="small"></span>
+  </div>
  </div>
 </section>
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg><div id="labelLayer" aria-hidden="true"></div></main></div>
@@ -349,6 +355,168 @@ const io = (() => {
 const STORAGE_MIGRATIONS=[['hyperdraw.theme','hyperfig.theme'],['hyperdraw.exportOptions','hyperfig.exportOptions'],['hyperdraw.tikzExport','hyperfig.tikzExport']];
 function migrateStorage(){try{for(const[oldKey,newKey]of STORAGE_MIGRATIONS){const value=localStorage.getItem(oldKey);if(value===null)continue;if(localStorage.getItem(newKey)===null)localStorage.setItem(newKey,value);localStorage.removeItem(oldKey);}}catch(e){}}
 migrateStorage();
+
+// ==== GTRI ENGINE (pure) ====
+/* Lorentzian generalized-triangle engine. No DOM or non-Math dependencies.
+ * Pair index 0 is (g2,g3), 1 is (g1,g3), 2 is (g1,g2) (zero-based:
+ * 0:(1,2), 1:(0,2), 2:(0,1)). vertex[k] is angle/distance for that pair;
+ * side[i] lies on geodesic i. Plain U entries are -cosh(d). Crossed signs:
+ * one U: +cosh(d); two U: [+,-] in U-index order; UUU: [+,-,-].
+ * All UUU sides are signed: plain sides are positive and crossed sides may
+ * be negative. Other sides and all inputs are ordinary positive lengths.
+ */
+const GTRI=(()=>{
+'use strict';
+const EPS=1e-10, TAU=2*Math.PI;
+const patternNames=['III','IIA','IAA','AAA','IIU','IAU','AAU','IUU','AUU','UUU'];
+const patterns=patternNames.map(name=>({name,types:name.split(''),ideal:[...name].filter(x=>x==='A').length,dof:3-[...name].filter(x=>x==='A').length,crossable:name.includes('U')}));
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]-a[2]*b[2];
+const norm=(a,k=1)=>{const s=Math.sqrt(Math.abs(dot(a,a)));return a.map(x=>k*x/s);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],-(a[0]*b[1]-a[1]*b[0])];
+const det=G=>G[0][0]*(G[1][1]*G[2][2]-G[1][2]*G[2][1])-G[0][1]*(G[1][0]*G[2][2]-G[1][2]*G[2][0])+G[0][2]*(G[1][0]*G[2][1]-G[1][1]*G[2][0]);
+function inverse(G){const d=det(G),a=G[0][0],b=G[0][1],c=G[0][2],e=G[1][1],f=G[1][2],h=G[2][2];return [[(e*h-f*f)/d,(c*f-b*h)/d,(b*f-c*e)/d],[(c*f-b*h)/d,(a*h-c*c)/d,(b*c-a*f)/d],[(b*f-c*e)/d,(b*c-a*f)/d,(a*e-b*b)/d]];}
+function getPattern(pattern){return typeof pattern==='string'?patterns.find(p=>p.name===pattern):pattern;}
+// Patterns with a V vertex always use the plain Gram matrix (spec 3b/3c): a crossed figure is selected
+// by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
+function signs(p,crossed){const s=p.types.map(t=>t==='I'||t==='A'?-1:-1);if(!crossed||p.types.includes('I'))return s;const us=p.types.map((t,i)=>t==='U'?i:-1).filter(i=>i>=0);if(us.length===1)s[us[0]]=1;else if(us.length===2)s[us[0]]=1;else if(us.length===3)s[0]=1;return s;}
+function gram(pattern,crossed,vertices){const p=getPattern(pattern),s=signs(p,crossed),G=[[1,0,0],[0,1,0],[0,0,1]],ij=[[1,2],[0,2],[0,1]];for(let k=0;k<3;k++){const v=vertices[k],g=p.types[k]==='I'?-Math.cos(v):p.types[k]==='A'?-1:s[k]*Math.cosh(v);const [i,j]=ij[k];G[i][j]=G[j][i]=g;}return G;}
+function realizable(pattern,crossed,vertices){return vertices.every((v,i)=>getPattern(pattern).types[i]==='A'||Number.isFinite(v)&&v>0&&(getPattern(pattern).types[i]!=='I'||v<Math.PI))&&det(gram(pattern,crossed,vertices))<0;}
+// Jacobi eigendecomposition of a real symmetric 3x3 matrix. Q has eigenvectors as columns.
+function eigenSymmetric(A){const a=A.map(r=>r.slice()),q=[[1,0,0],[0,1,0],[0,0,1]];for(let sweep=0;sweep<64;sweep++){let p=0,r=1,m=Math.abs(a[0][1]);if(Math.abs(a[0][2])>m){p=0;r=2;m=Math.abs(a[0][2]);}if(Math.abs(a[1][2])>m){p=1;r=2;m=Math.abs(a[1][2]);}if(m<1e-14)break;const app=a[p][p],arr=a[r][r],apq=a[p][r],tau=(arr-app)/(2*apq),t=(tau>=0?1:-1)/(Math.abs(tau)+Math.sqrt(1+tau*tau)),c=1/Math.sqrt(1+t*t),s=t*c;for(let k=0;k<3;k++)if(k!==p&&k!==r){const akp=a[k][p],akr=a[k][r];a[k][p]=a[p][k]=c*akp-s*akr;a[k][r]=a[r][k]=s*akp+c*akr;}a[p][p]=app-t*apq;a[r][r]=arr+t*apq;a[p][r]=a[r][p]=0;for(let k=0;k<3;k++){const qkp=q[k][p],qkr=q[k][r];q[k][p]=c*qkp-s*qkr;q[k][r]=s*qkp+c*qkr;}}return {values:[a[0][0],a[1][1],a[2][2]],vectors:q};}
+function normalsFromGram(G){const e=eigenSymmetric(G),time=e.values.findIndex(x=>x<0);if(time<0||e.values.filter(x=>x<0).length!==1)throw Error('Gram matrix does not have signature (2,1)');const space=[0,1,2].filter(k=>k!==time);return [0,1,2].map(i=>[...space.map(k=>Math.sqrt(Math.abs(e.values[k]))*e.vectors[i][k]),Math.sqrt(Math.abs(e.values[time]))*e.vectors[i][time]]);}
+function gramOfRows(N){return N.map(a=>N.map(b=>dot(a,b)));}
+function diskPoint(p){const t=p[2];return {x:p[0]/(1+t),y:p[1]/(1+t)};}
+function idealPoint(p){return {x:p[0]/p[2],y:p[1]/p[2]};}
+function geodesic(n){const r=Math.hypot(n[0],n[1]);if(r<1e-14)return {diameter:true,a:{x:-1,y:0},b:{x:1,y:0},center:{x:0,y:0},radius:Infinity};const a=n[0]/r,b=n[1]/r,h=n[2]/r,w=Math.sqrt(Math.max(0,1-h*h));return {diameter:Math.abs(h)<1e-12,a:{x:h*a-w*b,y:h*b+w*a},b:{x:h*a+w*b,y:h*b-w*a},center:Math.abs(h)<1e-12?{x:0,y:0}:{x:a/h,y:b/h},radius:Math.abs(h)<1e-12?Infinity:Math.sqrt(Math.max(0,1/(h*h)-1))};}
+function vertexValueFromDual(types,k,M){return M[k][k];}
+function sidesFromGram(p,crossed,G){const M=inverse(G),D=det(G),ij=[[1,2],[0,2],[0,1]],sides=[Infinity,Infinity,Infinity],signed=[Infinity,Infinity,Infinity];for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3,tj=p.types[k],tk=p.types[j];if(tj==='A'||tk==='A')continue;const A=G[j][k]-G[i][j]*G[i][k];if(tj==='I'&&tk==='I'){const c=Math.abs(A)/Math.sqrt((1-G[i][j]*G[i][j])*(1-G[i][k]*G[i][k]));sides[i]=Math.acosh(Math.max(1,c));}else if(tj==='U'&&tk==='U'){const den=Math.sqrt((G[i][j]*G[i][j]-1)*(G[i][k]*G[i][k]-1)),c=-A/den;if(p.name==='UUU'){signed[i]=Math.sign(c)*Math.acosh(Math.max(1,Math.abs(c)));sides[i]=signed[i];}else sides[i]=Math.acosh(Math.max(1,Math.abs(c)));}else{const u=tj==='U'?k:j,v=tj==='U'?j:k;const gu=G[i][u],gv=G[i][v],den=Math.sqrt((gu*gu-1)*(1-gv*gv));sides[i]=Math.asinh(Math.abs(A)/den);}}return {sides,dual:M};}
+function quantities(pattern,crossed,vertices){const p=getPattern(pattern),G=gram(p,crossed,vertices);if(det(G)>=0)throw Error('The three geodesics are not realizable: det G must be negative.');return vertices.map((v,i)=>p.types[i]==='A'?0:v).concat(sidesFromGram(p,crossed,G).sides);}
+function figure(solution){const p=getPattern(solution.pattern),crossed=solution.gramCrossed!==undefined?!!solution.gramCrossed:!!solution.crossed,vertices=solution.plainVertices||solution.vertices||solution.slice(0,3),G=gram(p,crossed,vertices),D=det(G);if(!(D<0))throw Error('The three geodesics are not realizable: det G must be negative.');const N=normalsFromGram(G),inv=inverse(G),dual=[0,1,2].map(i=>[0,1,2].reduce((v,k)=>v.map((x,c)=>x+inv[i][k]*N[k][c]),[0,0,0]));const points=dual.map((v,k)=>{if(p.types[k]==='I'){const q=norm(v,-1);if(q[2]<0)q.forEach((x,i)=>q[i]=-x);return diskPoint(q);}if(p.types[k]==='A'){const q=v[2]<0?v.map(x=>-x):v;return idealPoint(q);}return null;});const feet=[null,null,null],perps=[null,null,null],ij=[[1,2],[0,2],[0,1]];for(let k=0;k<3;k++)if(p.types[k]==='U'){perps[k]=norm(dual[k],1);const [i,j]=ij[k];feet[k]=[];for(const l of [i,j]){let f=cross(N[l],dual[k]);f=norm(f,-1);if(f[2]<0)f=f.map(x=>-x);feet[k].push({line:l,point:diskPoint(f),lorentz:f});}}function incident(vertex,line){if(p.types[vertex]==='U'){const f=feet[vertex].find(f=>f.line===line);return f&&f.point;}return points[vertex];}const q=sidesFromGram(p,crossed,G),sides=[0,1,2].map(i=>({line:i,a:incident((i+2)%3,i),b:incident((i+1)%3,i),length:q.sides[i]})),crossings=[null,null,null];for(let k=0;k<3;k++)if(p.types[k]==='U'){const third=[0,1,2].find(x=>!ij[k].includes(x)),v=feet[k].map(f=>dot(N[third],f.lorentz));crossings[k]=v[0]*v[1]<0;}return {pattern:p.name,crossed,G,normals:N,dual,gram:gramOfRows(N),vertices,quantities:vertices.concat(q.sides),sides,geodesics:N.map(geodesic),points,feet,crossings,orthogeodesics:perps.map(n=>n&&geodesic(n)),detG:D};}
+function combinations(a,k){const out=[];function rec(start,v){if(v.length===k){out.push(v.slice());return;}for(let i=start;i<=a.length-(k-v.length);i++){v.push(a[i]);rec(i+1,v);v.pop();}}rec(0,[]);return out;}
+function linearSolve(A,b){const n=b.length,M=A.map((r,i)=>r.concat(b[i]));for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-18)return null;[M[c],M[p]]=[M[p],M[c]];for(let r=c+1;r<n;r++){const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k];}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let v=M[i][n];for(let j=i+1;j<n;j++)v-=M[i][j]*x[j];x[i]=v/M[i][i];}return x;}
+function normalizeGiven(given){if(Array.isArray(given))return given.slice(0,6);if(given&&given.vertices&&given.sides)return given.vertices.concat(given.sides);return [null,null,null,null,null,null];}
+function validQuantity(p,i,v,crossed){if(i<3&&p.types[i]==='A')return v==null||v===0;if(v==null)return true;if(!Number.isFinite(v))return false;if(i<3&&p.types[i]==='I')return v>0&&v<Math.PI;if(p.name==='UUU'&&crossed&&i>=3)return v!==0;return v>0;}
+function halton(i,b){let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;}
+function solveRaw(pattern,crossed,given){const p=getPattern(pattern);if(!p)return {ok:false,error:'Unknown pattern.'};crossed=!!crossed;const target=normalizeGiven(given),residualTarget=target.slice();if(p.name==='UUU'&&crossed)for(let i=3;i<6;i++)if(residualTarget[i]!=null)residualTarget[i]=-Math.abs(residualTarget[i]);for(let i=0;i<6;i++)if(!validQuantity(p,i,target[i],crossed))return {ok:false,error:i<3&&p.types[i]==='I'?'Angles must be finite and strictly between 0 and π.':'Lengths must be finite and nonzero; unsigned lengths must be positive. Infinite ideal sides are not inputs.'};const givenIds=[];for(let i=0;i<6;i++){if(i<3&&p.types[i]==='A')continue;if(i>=3){const j=(i-3+1)%3,k=(i-3+2)%3;if(p.types[k]==='A'||p.types[j]==='A')continue;}if(target[i]!=null)givenIds.push(i);}if(givenIds.length!==p.dof)return {ok:false,error:`Enter exactly ${p.dof} finite ${p.dof===1?'quantity':'quantities'}; ideal angles and infinite sides are fixed.`};if(p.name==='III'&&[0,1,2].every(i=>target[i]!=null)&&target[0]+target[1]+target[2]>=Math.PI)return {ok:false,error:`No solution: the angle sum must be less than π (α + β + γ < π); the given sum is ${target[0]+target[1]+target[2]}.`};if(p.dof===0)return {ok:true,solutions:[makeSolution(p,crossed,[0,0,0])],method:'unique ideal triangle'};
+// All vertex data determine G directly. VVV SSS and UUU six-side data use the dual cosine law.
+if(givenIds.every(i=>i<3)){if(!realizable(p,crossed,target.slice(0,3)))return {ok:false,error:'No realizable figure: the vertex data give det G ≥ 0, but three geodesics require det G < 0.'};return {ok:true,solutions:[makeSolution(p,crossed,target.slice(0,3))],method:'direct Gram construction'};}
+if(p.name==='III'&&givenIds.every(i=>i>=3)){const a=target.slice(3),v=[0,1,2].map(i=>{const j=(i+1)%3,k=(i+2)%3,c=(Math.cosh(a[j])*Math.cosh(a[k])-Math.cosh(a[i]))/(Math.sinh(a[j])*Math.sinh(a[k]));return Math.acos(Math.max(-1,Math.min(1,c)));});if(v.every(Number.isFinite)&&realizable(p,false,v))return {ok:true,solutions:[makeSolution(p,false,v)],method:'second hyperbolic cosine law'};return {ok:false,error:'No solution: the three sides violate the hyperbolic triangle cosine law.'};}
+if(p.name==='UUU'&&!crossed&&givenIds.every(i=>i>=3)){const a=target.slice(3),v=[0,1,2].map(i=>{const j=(i+1)%3,k=(i+2)%3,c=(Math.cosh(a[j])*Math.cosh(a[k])+Math.cosh(a[i]))/(Math.sinh(a[j])*Math.sinh(a[k]));return c>1?Math.acosh(c):NaN;});if(v.every(Number.isFinite)&&realizable(p,false,v))return {ok:true,solutions:[makeSolution(p,false,v)],method:'dual right-hexagon cosine law'};}
+const unknown=[];for(let i=0;i<6;i++){if(i<3&&p.types[i]==='A')continue;if(i>=3){const j=(i-3+1)%3,k=(i-3+2)%3;if(p.types[k]==='A'||p.types[j]==='A')continue;}if(target[i]==null)unknown.push(i);}
+function decode(z,i){if(i<3&&p.types[i]==='I')return Math.PI/(1+Math.exp(-z));if(p.name==='UUU'&&crossed&&i>=3)return Math.sinh(z);return Math.exp(z);}
+function encode(v,i){if(i<3&&p.types[i]==='I')return Math.log(v/(Math.PI-v));if(p.name==='UUU'&&crossed&&i>=3)return Math.asinh(v);return Math.log(Math.abs(v));}
+function evaluate(z){const q=target.slice();for(let k=0;k<unknown.length;k++)q[unknown[k]]=decode(z[k],unknown[k]);for(let i=0;i<3;i++)if(p.types[i]==='A')q[i]=0;const G=gram(p,crossed,q.slice(0,3)),D=det(G);if(!(D<0)||!Number.isFinite(D))return null;let sides;try{sides=p.name==='UUU'&&crossed?lawData(p,true,q.slice(0,3)).signed:sidesFromGram(p,crossed,G).sides;}catch(e){return null;}for(let i=0;i<3;i++)q[i+3]=sides[i];const r=givenIds.map(i=>{const a=q[i],b=residualTarget[i];if(!Number.isFinite(a))return null;if(i<3&&p.types[i]==='I')return a-b;if(p.name==='UUU'&&crossed&&i>=3)return (a-b)/Math.max(1,Math.abs(b));return Math.log(Math.abs(a)/Math.abs(b));});return r.every(x=>x!==null&&Number.isFinite(x))?{q,r,D}:null;}
+function residual(z){const e=evaluate(z);return e&&e.r;}
+function norm2(r){return r.reduce((s,x)=>s+x*x,0);}
+function newton(z){let e=evaluate(z);if(!e)return null;let lambda=1e-3,cost=norm2(e.r);const n=z.length;for(let iter=0;iter<100&&cost>1e-23;iter++){const J=e.r.map(()=>Array(n).fill(0));for(let j=0;j<n;j++){const h=1e-5,za=z.slice(),zb=z.slice();za[j]+=h;zb[j]-=h;const ra=residual(za),rb=residual(zb);if(!ra||!rb)return null;for(let i=0;i<e.r.length;i++)J[i][j]=(ra[i]-rb[i])/(2*h);}const A=Array.from({length:n},()=>Array(n).fill(0)),b=Array(n).fill(0);for(let i=0;i<n;i++){for(let j=0;j<n;j++){for(let k=0;k<e.r.length;k++)A[i][j]+=J[k][i]*J[k][j];}A[i][i]+=lambda*Math.max(1,A[i][i]);for(let k=0;k<e.r.length;k++)b[i]-=J[k][i]*e.r[k];}const step=linearSolve(A,b);if(!step)return null;const zn=z.map((x,i)=>x+step[i]),en=evaluate(zn);if(en){const cn=norm2(en.r);if(cn<cost){z=zn;e=en;cost=cn;lambda=Math.max(1e-9,lambda*.25);continue;}}lambda=Math.min(1e12,lambda*10);}return cost<1e-14?e.q:null;}
+const starts=[],maxAttempts=1400,primes=[2,3,5,7,11,13];for(let attempt=1;attempt<=maxAttempts&&starts.length<88;attempt++){const z=unknown.map((idx,j)=>{const u=halton(attempt,primes[j]),v=halton(attempt+17,primes[j]+1);if(idx<3&&p.types[idx]==='I')return (u-.5)*6;return (u-.5)*(unknown.length===1?14:8)+(v-.5)*.8;});if(evaluate(z))starts.push(z);}if(!starts.length)return {ok:false,error:'No realizable starting point: check the strict inequalities and det G < 0.'};const solutions=[];for(const z of starts){const q=newton(z);if(!q)continue;const sol=makeSolution(p,crossed,q.slice(0,3));if(p.name==='UUU'&&crossed&&sol.middle==null)continue;if(givenIds.some(i=>{const a=sol.quantities[i],b=target[i];return Math.abs((p.name==='UUU'&&crossed&&i>=3?Math.abs(a):a)-(p.name==='UUU'&&crossed&&i>=3?Math.abs(b):b))>2e-7*Math.max(1,Math.abs(a),Math.abs(b));}))continue;if(p.name==='III'&&sol.vertices[0]+sol.vertices[1]+sol.vertices[2]>=Math.PI-1e-10)continue;if(sol.quantities.some((v,i)=>Number.isFinite(v)&&i>=3&&(crossed&&p.name==='UUU'?Math.abs(v)<1e-10:v<1e-10)))continue;const key=sol.quantities.map((v,i)=>Number.isFinite(v)?v.toPrecision(8):String(v)).join('|');if(!solutions.some(s=>s.solution.quantities.every((v,i)=>v===sol.quantities[i]||Number.isFinite(v)&&Number.isFinite(sol.quantities[i])&&Math.abs(v-sol.quantities[i])<2e-7*Math.max(1,Math.abs(v),Math.abs(sol.quantities[i])))))solutions.push({key,solution:sol});}
+if(!solutions.length)return {ok:false,error:'No solution found: the data violate a strict realizability or side-length inequality (det G < 0 is required).'};solutions.sort((a,b)=>a.key.localeCompare(b.key));return {ok:true,solutions:solutions.map(s=>s.solution),method:'deterministic multi-start Newton solve'};}
+function makeSolution(p,crossed,vertices){const v=vertices.slice(0,3).map((x,i)=>p.types[i]==='A'?0:x),law=p.name==='UUU'&&crossed?lawData(p,true,v):null,q=law?v.map((x,i)=>p.types[i]==='A'?0:x).concat(law.signed):quantities(p,crossed,v);return {pattern:p.name,crossed:!!crossed,vertices:v,sides:q.slice(3),quantities:q,middle:law&&law.middle,signedSides:law&&law.signed,detG:det(gram(p,crossed,v))};}
+// ---- Spec 3b/3c/3d: signed sides, classification, interior-angle solver, identities ----
+// Vertex m (0-based) is the pair of geodesics other than g_{m+1}; side i lies on g_{i+1} and is opposite vertex i.
+const PAIRS=[[1,2],[0,2],[0,1]];
+function lawC(p,crossed,v){const G=gram(p,crossed,v);return [0,1,2].map(k=>-G[PAIRS[k][0]][PAIRS[k][1]]);}
+function lawS(p,v){return p.types.map((t,k)=>t==='I'?Math.sin(v[k]):t==='A'?0:Math.sinh(v[k]));}
+function sameType(p,i){return p.types[(i+1)%3]===p.types[(i+2)%3];}
+function finiteSide(p,i){return p.types[(i+1)%3]!=='A'&&p.types[(i+2)%3]!=='A';}
+function sidesL2(p,C,S){return [0,1,2].map(i=>{if(!finiteSide(p,i))return Infinity;const j=(i+1)%3,k=(i+2)%3,r=(C[i]+C[j]*C[k])/(S[j]*S[k]);return sameType(p,i)?Math.sign(r)*Math.acosh(Math.max(1,Math.abs(r))):Math.asinh(r);});}
+// Law data in the plain convention (C = cos θ | 1 | cosh d). Crossed hexagon: C_m = −cosh d_m for the
+// geodesic g_{m+1} that separates the other two; then all three signed sides are negative.
+function lawData(pattern,crossed,v){const p=getPattern(pattern);crossed=!!crossed;let C=lawC(p,crossed,v);const S=lawS(p,v);let signed=sidesL2(p,C,S),middle=null;
+ if(p.name==='UUU'&&crossed){for(let m=0;m<3;m++){const Cm=v.map((x,k)=>(k===m?-1:1)*Math.cosh(x)),sm=sidesL2(p,Cm,S);if(sm.every(x=>x<0)){C=Cm;signed=sm;middle=m;break;}}}
+ return {C,S,signed,middle};}
+function signedSides(pattern,crossed,v){return lawData(pattern,crossed,v).signed;}
+// Classification (spec 3b/3c). Returns the figure type and the figure (interior) angles.
+function classify(pattern,crossed,v){const p=getPattern(pattern),L=lawData(p,crossed,v),s=L.signed,fv=v.map((x,k)=>p.types[k]==='A'?0:x);
+ const base={signed:s,middle:L.middle,figureVertices:fv,crossingVertex:null};
+ if([0,1,2].some(i=>Number.isFinite(s[i])&&Math.abs(s[i])<1e-9))return {...base,type:'invalid',reason:'a side of length zero'};
+ if(!p.types.includes('I'))return {...base,type:crossed?'crossed':'plain'};
+ const neg=[0,1,2].filter(i=>Number.isFinite(s[i])&&s[i]<0);
+ if(!neg.length)return {...base,type:'plain'};
+ if(p.name==='III')return {...base,type:'invalid',reason:'not a triangle with these angles'};
+ const ks=[0,1,2].filter(k=>p.types[k]==='I'&&neg.every(i=>i!==k));
+ if(neg.length===1&&ks.length===1){const k=ks[0],f=fv.slice();f[k]=Math.PI-v[k];return {...base,type:'crossed',crossingVertex:k,figureVertices:f};}
+ return {...base,type:'invalid',reason:'the convex figure with supplementary angles (solved separately)'};}
+function decorate(p,gramCrossed,plainVertices,c){const raw=makeSolution(p,gramCrossed,plainVertices);const absSides=c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x);
+ const sides=p.name==='UUU'&&gramCrossed?raw.sides:absSides;
+ return {pattern:p.name,crossed:c.type==='crossed',type:c.type,gramCrossed:!!gramCrossed,plainVertices:raw.vertices,vertices:c.figureVertices,sides,signedSides:c.signed,quantities:c.figureVertices.concat(sides),crossingVertex:c.crossingVertex,middle:c.middle,detG:raw.detG};}
+function sameSolution(a,b){return a.quantities.every((x,i)=>x===b.quantities[i]||Number.isFinite(x)&&Number.isFinite(b.quantities[i])&&Math.abs(x-b.quantities[i])<2e-7*Math.max(1,Math.abs(x)));}
+function solve(pattern,crossed,given){const p=getPattern(pattern);if(!p)return {ok:false,error:'Unknown pattern.'};crossed=!!crossed;
+ if(p.name==='III'&&crossed)return {ok:false,error:'Triangles have no crossed variant.'};
+ const target=normalizeGiven(given),angleIds=[0,1,2].filter(k=>p.types[k]==='I'&&target[k]!=null);
+ const masks=p.types.includes('I')&&p.name!=='III'?1<<angleIds.length:1;
+ const sols=[],alternatives=[];let lastError=null,otherType=0,method=null;
+ for(let mask=0;mask<masks;mask++){const t=target.slice();angleIds.forEach((k,b)=>{if(mask>>b&1)t[k]=Math.PI-t[k];});
+  const gramCrossed=p.types.includes('I')?false:crossed,r=solveRaw(p,gramCrossed,t);if(!r.ok){lastError=r.error;continue;}method=r.method;
+  for(const s of r.solutions){const c=classify(p,gramCrossed,s.vertices);if(c.type==='invalid'){lastError=`No figure: ${c.reason}.`;continue;}
+   if((c.type==='crossed')!==crossed){otherType++;const alt=decorate(p,gramCrossed,s.vertices,c);if(!alternatives.some(x=>sameSolution(x,alt)))alternatives.push(alt);continue;}
+   if(p.types.includes('I')&&angleIds.some(k=>Math.abs(c.figureVertices[k]-target[k])>1e-7))continue;
+   const sol=decorate(p,gramCrossed,s.vertices,c);if(!sols.some(x=>sameSolution(x,sol)))sols.push(sol);}}
+ if(!sols.length){
+  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − θ${k+1} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
+  return {ok:false,error:lastError||'No solution.'};}
+ return {ok:true,solutions:sols,method:(method||'')+(masks>1?' (interior-angle convention, spec 3c)':'')};}
+// Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
+function measuredSides(solution){const f=figure(solution),L=lawData(solution.pattern,solution.gramCrossed!==undefined?solution.gramCrossed:solution.crossed,solution.plainVertices||solution.vertices);
+ return f.sides.map((sd,i)=>{if(!Number.isFinite(L.signed[i])||!sd.a||!sd.b)return Infinity;const rr=x=>x.x*x.x+x.y*x.y,d2=(sd.a.x-sd.b.x)**2+(sd.a.y-sd.b.y)**2;return Math.sign(L.signed[i])*Math.acosh(1+2*d2/((1-rr(sd.a))*(1-rr(sd.b))));});}
+function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!crossed;ctx=ctx||{};const sol=ctx.solution||null,out=[];
+ const middle=sol&&sol.middle!=null?sol.middle:0;
+ const vName=(k,tex)=>p.types[k]==='I'?(tex?`\\theta_${k+1}`:`θ${k+1}`):(tex?`d_${k+1}`:`d${k+1}`);
+ const sub=['₁','₂','₃'];const sN=(i,tex)=>tex?`s_${i+1}`:`s${sub[i]}`;const vN=(k,tex)=>tex?vName(k,true):vName(k,false).replace(/[123]$/,m=>sub[m-1]);
+ const Ct=(k,tex)=>p.types[k]==='I'?(tex?`\\cos ${vN(k,1)}`:`cos ${vN(k)}`):p.types[k]==='A'?'1':((p.name==='UUU'&&crossed&&k===middle)?'−':'')+(tex?`\\cosh ${vN(k,1)}`:`cosh ${vN(k)}`);
+ const St=(k,tex)=>p.types[k]==='I'?(tex?`\\sin ${vN(k,1)}`:`sin ${vN(k)}`):(tex?`\\sinh ${vN(k,1)}`:`sinh ${vN(k)}`);
+ const Phi=(i,tex)=>sameType(p,i)?(tex?`\\cosh ${sN(i,1)}`:`cosh ${sN(i)}`):(tex?`\\sinh ${sN(i,1)}`:`sinh ${sN(i)}`);
+ const Psi=(i,tex)=>sameType(p,i)?(tex?`\\sinh ${sN(i,1)}`:`sinh ${sN(i)}`):(tex?`\\cosh ${sN(i,1)}`:`cosh ${sN(i)}`);
+ const prod=(a,b,tex)=>a==='1'?b:b==='1'?a:`${a}${tex?'\\,':' '}${b}`;
+ function add(text,latex,check){out.push({text,latex,check});}
+ const L=s=>lawData(p,s.gramCrossed!==undefined?s.gramCrossed:crossed,s.plainVertices||s.vertices);
+ const phiV=(i,s)=>sameType(p,i)?Math.sign(s)*Math.cosh(s):Math.sinh(s),psiV=(i,s)=>sameType(p,i)?Math.sinh(s):Math.cosh(s);
+ const rel=(a,b)=>Math.abs(a-b)/Math.max(1,Math.abs(a),Math.abs(b));
+ const fin=[0,1,2].filter(i=>finiteSide(p,i));
+ if(fin.some(i=>sameType(p,i)))add('Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.','\\text{signed sides}',()=>0);
+ if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex k, θₖ = π − (the figure\'s interior angle).','\\theta_k=\\pi-\\text{interior angle at the crossing vertex}',()=>0);
+ if(p.name==='UUU'&&crossed)add(`Crossed hexagon: g${middle+1} separates the other two geodesics, so all three sides are negative.`,`g_${middle+1}\\text{ separates the other two}`,()=>0);
+ for(const i of fin){const j=(i+1)%3,k=(i+2)%3;
+  add(`${Phi(i)} = (${Ct(i)} + ${prod(Ct(j),Ct(k))}) / (${prod(St(j),St(k))})`,`${Phi(i,1)}=\\frac{${Ct(i,1)}+${prod(Ct(j,1),Ct(k,1),1)}}{${prod(St(j,1),St(k,1),1)}}`,
+   s=>{const D=L(s),m=measuredSides(s);return rel(phiV(i,m[i]),(D.C[i]+D.C[j]*D.C[k])/(D.S[j]*D.S[k]));});}
+ if(fin.length===3){for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3,eps=p.types[i]==='I'?1:-1;
+  add(`${Ct(i)} = (${eps>0?'−':''}${Phi(i)} + ${prod(Phi(j),Phi(k))}) / (${prod(Psi(j),Psi(k))})`,`${Ct(i,1)}=\\frac{${eps>0?'-':''}${Phi(i,1)}+${prod(Phi(j,1),Phi(k,1),1)}}{${prod(Psi(j,1),Psi(k,1),1)}}`,
+   s=>{const D=L(s),m=measuredSides(s);return rel(D.C[i],(-eps*phiV(i,m[i])+phiV(j,m[j])*phiV(k,m[k]))/(psiV(j,m[j])*psiV(k,m[k])));});}
+  add(`${St(0)} / ${Psi(0)} = ${St(1)} / ${Psi(1)} = ${St(2)} / ${Psi(2)}`,`\\frac{${St(0,1)}}{${Psi(0,1)}}=\\frac{${St(1,1)}}{${Psi(1,1)}}=\\frac{${St(2,1)}}{${Psi(2,1)}}`,
+   s=>{const D=L(s),m=measuredSides(s),r=[0,1,2].map(i=>D.S[i]/psiV(i,m[i]));return (Math.max(...r)-Math.min(...r))/Math.max(...r.map(Math.abs));});}
+ if(p.name==='AAA')add('The ideal triangle is unique up to isometry.','\\alpha=\\beta=\\gamma=0',()=>0);
+ if(p.name==='AAU')add('The orthogeodesic length d₃ is the only invariant; all sides are infinite.','d_3>0,\\quad s_1=s_2=s_3=\\infty',()=>0);
+ if(p.name==='IAA')add('One finite angle; the other two vertices are ideal and every side is infinite.','0<\\theta_1<\\pi',()=>0);
+ // Spec 3d: right-angle subcases (plain figures only).
+ const right=ctx.right||(sol&&sol.type==='plain'?[0,1,2].filter(k=>p.types[k]==='I'&&Math.abs(sol.vertices[k]-Math.PI/2)<1e-12):[]);
+ const M=s=>measuredSides(s).map(Math.abs),A=(s,k)=>s.vertices[k];
+ for(const r of right){if(p.types[r]!=='I')continue;
+  if(p.name==='III'){const j=(r+1)%3,k=(r+2)%3,h=sN(r),a=sN(j),b=sN(k),al=vN(j),be=vN(k);
+   add(`Right triangle (right angle at vertex ${r+1}): cosh ${h} = cosh ${a} cosh ${b}`,`\\cosh ${sN(r,1)}=\\cosh ${sN(j,1)}\\cosh ${sN(k,1)}`,s=>{const m=M(s);return rel(Math.cosh(m[r]),Math.cosh(m[j])*Math.cosh(m[k]));});
+   add(`cosh ${h} = cot ${al} cot ${be}`,`\\cosh ${sN(r,1)}=\\cot ${vN(j,1)}\\cot ${vN(k,1)}`,s=>{const m=M(s);return rel(Math.cosh(m[r]),1/Math.tan(A(s,j))/Math.tan(A(s,k)));});
+   for(const [x,y] of [[j,k],[k,j]]){const X=vN(x),Y=vN(y),sx=sN(x),sy=sN(y);
+    add(`sin ${X} = sinh ${sx} / sinh ${h};  cos ${X} = tanh ${sy} / tanh ${h};  tan ${X} = tanh ${sx} / sinh ${sy};  cos ${X} = cosh ${sx} sin ${Y}`,`\\sin ${vN(x,1)}=\\tfrac{\\sinh ${sN(x,1)}}{\\sinh ${sN(r,1)}},\\ \\cos ${vN(x,1)}=\\tfrac{\\tanh ${sN(y,1)}}{\\tanh ${sN(r,1)}},\\ \\tan ${vN(x,1)}=\\tfrac{\\tanh ${sN(x,1)}}{\\sinh ${sN(y,1)}},\\ \\cos ${vN(x,1)}=\\cosh ${sN(x,1)}\\sin ${vN(y,1)}`,
+     s=>{const m=M(s),t=A(s,x),u=A(s,y);return Math.max(rel(Math.sin(t),Math.sinh(m[x])/Math.sinh(m[r])),rel(Math.cos(t),Math.tanh(m[y])/Math.tanh(m[r])),rel(Math.tan(t),Math.tanh(m[x])/Math.sinh(m[y])),rel(Math.cos(t),Math.cosh(m[x])*Math.sin(u)));});}}
+  if(p.name==='IIA'){const q=[0,1,2].find(k=>p.types[k]==='I'&&k!==r),m0=[0,1,2].find(k=>p.types[k]==='A');
+   add(`Right angle with an ideal vertex: cosh ${sN(m0)} = 1 / sin ${vN(q)}`,`\\cosh ${sN(m0,1)}=\\frac{1}{\\sin ${vN(q,1)}}`,s=>{const m=M(s);return rel(Math.cosh(m[m0]),1/Math.sin(A(s,q)));});}
+  if(p.name==='IIU'){const q=[0,1,2].find(k=>p.types[k]==='I'&&k!==r),u=[0,1,2].find(k=>p.types[k]==='U');
+   add(`Lambert quadrilateral (acute angle ${vN(q)}): cos ${vN(q)} = sinh ${sN(q)} sinh ${vN(u)};  cosh ${sN(u)} = cosh ${vN(u)} / sin ${vN(q)};  sinh ${sN(r)} = cot ${vN(q)} coth ${vN(u)}`,
+    `\\cos ${vN(q,1)}=\\sinh ${sN(q,1)}\\sinh ${vN(u,1)},\\ \\cosh ${sN(u,1)}=\\frac{\\cosh ${vN(u,1)}}{\\sin ${vN(q,1)}},\\ \\sinh ${sN(r,1)}=\\cot ${vN(q,1)}\\coth ${vN(u,1)}`,
+    s=>{const m=M(s),b=A(s,q),d=A(s,u);return Math.max(rel(Math.cos(b),Math.sinh(m[q])*Math.sinh(d)),rel(Math.cosh(m[u]),Math.cosh(d)/Math.sin(b)),rel(Math.sinh(m[r]),1/Math.tan(b)/Math.tanh(d)));});}
+  if(p.name==='IUU'){const j=(r+1)%3,k=(r+2)%3;
+   add(`Right-angled pentagon: sinh ${sN(j)} sinh ${vN(k)} = cosh ${vN(j)};  sinh ${sN(k)} sinh ${vN(j)} = cosh ${vN(k)};  cosh ${sN(r)} = coth ${vN(j)} coth ${vN(k)}`,
+    `\\sinh ${sN(j,1)}\\sinh ${vN(k,1)}=\\cosh ${vN(j,1)},\\ \\sinh ${sN(k,1)}\\sinh ${vN(j,1)}=\\cosh ${vN(k,1)},\\ \\cosh ${sN(r,1)}=\\coth ${vN(j,1)}\\coth ${vN(k,1)}`,
+    s=>{const m=M(s),dj=A(s,j),dk=A(s,k);return Math.max(rel(Math.sinh(m[j])*Math.sinh(dk),Math.cosh(dj)),rel(Math.sinh(m[k])*Math.sinh(dj),Math.cosh(dk)),rel(Math.cosh(m[r]),1/Math.tanh(dj)/Math.tanh(dk)));});}
+  if(p.name==='IAU'){const u=[0,1,2].find(k=>p.types[k]==='U'),f=fin[0];
+   add(`Right angle: sinh ${sN(f)} = 1 / sinh ${vN(u)}`,`\\sinh ${sN(f,1)}=\\frac{1}{\\sinh ${vN(u,1)}}`,s=>{const m=M(s);return rel(Math.sinh(m[f]),1/Math.sinh(A(s,u)));});}}
+ return out;}
+function serializeState(state){return JSON.stringify({version:1,pattern:state.pattern,crossed:!!state.crossed,given:state.given},null,2);}
+const LEGACY_PATTERN_NAMES={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
+function parseState(json){const s=JSON.parse(json);if(s.version!==1)throw Error('Invalid generalized-triangle state');if(s.pattern in LEGACY_PATTERN_NAMES){const renamed=LEGACY_PATTERN_NAMES[s.pattern];return renamed===s.pattern?s:{...s,pattern:renamed,legacyPattern:s.pattern};}if(getPattern(s.pattern))return s;throw Error('Invalid generalized-triangle state');}
+return {patterns,signs,gram,realizable,det,inverse,eigenSymmetric,normalsFromGram,gramOfRows,quantities,sidesFromGram,geodesic,figure,solve,solveRaw,lawData,signedSides,classify,measuredSides,identities,combinations,serializeState,parseState,EPS};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=GTRI;
+// ==== END GTRI ENGINE ====
 
 // ==== GEOMETRY (pure, Node-testable) ====
 // No DOM, browser globals, or application state occurs in this block.
@@ -1027,7 +1195,7 @@ const TOOLS=[
  ['bisector','Perpendicular bisector',''],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular',''],['atDistance','Point at distance','D'],
  ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
  ['commonPerp','Common perpendicular','X'],['reflect','Reflect',''],['rotate','Rotate',''],['translate','Translate',''],
- ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
+ ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
 const ICONS={
  select:'<path class="st" d="M5 2.5v13l3.5-3.2 2.3 4.6 2-1-2.3-4.6 4.6-.4z"/>',
@@ -1049,6 +1217,7 @@ const ICONS={
  measure:'<path class="st" d="M2.2 10.8 10.8 2.2l3 3L5.2 13.8z"/><path class="st thin" d="M5.1 7.9l1.4 1.4M7.3 5.7l1.4 1.4M9.5 3.5l1.4 1.4M3 10 13 10" stroke-dasharray="1 1.3"/>',
  tessellation:'<path class="st" d="M8 2 13 5v6l-5 3-5-3V5z"/><path class="st thin" d="M3 5l5 3 5-3M8 8v6"/>',
  triangleTiling:'<path class="st" d="M8 2.2 14 13H2z"/><path class="st thin" d="M8 2.2v5.1M2 13l6-5.7 6 5.7M5 7.6h6"/>',
+ generalizedTriangle:'<path class="st" d="M8 2 13.5 12H2.5z"/><path class="st thin" d="M2.5 12h11M5.5 7h5M8 2v5.1"/><path class="st thin" d="M2.5 12l3-5M13.5 12l-3-5"/>',
  fundamental:'<path class="st" d="M5.8 3.2 10.2 3.2 10.2 12.8 5.8 12.8z"/><path class="st thin" d="M2.2 6 4 8l-1.8 2M13.8 6 12 8l1.8 2" stroke-dasharray="1.1 1.4"/>',
  label:'<path class="st" d="M2.6 3.2h10.8M8 3.2v9.6M6.2 12.8h3.6"/>',
  text:'<path class="st" d="M3 4.6V3.2h10v1.4M8 3.2v9.6M6.2 12.8h3.6"/>',
@@ -1059,14 +1228,14 @@ const TOOL_GROUPS=[
  ['Points',['point','atDistance']],
  ['Lines',['geodesic','bisector','angleBisector','perpendicular','commonPerp','arc']],
  ['Curves',['circle','hypercycle','horocycle']],
- ['Shapes',['polygon','tessellation','triangleTiling','fundamental']],
+ ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','fundamental']],
  ['Transform',['reflect','rotate','translate']],
  ['Measure',['measure']],
  ['Text',['text','label']],
  ['Delete',['delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
-const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Choose two geodesics. Intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function preferredAngleUnit(){try{const unit=localStorage.getItem('hyperfig.angleUnit');if(ANGLE_UNITS.includes(unit))return unit;}catch(e){}return 'radians';}
 function preferredTheme(){try{const t=localStorage.getItem('hyperfig.theme');if(t==='dark'||t==='light')return t;}catch(e){}return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
@@ -1095,8 +1264,8 @@ function newObject(type,props={}){const n=state.nextId++,label=type==='point'?po
 if(typeof window!=='undefined')window.HyperFig=window.HyperDraw={get state(){return state;},set state(v){state=v;},get selected(){return selected;},set selected(v){selected=v;},snapshot:()=>snapshot(),commit:(before)=>commit(before),undo:()=>undo(),redo:()=>redo(),newObject:(type,props)=>newObject(type,props),constructPoint:(z,ideal,commitNow)=>constructPoint(z,ideal,commitNow),resolve,exportItems:()=>exportItems(),exportTikZ:()=>exportTikZ(),exportSVG:()=>exportSVG(),setOverride:(ids,k,v)=>setOverride(ids,k,v),setStyleName:(ids,n)=>setStyleName(ids,n),resetAllOverrides:(ids)=>resetAllOverrides(ids),editTargets:()=>editTargets(),objectPaint:(o,t)=>objectPaint(o,t),updateInspector:()=>updateInspector(),renderStyles:()=>renderStyles(),render:()=>render(),schedule:()=>schedule(),syncUI:()=>syncUI(),fitView:()=>fitView(),updateObjectList:()=>updateObjectList(),contextIds:()=>contextIds(),openContextMenu:(x,y,ids)=>openContextMenu(x,y,ids),openCanvasContextMenu:(ev)=>openCanvasContextMenu(ev),objectAtScreenPoint:(p)=>objectAtScreenPoint(p),segmentDistance:(p,a,b)=>segmentDistance(p,a,b),closeContextMenu:()=>closeContextMenu(),tikzDocument:(items,model,preset)=>tikzDocument(items,model,preset)};
 function hyperFigHandle(){return typeof window!=='undefined'?window.HyperFig:null;}
 function addObject(type,props={}){const before=snapshot(),o=newObject(type,props);selected=new Set([o.id]);commit(before);return o;}
-function deleteObject(id){const gone=new Set([id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if(o.parents.some(p=>gone.has(p))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
-function pointValue(o){return H.C(val(o.x),val(o.y));}
+function deleteObject(id){const initial=objectById(id),groupId=initial&&(initial.type==='gtri'?initial.id:initial.groupId),gone=new Set(groupId?[groupId]:[id]);let changed=true;while(changed){changed=false;for(const o of state.objects)if((groupId&&o.groupId===groupId||o.parents.some(p=>gone.has(p)))&&!gone.has(o.id)){gone.add(o.id);changed=true;}}state.objects=state.objects.filter(o=>!gone.has(o.id));selected=new Set();schedule();}
+function pointValue(o){const z=H.C(val(o.x),val(o.y));if(!o.groupId)return z;const controller=objectById(o.groupId);return gtriApply(controller.transform||gtriIdentity(),z);}
 function resolve(id,stack=new Set()){
  if(renderCache.has(id))return renderCache.get(id);const o=objectById(id);if(!o)return null;if(stack.has(id))throw Error('Dependency cycle at '+id);stack.add(id);
  const P=i=>{const r=resolve(o.parents[i],stack);return r&&r.point}, G=i=>{const r=resolve(o.parents[i],stack);return r&&r.geo};let r=null;
@@ -1112,17 +1281,120 @@ function resolve(id,stack=new Set()){
  case'hypercycle':{const geo=G(0),distance=o.distance?val(o.distance):H.pointToGeodesic(P(1),geo).distance;r={kind:'hypercycle',hypercycle:H.hypercycle(geo,distance),distance};break;}
  case'horocycle':{const xi=P(0),point=o.level?H.scale(xi,1-2*Math.exp(-val(o.level))/(1+Math.exp(-val(o.level)))):P(1);r={kind:'horocycle',horocycle:H.horocycle(xi,point),point,level:o.level};break;}
  case'commonPerp':r={kind:'commonPerp',...H.commonPerpendicular(G(0),G(1))};break;
- case'arc':{const base=resolve(o.parents[0],stack),a=P(1),b=P(2),branches=samplesFor(base);let best=[];for(const branch of branches){const ia=nearestIndex(branch,a),ib=nearestIndex(branch,b);const direct=[];if(ia<=ib)for(let i=ia;i<=ib;i++)direct.push(branch[i]);else for(let i=ia;i>=ib;i--)direct.push(branch[i]);const wrap=ia<=ib?[...branch.slice(ia),...branch.slice(0,ib+1)]:[...branch.slice(ib),...branch.slice(0,ia+1)];best=wrap.length&&wrap.length<direct.length?wrap:direct;if(best.length)break;}r={kind:'arc',points:best};break;}
+ case'arc':{const base=resolve(o.parents[0],stack),a=P(1),b=P(2),branches=samplesFor(base);let best=[];for(const branch of branches){const ia=nearestIndex(branch,a),ib=nearestIndex(branch,b);const direct=[];if(ia<=ib)for(let i=ia;i<=ib;i++)direct.push(branch[i]);else for(let i=ia;i>=ib;i--)direct.push(branch[i]);const wrap=ia<=ib?[...branch.slice(ia),...branch.slice(0,ib+1)]:[...branch.slice(ib),...branch.slice(0,ia+1)];best=wrap.length&&wrap.length<direct.length?wrap:direct;if(best.length)break;}r={kind:'arc',points:base.geo?H.geodesicSegmentSamples(base.geo,a,b,24):best,from:a,to:b,geo:base.geo};break;}
  case'image':{const src=resolve(o.parents[0],stack),tr=transformFunction(o);r=transformResult(src,tr);break;}
  case'measure':r=measureResult(o);break;
  case'text':{const at=textPosition(o);r=at?{kind:'text',point:at.point,text:String(o.text??''),math:!!o.math}:{kind:'text',missing:true,text:String(o.text??''),math:!!o.math};break;}
  case'tessellation':r={kind:'tessellation',tessellation:o.layers!==undefined?H.regularTiling(o.p,o.q,o.layers):H.seedTessellation(o.p,o.q,o.depth)};break;
  case'triangleTiling':r={kind:'triangleTiling',tiling:H.triangleTiling(o.p,o.q,o.r,o.layers),draw:o.draw||'triangles',colouring:o.colouring||'checkerboard',shadeABC:!!o.shadeABC};break;
+ case'gtri':r={kind:'gtri',solution:o.solution,internal:o.internal};break;
  case'fundamental':{const src=resolve(o.parents[0],stack),polys=reflectionGroup(src.points,o.depth);r={kind:'tessellation',tessellation:{polygons:polys}};break;}
  default:r=null;
  }}catch(e){r={kind:'error',error:e.message};}
  stack.delete(id);renderCache.set(id,r);return r;
 }
+// ---- Generalized triangles: one canonical GTRI solution becomes ordinary HyperFig objects. ----
+const GTRI_VARIANTS=['III','IIU','×IIU','IUU','×IUU','UUU','×UUU'];
+function gtriInternal(name){return name;}
+function gtriDef(name){return{name,types:[...name],ideal:[...name].filter(t=>'A'.includes(t)).length,dof:3-[...name].filter(t=>'A'.includes(t)).length,crossable:name.includes('U')};}
+const gtriIdentity=()=>({a:H.C(1,0),b:H.C()});
+function gtriCompose(s,t){return{a:H.add(H.mul(s.a,t.a),H.mul(s.b,H.conj(t.b))),b:H.add(H.mul(s.a,t.b),H.mul(s.b,H.conj(t.a)))};}
+function gtriApply(t,z){return H.div(H.add(H.mul(t.a,z),t.b),H.add(H.mul(H.conj(t.b),z),H.conj(t.a)));}
+function gtriMobius(z){return{a:H.C(1,0),b:z};}
+function gtriTranslate(a,b){return gtriCompose(gtriMobius(b),gtriMobius(H.neg(a)));}
+function gtriRotate(theta){return{a:H.rot(H.C(1,0),theta/2),b:H.C()};}
+function gtriAbout(z,t){return gtriCompose(gtriTranslate(H.C(),z),gtriCompose(t,gtriTranslate(z,H.C())));}
+function gtriDefault(variant){
+ const crossed=variant.startsWith('×'),base=variant.replace('×','');if(crossed)return({IIU:[.6,null,2.8,1.18,null,null],IUU:[null,.4,2.8,1.52,null,null],UUU:[null,null,null,.46,-1.56,2.38]}[base]).map(x=>x==null?null:H.Num(x));
+ const v={III:[.7,.8,.9],IIU:[1,.9,.5],IUU:[1,.9,.7],UUU:[.9,.9,.9]}[base];return v.concat([null,null,null]).slice(0,6).map(x=>x==null?null:H.Num(x));
+}
+function gtriText(e){if(e==null)return'';if(H.isNumericExpr(e))return String(Number(e.v));return H.pretty(e);}
+function gtriRead(variant,prefix){
+ const base=variant.replace('×',''),ideal=new Set(),given=Array(6).fill(null);
+ for(let i=0;i<6;i++){
+  if(prefix==='gtQ'&&$('gtIdeal'+i)?.checked){ideal.add(i);given[i]=H.Num(0);continue;}
+  const el=$(prefix+i),text=el?el.value.trim():'';if(!text)continue;
+  given[i]=i<3&&base[i]==='I'?parseAngleExpr(text):H.parseExpr(text);
+ }
+ const internal=[...base].map((t,i)=>ideal.has(i)?'A':t).join('');
+ return{variant,crossed:variant.startsWith('×'),base,ideal:[...ideal],internal,given};
+}
+function gtriNumbers(given){return given.map(e=>e==null?null:val(e));}
+function gtriSolveData(data){
+ const given=data.given.map((e,i)=>data.ideal.includes(i)?H.Num(0):e),result=GTRI.solve(gtriDef(data.internal),data.crossed,gtriNumbers(given));
+ return {...result,solutions:(result.solutions||[]).map(s=>({...s,pattern:gtriDef(data.internal)}))};
+}
+function gtriResultMessage(result){if(result.ok)return `${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;return result.error;}
+function gtriPutMessage(host,result,onAlternative){host.replaceChildren();const span=document.createElement('span');span.textContent=gtriResultMessage(result);host.appendChild(span);host.className=result.ok?'small ok':'small status-message other-type';
+ if(result.alternative){const alt=result.alternative,k=alt.crossingVertex,b=document.createElement('button');b.id=host.id+'Alt';b.textContent=`Switch to ${alt.crossed?'×':''}${host.dataset.base||'IUU'}`;b.onclick=onAlternative;host.append(document.createTextNode(' '),b);}
+}
+function gtriInitialPart(o,spec){return{type:spec.type,parents:[],...spec,groupId:o.id,partKey:spec.key,label:spec.label??''};}
+function gtriReconcile(controller){
+ const data=gtriSolveData(controller);if(!data.ok)return data;const solutions=data.solutions;
+ controller.solutions=solutions;controller.solutionIndex=Math.max(0,Math.min(controller.solutionIndex||0,solutions.length-1));controller.solution=solutions[controller.solutionIndex];
+ const f=GTRI.figure(controller.solution),defs=controller.internal.split(''),existing=state.objects.filter(x=>x.groupId===controller.id),seen=new Set(),registry=[];
+ const ensure=spec=>{seen.add(spec.key);let obj=existing.find(x=>x.partKey===spec.key);if(obj){for(const[k,v]of Object.entries(spec))if(!['type','key','style','override'].includes(k))obj[k]=v;}
+  else obj=newObject(spec.type,gtriInitialPart(controller,spec));if(spec.style)obj.style=spec.style;if(spec.override)obj.override=spec.override;return obj;};
+ const point=(key,z,ideal=false,label='')=>{const obj=ensure({key,type:'point',x:numberExpr(z.x),y:numberExpr(z.y),ideal,label,style:'main'});registry.push({id:obj.id,z});return obj.id;};
+ const lookup=z=>{let best=null,bd=2e-7;for(const p of registry){const d=H.abs(H.sub(p.z,z));if(d<bd){bd=d;best=p.id;}}return best||point('extra'+registry.length,z);};
+ const geo=(key,g,label)=>{const a=point(key+'a',g.a,true),b=point(key+'b',g.b,true);return ensure({key,type:'geodesic',parents:[a,b],label,style:'construction'}).id;};
+ const segment=(key,geoId,a,b,label)=>ensure({key,type:'arc',parents:[geoId,a,b],label,style:'main'}).id;
+ const measure=(key,parents,mode,value)=>ensure({key,type:'measure',parents,mode,show:true,annotateName:true,gtriValue:value,style:'measurement'});
+ const sideMeasures=[],geos={};
+ for(let k=0;k<3;k++)geos['g'+k]=geo('g'+k,f.geodesics[k],['g_1','g_2','g_3'][k]);
+ for(let k=0;k<3;k++)if(f.points[k])point('v'+k,f.points[k],defs[k]==='A','');
+ for(let k=0;k<3;k++)if(defs[k]==='U'){
+  geos['perp'+k]=geo('perp'+k,f.orthogeodesics[k],['d_1','d_2','d_3'][k]);
+  for(const foot of f.feet[k])point('foot'+k+foot.line,foot.point,false,'');
+  // The foot points are already in the registry under foot+k+line.
+ }
+ for(let i=0;i<3;i++){
+  const side=f.sides[i];if(side.a&&side.b){const id=segment('side'+i,geos['g'+i],lookup(side.a),lookup(side.b),['s_1','s_2','s_3'][i]);sideMeasures.push(id);measure('measure-side'+i,[id],'length');}
+  if(defs[i]==='U'){const a=f.feet[i][0].point,b=f.feet[i][1].point,id=segment('perp-side'+i,geos['perp'+i],lookup(a),lookup(b),['d_1','d_2','d_3'][i]);sideMeasures.push(id);measure('measure-perp'+i,[id],'length');}
+ }
+ const outline=[];
+ for(const idx of[0,2,1])for(const z of[f.sides[idx].a,f.sides[idx].b])if(z&&(!outline.length||H.abs(H.sub(outline[outline.length-1],z))>1e-8))outline.push(z);
+ if(outline.length>1&&H.abs(H.sub(outline[0],outline[outline.length-1]))<1e-8)outline.pop();
+ if(outline.length>=3)ensure({key:'area',type:'polygon',parents:outline.map(lookup),label:'',style:'main',override:{fill:'light',fillOpacity:.12}});
+ for(let k=0;k<3;k++)if(defs[k]==='I'&&f.points[k]){
+  const candidates=f.sides.flatMap(s=>s.line===k?[s.a,s.b]:[]).filter(Boolean),near=candidates.map(z=>({id:lookup(z),z})).filter(p=>H.abs(H.sub(p.z,f.points[k]))>1e-7);
+  if(near.length<2){for(const line of[[1,2],[0,2],[0,1]][k])near.push({id:lookup(f.geodesics[line].a),z:f.geodesics[line].a});}if(near.length>=2){const pair=[[1,2],[0,2],[0,1]][k];measure('angle'+k,[geos['g'+pair[0]],geos['g'+pair[1]]],'angle',controller.solution.quantities[k]);}
+ }
+ for(const old of existing)if(!seen.has(old.partKey))state.objects=state.objects.filter(o=>o.id!==old.id);
+ return{ok:true,solutions};
+}
+function ensureFoot(k,n){return'foot'+k+n;}
+function gtriPlace(config,z){
+ const before=snapshot(),index=0,controller=newObject('gtri',{...config,solutions:[],solutionIndex:index,label:'Generalized triangle '+config.internal,transform:gtriTranslate(H.C(),z)});
+ const result=gtriReconcile(controller);if(!result.ok){state.objects=state.objects.filter(o=>o.id!==controller.id&&o.groupId!==controller.id);return result;}selected=new Set([controller.id]);commit(before);message(`${controller.internal} placed · drag to translate; Shift-drag to rotate.`);return result;
+}
+function gtriOpenHash(){if(!location.hash.startsWith('#gtri='))return false;let data;try{data=JSON.parse(decodeURIComponent(location.hash.slice(6)));}catch(e){message('Invalid generalized-triangle link: '+e.message,true);return false;}
+ const variant=data.variant||((data.crossed?'×':'')+(data.pattern||'UUU'));if(!GTRI_VARIANTS.includes(variant)){message('Unknown generalized-triangle pattern.');return false;}const base=variant.replace('×',''),ideal=Array.isArray(data.ideal)?data.ideal:[];
+ const config={variant,base,crossed:variant.startsWith('×'),ideal,internal:[...base].map((t,i)=>ideal.includes(i)?'A':t).join(''),given:Array.from({length:6},(_,i)=>data.given&&data.given[i]!=null&&data.given[i]!==''?(i<3&&base[i]==='I'?parseAngleExpr(data.given[i]):H.parseExpr(data.given[i])):null),solutionIndex:Number(data.solutionIndex||0)};
+ const tool=gtriToolState();Object.assign(tool,config);setTool('generalizedTriangle');gtriFillForm(tool);setToolOptionsOpen(true);const result=gtriPlace(config,H.C());if(result.ok)message(`${config.internal} opened from HyperTrig.`);return result.ok;
+}
+function gtriToolState(){return window.__gtriTool||(window.__gtriTool={variant:'UUU',ideal:[],given:gtriDefault('UUU'),result:null,solutionIndex:0});}
+function gtriFillForm(data){const base=data.variant.replace('×','');$('gtVariant').value=data.variant;
+ for(let i=0;i<6;i++){const field=$('gtQ'+i),box=$('gtIdeal'+i);if(!field)continue;const ideal=data.ideal.includes(i);box.checked=ideal;box.hidden=base[i]==='A';box.parentElement.title=base[i]==='U'?'Ideal (0): ultraparallel pair becomes asymptotic':'Ideal (0): angle becomes asymptotic';field.disabled=ideal;field.value=ideal?'0':gtriText(data.given[i]);field.closest('label').style.display=base[i]==='A'?'none':'';}
+}
+function gtriSolveTool(){const data=gtriRead($('gtVariant').value,'gtQ'),result=gtriSolveData(data),tool=gtriToolState();tool.variant=data.variant;Object.assign(tool,data,{result,solutionIndex:0});gtriPutMessage($('gtStatus'),result,()=>{tool.variant=tool.variant.startsWith('×')?tool.variant.slice(1):'×'+tool.variant;tool.given=result.alternative.vertices.map((x,i)=>i<3?H.Num(x):tool.given[i]);gtriFillForm(tool);gtriSolveTool();});const select=$('gtSolution');select.replaceChildren();result.solutions.forEach((s,i)=>{const op=document.createElement('option');op.value=i;op.textContent=i+1;select.appendChild(op);});$('gtSolutionRow').hidden=result.solutions.length<2;return result.ok;}
+function gtriInitTool(){const host=$('gtFields');for(let i=0;i<6;i++){const lab=document.createElement('label');lab.style.whiteSpace='nowrap';lab.textContent=i<3?`d${i+1} `:`s${i-2} `;const input=document.createElement('input');input.id='gtQ'+i;input.style.width='72px';const ideal=document.createElement('input');ideal.type='checkbox';ideal.id='gtIdeal'+i;ideal.title='ideal (0)';ideal.style.marginLeft='3px';ideal.oninput=()=>{const tool=gtriToolState();tool.ideal=Array.from({length:3},(_,k)=>$('gtIdeal'+k).checked?k:-1).filter(k=>k>=0);$('gtQ'+i).disabled=ideal.checked;};lab.append(input,ideal);host.appendChild(lab);}
+ gtriFillForm(gtriToolState());$('gtVariant').onchange=e=>{const state=gtriToolState();state.variant=e.target.value;state.given=gtriDefault(state.variant);state.ideal=[];gtriFillForm(state);};$('gtSolve').onclick=gtriSolveTool;$('gtSolution').onchange=e=>gtriToolState().solutionIndex=Number(e.target.value);
+}
+function gtriInspector(root,controller){
+ const section=document.createElement('section');section.id='gtriInspector';const title=document.createElement('h3');title.textContent='Generalized triangle';section.appendChild(title);
+ const variant=document.createElement('select');variant.id='gtEditVariant';for(const name of GTRI_VARIANTS){const op=document.createElement('option');op.textContent=name;op.value=name;variant.appendChild(op);}variant.value=controller.variant;section.appendChild(variant);
+ const fields=[];for(let i=0;i<6;i++){const f=document.createElement('input');f.id='gtEdit'+i;f.value=gtriText(controller.given[i]);f.placeholder=i<3?'d'+(i+1):'s'+(i-2);fields.push(f);section.appendChild(f);}
+ const apply=document.createElement('button');apply.id='gtApply';apply.textContent='Solve / update';section.appendChild(apply);
+ const chooser=document.createElement('select');chooser.id='gtEditSolution';controller.solutions.forEach((sol,i)=>{const op=document.createElement('option');op.value=i;op.textContent=`Solution ${i+1}`;chooser.appendChild(op);});chooser.value=controller.solutionIndex;chooser.hidden=controller.solutions.length<2;section.appendChild(chooser);
+ const hint=document.createElement('p');hint.className='small';hint.textContent='Drag to translate. Shift-drag to rotate. Individual vertices are fixed by the data.';section.appendChild(hint);
+ apply.onclick=()=>{try{const internal=variant.value.replace('×',''),next={...controller,variant:variant.value,crossed:variant.value.startsWith('×'),internal,given:fields.map((f,i)=>f.value.trim()?(i<3&&internal[i]==='I'?parseAngleExpr(f.value):H.parseExpr(f.value)):null),solutionIndex:0};const r=gtriSolveData(next);if(!r.ok){message(r.error,true);return;}const before=snapshot();Object.assign(controller,next,{solutions:r.solutions});gtriReconcile(controller);commit(before);showTab('selection');message('Generalized triangle updated.');}catch(e){message(e.message,true);}};
+ chooser.onchange=()=>{const before=snapshot();controller.solutionIndex=Number(chooser.value);gtriReconcile(controller);commit(before);message('Solution '+(controller.solutionIndex+1)+' selected.');};
+ const idTitle=document.createElement('h3');idTitle.textContent='Identities used';section.appendChild(idTitle);
+ for(const identity of GTRI.identities(gtriDef(controller.internal),controller.crossed,{solution:controller.solution,right:[]})){const row=document.createElement('div');row.className='small';row.textContent=identity.text+' ';const copy=document.createElement('button');copy.className='iconbtn';copy.textContent='Copy LaTeX';copy.onclick=()=>{copyText(identity.latex);};row.appendChild(copy);section.appendChild(row);}
+ root.prepend(section);
+}
+
 function transformFunction(o){if(o.mode==='reflect'){const g=resolve(o.parents[1]).geo;return z=>H.reflectPoint(z,g);}if(o.mode==='rotate'){const a=resolve(o.parents[1]).point,t=val(o.angle);return z=>H.rotatePoint(z,a,t);}const g=resolve(o.parents[1]).geo,d=val(o.distance);return z=>H.translatePoint(z,g,d);}
 function transformResult(r,tr){if(!r)return null;if(r.point)return{...r,point:tr(r.point)};if(r.geo){const g=r.geo,a=tr(g.endpoints[0]),b=tr(g.endpoints[1]),mid=tr(H.sampleGeodesic(g,2)[1]);const geo=H.geodesicFromPoints(a,b);return{...r,geo};}if(r.points)return{...r,points:r.points.map(tr)};if(r.circle){const e=r.circle,a=tr(H.add(e.center,H.C(e.radius,0))),b=tr(H.add(e.center,H.C(0,e.radius))),c=tr(H.sub(e.center,H.C(e.radius,0))),cc=H.circumcircle(a,b,c);return{kind:'path',points:H.sampleCircle(cc.center,cc.radius)}}if(r.hypercycle||r.horocycle||r.tessellation)return{kind:'paths',branches:samplesFor(r).map(s=>s.map(tr))};return r;}
 function samplesFor(r){if(!r)return[];if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
@@ -1573,7 +1845,8 @@ function measureData(o){const rs=o.parents.map(id=>resolve(id));const kind=measu
  else if(kind==='geoGeo'||(kind==='distance'&&rs.length===2&&rs.every(r=>r&&r.geo))){const cp=H.commonPerpendicular(rs[0].geo,rs[1].geo);out.value=cp.distance;if(cp.geodesic){out.segments=[H.geodesicSegmentSamples(cp.geodesic,cp.feet[0],cp.feet[1],24)];out.anchor=H.lerp(cp.feet[0],cp.feet[1],.5);out.note='no common perpendicular ('+cp.kind+')';}
   else{out.note='no common perpendicular ('+cp.kind+')';out.anchor=H.C();}}
  else if(kind==='angle'){let v=null,at=null;
-  if(rs.length===3){const at0=rs.find(r=>r.point).point,curves=rs.filter(r=>!r.point),ts=curves.map(r=>curveTangent(r,at0));v=Math.acos(Math.max(-1,Math.min(1,H.dot(ts[0],ts[1])/(H.abs(ts[0])*H.abs(ts[1])))));at=at0;}
+  if(rs.length===3&&rs.every(r=>r.point)){const toward0=rs[0].point,at0=rs[1].point,toward1=rs[2].point,g0=H.geodesicFromPoints(at0,toward0),g1=H.geodesicFromPoints(at0,toward1),t0=H.tangentAt(g0,at0,toward0),t1=H.tangentAt(g1,at0,toward1),a=H.dot(t0,t1)/(H.abs(t0)*H.abs(t1));v=Math.acos(Math.max(-1,Math.min(1,a)));at=at0;}
+  else if(rs.length===3){const at0=rs.find(r=>r.point).point,curves=rs.filter(r=>!r.point),ts=curves.map(r=>curveTangent(r,at0));v=Math.acos(Math.max(-1,Math.min(1,H.dot(ts[0],ts[1])/(H.abs(ts[0])*H.abs(ts[1])))));at=at0;}
   else{const g=rs[0].geo,h=rs[1].geo,x=H.geodesicIntersection(g,h);
    // meet inside the disk (the centre counts)
    if(x&&!(H.abs(x)>1-1e-7)){const tang=gz=>{const sa=H.sampleGeodesic(gz,64);let i=0,best=Infinity;for(let k=0;k<sa.length;k++){const d2=H.abs(H.sub(sa[k],x));if(d2<best){best=d2;i=k;}}return H.unit(H.sub(sa[Math.min(sa.length-1,i+2)],sa[Math.max(0,i-2)]));};
@@ -1587,6 +1860,7 @@ function measureData(o){const rs=o.parents.map(id=>resolve(id));const kind=measu
   if(r.geo&&a&&b){out.value=H.dist(a,b);out.segment=[a,b];out.anchor=centroid([a,b]);out.path=H.geodesicSegmentSamples(r.geo,a,b,24);}
   else if(r.points){out.value=H.polygonPerimeter(r.points);out.anchor=centroid(r.points);out.points=r.points;}
   else out.kind='unsupported';}
+ if(o.gtriValue!==undefined)out.value=o.gtriValue;
  return out;}
 // Point-defined curves pick the ray toward the named vertex of the construction,
 // not the arbitrary orientation of the sampled geodesic. Other angle measurements keep their old sector.
@@ -1859,6 +2133,7 @@ field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
  if(o.type==='tessellation'){for(const key of o.layers!==undefined?['p','q','layers']:['p','q','depth'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='depth'?0:key==='layers'?1:3,parseInt(v)||3);commit(b);});}
  if(o.type==='triangleTiling'){for(const key of['p','q','r','layers'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='layers'?1:2,parseInt(v)||2);commit(b);});}
  if(o.type==='text'){textControls(root,o,'inspector');}
+ if(o.type==='gtri')gtriInspector(root,o);else if(o.groupId){const controller=objectById(o.groupId);if(controller)gtriInspector(root,controller);}
  const r=resolve(o.id),info=document.createElement('div');info.className='small';if(r){if(r.kind==='circle')info.textContent=`r = ${o.radius&&!H.isNumericExpr(o.radius)?H.pretty(o.radius)+' = ':''}${fmt(r.radius)}; Euclidean center (${fmt(r.circle.center.x)}, ${fmt(r.circle.center.y)}), radius ${fmt(r.circle.radius)}`;else if(r.kind==='measure')info.textContent=r.text;else if(r.kind==='commonPerp')info.textContent=r.geodesic?'distance = '+fmt(r.distance):'distance 0; no common perpendicular';else if(r.kind==='hypercycle')info.textContent='distance = '+fmt(r.distance);else if(r.kind==='point')info.textContent=`(${fmt(r.point.x)}, ${fmt(r.point.y)}); from origin: ${fmt(H.dist(H.C(),r.point))}`;}root.appendChild(info);
 }
 // Shift-click adds to, or removes from, the selection; a plain click replaces it.
@@ -1961,6 +2236,7 @@ function constructionClick(ev){const z=fromScreen(pointerPos(ev));if(state.view.
  case'measure':{measureClick(ev);break;}
  case'tessellation':{const p=Number($('tessP').value),q=Number($('tessQ').value),layers=Number($('tessLayers').value);try{const t=H.regularTiling(p,q,layers);addObject('tessellation',{parents:[],p,q,layers});message(t.polygons.length.toLocaleString()+' polygons in '+layers+' vertex-corona layers.');}catch(e){message(e.message,true);}break;}
  case'triangleTiling':{const [p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(Number),layers=Number($('triLayers').value);try{const t=H.triangleTiling(p,q,r,layers);addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons.');}catch(e){message(e.message,true);}break;}
+ case'generalizedTriangle':{try{if(gtriSolveTool())gtriPlace({...gtriRead($('gtVariant').value,'gtQ'),solutionIndex:gtriToolState().solutionIndex},z);}catch(e){message(e.message,true);}break;}
  case'fundamental':{o=requireType(ev,['polygon']);if(!o)return message('Choose a polygon.',true);const depth=parseInt(prompt('Reflection depth:','2'));addObject('fundamental',{parents:[o.id],depth:Math.max(0,Math.min(5,depth||0)),style:'construction'});break;}
  case'label':{id=targetId(ev);o=objectById(id);if(!o)return;const text=prompt('Label (LaTeX-ish):',o.label);if(text!==null){o.label=text;commit();}break;}
  case'delete':{id=targetId(ev);if(o=objectById(id)){deleteObject(id);commit();}break;}
@@ -1998,11 +2274,13 @@ function startDrag(ev){if(tool==='text'||textEditor)return; // the Text tool pla
  if(labelId){id=labelId;o=objectById(id);const before=snapshot();autoFit=false;drag={kind:'label',start:p,id,before,moved:false};selected=new Set([id]);$('canvas').setPointerCapture(ev.pointerId);schedule();return;}
  // The tangent of the curve a text is pinned along (its normal is the direction a drag moves it), or null.
 function textTangentAt(o){if(!o||!o.pin||o.pin.kind!=='curve')return null;const r=resolve(o.pin.target);const br=r?samplesFor(r)[0]:null;if(!br||br.length<2)return null;const i=Math.max(0,Math.min(br.length-2,Math.round((o.pin.t==null?.5:o.pin.t)*(br.length-1))));return H.unit(H.sub(br[i+1],br[i]));}
-// Points win over overlapping curve hit strokes so their defining handles stay draggable.
+ if(o&&o.groupId){const controller=objectById(o.groupId);if(controller){drag={kind:'gtri',id:o.id,start:z,before:snapshot(),moved:false,transform:controller.transform||gtriIdentity(),shift:ev.shiftKey};selected=new Set([o.id]);$('canvas').setPointerCapture(ev.pointerId);schedule();return;}}
+ // Points win over overlapping curve hit strokes so their defining handles stay draggable.
  let nearest=null,nd=Math.max(7,Math.min(14,state.view.scale*0.028));o=objectById(id);for(const point of state.objects){if(point.type!=='point'||!point.visible||!layerOK(point)||layerLocked(point))continue;const q=toScreen(resolve(point.id).point),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<nd){nd=d;nearest=point;}}
  if(nearest){id=nearest.id;o=nearest;}
  if(o&&layerLocked(o))return message('Layer is locked.',true);
  const r=o&&resolve(id);drag={kind:'select',start:p,last:z,before:snapshot(),moved:false,text:o&&o.type==='text'?id:null,lastTangent:o&&o.type==='text'?textTangentAt(o):null,id:o&&o.type==='point'?id:o&&o.type==='polygon'?id:null,polygon:r&&r.points};selected=id?new Set([id]):new Set();if(drag.id)$('canvas').setPointerCapture(ev.pointerId);schedule();}function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p);updateCoords(p,z);if(!drag){if(tool==='circle'&&steps.length===1&&$('circleMode').value==='radius'){const c=resolve(steps[0]).point,q=$('quantity').value.trim();message('Hyperbolic radius = '+(q?H.pretty(H.parseExpr(q)):fmt(H.dist(c,z))));}return;}
+ if(drag.kind==='gtri'){const controller=objectById(objectById(drag.id).groupId);if(!controller)return;const base=drag.transform,center=gtriApply(base,H.C());let motion;if(ev.shiftKey){const a=Math.atan2(drag.start.y-center.y,drag.start.x-center.x),b=Math.atan2(z.y-center.y,z.x-center.x);motion=gtriAbout(center,gtriRotate(b-a));}else motion=gtriTranslate(center,z);controller.transform=gtriCompose(motion,base);drag.moved=true;message(ev.shiftKey?'Rotating generalized triangle about its centre. Only the complete construction moves.':'Translating generalized triangle. Shift-drag to rotate; individual vertices are fixed.');schedule();return;}
  if(drag.kind==='measurementLabel'){const o=objectById(drag.id);if(!o)return;o.labelOffset=measurementLabelOffsetFromPoint(o,measureData(o),z);delete o.labelPosition;drag.moved=true;schedule();return;}
  if(drag.kind==='label'){const o=objectById(drag.id),r=o&&resolve(drag.id);if(!o||!r)return;const base=r.point||(r.points&&centroid(r.points));if(!base)return;const s=toScreen(base),dx=p.x-s.x,dy=p.y-s.y;o.labelOffset={angle:Math.atan2(dy,dx),dist:Math.max(6,Math.min(400,Math.hypot(dx,dy)))};drag.moved=true;schedule();return;}
  if(drag.kind==='pan'){autoFit=false;drag.moved=true;const s=state.view.scale;state.view.cx=drag.view.cx-(p.x-drag.start.x)/s;state.view.cy=drag.view.cy+(p.y-drag.start.y)/s;schedule();return;}
@@ -2144,7 +2422,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('gridSelect').onchange=e=>{state.grid=e.target.value;schedule();};$('gridStep').onchange=e=>{state.gridStep=Math.max(.01,+e.target.value||.25);schedule();};$('snapToggle').onchange=e=>state.snap=e.target.checked;$('angleSnap').onchange=e=>state.angleSnap=Math.max(0,+e.target.value||0);$('decimals').onchange=e=>{state.decimals=Math.max(0,Math.min(12,parseInt(e.target.value)||0));schedule();};$('angleUnit').onchange=e=>{const before=snapshot();state.angleUnit=ANGLE_UNITS.includes(e.target.value)?e.target.value:'radians';try{localStorage.setItem('hyperfig.angleUnit',state.angleUnit);}catch(err){}commit(before);renderCache.clear();updateInspector();schedule();};
  $('quantity').onchange=()=>{try{const e=tool==='rotate'?parseAngleExpr($('quantity').value):H.parseExpr($('quantity').value);$('quantityInfo').textContent=H.pretty(e)+' = '+fmt(H.evalExpr(e));}catch(err){$('quantityInfo').textContent=err.message;}};
  for(const id of['tessP','tessQ','tessLayers','triP','triQ','triR','triLayers'])$(id).addEventListener('input',updateTilingOptions);
- for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();
+ for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();gtriInitTool();
  $('addLayer').onclick=()=>{const name=prompt('Layer name:','Layer '+(state.layers.length+1));if(name&&!state.layers.some(l=>l.name===name)){state.layers.push({name,visible:true,locked:false});state.activeLayer=name;commit();}};
  $('styleSelect').onchange=loadStyleEditor;
  $('styleColorRole').onchange=e=>{const key=$('styleSelect').value,slot=Number($('styleColorRole').value.split(':')[1]);setStyleColour(e.target.value==='palette'?`palette:${Number.isFinite(slot)&&slot>=0?slot:0}`:e.target.value);};
@@ -2167,7 +2445,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperFigApp=window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
-initTools();initTabs();bindUI();syncUI();updateToolOptions();fitView();schedule();
+initTools();initTabs();bindUI();syncUI();updateToolOptions();gtriOpenHash();fitView();schedule();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
 requestAnimationFrame(()=>{fitView();setTimeout(()=>{if(autoFit)fitView();},60);});
 </script>

@@ -23,6 +23,11 @@ let seed=0x41c6ce57;function random(){seed=(1664525*seed+1013904223)>>>0;return 
 const pairs=[[1,2],[0,2],[0,1]];
 function randomVertices(p,crossed=false){let v;for(let n=0;n<100000;n++){v=p.types.map(t=>t==='I'?(.08+.84*Math.PI*random()):t==='U'?(.08+2.5*random()):0);if(G.realizable(p,crossed,v)&&G.det(G.gram(p,crossed,v))<-.00001&&(p.name!=='III'||v[0]+v[1]+v[2]<Math.PI))return v;}throw Error('cannot generate '+p.name);}
 for(const p of G.patterns){for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;test(`${p.name}${crossed?' crossed':''}: construction reproduces Gram and six quantities`,()=>{for(let sample=0;sample<30;sample++){const v=randomVertices(p,crossed),mat=G.gram(p,crossed,v),q=G.quantities(p,crossed,v),f=G.figure({pattern:p,crossed,vertices:v});for(let i=0;i<3;i++)for(let j=0;j<3;j++)close(f.gram[i][j],mat[i][j],2e-8);for(let i=0;i<6;i++){if(Number.isFinite(q[i]))close(f.quantities[i],q[i]);else assert.equal(f.quantities[i],q[i]);}for(let k=0;k<3;k++)if(p.types[k]==='U')for(const foot of f.feet[k]){const n=f.normals[foot.line];close(n[0]*foot.lorentz[0]+n[1]*foot.lorentz[1]-n[2]*foot.lorentz[2],0);}}});}}
+test('the single canonical GTRI engine is identical in HyperTrig and HyperFig',()=>{
+ const index=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'),markers=/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/,shared=index.match(markers);
+ assert(shared&&shared[1].trim()===source[1].trim(),'the two offline pages contain the same engine');
+ assert.equal(fs.readFileSync(new URL('./scripts/gtri-engine.js',import.meta.url),'utf8').trim(),('// ==== GTRI ENGINE (pure) ===='+source[1]+'// ==== END GTRI ENGINE ====').trim(),'scripts/gtri-engine.js is the source of truth');
+});
 test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='I'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});
 // Section 5 with the conventions of spec 3b/3c: a source figure is described by its figure (interior)
 // angles, unsigned sides and type; "crossed" for patterns with a V vertex is a property of the figure.
@@ -320,6 +325,14 @@ else test('spec 3e: entering a figure through the four-pattern UI with angle 0 g
  });
 });
 
+test('Open in HyperFig transfers the current pattern and data in the URL hash',async()=>{
+ await withPage(async(page,errors)=>{
+  const popupPromise=page.waitForEvent('popup');await page.click('#openHyperFig');const popup=await popupPromise;const popupErrors=[];popup.on('pageerror',e=>popupErrors.push(e.message));await popup.waitForLoadState('domcontentloaded');
+  await popup.waitForFunction(()=>window.HyperFig&&window.HyperFig.state.objects.some(o=>o.type==='gtri'));
+  const out=await popup.evaluate(()=>{const controller=window.HyperFig.state.objects.find(o=>o.type==='gtri');return{hash:location.hash,internal:controller.internal,given:controller.given.map(e=>e==null?null:HyperGeometry.evalExpr(e)),solution:controller.solution.quantities};});
+  assert(decodeURIComponent(out.hash).includes('"variant":"UUU"'),out.hash);assert.equal(out.internal,'UUU');assert(out.given.every((x,i)=>i<3?Math.abs(x-Math.acosh(2))<1e-10:x===null),'field formulas arrive unchanged');assert.equal(out.solution.length,6);assert(!errors.length&&!popupErrors.length,[...errors,...popupErrors].join(' | '));await popup.close();
+ });
+});
 // ---- Round 15 (item 0): the picker icons inside the disk only ----
 test('the picker icons draw no hyperideal squares and no dotted extensions outside the circle',()=>{
  const iconSrc=pageSource2.slice(pageSource2.indexOf('function kleinBuildSVG('),pageSource2.indexOf('function patternIconSVG('));
