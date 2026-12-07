@@ -44,6 +44,14 @@ test('named expression parameters support exact references, Unicode, evaluation 
  const legacy=H.parseExpr('acosh(2)+1/4');close(H.evalExpr(legacy),Math.acosh(2)+.25,1e-12,'existing formula grammar is unchanged');
 });
 
+test('band model is the centred exponential chart with horizontal real-axis geodesic',()=>{
+ for(const z of[H.C(),H.C(-.4,.2),H.C(.3,-.35),H.C(.7,.1)]){const back=H.fromBand(H.band(z));close(H.abs(H.sub(back,z)),0,1e-10,'band/disk round trip');}
+ for(const x of[-.8,-.4,0,.3,.8])close(H.band(H.C(x,0)).y,0,1e-12,'a diameter through the centre is the horizontal axis');
+ const g=H.geodesicFromPoints(H.C(-1,0),H.C(1,0)),samples=H.sampleGeodesic(g,24).map(H.band);for(const p of samples)assert(Math.abs(p.y)<1e-8,'real-diameter image stays on the band axis');
+ const originals=H.sampleGeodesic(H.geodesicFromEndpoints(H.C(0,-1),H.C(1,0)),24),curved=originals.map(H.band);for(const p of curved){assert(Number.isFinite(p.x)&&Number.isFinite(p.y));assert(Math.abs(p.y-Math.PI/2)<1e-10||Math.abs(p.y+Math.PI/2)<1e-10||Math.abs(p.y)<Math.PI/2+1e-10,'geodesic is confined to the strip');close(H.abs(H.sub(H.fromBand(p),originals[curved.indexOf(p)])),0,1e-6,'finite chart points invert numerically');}
+ close(H.band(H.C(1,0)).y,0,1e-12,'ideal endpoint +1 approaches the upper boundary');close(H.band(H.C(-1,0)).y,0,1e-12,'ideal endpoint -1 on the diameter approaches the same axis');
+});
+
 // Round 46: Möbius and anti-Möbius isometries, with real matrices and exact object parameters.
 test('isometry definitions map known points and classify by trace and involution',()=>{
  const g=geo([1,0],[-1,0]),L=.8,T=ISO.translation(g,L),z=ISO.apply(T,C());close(z.x,Math.tanh(L/2),1e-10);close(z.y,0,1e-10);assert(ISO.info(T).kind==='hyperbolic');close(ISO.info(T).length,L,1e-8);
@@ -2118,6 +2126,25 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(frames.tikCount===5&&frames.tikFiles.length===5&&frames.tikFiles.at(-1)==='beamer.tex'&&frames.wrapper.includes('\\foreach')&&frames.wrapper.includes('documentclass{beamer}'),'four TikZ frames plus beamer wrapper: '+frames.tikFiles);
    assert(frames.svgCount===4&&frames.svgFiles.length===4&&frames.svgFiles.every((n,i)=>n===`frame-00${i}.svg`),'four SVG frames: '+frames.svgFiles);
    assert(frames.tikHeader.join(',')==='80,75,3,4'&&frames.svgHeader.join(',')==='80,75,3,4','valid ZIP signatures');assert(frames.before===frames.after,'frame export restores current parameter value');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('band model maps all object paths, boundaries and exports consistently',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{
+    const fr=HyperFig,A=fr.constructPoint(H.C(-.25,.1)),B=fr.constructPoint(H.C(.35,.2)),K=fr.constructPoint(H.C(.1,.4)),D=fr.constructPoint(H.C(-.5,0)),E=fr.constructPoint(H.C(.5,0)),xi=fr.constructPoint(H.C(1,0),true),g=fr.newObject('geodesic',{parents:[D.id,E.id]}),hc=fr.newObject('hypercycle',{parents:[g.id],distance:H.Num(.25)}),circle=fr.newObject('circle',{parents:[A.id],radius:H.Num(.6)}),horo=fr.newObject('horocycle',{parents:[xi.id,A.id]}),poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]}),tiling=fr.newObject('triangleTiling',{p:2,q:3,r:7,layers:1}),grid=fr.newObject('coordinateGrid',{mode:'polar',parents:[A.id],space:H.Num(.3),second:H.Num(.5),n:1,k:4,start:H.Num(0)});setModel('band');fr.render();window.confirm=()=>true;
+    const items=fr.exportItems(),tex=fr.exportTikZ(),svg=fr.exportSVG(),sampled=tilingSides(fr.resolve(tiling.id).tiling.triangles[0].points,'band'),geo=H.sampleGeodesic(fr.resolve(g.id).geo,24).map(H.band),roundtrip=geo.map(p=>H.fromBand(p));
+    return{model:fr.state.view.model,items:items.length,paths:items.filter(x=>x.kind==='path').length,tileSampled:sampled.every(s=>s.kind==='tileSamples'&&s.points.every(p=>Math.abs(p.y)<Math.PI/2+1e-8)),finite:items.every(x=>!x.points||x.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))),tex,svg,boundaries:document.querySelectorAll('[data-boundary]').length,geo,roundtrip,nativeCircle:tex.includes('\\hypCircle[')};
+   });
+   assert(out.model==='band'&&out.boundaries===2,'fourth view has two boundary lines');
+   assert(out.geo.every(p=>Math.abs(p.y)<1e-8&&Number.isFinite(p.x)&&Number.isFinite(p.y)),'axis geodesic is horizontal with finite sampled chart values');
+   for(const p of[out.geo[0],out.geo.at(-1)])assert(Math.abs(p.y)<1e-8,'geodesic approaches the correct boundary line y=0');
+   assert(out.tileSampled&&out.finite&&out.paths>=5,'geodesics, circles, hypercycles, horocycles, tilings and grids use finite sampled band paths');
+   assert(out.tex.includes('band model')&&out.tex.includes('1.570796')&&out.tex.includes('\\clip (-5,-1.570796) rectangle (5,1.570796)'),'TikZ band boundaries and clipping');
+   assert(!out.nativeCircle,'band circles use sampled paths, not the Poincaré-circle macro');assert(out.svg.includes('<svg')&&out.svg.includes('data-generator="HyperFig"'),'SVG band export exists');
+   if(latexCheck.status===0)compileTikZ('hyperfig-band-model',out.tex,true);
+   await page.evaluate(()=>{setModel('disk');document.activeElement.blur();});await page.keyboard.press('m');assert(await page.evaluate(()=>HyperFig.state.view.model)==='klein','M disk to Klein');await page.keyboard.press('m');assert(await page.evaluate(()=>HyperFig.state.view.model)==='halfplane','M Klein to half-plane');await page.keyboard.press('m');assert(await page.evaluate(()=>HyperFig.state.view.model)==='band','M half-plane to band');await page.keyboard.press('m');assert(await page.evaluate(()=>HyperFig.state.view.model)==='disk','M band back to disk');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });

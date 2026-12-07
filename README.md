@@ -7,7 +7,7 @@ It is a single offline HTML file: no installation, no server, no network access.
 
 ## What it draws
 
-- **Three models**, switchable at any time: Poincaré disk, Klein (projective) disk, upper half-plane.
+- **Four models**, switchable at any time: Poincaré disk, Klein (projective) disk, upper half-plane, and the exponential band.
 - **Points and lines:** points (also ideal points), points at a given distance, geodesics, perpendicular
   bisectors, angle bisectors, dropped perpendiculars, common perpendiculars of ultraparallel geodesics.
 - **Curves:** hyperbolic circles, hypercycles, horocycles, and arcs of any curve between two of its points.
