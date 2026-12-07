@@ -2234,6 +2234,20 @@ test('selection opens its own tab; the context strip shows the active tool only'
   }finally{await browser.close();}
  });
 
+
+ test('Round 55 construction hover is tool-filtered and snapped points stay constrained',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const scene=await page.evaluate(()=>{const fr=HyperFig,A=fr.constructPoint(H.C()),B=fr.constructPoint(H.C(.5,0)),C=fr.constructPoint(H.C(-.2,.3)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();fr.render();const r=document.getElementById('canvas').getBoundingClientRect(),at=z=>{const p=toScreen(z);return{x:r.left+p.x,y:r.top+p.y};};return{A:A.id,B:B.id,C:C.id,g:g.id,c:at(fr.resolve(C.id).point),mid:at(H.lerp(fr.resolve(A.id).point,fr.resolve(B.id).point,.5))};});
+   await page.click('[data-tool="circle"]');await page.mouse.move(scene.c.x,scene.c.y);await page.waitForFunction(id=>!!document.querySelector(`#selectionLayer > g[data-highlight-for="${id}"][data-selection-role="hover"]`),scene.C);assert(await page.evaluate(id=>hoverCandidate===id,scene.C),'Circle tool pre-highlights its centre point');
+   await page.click('[data-tool="reflect"]');await page.mouse.click(scene.c.x,scene.c.y);await page.mouse.move(scene.mid.x,scene.mid.y);await page.waitForFunction(id=>!!document.querySelector(`#selectionLayer > g[data-highlight-for="${id}"][data-selection-role="hover"]`),scene.g);const mirror=await page.evaluate(({C,g})=>({hover:hoverCandidate,geodesic:g,point:C,pointHighlighted:!!document.querySelector(`#selectionLayer > g[data-highlight-for="${C}"][data-selection-role="hover"]`)}),{C:scene.C,g:scene.g});assert(mirror.hover===mirror.geodesic&&!mirror.pointHighlighted,'Reflect mirror step highlights the geodesic, not nearby points: '+JSON.stringify(mirror));
+   await page.click('[data-tool="geodesic"]');await page.mouse.move(scene.mid.x,scene.mid.y);await page.waitForFunction(()=>document.querySelectorAll('[data-snap-marker]').length>=2);const preview=await page.evaluate(id=>({attachments:[...snapAttachments],hint:document.getElementById('message').textContent,markers:document.querySelectorAll('[data-snap-marker]').length}),scene.g);assert(preview.attachments.includes(scene.g)&&preview.hint.includes('on geodesic through'),'snap preview names the attaching geodesic: '+JSON.stringify(preview));
+   await page.mouse.click(scene.mid.x,scene.mid.y);const snapped=await page.evaluate(()=>{const p=HyperFig.state.objects.at(-1);return{id:p.id,parents:p.parents,mode:p.mode,point:HyperFig.resolve(p.id).point};});assert(snapped.parents.length===1&&snapped.parents[0]===scene.g&&snapped.mode==='onObject','geodesic blank click creates a constrained point: '+JSON.stringify(snapped));const distance=await page.evaluate(id=>H.pointToGeodesic(HyperFig.resolve(id).point,HyperFig.resolve(HyperFig.state.objects.find(o=>o.type==='geodesic').id).geo).distance,snapped.id);close(distance,0,1e-8,'new point resolves on its parent geodesic');
+   await page.mouse.move(scene.mid.x,scene.mid.y+2);await page.keyboard.down('Alt');await page.mouse.move(scene.mid.x+2,scene.mid.y);await page.waitForTimeout(60);assert(await page.locator('[data-snap-marker]').count()===0,'Alt temporarily suppresses the snap marker');await page.mouse.click(scene.mid.x+2,scene.mid.y);await page.keyboard.up('Alt');const free=await page.evaluate(()=>{const o=objectById(HyperFig.state.objects.at(-1).parents[1]);return{parents:o.parents,mode:o.mode,exported:exportSVG().includes('data-snap-marker')};});assert(free.parents.length===0&&free.mode!=='onObject'&&!free.exported,'Alt creates a free point and no snap furniture exports: '+JSON.stringify(free));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
  }
 
 
