@@ -20,6 +20,7 @@ function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Pr
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
+function sideMidpoint(a,b){const f=H.canonical(H.geodesicFromPoints(a,b));return f.inv(C(Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2),0));}
 // Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
 // each displayed vertex and deduplicates centres (Euclidean distance <= 1e-9).
 function coronaOracle(seed,orders,count){const eps=1e-9,bins=new Map(),seen=[];
@@ -90,7 +91,7 @@ test('R selects the polygon family in any input order, and R-polygon colouring i
    const poly=got.polygonLayers[n][j],fans=got.triangleLayers[n].slice(j*2*R,(j+1)*2*R),pts=poly.points;
    assert(fans.length===2*R,'one triangle fan per R-polygon');
    for(let k=0;k<pts.length;k++){
-    const a=pts[k],b=pts[(k+1)%pts.length],expectedFans=regular?[[poly.center,a,H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,2)[1]],[poly.center,H.geodesicSegmentSamples(H.geodesicFromPoints(a,b),a,b,2)[1],b]]:[[poly.center,a,b]];
+    const a=pts[k],b=pts[(k+1)%pts.length],expectedFans=regular?[[poly.center,a,sideMidpoint(a,b)],[poly.center,sideMidpoint(a,b),b]]:[[poly.center,a,b]];
     for(const expectedFan of expectedFans){const tri=fans.shift();assert(tri&&tri.points.length===expectedFan.length&&tri.points.every((z,i)=>H.abs(H.sub(z,expectedFan[i]))<1e-9),'both-mode triangle lies in its R-polygon');}
    }
    assert(fans.length===0,'every R-polygon side contributes its triangles');
@@ -108,6 +109,16 @@ test('R selects the polygon family in any input order, and R-polygon colouring i
  assert(H.bipartiteTileColours(H.triangleTiling(2,3,7,2).polygons.map(x=>x.points))===null,'odd {7,3} adjacency must fall back to outline');
  assert(H.bipartiteTileColours(H.triangleTiling(4,4,4,2).polygons.map(x=>x.points))!==null,'even P,Q triangle stars');
  assert(H.bipartiteTileColours(H.triangleTiling(3,4,5,2).polygons.map(x=>x.points))===null,'odd P must suppress checkerboard');
+});
+test('every R-polygon fan has exact triangle angles and 2R triangles at each non-outer R vertex',()=>{
+ for(const[P,Q,R]of[[2,5,4],[2,7,3],[2,8,3],[3,5,4],[2,3,7]]){
+  const t=H.triangleTiling(P,Q,R,3),expected=[Math.PI/P,Math.PI/Q,Math.PI/R].sort((a,b)=>a-b),incidence=new Map(),key=z=>Math.round(z.x*1e11)+','+Math.round(z.y*1e11);
+  for(let n=0;n<t.triangleLayers.length;n++)for(const tri of t.triangleLayers[n]){
+   const angles=H.polygonAngles(tri.points).sort((a,b)=>a-b);for(let i=0;i<3;i++)close(angles[i],expected[i],1e-9,`(${P},${Q},${R}) layer ${n+1} triangle angles`);
+   for(const k of new Set(tri.points.map(key)))incidence.set(k,(incidence.get(k)||0)+1);
+  }
+  for(let n=0;n<t.polygonLayers.length-1;n++)for(const poly of t.polygonLayers[n])assert(incidence.get(key(poly.center))===2*R,`(${P},${Q},${R}) non-outer R vertex: expected ${2*R} triangles, got ${incidence.get(key(poly.center))||0}`);
+ }
 });
 test('tiling parameters reject non-hyperbolic data and excessive layer counts inline',()=>{
  const checks=[
@@ -1471,6 +1482,25 @@ test('selection opens its own tab; the context strip shows the active tool only'
     assert(got.p===P&&got.q===Q&&got.r===R,'displayed/exported triple uses entered values');
     assert(got.triangles===triangles&&got.canvasTriangles===triangles&&got.exportedTriangles===triangles,`(${P},${Q},${R}) both-mode triangles: ${JSON.stringify(got)}`);
     assert(got.polygons===polygons&&got.canvasPolygons===polygons&&got.exportedPolygons===polygons&&got.firstPolygonSides===sides,`(${P},${Q},${R}) both-mode polygons: ${JSON.stringify(got)}`);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('tiling TikZ fills use connected paths and both custom colours in source, SVG and rendered PDF',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const out=await page.evaluate(()=>{const fr=window.HyperFig;fr.state.objects=[];fr.newObject('triangleTiling',{p:2,q:3,r:7,layers:2,colouring:'checkerboard',draw:'triangles',override:{color:'#123456',fill:'light',fillColor:'#1769aa',fillOpacity:.16,secondFill:'#e08a1e',secondFillOpacity:.24}});fr.commit();fr.render();window.confirm=()=>false;const items=fr.exportItems();return{tex:fr.exportTikZ(),svg:fr.exportSVG(),fills:items.filter(x=>x.kind==='tilePolygon'&&x.filled).map(x=>({role:x.tilingFill,colour:x.fillColor,opacity:x.fillOpacity}))};});
+   assert(out.fills.length===112&&out.fills.filter(x=>x.role==='first'&&x.colour==='#1769aa'&&x.opacity===.16).length===56&&out.fills.filter(x=>x.role==='second'&&x.colour==='#e08a1e'&&x.opacity===.24).length===56,'both fill items are exported');
+   const fills=[...out.tex.matchAll(/\\fill\[[^\n]*\] ([^\n]+);/g)];assert(fills.length===112,'one fill command per triangle');
+   for(const m of fills){assert(m[1].endsWith('-- cycle'),'tile is closed');assert(!m[1].includes(') ('),'a later side starts a new subpath: '+m[1]);}
+   assert((out.tex.match(/\\definecolor\{hypLn\}\{RGB\}\{23,105,170\}\n(?:%[^\n]*\n)?\\fill\[hypLn,fill opacity=0\.16\]/g)||[]).length===56,'first fill colour is defined immediately before each filled path');
+   assert((out.tex.match(/\\definecolor\{hypLn\}\{RGB\}\{224,138,30\}\n(?:%[^\n]*\n)?\\fill\[hypLn,fill opacity=0\.24\]/g)||[]).length===56,'second fill colour is defined immediately before each filled path');
+   assert((out.svg.match(/fill="#1769aa" fill-opacity="0\.16"/g)||[]).length===56,'first SVG fill colour and opacity');
+   assert((out.svg.match(/fill="#e08a1e" fill-opacity="0\.24"/g)||[]).length===56,'second SVG fill colour and opacity');
+   if(latexCheck.status===0){
+    compileTikZ('hyperfig-r43-two-fills',out.tex);
+    const raster=spawnSync('pdftoppm',['-r','108','-singlefile','-png','hyperfig-r43-two-fills.pdf','hyperfig-r43-two-fills'],{cwd:path.join(root,'.scratch'),encoding:'utf8'});assert(raster.status===0,'render filled PDF to PNG: '+raster.stderr);
+    const sampled=spawnSync('python3',['-c',`from PIL import Image\nfrom collections import Counter\nimport json\nim=Image.open('.scratch/hyperfig-r43-two-fills.png').convert('RGB');h=Counter(im.getdata());print(json.dumps({'blue':h[(218,231,241)],'orange':h[(248,227,201)],'stroke':h[(18,52,86)]}))`],{cwd:root,encoding:'utf8'});assert(sampled.status===0,sampled.stderr);const counts=JSON.parse(sampled.stdout);assert(counts.blue>100&&counts.orange>100&&counts.stroke>0,'rendered PDF contains both fill colours and independent stroke: '+sampled.stdout);
    }
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}

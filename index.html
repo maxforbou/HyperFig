@@ -440,6 +440,7 @@ function geodesicIntersection(g,h){
 function sharedIdeal(g,h){for(const a of g.endpoints)for(const b of h.endpoints)if(samePoint(a,b,1e-6))return a;return null;}
 function sampleGeodesic(g,n=100){if(g.diameter)return Array.from({length:n+1},(_,i)=>lerp(g.endpoints[0],g.endpoints[1],i/n));const a=g.endpoints[0],b=g.endpoints[1],t0=Math.atan2(a.y-g.c.y,a.x-g.c.x);let delta=Math.atan2(b.y-g.c.y,b.x-g.c.x)-t0;delta=Math.atan2(Math.sin(delta),Math.cos(delta));let mid=add(g.c,scale(C(Math.cos(t0+delta/2),Math.sin(t0+delta/2)),g.r));if(abs(mid)>1)delta=delta>0?delta-TAU:delta+TAU;return Array.from({length:n+1},(_,i)=>add(g.c,scale(C(Math.cos(t0+delta*i/n),Math.sin(t0+delta*i/n)),g.r)));}
 function geodesicSegmentSamples(g,a,b,n=24){const f=canonical(g),x=f.phi(a).x,y=f.phi(b).x;return Array.from({length:n+1},(_,i)=>f.inv(C(x+(y-x)*i/n,0)));}
+function geodesicMidpoint(g,a,b){const f=canonical(g),x=Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2);return f.inv(C(x,0));}
 function tangentAt(g,p,toward){if(g.diameter){const t=unit(g.endpoints[1]);const v=sub(toward,p);return scale(t,dot(t,v)>=0?1:-1);}let t=unit(perp(sub(p,g.c)));if(toward&&dot(t,sub(toward,p))<0)t=neg(t);return t;}
 function pointToGeodesic(p,g){const f=canonical(g),z=f.phi(p),x=z.x,s=abs2(z);let t=0;if(Math.abs(x)>1e-12){const q=1+s;t=(q-Math.sqrt(Math.max(0,q*q-4*x*x)))/(2*x);}const foot=f.inv(C(t,0));return{distance:dist(z,C(t,0)),foot};}
 function commonPerpendicular(g,h){
@@ -576,7 +577,7 @@ function tileCoronaLayers(seed,orders,layers){const eps=1e-9,bins=new Map(),seen
 function regularCoronaTiling(p,q,layers,details=false){const seed=triangleTiling(2,q,p,1,false).polygonLayers[0][0],out=tileCoronaLayers({points:seed.points,center:C()},q,layers);return details?out:out.map(layer=>layer.map(tile=>tile.points));}
 function coronaTriangleLayers(layers,regular){return layers.map(layer=>layer.flatMap(tile=>{const c=tile.center,p=tile.points;
  if(!regular)return p.map((a,i)=>({points:[c,a,p[(i+1)%p.length]],shaded:false}));
- return p.flatMap((a,i)=>{const b=p[(i+1)%p.length],mid=geodesicSegmentSamples(geodesicFromPoints(a,b),a,b,2)[1];return[{points:[c,a,mid],shaded:false},{points:[c,mid,b],shaded:false}];});
+ return p.flatMap((a,i)=>{const b=p[(i+1)%p.length],mid=geodesicMidpoint(geodesicFromPoints(a,b),a,b);return[{points:[c,a,mid],shaded:false},{points:[c,mid,b],shaded:false}];});
  }));}
 
 function regularTiling(p,q,layers=1){p=Number(p);q=Number(q);layers=Number(layers);if(![p,q,layers].every(Number.isInteger)||p<3||q<3||layers<1)throw Error('p and q must be integers at least 3, and Layers a positive integer.');if((p-2)*(q-2)<=4)throw Error('A hyperbolic {p,q} tiling needs (p−2)(q−2)>4.');
@@ -644,8 +645,8 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 % HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
 function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
-function tikzTilingSide(s){const point=p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`;if(s.kind==='tileLine')return`${point(s.a)} -- ${point(s.b)}`;
- return`${point(s.a)} arc[radius=${s.radius.toFixed(6)},start angle=${(s.start*180/Math.PI).toFixed(4)},delta angle=${(s.delta*180/Math.PI).toFixed(4)}]`;}
+function tikzTilingSide(s,move=true){const point=p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`;if(s.kind==='tileLine')return(move?`${point(s.a)} `:``)+`-- ${point(s.b)}`;
+ return(move?`${point(s.a)} `:``)+`arc[radius=${s.radius.toFixed(6)},start angle=${(s.start*180/Math.PI).toFixed(4)},delta angle=${(s.delta*180/Math.PI).toFixed(4)}]`;}
 function tikzDocument(items,model='disk',preset='paper',paperScale=false){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
  const lines=[tikzPreamble(preset),model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperFig coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
@@ -657,7 +658,7 @@ function tikzDocument(items,model='disk',preset='paper',paperScale=false){const 
     a label would put its neighbours and the polygon outside the scope. */
  for(const it of items.filter(it=>it.kind!=='text'&&it.kind!=='label').concat(items.filter(it=>it.kind==='text'||it.kind==='label'))){if(scopeOpen&&(it.kind==='text'||it.kind==='label')){lines.push(String.raw`\end{scope}`);scopeOpen=false;}const ovNote=styleComment(it.styleName||'main',it.override);lines.push(`% ${ovNote?String(it.comment||it.id||'object').replace(' / '+ovNote,''):(it.comment||it.id||'object')}`);const rawColour=it.kind==='tilePolygon'&&it.filled?(it.fillColor??effectiveColorOf(it,preset)):effectiveColorOf(it,preset),usesLn=tikzColour(rawColour,presetOf(preset))==='hypLn';if(usesLn)lines.push(tikzDefineHypLn(tikzObjectColour(rawColour,presetOf(preset))));
  const ovs=tikzStyleOptions(it,preset),styleRef=tikzStyleKey(it.styleName||(STYLE_KEYS.includes(it.style)?it.style:null)),s=[styleRef,...ovs].filter(Boolean).join(','),styleList=s;const note=styleComment(styleRef||it.styleName||'main',it.override);if(note)lines.push(`% ${note}`);
-  if(it.kind==='tilePolygon'&&it.filled){const path=it.sides.map(tikzTilingSide).join(' ')+' -- cycle',raw=it.fillColor??effectiveColorOf(it,preset),colour=tikzColour(raw,presetOf(preset))||tikzObjectColour(raw,presetOf(preset));lines.push(`\\fill[${colour},fill opacity=${Math.max(0,Math.min(1,it.fillOpacity??.16)).toFixed(2)}] ${path};`);}
+  if(it.kind==='tilePolygon'&&it.filled){const path=it.sides.map((s,i)=>tikzTilingSide(s,i===0)).join(' ')+' -- cycle',raw=it.fillColor??effectiveColorOf(it,preset),colour=tikzColour(raw,presetOf(preset))||tikzObjectColour(raw,presetOf(preset));lines.push(`\\fill[${colour},fill opacity=${Math.max(0,Math.min(1,it.fillOpacity??.16)).toFixed(2)}] ${path};`);}
   else if(it.kind==='tileArc'||it.kind==='tileLine')lines.push(`\\draw[hypArcStyle,${s}] ${tikzTilingSide(it)};`);
   else if(it.kind==='point'&&Number.isFinite(it.point.x)&&Number.isFinite(it.point.y))lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
   else if(it.kind==='geodesic'){const[a,b]=it.geo.endpoints;if(insideKlein){const A=klein(a),B=klein(b);lines.push(`\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`);}else{const macro=it.geo.diameter?'hypDiameter':'hypGeodesic';lines.push(`\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`);}}
