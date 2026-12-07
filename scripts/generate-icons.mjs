@@ -83,11 +83,12 @@ icons.reflect=boundary()+path(full(mirror),'st thin','stroke-dasharray="1.2 1.4"
 function source(){return'/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+Object.entries(icons).map(([key,value])=>` ${key}:${JSON.stringify(value)}`).join(',\n')+'\n};\n/* END GENERATED HYPERBOLIC ICONS */';}
 const models={};
 {
- const g1=H.geodesicFromPoints(C(-.75,.35),C(.65,-.4)),g2=H.geodesicFromPoints(C(-.45,-.65),C(.4,.7)),common='<circle class="st thin" cx="8" cy="8" r="6.2"/>';
+ const angle=x=>C(Math.cos(x*Math.PI/180),Math.sin(x*Math.PI/180)),g1=H.geodesicFromEndpoints(angle(-30),angle(30)),g2=H.geodesicFromEndpoints(angle(30),angle(90)),common='<circle class="st thin" cx="8" cy="8" r="6.2"/>';
  models.disk=common+path(full(g1),'st')+path(full(g2),'st thin');
  models.klein=common+path(full(g1).map(H.klein),'st')+path(full(g2).map(H.klein),'st thin');
- const axis='<path class="st thin" d="M1.8 12.8h12.4"/>';
- models.halfplane=axis+path(full(g1).map(H.uhp),'st')+path(full(g2).map(H.uhp),'st thin');
+ const axis='<path class="st thin" d="M1.8 10h12.4"/>',samples=[full(g1).map(H.uhp),full(g2).map(H.uhp)],extent=Math.max(1,...samples.flatMap(points=>points.map(z=>Math.abs(z.x))),...samples.flatMap(points=>points.map(z=>Math.abs(z.y)))),scale=Math.min(4,5/extent);
+ const half=(points,cls)=>{const d=points.map((z,i)=>`${i?'L':'M'}${dec(8+z.x*scale)} ${dec(10-z.y*scale)}`).join('');return`<path class="${cls}" d="${d}"/>`;};
+ models.halfplane=axis+half(samples[0],'st')+half(samples[1],'st thin');
 }
 let output=html.replace(/\/\* BEGIN GENERATED HYPERBOLIC ICONS \*\/[\s\S]*?\/\* END GENERATED HYPERBOLIC ICONS \*\//,()=>source());
 for(const[name,body]of Object.entries(models)){const re=new RegExp(`<!-- GENERATED MODEL ICON ${name} -->[\\s\\S]*?<!-- END GENERATED MODEL ICON ${name} -->`);output=output.replace(re,`<!-- GENERATED MODEL ICON ${name} -->${body}<!-- END GENERATED MODEL ICON ${name} -->`);}
