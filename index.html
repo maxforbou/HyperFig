@@ -86,7 +86,7 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 .tool.active{background:var(--sel);border-color:var(--accent);color:var(--accent)}
 .tool:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tool-tip{position:fixed;z-index:10;pointer-events:none;max-width:230px;padding:4px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px rgba(0,0,0,.18);font-size:11px;line-height:1.3;display:none;white-space:normal}
-.tool-tip b{font-weight:650}.tool-tip kbd{margin-left:5px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font:10px ui-monospace,monospace;color:var(--muted)}
+#autosaveBanner{position:fixed;z-index:35;left:10px;bottom:28px;display:flex;align-items:center;gap:7px;max-width:min(560px,calc(100vw - 20px));padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);box-shadow:0 3px 14px rgba(0,0,0,.2);font-size:12px}#autosaveBanner[hidden]{display:none}#autosaveBanner span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#autosaveBanner button{flex:none;padding:3px 7px}.tool-tip b{font-weight:650}.tool-tip kbd{margin-left:5px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font:10px ui-monospace,monospace;color:var(--muted)}
 #canvasWrap{grid-area:canvas;position:relative;overflow:hidden;background:var(--canvas);-webkit-user-select:none;user-select:none}#recentreBtn{position:absolute;z-index:12;top:8px;right:8px;box-shadow:0 1px 5px rgba(0,0,0,.18);background:var(--panel);font-size:11px;padding:3px 7px}
 #canvasWrap input,#canvasWrap textarea{-webkit-user-select:text;user-select:text}
 /* Typeset labels live over the canvas as HTML (KaTeX), and text objects as SVG boxes with an HTML overlay of the
@@ -189,16 +189,16 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
     <button class="menubtn" id="menuBtn-file" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-file" data-menu="file" data-description="Create, open and save scenes">File</button>
     <div class="menu-list" role="menu" id="menuList-file" aria-labelledby="menuBtn-file" hidden>
      <button role="menuitem" id="newBtn" data-action="new">New<span class="shortcut">Ctrl+N</span></button>
-     <button role="menuitem" id="openBtn" data-action="open">Open…<span class="shortcut">Ctrl+O</span></button>
+     <button role="menuitem" id="openBtn" data-action="open">Open<span class="shortcut">Ctrl+O</span></button>
      <button role="menuitem" id="saveBtn" data-action="save">Save<span class="shortcut">Ctrl+S</span></button>
     </div>
    </div>
    <div class="menu">
     <button class="menubtn" id="menuBtn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-export" data-menu="export" data-description="Export TikZ, SVG or Print / PDF">Export</button>
     <div class="menu-list" role="menu" id="menuList-export" aria-labelledby="menuBtn-export" hidden>
-     <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ…<span class="shortcut">Ctrl+Shift+T</span></button>
+     <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ<span class="shortcut">Ctrl+Shift+T</span></button>
      <button role="menuitem" id="svgBtn" data-action="svg">SVG<span class="shortcut">Ctrl+Shift+S</span></button>
-     <button role="menuitem" id="pngBtn" data-action="png">PNG…</button>
+     <button role="menuitem" id="pngBtn" data-action="png">PNG</button>
      <button role="menuitem" id="copyTikZBtn" data-action="copy-tikz">Copy TikZ</button>
      <button role="menuitem" id="copySvgBtn" data-action="copy-svg">Copy SVG</button>
      <button role="menuitem" id="shareBtn" data-action="share">Copy link to this figure</button>
@@ -232,6 +232,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <span class="spacer"></span>
   <div class="scenebar"><input id="sceneName" class="scene-name" value="Untitled" aria-label="Scene name" autocomplete="off" spellcheck="false"><span id="dirtyDot" class="dirty-dot" title="Unsaved changes" aria-label="Unsaved changes" hidden></span></div>
 </header>
+<div id="autosaveBanner" hidden role="status"><span id="autosaveRestoreText"></span><button id="restoreAutosave" type="button">Restore</button><button id="startNewAutosave" type="button">Start new</button></div>
 <nav id="tools" aria-label="Construction tools" role="toolbar" aria-orientation="vertical"></nav>
 <div id="canvasColumn"><section id="toolStrip" aria-label="Tool options">
  <h2 id="toolOptionsTitle" class="fold"><button type="button" id="toolOptionsFold" aria-expanded="true" aria-controls="toolOptionsBody" title="Collapse tool options">▾ Tool options</button></h2>
@@ -304,7 +305,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <div class="row"><label for="decimals">Readout decimals</label><input id="decimals" type="number" min="0" max="12" value="2"></div>
    <div class="row"><label for="angleUnit">Angle units</label><select id="angleUnit"><option value="radians">Radians</option><option value="degrees">Degrees</option><option value="pi">Multiples of π</option></select></div>
    <div class="row"><label for="valueLabels">Measurement values</label><select id="valueLabels"><option value="decimal">decimal</option><option value="exact">exact when possible</option></select></div>
-   <h2>Parameters</h2><div id="parameters"></div><div class="row"><button id="addParameter">Add parameter</button><button id="framesBtn">Export frames…</button></div>
+   <h2>Parameters</h2><div id="parameters"></div><div class="row"><button id="addParameter">Add parameter</button><button id="framesBtn">Export frames</button></div>
    <h3>Export and print</h3><div class="row"><label for="exportBoundary"><input id="exportBoundary" type="checkbox" checked> Draw model boundary</label></div><div class="row"><label for="svgMargin">Crop margin (px)</label><input id="svgMargin" type="number" min="0" step="1" value="18.9"></div>
   </section>
  </div>
@@ -329,7 +330,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 <dialog id="isometryDialog" aria-labelledby="isometryDialogTitle">
  <form id="isometryForm">
   <h2 id="isometryDialogTitle">Apply isometry</h2>
-  <label for="isoExisting">Existing isometry<select id="isoExisting"><option value="">Define inline…</option></select></label>
+  <label for="isoExisting">Existing isometry<select id="isoExisting"><option value="">Define inline</option></select></label>
   <div id="isoInline">
    <label for="isoName">Name<input id="isoName" autocomplete="off"></label>
    <label for="isoMode">Definition<select id="isoMode"><option value="reflect">reflection in a geodesic</option><option value="rotate">rotation about a point</option><option value="translate">translation along a geodesic</option><option value="glide">glide reflection</option><option value="parabolic">parabolic about an ideal point</option><option value="pair">(A,B) → (A′,B′)</option><option value="compose">composition</option><option value="inverse">inverse</option><option value="matrix">half-plane matrix</option></select></label>
@@ -341,7 +342,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   </div>
   <label for="isoAction">Action<select id="isoAction"><option value="copy">Copy (linked images)</option><option value="move">Move (free objects only)</option></select></label>
   <label for="isoCopies">Number of copies / power<input id="isoCopies" type="number" min="1" step="1" value="1"></label>
-  <p class="hint">Parabolic uses the half-plane chart at the ideal point and the normal form z ↦ z + t. Move applies the chosen power once; Copy creates g(X), …, gⁿ(X).</p>
+  <p class="hint">Parabolic uses the half-plane chart at the ideal point and the normal form z ↦ z + t. Move applies the chosen power once; Copy creates g(X), , gⁿ(X).</p>
   <p id="isoError" class="error" role="alert"></p>
   <div class="actions"><button id="isoCancel" type="button">Cancel</button><button id="isoApply" type="submit" class="primary">Apply</button></div>
  </form>
@@ -394,6 +395,22 @@ const io = (() => {
   return window.HyperFigIO || window.HyperDrawIO || browser;
 })();
 
+const AUTOSAVE_KEY='hyperfig.autosave.current.v1',AUTOSAVE_DB='hyperfig-autosave-v1',AUTOSAVE_STORE='scenes';
+let autosaveTimer=0,autosaveSuppressed=true,activeFileName=null,autosaveErrorReported=false,restorePending=null;
+function autosaveLocalRead(){try{const text=localStorage.getItem(AUTOSAVE_KEY);return text?JSON.parse(text):null;}catch(e){return null;}}
+function autosaveLocalWrite(record){try{localStorage.setItem(AUTOSAVE_KEY,JSON.stringify(record));return true;}catch(e){return false;}}
+function autosaveIdb(mode,operation){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('IndexedDB unavailable'));return;}let request;try{request=indexedDB.open(AUTOSAVE_DB,1);}catch(e){reject(e);return;}request.onupgradeneeded=()=>{request.result.createObjectStore(AUTOSAVE_STORE);};request.onerror=()=>reject(request.error||Error('Could not open autosave storage'));request.onsuccess=()=>{const db=request.result,tx=db.transaction(AUTOSAVE_STORE,mode),store=tx.objectStore(AUTOSAVE_STORE);let result;try{result=operation(store);}catch(e){tx.abort();db.close();reject(e);return;}tx.oncomplete=()=>{db.close();resolve(result&&result.result!==undefined?result.result:result);};tx.onerror=()=>{db.close();reject(tx.error||Error('Autosave transaction failed'));};tx.onabort=()=>{db.close();reject(tx.error||Error('Autosave transaction aborted'));};};});}
+async function writeAutosave(){if(autosaveSuppressed)return false;const record={scene:saveText(),timestamp:Date.now(),fileName:activeFileName};try{await autosaveIdb('readwrite',store=>store.put(record,'current'));autosaveLocalWrite(record);return true;}catch(error){const fallback=autosaveLocalWrite(record);if(!fallback){autosaveError(error);return false;}return true;}}
+function scheduleAutosave(){if(autosaveSuppressed)return;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(()=>{autosaveTimer=0;writeAutosave().catch(autosaveError);},1000);}
+async function flushAutosave(){clearTimeout(autosaveTimer);autosaveTimer=0;try{return await writeAutosave();}catch(e){autosaveError(e);return false;}}
+async function readAutosave(){try{const record=await autosaveIdb('readonly',store=>store.get('current'));if(record)return record;}catch(e){}return autosaveLocalRead();}
+function autosaveError(error){if(autosaveErrorReported)return;autosaveErrorReported=true;message('Autosave could not write in this browser ('+(error&&error.name||'storage error')+'). Use File ▸ Save to keep this figure.',true);}
+function autosaveSceneIsMeaningful(record){if(!record||typeof record.scene!=='string')return false;try{const data=JSON.parse(record.scene);return!!(data.objects&&data.objects.length||data.parameters&&data.parameters.length||data.name&&data.name!=='Untitled'||data.dirty);}catch(e){return false;}}
+function hideAutosaveBanner(){restorePending=null;$('autosaveBanner').hidden=true;}
+async function initAutosaveRecovery(){if(location.hash.startsWith('#scene=')||location.hash.startsWith('#gtri=')){hideAutosaveBanner();return;}const record=await readAutosave();if(!autosaveSceneIsMeaningful(record)||restorePending)return;restorePending=record;$('autosaveRestoreText').textContent=`Restore the figure from ${new Date(record.timestamp).toLocaleString()}?`;$('autosaveBanner').hidden=false;}
+function restoreAutosavedScene(){if(!restorePending)return;const record=restorePending;hideAutosaveBanner();autosaveSuppressed=false;loadScene(record.scene);activeFileName=record.fileName||null;syncHeader();}
+function startNewAutosave(){hideAutosaveBanner();autosaveSuppressed=true;stopAllParameters();state=initialState();activeFileName=null;autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}
+function warnUnsavedFile(event){event.preventDefault();event.returnValue='';}
 // Migrate remembered browser preferences once; an existing HyperFig choice always wins.
 const STORAGE_MIGRATIONS=[['hyperdraw.theme','hyperfig.theme'],['hyperdraw.exportOptions','hyperfig.exportOptions'],['hyperdraw.tikzExport','hyperfig.tikzExport']];
 function migrateStorage(){try{for(const[oldKey,newKey]of STORAGE_MIGRATIONS){const value=localStorage.getItem(oldKey);if(value===null)continue;if(localStorage.getItem(newKey)===null)localStorage.setItem(newKey,value);localStorage.removeItem(oldKey);}}catch(e){}}
@@ -1296,7 +1313,7 @@ const TOOLS=[
  ['select','Select / Move','V'],['point','Point','P'],['geodesic','Geodesic','G'],
  ['bisector','Perpendicular bisector','B'],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular','E'],['atDistance','Point at distance','D'],
  ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
- ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['applyIsometry','Apply isometry…','I'],
+ ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['applyIsometry','Apply isometry','I'],
  ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['coordinateGrid','Coordinate grid','N'],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
 /* BEGIN GENERATED HYPERBOLIC ICONS */
@@ -1361,7 +1378,7 @@ function saveMeasurementLabelPositions(){const positions={};for(const o of state
 function saveText(){return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
-function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];renderCache.clear();state.dirty=true;saveMeasurementLabelPositions();syncHeader();renderMeasurements();schedule();}
+function commit(before){before=before||snapshot();if(before===snapshot())return;history.push(before);if(history.length>100)history.shift();future=[];renderCache.clear();state.dirty=true;autosaveSuppressed=false;saveMeasurementLabelPositions();syncHeader();renderMeasurements();schedule();scheduleAutosave();}
 function restore(s){stopAllParameters();const keepName=state.name,oldDirty=state.dirty;state=JSON.parse(s);state.name=keepName;state.dirty=!!oldDirty;selected.clear();steps=[];renderCache.clear();saveMeasurementLabelPositions();syncUI();schedule();}
 function undo(){if(!history.length)return;future.push(snapshot());restore(history.pop());state.dirty=true;syncHeader();message('Undo');}
 function redo(){if(!future.length)return;history.push(snapshot());restore(future.pop());state.dirty=true;syncHeader();message('Redo');}
@@ -2087,12 +2104,14 @@ const TAB_IDS=['selection','layers','measurements','styles','objects','settings'
 function showTab(name,focus=false){if(!TAB_IDS.includes(name))name='layers';activeTab=name;for(const t of document.querySelectorAll('[data-tab]')){const on=t.dataset.tab===name;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;if(on&&focus)t.focus();}for(const panel of document.querySelectorAll('[data-panel]')){const on=panel.dataset.panel===name;panel.classList.toggle('active',on);panel.hidden=!on;}schedule();}
 function initTabs(){const strip=document.querySelector('[data-tabstrip]');strip.addEventListener('click',e=>{const tab=e.target.closest('[data-tab]');if(tab)showTab(tab.dataset.tab,true);});strip.addEventListener('keydown',e=>{const i=TAB_IDS.indexOf(activeTab);let next=null;if(e.key==='ArrowRight')next=(i+1)%TAB_IDS.length;else if(e.key==='ArrowLeft')next=(i-1+TAB_IDS.length)%TAB_IDS.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=TAB_IDS.length-1;if(next!==null){e.preventDefault();showTab(TAB_IDS[next],true);}});showTab(activeTab);}
 function setModel(model){if(!['disk','klein','halfplane','band'].includes(model)||state.view.model===model)return;state.view.model=model;syncUI();fitView();message(model==='disk'?'Poincaré disk':model==='klein'?'Klein (projective) model':model==='band'?'Band model':'Upper half-plane');}
-function syncHeader(){const ml=$('modelLabel');if(ml)ml.textContent=state.view.model==='disk'?'Disk':state.view.model==='klein'?'Klein':state.view.model==='band'?'Band':'Half-plane';const name=state.name||'Untitled',input=$('sceneName');if(input&&document.activeElement!==input)input.value=name;const dot=$('dirtyDot');if(dot)dot.hidden=!state.dirty;document.title=(state.dirty?'● ':'')+name+' — HyperFig';const theme=$('themeBtn');if(theme)theme.setAttribute('aria-pressed',state.theme==='dark'?'true':'false');for(const b of document.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===state.view.model?'true':'false');if($('undoBtn'))$('undoBtn').disabled=!history.length;if($('redoBtn'))$('redoBtn').disabled=!future.length;}
+function syncHeader(){const ml=$('modelLabel');if(ml)ml.textContent=state.view.model==='disk'?'Disk':state.view.model==='klein'?'Klein':state.view.model==='band'?'Band':'Half-plane';const name=state.name||'Untitled',input=$('sceneName');if(input&&document.activeElement!==input)input.value=name;const dot=$('dirtyDot');if(dot)dot.hidden=!state.dirty;document.title=(state.dirty?'● ':'')+name+' — HyperFig';window.onbeforeunload=state.dirty?warnUnsavedFile:null;const theme=$('themeBtn');if(theme)theme.setAttribute('aria-pressed',state.theme==='dark'?'true':'false');for(const b of document.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===state.view.model?'true':'false');if($('undoBtn'))$('undoBtn').disabled=!history.length;if($('redoBtn'))$('redoBtn').disabled=!future.length;}
 function openDocs(anchor=''){window.open('docs.html'+(anchor?'#'+anchor:''),'_blank','noopener');}
 function closeMenus(focusButton=false){for(const btn of document.querySelectorAll('[data-menu]')){const list=document.getElementById('menuList-'+btn.dataset.menu);if(!list)continue;const wasOpen=btn.getAttribute('aria-expanded')==='true';list.hidden=true;btn.setAttribute('aria-expanded','false');if(focusButton&&wasOpen)btn.focus();}}
 function openMenu(name,focusFirst=true){closeMenus();const btn=document.getElementById('menuBtn-'+name),list=document.getElementById('menuList-'+name);if(!btn||!list)return;list.hidden=false;btn.setAttribute('aria-expanded','true');const rect=btn.getBoundingClientRect();list.style.left=Math.max(4,Math.min(innerWidth-list.offsetWidth-4,rect.left))+'px';list.style.top=Math.max(4,Math.min(innerHeight-list.offsetHeight-4,rect.bottom+3))+'px';if(focusFirst){const first=list.querySelector('[role=menuitem]');if(first)first.focus();}}
 function menuFocusables(list){return[...list.querySelectorAll('[role=menuitem]')];}
-function initMenus(){for(const btn of document.querySelectorAll('[data-menu]')){const list=document.getElementById('menuList-'+btn.dataset.menu);document.body.appendChild(list);btn.onclick=e=>{e.stopPropagation();if(btn.getAttribute('aria-expanded')==='true')closeMenus();else openMenu(btn.dataset.menu,false);};btn.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();openMenu(btn.dataset.menu,true);}else if(e.key==='ArrowUp'){e.preventDefault();openMenu(btn.dataset.menu,true);const items=menuFocusables(list);items[items.length-1].focus();}});list.addEventListener('keydown',e=>{const items=menuFocusables(list),i=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();closeMenus(true);}else if(e.key==='Tab'){closeMenus();}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const d=e.key==='ArrowDown'?1:-1;items[(i+d+items.length)%items.length].focus();}else if(e.key==='Home'){e.preventDefault();items[0].focus();}else if(e.key==='End'){e.preventDefault();items[items.length-1].focus();}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const names=['file','export','help'],n=(names.indexOf(btn.dataset.menu)+(e.key==='ArrowRight'?1:-1)+names.length)%names.length;openMenu(names[n],true);}});list.addEventListener('click',e=>{if(e.target.closest('[role=menuitem]'))setTimeout(()=>closeMenus(),0);});}
+function initMenus(){let openTimer=0,closeTimer=0;
+ for(const btn of document.querySelectorAll('[data-menu]')){const list=document.getElementById('menuList-'+btn.dataset.menu);document.body.appendChild(list);btn.onclick=e=>{e.stopPropagation();if(btn.getAttribute('aria-expanded')==='true')closeMenus();else openMenu(btn.dataset.menu,false);};btn.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();openMenu(btn.dataset.menu,true);}else if(e.key==='ArrowUp'){e.preventDefault();openMenu(btn.dataset.menu,true);const items=menuFocusables(list);items[items.length-1].focus();}});list.addEventListener('keydown',e=>{const items=menuFocusables(list),i=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();closeMenus(true);}else if(e.key==='Tab'){closeMenus();}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const d=e.key==='ArrowDown'?1:-1;items[(i+d+items.length)%items.length].focus();}else if(e.key==='Home'){e.preventDefault();items[0].focus();}else if(e.key==='End'){e.preventDefault();items.at(-1).focus();}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const names=['file','export','help'],n=(names.indexOf(btn.dataset.menu)+(e.key==='ArrowRight'?1:-1)+names.length)%names.length;openMenu(names[n],true);}});list.addEventListener('click',e=>{if(e.target.closest('[role=menuitem]'))setTimeout(()=>closeMenus(),0);});
+  const open=()=>{clearTimeout(closeTimer);clearTimeout(openTimer);openTimer=setTimeout(()=>openMenu(btn.dataset.menu,false),175);},close=()=>{clearTimeout(openTimer);clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(!btn.matches(':hover')&&!list.matches(':hover'))closeMenus();},300);};btn.addEventListener('pointerenter',open);list.addEventListener('pointerenter',()=>{clearTimeout(closeTimer);clearTimeout(openTimer);});btn.addEventListener('pointerleave',close);list.addEventListener('pointerleave',close);}
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,[role="menu"]'))closeMenus();});document.addEventListener('click',e=>{if(!e.target.closest('.menu,[role="menu"]'))closeMenus();});document.querySelector('header').addEventListener('scroll',()=>closeMenus());window.addEventListener('resize',()=>closeMenus());}
 function tooltipMarkup(name,key,description){return`<b>${name}</b>${key?`<kbd>${key}</kbd>`:''}${description?`<span> — ${description}</span>`:''}`;}
 function initHeaderTools(){const tip=$('toolTip');let anchor=null,timer=0;
@@ -2293,7 +2312,7 @@ let textEditor=null;
 function openTextEditor(o,isNew){closeTextEditor();
  const pos=textPosition(o);if(!pos)return;const s=toScreen(pos.point);if(!Number.isFinite(s.x)||!Number.isFinite(s.y))return;
  const wrap=document.createElement('div');wrap.id='textEditor';wrap.className='tex-editor';wrap.dataset.id=o.id;
- const ta=document.createElement('textarea');ta.id='textEditorInput';ta.className='tex-input';ta.spellcheck=false;ta.setAttribute('aria-label','Text (LaTeX; $…$ for maths)');
+ const ta=document.createElement('textarea');ta.id='textEditorInput';ta.className='tex-input';ta.spellcheck=false;ta.setAttribute('aria-label','Text (LaTeX; $$ for maths)');
  ta.value=textProps(o).text;wrap.appendChild(ta);
  const view=document.createElement('div');view.id='textEditorView';view.className='tex-preview';wrap.appendChild(view);
  $('canvasWrap').appendChild(wrap);
@@ -2323,7 +2342,7 @@ function cancelTextEditor(){if(!textEditor)return;const ed=textEditor;closeTextE
  else{restore(ed.before);}}
 // The Text tool: a click anywhere on the canvas (inside or outside the disk) starts a text object there.
 function textClick(ev){const p=pointerPos(ev),z=fromScreen(p);const b=snapshot();const o=newObject('text',{x:H.Num(z.x),y:H.Num(z.y),text:'',math:false,fs:'normal',align:'left',pin:null,visible:true});
- selected=new Set([o.id]);autoFit=false;render();openTextEditor(o,true);statusHint('Type the text (LaTeX; $…$ for maths). Enter finishes, Shift+Enter is a new line, Escape cancels.');}
+ selected=new Set([o.id]);autoFit=false;render();openTextEditor(o,true);statusHint('Type the text (LaTeX; $$ for maths). Enter finishes, Shift+Enter is a new line, Escape cancels.');}
 // Pin a text object to an object: a point (anchored at it) or a curve (along it at a parameter). Pinning keeps the
 // text where it is seen: a point's offset, or a curve's parameter and signed distance, are taken from its place now.
 function pinTextTo(o,target){const t=target&&objectById(target);if(!t)return null;const r=resolve(t.id),now=textPosition(o);
@@ -2339,7 +2358,7 @@ function textControls(root,o,where){const b=()=>snapshot();
  const lab=document.createElement('label');lab.textContent='Text (LaTeX)';const ta=document.createElement('textarea');ta.className='wide texprop';ta.id='textContent';ta.rows=2;ta.value=String(o.text??'');ta.spellcheck=false;
  ta.addEventListener('change',()=>{editObject(o,x=>{x.text=ta.value;});});
  lab.appendChild(ta);root.appendChild(lab);
- const mathRow=document.createElement('label');mathRow.className='ovrow';const mathBox=document.createElement('input');mathBox.type='checkbox';mathBox.id='textMath';mathBox.checked=!!o.math;mathBox.onchange=()=>editObject(o,x=>{x.math=mathBox.checked;});mathRow.append(mathBox,document.createTextNode(' display formula (no $…$)'));
+ const mathRow=document.createElement('label');mathRow.className='ovrow';const mathBox=document.createElement('input');mathBox.type='checkbox';mathBox.id='textMath';mathBox.checked=!!o.math;mathBox.onchange=()=>editObject(o,x=>{x.math=mathBox.checked;});mathRow.append(mathBox,document.createTextNode(' display formula (no $$)'));
  root.appendChild(mathRow);
  const sizeRow=document.createElement('label');sizeRow.className='ovrow';sizeRow.textContent='Size';const sizeSel=document.createElement('select');sizeSel.id='textSize';
  for(const [key,v] of Object.entries(TEXT_SIZES)){const op=document.createElement('option');op.value=key;op.textContent=key+' ('+v.px+'px)';sizeSel.appendChild(op);}
@@ -2362,14 +2381,14 @@ function textControls(root,o,where){const b=()=>snapshot();
  const edit=document.createElement('button');edit.type='button';edit.id='textEdit';edit.className='wide small';edit.textContent='Edit the text inline';edit.onclick=()=>openTextEditor(o,false);root.appendChild(edit);}
 function textSubmenu(){const targets=allTextTargets();const one=targets[0];
  return [{header:targets.length>1?targets.length+' text objects':'Text'},
-  ...targets.map(o=>({label:'Edit “'+String(o.text||'').slice(0,18)+(String(o.text||'').length>18?'…':'')+'”…',action:()=>openTextEditor(o,false)})),
+  ...targets.map(o=>({label:'Edit “'+String(o.text||'').slice(0,18)+(String(o.text||'').length>18?'':'')+'”',action:()=>openTextEditor(o,false)})),
   {header:'Size'},...Object.keys(TEXT_SIZES).map(k=>({label:k,action:()=>{const b=snapshot();for(const o of targets)o.fs=k;commit(b);}})),
   {header:'Align'},...TEXT_ALIGN.map(a=>({label:a,action:()=>{const b=snapshot();for(const o of targets)o.align=a;commit(b);}})),
   {header:'Colour'},...STYLE_KEYS.map(k=>({label:k,action:()=>{const b=snapshot();for(const o of targets)o.style=k;commit(b);}})),
   {header:'Pin'},
   {label:'Pin to the other selected object',action:()=>{const b=snapshot();const ids=contextIds();for(const o of targets){const target=ids.find(id=>id!==o.id);const pin=target&&pinTextTo(o,target);if(pin)o.pin=pin;}commit(b);}},
   {label:'Unpin',action:()=>{const b=snapshot();for(const o of targets)o.pin=null;commit(b);}},
-  {header:'Content'},{label:'Display formula (no $…$)',action:()=>{const b=snapshot();for(const o of targets)o.math=!o.math;commit(b);}}];}
+  {header:'Content'},{label:'Display formula (no $$)',action:()=>{const b=snapshot();for(const o of targets)o.math=!o.math;commit(b);}}];}
 // A one-line prompt, through window.prompt when it is there: returns the new value, or null for cancel/no answer.
 function askText(title,value){try{return window.prompt(title,value);}catch(e){return null;}}
 function field(parent,label,value,onchange,placeholder=''){const lab=document.createElement('label');lab.textContent=label;const inp=document.createElement('input');inp.className='wide';inp.value=value;inp.placeholder=placeholder;inp.onchange=()=>{try{onchange(inp.value);}catch(e){message(e.message,true);schedule();}};lab.appendChild(inp);parent.appendChild(lab);return inp;}
@@ -2475,15 +2494,15 @@ function layerOrder(id,delta){const o=objectById(id);if(!o)return;const before=s
 let contextMenu=null;
 const CONTEXT_ITEMS=[
  {id:'colour',label:'Stroke colour',submenu:()=>[...preset().palette.map((c,i)=>({label:`Palette ${i+1}`,swatch:c,action:()=>setOverride(contextIds(),'color',`palette:${i}`)})),
-   {id:'custom',label:'Custom…',action:()=>customColour()},{id:'reset-colour',label:'Reset to style',action:()=>setOverride(contextIds(),'color',undefined)}]},
+   {id:'custom',label:'Custom',action:()=>customColour()},{id:'reset-colour',label:'Reset to style',action:()=>setOverride(contextIds(),'color',undefined)}]},
  {id:'thickness',label:'Thickness',submenu:()=>[{header:'Thickness'},{label:'thin (0.3 pt)',action:()=>setOverride(contextIds(),'width',.3)},{label:'normal (0.6 pt)',action:()=>setOverride(contextIds(),'width',.6)},{label:'fat (1 pt)',action:()=>setOverride(contextIds(),'width',1)},{label:'ultrafat (1.6 pt)',action:()=>setOverride(contextIds(),'width',1.6)},{id:'reset-width',label:'Reset to style',action:()=>setOverride(contextIds(),'width',undefined)}]},
  {id:'dash',label:'Dash',submenu:()=>[{header:'Dash'},{label:'solid',action:()=>setOverride(contextIds(),'dash','')},{label:'dashed',action:()=>setOverride(contextIds(),'dash','5 3')},{label:'dotted',action:()=>setOverride(contextIds(),'dash','1.2 2')},{label:'dash-dotted',action:()=>setOverride(contextIds(),'dash','5 2 1.2 2')},{id:'reset-dash',label:'Reset to style',action:()=>setOverride(contextIds(),'dash',undefined)}]},
  {id:'fill',label:'Fill',submenu:()=>[{header:'Fill'},{id:'fill-none',label:'none',action:()=>setOverride(contextIds(),'fill','none')},{id:'fill-light',label:'light',action:()=>setOverride(contextIds(),'fill','light')},{header:'Palette'},...preset().palette.map((c,i)=>({label:`Palette ${i+1}`,swatch:c,action:()=>{setOverride(contextIds(),'fill','palette');setOverride(contextIds(),'color',`palette:${i}`);}})),{header:'Opacity'},...[.05,.1,.2,.35,.5].map(op=>({label:`${Math.round(op*100)}%`,action:()=>{setOverride(contextIds(),'fill','light');setOverride(contextIds(),'fillOpacity',op);}}))]},
  {id:'points',label:'Points',submenu:()=>[{header:'Size'},{label:'tiny',action:()=>setOverride(contextIds(),'pointSize',2)},{label:'normal',action:()=>setOverride(contextIds(),'pointSize',3)},{label:'large',action:()=>setOverride(contextIds(),'pointSize',5)},{header:'Shape'},...POINT_SHAPES.map(sh=>({label:sh,action:()=>setOverride(contextIds(),'pointShape',sh)}))]},
  {id:'style',label:'Style',submenu:()=>[{header:'Apply style'},...STYLE_KEYS.map(k=>({label:k,action:()=>setStyleName(contextIds(),k)})),{header:'Preset'},...PRESET_NAMES.map(n=>({label:STYLE_PRESETS[n].label,action:()=>{const b=snapshot();state.styles=clonePreset(n);commit(b);renderStyles();}})),{header:'Reset'},{id:'reset-all',label:'Reset all overrides',action:()=>resetAllOverrides(contextIds())}]},
- {id:'label',label:'Label…',action:()=>setLabelDialog()},
+ {id:'label',label:'Label',action:()=>setLabelDialog()},
  {id:'reset-label-position',label:'Reset label position',action:()=>resetLabelPositions(contextIds())},
- {id:'apply-isometry',label:'Apply isometry…',action:()=>openIsometryDialog()},
+ {id:'apply-isometry',label:'Apply isometry',action:()=>openIsometryDialog()},
  ...(contextIds().map(objectById).some(o=>o&&o.type==='image')?[{id:'detach-isometry',label:'Detach',action:()=>detachImages(contextIds())}]:[]),
  ...(contextIds().map(objectById).some(o=>o&&o.type==='text')?[{id:'textmenu',label:'Text',submenu:()=>textSubmenu()}]:[]),
  {id:'hide',label:'Hide',action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.visible=false;commit(b);}},
@@ -2493,26 +2512,39 @@ const CONTEXT_ITEMS=[
 function contextIds(){return editTargets().map(o=>o.id);}
 function customColour(){const o=objectById(contextIds()[0]),cur=String(effectivePaint(o||{}).color||'black'),v=prompt('Stroke colour (hex or xcolor, e.g. #1f77b4 or red!70!black):',cur);if(v===null)return;try{applyObjectColour(contextIds(),v);}catch(e){message(e.message,true);}}
 function setLabelDialog(){const ids=contextIds(),o=objectById(ids[0]);if(!o)return;const v=prompt('Label (LaTeX-ish):',o.label||'');if(v===null)return;const b=snapshot();for(const x of ids.map(objectById).filter(Boolean))x.label=v;commit(b);}
+let contextSubmenu=null,contextSubmenuTrigger=null,submenuOpenTimer=0,submenuCloseTimer=0;
+function clearSubmenuTimers(){clearTimeout(submenuOpenTimer);clearTimeout(submenuCloseTimer);}
+function closeContextSubmenu(focus=false){clearSubmenuTimers();if(contextSubmenu)contextSubmenu.remove();contextSubmenu=null;const trigger=contextSubmenuTrigger;if(trigger)trigger.setAttribute('aria-expanded','false');contextSubmenuTrigger=null;if(focus&&trigger)trigger.focus();}
+function safeSubmenuTriangle(ev){if(!contextSubmenu||!contextSubmenuTrigger)return false;const a=contextSubmenuTrigger.getBoundingClientRect(),b=contextSubmenu.getBoundingClientRect(),x=b.left<a.left?b.left:b.right,p={x:a.left+a.width/2,y:a.top+a.height/2},q={x,y:b.top},r={x,y:b.bottom},m={x:ev.clientX,y:ev.clientY},cross=(u,v,w)=>(v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x);return cross(p,q,m)*cross(p,q,r)>=0&&cross(q,r,m)*cross(q,r,p)>=0&&cross(r,p,m)*cross(r,p,q)>=0;}
+function scheduleSubmenuClose(ev){clearTimeout(submenuCloseTimer);submenuCloseTimer=setTimeout(()=>{if(!contextSubmenu?.matches(':hover')&&!contextSubmenuTrigger?.matches(':hover'))closeContextSubmenu(false);},safeSubmenuTriangle(ev)?450:160);}
+function scheduleSubmenuOpen(item,key,trigger){clearSubmenuTimers();submenuOpenTimer=setTimeout(()=>openContextSubmenu(item,key,trigger),175);}
 function buildContextMenu(items,parent,path){items.forEach((item,index)=>{if(item.header){const h=document.createElement('div');h.className='ctx-header';h.textContent=item.header;parent.appendChild(h);return;}
- const b=document.createElement('button');b.type='button';b.className='ctx-item';b.dataset.ctx=item.id||`${path}${index}`;b.setAttribute('role','menuitem');if(item.submenu)b.setAttribute('aria-haspopup','menu');
+ const b=document.createElement('button');b.type='button';b.className='ctx-item';b.dataset.ctx=item.id||`${path}${index}`;b.setAttribute('role','menuitem');if(item.submenu){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');}
  if(item.swatch){const sw=document.createElement('i');sw.className='sw';sw.style.background=item.swatch;b.appendChild(sw);}
  const t=document.createElement('span');t.textContent=item.label;b.appendChild(t);
- if(item.submenu){const g=document.createElement('span');g.className='ctx-more';b.appendChild(g);b.onclick=()=>openContextSubmenu(item,path+index);}
+ if(item.submenu){const g=document.createElement('span');g.className='ctx-more';g.textContent='▸';b.appendChild(g);b.onclick=()=>{clearSubmenuTimers();openContextSubmenu(item,path+index,b);};b.onpointerenter=()=>scheduleSubmenuOpen(item,path+index,b);b.onpointerleave=scheduleSubmenuClose;}
  else b.onclick=()=>{closeContextMenu();item.action();};
- b.onkeydown=e=>{if(e.key==='ArrowRight'&&item.submenu){e.preventDefault();openContextSubmenu(item,path+index);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...parent.querySelectorAll('.ctx-item')],i=all.indexOf(b),n=all[(i+(e.key==='ArrowDown'?1:-1)+all.length)%all.length];n&&n.focus();}else if(e.key==='Escape'){e.preventDefault();closeContextMenu();}else if(e.key==='ArrowLeft'){e.preventDefault();showContextRoot();}};
+ if(!item.submenu&&contextSubmenu)b.onpointerenter=ev=>{if(parent!==contextSubmenu)scheduleSubmenuClose(ev);};contextSubmenu?.addEventListener('pointerenter',clearSubmenuTimers,{once:true});
+ b.onkeydown=e=>{if((e.key==='ArrowRight'||e.key==='Enter')&&item.submenu){e.preventDefault();openContextSubmenu(item,path+index,b);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...parent.querySelectorAll('.ctx-item')],i=all.indexOf(b),n=all[(i+(e.key==='ArrowDown'?1:-1)+all.length)%all.length];n&&n.focus();}else if(e.key==='Escape'||(e.key==='ArrowLeft'&&contextSubmenu)){e.preventDefault();if(contextSubmenu)closeContextSubmenu(true);else closeContextMenu();}else if(e.key==='ArrowLeft'){e.preventDefault();closeContextMenu();}};
  parent.appendChild(b);});}
 function openContextMenu(x,y,ids){if(!ids||!ids.length)return;closeContextMenu();const menu=document.createElement('div');menu.id='contextMenu';menu.className='ctx';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Object menu');menu.dataset.for=ids.join(' ');const host=document.getElementById('app')||document.body;host.appendChild(menu);contextMenu=menu;showContextRoot();
- // Fixed positioning: the layout (header, side panel) must not move when the menu opens.
  const mw=menu.getBoundingClientRect();menu.style.left=`${Math.max(6,Math.min(x,window.innerWidth-mw.width-6))}px`;menu.style.top=`${Math.max(6,Math.min(y,window.innerHeight-mw.height-6))}px`;menu.querySelector('.ctx-item')?.focus();}
-function showContextRoot(){if(!contextMenu)return;contextMenu.replaceChildren();const title=document.createElement('div');title.className='ctx-title';const ids=contextIds();title.textContent=ids.length>1?`${ids.length} objects`:((objectById(ids[0])||{}).label||'object');contextMenu.appendChild(title);buildContextMenu(CONTEXT_ITEMS.map(entry=>typeof entry==='function'?entry():entry),contextMenu,'');}
-function openContextSubmenu(item,key){if(!contextMenu)return;const back=document.createElement('button');back.type='button';back.className='ctx-item ctx-back';back.textContent='‹ '+item.label;back.onclick=()=>showContextRoot();const title=document.createElement('div');title.className='ctx-title';title.textContent=item.label;contextMenu.replaceChildren(back,title);buildContextMenu(item.submenu().map(entry=>typeof entry==='function'?entry():entry),contextMenu,`${key}.`);contextMenu.querySelector('.ctx-item:not(.ctx-back)')?.focus();}
-function closeContextMenu(){if(contextMenu){contextMenu.remove();contextMenu=null;}}
+function showContextRoot(){if(!contextMenu)return;closeContextSubmenu(false);contextMenu.replaceChildren();const title=document.createElement('div');title.className='ctx-title';const ids=contextIds();title.textContent=ids.length>1?`${ids.length} objects`:((objectById(ids[0])||{}).label||'object');contextMenu.appendChild(title);buildContextMenu(CONTEXT_ITEMS.map(entry=>typeof entry==='function'?entry():entry),contextMenu,'');}
+function openContextSubmenu(item,key,trigger){if(!contextMenu)return;if(contextSubmenuTrigger===trigger){contextSubmenu?.querySelector('.ctx-item')?.focus();return;}closeContextSubmenu(false);const sub=document.createElement('div');sub.className='ctx ctx-submenu';sub.setAttribute('role','menu');sub.dataset.parent=trigger.dataset.ctx||key;document.getElementById('app').appendChild(sub);contextSubmenu=sub;contextSubmenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');
+ buildContextMenu(item.submenu().map(entry=>typeof entry==='function'?entry():entry),sub,key);const r=trigger.getBoundingClientRect(),box=sub.getBoundingClientRect();let x=r.right+3;if(x+box.width>innerWidth-6)x=r.left-box.width-3;sub.style.left=Math.max(6,Math.min(x,innerWidth-box.width-6))+'px';sub.style.top=Math.max(6,Math.min(r.top-4,innerHeight-box.height-6))+'px';sub.addEventListener('pointerenter',clearSubmenuTimers);sub.addEventListener('pointerleave',scheduleSubmenuClose);sub.querySelector('.ctx-item:not(.ctx-back)')?.focus();}
+function closeContextMenu(){closeContextSubmenu(false);if(contextMenu){contextMenu.remove();contextMenu=null;}}
+function openCanvasContextMenu(ev){ev.preventDefault();ev.stopPropagation();rightPress=true;setTimeout(()=>{rightPress=false;},0);
+ const rect=$('canvas').getBoundingClientRect(),p={x:ev.clientX-rect.left,y:ev.clientY-rect.top};
+ const id=objectAtScreenPoint(p);
+ if(!id||contextMenu)return;
+ // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
+ if(!(selected.has(id)&&selected.size>1))selected=new Set([id]);
+ const ids=[...selected];openContextMenu(ev.clientX,ev.clientY,ids);}
 let polyCursor=null;
-let measureCycle={sig:null,i:0}; // repeated clicks on the same spot cycle through the objects drawn there
-let pendingSegment=null; // disk point under the cursor while the polygon tool is drawing
-let rightPress=false; // set while the right press that opens the menu is still propagating
-let contextAnchor=null; // the screen point of the right click, used to choose the object under the cursor
-// Distance from p to segment ab, in screen pixels.
+let measureCycle={sig:null,i:0};
+let pendingSegment=null;
+let rightPress=false;
+let contextAnchor=null;
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;let t=len2<1e-12?0:((p.x-a.x)*dx+(p.y-a.y)*dy)/len2;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));}
 // The object under the cursor for the context menu: the polyline distance to its drawn path, not just its
 // sample vertices, with the same 12 px tolerance the left-click hit stroke uses. Points are tested first
@@ -2524,13 +2556,6 @@ function objectAtScreenPoint(p){const ids=state.objects.filter(o=>o.visible&&lay
  let best=null,bd=12;const order=ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
  for(const id of order){for(const branch of screenPaths.get(id)||[])for(let k=1;k<branch.length;k++){const a=toScreen(branch[k-1]),b=toScreen(branch[k]);if(!Number.isFinite(a.x)||!Number.isFinite(b.x))continue;const d=segmentDistance(p,a,b);if(d<bd){bd=d;best=id;}}if(best)break;}
  return best;}
-function openCanvasContextMenu(ev){ev.preventDefault();ev.stopPropagation();rightPress=true;setTimeout(()=>{rightPress=false;},0);
- const rect=$('canvas').getBoundingClientRect(),p={x:ev.clientX-rect.left,y:ev.clientY-rect.top};
- const id=objectAtScreenPoint(p);
- if(!id||contextMenu)return;
- // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
- if(!(selected.has(id)&&selected.size>1))selected=new Set([id]);
- const ids=[...selected];openContextMenu(ev.clientX,ev.clientY,ids);}
 function pointerPos(ev){const r=$('canvas').getBoundingClientRect();return{x:ev.clientX-r.left,y:ev.clientY-r.top};}
 function targetId(ev){const e=ev.target.closest&&ev.target.closest('[data-id]');if(!e||e.closest('[data-label-handle]')||e.dataset.label==='1')return null;return e.dataset.id;}
 function snapPoint(z,exclude=null,disable=false){if(!state.snap||disable)return{z};let best=z,bd=12/state.view.scale,on=null;for(const o of state.objects){if(!o.visible||!layerOK(o)||o.id===exclude)continue;const r=resolve(o.id);if(r&&r.point){const d=H.abs(H.sub(r.point,z));if(d<bd){bd=d;best=r.point;on=o.id;}}}
@@ -2755,8 +2780,8 @@ async function copyText(text){try{if(navigator.clipboard&&navigator.clipboard.wr
 async function copyTikZ(){try{const options=tikzOptions(),result=makeTikZSources(options),text=result.sty?makeTikZSources({...options,output:'picture'}).tex:result.tex,copied=await copyText(text);message(result.sty?'Copied only the TikZ picture; hyperfig.sty is not copied.':copied?'Copied TikZ source.':'Clipboard copy failed.');}catch(e){message(e.message,true);}}
 function printFigure(){const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(()=>frame.remove(),1000);}};document.body.appendChild(frame);frame.srcdoc='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>'+exportSVG();}
 function sceneFileName(){const base=String(state.name||'Untitled').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Untitled';return(/^hyperfig-scene(\.|$)/i.test(base)?base:base)+'.json';}
-function saveScene(){state.dirty=false;syncHeader();io.saveText(sceneFileName(),saveText(),'application/json');message('Saved '+sceneFileName());}
-function loadScene(text){stopAllParameters();const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects))throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects)if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');const fresh=initialState();state={...fresh,...data,styles:data.styles||clonePreset('paper'),view:{...fresh.view,...(data.view||{})}};if(!Number.isInteger(state.decimals)||state.decimals<0||state.decimals>12)state.decimals=2;renderCache.clear();
+function saveScene(){const name=sceneFileName();state.dirty=false;activeFileName=name;autosaveSuppressed=false;syncHeader();io.saveText(name,saveText(),'application/json');flushAutosave();message('Saved '+name);}
+function loadScene(text){stopAllParameters();activeFileName=null;hideAutosaveBanner();const data=JSON.parse(text);if(data.version!==1||!Array.isArray(data.objects))throw Error('Not a HyperFig v1 scene');if(data.format!==undefined)data.format='HyperFig';if(data.app!==undefined)data.app='HyperFig';for(const o of data.objects)if(!o.id||!o.type||!Array.isArray(o.parents))throw Error('Invalid scene object');const fresh=initialState();state={...fresh,...data,styles:data.styles||clonePreset('paper'),view:{...fresh.view,...(data.view||{})}};if(!Number.isInteger(state.decimals)||state.decimals<0||state.decimals>12)state.decimals=2;renderCache.clear();
  for(const o of state.objects)if(o.type==='measure'){if(o.labelPosition){if(Number.isFinite(o.labelPosition.x)&&Number.isFinite(o.labelPosition.y)){const d=measureData(o);if(d.kind!=='unsupported')o.labelOffset=measurementLabelOffsetFromPoint(o,d,o.labelPosition);}delete o.labelPosition;}if(o.labelOffset&&!(Number.isFinite(o.labelOffset.x)&&Number.isFinite(o.labelOffset.y)))delete o.labelOffset;}
  if(!ANGLE_UNITS.includes(data.angleUnit))state.angleUnit='radians';if(!['decimal','exact'].includes(data.valueLabels))state.valueLabels='exact';if(!state.name)state.name='Untitled';state.dirty=!!data.dirty;selected.clear();steps=[];history=[];future=[];renderCache.clear();saveMeasurementLabelPositions();syncUI();schedule();message('Scene loaded.');}
 // Tool options fold away when a narrow window needs the room; the state is remembered for the session.
@@ -2776,7 +2801,7 @@ function refreshIsoDefinition(){const mode=$('isoMode').value,count=mode==='pair
  $('isoParamRow').hidden=['reflect','pair','compose','inverse','matrix'].includes(mode);$('isoParamLabel').textContent=mode==='rotate'?'Angle (radians or degrees)':'Signed length / t';$('isoReflectedRow').hidden=!['pair','matrix'].includes(mode);$('isoMatrix').hidden=mode!=='matrix';
  const components=$('isoComponents');components.replaceChildren();if(mode==='compose'){const title=document.createElement('strong');title.textContent='Components (selection order is composition order)';components.appendChild(title);for(const o of state.objects)if(o.type==='isometry'){const lab=document.createElement('label');lab.className='row';const cb=document.createElement('input');cb.type='checkbox';cb.value=o.id;cb.className='iso-component';lab.onmouseenter=()=>isoPreview(o.id);lab.append(cb,document.createTextNode(isoObjectName(o)));components.appendChild(lab);}}
 }
-function openIsometryDialog(){isometrySelection=[...selected];if(!isometrySelection.length){message('Select objects before applying an isometry.',true);return false;}const defs=state.objects.filter(o=>o.type==='isometry'),select=$('isoExisting');select.replaceChildren();const fresh=document.createElement('option');fresh.value='';fresh.textContent='Define inline…';select.appendChild(fresh);for(const o of defs){const op=document.createElement('option');op.value=o.id;op.textContent=o.label;select.appendChild(op);}select.value=defs.length?defs[0].id:'';$('isoInline').hidden=!!select.value;$('isoError').textContent='';refreshIsoDefinition();$('isometryDialog').showModal();return true;}
+function openIsometryDialog(){isometrySelection=[...selected];if(!isometrySelection.length){message('Select objects before applying an isometry.',true);return false;}const defs=state.objects.filter(o=>o.type==='isometry'),select=$('isoExisting');select.replaceChildren();const fresh=document.createElement('option');fresh.value='';fresh.textContent='Define inline';select.appendChild(fresh);for(const o of defs){const op=document.createElement('option');op.value=o.id;op.textContent=o.label;select.appendChild(op);}select.value=defs.length?defs[0].id:'';$('isoInline').hidden=!!select.value;$('isoError').textContent='';refreshIsoDefinition();$('isometryDialog').showModal();return true;}
 function createInlineIsometry(){const mode=$('isoMode').value,parents=Array.from({length:mode==='pair'?4:['reflect','rotate','translate','glide','parabolic','inverse'].includes(mode)?1:0},(_,i)=>$('isoRef'+i)?.value).filter(Boolean),label=$('isoName').value.trim()||`${ISOMETRY_TYPES[mode]} ${state.objects.filter(o=>o.type==='isometry').length+1}`,props={mode,parents,label};
  if(mode==='rotate')props.angle=parseAngleExpr($('isoParam').value);else if(['translate','glide'].includes(mode))props.distance=H.parseExpr($('isoParam').value);else if(mode==='parabolic')props.t=H.parseExpr($('isoParam').value);props.reflected=$('isoReflected').checked;
  if(mode==='compose')props.components=[...document.querySelectorAll('.iso-component:checked')].map(x=>x.value);if(mode==='compose'&&!props.components.length)throw Error('Select at least one isometry to compose');if(mode==='matrix')props.matrix=[['isoM00','isoM01'],['isoM10','isoM11']].map(row=>row.map(id=>H.parseExpr($(id).value)));return newObject('isometry',props).id;
@@ -2785,7 +2810,7 @@ function initIsometryDialog(){$('isoExisting').onchange=()=>{$('isoInline').hidd
  $('isometryForm').addEventListener('submit',e=>{e.preventDefault();const before=snapshot();try{const id=$('isoExisting').value||createInlineIsometry();applySelection(isometrySelection,id,$('isoAction').value,Math.max(1,parseInt($('isoCopies').value)||1),before);isoReferenceId=null;$('isometryDialog').close();}catch(err){restore(before);$('isoError').textContent=err.message;}});
 }
 function bindUI(){
- $('canvas').addEventListener('pointerdown',isoCanvasPointer,true);$('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('mousedown',ev=>{if(tool==='select'&&!textEditor)ev.preventDefault();});$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerleave',()=>{hoverCandidate=null;schedule();});$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
+ $('restoreAutosave').onclick=restoreAutosavedScene;$('startNewAutosave').onclick=startNewAutosave;window.addEventListener('pagehide',()=>{flushAutosave();});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAutosave();});$('canvas').addEventListener('pointerdown',isoCanvasPointer,true);$('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('mousedown',ev=>{if(tool==='select'&&!textEditor)ev.preventDefault();});$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerleave',()=>{hoverCandidate=null;schedule();});$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
 $('canvas').addEventListener('pointerup',e=>{if(e.button!==0)return;if(tool==='text'){textClick(e);return;}if(tool!=='select'&&tool!=='polygon')constructionClick(e);});
  // Polygons take their clicks on pointerup: a click that began as a drag (panning) is not a vertex.
  $('canvas').addEventListener('pointerup',e=>{if(tool!=='polygon')return;if(drag&&drag.moved&&drag.kind!=='pan')return;polygonClick(e);});
@@ -2797,8 +2822,8 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  initMenus();initHeaderTools();initIsometryDialog();$('docsBtn').onclick=()=>openDocs();$('shortcutsBtn').onclick=()=>openDocs('shortcuts');$('hypertrigBtn').onclick=()=>{closeMenus();window.open('hypertrig.html','_blank','noopener');};
  $('toolOptionsFold').onclick=()=>setToolOptionsOpen(!toolOptionsOpen);
  if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
- $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?')){stopAllParameters();state=initialState();autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}};
- $('openBtn').onclick=()=>io.openText('.json,application/json',text=>{try{loadScene(text);syncHeader();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
+ $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?'))startNewAutosave();};
+ $('openBtn').onclick=()=>io.openText('.json,application/json',(text,name)=>{try{loadScene(text);activeFileName=name||null;autosaveSuppressed=false;syncHeader();flushAutosave();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
  $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('copyTikZBtn').onclick=copyTikZ;$('copySvgBtn').onclick=copySVGToClipboard;$('shareBtn').onclick=shareSceneLink;$('pdfBtn').onclick=printFigure;$('pngBtn').onclick=()=>$('pngExportDialog').showModal();$('pngCancel').onclick=()=>$('pngExportDialog').close();$('pngForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await exportPNG($('pngScale').value,$('pngBackground').value);io.saveText('hyperfig-figure.png',result.blob,'image/png');$('pngExportDialog').close();message(`PNG exported at ${result.scale}× (${result.width}×${result.height}).`);}catch(err){message(err.message,true);}});
  $('exportBoundary').checked=exportPrefs.boundary;$('exportBoundary').onchange=e=>{exportPrefs.boundary=e.target.checked;saveExportPrefs();};$('svgMargin').value=Number(exportPrefs.svgMarginPx).toFixed(1);$('svgMargin').oninput=e=>{exportPrefs.svgMarginPx=Math.max(0,Number(e.target.value)||0);saveExportPrefs();};
  $('tikzExportForm').addEventListener('submit',e=>{e.preventDefault();downloadTikZ();});$('tikzCopy').onclick=copyTikZ;$('tikzCancel').onclick=()=>$('tikzExportDialog').close();$('tikzSize').onchange=syncTikzOptions;$('tikzBoundary').onchange=syncTikzOptions;
@@ -2823,9 +2848,8 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('styleArcRadius').onchange=e=>editStyle(s=>{const expr=e.target.value.trim()?H.parseExpr(e.target.value):H.Num(DEFAULT_ANGLE_ARC_MM),n=val(expr);if(!Number.isFinite(n))throw Error('Arc radius must be finite');s.arcRadius=expr;});
  $('styleReset').onclick=()=>{const name=state.styles.preset||'paper';const b=snapshot();const fresh=clonePreset(name);state.styles.palette=fresh.palette;state.styles.styles=fresh.styles;commit(b);renderStyles();message(`${STYLE_PRESETS[name].label} preset reset.`);};
  $('canvas').addEventListener('contextmenu',ev=>openCanvasContextMenu(ev));
- document.addEventListener('pointerdown',e=>{if(!contextMenu||rightPress)return;if(!(e.target.closest&&e.target.closest('#contextMenu')))closeContextMenu();},true);
+ document.addEventListener('pointerdown',e=>{if(!contextMenu||rightPress)return;if(!(e.target.closest&&e.target.closest('#contextMenu,.ctx-submenu')))closeContextMenu();},true);
  window.addEventListener('blur',()=>closeContextMenu());window.addEventListener('resize',()=>closeContextMenu());
- window.addEventListener('keydown',e=>{if(e.key==='Escape'&&contextMenu){closeContextMenu();e.preventDefault();}},true);
  window.addEventListener('keydown',e=>{if(isoCanvasPick!==null&&e.key==='Escape'){isoCanvasPick=null;$('isometryDialog').showModal();e.preventDefault();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(!mod&&e.key===' '){spaceHeld=true;if(!e.repeat)spaceDragged=false;e.preventDefault();return;}if(!mod&&e.key==='Tab'&&lastPointer){e.preventDefault();updatePickerHover(lastPointer,e.shiftKey?-1:1);return;}
  if(!mod&&e.key==='Home'){e.preventDefault();fitView();return;}if(!mod&&e.key==='?'){e.preventDefault();openDocs('shortcuts');return;}
@@ -2834,9 +2858,9 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  window.addEventListener('keyup',e=>{if(e.key===' '){if(spaceHeld&&!spaceDragged&&lastPointer)updatePickerHover(lastPointer,1);spaceHeld=false;spaceDragged=false;e.preventDefault();}});window.addEventListener('blur',()=>{spaceHeld=false;spaceDragged=false;});window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperFigApp=window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
-initTools();initTabs();bindUI();syncUI();updateToolOptions();gtriOpenHash();fitView();schedule();openSharedScene();
+initTools();initTabs();bindUI();syncUI();updateToolOptions();if(gtriOpenHash()){autosaveSuppressed=false;scheduleAutosave();}fitView();schedule();openSharedScene().then(loaded=>{if(loaded){autosaveSuppressed=false;scheduleAutosave();}});initAutosaveRecovery();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
-requestAnimationFrame(()=>{fitView();setTimeout(()=>{if(autoFit)fitView();},60);});
+requestAnimationFrame(()=>{fitView();});
 </script>
 </body>
 </html>
