@@ -94,7 +94,7 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 #labelLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #labelLayer,#labelLayer *{-webkit-user-select:none;user-select:none}
 #labelLayer .tex-overlay{position:absolute;white-space:nowrap;line-height:1.2}
-#labelLayer .tex-overlay.tex-measure{pointer-events:auto;cursor:move;touch-action:none}
+#labelLayer .tex-overlay.tex-measure,#labelLayer .tex-overlay.tex-object-label{pointer-events:auto;cursor:move;touch-action:none}#labelLayer .tex-overlay.tex-object-label:hover{color:var(--selection)!important}
 #labelLayer .tex-overlay .katex{font-size:inherit}
 .tex.katex-fail text{fill:#b3261e}
 .tex-editor{position:absolute;z-index:20;min-width:120px;transform:translate(0,-100%)}
@@ -1850,7 +1850,6 @@ function drawTriangleTiling(o,g,r){const showTriangles=r.draw!=='polygons',showP
 // Boundary is semantic model furniture, not an object.
  if(state.view.model==='band'){for(const y of[-Math.PI/2,Math.PI/2]){const a=toScreen(H.fromBand(H.C(0,y)));el('line',{x1:0,y1:a.y,x2:w,y2:a.y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);}}else if(state.view.model!=='halfplane'){const c=toScreen(H.C());el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.fromUhp(H.C(0,0))).y,x2:w,y2:toScreen(H.fromUhp(H.C(0,0))).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
  if(isoReferenceId&&!selected.has(isoReferenceId)){const r=resolve(isoReferenceId);if(r){if(r.point){const p=toScreen(r.point);el('circle',{cx:p.x,cy:p.y,r:9,class:'handle annotation','data-reference':'1'},over);}else for(const branch of samplesFor(r)){const d=pathD(branch);if(d)el('path',{d,fill:'none',stroke:'var(--selection)','stroke-width':4,class:'annotation','data-reference':'1'},over);}}}
- for(const id of selected){const r=resolve(id);if(!r)continue;const selObj=objectById(id),lbl=selObj&&selObj.label&&(r.kind==='point'||r.kind==='polygon');if(lbl){const base=r.point||centroid(r.points),s=toScreen(base),q=labelScreenPosition(selObj,s);el('circle',{cx:q.x,cy:q.y,r:3.5,fill:'transparent',stroke:'var(--selection)','stroke-dasharray':'2 2',class:'label-handle','data-id':id,'data-label-handle':'1'},over);}}
  // A pending measurement: mark what is chosen so far.
  if(tool==='measure'&&steps.length){for(const id of steps){const r=resolve(id);if(!r)continue;const pts=r.point?[r.point]:r.kind==='polygon'?r.points:(r.geo?H.sampleGeodesic(r.geo).filter((_,i)=>i%8===0):[]);
   for(const p2 of pts){const s2=toScreen(p2);if(Number.isFinite(s2.x)&&Number.isFinite(s2.y))el('circle',{cx:s2.x,cy:s2.y,r:5,fill:'none',stroke:'var(--selection)','stroke-width':2,class:'measure-pick','data-preview':'measure-pick'},over);}}}
@@ -2029,7 +2028,7 @@ function addText(o,parent,p,text,measure=false,isObjectLabel=false){
  if(isObjectLabel){const paint=objectPaint(o);const s0=toScreen(p);if(!Number.isFinite(s0.x)||!Number.isFinite(s0.y))return;
   const off=objectLabelOffset(o);
   const layer=$('labelLayer');if(!layer)return;
-  const div=document.createElement('div');div.className='tex-overlay';div.dataset.id=o.id;div.dataset.label='1';
+  const div=document.createElement('div');div.className='tex-overlay tex-object-label';div.dataset.id=o.id;div.dataset.label='1';bindObjectLabel(div,o);
   div.dataset.angle=String(off.angle);div.dataset.dist=String(off.dist);div.dataset.sx=String(s0.x);div.dataset.sy=String(s0.y);
   div.style.fontSize=(paint.labelSize||13)+'px';div.style.color=paint.stroke;
   div.style.textAlign=Math.cos(off.angle)>0.35?'left':Math.cos(off.angle)<-0.35?'right':'center';
@@ -2625,10 +2624,12 @@ function bindMeasurementLabel(div,o){div.addEventListener('pointerdown',ev=>{if(
 function selectionModifier(ev){return!!(ev.shiftKey||ev.ctrlKey||ev.metaKey);}
 function freePointIdsForSelection(id){const sources=selected.has(id)?[...selected]:[id],out=new Set(),seen=new Set();const visit=oid=>{if(seen.has(oid))return;seen.add(oid);const o=objectById(oid);if(!o||o.type==='isometry')return;if(o.type==='point'&&!o.parents.length&&!o.groupId){out.add(oid);return;}for(const parent of o.parents||[])visit(parent);};for(const source of sources)visit(source);return[...out];}
 function textTangentAt(o){if(!o||!o.pin||o.pin.kind!=='curve')return null;const r=resolve(o.pin.target),br=r?samplesFor(r)[0]:null;if(!br||br.length<2)return null;const i=Math.max(0,Math.min(br.length-2,Math.round((o.pin.t==null?.5:o.pin.t)*(br.length-1))));return H.unit(H.sub(br[i+1],br[i]));}
+function startObjectLabelDrag(ev,o){if(tool!=='select'||textEditor||ev.button!==0)return;if(layerLocked(o))return message('Layer is locked.',true);ev.preventDefault();ev.stopPropagation();ev.labelObjectId=o.id;startDrag(ev);}
+function bindObjectLabel(div,o){div.addEventListener('pointerdown',ev=>startObjectLabelDrag(ev,o));div.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selected=new Set([o.id]);openContextMenu(ev.clientX,ev.clientY,[o.id]);});}
 function startDrag(ev){if((tool==='text'&&!spaceHeld)||textEditor)return;if(tool==='select')ev.preventDefault();const p=pointerPos(ev),z=fromScreen(p);lastPointer=p;
  if(ev.button===1||ev.button===2||spaceHeld){if(spaceHeld)spaceDragged=true;hoverCandidate=null;drag={kind:'pan',start:p,view:{...state.view},moved:false};$('canvas').setPointerCapture(ev.pointerId);return;}
  if(tool!=='select')return;
- const labelHandle=ev.target.closest&&ev.target.closest('[data-label-handle]'),labelId=labelHandle&&labelHandle.dataset.id;let id=labelId||pickAtScreenPoint(p),o=objectById(id);
+ const labelHandle=ev.target.closest&&ev.target.closest('[data-label-handle]'),labelId=(labelHandle&&labelHandle.dataset.id)||ev.labelObjectId;let id=labelId||pickAtScreenPoint(p),o=objectById(id);
  if(!id){const additive=selectionModifier(ev);drag={kind:'marquee',start:p,current:p,alt:ev.altKey,additive,baseSelection:additive?new Set(selected):new Set(),moved:false};hoverCandidate=null;$('canvas').setPointerCapture(ev.pointerId);schedule();return;}
  if(o&&layerLocked(o))return message('Layer is locked.',true);
  const additive=selectionModifier(ev),wasSelected=selected.has(id);if(additive){if(!wasSelected)selected=new Set([...selected,id]);}else if(!wasSelected)selected=new Set([id]);hoverCandidate=null;
