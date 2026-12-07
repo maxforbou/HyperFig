@@ -552,6 +552,30 @@ else{
   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
   return{browser,page,errors};};
  const scene=async page=>page.evaluate(()=>{const fr=window.HyperFig;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
+ test('header menus are hit-testable above the scrolling header at desktop and narrow widths',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   for(const viewport of[{width:1024,height:768},{width:620,height:600}]){
+    await page.setViewportSize(viewport);
+    for(const name of['file','export','help']){
+     await page.click('#menuBtn-'+name);
+     const result=await page.evaluate(name=>{
+      const list=document.getElementById('menuList-'+name);
+      return{open:!list.hidden,parent:list.parentElement.tagName,position:getComputedStyle(list).position,items:[...list.querySelectorAll('[role=menuitem]')].map(item=>{
+       const r=item.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+       return{id:item.id,hit:hit&&hit.id,visible:r.width>0&&r.height>0,topmost:hit===item||item.contains(hit)};
+      })};
+     },name);
+     assert(result.open&&result.parent==='BODY'&&result.position==='fixed',`${viewport.width} ${name}: menu is outside the header clipping context`);
+     assert(result.items.every(x=>x.visible&&x.topmost),`${viewport.width} ${name}: hidden menu item ${JSON.stringify(result.items)}`);
+    }
+   }
+   await page.evaluate(()=>{closeMenus();window.__menuShortcuts=[];io.openText=()=>window.__menuShortcuts.push('open');io.saveText=()=>window.__menuShortcuts.push('save');document.activeElement.blur();});
+   await page.keyboard.press('Control+o');await page.keyboard.press('Control+s');
+   eq(JSON.stringify(await page.evaluate(()=>window.__menuShortcuts)),JSON.stringify(['open','save']));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('index.html is HyperFig and app.html redirects with query, hash and saved browser data intact',async()=>{
   const {browser,page,errors}=await launch();
   try{
