@@ -2148,6 +2148,23 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('PNG scales and backgrounds, clipboard actions and compressed scene links',async()=>{
+  const {browser,page,errors}=await launch();let other;
+  try{
+   const setup=await page.evaluate(()=>{const fr=HyperFig;fr.constructPoint(H.C(.2,.1));window.confirm=()=>true;Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.__clip=text},configurable:true});return{w:svgDimensionsFromExport(fr.exportSVG()).width,h:svgDimensionsFromExport(fr.exportSVG()).height};});
+   const transparent=await page.evaluate(async()=>{const r=await exportPNG(1,'transparent');return{w:r.width,h:r.height,signature:[...new Uint8Array(await r.blob.slice(0,8).arrayBuffer())]};});
+   assert(transparent.w===Math.round(setup.w)&&transparent.h===Math.round(setup.h),'PNG 1× retains SVG dimensions');assert(transparent.signature.join(',')==='137,80,78,71,13,10,26,10','PNG file signature');
+   const white=await page.evaluate(async()=>{const r=await exportPNG(2,'white'),bitmap=await createImageBitmap(r.blob),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const c=canvas.getContext('2d');c.drawImage(bitmap,0,0);return{w:r.width,h:r.height,pixel:[...c.getImageData(0,0,1,1).data]};});
+   assert(white.w===Math.round(setup.w*2)&&white.h===Math.round(setup.h*2),'PNG 2× doubles dimensions');assert(white.pixel.join(',')==='255,255,255,255','white background is opaque');
+   const svg=await page.evaluate(async()=>{await copySVGToClipboard();return window.__clip;});assert(svg.includes('<svg')&&svg.includes('data-generator="HyperFig"'),'Copy SVG puts standalone SVG on the clipboard');
+   assert(await page.locator('#copyTikZBtn').count()===1,'Export menu has a Copy TikZ action');await page.evaluate(async()=>{await copyTikZ();});
+   const tikz=await page.evaluate(()=>window.__clip);assert(tikz.includes('\\hypPoint')&&tikz.includes('\\tikzset{main/.style={draw=black'),'Export menu Copy TikZ puts current document on the clipboard');
+   const shared=await page.evaluate(async()=>{const link=await shareSceneLink();return{link,clip:window.__clip};});assert(shared.link===shared.clip,'Copy link returns the copied URL');assert(shared.link.includes('#scene='),'share URL carries compressed scene data');
+   other=await browser.newPage();await other.goto(shared.link);await other.waitForFunction(()=>HyperFig.state.objects.length===1);assert(await other.evaluate(()=>{const p=HyperFig.resolve(HyperFig.state.objects[0].id).point;return p.x===.2&&p.y===.1}),'opening a shared link restores the exact point');
+   const repeated=await other.evaluate(async()=>{const json=saveText(),compressed=await transformDeflate(new TextEncoder().encode(json)),decoded=new TextDecoder().decode(await transformDeflate(compressed,true));return decoded===json;});assert(repeated,'deflate round trip preserves JSON byte for byte');
+   assert(!errors.length,errors.join(' | '));
+  }finally{if(other)await other.close();await browser.close();}
+ });
  }
 
 
