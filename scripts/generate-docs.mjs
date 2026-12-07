@@ -56,7 +56,7 @@ const notes={
 };
 function section(id,title,body){return `<section class="doc-section" id="${id}"><h2 id="${id}-heading"><a href="#${id}">${esc(title)}</a></h2>${body}</section>`;}
 const toolsGroup=(group,ids)=>`<section class="doc-section" id="tools-${group.toLowerCase()}"><h2 id="tools-${group.toLowerCase()}-heading"><a href="#tools-${group.toLowerCase()}">Tools: ${esc(group)}</a></h2>${ids.map(id=>{const t=TOOLS.find(t=>t[0]===id);
-return `<article class="tool" id="tool-${id}"><h3 id="tool-${id}-heading"><a href="#tool-${id}">${icon(id)}${esc(t[1])}</a></h3><p>${esc(notes[id]||HINTS[id])}</p><p class="hint"><strong>Hint:</strong> ${esc(HINTS[id]||'Complete it with the stated selections.')}</p><p><strong>Shortcut:</strong> ${t[2]?`<kbd>${t[2]}</kbd>`:'(none)'}</p></article>`;}).join('')}</section>`;
+return `<article class="tool" id="tool-${id}"><h3 id="tool-${id}-heading"><a href="#tool-${id}">${icon(id)}${esc(t[1])}</a></h3><p class="tool-summary"><strong>Shortcut:</strong> ${t[2]?`<kbd>${t[2]}</kbd>`:'(none)'} — ${esc(HINTS[id]||'Complete it with the stated selections.')}</p><p>${esc(notes[id]||HINTS[id])}</p></article>`;}).join('')}</section>`;
 const modelEndpoints=[205,320].map(a=>{const t=a*Math.PI/180;return HG.C(Math.cos(t),Math.sin(t));});
 const modelSamples=HG.sampleGeodesic(HG.geodesicFromEndpoints(...modelEndpoints),48);
 const modelPath=kind=>modelSamples.map(z=>kind==='klein'?HG.klein(z):kind==='halfplane'?HG.uhp(z):z);

@@ -254,7 +254,7 @@ test('top bar has File/Export menus, model switch, icon actions and a scene bar'
  for(const k of['Ctrl+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
  if(!/aria-pressed="true"[^>]*title="Poincaré disk/.test(html))throw Error('model switch initial state');
  if(!/function sceneFileName\(/.test(html)||!/dirtyDot/.test(html))throw Error('scene name/dirty marker wiring');
- if(!/data-tip="Zoom to fit" data-shortcut="Ctrl\+0"/.test(html))throw Error('icon tooltip data missing');
+ if(!/data-tip="Zoom to fit"[^>]*data-shortcut="Ctrl\+0"/.test(html))throw Error('icon tooltip data missing');
  const ui=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
  const snap=ui.slice(ui.indexOf('function snapshot(){'),ui.indexOf('\n',ui.indexOf('function snapshot(){')));
  if(!/dirty/.test(snap))throw Error('undo snapshot must not depend on the dirty flag');
@@ -267,6 +267,17 @@ test('tool shortcuts are unique and reserved global keys stay global',()=>{
  for(const key of keys)assert(!['m','?','delete','enter','escape'].includes(key),'tool key is globally reserved: '+key);
  const byId=Object.fromEntries(tools.map(t=>[t[0],t]));assert(byId.measure[2]==='R'&&byId.text[2]==='T'&&!byId.tessellation[2]&&!byId.triangleTiling[2],'R=Measure, T=Text, tilings unassigned');
  assert(html.includes("text:'Click anywhere to place text; $...$ for formulas; Enter to finish.'"),'real Text status hint');
+});
+// Round 45: distinct, documented tool glyphs and their short tooltip descriptions.
+test('no two tool icons have identical SVG markup, and every tool has a tooltip phrase',()=>{
+ const meta=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const ICONS=')};const ICONS=${extract('const ICONS=','const TOOL_GROUPS=')};const HINTS=${extract('const HINTS=','function clonePreset')};this.meta={TOOLS,ICONS,HINTS};`);
+ const seen=new Map();
+ for(const[id,title]of meta.TOOLS){
+  const markup=meta.ICONS[id];assert(typeof markup==='string'&&markup.trim().length>0,`missing icon for ${id}`);
+  assert(!seen.has(markup),`${id} and ${seen.get(markup)} have identical SVG markup`);seen.set(markup,id);
+  assert(typeof meta.HINTS[id]==='string'&&meta.HINTS[id].trim().length>0,`missing tooltip phrase for ${title}`);
+ }
+ const byId=Object.fromEntries(meta.TOOLS.map(t=>[t[0],t[2]]));assert(byId.bisector==='B'&&byId.perpendicular==='E'&&byId.reflect==='F'&&byId.translate==='S','new mnemonic shortcuts');
 });
 // Round 6: Klein (projective) view.
 test('Klein maps round-trip and put ideal points on the circle',()=>{
@@ -489,6 +500,8 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
   if(key)assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),`shortcut ${key} is not keyed to ${id}`);
  }
  for(const [id,key]of Object.entries(meta.SHORTCUTS))assert(docs.includes(`data-shortcut="${key}" data-tool="${id}"`),'SHORTCUTS parity '+id);
+ assert((docs.match(/class="tool-summary"/g)||[]).length===meta.TOOLS.length,'each docs tool entry needs its shortcut and short phrase');
+ assert(docs.includes('Shortest segment between two ultraparallel geodesics'),'common-perpendicular phrase missing from docs');
  const toolShortcutRows=[...docs.matchAll(/data-shortcut="([^"]+)" data-tool="([^"]+)"/g)].map(m=>m[1].toLowerCase()+'|'+m[2]);assert(new Set(toolShortcutRows).size===toolShortcutRows.length,'duplicate tool/key shortcut entry');
  for(const h of docs.matchAll(/<h[1-3]\b[^>]*>/g))assert(/\bid="[^"]+"/.test(h[0]),'heading without an anchor: '+h[0]);
  assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(docs),'external resource reference');
@@ -1642,6 +1655,35 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const before=await boxes();const ids=await scene(page);
    await page.evaluate(({ids})=>window.HyperFig.openContextMenu(300,200,[ids.geodesic]),{ids});
    const after=await boxes();assert(JSON.stringify(before)===JSON.stringify(after),JSON.stringify({before,after}));
+  }finally{await browser.close();}
+ });
+ test('tool and header icons keep visible outlines and descriptive tooltips in both themes',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   for(const theme of['light','dark']){
+    const result=await page.evaluate(theme=>{
+     const fr=window.HyperFig;fr.state.theme=theme;fr.syncUI();const failures=[];
+     for(const b of document.querySelectorAll('#tools [data-tool]')){
+      b.focus();const id=b.dataset.tool,text=document.getElementById('toolTip').textContent,key=SHORTCUTS[id];
+      if(!text.includes(b.dataset.toolName)||!text.includes(HINTS[id]))failures.push(`${id}: ${text}`);
+      if(key&&!document.getElementById('toolTip').querySelector('kbd'))failures.push(`${id}: shortcut hidden`);
+     }
+     for(const b of document.querySelectorAll('.iconact[data-description]')){
+      b.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));const text=document.getElementById('toolTip').textContent;if(!text.includes(b.dataset.tip)||!text.includes(b.dataset.description))failures.push(`${b.id}: ${text}`);
+     }
+     const paint=[...document.querySelectorAll('#tools svg.icon,header svg.icon')].every(svg=>{
+      const outlines=[...svg.querySelectorAll('.st')].every(e=>{const s=getComputedStyle(e);return s.fill==='none'&&s.stroke!=='none'&&parseFloat(s.strokeWidth)>0;});
+      const fills=[...svg.querySelectorAll('.sf')].every(e=>{const s=getComputedStyle(e);return s.fill!=='none'&&s.stroke==='none';});return outlines&&fills;
+     });
+     return{failures,paint,colour:getComputedStyle(document.querySelector('#tools .tool')).color};
+    },theme);
+    assert(result.paint,`${theme}: an icon falls back to a filled or unstroked path`);
+    assert(!result.failures.length,`${theme}: ${result.failures.join(' | ')}`);
+   }
+   for(const[key,id]of[['b','bisector'],['e','perpendicular'],['f','reflect'],['s','translate']]){
+    await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press(key);await page.waitForFunction(id=>document.getElementById('toolStrip').dataset.tool===id,id);
+   }
+   assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
  test('tool options have no horizontal overflow at 1280x800 for any tool',async()=>{
