@@ -566,6 +566,46 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('generalized triangles place all variants with grouped ordinary objects and engine-exact measurements',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   for(const variant of['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']){
+    const got=await page.evaluate(variant=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const base=variant.replace('×',''),config={variant,base,crossed:variant.startsWith('×'),ideal:[],internal:base,given:gtriDefault(variant),solutionIndex:0},placed=gtriPlace(config,{x:.03,y:-.04}),c=fr.state.objects.find(o=>o.type==='gtri');fr.render();const f=GTRI.figure(c.solution),children=fr.state.objects.filter(o=>o.groupId===c.id),measures=children.filter(o=>o.type==='measure').map(o=>{const d=measureData(o);return{key:o.partKey,kind:d.kind,value:d.value}});return{ok:placed.ok,internal:c.internal,allGrouped:children.every(o=>o.groupId===c.id),count:children.length,geodesics:children.filter(o=>o.type==='geodesic').length,areas:children.filter(o=>o.type==='polygon').length,measures,quantities:c.solution.quantities,sideLengths:f.sides.map(s=>s.length),original:f.vertices};},variant);
+    assert(got.ok&&got.internal===variant.replace('×','')&&got.allGrouped&&got.geodesics===3+['IIU','×IIU'].includes(variant)*1+['IUU','×IUU'].includes(variant)*2+['UUU','×UUU'].includes(variant)*3,`${variant}: grouped geodesics ${JSON.stringify(got)}`);
+    assert(got.areas===1&&got.count>10,'filled area and ordinary children');
+    const finite=got.quantities.filter(Number.isFinite);assert(got.measures.filter(m=>m.kind==='length').every(m=>finite.some(v=>Math.abs(Math.abs(v)-m.value)<2e-7)),`${variant}: measured side/perpendicular differs from engine`);
+    for(let k=0;k<3;k++)if(variant.replace('×','')[k]==='I'){const value=got.measures.find(m=>m.key==='angle'+k)?.value;close(value,got.quantities[k],2e-7,variant+' measured angle '+k);}
+    const deleted=await page.evaluate(()=>{const fr=window.HyperFig,c=fr.state.objects.find(o=>o.type==='gtri');deleteObject(c.id);return fr.state.objects.length;});assert(deleted===0,'deleting the controller deletes all grouped parts');
+   }
+   const ideals=await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const config={variant:'III',base:'III',crossed:false,ideal:[1],internal:'IAI',given:gtriDefault('III'),solutionIndex:0};gtriPlace(config,{x:0,y:0});const c=fr.state.objects.find(o=>o.type==='gtri');return{internal:c.internal,ideal:fr.state.objects.find(o=>o.partKey==='v1').ideal,ok:!!c.solution};});
+   assert(ideals.internal==='IAI'&&ideals.ideal&&ideals.ok,'ideal (0) creates an ideal vertex through the engine');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+ test('generalized triangle editing preserves stable parts, styles, label positions, rigid transforms and JSON history',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const start=await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;gtriPlace({variant:'IIU',base:'IIU',crossed:false,ideal:[],internal:'IIU',given:gtriDefault('IIU'),solutionIndex:0},{x:0,y:0});fr.render();const c=fr.state.objects.find(o=>o.type==='gtri'),side=fr.state.objects.find(o=>o.partKey==='side0');side.override={color:'#c0102a'};const label=fr.state.objects.find(o=>o.partKey==='angle0');label.labelOffset={angle:.31,dist:29};fr.selected=new Set([side.id]);fr.updateInspector();return{id:side.id,labelId:label.id,before:saveText()};});
+   await page.fill('#gtEdit0','0.8');await page.click('#gtApply');
+   const edited=await page.evaluate(()=>{const fr=window.HyperFig,c=fr.state.objects.find(o=>o.type==='gtri'),side=fr.state.objects.find(o=>o.partKey==='side0'),label=fr.state.objects.find(o=>o.partKey==='angle0');fr.render();return{given:c.solution.quantities[0],sideId:side.id,colour:side.override.color,offset:label.labelOffset,dist:measureData(fr.state.objects.find(o=>o.partKey==='measure-side0')).value,saved:saveText()};});
+   assert(edited.given===.8&&edited.sideId===start.id&&edited.colour==='#c0102a'&&edited.offset.angle===.31&&edited.offset.dist===29,'in-place edit preserves identity, styles and label position: '+JSON.stringify(edited));
+   await page.evaluate(()=>window.HyperFig.undo());assert(await page.evaluate(()=>window.HyperFig.state.objects.find(o=>o.type==='gtri').solution.quantities[0])===1.0,'undo restores prior GTRI data');
+   await page.evaluate(()=>window.HyperFig.redo());assert(await page.evaluate(()=>window.HyperFig.state.objects.find(o=>o.type==='gtri').solution.quantities[0])===.8,'redo restores edited GTRI data');
+   await page.evaluate(saved=>HyperFigApp.loadScene(saved),edited.saved);
+   const moved=await page.evaluate(()=>{const fr=window.HyperFig,c=fr.state.objects.find(o=>o.type==='gtri'),side=fr.state.objects.find(o=>o.partKey==='side0');c.transform=gtriTranslate(H.C(),H.C(.18,.07));fr.render();return{id:side.id,angle:c.solution.quantities[0],dist:measureData(fr.state.objects.find(o=>o.partKey==='measure-side0')).value,transform:c.transform,parts:fr.state.objects.filter(o=>o.groupId===c.id).length};});
+   assert(moved.id===start.id&&Math.abs(moved.dist-edited.dist)<1e-7&&moved.transform.b.x===.18&&moved.transform.b.y===.07,'rigid isometry updates the whole group without changing measurements');
+   const restored=await page.evaluate(()=>window.HyperFig.state.objects.find(o=>o.type==='gtri').solution.quantities[0]);assert(restored===.8,'JSON restores the edited GTRI solution index and data');
+   await page.evaluate(()=>{const fr=window.HyperFig,c=fr.state.objects.find(o=>o.type==='gtri');fr.state.view.model='disk';fitView();fr.render();exportPrefs.boundary=false;});
+   const pdf=await page.evaluate(()=>{window.confirm=()=>false;exportPrefs.boundary=false;return makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex;});
+   if(latexCheck.status===0)compileTikZ('hyperfig-gtri-disk-natural',pdf,true);
+   for(const model of['klein','halfplane']){
+    const result=await page.evaluate(model=>{const fr=window.HyperFig;if(fr.state.view.model!==model)document.querySelector('[data-model="'+model+'"]').click();fitView();fr.render();return{model:fr.state.view.model,natural:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex};},model);
+    assert(result.model===model,'model switch');
+    if(latexCheck.status===0){compileTikZ('hyperfig-gtri-'+model+'-natural',result.natural,true);compileTikZ('hyperfig-gtri-'+model+'-cropped',result.cropped,true);}
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
   const {browser,page,errors}=await launch();
   try{
