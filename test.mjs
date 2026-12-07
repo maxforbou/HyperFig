@@ -80,6 +80,15 @@ test('isometry composition, inverse, pair maps and reflected pair maps preserve 
  const reflected=ISO.pairMap(A,B,A1,B1,true);close(H.abs(H.sub(ISO.apply(reflected,A),A1)),0,1e-8);close(H.abs(H.sub(ISO.apply(reflected,B),B1)),0,1e-8);assert(reflected.reflection&&ISO.info(reflected).reflection);
  let mismatch=false,singular=false;try{ISO.pairMap(A,B,A1,C(.8,.2));}catch(e){mismatch=/Distance mismatch/.test(e.message);}try{ISO.fromUhpMatrix([[1,2],[2,4]]);}catch(e){singular=/invertible/.test(e.message);}assert(mismatch&&singular,'distance mismatch and singular matrix must be rejected');
 });
+test('complex disk PSL(2,C) matrices preserve the disk, normalize scalars and reject singular forms',()=>{
+ const T=ISO.fromDiskMatrix(C(.8,.6),C()),p=C(.2,.1),q=ISO.apply(T,p),expected=H.rot(p,2*Math.atan2(.6,.8));close(H.abs(H.sub(q,expected)),0,1e-10,'SU(1,1) rotation');
+ const scaled=ISO.fromDiskMatrix(H.scale(C(.8,.6),3),C());assert(ISO.same(T,scaled),'complex scalar multiples are the same projective map');
+ const a=C(.9,.2),b=C(.4,-.1),U=ISO.fromDiskMatrix(a,b),z=C(-.15,.25),direct=H.div(H.add(H.mul(a,z),b),H.add(H.mul(H.conj(b),z),H.conj(a))),cond=H.abs2(a)-H.abs2(b);close(H.abs(H.sub(ISO.apply(U,z),direct)),0,1e-10,'arbitrary SU(1,1) map');close(H.abs2(U.a)-H.abs2(U.b),1,1e-10,'unit Hermitian determinant');assert(cond>0);
+ let singular=false,wrongDomain=false;try{ISO.fromDiskMatrix(C(),C());}catch(e){singular=true;}try{ISO.fromDiskMatrix(C(.4),C(.8));}catch(e){wrongDomain=true;}assert(singular&&wrongDomain,'degenerate or non-disk-preserving complex matrices must be rejected');
+});
+test('canonical isometry charts are inverse and arbitrary-axis reflections and translations match direct geometry',()=>{
+ for(const[a,b]of[[C(-.35,.1),C(.3,-.2)],[C(-.3,.25),C(.4,.15)],[C(-.45,-.25),C(.15,.45)]]){const g=H.geodesicFromPoints(a,b),f=ISO.canonical(g);assert(ISO.same(ISO.compose(f.phi,f.inv),ISO.identity()),'phi after inv is identity');assert(ISO.same(ISO.compose(f.inv,f.phi),ISO.identity()),'inv after phi is identity');const z=C(.1,.15);close(H.abs(H.sub(ISO.apply(ISO.reflection(g),z),H.reflectPoint(z,g))),0,1e-10,'reflection in an arbitrary axis');close(H.abs(H.sub(ISO.apply(ISO.translation(g,.37),z),H.translatePoint(z,g,.37))),0,1e-10,'translation along an arbitrary axis');}
+});
 test('coordinate grids use exact polar circles, Fermi offsets and perpendiculars, and horocyclic levels',()=>{
  const center=C(.2,-.1),r=Math.log(2),polar=GRID.polar(center,r,2,4,.2),circles=polar.items.filter(x=>x.kind==='circle');assert(circles.length===2);
  for(const[j,item]of circles.entries()){const wanted=j+1,expected=H.hyperbolicCircle(center,wanted*r);close(item.radius,wanted*r,1e-12);close(H.abs(H.sub(item.euclidean.center,expected.center)),0,1e-10);close(item.euclidean.radius,expected.radius,1e-10);close(H.dist(center,H.add(expected.center,C(expected.radius,0))),wanted*r,1e-8);close(H.dist(center,H.sub(expected.center,C(expected.radius,0))),wanted*r,1e-8);}
@@ -296,7 +305,7 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
  if(!/id="toolStrip"/.test(html))throw Error('the thin context strip is missing');
  const strip=html.indexOf('id="toolStrip"'),canvas=html.indexOf('id="canvasWrap"');
  if(strip<0||strip>canvas)throw Error('the tool options strip must sit above the canvas');
- for(const t of['selection','layers','styles','objects','settings'])if(!html.includes(`id="tab-${t}"`))throw Error('missing tab '+t);
+ for(const t of['selection','layers','styles','isometries','objects','settings'])if(!html.includes(`id="tab-${t}"`))throw Error('missing tab '+t);
  const first=/data-tab="([a-z]+)"/.exec(html.slice(html.indexOf('class="tabstrip"')));
  if(first[1]!=='selection')throw Error('Selection must be the first tab');
  if(!/id="panel-selection"[\s\S]*id="inspector"/.test(html))throw Error('the inspector must be inside the Selection tab');
@@ -763,15 +772,14 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('the isometry dialog saves inline definitions and mixed exports compile in all models',async()=>{
+ test('the saved-isometry selector applies linked powers and mixed exports compile in all models',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(.1,.15)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('text',{parents:[],x:H.Num(-.15),y:H.Num(.2),text:'test'});gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.selected=new Set([A.id,fr.state.objects.find(o=>o.type==='gtri').id]);window.__isoTest={A:A.id,g:g.id};});
-   await page.keyboard.press('i');await page.waitForFunction(()=>document.getElementById('isometryDialog').open);
-   await page.selectOption('#isoMode','translate');await page.selectOption('#isoExisting','');await page.evaluate(()=>{refreshIsoDefinition();const data=window.__isoTest;$('isoRef0').value=data.g;$('isoName').value='Dialog translation';$('isoParam').value='acosh(2)';$('isoCopies').value='2';});
-   await page.click('#isoApply');await page.waitForFunction(()=>!document.getElementById('isometryDialog').open);
-   const out=await page.evaluate(()=>{const defs=HyperFig.state.objects.filter(o=>o.type==='isometry'),images=HyperFig.state.objects.filter(o=>o.type==='image');HyperFig.fitView();return{names:defs.map(o=>o.label),count:images.length,powers:images.map(o=>o.power),sources:{}};});
-   assert(out.names.includes('Dialog translation')&&out.count>2&&new Set(out.powers).size===2&&out.powers.every(x=>x===1||x===2),'inline dialog definition and two linked powers, including GTRI parts: '+JSON.stringify(out));
+   await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(.1,.15)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]}),iso=fr.newObject('isometry',{parents:[g.id],mode:'translate',distance:H.parseExpr('acosh(2)'),label:'Selector translation'});fr.newObject('text',{parents:[],x:H.Num(-.15),y:H.Num(.2),text:'test'});gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.selected=new Set([A.id,fr.state.objects.find(o=>o.type==='gtri').id]);window.__isoTest={A:A.id,g:g.id,iso:iso.id};});
+   await page.keyboard.press('i');await page.waitForFunction(()=>document.getElementById('toolStrip').dataset.tool==='applyIsometry');await page.evaluate(()=>setToolOptionsOpen(true));
+   await page.evaluate(()=>{const data=window.__isoTest;isoApplyId=data.iso;renderIsometryApplyChoices();});await page.fill('#isoApplyCopies','2');await page.click('#isoApplyNow');
+   const out=await page.evaluate(()=>{const defs=HyperFig.state.objects.filter(o=>o.type==='isometry'),images=HyperFig.state.objects.filter(o=>o.type==='image');HyperFig.fitView();return{names:defs.map(o=>o.label),count:images.length,powers:images.map(o=>o.power)};});
+   assert(out.names.includes('Selector translation')&&out.count>2&&new Set(out.powers).size===2&&out.powers.every(x=>x===1||x===2),'selector applies two linked powers, including GTRI parts: '+JSON.stringify(out));
    for(const model of['disk','klein','halfplane']){
     const result=await page.evaluate(model=>{window.confirm=()=>false;const fr=window.HyperFig;fr.state.view.model=model;fitView();fr.render();return{model:fr.state.view.model,full:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,svg:exportSVG()};},model);
     assert(result.model===model&&result.svg.includes('data-generator="HyperFig"'),'SVG export in '+model);
@@ -848,17 +856,23 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('isometry references use human names, live highlighting, filtered fields and canvas picking',async()=>{
+ test('isometry rows preview safely and the selector and context submenu use saved definitions',async()=>{
   const {browser,page,errors}=await launch();
   try{
-   const ids=await page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.2,.1)),B=fr.constructPoint(H.C(.3,.2)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.selected=new Set([g.id]);openIsometryDialog();return{A:A.id,B:B.id,g:g.id};});
-   await page.selectOption('#isoMode','translate');const initial=await page.evaluate(()=>({text:document.getElementById('isoRef0').textContent,param:getComputedStyle(document.getElementById('isoParamRow')).display,reflected:getComputedStyle(document.getElementById('isoReflectedRow')).display,matrix:getComputedStyle(document.getElementById('isoMatrix')).display,highlight:isoReferenceId}));
-   assert(initial.text.includes('geodesic through A and B')&&initial.text.includes('side a of UUU generalized triangle'),initial.text);assert(initial.param==='grid'&&initial.reflected==='none'&&initial.matrix==='none',JSON.stringify(initial));
-   assert(initial.highlight===ids.g,'choosing the reference highlights its geodesic');
-   await page.selectOption('#isoMode','matrix');assert(await page.locator('#isoReflectedRow').isVisible()&&await page.locator('#isoMatrix').isVisible(),'matrix fields appear only for a matrix definition');assert(!(await page.locator('#isoParamRow').isVisible()),'matrix does not show an unrelated signed length');
-   await page.selectOption('#isoMode','translate');await page.click('#isoReferences button');assert(await page.evaluate(()=>isoCanvasPick!==null),'canvas reference picker starts');
-   const pt=await page.evaluate(id=>{const p=toScreen(H.lerp(resolve(id).from,resolve(id).to,.5)),r=document.getElementById('canvas').getBoundingClientRect();return{x:p.x+r.left,y:p.y+r.top};},ids.g);await page.mouse.click(pt.x,pt.y);await page.waitForFunction(()=>document.getElementById('isometryDialog').open);
-   assert(await page.inputValue('#isoRef0')===ids.g,'canvas click selects its referenced geodesic');
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>setToolOptionsOpen(true));
+   const ids=await page.evaluate(()=>{const fr=window.HyperFig,A=fr.constructPoint(H.C(-.2,.1)),B=fr.constructPoint(H.C(.3,.2)),g=fr.newObject('geodesic',{parents:[A.id,B.id]}),iso=fr.newObject('isometry',{parents:[g.id],mode:'translate',distance:H.Num(.4),label:'T saved'});fr.selected=new Set([A.id]);fr.render();showTab('isometries');window.confirm=()=>false;return{A:A.id,g:g.id,iso:iso.id};});
+   assert((await page.locator('.isometry-description').textContent()).includes('geodesic through A and B'),'row uses human reference names');
+   await page.locator('.isometry-row').hover();assert(await page.locator('#selectionLayer [data-isometry-preview]').count()>0,'hover draws a transform preview');
+   assert(await page.evaluate(()=>!exportSVG().includes('data-isometry-preview')),'selection-only preview does not export');
+   await page.mouse.move(500,100);await page.keyboard.press('i');await page.waitForFunction(()=>document.getElementById('toolStrip').dataset.tool==='applyIsometry');
+   await page.click(`[data-iso-apply-id="${ids.iso}"]`);await page.click('#isoApplyNow');assert(await page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='image').length===1),'apply from selector');
+   await page.evaluate(()=>{HyperFig.selected=new Set();setTool('applyIsometry');});await page.click(`[data-iso-apply-id="${ids.iso}"]`);
+   const pt=await page.evaluate(id=>{const p=toScreen(resolve(id).point),r=document.getElementById('canvas').getBoundingClientRect();return{x:p.x+r.left,y:p.y+r.top};},ids.A);await page.mouse.click(pt.x,pt.y);
+   assert(await page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='image').length===2&&HyperFig.selected.size===0&&document.getElementById('toolStrip').dataset.tool==='applyIsometry'),'no-selection mode applies one clicked object and stays ready');
+   await page.evaluate(id=>{setTool('select');HyperFig.selected=new Set([id]);openContextMenu(350,180,[id]);},ids.A);await page.locator('#contextMenu .ctx-item').filter({hasText:'Apply isometry'}).hover();await page.waitForTimeout(230);
+   const entries=await page.locator('.ctx-submenu .ctx-item').allTextContents();assert(entries.some(x=>x.includes('T saved'))&&entries.includes('New isometry'),'context menu lists saved isometries and New isometry: '+JSON.stringify(entries));
+   await page.locator('.ctx-submenu .ctx-item').getByText('New isometry',{exact:true}).click();assert(await page.getAttribute('#toolStrip','data-tool')==='newIsometry','context New isometry opens the step creator');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -1720,11 +1734,11 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
- test('panel tab labels fit in two compact rows with full names on hover',async()=>{
+ test('panel tab labels fit in three compact rows with full names on hover',async()=>{
   const {browser,page,errors}=await launch();
   try{
    const tabs=await page.evaluate(()=>[...document.querySelectorAll('.tabstrip .tab')].map(t=>({id:t.dataset.tab,text:t.textContent,title:t.title,client:t.clientWidth,scroll:t.scrollWidth,overflow:getComputedStyle(t).textOverflow})));
-   assert(tabs.length===6,'all six tabs remain');
+   assert(tabs.length===7,'all seven tabs remain');
    assert(tabs.every(t=>t.title&&t.text&&t.text.length>0&&t.overflow!=='ellipsis'),'no ellipsis in a tab label: '+JSON.stringify(tabs));
    assert(tabs.some(t=>t.title==='Selection')&&tabs.some(t=>t.title==='Measurements'),'full names stay on hover');
    for(const t of tabs)assert(t.scroll<=t.client+1,'a label is wider than its tab: '+JSON.stringify(t));
@@ -1942,7 +1956,6 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.setViewportSize({width:1280,height:800});
    const tools=await page.locator('#tools [data-tool]').evaluateAll(buttons=>buttons.map(b=>b.dataset.tool));
    for(const id of tools){
-    if(id==='applyIsometry')continue; // action button: opens a modal rather than owning a context-strip option group
     await page.click(`[data-tool="${id}"]`);await page.waitForFunction(id=>document.getElementById('toolStrip').dataset.tool===id,id);
     const result=await page.evaluate(()=>{const strip=document.getElementById('toolStrip'),rect=strip.getBoundingClientRect(),controls=[...strip.querySelectorAll('input,select,.tilecount')].filter(e=>e.getClientRects().length&&!(e.closest('[hidden]'))),bounds=controls.map(e=>{const r=e.getBoundingClientRect();return{tag:e.id||e.tagName,left:r.left,right:r.right};});return{client:strip.clientWidth,scroll:strip.scrollWidth,rect:[rect.left,rect.right],bounds};});
     assert(result.scroll<=result.client+1,`${id}: strip overflows (${result.scroll} > ${result.client}): ${JSON.stringify(result)}`);
@@ -2351,6 +2364,79 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+
+ test('Round 63 click-built isometries match their engine maps and stay live',async()=>{
+  const {browser,page,errors}=await launch();
+  const near=(a,b,msg)=>close(H.abs(H.sub(a,b)),0,2e-7,msg);
+  const clickId=async id=>{const q=await page.evaluate(id=>{const r=document.getElementById('canvas').getBoundingClientRect(),v=resolve(id),z=v.point||H.lerp(v.from,v.to,.5),p=toScreen(z);return{x:p.x+r.left,y:p.y+r.top};},id);await page.mouse.click(q.x,q.y);await page.waitForTimeout(35);};
+  const mode=async name=>{if(await page.getAttribute('#toolStrip','data-tool')!=='newIsometry')await page.click('[data-tool="newIsometry"]');await page.click(`[data-iso-mode="${name}"]`);};
+  const latest=()=>page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='isometry').at(-1)?.id);
+  const map=(id,z)=>page.evaluate(([id,z])=>ISO.apply(resolve(id).transform,H.C(...z)),[id,z]);
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>setToolOptionsOpen(true));
+   let ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const A=HyperFig.constructPoint(H.C(-.35,.1)),B=HyperFig.constructPoint(H.C(.3,-.2)),P=HyperFig.constructPoint(H.C(.1,.15));HyperFig.render();return{A:A.id,B:B.id,P:P.id};});
+   await mode('reflect');await clickId(ids.A);await clickId(ids.B);let id=await latest(),expected=await page.evaluate(([iso,z])=>{const axis=resolve(objectById(iso).parents[0]).geo;return H.reflectPoint(H.C(...z),axis);},[id,[.1,.15]]);near(await map(id,[.1,.15]),expected,'two-point reflection');
+
+   ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const c=HyperFig.constructPoint(H.C()),p=HyperFig.constructPoint(H.C(.3,0)),q=HyperFig.constructPoint(H.C(0,.3)),source=HyperFig.constructPoint(H.C(.1,.1));HyperFig.render();return{c:c.id,p:p.id,q:q.id,source:source.id};});
+   await mode('rotate');await clickId(ids.c);await clickId(ids.p);await clickId(ids.q);id=await latest();near(await map(id,[.3,0]),{x:0,y:.3},'centre/point/image rotation');
+   const image=await page.evaluate(([source,iso])=>{const made=applySelection([source],iso,'copy',1);HyperFig.render();return made[0];},[ids.source,id]);
+   await page.evaluate(q=>{const o=objectById(q);o.x=H.Num(.35);o.y=H.Num(.1);renderCache.clear();HyperFig.render();},ids.q);const live=await page.evaluate(([iso,image,source])=>({actual:resolve(image).point,expected:ISO.apply(resolve(iso).transform,resolve(source).point)}),[id,image,ids.source]);near(live.actual,live.expected,'linked image follows defining point edit');
+   await mode('rotate');await page.fill('#isoCreatorParam','pi/4');await clickId(ids.c);id=await latest();expected=await page.evaluate(()=>H.rotatePoint(H.C(.3,0),H.C(),Math.PI/4));near(await map(id,[.3,0]),expected,'typed-angle rotation');
+
+   ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const p=HyperFig.constructPoint(H.C(-.3,0)),q=HyperFig.constructPoint(H.C(.25,0));HyperFig.render();return{p:p.id,q:q.id};});
+   await mode('translate');await clickId(ids.p);await clickId(ids.q);id=await latest();near(await map(id,[-.3,0]),{x:.25,y:0},'two-point signed translation');
+   const axis=await page.evaluate(iso=>objectById(iso).parents[0],id);await mode('translate');await page.fill('#isoCreatorParam','-0.5');await clickId(axis);id=await latest();expected=await page.evaluate(([iso,z])=>ISO.apply(ISO.translation(resolve(objectById(iso).parents[0]).geo,-.5),H.C(...z)),[id,[0,.1]]);near(await map(id,[0,.1]),expected,'axis and typed signed distance');
+   await mode('glide');await clickId(ids.p);await clickId(ids.q);id=await latest();near(await map(id,[-.3,0]),{x:.25,y:0},'two-point glide on its axis');
+
+   ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const xi=HyperFig.constructPoint(H.C(1,0),true),p=HyperFig.constructPoint(H.C(.2,.2)),q=HyperFig.constructPoint(H.C(.35,.4));HyperFig.render();return{xi:xi.id,p:p.id,q:q.id};});
+   await mode('parabolic');await clickId(ids.xi);await clickId(ids.p);await clickId(ids.q);id=await latest();const para=await page.evaluate(([iso,p,q,xi])=>{xi=resolve(xi).point;const chart=z=>H.uhp(H.mul(H.conj(xi),z)),a=chart(resolve(p).point),b=chart(resolve(q).point),target=H.mul(xi,H.fromUhp(H.C(b.x,a.y)));return{actual:ISO.apply(resolve(iso).transform,resolve(p).point),target,notice:document.getElementById('message').textContent};},[id,ids.p,ids.q,ids.xi]);near(para.actual,para.target,'off-horocycle target projection');assert(/projection/.test(para.notice),'projection is reported: '+para.notice);
+   await mode('parabolic');await page.fill('#isoCreatorParam','0.7');await clickId(ids.xi);id=await latest();expected=await page.evaluate(([p,xi])=>ISO.apply(ISO.parabolic(resolve(xi).point,.7),resolve(p).point),[ids.p,ids.xi]);near(await page.evaluate(([iso,p])=>ISO.apply(resolve(iso).transform,resolve(p).point),[id,ids.p]),expected,'typed parabolic t');
+
+   ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const A=HyperFig.constructPoint(H.C()),B=HyperFig.constructPoint(H.C(.2,0)),T=ISO.translation(H.geodesicFromPoints(H.C(-1,0),H.C(1,0)),.5),Ap=HyperFig.constructPoint(ISO.apply(T,resolve(A.id).point)),Bp=HyperFig.constructPoint(ISO.apply(T,resolve(B.id).point));HyperFig.render();return{A:A.id,B:B.id,Ap:Ap.id,Bp:Bp.id};});
+   await mode('pair');for(const k of['A','B','Ap','Bp'])await clickId(ids[k]);id=await latest();near(await map(id,[0,0]),await page.evaluate(id=>resolve(id).point,ids.Ap),'pair maps A');near(await map(id,[.2,0]),await page.evaluate(id=>resolve(id).point,ids.Bp),'pair maps B');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 63 composition, inverse, matrices and pair mismatch validation',async()=>{
+  const {browser,page,errors}=await launch();
+  const clickId=async id=>{const q=await page.evaluate(id=>{const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(resolve(id).point);return{x:p.x+r.left,y:p.y+r.top};},id);await page.mouse.click(q.x,q.y);await page.waitForTimeout(35);};
+  const mode=async name=>{if(await page.getAttribute('#toolStrip','data-tool')!=='newIsometry')await page.click('[data-tool="newIsometry"]');await page.click(`[data-iso-mode="${name}"]`);};
+  const defs=()=>page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='isometry').map(o=>({id:o.id,mode:o.mode})));
+  const latest=()=>page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='isometry').at(-1)?.id);
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>setToolOptionsOpen(true));
+   const base=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const c=HyperFig.constructPoint(H.C()),iso=HyperFig.newObject('isometry',{mode:'rotate',parents:[c.id],angle:H.Num(.6)});HyperFig.render();return{c:c.id,iso:iso.id};});
+   await mode('inverse');await page.click(`[data-iso-reference="${base.iso}"]`);await page.click('#isoCreatorSave');let all=await defs();assert(await page.evaluate(([a,b])=>ISO.same(resolve(a).transform,ISO.inverse(resolve(b).transform)),[all[1].id,all[0].id]),'inverse matches the engine');
+   await mode('compose');await page.click(`[data-iso-reference="${all[0].id}"]`);await page.click(`[data-iso-reference="${all[1].id}"]`);await page.click('#isoCreatorSave');let id=await latest();assert(await page.evaluate(([iso,a,b])=>ISO.same(resolve(iso).transform,ISO.compose(resolve(b).transform,resolve(a).transform)),[id,all[0].id,all[1].id]),'ordered composition matches the engine');
+
+   await mode('matrix');for(const[i,v]of[['0','exp(0.2)'],['1','0'],['2','0'],['3','exp(-0.2)']])await page.fill('#isoCreatorM'+i,v);await page.click('#isoCreatorSave');id=await latest();assert(await page.evaluate(id=>ISO.same(resolve(id).transform,ISO.fromUhpMatrix([[Math.exp(.2),0],[0,Math.exp(-.2)]])),id),'half-plane real matrix');
+   await mode('matrix');await page.selectOption('#isoMatrixChart','disk');for(const[i,v]of[['0','0.8'],['1','0.6'],['2','0'],['3','0']])await page.fill('#isoCreatorM'+i,v);await page.click('#isoCreatorSave');id=await latest();assert(await page.evaluate(id=>ISO.same(resolve(id).transform,ISO.make(H.C(.8,.6),H.C())),id),'disk PSL(2,C) matrix');
+   await mode('matrix');await page.fill('#isoCreatorM0','0');let count=(await defs()).length;await page.click('#isoCreatorSave');assert((await defs()).length===count&&/invertible/.test(await page.textContent('#message')),'singular matrix does not save');await page.click('#isoCreatorCancel');
+
+   const ids=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const A=HyperFig.constructPoint(H.C()),B=HyperFig.constructPoint(H.C(.2,0)),Ap=HyperFig.constructPoint(H.C(.1,.1)),Bp=HyperFig.constructPoint(H.C(.4,.2));HyperFig.render();return{A:A.id,B:B.id,Ap:Ap.id,Bp:Bp.id};});count=(await defs()).length;await mode('pair');for(const k of['A','B','Ap','Bp'])await clickId(ids[k]);assert((await defs()).length===count&&(await page.textContent('#message')).includes('Distance mismatch'),'pair mismatch warns without saving');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 63 legacy names, row edit, duplicate and one-step detach/delete undo',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>setToolOptionsOpen(true));
+   const legacy=await page.evaluate(()=>{const data=HyperFigApp.getScene();data.objects=[{id:'old',type:'isometry',label:'',visible:true,layer:'Layer 1',style:'main',parents:[],mode:'matrix',matrix:[[H.Num(1),H.Num(0)],[H.Num(0),H.Num(1)]],reflected:false},{id:'named',type:'isometry',label:'Keep me',visible:true,layer:'Layer 1',style:'main',parents:[],mode:'matrix',matrix:[[H.Num(1),H.Num(0)],[H.Num(0),H.Num(1)]],reflected:false}];HyperFigApp.loadScene(JSON.stringify(data));showTab('isometries');HyperFig.render();return[...document.querySelectorAll('.isometry-name')].map(x=>x.value);});assert(legacy[0]&&legacy[1]==='Keep me','unnamed legacy definitions are named, meaningful labels survive: '+JSON.stringify(legacy));
+   await page.locator('.isometry-row').first().locator('[data-iso-action="edit"]').click();await page.fill('#isoCreatorName','Edited map');await page.fill('#isoCreatorM0','2');await page.fill('#isoCreatorM3','0.5');await page.click('#isoCreatorSave');assert(await page.evaluate(()=>{const o=HyperFig.state.objects.find(o=>o.id==='old');return o.label==='Edited map'&&val(o.matrix[0][0])===2&&val(o.matrix[1][1])===.5;}),'row Edit preserves ID and changes matrix data');
+   await page.locator('.isometry-row').first().locator('.isometry-name').fill('Renamed');await page.locator('.isometry-row').first().locator('.isometry-name').press('Tab');assert(await page.evaluate(()=>objectById('old').label==='Renamed'),'inline name edit');
+   await page.locator('.isometry-row').first().locator('[data-iso-action="duplicate"]').click();assert(await page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='isometry').length===3),'Duplicate makes a saved definition');
+   await page.evaluate(()=>{const iso=objectById('old'),p=HyperFig.constructPoint(H.C(.1,.1));applySelection([p.id],iso.id,'copy',1);window.confirm=()=>false;HyperFig.render();showTab('isometries');});await page.locator('[data-isometry-id="old"] [data-iso-action="delete"]').click();assert(await page.evaluate(()=>!!objectById('old')),'Cancel keeps the isometry and linked images');
+   await page.evaluate(()=>{window.confirm=()=>true;});await page.locator('[data-isometry-id="old"] [data-iso-action="delete"]').click();let deletion=await page.evaluate(()=>({old:!!objectById('old'),images:HyperFig.state.objects.filter(o=>o.type==='image').length,detached:HyperFig.state.objects.filter(o=>o.staticPoint).length}));assert(!deletion.old&&deletion.images===0&&deletion.detached===1,'Detach and Delete: '+JSON.stringify(deletion));
+   await page.evaluate(()=>HyperFig.undo());deletion=await page.evaluate(()=>({old:!!objectById('old'),images:HyperFig.state.objects.filter(o=>o.type==='image').length,detached:HyperFig.state.objects.filter(o=>o.staticPoint).length}));assert(deletion.old&&deletion.images===1&&deletion.detached===0,'one Undo restores the whole deletion: '+JSON.stringify(deletion));
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
 
  }
 
