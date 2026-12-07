@@ -297,6 +297,13 @@ test('no two tool icons have identical SVG markup, and every tool has a tooltip 
  }
  const byId=Object.fromEntries(meta.TOOLS.map(t=>[t[0],t[2]]));assert(byId.bisector==='B'&&byId.perpendicular==='E'&&byId.reflect==='F'&&byId.translate==='S','new mnemonic shortcuts');
 });
+test('generated hyperbolic icons reproduce the committed SVG and documentation sheet',()=>{
+ const run=spawnSync(process.execPath,['scripts/generate-icons.mjs','--check'],{cwd:root,encoding:'utf8',timeout:120000});
+ assert(run.status===0,run.stderr||run.stdout);
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),tools=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const GENERATED_ICONS=')};this.TOOLS=TOOLS;`);
+ assert((docs.match(/class="icon-card"/g)||[]).length===tools.length,'every tool has a large icon-sheet entry');
+ assert(docs.includes('id="tools-icons"')&&docs.includes('scripts/generate-icons.mjs'),'icon sheet and its generator are documented');
+});
 // Round 6: Klein (projective) view.
 test('Klein maps round-trip and put ideal points on the circle',()=>{
  let worst=0;for(let i=0;i<500;i++){const r=.998*Math.sqrt(i/500),a=2.399*i;const z=C(r*Math.cos(a),r*Math.sin(a)),b=H.fromKlein(H.klein(z));worst=Math.max(worst,Math.abs(b.x-z.x),Math.abs(b.y-z.y));}
