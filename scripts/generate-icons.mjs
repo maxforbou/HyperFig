@@ -37,6 +37,7 @@ icons.coordinateGrid='<circle class="st thin" cx="8" cy="8" r="5.8"/><circle cla
 icons.reflect=line(8,2,8,14)+thin('M8 2V14')+path('M2.2 10.6L4.8 11.9L3.1 13.5Z')+path('M13.8 2.5L11.2 3.8L12.9 5.4Z',true);
 icons.rotate=thin('M4.5 10.5A3.8 3.8 0 0 1 11.5 4.2')+path('M10 2.6L13.1 3.5L13.7 6.6')+neutralTriangle(2.4,9)+path('M11 5.1L13.6 4.3L13.1 7Z',true)+dot(8,8);
 icons.translate=neutralTriangle(2.1,8.4)+path('M11.1 10.8L13.8 11.7L12.5 13.4Z',true)+line(4.1,7.7,12,7.7,true)+path('M9.9 6.3L12 7.7L9.9 9.1',true);
+icons.newIsometry='<text x="7" y="11.5" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="5.2" font-weight="650" fill="currentColor">iso</text>'+line(11.8,2.4,11.8,6.4,true)+line(9.8,4.4,13.8,4.4,true);
 icons.applyIsometry='<text x="8" y="11.8" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="7.5" font-weight="650" fill="currentColor">iso</text>';
 function source(){return'/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+Object.entries(icons).map(([key,value])=>` ${key}:${JSON.stringify(value)}`).join(',\n')+'\n};\n/* END GENERATED HYPERBOLIC ICONS */';}
 const models={};
