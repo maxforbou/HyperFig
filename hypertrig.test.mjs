@@ -126,6 +126,11 @@ test('plain-only misses report their valid crossed alternative and supplementary
   const crossed=G.solve(name,true,r.alternative.vertices.slice(0,3).map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));assert(crossed.ok,'valid alternative does not solve: '+crossed.error);
  }
 });
+test('identities use standard α β γ / a b c notation',()=>{
+ const source=G.identities('UUU',false,{}).map(x=>x.text+' '+x.latex).join('\n');
+ for(const name of['α','β','γ','\\alpha','\\beta','\\gamma'])assert(source.includes(name),'missing standard vertex name '+name);
+ assert(!/θ|\\theta|d_[123]|s_[123]|d[₁₂₃]|s[₁₂₃]/.test(source),'legacy generalized-triangle notation remains');
+});
 test('JSON round trip keeps pattern, variant, and given formula data',()=>{
  const state={pattern:'AUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'AUU');assert.equal(decoded.crossed,true);
 });
@@ -141,7 +146,7 @@ test('every V vertex field has a right-angle checkbox that writes pi/2',()=>{
  assert(/pi\/2/.test(pageSource),'parser form pi/2 must be used');
 });
 test('crossed patterns with a V vertex show the plain/crossed note and the type of each solution',()=>{
- assert(/same three geodesics/.test(pageSource)&&/π − interior angle/.test(pageSource),'crossed note missing');
+ assert(/same three geodesics/.test(pageSource)&&/π − the interior angle/.test(pageSource),'crossed note missing');
  assert(/crossing vertex/.test(pageSource),'crossing vertex not shown');
  assert(/give a \(plain\|crossed\) figure/.test(pageSource),'other-type message not surfaced');
 });
@@ -364,7 +369,7 @@ test('× buttons: every crossed icon is a crossed figure whose outline self-inte
   const cls=G.classify(G.patterns.find(p=>p.name===name),true,v);assert.equal(cls.type,'crossed',`${name}: classify says ${cls.type}`);
   // and the solver gives it back as a crossed solution for the data the UI would enter
   const ptn=G.patterns.find(p=>p.name===name),q=G.quantities(ptn,true,v);
-  // The three data a person would enter for this figure, one per figure: IIU θ1, θ3, d1; IUU θ2, θ3, d1; UUU s1, s2, s3.
+  // Representative three-data inputs: two vertex quantities and a side, or all three sides.
   const given={IIU:[q[0],null,null,q[3],q[4],null],IUU:[null,q[1],q[2],q[3],null,null],UUU:[null,null,null,q[3],q[4],q[5]]}[name];
   const sol=G.solve(name,true,given);assert(sol.ok,`${name}: UI data do not solve: ${sol.error}`);assert(sol.solutions.some(x=>x.crossed),`${name}: no crossed solution for the icon data`);
   const c=kleinContext.kleinConstruction(f);assert(selfIntersects(c.corners),`${name}: the Klein outline does not cross itself`);
@@ -469,7 +474,7 @@ test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the tr
  await withPage(async(page,errors)=>{
   const out=await page.evaluate(()=>{const f=GTRI.figure({pattern:'IIU',crossed:false,vertices:[1,.9,.5]}),poincare=tikz(f,0),klein=tikzKlein(f,0),svg=kleinFigureSVG(f,0,true),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),marker=doc.querySelector('rect[stroke]'),x=Number(marker.getAttribute('x'))+3,y=Number(marker.getAttribute('y'))+3;return{poincare,klein,svg,marker:{x:(x-320)/280,y:(320-y)/280},box:doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),h:{x:f.dual[2][0]/f.dual[2][2],y:f.dual[2][1]/f.dual[2][2]}};});
   for(const[name,tex]of[['poincare',out.poincare],['klein',out.klein]]){
-   for(const want of['$g_{1}$','$d_{3} = 0.500000$','$s_{1} = 1.831292$','$\\theta_{1} = 1.000000$'])assert(tex.includes(want),`${name}: missing ${want}`);
+   for(const want of['$a$','$\\gamma = 0.500000$','$a = 1.831292$','$\\alpha = 1.000000$'])assert(tex.includes(want),`${name}: missing ${want}`);
    assert(!tex.includes('\\ln'),name+': use log notation, not ln');fs.writeFileSync(new URL(`./.scratch/hypertrig-r42-${name}.tex`,import.meta.url),tex);
    const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',`hypertrig-r42-${name}.tex`],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});
    if(latex.error&&latex.error.code==='ENOENT')continue;
