@@ -261,6 +261,15 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <label for="gtSolution" id="gtSolutionRow" hidden>Solution <select id="gtSolution"></select></label>
    <button id="gtSolve">Solve</button><span id="gtStatus" class="small"></span>
   </div>
+  <div class="optgroup" data-options-for="coordinateGrid">
+   <label for="gridMode">Grid</label><select id="gridMode"><option value="polar">Polar</option><option value="fermi">Fermi</option><option value="horocyclic">Horocyclic</option></select>
+   <label for="gridSpace">r / h</label><input id="gridSpace" value="0.25" style="width:68px" title="Exact radius or offset spacing">
+   <label for="gridSecond">s</label><input id="gridSecond" value="0.5" style="width:68px" title="Exact spacing along the axis or base horocycle">
+   <label for="gridN">n</label><input id="gridN" type="number" min="0" step="1" value="2" style="width:48px">
+   <label for="gridK">k / m</label><input id="gridK" type="number" min="0" step="1" value="4" style="width:48px">
+   <label for="gridStart">start α</label><input id="gridStart" value="0" style="width:58px" title="Optional starting angle for the polar grid">
+   <label title="Draw the axis or base curve in the main style"><input id="gridAxisMain" type="checkbox"> axis / base main</label>
+  </div>
  </div>
 </section>
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg><div id="labelLayer" aria-hidden="true"></div></main></div>
@@ -835,7 +844,7 @@ function tikzPreamble(preset='paper'){const p=presetOf(preset),st=k=>styleFor(p,
 % HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 % HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
 `+tikzDefineHypLn((p.styles.main||{}).color)+'\n'+macros+presetLines+'\n'+tikzStyleDefinitions(preset)+'\n';}
-function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
+function tikzCoordinates(points){return points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<100&&Math.abs(p.y)<100).map(p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`).join(' ');}
 function tikzTilingSide(s,move=true){const point=p=>`(${p.x.toFixed(6)},${p.y.toFixed(6)})`;if(s.kind==='tileLine')return(move?`${point(s.a)} `:``)+`-- ${point(s.b)}`;
  return(move?`${point(s.a)} `:``)+`arc[radius=${s.radius.toFixed(6)},start angle=${(s.start*180/Math.PI).toFixed(4)},delta angle=${(s.delta*180/Math.PI).toFixed(4)}]`;}
 function tikzDocument(items,model='disk',preset='paper',paperScale=false){const insideKlein=model==='klein',klein=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d};};
@@ -1242,12 +1251,24 @@ function info(t){const M=toUhp(t),trace=M[0][0]+M[1][1];let kind;if(t.reflection
 return{make,identity,apply,compose,inverse,power,same,rotation,translation,reflection,glide,parabolic,pairMap,fromUhpMatrix,toUhp,info};
 })();
 // ==== END ISOMETRY ====
+// ==== COORDINATE GRIDS (pure, Node-testable) ====
+const GRID=(()=>{
+const C=H.C;
+function polar(center,r,n=3,k=6,start=0){const items=[];for(let j=1;j<=n;j++)items.push({kind:'circle',center,radius:j*r,euclidean:H.hyperbolicCircle(center,j*r)});for(let i=0;i<k;i++){const end=H.rotatePoint(C(Math.cos(start),Math.sin(start)),center,i*2*Math.PI/k);items.push({kind:'geodesic',geo:H.geodesicFromPoints(center,end),angle:start+i*2*Math.PI/k});}return{mode:'polar',center,items};}
+function fermi(axis,h=0.25,n=2,s=0.5,m=2,base=null){const foot=base||H.pointToGeodesic(C(),axis).foot,items=[];for(let j=-n;j<=n;j++){const distance=j*h,hc=distance===0?null:H.hypercycle(axis,Math.abs(distance));items.push(distance===0?{kind:'geodesic',geo:axis,base:true}:{kind:'hypercycle',distance,circle:hc.branches[distance>0?0:1]});}const perp=H.geodesicFromPoints(H.canonical(axis).inv(C(0,1)),H.canonical(axis).inv(C(0,-1)));
+ for(let j=-m;j<=m;j++){const tr=ISO.translation(axis,j*s);items.push({kind:'geodesic',geo:{...H.geodesicFromPoints(ISO.apply(tr,perp.endpoints[0]),ISO.apply(tr,perp.endpoints[1]))},distance:j*s,point:ISO.apply(tr,foot),perpendicular:true});}return{mode:'fermi',axis,base:foot,items};}
+function horocyclic(xi,h=0.3,n=2,s=0.5,m=2,base=C()){const chart=z=>H.uhp(H.mul(H.conj(xi),z)),w0=chart(base),level=Math.log(w0.y),items=[];
+ for(let j=-n;j<=n;j++)items.push({kind:'horocycle',level:level+j*h,horocycle:H.horocycleLevel(xi,level+j*h),base:j===0});
+ for(let j=-m;j<=m;j++){const at=H.mul(xi,H.fromUhp(C(w0.x+j*s*w0.y,w0.y)));items.push({kind:'geodesic',geo:H.geodesicFromPoints(at,xi),distance:j*s,point:at,base:j===0});}return{mode:'horocyclic',xi,base,level,items};}
+return{polar,fermi,horocyclic};
+})();
+// ==== END COORDINATE GRIDS ====
 const TOOLS=[
  ['select','Select / Move','V'],['point','Point','P'],['geodesic','Geodesic','G'],
  ['bisector','Perpendicular bisector','B'],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular','E'],['atDistance','Point at distance','D'],
  ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
  ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['applyIsometry','Apply isometry…','I'],
- ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
+ ['measure','Measure','R'],['tessellation','{p,q} tessellation',''],['triangleTiling','(P,Q,R) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['coordinateGrid','Coordinate grid','N'],['fundamental','Fundamental domain',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
 /* BEGIN GENERATED HYPERBOLIC ICONS */
 const GENERATED_ICONS={
@@ -1306,7 +1327,7 @@ const TOOL_GROUPS=[
  ['Points',['point','atDistance']],
  ['Lines',['geodesic','bisector','angleBisector','perpendicular','commonPerp','arc']],
  ['Curves',['circle','hypercycle','horocycle']],
- ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','fundamental']],
+ ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','coordinateGrid','fundamental']],
  ['Transform',['reflect','rotate','translate','applyIsometry']],
  ['Measure',['measure']],
  ['Text',['text','label']],
@@ -1314,6 +1335,7 @@ const TOOL_GROUPS=[
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Drag points or polygons. Drag empty space to pan; wheel zooms around the cursor.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Center-radius: choose center then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the center point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose a seed polygon to reflect in its edges.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+HINTS.coordinateGrid='Choose polar, Fermi or horocyclic spacing and construct a linked, exactly spaced coordinate grid.';
 HINTS.applyIsometry='Apply a named isometry to the current selection, with linked copies or a free-object move.';
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',palette:p.palette,styles:p.styles}));}
 function preferredAngleUnit(){try{const unit=localStorage.getItem('hyperfig.angleUnit');if(ANGLE_UNITS.includes(unit))return unit;}catch(e){}return 'radians';}
@@ -1368,6 +1390,7 @@ function resolve(id,stack=new Set()){
  case'text':{const at=textPosition(o);r=at?{kind:'text',point:at.point,text:String(o.text??''),math:!!o.math}:{kind:'text',missing:true,text:String(o.text??''),math:!!o.math};break;}
  case'tessellation':r={kind:'tessellation',tessellation:o.layers!==undefined?H.regularTiling(o.p,o.q,o.layers):H.seedTessellation(o.p,o.q,o.depth)};break;
  case'triangleTiling':r={kind:'triangleTiling',tiling:H.triangleTiling(o.p,o.q,o.r,o.layers),draw:o.draw||'triangles',colouring:o.colouring||'checkerboard',shadeABC:!!o.shadeABC};break;
+ case'coordinateGrid':{const grid=gridResolve(o);r={kind:'coordinateGrid',mode:o.mode,items:grid.items,showAxis:o.axisMain};break;}
  case'gtri':r={kind:'gtri',solution:o.solution,internal:o.internal};break;
  case'fundamental':{const src=resolve(o.parents[0],stack),polys=reflectionGroup(src.points,o.depth);r={kind:'tessellation',tessellation:{polygons:polys}};break;}
  default:r=null;
@@ -1504,6 +1527,11 @@ function isometryTransform(o,stack){
   default:throw Error('Unknown isometry definition');
  }
 }
+function gridResolve(o){const r=resolve(o.parents[0]);if(o.mode==='polar')return GRID.polar(r.point,val(o.space),Math.max(1,o.n|0),Math.max(2,o.k|0),val(o.start));if(o.mode==='fermi'){const base=o.parents[1]?H.pointToGeodesic(resolve(o.parents[1]).point,r.geo).foot:null;return GRID.fermi(r.geo,val(o.space),Math.max(0,o.n|0),val(o.second),Math.max(0,o.k|0),base);}const xi=r.point;if(Math.abs(H.abs(xi)-1)>1e-6)throw Error('Horocyclic grid needs an ideal point');const base=o.parents[1]?resolve(o.parents[1]).point:H.C();return GRID.horocyclic(xi,val(o.space),Math.max(0,o.n|0),val(o.second),Math.max(0,o.k|0),base);}
+function gridItemSamples(item,n=64){if(item.kind==='geodesic')return H.sampleGeodesic(item.geo,n);if(item.kind==='circle')return H.sampleCircle(item.euclidean.center,item.euclidean.radius,n);if(item.kind==='hypercycle')return H.sampleCircle(item.circle.c,item.circle.r,n);return H.sampleCircle(item.horocycle.center,item.horocycle.radius,n);}
+function gridOptions(mode){const positive=(text,name)=>{const e=H.parseExpr(text),v=val(e);if(!(v>0&&Number.isFinite(v)))throw Error(name+' must be positive');return e;},n=Math.max(0,parseInt($('gridN').value)||0),k=Math.max(0,parseInt($('gridK').value)||0);return{space:positive($('gridSpace').value,'Spacing'),second:positive($('gridSecond').value,'Second spacing'),n,k,start:parseAngleExpr($('gridStart').value||'0'),axisMain:$('gridAxisMain').checked};}
+function addCoordinateGrid(mode,parents){const before=snapshot(),o=newObject('coordinateGrid',{mode,parents,...gridOptions(mode),style:'construction',label:(mode==='polar'?'Polar':mode==='fermi'?'Fermi':'Horocyclic')+' grid'});selected=new Set([o.id]);steps=[];commit(before);message(o.label+' placed; edit spacing and counts in Selection.');return o;}
+function coordinateGridInspector(root,o){const title=document.createElement('h3');title.textContent='Coordinate grid';root.appendChild(title);const select=document.createElement('select');for(const mode of['polar','fermi','horocyclic']){const op=document.createElement('option');op.value=mode;op.textContent=mode;select.appendChild(op);}select.value=o.mode;select.onchange=()=>{const b=snapshot();o.mode=select.value;o.parents=o.parents.slice(0,1);commit(b);};root.appendChild(select);exactField(root,o.mode==='polar'?'Radius step r':'Offset step h',o.space,v=>{const b=snapshot();o.space=v;commit(b);});if(o.mode!=='polar')exactField(root,o.mode==='fermi'?'Axis spacing s':'Horocycle spacing s',o.second,v=>{const b=snapshot();o.second=v;commit(b);});if(o.mode==='polar')angleField(root,'Starting angle',o.start,v=>{const b=snapshot();o.start=v;commit(b);});field(root,o.mode==='polar'?'Number of circles n':'Offsets on each side n',o.n,v=>{const b=snapshot();o.n=Math.max(0,parseInt(v)||0);commit(b);});field(root,o.mode==='polar'?'Geodesics k':'Cross-geodesics on each side m',o.k,v=>{const b=snapshot();o.k=Math.max(o.mode==='polar'?2:0,parseInt(v)||0);commit(b);});const row=document.createElement('label');const box=document.createElement('input');box.type='checkbox';box.checked=!!o.axisMain;box.onchange=()=>{const b=snapshot();o.axisMain=box.checked;commit(b);};row.append(box,document.createTextNode(o.mode==='fermi'?' draw axis in main style':' draw base curve in main style'));root.appendChild(row);}
 function transformFunction(o){if(o.isometryId||(o.parents[1]&&objectById(o.parents[1])?.type==='isometry')){const id=o.isometryId||o.parents[1],t=resolve(id).transform,n=o.power||1;return z=>ISO.apply(ISO.power(t,n),z);}if(o.mode==='reflect'){const g=resolve(o.parents[1]).geo;return z=>H.reflectPoint(z,g);}if(o.mode==='rotate'){const a=resolve(o.parents[1]).point,t=val(o.angle);return z=>H.rotatePoint(z,a,t);}const g=resolve(o.parents[1]).geo,d=val(o.distance);return z=>H.translatePoint(z,g,d);}
 function transformResult(r,tr){if(!r)return null;
  if(r.kind==='arc')return{...r,points:r.points.map(tr),from:r.from&&tr(r.from),to:r.to&&tr(r.to),geo:r.geo&&transformResult({geo:r.geo},tr).geo};
@@ -1534,7 +1562,7 @@ function detachImages(ids){const images=ids.map(objectById).filter(o=>o&&o.type=
  }
  selected=new Set(made);commit(before);message(`${made.length} image${made.length===1?'':'s'} detached: independent geometry, no isometry link.`);return made;
 }
-function samplesFor(r){if(!r)return[];if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
+function samplesFor(r){if(!r)return[];if(r.kind==='coordinateGrid')return r.items.map(item=>gridItemSamples(item));if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
 function nearestIndex(a,p){let k=0,d=Infinity;a.forEach((z,i)=>{const q=H.abs2(H.sub(z,p));if(q<d){d=q;k=i;}});return k;}
 function reflectionGroup(points,depth){let polys=[points],front=[points];const keys=new Set([points.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|')]);for(let d=0;d<depth;d++){const next=[];for(const poly of front)for(let i=0;i<poly.length;i++){const mirror=poly.map(z=>H.reflectPoint(z,H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]))),key=mirror.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|');if(!keys.has(key)){keys.add(key);polys.push(mirror);next.push(mirror);}}front=next;}return polys;}
 // A measurement is only made when the picked objects can be measured together; a pick that cannot be measured
@@ -1630,6 +1658,7 @@ function diskPoint(z){return state.view.model==='disk'?z:state.view.model==='kle
 function screenFromModel(p){const{w,h}=size(),s=state.view.scale;return{x:w/2+(p.x-state.view.cx)*s,y:h/2-(p.y-state.view.cy)*s};}
 function toScreen(z){return screenFromModel(modelPoint(z));}
 function fromScreen(p){const {w,h}=size(),s=state.view.scale,q=H.C((p.x-w/2)/s+state.view.cx,(h/2-p.y)/s+state.view.cy);return diskPoint(q);}
+function drawCoordinateGrid(o,parent,r){for(const item of r.items){const main=item.base&&r.showAxis,draw={...o,style:main?'main':o.style||'construction'};drawPath(draw,parent,gridItemSamples(item));}}
 function pathD(points,close=false,klein=false){return points.map(p=>{if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(!klein&&H.abs(p)>1+1e-5)||(klein&&H.abs(p)>1+1e-5))return null;const s=toScreen(p);return Number.isFinite(s.x)&&Number.isFinite(s.y)?s:null;}).filter(Boolean).map((s,i)=>(i?'L':'M')+s.x.toFixed(2)+' '+s.y.toFixed(2)).join(' ')+(close?' Z':'');}
 // Points draw as a disk, an open circle or a square, or a cross; ideal points are never filled.
 function pointMark(o,p,parent,scale=1){const paint=objectPaint(o)||{},r=Math.max(1,(paint.pointSize||3)*scale),shape=paint.pointShape||'disk',fill=paint.stroke,common={class:'point','data-id':o.id};
@@ -1654,6 +1683,7 @@ function render(){renderCache.clear();const svg=$('canvas'),{w,h}=size();svg.set
  else if(r.kind==='text'){if(r.text&&r.text.trim())drawTextObject(o,group,r);}
  if(r.kind==='text'&&r.missing)missingObjects.push(o.id);
  else if(r.kind==='commonPerp'){if(r.geodesic){for(const branch of[H.sampleGeodesic(r.geodesic),H.geodesicSegmentSamples(r.geodesic,r.feet[0],r.feet[1],24)])drawPath(o,group,branch);for(const p of r.feet){const s=toScreen(p);el('circle',{cx:s.x,cy:s.y,r:3,fill:styleColor(o.style)},group);}addText(o,group,H.lerp(r.feet[0],r.feet[1],.5),'d = '+fmt(r.distance),true);}else addText(o,group,H.C(),'0 — no common perpendicular ('+r.kind+')',true);}
+ else if(r.kind==='coordinateGrid')drawCoordinateGrid(o,group,r);
  else if(r.kind==='tessellation'){for(const[n,poly]of r.tessellation.polygons.entries())for(let i=0;i<poly.length;i++){const path=H.geodesicSegmentSamples(H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]),poly[i],poly[(i+1)%poly.length],12),line=drawPath(o,group,path,false,true);if(line){line.dataset.tileKind='regular';line.dataset.tileIndex=n;}}}
  else if(r.kind==='triangleTiling')drawTriangleTiling(o,group,r);
  else if(state.view.model==='klein'&&r.kind==='geodesic'){const g=r.geo;drawKleinChord(o,group,g.endpoints[0],g.endpoints[1]);addLabel(o,group,labelPoint(r));}
@@ -2284,7 +2314,7 @@ field(root,'Label',o.label,v=>{const b=snapshot();o.label=v;commit(b);});
  if(o.type==='tessellation'){for(const key of o.layers!==undefined?['p','q','layers']:['p','q','depth'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='depth'?0:key==='layers'?1:3,parseInt(v)||3);commit(b);});}
  if(o.type==='triangleTiling'){for(const key of['p','q','r','layers'])field(root,key,o[key],v=>{const b=snapshot();o[key]=Math.max(key==='layers'?1:2,parseInt(v)||2);commit(b);});}
  if(o.type==='text'){textControls(root,o,'inspector');}
- if(o.type==='gtri')gtriInspector(root,o);else if(o.groupId){const controller=objectById(o.groupId);if(controller)gtriInspector(root,controller);}
+ if(o.type==='coordinateGrid')coordinateGridInspector(root,o);else if(o.type==='gtri')gtriInspector(root,o);else if(o.groupId){const controller=objectById(o.groupId);if(controller)gtriInspector(root,controller);}
  const r=resolve(o.id),info=document.createElement('div');info.className='small';if(r){if(r.kind==='circle')info.textContent=`r = ${o.radius&&!H.isNumericExpr(o.radius)?H.pretty(o.radius)+' = ':''}${fmt(r.radius)}; Euclidean center (${fmt(r.circle.center.x)}, ${fmt(r.circle.center.y)}), radius ${fmt(r.circle.radius)}`;else if(r.kind==='measure')info.textContent=r.text;else if(r.kind==='commonPerp')info.textContent=r.geodesic?'distance = '+fmt(r.distance):'distance 0; no common perpendicular';else if(r.kind==='hypercycle')info.textContent='distance = '+fmt(r.distance);else if(r.kind==='point')info.textContent=`(${fmt(r.point.x)}, ${fmt(r.point.y)}); from origin: ${fmt(H.dist(H.C(),r.point))}`;}root.appendChild(info);
 }
 // Shift-click adds to, or removes from, the selection; a plain click replaces it.
@@ -2389,6 +2419,7 @@ function constructionClick(ev){const z=fromScreen(pointerPos(ev));if(state.view.
  case'measure':{measureClick(ev);break;}
  case'tessellation':{const p=Number($('tessP').value),q=Number($('tessQ').value),layers=Number($('tessLayers').value);try{const t=H.regularTiling(p,q,layers);addObject('tessellation',{parents:[],p,q,layers});message(t.polygons.length.toLocaleString()+' polygons in '+layers+' vertex-corona layers.');}catch(e){message(e.message,true);}break;}
  case'triangleTiling':{const [p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(Number),layers=Number($('triLayers').value);try{const t=H.triangleTiling(p,q,r,layers);addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons.');}catch(e){message(e.message,true);}break;}
+ case'coordinateGrid':{const mode=$('gridMode').value;if(mode==='polar'){addCoordinateGrid(mode,[ensurePoint(ev,z)]);}else if(mode==='fermi'){o=requireType(ev,['geodesic']);if(o&&steps.length===1&&steps[0]===o.id){addCoordinateGrid(mode,[o.id]);}else{if(!steps.length){if(!o)return message('Fermi grid: choose an axis geodesic first.',true);steps.push(o.id);message('Choose a base point on the axis, or click it again for the foot from the disk centre.');}else{addCoordinateGrid(mode,[steps[0],ensurePoint(ev,z)]);}}}else{if(!steps.length){const p=ensurePoint(ev,z);if(Math.abs(H.abs(resolve(p).point)-1)>1e-5){steps=[];return message('Horocyclic grid: the ideal point must be on the boundary.',true);}steps.push(p);message('Choose a point on the base horocycle, or click the ideal point again for the disk centre.');}else{addCoordinateGrid(mode,[steps[0],ensurePoint(ev,z)]);}}break;}
  case'generalizedTriangle':{try{if(gtriSolveTool())gtriPlace({...gtriRead($('gtVariant').value,'gtQ'),solutionIndex:gtriToolState().solutionIndex},z);}catch(e){message(e.message,true);}break;}
  case'fundamental':{o=requireType(ev,['polygon']);if(!o)return message('Choose a polygon.',true);const depth=parseInt(prompt('Reflection depth:','2'));addObject('fundamental',{parents:[o.id],depth:Math.max(0,Math.min(5,depth||0)),style:'construction'});break;}
  case'label':{id=targetId(ev);o=objectById(id);if(!o)return;const text=prompt('Label (LaTeX-ish):',o.label);if(text!==null){o.label=text;commit();}break;}
@@ -2457,8 +2488,10 @@ function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangl
  if(draw!=='triangles'){const colours=colouring==='checkerboard'?H.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)):null;let i=0;for(const tile of r.tiling.polygons)add(tile,i++,'polygon',colours?role(colours[i]):'none',o.style);outline(r.tiling.polygons,'polygon',o.style);}
  return out;
 }
+function coordinateGridExportItems(o,r,model){const out=[];for(const item of r.items){const styleName=item.base&&r.showAxis?'main':o.style||'construction',base={id:o.id+'-'+item.kind+'-'+out.length,comment:o.label+' / '+o.id+' / '+item.kind,styleName,override:o.override?{...o.override}:undefined};if(item.kind==='geodesic'&&model!=='halfplane'){out.push({...base,kind:'geodesic',geo:item.geo});continue;}if(model==='disk'){if(item.kind==='circle'){out.push({...base,kind:'circle',center:item.center,radiusTex:item.radius.toFixed(8),radiusPGF:item.radius.toFixed(8)});continue;}if(item.kind==='hypercycle'){out.push({...base,kind:'hypercycle',circles:[item.circle]});continue;}const h=item.horocycle,point=H.sub(h.center,H.scale(H.unit(h.xi),h.radius));out.push({...base,kind:'horocycle',xi:h.xi,point});continue;}const M=model==='klein'?H.klein:H.uhp;out.push({...base,kind:'path',points:gridItemSamples(item).map(M)});}return out;}
 function exportItems(forSvg=false){
  const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.sourceType==='measure'||o.type==='gtri'||o.type==='isometry')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
+ if(r.kind==='coordinateGrid'){items.push(...coordinateGridExportItems(o,r,state.view.model));continue;}
  if(r.kind==='triangleTiling'){items.push(...triangleTilingExportItems(o,r,state.view.model));continue;}
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'klein'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'halfplane'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
