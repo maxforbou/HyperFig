@@ -1,10 +1,52 @@
 # HyperFig
 
-Precise drawings in the hyperbolic plane (Poincaré disk and upper half-plane): geodesics, circles,
-hypercycles, horocycles, common perpendiculars, isometries and {p,q} tessellations, with exact formula
-input (`ln(2)` stays `ln 2`) and TikZ / SVG / JSON export.
+HyperFig makes precise figures in the hyperbolic plane and exports them as TikZ for LaTeX papers and talks, or as SVG.
+It is a single offline HTML file: no installation, no server, no network access.
 
-- `index.html`: the whole app, one offline file. Open it in a browser (`app.html` redirects old links, preserving query strings and hashes).
-- `hypertrig.html`: HyperTrig, the generalized-triangles companion (`gtriangles.html` redirects to it).
-- `test.mjs` and `hypertrig.test.mjs`: run `node test.mjs` and `node hypertrig.test.mjs`.
-- `prompts/`: the specification (`hyperbolic-app-prompt-mvp.md` is v1, `hyperbolic-app-prompt.md` adds section 13).
+**Open it:** download the repository and open `index.html` in a browser, or host the files on any static web page.
+
+## What it draws
+
+- **Three models**, switchable at any time: Poincaré disk, Klein (projective) disk, upper half-plane.
+- **Points and lines:** points (also ideal points), points at a given distance, geodesics, perpendicular
+  bisectors, angle bisectors, dropped perpendiculars, common perpendiculars of ultraparallel geodesics.
+- **Curves:** hyperbolic circles, hypercycles, horocycles, and arcs of any curve between two of its points.
+- **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
+  (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), fundamental domains.
+- **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six
+  quantities α, β, γ, a, b, c (angles or distances between ultraparallel sides), including ideal vertices and crossed
+  figures, with the identities used.
+- **Coordinate grids:** polar (circles and radii), around a geodesic (hypercycles and perpendiculars), horocyclic.
+- **Isometries:** reflections, rotations, translations, glide reflections, parabolics, compositions, matrices;
+  apply any of them to a selection to make linked copies (or several iterates).
+- **Measurements:** lengths, distances, angles and areas, shown on the figure; angles in radians, degrees or
+  multiples of π; labels can be dragged and follow their figure.
+
+Values can be typed as exact expressions (`acosh(2)`, `log 3`, `pi/3`, `60deg`), and constructions stay linked:
+moving a point updates everything built from it.
+
+## Export
+
+- **TikZ:** a standalone document or a `tikzpicture` with a small `hyperfig.sty`; natural size or a given width;
+  optionally without the disk boundary, cropped to the objects with a margin. Point sizes, labels and angle marks
+  keep their size on paper.
+- **SVG**, **print / PDF**, and the scene itself as **JSON** (File ▸ Save / Open).
+
+## HyperTrig
+
+`hypertrig.html` is a standalone page for generalized triangles alone (pattern picker, solver, identities, export).
+It shares its solver with HyperFig and can open the current figure in HyperFig.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | HyperFig, the whole app in one file (`app.html` redirects old links). |
+| `hypertrig.html` | HyperTrig (`gtriangles.html` redirects old links). |
+| `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
+| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (toolbar icons drawn from true hyperbolic geometry), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages). |
+| `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
+| `prompts/` | The original specifications. |
+
+To publish HyperFig on a web page, `index.html`, `docs.html` and `hypertrig.html` are enough
+(plus `app.html` and `gtriangles.html` if old links should keep working).
