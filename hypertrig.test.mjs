@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 const html=fs.readFileSync(new URL('./hypertrig.html',import.meta.url),'utf8');
 const source=html.match(/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/);
 assert(source,'engine block markers');
@@ -26,18 +27,18 @@ test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p o
 // Section 5 with the conventions of spec 3b/3c: a source figure is described by its figure (interior)
 // angles, unsigned sides and type; "crossed" for patterns with a V vertex is a property of the figure.
 function admissibleIds(p,q){return [0,1,2,3,4,5].filter(i=>Number.isFinite(q[i])&&!(i<3&&p.types[i]==='A'));}
-function randomFigure(p,crossed){const gc=p.types.includes('I')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.quantities(p,true,v).slice(3):c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
+function randomFigure(p,crossed){const gc=p.types.includes('I')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.lawData(p,true,v).signed:c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
 for(const p of G.patterns)for(const crossed of [false,true]){
  if(crossed&&!p.crossable)continue;
  test(`${p.name}${crossed?' crossed':''}: every admissible data choice recovers its source figure`,()=>{
-  for(let sample=0;sample<3;sample++){
+  for(let sample=0;sample<(p.name==='UUU'&&crossed?4:3);sample++){
    const {q}=randomFigure(p,crossed),ids=admissibleIds(p,q);
-   for(const choice of G.combinations(ids,p.dof)){
-    const given=q.map((x,i)=>choice.includes(i)?x:null),r=G.solve(p,crossed,given);
-    assert(r.ok,`${choice}: ${r.error}`);
-    const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(q[i])&&x===q[i])||(Number.isFinite(x)&&Math.abs(x-q[i])<1e-7*Math.max(1,Math.abs(x),Math.abs(q[i])))));
-    assert(match,`${choice}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
-    for(const s of r.solutions){assert.equal(s.crossed,crossed);for(const i of choice)close(s.quantities[i],q[i],2e-7);}
+   for(const choice of G.combinations(ids,p.dof))for(const mode of(p.name==='UUU'&&crossed?['signed','unsigned']:['signed'])){
+    const given=q.map((x,i)=>choice.includes(i)?mode==='unsigned'&&i>=3?Math.abs(x):x:null),r=G.solve(p,crossed,given);
+    assert(r.ok,`${choice} ${mode}: ${r.error}`);
+    const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(q[i])&&x===q[i])||(Number.isFinite(x)&&Math.abs((p.name==='UUU'&&crossed&&i>=3?Math.abs(x):x)-(p.name==='UUU'&&crossed&&i>=3?Math.abs(q[i]):q[i]))<1e-7*Math.max(1,Math.abs(x),Math.abs(q[i])))));
+    assert(match,`${choice} ${mode}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
+    for(const s of r.solutions){assert.equal(s.crossed,crossed);for(const i of choice)close(mode==='unsigned'&&i>=3?Math.abs(s.quantities[i]):s.quantities[i],mode==='unsigned'&&i>=3?Math.abs(q[i]):q[i],2e-7);}
    }
   }
  });
@@ -49,6 +50,14 @@ for(const p of G.patterns)for(const crossed of [false,true]){
   }
  });
 }
+test('crossed UUU reported example recovers its original from every three-data choice, signed or unsigned',()=>{
+ const p=G.patterns.find(x=>x.name==='UUU'),v=[.123,1.382,.976],q=v.concat(G.lawData(p,true,v).signed);
+ for(const choice of G.combinations([0,1,2,3,4,5],3))for(const mode of['signed','unsigned']){
+  const given=q.map((x,i)=>choice.includes(i)?mode==='unsigned'&&i>=3?Math.abs(x):x:null),r=G.solve(p,true,given);assert(r.ok,`${choice} ${mode}: ${r.error}`);
+  assert(r.solutions.some(s=>s.plainVertices.every((x,i)=>Math.abs(x-v[i])<2e-7)),`${choice} ${mode}: original vertices missing`);
+  for(const s of r.solutions){assert(s.signedSides.every(x=>x<0),'crossed solutions use the all-negative law branch');for(const i of choice)close(mode==='unsigned'&&i>=3?Math.abs(s.quantities[i]):s.quantities[i],mode==='unsigned'&&i>=3?Math.abs(q[i]):q[i],2e-7);}
+ }
+});
 test('sign classes match the drawn crossings (spec 3b)',()=>{
  for(const name of ['IIU','IAU','IUU']){const p=G.patterns.find(p=>p.name===name);
   for(let n=0;n<300;n++){const v=randomVertices(p,false),c=G.classify(p,false,v),f=G.figure({pattern:p,crossed:false,vertices:v});
@@ -103,6 +112,14 @@ test('impossible and degenerate data produce useful messages',()=>{
  r=G.solve('AUU',true,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('det G'));
  r=G.solve('UUU',false,[1,null,null,null,null,null]);assert(!r.ok&&r.error.includes('exactly 3'));
  r=G.solve('III',false,[null,null,null,.1,.1,5]);assert(!r.ok);
+});
+test('plain-only misses report their valid crossed alternative and supplementary angle',()=>{
+ for(const[name,v]of[['IUU',[2,1.768,.574]],['IAU',[1.95,0,2]]]){
+  const r=G.solve(name,false,v.map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));
+  assert(!r.ok&&r.alternative&&r.alternative.crossed&&r.alternative.crossingVertex===0,r.error);
+  const other=Math.PI-v[0];assert(r.error.includes('No convex figure')&&r.error.includes('×'+name)&&r.error.includes(Number(other.toFixed(6))),r.error);
+  const crossed=G.solve(name,true,r.alternative.vertices.slice(0,3).map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));assert(crossed.ok,'valid alternative does not solve: '+crossed.error);
+ }
 });
 test('JSON round trip keeps pattern, variant, and given formula data',()=>{
  const state={pattern:'AUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'AUU');assert.equal(decoded.crossed,true);
@@ -420,6 +437,34 @@ test('× buttons: the seven buttons, each crossed button solving with crossed=tr
   for(const [i,v] of [[0,'1.0'],[1,'0.8'],[5,'0.5']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
   assert((await page.evaluate(()=>window.GTRIPage.state().status)).length>0,'the × button must report what the engine says');
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+test('crossed-only misses offer a working switch with the supplementary angle',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.click('.pattern[data-pattern="IUU"]');
+  for(const[i,v]of[[0,'2.0'],[1,'1.768'],[2,'0.574']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
+  await page.evaluate(()=>window.GTRIPage.solve());
+  let ui=await page.evaluate(()=>window.GTRIPage.state());assert(ui.status.includes('No convex figure')&&ui.status.includes('×IUU')&&ui.status.includes('1.141593'),ui.status);
+  assert.equal(await page.locator('#switchAlternative').textContent(),'Switch to ×IUU');
+  await page.click('#switchAlternative');await page.waitForTimeout(100);ui=await page.evaluate(()=>window.GTRIPage.state());
+  assert(ui.crossed&&ui.solutions.length>0,ui.status);close(Array.from(ui.solutions[0].quantities)[0],Math.PI-2,1e-6);
+  close(Number(await page.locator('#q0').inputValue()),Math.PI-2,1e-6);assert(!errors.length,errors.join(' | '));
+ });
+});
+test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the true pole in an enlarged viewBox',async()=>{
+ await withPage(async(page,errors)=>{
+  const out=await page.evaluate(()=>{const f=GTRI.figure({pattern:'IIU',crossed:false,vertices:[1,.9,.5]}),poincare=tikz(f,0),klein=tikzKlein(f,0),svg=kleinFigureSVG(f,0,true),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),marker=doc.querySelector('rect[stroke]'),x=Number(marker.getAttribute('x'))+3,y=Number(marker.getAttribute('y'))+3;return{poincare,klein,svg,marker:{x:(x-320)/280,y:(320-y)/280},box:doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),h:{x:f.dual[2][0]/f.dual[2][2],y:f.dual[2][1]/f.dual[2][2]}};});
+  for(const[name,tex]of[['poincare',out.poincare],['klein',out.klein]]){
+   for(const want of['$g_{1}$','$d_{3} = 0.500000$','$s_{1} = 1.831292$','$\\theta_{1} = 1.000000$'])assert(tex.includes(want),`${name}: missing ${want}`);
+   assert(!tex.includes('\\ln'),name+': use log notation, not ln');fs.writeFileSync(new URL(`./.scratch/hypertrig-r42-${name}.tex`,import.meta.url),tex);
+   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',`hypertrig-r42-${name}.tex`],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});
+   if(latex.error&&latex.error.code==='ENOENT')continue;
+   assert.equal(latex.status,0,`${name}: pdflatex failed\n${latex.stdout}\n${latex.stderr}`);
+   assert(fs.existsSync(new URL(`./.scratch/hypertrig-r42-${name}.pdf`,import.meta.url)),name+': PDF not written');
+  }
+  close(out.marker.x,out.h.x,2e-5);close(out.marker.y,out.h.y,2e-5);
+  const[x,y,w,h]=out.box,px=320+280*out.h.x,py=320-280*out.h.y;assert(px>=x&&px<=x+w&&py>=y&&py<=y+h,'true pole must be inside the enlarged SVG viewBox');
   assert(!errors.length,errors.join(' | '));
  });
 });
