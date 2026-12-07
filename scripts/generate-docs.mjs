@@ -33,7 +33,7 @@ const reviewIcon=id=>`<span class="icon-pair">${icon(id)}${largeIcon(id)}</span>
 const headerModelIcon=(id,label)=>{const match=app.match(new RegExp(`<!-- GENERATED MODEL ICON ${id} -->([\\s\\S]*?)<!-- END GENERATED MODEL ICON ${id} -->`));return `<span class="model-icon-cell">${label}<svg class="tool-icon" viewBox="0 0 16 16" aria-label="${label} model icon">${match?match[1]:''}</svg></span>`;};
 const notes={
  select:'Click an object to select it; the last pick is primary and the others secondary. Shift+click toggles membership. Drag empty space for a selection rectangle (fully contained objects; Alt for touching). Space/Tab cycles overlapping candidates. Drag selected geometry to move its free points. Space+drag or middle-drag pans; wheel scrolls and Ctrl+wheel zooms.',
- point:'One click: sets a point. Click on the boundary for an ideal point. New points take the next free letter (A, B, …).',
+ point:'One click: sets a point. Hover previews existing points, on-curve snaps and intersections before you click. On-curve points stay constrained; Alt (or Shift) creates a free point instead. Click the boundary for an ideal point in every model. New points take the next free letter (A, B, …).',
  geodesic:'Two points: choose the two endpoints. Empty clicks construct any missing points. The second click finishes it.',
  bisector:'Two points: the perpendicular bisector of the segment joining them, drawn as a geodesic.',
  angleBisector:'Three points: a point on one ray, the vertex, then a point on the other ray.',
@@ -100,6 +100,8 @@ const extraShortcuts=[
  ['Escape','Cancel','Cancel a current construction or the text editor.'],
  ['Arrow keys','Menus / tabs','Move between menu entries, or between tabs.'],
  ['Shift+pointer','Multi-select','Add or remove objects from the current selection.'],
+ ['Space / Tab','Cycle candidates','Cycle overlapping objects accepted by the current tool or construction step. Space+drag pans instead.'],
+ ['Alt / Shift while placing a point','Free point','Temporarily disable snapping so the new point does not acquire an on-object parent.'],
  ['Mouse wheel / trackpad scroll','Pan','Vertical scroll pans vertically; Shift+wheel or horizontal trackpad scroll pans horizontally. Plain empty-space dragging under Select makes a selection rectangle.'],
  ['Ctrl+wheel / trackpad pinch','Zoom','Zoom smoothly about the cursor, from 25% to 4000%. The model is kept partly in view.'],
  ['Space+drag / middle-drag','Pan','Pan without changing the current selection. Mouse-wheel and drag pans are clamped so the canvas cannot become empty.'],
