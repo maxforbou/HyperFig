@@ -1443,14 +1443,18 @@ function gtriDefault(variant){
  const v={III:[.7,.8,.9],IIU:[1,.9,.5],IUU:[1,.9,.7],UUU:[.9,.9,.9]}[base];return v.concat([null,null,null]).slice(0,6).map(x=>x==null?null:H.Num(x));
 }
 function gtriText(e){if(e==null)return'';if(H.isNumericExpr(e))return String(Number(e.v));return H.pretty(e);}
+function gtriInternalFromData(base,given){const types=[...base];
+ for(let i=0;i<3;i++){if(types[i]==='A')continue;const term=given[i];if(!term)continue;try{const value=val(term);if(Number.isFinite(value)&&Math.abs(value)<=1e-12)types[i]='A';}catch(e){}
+ }
+ return types.join('');
+}
 function gtriRead(variant,prefix){
  const base=variant.replace('×',''),ideal=new Set(),given=Array(6).fill(null);
- for(let i=0;i<6;i++){
-  if(prefix==='gtQ'&&$('gtIdeal'+i)?.checked){ideal.add(i);given[i]=H.Num(0);continue;}
-  const el=$(prefix+i),text=el?el.value.trim():'';if(!text)continue;
+ for(let i=0;i<6;i++){const el=$(prefix+i),text=el?el.value.trim():'';if(!text)continue;
   given[i]=i<3&&base[i]==='I'?parseAngleExpr(text):H.parseExpr(text);
  }
- const internal=[...base].map((t,i)=>ideal.has(i)?'A':t).join('');
+ const internal=gtriInternalFromData(base,given);
+ for(const[k,t]of internal.split('').entries())if(t==='A'&&base[k]!=='A')ideal.add(k);
  return{variant,crossed:variant.startsWith('×'),base,ideal:[...ideal],internal,given};
 }
 function gtriNumbers(given){return given.map(e=>e==null?null:val(e));}
@@ -1499,7 +1503,11 @@ function gtriReconcile(controller){
 }
 function ensureFoot(k,n){return'foot'+k+n;}
 function gtriPlace(config,z){
- const before=snapshot(),index=0,controller=newObject('gtri',{...config,solutions:[],solutionIndex:index,label:'Generalized triangle '+config.internal,transform:gtriTranslate(H.C(),z)});
+ const base=(config.base||config.internal).replace('×',''),given=[...(config.given||[])],flagged=new Set(config.ideal||[]);
+ for(const k of flagged){given[k]=H.Num(0);}
+ const internal=[...gtriInternalFromData(base,given)].map((t,i)=>flagged.has(i)?'A':t).join('');
+ const normalized={...config,base,given,internal};
+ const before=snapshot(),index=0,controller=newObject('gtri',{...normalized,solutions:[],solutionIndex:index,label:'Generalized triangle '+internal,transform:gtriTranslate(H.C(),z)});
  const result=gtriReconcile(controller);if(!result.ok){state.objects=state.objects.filter(o=>o.id!==controller.id&&o.groupId!==controller.id);return result;}selected=new Set([controller.id]);commit(before);message(`${controller.internal} placed · drag to translate; Shift-drag to rotate.`);return result;
 }
 function gtriOpenHash(){if(!location.hash.startsWith('#gtri='))return false;let data;try{data=JSON.parse(decodeURIComponent(location.hash.slice(6)));}catch(e){message('Invalid generalized-triangle link: '+e.message,true);return false;}
@@ -1519,11 +1527,11 @@ function gtriPatternIcon(name,crossed){
 function gtriChooseVariant(variant){const tool=gtriToolState();tool.variant=variant;tool.given=gtriDefault(variant);tool.ideal=[];gtriFillForm(tool);}
 function gtriBuildPatterns(){const host=$('gtPatterns');for(const variant of GTRI_VARIANTS){const name=variant.replace('×',''),crossed=variant.startsWith('×'),b=document.createElement('button');b.type='button';b.className='gt-pattern';b.dataset.gtriVariant=variant;b.title=(crossed?'Crossed ':'')+name+' generalized triangle';b.setAttribute('aria-label',b.title);b.innerHTML=gtriPatternIcon(name,crossed)+`<span class="pattern-name">${variant}</span>`;b.onclick=()=>gtriChooseVariant(variant);host.appendChild(b);}}
 function gtriToolState(){return window.__gtriTool||(window.__gtriTool={variant:'UUU',ideal:[],given:gtriDefault('UUU'),result:null,solutionIndex:0});}
-function gtriFillForm(data){const base=data.variant.replace('×','');$('gtVariant').value=data.variant;for(const b of document.querySelectorAll('#gtPatterns [data-gtri-variant]')){const on=b.dataset.gtriVariant===data.variant;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
- for(let i=0;i<6;i++){const field=$('gtQ'+i),box=$('gtIdeal'+i);if(!field)continue;const ideal=data.ideal.includes(i);if(box){box.checked=ideal;box.parentElement.title=base[i]==='U'?'Ideal (0): ultraparallel pair becomes asymptotic':'Ideal (0): angle becomes asymptotic';}field.disabled=ideal;field.value=ideal?'0':gtriText(data.given[i]);field.closest('label').style.display=base[i]==='A'?'none':'';}
+function gtriFillForm(data){const base=data.variant.replace('×','');if(GTRI_VARIANTS.includes(data.variant))$('gtVariant').value=data.variant;$('gtVariant').value=data.variant;for(const b of document.querySelectorAll('#gtPatterns [data-gtri-variant]')){const on=b.dataset.gtriVariant===data.variant;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
+ for(let i=0;i<6;i++){const field=$('gtQ'+i);if(!field)continue;const ideal=data.ideal.includes(i);field.value=gtriText(data.given[i]);field.title='0 = asymptotic (ideal), π/2 = right angle';field.placeholder='0 = asymptotic, π/2 = right angle';field.disabled=i>=3&&base[i-3]==='A';field.closest('label').style.display=base[i]==='A'?'none':'';}
 }
 function gtriSolveTool(){const data=gtriRead($('gtVariant').value,'gtQ'),result=gtriSolveData(data),tool=gtriToolState();tool.variant=data.variant;Object.assign(tool,data,{result,solutionIndex:0});gtriPutMessage($('gtStatus'),result,()=>{tool.variant=tool.variant.startsWith('×')?tool.variant.slice(1):'×'+tool.variant;tool.given=result.alternative.vertices.map((x,i)=>i<3?H.Num(x):tool.given[i]);gtriFillForm(tool);gtriSolveTool();});const select=$('gtSolution');select.replaceChildren();result.solutions.forEach((s,i)=>{const op=document.createElement('option');op.value=i;op.textContent=i+1;select.appendChild(op);});$('gtSolutionRow').hidden=result.solutions.length<2;return result.ok;}
-function gtriInitTool(){gtriBuildPatterns();const host=$('gtFields');for(let i=0;i<6;i++){const lab=document.createElement('label');lab.style.whiteSpace='nowrap';lab.textContent=i<3?GTRI_VERTEX_NAMES[i]+' ':GTRI_SIDE_NAMES[i-3]+' ';const input=document.createElement('input');input.id='gtQ'+i;input.style.width='64px';lab.appendChild(input);if(i<3){const wrap=document.createElement('span');wrap.textContent=' ∞ ';wrap.title='ideal (0): make this vertex asymptotic';const ideal=document.createElement('input');ideal.type='checkbox';ideal.id='gtIdeal'+i;ideal.title='ideal (0)';ideal.setAttribute('aria-label',GTRI_VERTEX_NAMES[i]+' ideal (0)');ideal.oninput=()=>{const tool=gtriToolState();tool.ideal=Array.from({length:3},(_,k)=>$('gtIdeal'+k).checked?k:-1).filter(k=>k>=0);$('gtQ'+i).disabled=ideal.checked;};wrap.prepend(ideal);lab.appendChild(wrap);}host.appendChild(lab);}
+function gtriInitTool(){gtriBuildPatterns();const host=$('gtFields');for(let i=0;i<6;i++){const lab=document.createElement('label');lab.style.whiteSpace='nowrap';lab.textContent=i<3?GTRI_VERTEX_NAMES[i]+' ':GTRI_SIDE_NAMES[i-3]+' ';const input=document.createElement('input');input.id='gtQ'+i;input.style.width='64px';input.title='0 = asymptotic (ideal), π/2 = right angle';lab.appendChild(input);if(i<3)input.oninput=()=>{const tool=gtriToolState(),data=gtriRead(tool.variant,'gtQ');tool.ideal=data.ideal;tool.internal=data.internal;};host.appendChild(lab);}
  gtriFillForm(gtriToolState());$('gtVariant').onchange=e=>gtriChooseVariant(e.target.value);$('gtSolve').onclick=gtriSolveTool;$('gtSolution').onchange=e=>gtriToolState().solutionIndex=Number(e.target.value);
 }
 function gtriInspector(root,controller){
@@ -1533,7 +1541,7 @@ function gtriInspector(root,controller){
  const apply=document.createElement('button');apply.id='gtApply';apply.textContent='Solve / update';section.appendChild(apply);
  const chooser=document.createElement('select');chooser.id='gtEditSolution';controller.solutions.forEach((sol,i)=>{const op=document.createElement('option');op.value=i;op.textContent=`Solution ${i+1}`;chooser.appendChild(op);});chooser.value=controller.solutionIndex;chooser.hidden=controller.solutions.length<2;section.appendChild(chooser);
  const hint=document.createElement('p');hint.className='small';hint.textContent='Drag to translate. Shift-drag to rotate. Individual vertices are fixed by the data.';section.appendChild(hint);
- apply.onclick=()=>{try{const internal=variant.value.replace('×',''),next={...controller,variant:variant.value,crossed:variant.value.startsWith('×'),internal,given:fields.map((f,i)=>f.value.trim()?(i<3&&internal[i]==='I'?parseAngleExpr(f.value):H.parseExpr(f.value)):null),solutionIndex:0};const r=gtriSolveData(next);if(!r.ok){message(r.error,true);return;}const before=snapshot();Object.assign(controller,next,{solutions:r.solutions});gtriReconcile(controller);commit(before);showTab('selection');message('Generalized triangle updated.');}catch(e){message(e.message,true);}};
+ apply.onclick=()=>{try{const internal=variant.value.replace('×',''),next={...controller,variant:variant.value,crossed:variant.value.startsWith('×'),internal,given:fields.map((f,i)=>f.value.trim()?(i<3&&internal[i]==='I'?parseAngleExpr(f.value):H.parseExpr(f.value)):null),solutionIndex:0};next.internal=gtriInternalFromData(internal,next.given);const r=gtriSolveData(next);if(!r.ok){controller.internal=next.internal;message(r.error,true);return;}const before=snapshot();Object.assign(controller,next,{solutions:r.solutions});gtriReconcile(controller);commit(before);showTab('selection');message('Generalized triangle updated.');}catch(e){message(e.message,true);}};
  chooser.onchange=()=>{const before=snapshot();controller.solutionIndex=Number(chooser.value);gtriReconcile(controller);commit(before);message('Solution '+(controller.solutionIndex+1)+' selected.');};
  const idTitle=document.createElement('h3');idTitle.textContent='Identities used';section.appendChild(idTitle);
  for(const identity of GTRI.identities(gtriDef(controller.internal),controller.crossed,{solution:controller.solution,right:[]})){const row=document.createElement('div');row.className='small';row.textContent=identity.text+' ';const copy=document.createElement('button');copy.className='iconbtn';copy.textContent='Copy LaTeX';copy.onclick=()=>{copyText(identity.latex);};row.appendChild(copy);section.appendChild(row);}

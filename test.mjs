@@ -736,7 +736,7 @@ else{
    assert((setup.tikz.match(/\\hypGeodesic\[construction/g)||[]).length===6,'TikZ keeps all six construction geodesics');
    assert(setup.label==='α = 0.90'&&setup.tex==='$\\alpha = 0.90$',`decimal UUU vertex label: ${setup.label} / ${setup.tex}`);
    assert(!setup.tikz.includes('s(d')&&!setup.tikz.includes('s(s')&&!setup.tikz.includes('Generalized triangle UUU'),'generic measurement names and controller text stay out of TikZ');
-   assert(setup.patterns===7&&setup.idealBoxes===3,'seven HyperTrig-style picker icons and three labelled ideal toggles');
+   assert(setup.patterns===7&&setup.idealBoxes===0,'seven picker icons and no ideal checkbox controls');
    if(latexCheck.status===0){compileTikZ('hyperfig-gtri-uuu-round46-full',setup.full,true);compileTikZ('hyperfig-gtri-uuu-round46-cropped',setup.cropped,true);}
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
@@ -2334,6 +2334,20 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const selector=`#labelLayer .tex-object-label[data-id="${id}"]`,style=await page.locator(selector).evaluate(e=>({events:getComputedStyle(e).pointerEvents,cursor:getComputedStyle(e).cursor}));assert(style.events==='auto'&&style.cursor==='move','the object label itself is draggable: '+JSON.stringify(style));const box=await page.locator(selector).boundingBox();assert(box&&box.width>0,'label glyph box is visible');
    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+52,box.y+box.height/2+23,{steps:5});await page.mouse.up();await page.waitForFunction(id=>objectById(id).labelOffset&&Math.abs(objectById(id).labelOffset.dist-14)>1,id);const changed=await page.evaluate(id=>({selected:[...HyperFig.selected],offset:objectById(id).labelOffset,handles:document.querySelectorAll('.label-handle').length,svg:exportSVG().includes('label-handle')}),id);assert(changed.selected.length===1&&changed.selected[0]===id&&!changed.svg&&!changed.handles,'label drag selects the object, changes its offset and exports no handle: '+JSON.stringify(changed));
    await page.click('#tab-selection');await page.waitForSelector('#resetLabelPosition',{state:'visible'});await page.click('#resetLabelPosition');assert(await page.evaluate(id=>objectById(id).labelOffset===undefined,id),'Reset label position still restores the default');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+
+ test('generalized triangle fields infer asymptotic and right-angle data and restore the base pattern',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const baseline=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];gtriPlace({variant:'III',base:'III',crossed:false,ideal:[],internal:'III',given:Array.from({length:6},(_,i)=>i===0?H.Num(0):gtriDefault('III')[i]),solutionIndex:0},{x:0,y:0});const c=HyperFig.state.objects.find(o=>o.type==='gtri');return{internal:c.internal,count:c.solutions.length};});assert(baseline.count===1,'legacy ideal pairs still map to one valid solution');
+   await page.fill('#gtEdit0','0deg');await page.click('#gtApply');const zero=await page.evaluate(()=>{const c=HyperFig.state.objects.find(o=>o.type==='gtri');return{internal:c.internal,count:c.solutions.length};});assert(zero.internal===baseline.internal&&zero.count===baseline.count,'tool typed zero produces the old ideal result');
+   await page.fill('#gtEdit0','');await page.click('#gtApply');assert(await page.evaluate(()=>HyperFig.state.objects.find(o=>o.type==='gtri').internal==='III'),'clearing restores III');
+   await page.fill('#gtEdit1','0.4');await page.fill('#gtEdit2','0.4');await page.fill('#gtEdit0','pi/2');await page.click('#gtApply');assert(await page.evaluate(()=>{const c=HyperFig.state.objects.find(o=>o.type==='gtri');return c.internal==='III'&&Math.abs(c.solution.quantities[0]-Math.PI/2)<1e-12;}),'pi/2 creates an ordinary right angle');
+   await page.fill('#gtEdit0','π/2');await page.click('#gtApply');assert(await page.evaluate(()=>{const c=HyperFig.state.objects.find(o=>o.type==='gtri');return c.internal==='III'&&Math.abs(c.solution.quantities[0]-Math.PI/2)<1e-12;}),'unicode π is also accepted');
+   await page.click('[data-tool="generalizedTriangle"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-gtri-variant="III"]');await page.fill('#gtQ0','0deg');await page.fill('#gtQ1','0.8');await page.fill('#gtQ2','0.9');await page.click('#gtSolve');const tool=await page.evaluate(()=>({internal:gtriRead(gtriToolState().variant,'gtQ').internal,count:gtriToolState().result.solutions.length,checkboxes:document.querySelectorAll('#gtFields input[type="checkbox"]').length,tooltip:document.getElementById('gtQ0').title||document.getElementById('gtQ0').dataset.nativeTitle}));assert(tool.internal==='AII'&&tool.count===1&&tool.checkboxes===0,'typed zero constructs the zero-value pattern AII with a valid solution');assert(tool.tooltip==='0 = asymptotic (ideal), π/2 = right angle','tool tooltip is honest');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
