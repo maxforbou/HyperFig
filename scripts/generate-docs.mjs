@@ -62,12 +62,16 @@ const toolsGroup=(group,ids)=>`<section class="doc-section" id="tools-${group.to
 return `<article class="tool" id="tool-${id}"><h3 id="tool-${id}-heading"><a href="#tool-${id}">${icon(id)}${esc(t[1])}</a></h3><p class="tool-summary"><strong>Shortcut:</strong> ${t[2]?`<kbd>${t[2]}</kbd>`:'(none)'} — ${esc(HINTS[id]||'Complete it with the stated selections.')}</p><p>${esc(notes[id]||HINTS[id])}</p></article>`;}).join('')}</section>`;
 const modelEndpoints=[205,320].map(a=>{const t=a*Math.PI/180;return HG.C(Math.cos(t),Math.sin(t));});
 const modelSamples=HG.sampleGeodesic(HG.geodesicFromEndpoints(...modelEndpoints),48);
-const modelPath=kind=>modelSamples.map(z=>kind==='klein'?HG.klein(z):kind==='halfplane'?HG.uhp(z):z);
+const modelPath=kind=>modelSamples.map(z=>kind==='klein'?HG.klein(z):kind==='band'?HG.band(z):kind==='halfplane'?HG.uhp(z):z);
 const svgPath=(pts,project)=>pts.map((z,i)=>{const [x,y]=project(z);return `${i?'L':'M'}${x.toFixed(6)} ${y.toFixed(6)}`;}).join(' ');
 const modelFigure=(kind,label)=>{
  const endpoint=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.6"/>`;
  let drawing;
- if(kind==='halfplane'){
+ if(kind==='band'){
+  const points=modelPath(kind),xmin=Math.min(...points.map(z=>z.x)),xmax=Math.max(...points.map(z=>z.x)),mid=(xmin+xmax)/2,scale=Math.min(32/Math.PI,56/Math.abs(xmax-xmin)),project=z=>[42+(z.x-mid)*scale,58-z.y*scale],top=58+Math.PI/2*scale,bottom=58-Math.PI/2*scale;
+  drawing=`<path class="boundary" d="M4 ${bottom}H80M4 ${top}H80"/><path class="geo" d="${svgPath(points,project)}"/>`;
+  const first=project(points[0]),last=project(points.at(-1));drawing+=endpoint(first[0],first[1])+endpoint(last[0],last[1]);
+ }else if(kind==='halfplane'){
   const points=modelPath(kind),a=points[0].x,b=points.at(-1).x,mid=(a+b)/2,scale=56/Math.abs(b-a),project=z=>[42+(z.x-mid)*scale,58-z.y*scale];
   drawing=`<path class="boundary" d="M4 58H80"/><path class="geo" d="${svgPath(points,project)}"/>`;
   const first=project(points[0]),last=project(points.at(-1));drawing+=endpoint(first[0],first[1])+endpoint(last[0],last[1]);
@@ -77,7 +81,7 @@ const modelFigure=(kind,label)=>{
   const first=project(points[0]),last=project(points.at(-1));drawing+=endpoint(first[0],first[1])+endpoint(last[0],last[1]);
  }
  return `<figure class="model-figure"><svg viewBox="0 0 84 92" role="img" aria-label="${kind}">${drawing}<text x="42" y="88" text-anchor="middle">${label}</text></svg></figure>`;};
-const tocEntries=[['getting-started','Getting started'],['models','Three hyperbolic models'],['tools-icons','Tool icons'],['tools-select','Tools: Select'],['tools-points','Tools: Points'],['tools-lines','Tools: Lines'],['tools-curves','Tools: Curves'],['tools-shapes','Tools: Shapes'],['tools-transform','Tools: Transform'],['tools-measure','Tools: Measure'],['tools-text','Tools: Text'],['tools-delete','Tools: Delete'],['editing','Selecting and editing'],['measurements','Measurements'],['latex','Text and LaTeX'],['export','Export'],['isometries','Isometries'],['parameters','Parameters'],['grids','Coordinate grids'],['gtriangles','HyperTrig'],['shortcuts','Keyboard shortcuts'],['limitations','Conventions and limits']];
+const tocEntries=[['getting-started','Getting started'],['models','Four hyperbolic models'],['tools-icons','Tool icons'],['tools-select','Tools: Select'],['tools-points','Tools: Points'],['tools-lines','Tools: Lines'],['tools-curves','Tools: Curves'],['tools-shapes','Tools: Shapes'],['tools-transform','Tools: Transform'],['tools-measure','Tools: Measure'],['tools-text','Tools: Text'],['tools-delete','Tools: Delete'],['editing','Selecting and editing'],['measurements','Measurements'],['latex','Text and LaTeX'],['export','Export'],['isometries','Isometries'],['parameters','Parameters'],['grids','Coordinate grids'],['gtriangles','HyperTrig'],['shortcuts','Keyboard shortcuts'],['limitations','Conventions and limits']];
 const extraShortcuts=[
  ['Ctrl+N','New','New scene, if the unsaved-scene question is accepted.'],
  ['Ctrl+O','Open…','Restore a JSON scene, preserving exact values.'],
@@ -106,12 +110,12 @@ section('getting-started','Getting started',`<ol>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). TikZ includes its own macros and needs only <code>\\usepackage{tikz,amsmath}</code>; compile with pdflatex.</li></ol>
 <p>Every object can be dragged or edited later: construction is not a one-way snapshot.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`),
-section('models','Three hyperbolic models',`<div class="model-grid">${modelFigure('disk','Poincaré disk')}${modelFigure('klein','Klein')}${modelFigure('halfplane','Upper half-plane')}</div>
+section('models','Four hyperbolic models',`<div class="model-grid">${modelFigure('disk','Poincaré disk')}${modelFigure('klein','Klein')}${modelFigure('halfplane','Upper half-plane')}${modelFigure('band','Band')}</div>
 <ul><li><strong>Poincaré disk:</strong> geodesics are orthogonal circular arcs or diameters. Hyperbolic angles equal the Euclidean angle between their tangents in the drawing.</li>
 <li><strong>Klein disk:</strong> geodesics are straight chords of the unit disk. The coordinate map is projective; angles are not preserved in this screen picture.</li>
-<li><strong>Upper half-plane:</strong> geodesics are semicircles perpendicular to the real axis or vertical rays. Angles are preserved.</li></ul>
+<li><strong>Upper half-plane:</strong> geodesics are semicircles perpendicular to the real axis or vertical rays. Angles are preserved.</li><li><strong>Band:</strong> the centred exponential chart ${math('\\operatorname{band}(z)=\\log\\!\\left(i\\frac{1+z}{1-z}\\right)-\\frac{i\\pi}{2}')}, with the horizontal strip ${math('|\\operatorname{Im}z|<\\pi/2')}. A diameter through the centre maps to the horizontal axis; ideal endpoints approach the horizontal boundary lines. Geodesics and other curves are sampled for export because log images need not be circles.</li></ul>
 <p>Press <kbd>M</kbd> to cycle models. Objects are stored <strong>once</strong> as hyperbolic objects with defining points and symbolic quantities. Nothing needs reconstruction when you change the view: the same data are redrawn in the other model, then exported in that model.</p>
-<p>The disk's boundary is the unit circle; the upper half-plane's real axis is ${math('\\operatorname{Im}z=0')}. Ideal points live on the boundary and cannot drag off it.</p>`),
+<p>The disk's boundary is the unit circle; the upper half-plane's real axis is ${math('\\operatorname{Im}z=0')}; the band's boundaries are ${math('\\operatorname{Im}z=\\pm\\pi/2')}. Ideal points live at ideal endpoints and remain linked to the same hyperbolic scenes. M cycles disk, Klein, half-plane and band. SVG and TikZ clip all four views to their model boundaries.</p>`),
 section('tools-icons','Tool icons',`<p>The geometry icons are generated by <code>scripts/generate-icons.mjs</code> from the same HyperGeometry and GTRI constructions used by the app. They are enlarged here for inspection; in the toolbar they use the same 1.4/1 px strokes at 16–20 px. Regenerate with <code>node scripts/generate-icons.mjs</code>, and verify with <code>--check</code>.</p><div class="icon-sheet">${TOOLS.map(([id,title,key])=>`<div class="icon-card">${largeIcon(id)}<span>${esc(title)}${key?` <kbd>${esc(key)}</kbd>`:''}</span></div>`).join('')}</div>`),
 ...GROUPS.map(([group,ids])=>toolsGroup(group,ids)),
 section('editing','Selecting and editing',`<h3 id="editing-inspector"><a href="#editing-inspector">Selection and styles</a></h3>
