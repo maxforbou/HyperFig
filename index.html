@@ -60,6 +60,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip #quantity{width:170px}
 #toolStrip #quantityInfo{display:none}
 #toolStrip .tileparam{width:48px}#toolStrip .tilelayers{width:54px}#toolStrip .tilecount{font-size:11px;color:var(--muted)}#toolStrip [data-error=true]{color:#b42318}:root[data-theme=dark] #toolStrip [data-error=true]{color:#ff9b9b}
+.gt-patterns{display:inline-flex;gap:2px}.gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
@@ -254,7 +255,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <span id="triCount" class="tilecount" role="status"></span>
   </div>
   <div class="optgroup" data-options-for="generalizedTriangle">
-   <label for="gtVariant">Pattern</label><select id="gtVariant"><option>III</option><option>IIU</option><option>×IIU</option><option>IUU</option><option>×IUU</option><option>UUU</option><option>×UUU</option></select>
+   <span id="gtPatterns" class="gt-patterns" role="group" aria-label="Generalized-triangle pattern"></span><select id="gtVariant" hidden><option>III</option><option>IIU</option><option>×IIU</option><option>IUU</option><option>×IUU</option><option>UUU</option><option>×UUU</option></select>
    <span id="gtFields" style="display:inline-grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px"></span>
    <label for="gtSolution" id="gtSolutionRow" hidden>Solution <select id="gtSolution"></select></label>
    <button id="gtSolve">Solve</button><span id="gtStatus" class="small"></span>
@@ -420,7 +421,7 @@ function lawS(p,v){return p.types.map((t,k)=>t==='I'?Math.sin(v[k]):t==='A'?0:Ma
 function sameType(p,i){return p.types[(i+1)%3]===p.types[(i+2)%3];}
 function finiteSide(p,i){return p.types[(i+1)%3]!=='A'&&p.types[(i+2)%3]!=='A';}
 function sidesL2(p,C,S){return [0,1,2].map(i=>{if(!finiteSide(p,i))return Infinity;const j=(i+1)%3,k=(i+2)%3,r=(C[i]+C[j]*C[k])/(S[j]*S[k]);return sameType(p,i)?Math.sign(r)*Math.acosh(Math.max(1,Math.abs(r))):Math.asinh(r);});}
-// Law data in the plain convention (C = cos θ | 1 | cosh d). Crossed hexagon: C_m = −cosh d_m for the
+// Law data in the plain convention (angle cos v | 1 | cosh v at U). Crossed hexagon: C_m = −cosh v_m for the
 // geodesic g_{m+1} that separates the other two; then all three signed sides are negative.
 function lawData(pattern,crossed,v){const p=getPattern(pattern);crossed=!!crossed;let C=lawC(p,crossed,v);const S=lawS(p,v);let signed=sidesL2(p,C,S),middle=null;
  if(p.name==='UUU'&&crossed){for(let m=0;m<3;m++){const Cm=v.map((x,k)=>(k===m?-1:1)*Math.cosh(x)),sm=sidesL2(p,Cm,S);if(sm.every(x=>x<0)){C=Cm;signed=sm;middle=m;break;}}}
@@ -453,7 +454,7 @@ function solve(pattern,crossed,given){const p=getPattern(pattern);if(!p)return {
    if(p.types.includes('I')&&angleIds.some(k=>Math.abs(c.figureVertices[k]-target[k])>1e-7))continue;
    const sol=decorate(p,gramCrossed,s.vertices,c);if(!sols.some(x=>sameSolution(x,sol)))sols.push(sol);}}
  if(!sols.length){
-  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − θ${k+1} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
+  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − ${['α','β','γ'][k]} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
   return {ok:false,error:lastError||'No solution.'};}
  return {ok:true,solutions:sols,method:(method||'')+(masks>1?' (interior-angle convention, spec 3c)':'')};}
 // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
@@ -461,8 +462,9 @@ function measuredSides(solution){const f=figure(solution),L=lawData(solution.pat
  return f.sides.map((sd,i)=>{if(!Number.isFinite(L.signed[i])||!sd.a||!sd.b)return Infinity;const rr=x=>x.x*x.x+x.y*x.y,d2=(sd.a.x-sd.b.x)**2+(sd.a.y-sd.b.y)**2;return Math.sign(L.signed[i])*Math.acosh(1+2*d2/((1-rr(sd.a))*(1-rr(sd.b))));});}
 function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!crossed;ctx=ctx||{};const sol=ctx.solution||null,out=[];
  const middle=sol&&sol.middle!=null?sol.middle:0;
- const vName=(k,tex)=>p.types[k]==='I'?(tex?`\\theta_${k+1}`:`θ${k+1}`):(tex?`d_${k+1}`:`d${k+1}`);
- const sub=['₁','₂','₃'];const sN=(i,tex)=>tex?`s_${i+1}`:`s${sub[i]}`;const vN=(k,tex)=>tex?vName(k,true):vName(k,false).replace(/[123]$/,m=>sub[m-1]);
+ const vertexNames=['α','β','γ'],vertexTex=['\\alpha','\\beta','\\gamma'],sideNames=['a','b','c'];
+ const vName=(k,tex)=>tex?vertexTex[k]:vertexNames[k];
+ const sN=i=>sideNames[i],vN=(k,tex)=>vName(k,tex);
  const Ct=(k,tex)=>p.types[k]==='I'?(tex?`\\cos ${vN(k,1)}`:`cos ${vN(k)}`):p.types[k]==='A'?'1':((p.name==='UUU'&&crossed&&k===middle)?'−':'')+(tex?`\\cosh ${vN(k,1)}`:`cosh ${vN(k)}`);
  const St=(k,tex)=>p.types[k]==='I'?(tex?`\\sin ${vN(k,1)}`:`sin ${vN(k)}`):(tex?`\\sinh ${vN(k,1)}`:`sinh ${vN(k)}`);
  const Phi=(i,tex)=>sameType(p,i)?(tex?`\\cosh ${sN(i,1)}`:`cosh ${sN(i)}`):(tex?`\\sinh ${sN(i,1)}`:`sinh ${sN(i)}`);
@@ -474,7 +476,7 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
  const rel=(a,b)=>Math.abs(a-b)/Math.max(1,Math.abs(a),Math.abs(b));
  const fin=[0,1,2].filter(i=>finiteSide(p,i));
  if(fin.some(i=>sameType(p,i)))add('Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.','\\text{signed sides}',()=>0);
- if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex k, θₖ = π − (the figure\'s interior angle).','\\theta_k=\\pi-\\text{interior angle at the crossing vertex}',()=>0);
+ if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex, the plain angle is π − the figure\'s interior angle.','\\text{plain angle}=\\pi-\\text{interior angle}',()=>0);
  if(p.name==='UUU'&&crossed)add(`Crossed hexagon: g${middle+1} separates the other two geodesics, so all three sides are negative.`,`g_${middle+1}\\text{ separates the other two}`,()=>0);
  for(const i of fin){const j=(i+1)%3,k=(i+2)%3;
   add(`${Phi(i)} = (${Ct(i)} + ${prod(Ct(j),Ct(k))}) / (${prod(St(j),St(k))})`,`${Phi(i,1)}=\\frac{${Ct(i,1)}+${prod(Ct(j,1),Ct(k,1),1)}}{${prod(St(j,1),St(k,1),1)}}`,
@@ -485,8 +487,8 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
   add(`${St(0)} / ${Psi(0)} = ${St(1)} / ${Psi(1)} = ${St(2)} / ${Psi(2)}`,`\\frac{${St(0,1)}}{${Psi(0,1)}}=\\frac{${St(1,1)}}{${Psi(1,1)}}=\\frac{${St(2,1)}}{${Psi(2,1)}}`,
    s=>{const D=L(s),m=measuredSides(s),r=[0,1,2].map(i=>D.S[i]/psiV(i,m[i]));return (Math.max(...r)-Math.min(...r))/Math.max(...r.map(Math.abs));});}
  if(p.name==='AAA')add('The ideal triangle is unique up to isometry.','\\alpha=\\beta=\\gamma=0',()=>0);
- if(p.name==='AAU')add('The orthogeodesic length d₃ is the only invariant; all sides are infinite.','d_3>0,\\quad s_1=s_2=s_3=\\infty',()=>0);
- if(p.name==='IAA')add('One finite angle; the other two vertices are ideal and every side is infinite.','0<\\theta_1<\\pi',()=>0);
+ if(p.name==='AAU')add('The orthogeodesic length γ is the only invariant; all sides are infinite.','\\gamma>0,\\quad a=b=c=\\infty',()=>0);
+ if(p.name==='IAA')add('One finite angle α; the other two vertices are ideal and every side is infinite.','0<\\alpha<\\pi',()=>0);
  // Spec 3d: right-angle subcases (plain figures only).
  const right=ctx.right||(sol&&sol.type==='plain'?[0,1,2].filter(k=>p.types[k]==='I'&&Math.abs(sol.vertices[k]-Math.PI/2)<1e-12):[]);
  const M=s=>measuredSides(s).map(Math.abs),A=(s,k)=>s.vertices[k];
@@ -1295,6 +1297,7 @@ function resolve(id,stack=new Set()){
 }
 // ---- Generalized triangles: one canonical GTRI solution becomes ordinary HyperFig objects. ----
 const GTRI_VARIANTS=['III','IIU','×IIU','IUU','×IUU','UUU','×UUU'];
+const GTRI_VERTEX_NAMES=['α','β','γ'],GTRI_SIDE_NAMES=['a','b','c'],GTRI_TEX_NAMES=['\\alpha','\\beta','\\gamma'];
 function gtriInternal(name){return name;}
 function gtriDef(name){return{name,types:[...name],ideal:[...name].filter(t=>'A'.includes(t)).length,dof:3-[...name].filter(t=>'A'.includes(t)).length,crossable:name.includes('U')};}
 const gtriIdentity=()=>({a:H.C(1,0),b:H.C()});
@@ -1335,22 +1338,22 @@ function gtriReconcile(controller){
  const f=GTRI.figure(controller.solution),defs=controller.internal.split(''),existing=state.objects.filter(x=>x.groupId===controller.id),seen=new Set(),registry=[];
  const ensure=spec=>{seen.add(spec.key);let obj=existing.find(x=>x.partKey===spec.key);if(obj){for(const[k,v]of Object.entries(spec))if(!['type','key','style','override'].includes(k))obj[k]=v;}
   else obj=newObject(spec.type,gtriInitialPart(controller,spec));if(spec.style)obj.style=spec.style;if(spec.override)obj.override=spec.override;return obj;};
- const point=(key,z,ideal=false,label='')=>{const obj=ensure({key,type:'point',x:numberExpr(z.x),y:numberExpr(z.y),ideal,label,style:'main'});registry.push({id:obj.id,z});return obj.id;};
+ const point=(key,z,ideal=false)=>{const obj=ensure({key,type:'point',x:numberExpr(z.x),y:numberExpr(z.y),ideal,label:'',visible:false,style:'main'});registry.push({id:obj.id,z});return obj.id;};
  const lookup=z=>{let best=null,bd=2e-7;for(const p of registry){const d=H.abs(H.sub(p.z,z));if(d<bd){bd=d;best=p.id;}}return best||point('extra'+registry.length,z);};
- const geo=(key,g,label)=>{const a=point(key+'a',g.a,true),b=point(key+'b',g.b,true);return ensure({key,type:'geodesic',parents:[a,b],label,style:'construction'}).id;};
- const segment=(key,geoId,a,b,label)=>ensure({key,type:'arc',parents:[geoId,a,b],label,style:'main'}).id;
- const measure=(key,parents,mode,value)=>ensure({key,type:'measure',parents,mode,show:true,annotateName:true,gtriValue:value,style:'measurement'});
+ const geo=(key,g)=>{const a=point(key+'a',g.a,true),b=point(key+'b',g.b,true);return ensure({key,type:'geodesic',parents:[a,b],label:'',style:'construction'}).id;};
+ const segment=(key,geoId,a,b)=>ensure({key,type:'arc',parents:[geoId,a,b],label:'',style:'main'}).id;
+ const measure=(key,parents,mode,value,name)=>ensure({key,type:'measure',parents,mode,show:true,annotateName:true,gtriValue:value,gtriName:name,style:'measurement'});
  const sideMeasures=[],geos={};
- for(let k=0;k<3;k++)geos['g'+k]=geo('g'+k,f.geodesics[k],['g_1','g_2','g_3'][k]);
+ for(let k=0;k<3;k++)geos['g'+k]=geo('g'+k,f.geodesics[k]);
  for(let k=0;k<3;k++)if(f.points[k])point('v'+k,f.points[k],defs[k]==='A','');
  for(let k=0;k<3;k++)if(defs[k]==='U'){
-  geos['perp'+k]=geo('perp'+k,f.orthogeodesics[k],['d_1','d_2','d_3'][k]);
+  geos['perp'+k]=geo('perp'+k,f.orthogeodesics[k]);
   for(const foot of f.feet[k])point('foot'+k+foot.line,foot.point,false,'');
   // The foot points are already in the registry under foot+k+line.
  }
  for(let i=0;i<3;i++){
-  const side=f.sides[i];if(side.a&&side.b){const id=segment('side'+i,geos['g'+i],lookup(side.a),lookup(side.b),['s_1','s_2','s_3'][i]);sideMeasures.push(id);measure('measure-side'+i,[id],'length');}
-  if(defs[i]==='U'){const a=f.feet[i][0].point,b=f.feet[i][1].point,id=segment('perp-side'+i,geos['perp'+i],lookup(a),lookup(b),['d_1','d_2','d_3'][i]);sideMeasures.push(id);measure('measure-perp'+i,[id],'length');}
+  const side=f.sides[i];if(side.a&&side.b){const id=segment('side'+i,geos['g'+i],lookup(side.a),lookup(side.b));sideMeasures.push(id);measure('measure-side'+i,[id],'length',undefined,GTRI_SIDE_NAMES[i]);}
+  if(defs[i]==='U'){const a=f.feet[i][0].point,b=f.feet[i][1].point,id=segment('perp-side'+i,geos['perp'+i],lookup(a),lookup(b));sideMeasures.push(id);measure('measure-perp'+i,[id],'length',undefined,GTRI_VERTEX_NAMES[i]);}
  }
  const outline=[];
  for(const idx of[0,2,1])for(const z of[f.sides[idx].a,f.sides[idx].b])if(z&&(!outline.length||H.abs(H.sub(outline[outline.length-1],z))>1e-8))outline.push(z);
@@ -1358,7 +1361,7 @@ function gtriReconcile(controller){
  if(outline.length>=3)ensure({key:'area',type:'polygon',parents:outline.map(lookup),label:'',style:'main',override:{fill:'light',fillOpacity:.12}});
  for(let k=0;k<3;k++)if(defs[k]==='I'&&f.points[k]){
   const candidates=f.sides.flatMap(s=>s.line===k?[s.a,s.b]:[]).filter(Boolean),near=candidates.map(z=>({id:lookup(z),z})).filter(p=>H.abs(H.sub(p.z,f.points[k]))>1e-7);
-  if(near.length<2){for(const line of[[1,2],[0,2],[0,1]][k])near.push({id:lookup(f.geodesics[line].a),z:f.geodesics[line].a});}if(near.length>=2){const pair=[[1,2],[0,2],[0,1]][k];measure('angle'+k,[geos['g'+pair[0]],geos['g'+pair[1]]],'angle',controller.solution.quantities[k]);}
+  if(near.length<2){for(const line of[[1,2],[0,2],[0,1]][k])near.push({id:lookup(f.geodesics[line].a),z:f.geodesics[line].a});}if(near.length>=2){const pair=[[1,2],[0,2],[0,1]][k];measure('angle'+k,[geos['g'+pair[0]],geos['g'+pair[1]]],'angle',controller.solution.quantities[k],GTRI_VERTEX_NAMES[k]);}
  }
  for(const old of existing)if(!seen.has(old.partKey))state.objects=state.objects.filter(o=>o.id!==old.id);
  return{ok:true,solutions};
@@ -1373,18 +1376,29 @@ function gtriOpenHash(){if(!location.hash.startsWith('#gtri='))return false;let 
  const config={variant,base,crossed:variant.startsWith('×'),ideal,internal:[...base].map((t,i)=>ideal.includes(i)?'A':t).join(''),given:Array.from({length:6},(_,i)=>data.given&&data.given[i]!=null&&data.given[i]!==''?(i<3&&base[i]==='I'?parseAngleExpr(data.given[i]):H.parseExpr(data.given[i])):null),solutionIndex:Number(data.solutionIndex||0)};
  const tool=gtriToolState();Object.assign(tool,config);setTool('generalizedTriangle');gtriFillForm(tool);setToolOptionsOpen(true);const result=gtriPlace(config,H.C());if(result.ok)message(`${config.internal} opened from HyperTrig.`);return result.ok;
 }
+const GTRI_SHOWCASE={III:[.7,.8,.9],IIU:[1.2,1.2,.6],IUU:[1.3,.7,.8],UUU:[.9,.9,.9]},GTRI_SHOWCASE_CROSSED={IIU:[.08,3.02,1.73],IUU:[3,.08,1.73],UUU:[.68,2.03,.68]};
+function gtriPatternIcon(name,crossed){
+ const vertices=(crossed?GTRI_SHOWCASE_CROSSED:GTRI_SHOWCASE)[name],f=GTRI.figure({pattern:name,crossed,gramCrossed:crossed,vertices}),T=z=>{const q=H.klein(z);return{x:32+23*q.x,y:26-23*q.y}},point=q=>`${q.x.toFixed(2)},${q.y.toFixed(2)}`;
+ let body='';for(const g of f.geodesics){const a=T(g.a),b=T(g.b);body+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="currentColor" opacity=".7"/>`;}
+ for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=T(f.feet[k][0].point),b=T(f.feet[k][1].point);body+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--accent)" stroke-width="1.4"/>`;}
+ const corners=[];for(const i of[0,2,1])for(const z of[f.sides[i].a,f.sides[i].b])if(z&&(!corners.length||H.abs(H.sub(corners[corners.length-1],z))>1e-8))corners.push(z);if(corners.length>2)body+=`<polygon points="${corners.map(z=>point(T(z))).join(' ')}" fill-rule="nonzero" fill="var(--accent)" fill-opacity=".18" stroke="var(--accent)" stroke-width="1.3"/>`;
+ for(let k=0;k<3;k++)if(f.points[k]){const q=T(f.points[k]);body+=name[k]==='A'?`<circle cx="${q.x}" cy="${q.y}" r="2" fill="var(--panel)" stroke="var(--accent)"/>`:`<circle cx="${q.x}" cy="${q.y}" r="1.9" fill="var(--accent)"/>`;}
+ return `<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="23" fill="none" stroke="currentColor" opacity=".7"/>${body}</svg>`;
+}
+function gtriChooseVariant(variant){const tool=gtriToolState();tool.variant=variant;tool.given=gtriDefault(variant);tool.ideal=[];gtriFillForm(tool);}
+function gtriBuildPatterns(){const host=$('gtPatterns');for(const variant of GTRI_VARIANTS){const name=variant.replace('×',''),crossed=variant.startsWith('×'),b=document.createElement('button');b.type='button';b.className='gt-pattern';b.dataset.gtriVariant=variant;b.title=(crossed?'Crossed ':'')+name+' generalized triangle';b.setAttribute('aria-label',b.title);b.innerHTML=gtriPatternIcon(name,crossed)+`<span class="pattern-name">${variant}</span>`;b.onclick=()=>gtriChooseVariant(variant);host.appendChild(b);}}
 function gtriToolState(){return window.__gtriTool||(window.__gtriTool={variant:'UUU',ideal:[],given:gtriDefault('UUU'),result:null,solutionIndex:0});}
-function gtriFillForm(data){const base=data.variant.replace('×','');$('gtVariant').value=data.variant;
- for(let i=0;i<6;i++){const field=$('gtQ'+i),box=$('gtIdeal'+i);if(!field)continue;const ideal=data.ideal.includes(i);box.checked=ideal;box.hidden=base[i]==='A';box.parentElement.title=base[i]==='U'?'Ideal (0): ultraparallel pair becomes asymptotic':'Ideal (0): angle becomes asymptotic';field.disabled=ideal;field.value=ideal?'0':gtriText(data.given[i]);field.closest('label').style.display=base[i]==='A'?'none':'';}
+function gtriFillForm(data){const base=data.variant.replace('×','');$('gtVariant').value=data.variant;for(const b of document.querySelectorAll('#gtPatterns [data-gtri-variant]')){const on=b.dataset.gtriVariant===data.variant;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
+ for(let i=0;i<6;i++){const field=$('gtQ'+i),box=$('gtIdeal'+i);if(!field)continue;const ideal=data.ideal.includes(i);if(box){box.checked=ideal;box.parentElement.title=base[i]==='U'?'Ideal (0): ultraparallel pair becomes asymptotic':'Ideal (0): angle becomes asymptotic';}field.disabled=ideal;field.value=ideal?'0':gtriText(data.given[i]);field.closest('label').style.display=base[i]==='A'?'none':'';}
 }
 function gtriSolveTool(){const data=gtriRead($('gtVariant').value,'gtQ'),result=gtriSolveData(data),tool=gtriToolState();tool.variant=data.variant;Object.assign(tool,data,{result,solutionIndex:0});gtriPutMessage($('gtStatus'),result,()=>{tool.variant=tool.variant.startsWith('×')?tool.variant.slice(1):'×'+tool.variant;tool.given=result.alternative.vertices.map((x,i)=>i<3?H.Num(x):tool.given[i]);gtriFillForm(tool);gtriSolveTool();});const select=$('gtSolution');select.replaceChildren();result.solutions.forEach((s,i)=>{const op=document.createElement('option');op.value=i;op.textContent=i+1;select.appendChild(op);});$('gtSolutionRow').hidden=result.solutions.length<2;return result.ok;}
-function gtriInitTool(){const host=$('gtFields');for(let i=0;i<6;i++){const lab=document.createElement('label');lab.style.whiteSpace='nowrap';lab.textContent=i<3?`d${i+1} `:`s${i-2} `;const input=document.createElement('input');input.id='gtQ'+i;input.style.width='72px';const ideal=document.createElement('input');ideal.type='checkbox';ideal.id='gtIdeal'+i;ideal.title='ideal (0)';ideal.style.marginLeft='3px';ideal.oninput=()=>{const tool=gtriToolState();tool.ideal=Array.from({length:3},(_,k)=>$('gtIdeal'+k).checked?k:-1).filter(k=>k>=0);$('gtQ'+i).disabled=ideal.checked;};lab.append(input,ideal);host.appendChild(lab);}
- gtriFillForm(gtriToolState());$('gtVariant').onchange=e=>{const state=gtriToolState();state.variant=e.target.value;state.given=gtriDefault(state.variant);state.ideal=[];gtriFillForm(state);};$('gtSolve').onclick=gtriSolveTool;$('gtSolution').onchange=e=>gtriToolState().solutionIndex=Number(e.target.value);
+function gtriInitTool(){gtriBuildPatterns();const host=$('gtFields');for(let i=0;i<6;i++){const lab=document.createElement('label');lab.style.whiteSpace='nowrap';lab.textContent=i<3?GTRI_VERTEX_NAMES[i]+' ':GTRI_SIDE_NAMES[i-3]+' ';const input=document.createElement('input');input.id='gtQ'+i;input.style.width='64px';lab.appendChild(input);if(i<3){const wrap=document.createElement('span');wrap.textContent=' ∞ ';wrap.title='ideal (0): make this vertex asymptotic';const ideal=document.createElement('input');ideal.type='checkbox';ideal.id='gtIdeal'+i;ideal.title='ideal (0)';ideal.setAttribute('aria-label',GTRI_VERTEX_NAMES[i]+' ideal (0)');ideal.oninput=()=>{const tool=gtriToolState();tool.ideal=Array.from({length:3},(_,k)=>$('gtIdeal'+k).checked?k:-1).filter(k=>k>=0);$('gtQ'+i).disabled=ideal.checked;};wrap.prepend(ideal);lab.appendChild(wrap);}host.appendChild(lab);}
+ gtriFillForm(gtriToolState());$('gtVariant').onchange=e=>gtriChooseVariant(e.target.value);$('gtSolve').onclick=gtriSolveTool;$('gtSolution').onchange=e=>gtriToolState().solutionIndex=Number(e.target.value);
 }
 function gtriInspector(root,controller){
  const section=document.createElement('section');section.id='gtriInspector';const title=document.createElement('h3');title.textContent='Generalized triangle';section.appendChild(title);
  const variant=document.createElement('select');variant.id='gtEditVariant';for(const name of GTRI_VARIANTS){const op=document.createElement('option');op.textContent=name;op.value=name;variant.appendChild(op);}variant.value=controller.variant;section.appendChild(variant);
- const fields=[];for(let i=0;i<6;i++){const f=document.createElement('input');f.id='gtEdit'+i;f.value=gtriText(controller.given[i]);f.placeholder=i<3?'d'+(i+1):'s'+(i-2);fields.push(f);section.appendChild(f);}
+ const fields=[];for(let i=0;i<6;i++){const f=document.createElement('input');f.id='gtEdit'+i;f.value=gtriText(controller.given[i]);f.placeholder=i<3?GTRI_VERTEX_NAMES[i]:GTRI_SIDE_NAMES[i-3];fields.push(f);const lab=document.createElement('label');lab.textContent=(i<3?GTRI_VERTEX_NAMES[i]:GTRI_SIDE_NAMES[i-3])+' ';lab.appendChild(f);section.appendChild(lab);}
  const apply=document.createElement('button');apply.id='gtApply';apply.textContent='Solve / update';section.appendChild(apply);
  const chooser=document.createElement('select');chooser.id='gtEditSolution';controller.solutions.forEach((sol,i)=>{const op=document.createElement('option');op.value=i;op.textContent=`Solution ${i+1}`;chooser.appendChild(op);});chooser.value=controller.solutionIndex;chooser.hidden=controller.solutions.length<2;section.appendChild(chooser);
  const hint=document.createElement('p');hint.className='small';hint.textContent='Drag to translate. Shift-drag to rotate. Individual vertices are fixed by the data.';section.appendChild(hint);
@@ -1880,10 +1894,12 @@ function directedAngleTangents(o,at,fallback){
 // \pi, \angle, \infty in LaTeX, and a name (d(A,B)) is \operatorname{d}(A,B). Names are built here, not rewritten.
 // The plain-value path: panel rows and status line keep plain text (spaces and Unicode included). angles are shown
 // in degrees-style decimals along with the other exact readings, never as a rac in the status line.
+function gtriPlainMeasurement(o,d,decimals=state.decimals){const value=d.kind==='angle'?formatAngle(d.value,decimals,state.angleUnit).text:Number.isFinite(d.value)?Number(d.value).toFixed(decimals):'∞';return `${o.gtriName} = ${value}`;}
+function gtriTexMeasurement(o,d,decimals=state.decimals){const i=GTRI_VERTEX_NAMES.indexOf(o.gtriName),name=i>=0?GTRI_TEX_NAMES[i]:o.gtriName,value=d.kind==='angle'?formatAngle(d.value,decimals,state.angleUnit).body:Number.isFinite(d.value)?Number(d.value).toFixed(decimals):'\\infty';return `$${name} = ${value}$`;}
 function measureText(o,d,decimals=state.decimals){
  if(d.kind==='area')return `area = ${annotationText(null,'area',d.value,decimals,null,state.angleUnit).text} (perimeter ${Number.isFinite(d.perimeter)?d.perimeter.toFixed(decimals):'∞'}, ∠sum ${Number.isFinite(d.sum)?formatAngle(d.sum,decimals,state.angleUnit).text:'∞'})`;
  if(d.value===null||!Number.isFinite(d.value))return d.note||'unsupported selection';
- return `${measurementName(d.kind,d.labels)} = ${annotationText(null,d.kind,d.value,decimals,null,state.angleUnit).text}`;}
+ return o.gtriName?gtriPlainMeasurement(o,d,decimals):`${measurementName(d.kind,d.labels)} = ${annotationText(null,d.kind,d.value,decimals,null,state.angleUnit).text}`;}
 // An exact value as LaTeX maths when it is exact, else a decimal; π/3 and ∞ use the maths font too.
 function texExact(v,decimals=state.decimals){if(!Number.isFinite(v))return v===Infinity?'$\\infty$':String(v);const t=exactTex(v,decimals);return exactValue(v)?(t==='π'?'$\\pi$':'$'+t+'$'):t;}
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
@@ -1898,9 +1914,9 @@ function renderMeasurements(){const host=$('measureList');if(!host)return;host.r
  for(const o of ms){const d=measureData(o),row=document.createElement('div');row.className='mrow'+(selected.has(o.id)?' selected':'');row.dataset.measure=o.id;
   const main=document.createElement('div');main.className='mrow-main';
   const name=document.createElement('span');name.className='mname';name.title=d.labels.join(', ');
-  const n=measurementName(d.kind,d.labels);
+  const n=o.gtriName||measurementName(d.kind,d.labels);
   if(n)name.textContent=n+' = ';else name.style.display='none'; // plain text: d(A,B), ∠(g1,g2), area(P1)
-  const val=document.createElement('span');val.className='mval';val.textContent=annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text;
+  const val=document.createElement('span');val.className='mval';val.textContent=o.gtriName?(d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:Number.isFinite(d.value)?Number(d.value).toFixed(state.decimals):'∞'):annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text;
   main.append(name,val);
   if(d.kind==='area'){const extra=document.createElement('span');extra.className='mval small';extra.textContent=` (perimeter ${Number.isFinite(d.perimeter)?d.perimeter.toFixed(state.decimals):'∞'}, ∠sum ${Number.isFinite(d.sum)?formatAngle(d.sum,state.decimals,state.angleUnit).text:'∞'})`;main.appendChild(extra);}
   const refs=document.createElement('div');refs.className='small mrefs';refs.textContent=(o.parents.map(id=>{const x=objectById(id);return x?(x.label||x.label||x.id):'?';}).join(' · '))+'  ·  '+(d.kind==='unsupported'?'cannot be measured':d.kind);
@@ -1940,7 +1956,7 @@ function drawAnnotation(o,group,d){const paint=annotationPaint(o);const ink=pain
  if(d.kind==='angle'){shape.push(...(d.arc||[]));}
  if(d.kind==='area'&&d.points){shape.push(polygonGeodesicOutline(d.points,'disk'));}
  for(const s2 of shape){const dd=pathD(s2,d.kind==='area',state.view.model==='klein');if(dd)el('path',{...attrs,d:dd,class:'annotation'+((d.kind==='area'||d.kind==='angle')?' accent':''),fill:d.kind==='area'?ink:'none','fill-opacity':d.kind==='area'?.08:undefined},group);}
- labelAt(measurementLabelPoint(o,d,state.view.model,false,true),{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
+ labelAt(measurementLabelPoint(o,d,state.view.model,false,true),o.gtriName?{text:gtriPlainMeasurement(o,d),tex:gtriTexMeasurement(o,d)}:{text:annotationText(null,d.kind,d.value,state.decimals,null,state.angleUnit).text,tex:annotationText(o,d.kind,d.value,state.decimals,d.labels,state.angleUnit).tex},true);}
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
 const DEFAULT_ANGLE_ARC_MM=6;
@@ -2295,7 +2311,7 @@ function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.v
 function wheel(ev){ev.preventDefault();autoFit=false;const p=pointerPos(ev),{w,h}=size(),factor=Math.exp(-ev.deltaY*.001),before=state.view.scale,after=Math.max(20,Math.min(100000,before*factor)),world=H.C((p.x-w/2)/before+state.view.cx,(h/2-p.y)/before+state.view.cy);state.view.scale=after;state.view.cx=world.x-(p.x-w/2)/after;state.view.cy=world.y+(h/2-p.y)/after;schedule();}
 // A label's content for TeX: $...$ when it has it; else a bare control word (\alpha) is a formula; else a short, simple
 // label (A_1, D') reads as maths, as it always has; anything else with spaces or punctuation is text.
-function labelItemsFor(o,r,model){if(!o.label||o.type==='measure')return[];const lp=labelPoint(r);if(!lp)return[];const off=objectLabelOffset(o),styleName=o.style&&o.style!=='main'?o.style:'label';return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName,override:o.override?{...o.override}:undefined,style:styleName,...tikzLabelPlacement(off,model)}];}
+function labelItemsFor(o,r,model){if(!o.label||o.type==='measure'||o.type==='gtri')return[];const lp=labelPoint(r);if(!lp)return[];const off=objectLabelOffset(o),styleName=o.style&&o.style!=='main'?o.style:'label';return[{id:o.id+'-label',comment:`${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,kind:'label',point:model==='disk'?lp:model==='klein'?H.klein(lp):H.uhp(lp),text:texLabelTikz(o.label),styleName,override:o.override?{...o.override}:undefined,style:styleName,...tikzLabelPlacement(off,model)}];}
 function polygonExportFill(o){const paint=objectPaint(o,'light');return {filled:paint.fill!=='none',fillOpacity:paint['fill-opacity']??.09};}
 function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangles',colouring=r.colouring||'checkerboard';
  const add=(tile,index,kind,role,style)=>{const sides=tilingSides(tile.points||tile,model),spec=role==='first'?tilingFirstFill(o,'light',style):role==='second'?tilingSecondFill(o,'light'):null;out.push({id:o.id+'-'+kind+'-'+index,comment:o.id+' '+kind+' '+(index+1),kind:'tilePolygon',sides,points:sides.flatMap(s=>s.points||[s.a,s.b]),styleName:style,override:o.override?{...o.override}:undefined,filled:!!spec,fillColor:spec?.color,fillOpacity:spec?.opacity??.16,fillExact:true,tilingFill:role});};
@@ -2306,7 +2322,7 @@ function triangleTilingExportItems(o,r,model){const out=[],draw=r.draw||'triangl
  return out;
 }
 function exportItems(forSvg=false){
- const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
+ const items=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri')continue;const r=resolve(o.id);if(!r||r.kind==='error')continue;const base={id:o.id,comment:`${o.label} / ${o.id} / ${o.type}`+(styleComment(o.style||'main',o.override)?' / '+styleComment(o.style||'main',o.override):''),styleName:o.style||'main',override:o.override?{...o.override}:undefined,style:(o.style||'main')+(o.override?' '+Object.keys(o.override).map(k=>`${k}=${o.override[k]}`).join(' '):'')},p=r.point&&modelPoint(r.point);
  if(r.kind==='triangleTiling'){items.push(...triangleTilingExportItems(o,r,state.view.model));continue;}
  if(state.view.model==='klein'){const K=H.klein;if(r.kind==='point')items.push({...base,kind:'point',point:K(r.point)});else if(r.kind==='measure')items.push({...base,kind:'label',point:K(r.point),text:texMathText(r.text)});else if(r.kind==='geodesic')items.push({...base,kind:'geodesic',geo:r.geo});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'klein'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.filter(z=>H.abs(z)<1-1e-9).map(K)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'klein'));continue;}
  if(state.view.model==='halfplane'){if(r.kind==='point')items.push({...base,kind:'point',point:p});else if(r.kind==='measure')items.push({...base,kind:'label',point:modelPoint(r.point),text:texMathText(r.text)});else if(r.kind==='polygon')items.push({...base,kind:'polygon',points:polygonGeodesicOutline(r.points,'halfplane'),...polygonExportFill(o)});else for(const branch of samplesFor(r))items.push({...base,kind:'path',points:branch.map(modelPoint)});if(o.label&&r.kind!=='measure'&&r.kind!=='tessellation')items.push(...labelItemsFor(o,r,'halfplane'));continue;}
@@ -2320,7 +2336,7 @@ function exportItems(forSvg=false){
 // The TikZ items of a shown measurement: the mark (a perpendicular, a segment, an angle arc, a fill) and a label
 // with the value in LaTeX (a fraction or a logarithm when the expression layer keeps it exact).
 function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupported')return[];const items=[];const M=model==='klein'?z=>H.klein(z):model==='halfplane'?z=>H.uhp(z):z=>z;
- const val=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?texMeasurementName(d.kind,d.labels)+' = ':'';
+ const val=o.gtriName?(d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:Number.isFinite(d.value)?Number(d.value).toFixed(state.decimals):'\\infty'):d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).body:exactTex(d.value,state.decimals),name=o.annotateName?(o.gtriName?gtriTexMeasurement(o,d).slice(1,-1).split(' = ')[0]:texMeasurementName(d.kind,d.labels))+' = ':'';
  const angleRatio=tex?1:(3*96/2.54)/state.view.scale;
  const label=(p,text,extra={})=>{const custom=o.labelOffset||o.labelPosition,metadata=custom?extra:{paperFixedLabel:true,vertex:M(d.kind==='angle'?d.at:d.anchor),...extra};return items.push({id:o.id+'-annotation',kind:'label',annotation:true,comment:`${o.id} measurement label`,point:p,text,screenTex:tex?undefined:tlabel(name,val),anchor:custom?'base west':'west',styleName:'measurementLabel',override:o.override?{...o.override}:undefined,paint:annotationPaint(o),...metadata});};
  const paths=[];
@@ -2331,7 +2347,7 @@ function annotationItems(o,model,tex){const d=measureData(o);if(d.kind==='unsupp
  if(d.kind==='angle'){const ratio=angleRatio;items.push({id:o.id+'-arc',kind:'angleArc',mark:true,comment:`${o.id} angle arc`,paperFixed:true,vertex:M(d.at),points:(d.arc||[]).flat().map(z=>H.add(d.at,H.scale(H.sub(z,d.at),ratio))).map(z=>M(z)),styleName:'measurement',override:o.override?{...o.override}:undefined});}
  if(d.kind==='area'&&d.points){items.push({id:o.id+'-area',kind:'polygon',mark:true,comment:`${o.id} area outline (geodesic sides)`,points:polygonGeodesicOutline(d.points,model),filled:true,fillOpacity:.08,fillExact:true,styleName:'measurement',override:o.override?{...o.override}:undefined});}
  if(d.kind!=='area')for(const [n,ps] of paths.entries())items.push({id:o.id+'-mark'+n,kind:'path',mark:true,comment:`${o.id} mark`,points:ps.map(z=>M(z)),styleName:'measurement',override:o.override?{...o.override}:undefined});
- const plainAngleValue=d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(measurementLabelPoint(o,d,model,tex),tex?tlabel(name,val):name+plainAngleValue);
+ const plainAngleValue=o.gtriName?(d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:Number.isFinite(d.value)?Number(d.value).toFixed(state.decimals):'∞'):d.kind==='angle'?formatAngle(d.value,state.decimals,state.angleUnit).text:(exactValue(d.value)||Number(d.value).toFixed(state.decimals));label(measurementLabelPoint(o,d,model,tex),tex?tlabel(name,val):name+plainAngleValue);
  return items;}
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
 function texMeasurementName(kind,labels){const L=(labels||[]).map(x=>x);
@@ -2345,7 +2361,7 @@ function exportTikZ(){refreshScreenTextBoxes();return tikzDocument(exportItems()
 function refreshScreenTextBoxes(){const layer=$('labelLayer');if(!layer)return;layoutLabelLayer();}
 function exportSvgSkeleton(){refreshScreenTextBoxes();
  const M=z=>toScreen(z),items=exportItems(true);
- for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
+ for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);
  }
  const texts=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type!=='text')continue;const it=textItem(o,state.view.model,M,null);if(it)texts.push(it);}
@@ -2365,7 +2381,7 @@ function exportSVG(){refreshScreenTextBoxes();
  // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
  const M=z=>toScreen(z);
  const items=exportItems(true);
- for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
+ for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type==='measure'||o.type==='gtri'||o.type==='tessellation'||!o.label||!objectPaint(o).labelVisible)continue;
   const r=resolve(o.id);if(!r||r.kind==='error')continue;const it=labelItem(o,r,state.view.model,M);if(it)items.push(it);}
  // text objects are added here, not by exportItems, so the SVG gets their boxes in the page's pixels
  const texts=[];for(const o of state.objects){if(!o.visible||!layerOK(o)||o.type!=='text')continue;const it=textItem(o,state.view.model,M,null);if(it)texts.push(it);}

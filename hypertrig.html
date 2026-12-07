@@ -35,7 +35,7 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 <h2>Intersection pattern</h2><div id="patterns" class="patterns"></div>
 <div class="row hint"><span id="dofText"></span><span class="crossed-state" id="crossedState" aria-live="polite"></span></div>
 <h2>Data</h2><div class="schematic"><div id="pairNames" class="hint"></div><div id="quantityInputs"></div></div>
-<div class="hint">I: intersecting (angle) · U: ultraparallel (orthogeodesic distance). An angle of 0 (or d = 0), from the field or its "ideal (0)" box, makes that pair asymptotic: an ideal vertex, and the 0 counts as one of the three data.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
+<div class="hint">I: intersecting (angle) · U: ultraparallel (orthogeodesic distance). A zero angle or distance, from the field or its "ideal (0)" box, makes that pair asymptotic: an ideal vertex, and the 0 counts as one of the three data.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
 <div id="status" role="status">Enter data, then solve.</div><div class="actions"><button id="solveBtn">Solve</button><button id="drawBtn" class="primary">Draw</button></div>
 <h2>Solutions</h2><div id="solutions" class="hint">No solution computed.</div>
 <h2>Identities used</h2><div id="identities"></div>
@@ -107,7 +107,7 @@ function lawS(p,v){return p.types.map((t,k)=>t==='I'?Math.sin(v[k]):t==='A'?0:Ma
 function sameType(p,i){return p.types[(i+1)%3]===p.types[(i+2)%3];}
 function finiteSide(p,i){return p.types[(i+1)%3]!=='A'&&p.types[(i+2)%3]!=='A';}
 function sidesL2(p,C,S){return [0,1,2].map(i=>{if(!finiteSide(p,i))return Infinity;const j=(i+1)%3,k=(i+2)%3,r=(C[i]+C[j]*C[k])/(S[j]*S[k]);return sameType(p,i)?Math.sign(r)*Math.acosh(Math.max(1,Math.abs(r))):Math.asinh(r);});}
-// Law data in the plain convention (C = cos θ | 1 | cosh d). Crossed hexagon: C_m = −cosh d_m for the
+// Law data in the plain convention (angle cos v | 1 | cosh v at U). Crossed hexagon: C_m = −cosh v_m for the
 // geodesic g_{m+1} that separates the other two; then all three signed sides are negative.
 function lawData(pattern,crossed,v){const p=getPattern(pattern);crossed=!!crossed;let C=lawC(p,crossed,v);const S=lawS(p,v);let signed=sidesL2(p,C,S),middle=null;
  if(p.name==='UUU'&&crossed){for(let m=0;m<3;m++){const Cm=v.map((x,k)=>(k===m?-1:1)*Math.cosh(x)),sm=sidesL2(p,Cm,S);if(sm.every(x=>x<0)){C=Cm;signed=sm;middle=m;break;}}}
@@ -140,7 +140,7 @@ function solve(pattern,crossed,given){const p=getPattern(pattern);if(!p)return {
    if(p.types.includes('I')&&angleIds.some(k=>Math.abs(c.figureVertices[k]-target[k])>1e-7))continue;
    const sol=decorate(p,gramCrossed,s.vertices,c);if(!sols.some(x=>sameSolution(x,sol)))sols.push(sol);}}
  if(!sols.length){
-  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − θ${k+1} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
+  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − ${['α','β','γ'][k]} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
   return {ok:false,error:lastError||'No solution.'};}
  return {ok:true,solutions:sols,method:(method||'')+(masks>1?' (interior-angle convention, spec 3c)':'')};}
 // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
@@ -148,8 +148,9 @@ function measuredSides(solution){const f=figure(solution),L=lawData(solution.pat
  return f.sides.map((sd,i)=>{if(!Number.isFinite(L.signed[i])||!sd.a||!sd.b)return Infinity;const rr=x=>x.x*x.x+x.y*x.y,d2=(sd.a.x-sd.b.x)**2+(sd.a.y-sd.b.y)**2;return Math.sign(L.signed[i])*Math.acosh(1+2*d2/((1-rr(sd.a))*(1-rr(sd.b))));});}
 function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!crossed;ctx=ctx||{};const sol=ctx.solution||null,out=[];
  const middle=sol&&sol.middle!=null?sol.middle:0;
- const vName=(k,tex)=>p.types[k]==='I'?(tex?`\\theta_${k+1}`:`θ${k+1}`):(tex?`d_${k+1}`:`d${k+1}`);
- const sub=['₁','₂','₃'];const sN=(i,tex)=>tex?`s_${i+1}`:`s${sub[i]}`;const vN=(k,tex)=>tex?vName(k,true):vName(k,false).replace(/[123]$/,m=>sub[m-1]);
+ const vertexNames=['α','β','γ'],vertexTex=['\\alpha','\\beta','\\gamma'],sideNames=['a','b','c'];
+ const vName=(k,tex)=>tex?vertexTex[k]:vertexNames[k];
+ const sN=i=>sideNames[i],vN=(k,tex)=>vName(k,tex);
  const Ct=(k,tex)=>p.types[k]==='I'?(tex?`\\cos ${vN(k,1)}`:`cos ${vN(k)}`):p.types[k]==='A'?'1':((p.name==='UUU'&&crossed&&k===middle)?'−':'')+(tex?`\\cosh ${vN(k,1)}`:`cosh ${vN(k)}`);
  const St=(k,tex)=>p.types[k]==='I'?(tex?`\\sin ${vN(k,1)}`:`sin ${vN(k)}`):(tex?`\\sinh ${vN(k,1)}`:`sinh ${vN(k)}`);
  const Phi=(i,tex)=>sameType(p,i)?(tex?`\\cosh ${sN(i,1)}`:`cosh ${sN(i)}`):(tex?`\\sinh ${sN(i,1)}`:`sinh ${sN(i)}`);
@@ -161,7 +162,7 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
  const rel=(a,b)=>Math.abs(a-b)/Math.max(1,Math.abs(a),Math.abs(b));
  const fin=[0,1,2].filter(i=>finiteSide(p,i));
  if(fin.some(i=>sameType(p,i)))add('Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.','\\text{signed sides}',()=>0);
- if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex k, θₖ = π − (the figure\'s interior angle).','\\theta_k=\\pi-\\text{interior angle at the crossing vertex}',()=>0);
+ if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex, the plain angle is π − the figure\'s interior angle.','\\text{plain angle}=\\pi-\\text{interior angle}',()=>0);
  if(p.name==='UUU'&&crossed)add(`Crossed hexagon: g${middle+1} separates the other two geodesics, so all three sides are negative.`,`g_${middle+1}\\text{ separates the other two}`,()=>0);
  for(const i of fin){const j=(i+1)%3,k=(i+2)%3;
   add(`${Phi(i)} = (${Ct(i)} + ${prod(Ct(j),Ct(k))}) / (${prod(St(j),St(k))})`,`${Phi(i,1)}=\\frac{${Ct(i,1)}+${prod(Ct(j,1),Ct(k,1),1)}}{${prod(St(j,1),St(k,1),1)}}`,
@@ -172,8 +173,8 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
   add(`${St(0)} / ${Psi(0)} = ${St(1)} / ${Psi(1)} = ${St(2)} / ${Psi(2)}`,`\\frac{${St(0,1)}}{${Psi(0,1)}}=\\frac{${St(1,1)}}{${Psi(1,1)}}=\\frac{${St(2,1)}}{${Psi(2,1)}}`,
    s=>{const D=L(s),m=measuredSides(s),r=[0,1,2].map(i=>D.S[i]/psiV(i,m[i]));return (Math.max(...r)-Math.min(...r))/Math.max(...r.map(Math.abs));});}
  if(p.name==='AAA')add('The ideal triangle is unique up to isometry.','\\alpha=\\beta=\\gamma=0',()=>0);
- if(p.name==='AAU')add('The orthogeodesic length d₃ is the only invariant; all sides are infinite.','d_3>0,\\quad s_1=s_2=s_3=\\infty',()=>0);
- if(p.name==='IAA')add('One finite angle; the other two vertices are ideal and every side is infinite.','0<\\theta_1<\\pi',()=>0);
+ if(p.name==='AAU')add('The orthogeodesic length γ is the only invariant; all sides are infinite.','\\gamma>0,\\quad a=b=c=\\infty',()=>0);
+ if(p.name==='IAA')add('One finite angle α; the other two vertices are ideal and every side is infinite.','0<\\alpha<\\pi',()=>0);
  // Spec 3d: right-angle subcases (plain figures only).
  const right=ctx.right||(sol&&sol.type==='plain'?[0,1,2].filter(k=>p.types[k]==='I'&&Math.abs(sol.vertices[k]-Math.PI/2)<1e-12):[]);
  const M=s=>measuredSides(s).map(Math.abs),A=(s,k)=>s.vertices[k];
@@ -215,7 +216,7 @@ const PAGE_FIGURE={III:'triangle',IIU:'quadrilateral',IUU:'pentagon',UUU:'hexago
 const isZeroQuantity=v=>v!==null&&v!==undefined&&Number.isFinite(v)&&Math.abs(v)<1e-12;
 function pageIdealSet(pagePattern,given,crossed){const ideal=new Set();(given||[]).forEach((v,i)=>{if(i>2)return;if(viewType(pagePattern,i)==='I'&&isZeroQuantity(v))ideal.add(i);if(viewType(pagePattern,i)==='U'&&isZeroQuantity(v))ideal.add(i);});return ideal;}
 function viewType(pagePattern,k){return pagePattern[k];}
-// A page pattern plus its ideal pairs is an internal pattern: I with angle 0 and U with d = 0 both become A.
+// A page pattern plus its ideal pairs is an internal pattern: zero angle or distance makes any vertex A.
 function internalPattern(pagePattern,ideal){const isIdeal=k=>ideal&&typeof ideal.has==='function'?ideal.has(k):Array.isArray(ideal)?!!ideal[k]:false;return [...pagePattern].map((t,k)=>isIdeal(k)?'A':t).join('');}
 // The engine's own pattern object for a type triplet the page produced (AII, IAI, ... are not in its list, but
 // its laws only need the types). Named engine patterns are passed through.
@@ -291,7 +292,7 @@ const BASE_FIGURE={III:'triangle',IIU:'quadrilateral with two right angles',IUU:
 const VERTEX_WORD={I:'intersect',A:'asymptotic',U:'ultraparallel'};
 function patternDescription(name){return name+': '+[...name].map(c=>VERTEX_WORD[c]||c).join(' · ');}
 const FIGURE_NAMES={III:'right triangle',IIA:'triangle with one ideal vertex and a right angle',IIU:'Lambert quadrilateral',IUU:'right-angled pentagon',IAU:'right angle with an ideal vertex'};
-const pairText=['g₂g₃','g₁g₃','g₁g₂'],sideText=['on g₁','on g₂','on g₃'];
+const pairText=['between b and c','between a and c','between a and b'],sideText=['side a','side b','side c'],vertexNames=['α','β','γ'],sideNames=['a','b','c'];
 function mini(name){const types=[...name],colours=['A','B','C'],lines=['M8 46C12 18 20 8 30 5','M6 30C20 24 34 22 46 18','M10 6C22 16 32 32 40 46'],styles={V:'',I:'stroke-dasharray="2 3"',U:'stroke-dasharray="6 3"'};const body=lines.map((d,i)=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" ${styles[types[i]]}/>`).join('');return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" stroke-width=".8" opacity=".35"/>${body}</svg>`;}
 // Representative figures for the picker: angles about 1 rad, orthogeodesic lengths about 0.5.
 // Representative figures per base pattern, chosen so the truncated figure is large and the hyperideal
@@ -302,7 +303,7 @@ const SHOWCASE_DATA={III:[0.7,0.8,0.9],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0]
 // Each icon's Klein outline crosses itself close to the disk's centre into two comparable lobes (ratios .98,
 // .95 and 1.00), each 8-11 px wide at picker size (~64 x 52): no hairline lobe on an edge.
 // Crossed icon data, chosen so GTRI.figure builds a crossed figure, GTRI.classify calls the same data crossed, and the
-// data the UI would enter (IIU: θ1, θ2, d3; IUU: θ1, d1, d3) solve to the crossed solution drawn here. The Klein
+// data the UI would enter (IIU: α, β, γ; IUU: α, β, γ) solve to the crossed solution drawn here. The Klein
 // outline self-intersects; hypertrig.test.mjs asserts all of that, and iconFigure refuses anything else (no fallback).
 const SHOWCASE_CROSSED={IIU:[0.08,3.02,1.73],IUU:[3.0,0.08,1.73],UUU:[0.68,2.03,0.68]};
 const ICON_CACHE=new Map();
@@ -405,15 +406,15 @@ function figureName(){const internal=internalOfPage(),base=idealFigureName(inter
 function pattern(){return pagePatternDef();}
 // A pair fixed to 0 (ideal) has no free value; a side next to an ideal ultraparallel pair is infinite because
 // the truncated figure has no such side. (Spec 3e.)
-// Side s_i runs from vertex i+2 to vertex i+1 (the engine's convention), so it is infinite when the ideal pair
+// Side a, b or c runs between the other two vertices (the engine's convention), so it is infinite when the ideal pair
 // sits at vertex i+1 or i+2: the figure passes through that ideal vertex.
 function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)?'0':null;
  const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
-function quantityName(i){return i<3?(idealPairs.has(i)?'0':currentPattern[i]==='I'?'θ':'d')+(i+1):'s'+(i-2);}
+function quantityName(i){return i<3?(idealPairs.has(i)?'0':vertexNames[i]):sideNames[i-3];}
 function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;renderSolutions();renderFigure();}
 function refreshPanel(){const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossedState').textContent=window.crossedOn?'crossed figure':'';$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
  for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false">`;const input=row.lastChild;
-  // Spec 3e: an "ideal (0)" checkbox on each pair. Checking it makes the pair asymptotic (angle 0, or d = 0),
+  // An "ideal (0)" checkbox on each pair. Checking it makes the pair asymptotic (zero angle or distance),
   // disables the field and counts the 0 as one of the data.
   if(i<3){const wrap=document.createElement('label');wrap.className='ideal-pair';wrap.title='Ideal pair (0): asymptotic, and 0 counts as a given datum';const cb=document.createElement('input');cb.type='checkbox';cb.className='idealbox';cb.dataset.i=i;cb.checked=idealPairs.has(i);wrap.append(cb,document.createTextNode(' ideal (0)'));cb.onchange=e=>{setIdealPair(i,e.target.checked);refreshPanel();checkInputs();renderSolutions();renderIdentities();};row.appendChild(wrap);}
   if(i<3&&currentPattern[i]==='I'&&!idealPairs.has(i)){const wrap=document.createElement('label');wrap.className='right-angle';wrap.title='Right angle (π/2) at this vertex';const cb=document.createElement('input');cb.type='checkbox';cb.className='rightbox';cb.dataset.i=i;cb.checked=rightAngles.has(i);wrap.append(cb,document.createTextNode(' 90°'));cb.onchange=e=>{if(e.target.checked){rightAngles.add(i);setIdealPair(i,false);}else rightAngles.delete(i);const field=$(`q${i}`);if(e.target.checked){field.value='π/2';field.dataset.source='pi/2';}else if(field.dataset.source==='pi/2'){field.value='';delete field.dataset.source;}refreshPanel();checkInputs();renderSolutions();renderIdentities();};row.appendChild(wrap);}
@@ -428,7 +429,7 @@ function offerAlternative(result){const alt=result.alternative;if(!alt)return;co
 function solveAndDraw(){try{const p=pattern(),input=numericInputs();$('status').className='';const result=pageSolve(currentPattern,idealPairs,input.values,!!window.crossedOn);lastSolve=result;if(!result.ok){solutions=[];currentFigure=null;$('status').className='error';$('status').textContent=result.error;offerAlternative(result);renderSolutions();renderFigure();return;}$('status').className='ok';$('status').textContent=`${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;solutions=result.solutions.map(x=>solutionForPage(x,currentPattern,idealPairs));selected=Math.min(selected,solutions.length-1);renderSolutions(input.strings);renderIdentities();drawSelected();}catch(e){$('status').className='error';$('status').textContent=e.message;}}
 function fmt(v){return Number.isFinite(v)?Number(v).toFixed(decimals):v===Infinity?'∞':String(v);}
 function fmtAngle(v,tex=false){const ratio=v/Math.PI;if(Number.isFinite(ratio)&&Math.abs(ratio*12-Math.round(ratio*12))<1e-9&&Math.round(ratio*12)!==0){const p=Math.round(ratio*12);const num=p%12===0?p/12:p,den=p%12===0?1:12;const s=num===1?'π':num+'π';return tex?(den===1?'\\pi':`\\frac{${num}\\pi}{${den}}`):(den===1?s:s+'/'+den);}return fmt(v);}
-function solutionType(s,a=basisPattern()){if(s.type!=='crossed')return 'plain';if(a==='UUU'&&s.middle!=null)return `crossed · g${s.middle+1} separates the other two`;return `crossed · crossing vertex ${s.crossingVertex!=null?'θ'+(s.crossingVertex+1):'—'}`;};
+function solutionType(s,a=basisPattern()){if(s.type!=='crossed')return 'plain';if(a==='UUU'&&s.middle!=null)return `crossed · line ${sideNames[s.middle]} separates the other two`;return `crossed · crossing vertex ${s.crossingVertex!=null?vertexNames[s.crossingVertex]:'—'}`;};
 // The figure's own pattern: the drawn solution's pattern (the toggle's pattern when nothing is drawn).
 function basisPattern(){return (solutions[selected]&&solutions[selected].pattern)||internalOfPage();}
 function renderSolutions(strings=Array(6).fill(null)){const host=$('solutions');host.innerHTML='';
@@ -437,8 +438,8 @@ function renderSolutions(strings=Array(6).fill(null)){const host=$('solutions');
 function selectedSolution(){return solutions[selected]||null;}
 function renderIdentities(){const host=$('identities');host.innerHTML='';// The engine's identities take an engine pattern: the drawn solution's, else the page's mapped internal one.
  const sol=solutions[selected]||null,lawPattern=(solutions[selected]&&solutions[selected].pattern)||internalOfPage(),right=[...rightAngles].filter(k=>currentPattern[k]==='I'&&!idealPairs.has(k));
- if(lawPattern.includes('I')&&!!window.crossedOn&&lawPattern!=='III'){const note=document.createElement('div');note.className='identity note';note.textContent='a crossed figure uses the same three geodesics as a plain one; at the crossing vertex the laws use θ = π − interior angle';note.dataset.note='crossed';host.appendChild(note);}
- const name=figureName();if(name){const n=document.createElement('div');n.className='identity figname';n.dataset.figure=name;n.innerHTML=`<span>Figure: <b>${name}</b>${right.length?` (right angle at ${right.map(k=>'θ'+(k+1)).join(', ')})`:''}</span>`;host.appendChild(n);}
+ if(lawPattern.includes('I')&&!!window.crossedOn&&lawPattern!=='III'){const note=document.createElement('div');note.className='identity note';note.textContent='a crossed figure uses the same three geodesics as a plain one; at the crossing vertex the plain angle is π − the interior angle';note.dataset.note='crossed';host.appendChild(note);}
+ const name=figureName();if(name){const n=document.createElement('div');n.className='identity figname';n.dataset.figure=name;n.innerHTML=`<span>Figure: <b>${name}</b>${right.length?` (right angle at ${right.map(k=>vertexNames[k]).join(', ')})`:''}</span>`;host.appendChild(n);}
  for(const identity of GTRI.identities(enginePatternForDisplay(lawPattern),!!window.crossedOn,{solution:sol,right})){const div=document.createElement('div');div.className='identity';const span=document.createElement('span');span.textContent=identity.text;const b=document.createElement('button');b.textContent='Copy LaTeX';b.onclick=()=>copyText(identity.latex,b);div.append(span,b);host.appendChild(div);}}
 function copyText(text,b){const done=()=>{const old=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=old,800);};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(done);else{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done();}}
 function escapeHTML(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -487,11 +488,11 @@ function figureSVG(f,rotation=0,exporting=true,theme='light'){
  const path=pts=>pts.map((p,i)=>`${i?'L':'M'}${P(p).x.toFixed(3)},${P(p).y.toFixed(3)}`).join(' ');
  const label=(cls,anchor,dx,dy,colour,text)=>{const n=labelNormal(curves,anchor),m=P(anchor);return `<text class="figlabel" data-label="${cls}" x="${(m.x+n.x*dx).toFixed(1)}" y="${(m.y-n.y*dy+4).toFixed(1)}" text-anchor="middle" fill="${colour}" font-size="13" stroke="${bg}" stroke-width="3" paint-order="stroke">${text}</text>`;};
  let body='';
- for(let i=0;i<3;i++){const g=f.geodesics[i];body+=`<path d="${path(geoSamples(g,g.a,g.b,96))}" fill="none" stroke="${muted}" stroke-width="1.2"/>`;const p=P(g.a);body+=`<text x="${p.x}" y="${p.y}" fill="${muted}" font-size="12">g${i+1}</text>`;}
- for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label('d'+(k+1),{x:(a.x+b.x)/2,y:(a.y+b.y)/2},22,22,measure,`d${k+1}=${fmt(f.quantities[k])}`);}
- for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label('s'+(side.line+1),{x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},24,24,accent,`s${side.line+1}=${Number.isFinite(side.length)?fmt(side.length):'∞'}`);}
- for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=pattern().types[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label('θ'+(k+1),f.points[k],26,-26,accent,`θ${k+1}=${fmtAngle(f.quantities[k])}`);}
- const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at θ'+(crossing+1):''}`;f.caption=figureName();
+ for(let i=0;i<3;i++){const g=f.geodesics[i];body+=`<path d="${path(geoSamples(g,g.a,g.b,96))}" fill="none" stroke="${muted}" stroke-width="1.2"/>`;const p=P(g.a);body+=`<text x="${p.x}" y="${p.y}" fill="${muted}" font-size="12">${sideNames[i]}</text>`;}
+ for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label(vertexNames[k],{x:(a.x+b.x)/2,y:(a.y+b.y)/2},22,22,measure,`${vertexNames[k]}=${fmt(f.quantities[k])}`);}
+ for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label(sideNames[side.line],{x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},24,24,accent,`${sideNames[side.line]}=${Number.isFinite(side.length)?fmt(side.length):'∞'}`);}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=pattern().types[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],f.points[k],26,-26,accent,`${vertexNames[k]}=${fmtAngle(f.quantities[k])}`);}
+ const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at '+vertexNames[crossing]:''}`;f.caption=figureName();
  return `<svg xmlns="http://www.w3.org/2000/svg" data-generator="HyperTrig" viewBox="0 0 640 640" role="img" aria-label="${caption} generalized triangle"><metadata>Generated by HyperTrig</metadata><title>${caption}</title><rect width="640" height="640" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text class="figcaption" x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
 }
 function download(name,text,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -500,10 +501,10 @@ function tikz(f,rotation=0){
  const point=p=>{const r=rotatePoint(p,rotation);return `(${r.x.toFixed(7)},${r.y.toFixed(7)})`;},path=(pts,style='')=>`\\draw[${style}] ${pts.map(point).join(' -- ')};`,curves=figureCurves(f);
  const label=(anchor,dx,dy,text,style)=>{const n=labelNormal(curves,anchor),q={x:anchor.x+n.x*dx,y:anchor.y+n.y*dy};return `\\node[${style},anchor=center,font=\\footnotesize] at ${point(q)} {$${text}$};\n`;};
  let out='% HyperTrig generalized triangle\n\\documentclass[tikz,border=5pt]{standalone}\n\\tikzset{gtri side/.style={},gtri construction/.style={gray},gtri measure/.style={orange!80!black}}\n\\begin{document}\n\\begin{tikzpicture}[scale=4,line cap=round,line join=round]\n\\draw (0,0) circle (1);\n';
- for(let i=0;i<3;i++){const g=f.geodesics[i];out+=path(geoSamples(g,g.a,g.b,96),'gtri construction,thin')+'\n'+label(g.a,.06,.06,`g_{${i+1}}`,'gtri construction');}
- for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},.08,.08,`d_{${k+1}} = ${texMathValue(f.quantities[k])}`,'gtri measure');}
- for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label({x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},.086,.086,`s_{${side.line+1}} = ${texMathValue(side.length)}`,'gtri side');}
- for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,.09,-.09,`\\theta_{${k+1}} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
+ for(let i=0;i<3;i++){const g=f.geodesics[i];out+=path(geoSamples(g,g.a,g.b,96),'gtri construction,thin')+'\n'+label(g.a,.06,.06,sideNames[i],'gtri construction');}
+ for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},.08,.08,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k])}`,'gtri measure');}
+ for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label({x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},.086,.086,`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,.09,-.09,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
  out+='\\end{tikzpicture}\n\\end{document}\n';return out;
 }
 function tikzKlein(f,rotation=0){
@@ -520,10 +521,10 @@ function tikzKlein(f,rotation=0){
  if(c.corners.length>=3)out+=`\\draw[gtri side,thick,fill=blue!12] ${c.corners.map(R).join(' -- ')} -- cycle;\n`;
  for(const v of c.H){if(v.type==='U')continue;out+=v.type==='I'?`\\fill ${R(v.point)} circle (.03);\n`:`\\draw[gtri side] ${R(v.point)} circle (.03);\n`;}
  for(const v of c.H)if(v.type==='U')out+=`\\draw[gtri side] (${R(v.h).slice(1,-1)}) ++(-.03,-.03) rectangle ++(.06,.06);\n`;
- for(let i=0;i<3;i++)out+=label(c.lines[i].a,`g_{${i+1}}`,'gtri construction');
- for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(middle(v.feet[0].x,v.feet[1].x),`d_{${v.k+1}} = ${texMathValue(f.quantities[v.k])}`,'gtri measure');
- for(const side of f.sides)if(side.a&&side.b)out+=label(middle(kleinDisk(side.a),kleinDisk(side.b)),`s_{${side.line+1}} = ${texMathValue(side.length)}`,'gtri side');
- for(let k=0;k<3;k++)if(f.points[k]){const p=kleinDisk(f.points[k]);if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,`\\theta_{${k+1}} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
+ for(let i=0;i<3;i++)out+=label(c.lines[i].a,sideNames[i],'gtri construction');
+ for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(middle(v.feet[0].x,v.feet[1].x),`\\${['alpha','beta','gamma'][v.k]} = ${texMathValue(f.quantities[v.k])}`,'gtri measure');
+ for(const side of f.sides)if(side.a&&side.b)out+=label(middle(kleinDisk(side.a),kleinDisk(side.b)),`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');
+ for(let k=0;k<3;k++)if(f.points[k]){const p=kleinDisk(f.points[k]);if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
  return out+'\\end{tikzpicture}\n\\end{document}\n';
 }
 // Saved files keep the internal pattern (spec 3e) so older readers see the figure they know; the page pattern
@@ -541,6 +542,6 @@ setCrossed(false);setPickerButton('UUU');currentPattern='UUU';buildPatterns();re
 window.GTRIPage={get pattern(){return currentPattern;},get ideal(){return [...idealPairs];},setCrossed:(on)=>{setCrossed(on);refreshPanel();},setIdeal:(k,on)=>{setIdealPair(k,on);refreshPanel();checkInputs();renderSolutions();renderIdentities();},solve:()=>solveAndDraw(),set:(i,v)=>{const e=$(`q${i}`);e.value=v;e.disabled=false;e.dispatchEvent(new Event('input',{bubbles:true}));},state:()=>({pattern:currentPattern,crossed:!!window.crossedOn,picker:window.currentPicker,ideal:[...idealPairs],solutions:solutions.map(x=>({pattern:x.pattern,quantities:x.quantities,display:x.displayQuantities})),figure:figureName(),internals:(typeof internalOfPage==='function'?internalOfPage():null),status:$('status').textContent}),pageSolve:(pp,ide,given,crossed)=>pageSolve(pp,ide,given,crossed)};
 // Page errors are shown in the status bar instead of vanishing into the console.
 window.addEventListener('error',e=>{const st=document.getElementById('status');if(st){st.className='error';st.textContent='Page error: '+(e.message||'unknown');}});
-// The opening figure is UUU with d1 = d2 = d3 = acosh 2: the picker, the fields, the hint and the drawing agree.
+// The opening figure is UUU with α = β = γ = acosh 2: the picker, the fields, the hint and the drawing agree.
 (currentPattern!=='UUU'&&(setPickerButton('UUU'),currentPattern='UUU',refreshPanel()));for(let i=0;i<3;i++)$(`q${i}`).value='acosh(2)';checkInputs();solveAndDraw();
 </script></body></html>

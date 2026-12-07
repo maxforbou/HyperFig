@@ -643,6 +643,21 @@ else{
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+ test('a placed UUU exports only its drawn geometry with decimal standard-triangle labels',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const setup=await page.evaluate(()=>{renderCache.clear();const fr=window.HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.state.view.model='disk';gtriPlace({variant:'UUU',base:'UUU',crossed:false,ideal:[],internal:'UUU',given:gtriDefault('UUU'),solutionIndex:0},{x:0,y:0});fr.render();setTool('generalizedTriangle');const c=fr.state.objects.find(o=>o.type==='gtri'),children=fr.state.objects.filter(o=>o.groupId===c.id),items=fr.exportItems(),perp=children.find(o=>o.partKey==='measure-perp0');return{children:children.map(o=>({type:o.type,key:o.partKey,visible:o.visible,label:o.label,style:o.style})),points:items.filter(i=>i.kind==='point').length,nameBoxes:items.filter(i=>i.kind==='label'&&!i.annotation).length,construction:items.filter(i=>i.kind==='geodesic').map(i=>i.styleName),label:measureText(perp,measureData(perp)),tex:annotationItems(perp,'disk',true).at(-1).text,patterns:document.querySelectorAll('#gtPatterns [data-gtri-variant]').length,idealBoxes:document.querySelectorAll('#gtFields input[type=checkbox]').length,caption:fr.exportTikZ().includes('Generalized triangle UUU'),tikz:fr.exportTikZ(),full:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,cropped:makeTikZSources({output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex}});
+   assert(setup.children.filter(o=>o.type==='point').every(o=>!o.visible&& !o.label),'GTRI helper points are hidden and unnamed');
+   assert(setup.points===0&&setup.nameBoxes===0&&!setup.caption,'export has no helper dots, name boxes or controller caption: '+JSON.stringify(setup));
+   assert(setup.children.filter(o=>o.type==='geodesic').every(o=>o.style==='construction')&&setup.construction.length===6&&setup.construction.every(x=>x==='construction'),'all carrier and perpendicular geodesics retain construction style');
+   assert((setup.tikz.match(/\\hypGeodesic\[construction/g)||[]).length===6,'TikZ keeps all six construction geodesics');
+   assert(setup.label==='α = 0.90'&&setup.tex==='$\\alpha = 0.90$',`decimal UUU vertex label: ${setup.label} / ${setup.tex}`);
+   assert(!setup.tikz.includes('s(d')&&!setup.tikz.includes('s(s')&&!setup.tikz.includes('Generalized triangle UUU'),'generic measurement names and controller text stay out of TikZ');
+   assert(setup.patterns===7&&setup.idealBoxes===3,'seven HyperTrig-style picker icons and three labelled ideal toggles');
+   if(latexCheck.status===0){compileTikZ('hyperfig-gtri-uuu-round46-full',setup.full,true);compileTikZ('hyperfig-gtri-uuu-round46-cropped',setup.cropped,true);}
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig',async()=>{
   const {browser,page,errors}=await launch();
   try{

@@ -62,7 +62,7 @@ function lawS(p,v){return p.types.map((t,k)=>t==='I'?Math.sin(v[k]):t==='A'?0:Ma
 function sameType(p,i){return p.types[(i+1)%3]===p.types[(i+2)%3];}
 function finiteSide(p,i){return p.types[(i+1)%3]!=='A'&&p.types[(i+2)%3]!=='A';}
 function sidesL2(p,C,S){return [0,1,2].map(i=>{if(!finiteSide(p,i))return Infinity;const j=(i+1)%3,k=(i+2)%3,r=(C[i]+C[j]*C[k])/(S[j]*S[k]);return sameType(p,i)?Math.sign(r)*Math.acosh(Math.max(1,Math.abs(r))):Math.asinh(r);});}
-// Law data in the plain convention (C = cos θ | 1 | cosh d). Crossed hexagon: C_m = −cosh d_m for the
+// Law data in the plain convention (angle cos v | 1 | cosh v at U). Crossed hexagon: C_m = −cosh v_m for the
 // geodesic g_{m+1} that separates the other two; then all three signed sides are negative.
 function lawData(pattern,crossed,v){const p=getPattern(pattern);crossed=!!crossed;let C=lawC(p,crossed,v);const S=lawS(p,v);let signed=sidesL2(p,C,S),middle=null;
  if(p.name==='UUU'&&crossed){for(let m=0;m<3;m++){const Cm=v.map((x,k)=>(k===m?-1:1)*Math.cosh(x)),sm=sidesL2(p,Cm,S);if(sm.every(x=>x<0)){C=Cm;signed=sm;middle=m;break;}}}
@@ -95,7 +95,7 @@ function solve(pattern,crossed,given){const p=getPattern(pattern);if(!p)return {
    if(p.types.includes('I')&&angleIds.some(k=>Math.abs(c.figureVertices[k]-target[k])>1e-7))continue;
    const sol=decorate(p,gramCrossed,s.vertices,c);if(!sols.some(x=>sameSolution(x,sol)))sols.push(sol);}}
  if(!sols.length){
-  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − θ${k+1} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
+  if(otherType){const alt=alternatives[0],k=alt.crossingVertex,detail=k==null?'':` with angle π − ${['α','β','γ'][k]} = ${Number(alt.vertices[k].toFixed(6))}`;return {ok:false,error:`No ${crossed?'crossed':'convex'} figure: these data give the ${crossed?'plain':'crossed'} figure ${alt.crossed?'×':''}${p.name}${detail}.`,alternative:alt,alternatives};}
   return {ok:false,error:lastError||'No solution.'};}
  return {ok:true,solutions:sols,method:(method||'')+(masks>1?' (interior-angle convention, spec 3c)':'')};}
 // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
@@ -103,8 +103,9 @@ function measuredSides(solution){const f=figure(solution),L=lawData(solution.pat
  return f.sides.map((sd,i)=>{if(!Number.isFinite(L.signed[i])||!sd.a||!sd.b)return Infinity;const rr=x=>x.x*x.x+x.y*x.y,d2=(sd.a.x-sd.b.x)**2+(sd.a.y-sd.b.y)**2;return Math.sign(L.signed[i])*Math.acosh(1+2*d2/((1-rr(sd.a))*(1-rr(sd.b))));});}
 function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!crossed;ctx=ctx||{};const sol=ctx.solution||null,out=[];
  const middle=sol&&sol.middle!=null?sol.middle:0;
- const vName=(k,tex)=>p.types[k]==='I'?(tex?`\\theta_${k+1}`:`θ${k+1}`):(tex?`d_${k+1}`:`d${k+1}`);
- const sub=['₁','₂','₃'];const sN=(i,tex)=>tex?`s_${i+1}`:`s${sub[i]}`;const vN=(k,tex)=>tex?vName(k,true):vName(k,false).replace(/[123]$/,m=>sub[m-1]);
+ const vertexNames=['α','β','γ'],vertexTex=['\\alpha','\\beta','\\gamma'],sideNames=['a','b','c'];
+ const vName=(k,tex)=>tex?vertexTex[k]:vertexNames[k];
+ const sN=i=>sideNames[i],vN=(k,tex)=>vName(k,tex);
  const Ct=(k,tex)=>p.types[k]==='I'?(tex?`\\cos ${vN(k,1)}`:`cos ${vN(k)}`):p.types[k]==='A'?'1':((p.name==='UUU'&&crossed&&k===middle)?'−':'')+(tex?`\\cosh ${vN(k,1)}`:`cosh ${vN(k)}`);
  const St=(k,tex)=>p.types[k]==='I'?(tex?`\\sin ${vN(k,1)}`:`sin ${vN(k)}`):(tex?`\\sinh ${vN(k,1)}`:`sinh ${vN(k)}`);
  const Phi=(i,tex)=>sameType(p,i)?(tex?`\\cosh ${sN(i,1)}`:`cosh ${sN(i)}`):(tex?`\\sinh ${sN(i,1)}`:`sinh ${sN(i)}`);
@@ -116,7 +117,7 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
  const rel=(a,b)=>Math.abs(a-b)/Math.max(1,Math.abs(a),Math.abs(b));
  const fin=[0,1,2].filter(i=>finiteSide(p,i));
  if(fin.some(i=>sameType(p,i)))add('Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.','\\text{signed sides}',()=>0);
- if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex k, θₖ = π − (the figure\'s interior angle).','\\theta_k=\\pi-\\text{interior angle at the crossing vertex}',()=>0);
+ if(crossed&&p.types.includes('I')&&p.name!=='III')add('Crossed figure: the laws use the plain convention. At the crossing vertex, the plain angle is π − the figure\'s interior angle.','\\text{plain angle}=\\pi-\\text{interior angle}',()=>0);
  if(p.name==='UUU'&&crossed)add(`Crossed hexagon: g${middle+1} separates the other two geodesics, so all three sides are negative.`,`g_${middle+1}\\text{ separates the other two}`,()=>0);
  for(const i of fin){const j=(i+1)%3,k=(i+2)%3;
   add(`${Phi(i)} = (${Ct(i)} + ${prod(Ct(j),Ct(k))}) / (${prod(St(j),St(k))})`,`${Phi(i,1)}=\\frac{${Ct(i,1)}+${prod(Ct(j,1),Ct(k,1),1)}}{${prod(St(j,1),St(k,1),1)}}`,
@@ -127,8 +128,8 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
   add(`${St(0)} / ${Psi(0)} = ${St(1)} / ${Psi(1)} = ${St(2)} / ${Psi(2)}`,`\\frac{${St(0,1)}}{${Psi(0,1)}}=\\frac{${St(1,1)}}{${Psi(1,1)}}=\\frac{${St(2,1)}}{${Psi(2,1)}}`,
    s=>{const D=L(s),m=measuredSides(s),r=[0,1,2].map(i=>D.S[i]/psiV(i,m[i]));return (Math.max(...r)-Math.min(...r))/Math.max(...r.map(Math.abs));});}
  if(p.name==='AAA')add('The ideal triangle is unique up to isometry.','\\alpha=\\beta=\\gamma=0',()=>0);
- if(p.name==='AAU')add('The orthogeodesic length d₃ is the only invariant; all sides are infinite.','d_3>0,\\quad s_1=s_2=s_3=\\infty',()=>0);
- if(p.name==='IAA')add('One finite angle; the other two vertices are ideal and every side is infinite.','0<\\theta_1<\\pi',()=>0);
+ if(p.name==='AAU')add('The orthogeodesic length γ is the only invariant; all sides are infinite.','\\gamma>0,\\quad a=b=c=\\infty',()=>0);
+ if(p.name==='IAA')add('One finite angle α; the other two vertices are ideal and every side is infinite.','0<\\alpha<\\pi',()=>0);
  // Spec 3d: right-angle subcases (plain figures only).
  const right=ctx.right||(sol&&sol.type==='plain'?[0,1,2].filter(k=>p.types[k]==='I'&&Math.abs(sol.vertices[k]-Math.PI/2)<1e-12):[]);
  const M=s=>measuredSides(s).map(Math.abs),A=(s,k)=>s.vertices[k];
