@@ -79,7 +79,7 @@ I['ray']=(path("M14.78 7.51A13 13 0 0 0 8.49 1.22","st thin")+path("M3 13L12.19 
   +dot(3,13)+dot(7.6,8.4))
 # midpoint: symmetric arc, so the midpoint is its apex; equal ticks at the quarter points, normal to the arc
 _r=14.0; _c=complex(8,10.4+_r-3.0)            # arc apex at (8, 10.4-3.0+...) below
-_a=math.asin(6.0/_r)                           # half-angle: endpoints at x = 8 +- 6
+_a=math.asin(5.6/_r)                           # half-angle: endpoints at x = 8 +- 6
 _pt=lambda t: _c+_r*complex(math.sin(t),-math.cos(t))
 _A,_B,_M=_pt(-_a),_pt(_a),_pt(0)
 _tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(math.sin(t),-math.cos(t)))
