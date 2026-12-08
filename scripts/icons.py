@@ -77,9 +77,14 @@ I['segment']=path("M3.2 12.2A13 13 0 0 1 12.8 4.6","st result")+dot(3.2,12.2)+do
 # ray: from the disk centre (bottom left) straight out to the boundary, which a piece of the boundary circle shows
 I['ray']=(path("M14.78 7.51A13 13 0 0 0 8.49 1.22","st thin")+path("M3 13L12.19 3.81","st result")
   +dot(3,13)+dot(7.6,8.4))
-# midpoint: segment with two equal ticks, result point in the middle
-I['midpoint']=(path("M2.2 11.2A14 14 0 0 1 13.8 6.2","st")+dot(2.2,11.2)+dot(13.8,6.2)+dot(8.1,8.05,1.45,True)
-  +path("M4.6 8.4L5.5 10.2M10.6 6.2L11.2 8.1","st thin"))
+# midpoint: symmetric arc, so the midpoint is its apex; equal ticks at the quarter points, normal to the arc
+_r=14.0; _c=complex(8,10.4+_r-3.0)            # arc apex at (8, 10.4-3.0+...) below
+_a=math.asin(6.0/_r)                           # half-angle: endpoints at x = 8 +- 6
+_pt=lambda t: _c+_r*complex(math.sin(t),-math.cos(t))
+_A,_B,_M=_pt(-_a),_pt(_a),_pt(0)
+_tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(math.sin(t),-math.cos(t)))
+I['midpoint']=(path(f"M{P(_A)}A{f(_r)} {f(_r)} 0 0 1 {P(_B)}","st")+dot(_A.real,_A.imag)+dot(_B.real,_B.imag)
+  +path(_tick(-_a/2)+_tick(_a/2),"st thin")+dot(_M.real,_M.imag,1.45,True))
 # perpendicular bisector
 I['bisector']=(path("M2.2 10.6Q8 8.7 13.8 10.6","st")+dot(2.4,10.55)+dot(13.6,10.55)
   +path("M8.3 1.8Q7.7 8 8.3 14.4","st result")
