@@ -21,7 +21,8 @@ function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 vm.runInContext('const H=HyperGeometry;\n'+extract('// ==== ISOMETRY (pure, Node-testable) ====','// ==== END ISOMETRY ===='),context,{filename:'index.html#isometry'});
 vm.runInContext(extract('// ==== COORDINATE GRIDS (pure, Node-testable) ====','// ==== END COORDINATE GRIDS ===='),context,{filename:'index.html#coordinate-grids'});
-const ISO=P('ISO'),GRID=P('GRID');
+vm.runInContext(extract('// ==== GROUP DOMAIN (pure, Node-testable) ====','// ==== END GROUP DOMAIN ===='),context,{filename:'index.html#group-domain'});
+const ISO=P('ISO'),GRID=P('GRID'),DOMAIN=P('HyperDomain');
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
 function sideMidpoint(a,b){const f=H.canonical(H.geodesicFromPoints(a,b));return f.inv(C(Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2),0));}
 // Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
@@ -648,6 +649,44 @@ test('angle units cover radians, degrees, pi coefficients and exact small-denomi
  const a=vm.runInContext('annotationText',context)(null,'angle',Math.PI/3,2,null,'pi');
  eq(a.text,'π/3');eq(a.tex,'$\\frac{\\pi}{3}$');
 });
+test('Round 72 group-domain engine stays in sync and its preset topology and areas are exact',()=>{
+ const synced=spawnSync(process.execPath,['scripts/sync-domain.mjs','--check'],{cwd:root,encoding:'utf8',timeout:30000});assert(synced.status===0,synced.stderr||synced.stdout);
+ for(let g=2;g<=6;g++){
+  const d=DOMAIN.preset('g'+g),v=DOMAIN.validateSurface(d.points,d.pairs),expected=4*Math.PI*(g-1);
+  close(H.polygonArea(d.points),expected,2e-9,'regular 4g area');assert(v.valid&&v.type==='closed'&&v.cycles.length===1,'standard 4g vertex cycle: '+JSON.stringify(v));close(v.cycles[0].sum,H.TAU,2e-9,'standard 4g angle sum');assert(d.pairs.length===2*g,'two side pairings per genus');
+ }
+ const bolza=DOMAIN.preset('bolza'),bv=DOMAIN.validateSurface(bolza.points,bolza.pairs);close(H.polygonArea(bolza.points),4*Math.PI,2e-9,'Bolza area');for(const angle of H.polygonAngles(bolza.points))close(angle,Math.PI/4,1e-10,'Bolza interior angle');assert(bv.valid&&bv.cycles.length===1,'Bolza cycle');
+ const capped=DOMAIN.preset('g2'),generators=[...DOMAIN.augmentPairs(capped.points,capped.pairs).values()];for(const expand of[()=>DOMAIN.normalSurfaceLayers(capped.points,capped.pairs,8),()=>DOMAIN.genericLayers(capped.points,generators,8)]){let guard='';try{expand();}catch(e){guard=e.message;}assert(guard.includes('20,000 polygons'),'deep expansion needs a polygon guard: '+guard);}
+ const klein=DOMAIN.preset('klein'),kv=DOMAIN.validateSurface(klein.points,klein.pairs);close(H.polygonArea(klein.points),8*Math.PI,3e-9,'Klein area');for(const angle of H.polygonAngles(klein.points))close(angle,2*Math.PI/7,1e-10,'Klein interior angle');assert(kv.valid&&kv.cycles.length===2&&kv.cycles.every(c=>c.vertices.length===7),'Klein needs two seven-vertex cycles: '+JSON.stringify(kv));for(const c of kv.cycles)close(c.sum,H.TAU,3e-9,'Klein cycle angle sum');
+});
+
+test('Round 72 normal forms preserve random group words through length twelve',()=>{
+ let seed=0x72d04a1;const random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+ for(const g of[2,3]){
+  assert(DOMAIN.normalForm(DOMAIN.relator(g),g).length===0,'the surface relator reduces to identity');
+  const d=DOMAIN.preset('g'+g),recipes=[...DOMAIN.augmentPairs(d.points,d.pairs).values()];
+  const transform=w=>{let T=ISO.identity();for(const letter of w){const gen=recipes.find(r=>r.source<r.target?r.index===letter:-r.index===letter);assert(gen,'missing generator '+letter);T=ISO.compose(gen.map,T);}return T;};
+  for(let k=0;k<250;k++){
+   const length=Math.floor(random()*13),w=Array.from({length},()=>{let x=0;while(!x)x=Math.floor(random()*(2*g+1))-g;return x;}),nf=DOMAIN.normalForm(w,g),key=DOMAIN.wordString(nf);
+   assert(DOMAIN.wordString(DOMAIN.normalForm(nf,g))===key,'normal form is idempotent: '+key);
+   const a=ISO.apply(transform(w),C(.123,.021)),b=ISO.apply(transform(nf),C(.123,.021));close(H.abs(H.sub(a,b)),0,2e-9,`g=${g}: group-word matrix disagreement for ${w} -> ${nf}`);
+  }
+ }
+});
+
+test('Round 72 exact and geometric group expansions contain the same tiles, not just the same counts',()=>{
+ for(const key of['g2','g3','bolza','klein']){
+  const d=DOMAIN.preset(key),exact=DOMAIN.normalSurfaceLayers(d.points,d.pairs,3),geometric=DOMAIN.genericLayers(d.points,[...DOMAIN.augmentPairs(d.points,d.pairs).values()],3);
+  assertSameLayers(exact,geometric.map(layer=>layer.map(rec=>rec.points)),'Round 72 '+key);assertUniqueTiles(exact.flat(),'Round 72 '+key);console.log(`   ${key} domain layers: ${exact.map(x=>x.length).join(', ')}`);
+ }
+});
+
+test('Round 72 custom pairing rejects unequal sides with both hyperbolic measurements',()=>{
+ const polygon=[[-.4,-.2],[.5,-.2],[.3,.4],[-.2,.3]].map(z=>C(...z)),la=H.dist(polygon[0],polygon[1]),lb=H.dist(polygon[2],polygon[3]);let message='';try{DOMAIN.pairingIsometric(polygon,0,2,true);}catch(e){message=e.message;}
+ assert(message.includes('unequal hyperbolic lengths')&&message.includes(la.toFixed(8))&&message.includes(lb.toFixed(8)),message);
+ const d=DOMAIN.preset('bolza'),pairs=DOMAIN.makePairs(d.points,[[0,4,'reverse'],[2,6,'reverse']]);let duplicate='';try{DOMAIN.makePairs(d.points,[[0,4,'reverse'],[2,6,'reverse'],[0,2,'reverse']]);}catch(e){duplicate=e.message;}assert(pairs.length===2&&/at most one pairing/.test(duplicate),'a side cannot be paired twice: '+duplicate);
+});
+
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
@@ -2725,6 +2764,81 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+
+ test('Round 72 presets keep Tool options, render every tile and export inverse-aware side labels',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   for(const [preset,expected,total,sides]of[['bolza',[1,8],9,8],['g2',[1,8],9,8],['g3',[1,12],13,12],['klein',[1,14],15,14]]){
+    await page.evaluate(()=>{renderCache.clear();history=[];future=[];HyperFig.state.objects=[];HyperFig.state.nextId=1;HyperFig.state.view.scale=300;HyperFig.selected=new Set();setToolOptionsOpen(true);HyperFig.render();});
+    await page.click('[data-tool="fundamental"]');await page.selectOption('#domainPreset',preset);await page.selectOption('#domainKind','surface');await page.fill('#domainLayers','2');await page.selectOption('#domainLabels','letters');await page.click('#canvas',{position:{x:450,y:320}});
+    await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='fundamental'));await page.waitForTimeout(160);
+    const out=await page.evaluate(()=>{const o=HyperFig.state.objects.find(x=>x.type==='fundamental'),r=resolve(o.id),labels=domainSideLabelData(o,r),items=HyperFig.exportItems();return{preset:o.preset,kind:r.kind,counts:r.levels.map(x=>x.length),polygons:r.polygons.length,paths:items.filter(it=>it.id===o.id&&it.kind==='path').length,labels:labels.map(x=>x.text),overlay:document.querySelectorAll('.tex-object-label').length,labelTex:items.filter(it=>it.kind==='label'&&it.id.startsWith(o.id+'-side-label-')).map(it=>({text:it.text,style:it.styleName})),validation:r.validation.text,options:{preset:document.getElementById('domainPreset').value,layers:document.getElementById('domainLayers').value,kind:document.getElementById('domainKind').value}}});
+    assert(out.preset===preset&&out.kind==='domain',preset+' created the selected domain');assert(JSON.stringify(out.counts)===JSON.stringify(expected),preset+' layers: '+JSON.stringify(out));assert(out.polygons===total&&out.paths===total,preset+' must render and export every tile: '+JSON.stringify(out));assert(out.labels.length===sides&&out.labels.filter(x=>x.includes('⁻¹')).length===sides/2&&out.overlay===sides,preset+' side labels and inverses');assert(out.labelTex.length===sides&&out.labelTex.every(x=>x.style==='label'),preset+' TikZ labels are frame-free');assert(out.options.preset===preset&&out.options.layers==='2'&&out.options.kind==='surface','an option change reset later options: '+JSON.stringify(out.options));assert(out.validation.includes('genus'),out.validation);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 72 real polygon clicks append live custom side pairs and refuse duplicates',async()=>{
+  const {browser,page,errors}=await launch();
+  const clickModel=async z=>{const q=await page.evaluate(z=>{const box=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(z);return{x:box.left+p.x,y:box.top+p.y};},z);await page.mouse.click(q.x,q.y);await page.waitForTimeout(200);};
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const pts=await page.evaluate(()=>{renderCache.clear();history=[];future=[];HyperFig.state.objects=[];HyperFig.state.nextId=1;setToolOptionsOpen(true);const d=HyperDomain.preset('bolza'),ids=d.points.map(z=>HyperFig.constructPoint(z,false,false).id);HyperFig.newObject('polygon',{parents:ids});HyperFig.render();return d.points;});
+   await page.click('[data-tool="fundamental"]');await page.selectOption('#domainPreset','custom');await page.selectOption('#domainKind','surface');await page.fill('#domainLayers','2');
+   const midpoint=async i=>page.evaluate(([i,pts])=>{const a=H.C(pts[i].x,pts[i].y),b=H.C(pts[(i+1)%pts.length].x,pts[(i+1)%pts.length].y);return H.geodesicMidpoint(H.geodesicFromPoints(a,b),a,b);},[i,pts]);
+   for(const i of[0,4,2,6])await clickModel(await midpoint(i));
+   const made=await page.evaluate(()=>{const o=HyperFig.state.objects.find(x=>x.type==='fundamental'),r=resolve(o.id);return{pairs:o.sidePairs.map(p=>[p.source,p.target]),counts:r.levels.map(x=>x.length),polygons:r.polygons.length}});assert(JSON.stringify(made.pairs)===JSON.stringify([[0,4],[2,6]])&&made.counts[1]===4&&made.polygons===5,'appending pairs through actual side clicks: '+JSON.stringify(made));
+   for(const i of[0,4])await clickModel(await midpoint(i));const duplicate=await page.evaluate(()=>({pairs:HyperFig.state.objects.find(x=>x.type==='fundamental').sidePairs.length,message:document.getElementById('message').textContent}));assert(duplicate.pairs===2&&/at most one pairing/.test(duplicate.message),'reusing a side is refused without an edit: '+JSON.stringify(duplicate));
+   const live=await page.evaluate(()=>{const domain=HyperFig.state.objects.find(x=>x.type==='fundamental');for(const id of domain.parents){/* the polygon itself is the only parent */}const poly=objectById(domain.parents[0]);for(const id of poly.parents){const o=objectById(id),z=H.rot(resolve(id).point,.17);o.x=numberExpr(z.x);o.y=numberExpr(z.y);}renderCache.clear();const r=resolve(domain.id),expected=HyperDomain.pairingIsometric(resolve(poly.id).points,0,4,true);return ISO.same(r.pairs[0].map,expected.map);});assert(live,'custom maps are recomputed after the source polygon changes');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 72 saved-isometry generators include inverses and legacy fundamental scenes stay reflection groups',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const iso=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;setToolOptionsOpen(true);const centre=HyperFig.constructPoint(H.C()),iso=HyperFig.newObject('isometry',{mode:'rotate',parents:[centre.id],angle:H.Num(.4)});syncDomainOptions();HyperFig.render();return iso.id;});
+   await page.click('[data-tool="fundamental"]');await page.selectOption('#domainPreset','g2');await page.selectOption('#domainKind','saved');await page.selectOption('#domainSaved',[iso]);await page.fill('#domainLayers','2');await page.click('#canvas',{position:{x:450,y:320}});
+   const saved=await page.evaluate(()=>{const o=HyperFig.state.objects.find(x=>x.type==='fundamental'),r=resolve(o.id);return{kind:r.kind,counts:r.levels.map(x=>x.length),generators:r.generators.length,text:r.validation.text}});assert(saved.kind==='domain'&&JSON.stringify(saved.counts)==='[1,2]'&&saved.generators===2&&/with inverses/.test(saved.text),'saved map expands in both directions: '+JSON.stringify(saved));
+   const legacy=await page.evaluate(()=>{let scene=HyperFigApp.getScene();scene.objects=[];scene.nextId=1;HyperFigApp.loadScene(JSON.stringify(scene));const pts=[[-.4,-.2],[.5,-.2],[.3,.4],[-.2,.3]].map(z=>H.C(...z)),ids=pts.map(z=>HyperFig.constructPoint(z,false,true).id),poly=HyperFig.newObject('polygon',{parents:ids});scene=HyperFigApp.getScene();scene.objects.push({id:'old-domain',type:'fundamental',label:'',visible:true,layer:'Layer 1',style:'construction',parents:[poly.id],depth:1});HyperFigApp.loadScene(JSON.stringify(scene));const r=resolve('old-domain');return{kind:r.kind,count:r.tessellation?.polygons.length,error:r.error,tool:TOOLS.find(x=>x[0]==='fundamental')[1],id:TOOLS.find(x=>x[0]==='fundamental')[0]};});assert(legacy.kind==='tessellation'&&legacy.count===5&&!legacy.error,'old depth-based reflection scene: '+JSON.stringify(legacy));assert(legacy.id==='fundamental'&&legacy.tool==='Group & domain','ID retained and display renamed');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 72 inspector propagation, small-tile suppression and all arrow labels compile',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-tool="fundamental"]');await page.selectOption('#domainPreset','bolza');await page.selectOption('#domainKind','surface');await page.fill('#domainLayers','2');await page.click('#canvas',{position:{x:450,y:320}});
+   await page.selectOption('#domainPreset','g3');let out=await page.evaluate(()=>{const r=resolve(HyperFig.state.objects[0].id);return{kind:r.kind,counts:r.levels.map(x=>x.length)}});assert(out.kind==='domain'&&JSON.stringify(out.counts)==='[1,12]','Tool options preset edit');await page.selectOption('#domainKind','reflection');out=await page.evaluate(()=>{const r=resolve(HyperFig.state.objects[0].id);return{kind:r.kind,count:r.tessellation.polygons.length}});assert(out.kind==='tessellation'&&out.count===13,'reflections use the current preset polygon');await page.selectOption('#domainKind','surface');
+   await page.selectOption('#domainPanelLabels','none');await page.waitForFunction(()=>document.querySelectorAll('.tex-object-label').length===0);await page.selectOption('#domainPanelPreset','klein');await page.selectOption('#domainPanelLabels','numbers');await page.waitForFunction(()=>document.querySelectorAll('.tex-object-label').length===14);
+   const layer=page.locator('#inspector label').filter({hasText:'Layers (vertex coronas)'}).locator('input');await layer.fill('3');await layer.press('Tab');await page.waitForFunction(()=>resolve(HyperFig.state.objects[0].id).levels.length===3);out=await page.evaluate(()=>resolve(HyperFig.state.objects[0].id).levels.map(x=>x.length));assert(JSON.stringify(out)==='[1,14,182]','Selection layer edit: '+JSON.stringify(out));
+   const layers=await page.evaluate(()=>{const d=HyperDomain.preset('g3'),scale=HyperFig.state.view.scale,normal=HyperDomain.genericLayers(d.points,[...HyperDomain.augmentPairs(d.points,d.pairs).values()],3).map(x=>x.length);HyperFig.state.view.scale=1e-8;const tiny=HyperDomain.genericLayers(d.points,[...HyperDomain.augmentPairs(d.points,d.pairs).values()],3).map(x=>x.length);HyperFig.state.view.scale=scale;return{normal,tiny}});assert(JSON.stringify(layers.normal)==='[1,12,132]'&&JSON.stringify(layers.tiny)==='[1]','screen-diameter suppression: '+JSON.stringify(layers));
+   await page.evaluate(()=>{const o=HyperFig.state.objects[0];o.preset='bolza';o.sideLabels='arrows';objectNumber(o.layers);renderCache.clear();HyperFig.render();});
+   for(const family of[1,2,3]){
+    const tex=await page.evaluate(family=>{const o=HyperFig.state.objects[0];o.arrowClass=family;renderCache.clear();HyperFig.render();return makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex;},family);assert(!/\\hypLabel\[construction\]/.test(tex),'domain side labels must not be framed');if(latexCheck.status===0)compileTikZ('hyperfig-r72-arrows-'+family,tex,true);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 72 acceptance figures need at most fifteen actions and clip SVG and TikZ alike',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   for(const cfg of[{preset:'klein',p:'7',q:'3',labels:14},{preset:'bolza',p:'8',q:'3',labels:8}]){
+    await page.evaluate(()=>{renderCache.clear();history=[];future=[];HyperFig.state.objects=[];HyperFig.state.nextId=1;HyperFig.selected=new Set();setToolOptionsOpen(true);window.confirm=()=>true;HyperFig.render();});
+    let actions=0;const tool=async id=>{actions++;await page.click(`[data-tool="${id}"]`);},select=async(id,value)=>{actions++;await page.selectOption('#'+id,value);},fill=async(id,value)=>{actions++;await page.fill('#'+id,value);},canvas=async()=>{actions++;await page.click('#canvas',{position:{x:450,y:320}});await page.waitForTimeout(180);};
+    await tool('fundamental');await select('domainPreset',cfg.preset);await select('domainLabels','numbers');await fill('domainLayers','1');await canvas();await tool('tessellation');await fill('tessP',cfg.p);await fill('tessQ',cfg.q);await fill('tessLayers','2');await canvas();const domain=await page.evaluate(()=>HyperFig.state.objects.find(o=>o.type==='fundamental').id);await select('clipToDomain',domain);await page.waitForTimeout(180);
+    const out=await page.evaluate(()=>{const tiling=HyperFig.state.objects.find(o=>o.type==='tessellation');return{tiling:tiling.id,clip:tiling.clipId,group:document.querySelector(`g[data-id="${tiling.id}"]`)?.getAttribute('clip-path'),labels:document.querySelectorAll('.tex-object-label').length,tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,svg:HyperFig.exportSVG()};});
+    assert(actions<=15,cfg.preset+' took '+actions+' actions');console.log(`   Round 72 ${cfg.preset} acceptance: ${actions} user actions`);assert(out.clip===domain&&out.group==='url(#domainClip-'+out.tiling+')'&&out.svg.includes('id="domainClip-'+out.tiling+'"'),cfg.preset+' real SVG clip');assert(out.labels===cfg.labels,cfg.preset+' side labels');assert(out.tex.includes('\\clip plot coordinates'),cfg.preset+' TikZ clip');fs.writeFileSync(path.join(root,'.scratch','hyperfig-r72-'+cfg.preset+'.svg'),out.svg);await page.screenshot({path:path.join(root,'.scratch','hyperfig-r72-'+cfg.preset+'.png')});if(latexCheck.status===0)compileTikZ('hyperfig-r72-'+cfg.preset,out.tex,true);
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
 
  }
 
