@@ -86,12 +86,20 @@ _tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(mat
 I['midpoint']=(path(f"M{P(_A)}A{f(_r)} {f(_r)} 0 0 1 {P(_B)}","st")+dot(_A.real,_A.imag)+dot(_B.real,_B.imag)
   +path(_tick(-_a/2)+_tick(_a/2),"st thin")+dot(_M.real,_M.imag,1.45,True))
 # perpendicular bisector
-I['bisector']=(path("M2.2 10.6Q8 8.7 13.8 10.6","st")+dot(2.4,10.55)+dot(13.6,10.55)
-  +path("M8.3 1.8Q7.7 8 8.3 14.4","st result")
-  +path("M8.1 8.0H9.9V9.8","st thin"))
+_r=14.0; _c=complex(8,10.8+_r-1.35); _a=math.asin(6.0/_r)
+_pt=lambda t: _c+_r*complex(math.sin(t),-math.cos(t))
+_A,_B,_M=_pt(-_a),_pt(_a),_pt(0)
+_tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(math.sin(t),-math.cos(t)))
+I['bisector']=(path(f"M{P(_A)}A{f(_r)} {f(_r)} 0 0 1 {P(_B)}","st")+dot(_A.real,_A.imag)+dot(_B.real,_B.imag)
+  +path(_tick(-_a/2)+_tick(_a/2),"st thin")+path(f"M8 1.4V14.6","st result")
+  +path(f"M8 {f(_M.imag-1.6)}H9.6V{f(_M.imag)}","st thin"))
 # angle bisector
-I['angleBisector']=(path("M2.5 13.1L14.4 13.1M2.5 13.1L9.7 2.3","st")+path("M2.5 13.1L14.5 6.5","st result")
-  +path("M7.7 13.1A5.2 5.2 0 0 0 7.1 10.7","st thin")+path("M6.95 10.45A5.2 5.2 0 0 0 5.4 8.8","st thin")+dot(2.5,13.1,1.15))
+_V=2.5+13.1j; _t1=0.0; _t2=math.atan2(13.1-2.3,9.7-2.5); _tb=(_t1+_t2)/2
+_ray=lambda t,L: _V+L*complex(math.cos(t),-math.sin(t))
+_arc=lambda r,ta,tb: f"M{P(_ray(ta,r))}A{r} {r} 0 0 0 {P(_ray(tb,r))}"
+_tk=lambda t,r: f"M{P(_ray(t,r-0.9))}L{P(_ray(t,r+0.9))}"
+I['angleBisector']=(path(f"M{P(_V)}L{P(_ray(_t1,11.9))}M{P(_V)}L{P(_ray(_t2,12.9))}","st")+path(f"M{P(_V)}L{P(_ray(_tb,12.6))}","st result")
+  +path(_arc(5.6,_t1,_tb)+_arc(5.6,_tb,_t2)+_tk(_tb/2,5.6)+_tk((_tb+_t2)/2,5.6),"st thin")+dot(_V.real,_V.imag,1.15))
 # perpendicular from a point to a geodesic
 I['perpendicular']=(path("M1.5 13A20 20 0 0 1 14.5 13","st")+path("M8 3V11.4","st result")
   +path("M8 9.4H10V11.3","st thin")+dot(8,3)+dot(8,11.4,1.1,True))
