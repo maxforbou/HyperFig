@@ -368,7 +368,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   </div>
   <label for="isoAction">Action<select id="isoAction"><option value="copy">Copy (linked images)</option><option value="move">Move (free objects only)</option></select></label>
   <label for="isoCopies">Number of copies / power<input id="isoCopies" type="number" min="1" step="1" value="1"></label>
-  <p class="hint">Parabolic uses the half-plane chart at the ideal point and the normal form z ↦ z + t. Move applies the chosen power once; Copy creates g(X), , gⁿ(X).</p>
+  <p class="hint">Parabolic uses the half-plane chart at the ideal point and the normal form z ↦ z + t. Move applies the chosen power once; Copy creates g(X), …, gⁿ(X).</p>
   <p id="isoError" class="error" role="alert"></p>
   <div class="actions"><button id="isoCancel" type="button">Cancel</button><button id="isoApply" type="submit" class="primary">Apply</button></div>
  </form>
@@ -425,17 +425,18 @@ const AUTOSAVE_KEY='hyperfig.autosave.current.v1',AUTOSAVE_DB='hyperfig-autosave
 let autosaveTimer=0,autosaveSuppressed=true,activeFileName=null,autosaveErrorReported=false,restorePending=null;
 function autosaveLocalRead(){try{const text=localStorage.getItem(AUTOSAVE_KEY);return text?JSON.parse(text):null;}catch(e){return null;}}
 function autosaveLocalWrite(record){try{localStorage.setItem(AUTOSAVE_KEY,JSON.stringify(record));return true;}catch(e){return false;}}
-function autosaveIdb(mode,operation){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('IndexedDB unavailable'));return;}let request;try{request=indexedDB.open(AUTOSAVE_DB,1);}catch(e){reject(e);return;}request.onupgradeneeded=()=>{request.result.createObjectStore(AUTOSAVE_STORE);};request.onerror=()=>reject(request.error||Error('Could not open autosave storage'));request.onsuccess=()=>{const db=request.result,tx=db.transaction(AUTOSAVE_STORE,mode),store=tx.objectStore(AUTOSAVE_STORE);let result;try{result=operation(store);}catch(e){tx.abort();db.close();reject(e);return;}tx.oncomplete=()=>{db.close();resolve(result&&result.result!==undefined?result.result:result);};tx.onerror=()=>{db.close();reject(tx.error||Error('Autosave transaction failed'));};tx.onabort=()=>{db.close();reject(tx.error||Error('Autosave transaction aborted'));};};});}
-async function writeAutosave(){if(autosaveSuppressed)return false;const record={scene:saveText(),timestamp:Date.now(),fileName:activeFileName};try{await autosaveIdb('readwrite',store=>store.put(record,'current'));autosaveLocalWrite(record);return true;}catch(error){const fallback=autosaveLocalWrite(record);if(!fallback){autosaveError(error);return false;}return true;}}
+function autosaveIdb(mode,operation){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('IndexedDB unavailable'));return;}let request;try{request=indexedDB.open(AUTOSAVE_DB,1);}catch(e){reject(e);return;}request.onupgradeneeded=()=>{request.result.createObjectStore(AUTOSAVE_STORE);};request.onerror=()=>reject(request.error||Error('Could not open autosave storage'));request.onsuccess=()=>{const db=request.result,tx=db.transaction(AUTOSAVE_STORE,mode),store=tx.objectStore(AUTOSAVE_STORE);let result;try{result=operation(store);}catch(e){tx.abort();db.close();reject(e);return;}tx.oncomplete=()=>{db.close();resolve(result&&typeof result==='object'&&'result' in result?result.result:result);};tx.onerror=()=>{db.close();reject(tx.error||Error('Autosave transaction failed'));};tx.onabort=()=>{db.close();reject(tx.error||Error('Autosave transaction aborted'));};};});}
+async function clearAutosave(){clearTimeout(autosaveTimer);autosaveTimer=0;try{localStorage.removeItem(AUTOSAVE_KEY);}catch(e){}try{await autosaveIdb('readwrite',store=>{store.delete('current');});return true;}catch(e){return false;}}
+async function writeAutosave(){if(autosaveSuppressed)return false;const scene=saveText();if(!autosaveSceneIsMeaningful({scene})){await clearAutosave();return false;}try{const old=await readAutosave();if(old&&old.scene===scene)return true;}catch(e){}const record={scene,timestamp:Date.now(),fileName:activeFileName};try{await autosaveIdb('readwrite',store=>store.put(record,'current'));autosaveLocalWrite(record);return true;}catch(error){const fallback=autosaveLocalWrite(record);if(!fallback){autosaveError(error);return false;}return true;}}
 function scheduleAutosave(){if(autosaveSuppressed)return;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(()=>{autosaveTimer=0;writeAutosave().catch(autosaveError);},1000);}
 async function flushAutosave(){clearTimeout(autosaveTimer);autosaveTimer=0;try{return await writeAutosave();}catch(e){autosaveError(e);return false;}}
 async function readAutosave(){try{const record=await autosaveIdb('readonly',store=>store.get('current'));if(record)return record;}catch(e){}return autosaveLocalRead();}
 function autosaveError(error){if(autosaveErrorReported)return;autosaveErrorReported=true;message('Autosave could not write in this browser ('+(error&&error.name||'storage error')+'). Use File ▸ Save to keep this figure.',true);}
-function autosaveSceneIsMeaningful(record){if(!record||typeof record.scene!=='string')return false;try{const data=JSON.parse(record.scene);return!!(data.objects&&data.objects.length||data.parameters&&data.parameters.length||data.name&&data.name!=='Untitled'||data.dirty);}catch(e){return false;}}
+function autosaveSceneIsMeaningful(record){if(!record||typeof record.scene!=='string')return false;try{const data=JSON.parse(record.scene);if(!Array.isArray(data.objects))return false;if(data.objects.length||data.parameters&&data.parameters.length||data.name&&data.name!=='Untitled')return true;const fresh=initialState(),keys=['activeLayer','layers','styles','grid','gridStep','angleUnit','valueLabels','theme'];return keys.some(k=>JSON.stringify(data[k]===undefined?fresh[k]:data[k])!==JSON.stringify(fresh[k]));}catch(e){return false;}}
 function hideAutosaveBanner(){restorePending=null;$('autosaveBanner').hidden=true;}
 async function initAutosaveRecovery(){if(location.hash.startsWith('#scene=')||location.hash.startsWith('#gtri=')){hideAutosaveBanner();return;}const record=await readAutosave();if(!autosaveSceneIsMeaningful(record)||restorePending)return;restorePending=record;$('autosaveRestoreText').textContent=`Restore the figure from ${new Date(record.timestamp).toLocaleString()}?`;$('autosaveBanner').hidden=false;}
 function restoreAutosavedScene(){if(!restorePending)return;const record=restorePending;hideAutosaveBanner();autosaveSuppressed=false;loadScene(record.scene);activeFileName=record.fileName||null;syncHeader();}
-function startNewAutosave(){hideAutosaveBanner();autosaveSuppressed=true;stopAllParameters();state=initialState();activeFileName=null;autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();}
+function startNewAutosave(){hideAutosaveBanner();autosaveSuppressed=true;stopAllParameters();state=initialState();activeFileName=null;autoFit=true;history=[];future=[];selected.clear();syncUI();syncHeader();fitView();clearAutosave();}
 function warnUnsavedFile(event){event.preventDefault();event.returnValue='';}
 // Migrate remembered browser preferences once; an existing HyperFig choice always wins.
 const STORAGE_MIGRATIONS=[['hyperdraw.theme','hyperfig.theme'],['hyperdraw.exportOptions','hyperfig.exportOptions'],['hyperdraw.tikzExport','hyperfig.tikzExport']];
@@ -963,11 +964,14 @@ function tikzMacroBlock(preset){const doc=tikzPreamble(preset),colour=doc.indexO
 function tikzExportContentBox(model,boundary){
  let x0=model==='band'?-2:-1,y0=model==='band'?-Math.PI/2:-1,x1=model==='band'?2:1,y1=model==='band'?Math.PI/2:1;
  if(typeof exportContentBox==='function'&&typeof fromScreen==='function'){
-  const box=exportContentBox(),M=z=>model==='klein'?H.klein(z):model==='halfplane'?H.uhp(z):z;
+  const box=exportContentBox(),M=z=>model==='klein'?H.klein(z):model==='band'?H.band(z):model==='halfplane'?H.uhp(z):z;
   const map=(x,y)=>M(fromScreen({x,y})),a=map(box.x0,box.y0),b=map(box.x1,box.y1);
   x0=Math.min(a.x,b.x);y0=Math.min(a.y,b.y);x1=Math.max(a.x,b.x);y1=Math.max(a.y,b.y);
+  for(const it of exportItems()){const points=[];if(it.point)points.push(it.point);if(it.points)points.push(...it.points);if(it.geo)points.push(...it.geo.endpoints);for(const z of points){const p=M(z);if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);}}
  }else if(!boundary||model==='halfplane'||model==='band')throw Error('The current view is needed to fit this figure.');
  if(boundary&&model!=='halfplane'&&model!=='band'){x0=Math.min(x0,-1);y0=Math.min(y0,-1);x1=Math.max(x1,1);y1=Math.max(y1,1);}
+ if(boundary&&model==='halfplane'){x0=Math.min(x0,-2);x1=Math.max(x1,2);y0=Math.min(y0,0);}
+ if(boundary&&model==='band'){x0=Math.min(x0,-5);y0=Math.min(y0,-Math.PI/2);x1=Math.max(x1,5);y1=Math.max(y1,Math.PI/2);}
  return{x0,y0,x1,y1};
 }
 function tikzExportSources(items,model='disk',preset='paper',options={}){const output=options.output||'standalone',macroMode=options.macros||'inline',size=options.size||'natural',width=String(options.width||'0.6\\textwidth').trim(),boundary=options.boundary!==false,margin=String(options.margin||'2mm').trim();
@@ -977,8 +981,7 @@ function tikzExportSources(items,model='disk',preset='paper',options={}){const o
  if(!boundary){
   if(!margin)throw Error('Enter a TeX margin, for example 2mm.');
   picture=picture.replace(/\\draw\[gray!55,line width=\.4pt\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,'');
-  const box=exportContentBox(),M=z=>model==='klein'?H.klein(z):model==='halfplane'?H.uhp(z):z;
-  const map=(x,y)=>{const z=M(fromScreen({x,y}));return{x:z.x,y:z.y};},a=map(box.x0,box.y0),b=map(box.x1,box.y1),x0=Math.min(a.x,b.x).toFixed(6),y0=Math.min(a.y,b.y).toFixed(6),x1=Math.max(a.x,b.x).toFixed(6),y1=Math.max(a.y,b.y).toFixed(6);
+  const box=tikzExportContentBox(model,false),x0=box.x0.toFixed(6),y0=box.y0.toFixed(6),x1=box.x1.toFixed(6),y1=box.y1.toFixed(6);
   picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ([xshift=-${margin},yshift=-${margin}]${x0}*3,${y0}*3) rectangle ([xshift=${margin},yshift=${margin}]${x1}*3,${y1}*3);\n${endMark}`);
  }
  if(size==='width'){
@@ -1673,7 +1676,7 @@ function zipUint16(value){const a=new Uint8Array(2);new DataView(a.buffer).setUi
 function concatBytes(chunks){const out=new Uint8Array(chunks.reduce((n,a)=>n+a.length,0));let at=0;for(const chunk of chunks){out.set(chunk,at);at+=chunk.length;}return out;}
 function zipFiles(input){const files=input.map(file=>({...file,name:encoder.encode(file.name),data:typeof file.data==='string'?encoder.encode(file.data):file.data})),locals=[],centrals=[];let offset=0;
  for(const file of files){const name=file.name,data=file.data,crc=crc32(data),local=concatBytes([zipUint32(0x04034b50),zipUint16(20),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint32(crc),zipUint32(data.length),zipUint32(data.length),zipUint16(name.length),zipUint16(0),name,data]);locals.push(local);
- const central=concatBytes([zipUint32(0x02014b50),zipUint16(20),zipUint16(20),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint32(crc),zipUint32(data.length),zipUint32(data.length),zipUint16(name.length),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint32(0),zipUint32(offset),name]);centrals.push(central);offset+=local.length;}
+ const central=concatBytes([zipUint32(0x02014b50),zipUint16(20),zipUint16(20),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint32(crc),zipUint32(data.length),zipUint32(data.length),zipUint16(name.length),zipUint16(0),zipUint16(0),zipUint16(0),zipUint16(0),zipUint32(0),zipUint32(offset),name]);centrals.push(central);offset+=local.length;}
  const centralSize=centrals.reduce((n,a)=>n+a.length,0),end=concatBytes([zipUint32(0x06054b50),zipUint16(0),zipUint16(0),zipUint16(files.length),zipUint16(files.length),zipUint32(centralSize),zipUint32(offset),zipUint16(0)]);return new Blob([...locals,...centrals,end],{type:'application/zip'});}
 function openFramesDialog(){if(!state.parameters.length){message('Add a parameter first.',true);return;}$('framesDialog').showModal();}
 async function exportAnimationFrames(name,count,format){const p=parameterByName(name);if(!p)throw Error('Choose a parameter');count=Math.max(2,Math.min(120,Math.floor(Number(count)||0)));stopParameter(name,false);const original=p.value,files=[];
