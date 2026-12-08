@@ -2000,14 +2000,37 @@ function geodesicPolygonsMeet(A,B){
  }
  return false;
 }
+function tilingRotation(o,domain,override){
+ if(override)return override;
+ const target=objectById(o.clipId),preset=target?.type==='fundamental'?target.preset:null,p=objectNumber(o.p),q=objectNumber(o.q),defaults={klein:[7,3,-Math.PI/14],bolza:[8,3,-Math.PI/8]},d=defaults[preset];
+ return{angle:o.rotation!==undefined?objectNumber(o.rotation):d&&d[0]===p&&d[1]===q?d[2]:0,centre:o.rotationCentre||(domain?centroid(domain):H.C())};
+}
+function rotateTilingData(tiling,turn){
+ if(!turn||!turn.angle)return tiling;const rotate=z=>H.rotatePoint(z,turn.centre,turn.angle),layers=tiling.layers?.map(layer=>layer.map(poly=>poly.map(rotate)));
+ return{...tiling,polygons:tiling.polygons.map(poly=>poly.map(rotate)),...(layers?{layers}:{})};
+}
+function tilingPairCandidates(pair,polygon,endpointReversed=false){
+ const a=polygon[pair.source],b=polygon[(pair.source+1)%polygon.length],c=polygon[pair.target],d=polygon[(pair.target+1)%polygon.length];
+ return endpointReversed?[ISO.pairMap(a,b,d,c,!!pair.reflected)]:[pair.map];
+}
+function tilingGroupCheck(o,override){
+ const target=objectById(o.clipId),domain=target?.type==='fundamental'?resolve(target.id):null;if(!domain||domain.kind!=='domain'||!domain.pairs.length)return{applicable:false};
+ const turn=tilingRotation(o,domain.domain,override),rotate=z=>H.rotatePoint(z,turn.centre,turn.angle),p=objectNumber(o.p),q=objectNumber(o.q),source=H.regularTiling(p,q,1).polygons[0].map(rotate),vertices=H.regularTiling(p,q,3).polygons.flat().map(rotate);
+ const error=map=>{let worst=0;for(const v of source){const w=ISO.apply(map,v);let nearest=Infinity;for(const u of vertices)nearest=Math.min(nearest,H.abs(H.sub(w,u)));worst=Math.max(worst,nearest);}return worst;};
+ let worst=0;for(const pair of domain.pairs){const e=Math.min(...tilingPairCandidates(pair,domain.domain,target.preset==='klein').map(error));if(e>1e-9)return{applicable:true,valid:false,pair:pair.index,error:e};worst=Math.max(worst,e);}return{applicable:true,valid:true,error:worst,centre:turn.centre,angle:turn.angle};
+}
+function findTilingGroupAlignment(o){
+ const target=objectById(o.clipId),domain=target?.type==='fundamental'?resolve(target.id):null;if(!domain||domain.kind!=='domain')return null;const centre=centroid(domain.domain),n=domain.domain.length;
+ for(let k=0;k<2*n;k++){const angle=(k>=n?k-2*n:k)*Math.PI/n,check=tilingGroupCheck(o,{angle,centre});if(check.valid)return{angle,centre,error:check.error};}return null;
+}
 function regularTilingResult(o){
- const p=objectNumber(o.p),q=objectNumber(o.q),base=o.layers!==undefined?H.regularTiling(p,q,objectNumber(o.layers)):H.seedTessellation(p,q,o.depth),domain=o.clipId&&(o.fillDomain??true)?clipDomainPoints(o):null;
- if(!domain||domain.length<3)return base;
+ const p=objectNumber(o.p),q=objectNumber(o.q),domain=clipDomainPoints(o),turn=tilingRotation(o,domain),base=rotateTilingData(o.layers!==undefined?H.regularTiling(p,q,objectNumber(o.layers)):H.seedTessellation(p,q,o.depth),turn);
+ if(!domain||domain.length<3||o.fillDomain===false)return base;
  const meets=tile=>geodesicPolygonsMeet(tile,domain),source=base.layers||[base.polygons],layers=source.map(layer=>layer.filter(meets));let depth=source.length;
  while(true){
-  const expanded=H.regularTiling(p,q,depth+1),next=expanded.layers?.[depth];if(!next)break;const kept=next.filter(meets);if(!kept.length)break;layers.push(kept);depth++;
+  const expanded=rotateTilingData(H.regularTiling(p,q,depth+1),turn),next=expanded.layers?.[depth];if(!next)break;const kept=next.filter(meets);if(!kept.length)break;layers.push(kept);depth++;
  }
- return{...base,layers,polygons:layers.flat(),domainFill:true,domainFillLayers:layers.length};
+ return{...base,layers,polygons:layers.flat(),domainFill:true,domainFillLayers:layers.length,groupRotation:turn.angle};
 }
 function reflectionGroup(points,depth){let polys=[points],front=[points];const keys=new Set([points.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|')]);for(let d=0;d<depth;d++){const next=[];for(const poly of front)for(let i=0;i<poly.length;i++){const mirror=poly.map(z=>H.reflectPoint(z,H.geodesicFromPoints(poly[i],poly[(i+1)%poly.length]))),key=mirror.map(p=>p.x.toFixed(5)+','+p.y.toFixed(5)).sort().join('|');if(!keys.has(key)){keys.add(key);polys.push(mirror);next.push(mirror);}}front=next;}return polys;}
 // A measurement is only made when the picked objects can be measured together; a pick that cannot be measured
@@ -2877,8 +2900,10 @@ function domainInspector(root,o){const r=resolve(o.id),report=document.createEle
  const saved=document.createElement('label');saved.className='ovrow';saved.textContent='Saved isometries';const choices=document.createElement('select');choices.id='domainPanelSaved';choices.multiple=true;choices.size=4;for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=(o.generators||[]).includes(iso.id);choices.appendChild(op);}choices.onchange=()=>{const b=snapshot();o.generators=[...choices.selectedOptions].map(op=>op.value);commit(b);};saved.appendChild(choices);root.appendChild(saved);
 }
 function domainClipOptionName(o){const names={g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',custom:'Custom domain'};return o.label||(o.type==='fundamental'?(names[o.preset]||'Legacy fundamental domain')+' ('+o.id+')':'Polygon ('+o.id+')');}
-function appendClipDomainControl(root,targets){const first=targets[0],value=first&&first.clipId||'',lab=document.createElement('label');lab.className='ovrow';lab.textContent='Show only inside';const select=document.createElement('select');select.id='clipToDomain';select.appendChild(new Option('Whole scene',''));for(const o of state.objects.filter(x=>(x.type==='polygon'||x.type==='fundamental')&&!targets.includes(x))){select.appendChild(new Option(domainClipOptionName(o),o.id));}select.value=value;select.onchange=()=>{const before=snapshot();for(const o of targets)if(select.value){const fresh=!o.clipId;o.clipId=select.value;if(fresh)o.fillDomain=true;}else{delete o.clipId;delete o.fillDomain;}commit(before);};lab.appendChild(select);root.appendChild(lab);
- if(targets.length===1&&first.type==='tessellation'){const row=document.createElement('label');row.className='ovrow';row.textContent='Fill domain';const check=document.createElement('input');check.type='checkbox';check.id='fillDomain';check.dataset.fillDomain='1';check.checked=!!first.clipId&&(first.fillDomain??true);check.disabled=!first.clipId;check.onchange=()=>{const before=snapshot();first.fillDomain=check.checked;commit(before);};row.appendChild(check);root.appendChild(row);}
+function appendClipDomainControl(root,targets){const first=targets[0],value=first&&first.clipId||'',lab=document.createElement('label');lab.className='ovrow';lab.textContent='Show only inside';const select=document.createElement('select');select.id='clipToDomain';select.appendChild(new Option('Whole scene',''));for(const o of state.objects.filter(x=>(x.type==='polygon'||x.type==='fundamental')&&!targets.includes(x))){select.appendChild(new Option(domainClipOptionName(o),o.id));}select.value=value;select.onchange=()=>{const before=snapshot();for(const o of targets)if(select.value){const fresh=!o.clipId,changed=o.clipId!==select.value;o.clipId=select.value;if(fresh)o.fillDomain=true;if(changed&&o.type==='tessellation'){delete o.rotation;delete o.rotationCentre;}}else{delete o.clipId;delete o.fillDomain;}commit(before);};lab.appendChild(select);root.appendChild(lab);
+ if(targets.length===1&&first.type==='tessellation'){const row=document.createElement('label');row.className='ovrow';row.textContent='Fill domain';const check=document.createElement('input');check.type='checkbox';check.id='fillDomain';check.dataset.fillDomain='1';check.checked=!!first.clipId&&(first.fillDomain??true);check.disabled=!first.clipId;check.onchange=()=>{const before=snapshot();first.fillDomain=check.checked;commit(before);};row.appendChild(check);root.appendChild(row);
+  if(objectById(first.clipId)?.type==='fundamental'){const status=tilingGroupCheck(first);if(status.applicable&&!status.valid){const warning=document.createElement('div');warning.className='small';warning.id='tilingGroupWarning';warning.dataset.error='true';warning.textContent=`the tiling is not invariant under side pairing ${status.pair}: tiles will not match across glued sides`;root.appendChild(warning);const align=document.createElement('button');align.type='button';align.id='alignTilingGroup';align.className='wide small';align.textContent='Align tiling to the group';align.onclick=()=>{const before=snapshot(),found=findTilingGroupAlignment(first);if(!found){message('No rotation by a multiple of π/n makes this tiling invariant.',true);return;}first.rotation=found.angle;first.rotationCentre=found.centre;commit(before);message('Aligned tiling to the group.');};root.appendChild(align);}}
+ }
 }
 function isometryInspector(root,o){field(root,'Name',o.label,v=>{const b=snapshot();o.label=v;commit(b);});const title=document.createElement('h3');title.textContent=ISOMETRY_TYPES[o.mode]||'Isometry';root.appendChild(title);
  if(o.mode==='rotate')angleField(root,'Angle',o.angle,v=>{const b=snapshot();o.angle=v;commit(b);});
