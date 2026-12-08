@@ -8,9 +8,14 @@ It is a single offline HTML file: no installation, no server, no network access.
 ## What it draws
 
 - **Four models**, switchable at any time: Poincaré disk, Klein (projective) disk, upper half-plane, and the exponential band.
-- **Points and lines:** points (also ideal points), points at a given distance, geodesics, perpendicular
-  bisectors, angle bisectors, dropped perpendiculars, common perpendiculars of ultraparallel geodesics.
+- **Points and lines:** points (also ideal points), points at a given distance, hyperbolic midpoints,
+  geodesics, finite segments, rays to the ideal boundary, perpendicular bisectors, angle bisectors,
+  dropped perpendiculars, common perpendiculars of ultraparallel geodesics.
 - **Curves:** hyperbolic circles, hypercycles, horocycles, and arcs of any curve between two of its points.
+- **View navigation:** Alt+drag applies a hyperbolic translation to the whole construction, Alt+Shift+drag
+  rotates it about the disk centre, and Centre here / Centre on selection recentres with a short animation.
+- **Publication marks:** fixed-size arrowheads on every curve, equal-length ticks on segments, arcs and
+  polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
   (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), fundamental domains.
 - **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six

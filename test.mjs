@@ -316,8 +316,8 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
  if(!/function updateToolOptions\(/.test(html))throw Error('the strip does not follow the active tool');
 });
 // Round 5: menus + switches in the top bar.
-test('top bar has File/Edit/Export menus, model switch, icon actions and a scene bar',()=>{
- for(const id of['menuBtn-file','menuBtn-edit','menuBtn-export','menuList-file','menuList-edit','menuList-export','newBtn','openBtn','saveBtn','copyBtn','cutBtn','pasteBtn','duplicateBtn','groupBtn','ungroupBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(`id="${id}"`))throw Error('missing #'+id);
+test('top bar has File/Edit/View/Export menus, model switch, icon actions and a scene bar',()=>{
+ for(const id of['menuBtn-file','menuBtn-edit','menuBtn-view','menuBtn-export','menuList-file','menuList-edit','menuList-view','menuList-export','newBtn','openBtn','saveBtn','copyBtn','cutBtn','pasteBtn','duplicateBtn','groupBtn','ungroupBtn','centreSelectionBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(`id="${id}"`))throw Error('missing #'+id);
  if(!/aria-haspopup="menu"/.test(html)||!/role="menu"/.test(html)||!/role="menuitem"/.test(html))throw Error('menu ARIA missing');
  for(const k of['Ctrl+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
  if(!/aria-pressed="true"[^>]*title="Poincaré disk/.test(html))throw Error('model switch initial state');
@@ -664,7 +664,7 @@ else{
   try{
    for(const viewport of[{width:1024,height:768},{width:620,height:600}]){
     await page.setViewportSize(viewport);
-    for(const name of['file','edit','export','help']){
+    for(const name of['file','edit','view','export','help']){
      await page.click('#menuBtn-'+name);
      const result=await page.evaluate(name=>{
       const list=document.getElementById('menuList-'+name);
@@ -1989,7 +1989,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
      const A=fr.constructPoint(HyperGeometry.C(-.007,.274)),B=fr.constructPoint(HyperGeometry.C(-.245,-.262)),D=fr.constructPoint(HyperGeometry.C(.249,-.262));for(const[o,l]of[[A,'A'],[B,'B'],[D,'C']])o.label=l;
      fr.newObject('polygon',{parents:[A.id,B.id,D.id]});fr.commit();fr.render();exportPrefs.boundary=false;exportPrefs.svgMarginPx=96/25.4*2;
      const coords=[];for(const it of fr.exportItems()){if(it.point)coords.push(it.point);if(it.points)coords.push(...it.points);if(it.geo)coords.push(...it.geo.endpoints);}
-     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),coords,screenCoords:coords.map(toScreen)};
+     return{tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:false,margin:'2mm'}).tex,svg:exportSVG(),coords,screenCoords:coords.map(screenFromModel)};
     },model);
     const corners=(result.tex.match(/-?\d+(?:\.\d+)?(?=\*3)/g)||[]).map(x=>Number(x)*3);assert(corners.length===4,model+': crop coordinates not found');const[x0,y0,x1,y1]=corners;
     assert(result.coords.length>2,'coordinate samples available in '+model);
@@ -2565,6 +2565,84 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(!pasted.missing&&!pasted.overlapping,'fresh-scene paste resolves and does not report an overlap');
    close(pasted.point.x,source.point.x,1e-12,'pasted pinned text x');close(pasted.point.y,source.point.y,1e-12,'pasted pinned text y');
    assert(Math.abs(pasted.staticPoint.x-.2)<1e-12&&Math.abs(pasted.staticPoint.y-.1)<1e-12,'pin geometry is materialized exactly');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 70 ray and midpoint tools construct linked geometry, infinite length and ideal validation',async()=>{
+  const {browser,page,errors}=await launch();
+  const clickRaw=async z=>{const q=await page.evaluate(z=>{const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(H.C(...z));return{x:p.x+r.left,y:p.y+r.top};},z);await page.mouse.click(q.x,q.y);await page.waitForTimeout(50);};
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>{renderCache.clear();history=[];future=[];HyperFig.state.objects=[];HyperFig.state.nextId=1;HyperFig.state.view.model='disk';HyperFig.state.view.motion=null;HyperFig.render();});
+   await page.click('[data-tool="ray"]');await clickRaw([-.2,0]);await clickRaw([.4,0]);
+   const made=await page.evaluate(()=>{const ray=HyperFig.state.objects.find(o=>o.type==='ray'),r=resolve(ray.id);return{ray:ray.id,parents:ray.parents,from:r.from,to:r.to,points:r.points,objects:HyperFig.state.objects.map(o=>({id:o.id,type:o.type,label:o.label})),icons:[...document.querySelectorAll('[data-tool="ray"] svg,[data-tool="midpoint"] svg')].map(x=>x.innerHTML)};});
+   assert(made.objects.length===3&&made.objects.map(o=>o.label).join(',')==='A,B,','ray blank clicks create A and B before the linked ray');
+   assert(Math.abs(made.from.x+.2)<1e-6&&Math.abs(made.to.x-1)<1e-10&&made.points.length>10,'ray runs from A through B to the ideal boundary');
+   assert(made.icons.every(x=>x.includes('path')||x.includes('circle')),'provided Ray and Midpoint icons are rendered');
+   await page.click('[data-tool="midpoint"]');await clickRaw([-.2,0]);await clickRaw([.4,0]);
+   const mid=await page.evaluate(rayInfo=>{const o=HyperFig.state.objects.filter(x=>x.type==='point').at(-1),r=resolve(o.id),seg=HyperFig.newObject('segment',{parents:rayInfo.parents}),side=HyperFig.newObject('point',{parents:[seg.id],mode:'midpoint'}),measure=HyperFig.newObject('measure',{parents:[rayInfo.ray],mode:'length'});return{id:o.id,label:o.label,p:r.point,parents:o.parents,side:resolve(side.id).point,infinite:measureData(measure).value===Infinity,text:annotationText(null,'length',measureData(measure).value,2).text,ray:rayInfo.ray};},{ray:made.ray,parents:made.parents});
+   const expected=await page.evaluate(ids=>H.geodesicMidpoint(H.geodesicFromPoints(H.C(-.2,0),H.C(.4,0)),H.C(-.2,0),H.C(.4,0)),made.parents);
+   close(mid.p.x,expected.x,1e-6,'hyperbolic midpoint x');close(mid.p.y,expected.y,1e-6,'hyperbolic midpoint y');close(mid.side.x,expected.x,1e-6,'segment-parent midpoint');
+   assert(mid.label==='C'&&mid.parents.length===2,'Midpoint is a linked point with the next free letter');
+   assert(mid.infinite&&mid.text==='∞','ray length is displayed as infinity, not an error: '+JSON.stringify(mid));
+   await page.evaluate(()=>HyperFig.constructPoint(H.C(1,0),true));const count=await page.evaluate(()=>HyperFig.state.objects.length);
+   await page.click('[data-tool="midpoint"]');await clickRaw([-.2,0]);await clickRaw([1,0]);
+   assert(await page.evaluate(()=>HyperFig.state.objects.length)===count,'ideal midpoint attempt creates no object');assert(/No hyperbolic midpoint/.test(await page.textContent('#message')),'ideal midpoint explains why it cannot exist');
+   for(const model of['disk','klein','halfplane','band']){
+    const end=await page.evaluate(([ray,model])=>{HyperFig.state.view.model=model;renderCache.clear();HyperFig.render();const path=HyperFig.exportItems().find(x=>x.id===ray&&x.kind==='path').points;return{actual:path.at(-1),expected:modelPoint(resolve(ray).to)};},[made.ray,model]);
+    if(model==='klein')assert(Number.isFinite(end.actual.x)&&Number.isFinite(end.actual.y)&&end.actual.x>.99,'Klein export approaches but does not emit the ideal point');else{close(end.actual.x,end.expected.x,1e-6,model+' ray export endpoint x');close(end.actual.y,end.expected.y,1e-6,model+' ray export endpoint y');}
+   }
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 70 recentring preserves hyperbolic relationships, supports gestures and exports every model',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const ids=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.state.view.motion=null;const A=fr.constructPoint(H.C(.3,.1)),B=fr.constructPoint(H.C(.6,0)),I=fr.constructPoint(H.C(1,0),true);fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[A.id],radius:H.Num(.4)});fr.newObject('horocycle',{parents:[I.id,A.id]});fr.render();return{A:A.id,B:B.id,I:I.id};});
+   for(const model of['disk','klein','halfplane','band']){
+    const centred=await page.evaluate(([id,model])=>{HyperFigApp.loadScene(saveText());HyperFig.state.view.model=model;HyperFig.state.view.motion=null;centreOnIds([id],false);const exported=HyperFig.exportItems().find(x=>x.id===id&&x.kind==='point'),moved=sceneMotionPoint(resolve(id).point);return{moved,point:exported.point,expected:chartPoint(H.C()),history:history.length};},[ids.A,model]);
+    close(centred.moved.x,0,1e-10,model+' centred raw x');close(centred.moved.y,0,1e-10,model+' centred raw y');close(centred.point.x,centred.expected.x,1e-10,model+' exported centre x');close(centred.point.y,centred.expected.y,1e-10,model+' exported centre y');
+   }
+   await page.evaluate(id=>{HyperFig.state.view.model='disk';HyperFig.state.view.motion=null;HyperFig.selected=new Set([id]);HyperFig.render();const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(resolve(id).point);openCanvasContextMenu({clientX:r.left+p.x,clientY:r.top+p.y,preventDefault(){},stopPropagation(){}});},ids.A);
+   await page.click('[data-ctx="centre-here"]');await page.waitForFunction(id=>H.abs(sceneMotionPoint(resolve(id).point))<1e-9,ids.A,{timeout:5000});
+   assert(await page.evaluate(()=>state.view.motion&&!state.view.motion.reflection),'Centre here completes without a reflection');
+   await page.evaluate(()=>HyperFig.undo());assert(await page.evaluate(()=>!state.view.motion||ISO.same(state.view.motion,ISO.identity())),'one Undo restores the view before animated recentring');
+   const count=await page.evaluate(()=>HyperFig.state.objects.length);
+   const start=await page.evaluate(()=>{HyperFig.state.view.motion=null;setTool('point');HyperFig.render();const r=document.getElementById('canvas').getBoundingClientRect(),z=H.C(-.55,-.35),p=toScreen(z);return{x:p.x+r.left,y:p.y+r.top,z,objects:HyperFig.state.objects.length};});assert(start.objects===count);
+   await page.keyboard.down('Alt');await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+80,start.y-40,{steps:8});await page.mouse.up();await page.keyboard.up('Alt');await page.waitForTimeout(60);
+   const dragError=await page.evaluate(({x,y,z})=>{const r=document.getElementById('canvas').getBoundingClientRect(),q=ISO.apply(ISO.inverse(sceneMotion()),rawFromScreen({x:x-r.left,y:y-r.top}));return{error:H.abs(H.sub(q,z)),objects:HyperFig.state.objects.length,reflection:sceneMotion().reflection};},{x:start.x+80,y:start.y-40,z:start.z});
+   close(dragError.error,0,1e-7,'Alt+drag keeps the point under the cursor fixed');assert(dragError.objects===count&&!dragError.reflection,'Alt+drag translates without constructing or reflecting');
+   const turn=await page.evaluate(()=>{state.view.motion=null;renderCache.clear();HyperFig.render();const a=H.C(-.55,-.35),b=H.rot(a,Math.PI/2),r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(a),q=toScreen(b);return{a,b,ax:p.x+r.left,ay:p.y+r.top,bx:q.x+r.left,by:q.y+r.top};});
+   await page.keyboard.down('Alt');await page.keyboard.down('Shift');await page.mouse.move(turn.ax,turn.ay);await page.mouse.down();await page.mouse.move(turn.bx,turn.by,{steps:8});await page.mouse.up();await page.keyboard.up('Shift');await page.keyboard.up('Alt');await page.waitForTimeout(60);
+   const rotated=await page.evaluate(()=>sceneMotionPoint(H.C(1,0)));close(rotated.x,0,1e-7,'Alt+Shift+drag rotation x');close(rotated.y,1,1e-7,'Alt+Shift+drag rotation y');
+   const restored=await page.evaluate(()=>{const scene=saveText();HyperFigApp.loadScene(scene);return sceneMotionPoint(H.C(1,0));});close(restored.x,0,1e-7,'motion JSON rotation x');close(restored.y,1,1e-7,'motion JSON rotation y');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 70 arrows, ticks and angle marks reach Selection, named styles, SVG, PNG and compiled TikZ',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const source=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;HyperFig.state.view.motion=null;window.confirm=()=>true;const plain=HyperFig.exportTikZ(),A=HyperFig.constructPoint(H.C(-.35,-.1)),B=HyperFig.constructPoint(H.C(.35,-.1)),C=HyperFig.constructPoint(H.C(.05,.4));HyperFig.newObject('segment',{parents:[A.id,B.id],override:{arrows:'both',ticks:2}});HyperFig.newObject('ray',{parents:[A.id,C.id],override:{arrows:'middle2'}});const polygon=HyperFig.newObject('polygon',{parents:[A.id,B.id,C.id],override:{arrows:'end',ticks:3}});HyperFig.newObject('circle',{parents:[A.id],radius:H.Num(.4),override:{arrows:'middle'}});const angle=HyperFig.newObject('measure',{parents:[A.id,B.id,C.id],mode:'angle',show:true,override:{marks:'arc3'}});polygon.override={arrows:'end'};const arrowOnly=HyperFig.exportTikZ();polygon.override={arrows:'end',ticks:3};HyperFig.selected=new Set([angle.id]);HyperFig.render();const tex=HyperFig.exportTikZ(),width=tikzExportSources(HyperFig.exportItems(),'disk',HyperFig.state.styles,{output:'standalone',macros:'inline',size:'width',width:'8cm',boundary:false,margin:'2mm'}).tex,svg=HyperFig.exportSVG();return{plain,tex,width,svg,arrowOnly,angle:angle.id,arrowCount:document.querySelectorAll('[data-decoration="arrow"]').length,tickCount:document.querySelectorAll('[data-decoration="tick"]').length,angleCount:document.querySelectorAll('.annotation.accent').length,styleMenu:CONTEXT_ITEMS.find(x=>x.id==='style').submenu().map(x=>x.label)};});
+   const arrowPicture=source.arrowOnly.split('\\begin{tikzpicture}')[1];
+   assert(!source.plain.includes('decorations.markings')&&source.tex.includes('decorations.markings'),'decorations library is conditional');
+   assert(source.arrowCount===8&&source.tickCount===11,'canvas arrow/tick counts include every polygon side');
+   assert(source.angleCount===3&&(source.tex.match(/angle arc3/g)||[]).length===3,'three angle arcs reach canvas and TikZ');
+   assert((arrowPicture.match(/\\draw\[hypPolygonStyle/g)||[]).length===3,'arrow-only polygons decorate every side in TikZ');
+   assert((source.svg.match(/data-decoration=/g)||[]).length===19,'SVG carries all curve decorations');
+   assert(['end','start','both','middle','middle ×2','1','2','3','arc3','tick2'].every(x=>source.styleMenu.includes(x)),'right-click Style exposes every mark option');
+   await page.selectOption('#ovAngleMarks','tick2');assert(await page.evaluate(id=>angleDecorationPaths(measureData(objectById(id)),objectById(id).override.marks).length===2,source.angle),'Selection emits two angle ticks');
+   const named=await page.evaluate(()=>{const A=HyperFig.constructPoint(H.C(-.2,-.5)),B=HyperFig.constructPoint(H.C(.2,-.5)),g=HyperFig.newObject('geodesic',{parents:[A.id,B.id]});HyperFig.state.styles.styles.main.arrows='end';HyperFig.state.styles.styles.main.ticks=1;renderCache.clear();HyperFig.render();const svg=HyperFig.exportSVG(),saved=saveText();HyperFigApp.loadScene(saved);return{svg,arrows:HyperFig.state.styles.styles.main.arrows,ticks:HyperFig.state.styles.styles.main.ticks};});
+   assert(named.arrows==='end'&&named.ticks===1&&(named.svg.match(/data-decoration=/g)||[]).length>=2,'named-style marks apply and survive JSON');
+   const png=await page.evaluate(async()=>{const r=await exportPNG(1,'white');return{width:r.width,height:r.height,blob:r.blob.size};});assert(png.width>0&&png.height>0&&png.blob>1000,'PNG renders the decorated SVG');
+   for(const[name,tex]of[['natural',source.tex],['width',source.width]]){
+    const result=compileTikZ('round70-marks-'+name,tex,true);assert(result.w>0&&result.h>0,name+' decorated TikZ compiles');
+    assert(spawnSync('pdftotext',[path.join(root,'.scratch','round70-marks-'+name+'.pdf'),'-'],{encoding:'utf8'}).status===0,name+' PDF is readable');
+   }
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
