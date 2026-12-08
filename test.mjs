@@ -316,8 +316,8 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
  if(!/function updateToolOptions\(/.test(html))throw Error('the strip does not follow the active tool');
 });
 // Round 5: menus + switches in the top bar.
-test('top bar has File/Export menus, model switch, icon actions and a scene bar',()=>{
- for(const id of['menuBtn-file','menuBtn-export','menuList-file','menuList-export','newBtn','openBtn','saveBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(`id="${id}"`))throw Error('missing #'+id);
+test('top bar has File/Edit/Export menus, model switch, icon actions and a scene bar',()=>{
+ for(const id of['menuBtn-file','menuBtn-edit','menuBtn-export','menuList-file','menuList-edit','menuList-export','newBtn','openBtn','saveBtn','copyBtn','cutBtn','pasteBtn','duplicateBtn','groupBtn','ungroupBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(`id="${id}"`))throw Error('missing #'+id);
  if(!/aria-haspopup="menu"/.test(html)||!/role="menu"/.test(html)||!/role="menuitem"/.test(html))throw Error('menu ARIA missing');
  for(const k of['Ctrl+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
  if(!/aria-pressed="true"[^>]*title="Poincaré disk/.test(html))throw Error('model switch initial state');
@@ -664,7 +664,7 @@ else{
   try{
    for(const viewport of[{width:1024,height:768},{width:620,height:600}]){
     await page.setViewportSize(viewport);
-    for(const name of['file','export','help']){
+    for(const name of['file','edit','export','help']){
      await page.click('#menuBtn-'+name);
      const result=await page.evaluate(name=>{
       const list=document.getElementById('menuList-'+name);
@@ -2495,6 +2495,79 @@ test('selection opens its own tab; the context strip shows the active tool only'
   }finally{await browser.close();}
  });
 
+
+ test('Round 69 Edit menu duplicates nested groups, hides their members and ungroups one level',async()=>{
+  const {browser,page,errors}=await launch();
+  const clickEdit=async id=>{await page.click('#menuBtn-edit');await page.click('#'+id);await page.waitForTimeout(40);};
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const ids=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.selected=new Set();const A=fr.constructPoint(H.C(-.2,0)),B=fr.constructPoint(H.C(.3,.1)),circle=fr.newObject('circle',{parents:[A.id],radius:H.Num(.4)});fr.selected=new Set([B.id,circle.id]);fr.render();return{A:A.id,B:B.id,circle:circle.id};});
+   await clickEdit('groupBtn');
+   const grouped=await page.evaluate(()=>{const g=HyperFig.state.objects.find(o=>o.type==='group');return{id:g.id,parents:g.parents,selected:[...HyperFig.selected],rows:[...document.querySelectorAll('#objectList .obj[data-id]')].map(x=>x.dataset.id)};});
+   assert(grouped.parents.length===2&&grouped.parents.includes(ids.B)&&grouped.parents.includes(ids.circle),'Group uses the selected objects: '+JSON.stringify(grouped));
+   assert(!grouped.selected.includes(grouped.id)&&grouped.selected.length===2,'selection contains group members, not the structural group record');
+   assert(new Set(grouped.rows).size===grouped.rows.length&&grouped.rows.length===3,'Objects panel shows each ordinary object exactly once');
+
+   await clickEdit('duplicateBtn');
+   const duplicated=await page.evaluate(original=>{const all=HyperFig.state.objects,g=all.find(o=>o.id===original),copy=all.find(o=>o.type==='group'&&o.id!==original),members=[...groupDescendants(copy.id)].filter(id=>id!==copy.id),circle=all.find(o=>o.type==='circle'&&members.includes(o.id));return{original,copy:copy.id,parents:copy.parents,members,circleParents:circle.parents,selected:[...HyperFig.selected],groups:all.filter(o=>o.type==='group').length,center:resolve(circle.id).center};},grouped.id);
+   assert(duplicated.groups===2&&duplicated.members.every(id=>!grouped.rows.includes(id)),'Duplicate remaps every group member to a new object');
+   assert(duplicated.parents.every(id=>duplicated.members.includes(id))&&!duplicated.circleParents.includes(ids.A),'Duplicate preserves internal links and materializes the external centre');
+   assert(duplicated.selected.length===duplicated.members.length&&duplicated.selected.every(id=>duplicated.members.includes(id)),'the pasted group is selected as one ordinary-object unit');
+   close(duplicated.center.x,-.2,1e-12,'duplicated circle centre x');close(duplicated.center.y,0,1e-12,'duplicated circle centre y');
+
+   await clickEdit('groupBtn');
+   const outer=await page.evaluate(inner=>{const o=HyperFig.state.objects.find(g=>g.type==='group'&&g.parents.includes(inner));return{id:o.id,parents:o.parents};},duplicated.copy);
+   assert(outer.parents.length===1&&outer.parents[0]===duplicated.copy,'nesting references the existing group once: '+JSON.stringify(outer));
+   await page.keyboard.press('Control+Shift+g');await page.waitForTimeout(40);
+   assert(await page.evaluate(([outer,inner])=>!objectById(outer)&&!!objectById(inner),[outer.id,duplicated.copy]),'Ctrl+Shift+G removes only the outer group');
+
+   await page.click('#tab-objects');
+   const eye=`#objectList details[data-group-id="${duplicated.copy}"] > summary > button`;
+   await page.click(eye);assert(await page.evaluate(id=>[...groupDescendants(id)].every(x=>!objectById(x).visible),duplicated.copy),'group eye hides the group and all members');
+   await page.click(eye);assert(await page.evaluate(id=>[...groupDescendants(id)].every(x=>objectById(x).visible),duplicated.copy),'second group eye restores the group and all members');
+   const beforeCut=await page.evaluate(id=>{HyperFig.selected=new Set(selectionUnits([id]));return snapshot();},duplicated.copy);
+   await clickEdit('cutBtn');assert(await page.evaluate(id=>!objectById(id),duplicated.copy),'Cut removes the selected group');
+   await page.evaluate(()=>HyperFig.undo());assert(await page.evaluate(()=>snapshot())===beforeCut,'one Undo restores Cut exactly');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 69 clipboard round-trips nested structure, external geometry and exact parameters into a fresh scene',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const source=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.state.parameters=[{name:'r',value:H.Num(.4),min:0,max:1,step:.01,unit:'length',mode:'bounce',speed:1}];const A=fr.constructPoint(H.C(.12,-.08)),B=fr.constructPoint(H.C(.35,.2)),circle=fr.newObject('circle',{parents:[A.id],radius:H.parseExpr('r')});fr.selected=new Set([B.id,circle.id]);const inner=makeSelectionGroup(),outer=makeSelectionGroup();fr.selected=new Set(selectionUnits([outer.id]));writeClipboard([outer.id]);const packet=readClipboard(),center=fr.resolve(circle.id).center,radius=fr.resolve(circle.id).radius;return{inner:inner.id,outer:outer.id,packet,center,radius};});
+   assert(source.packet.objects.some(o=>o.id===source.inner)&&source.packet.objects.some(o=>o.id===source.outer),'clipboard includes both nested group records');
+   assert(source.packet.objects.some(o=>o.staticPoint&&Math.abs(o.staticPoint.x-.12)<1e-12),'unselected defining point is materialized at its exact current position');
+   const empty=await page.evaluate(()=>{const scene=HyperFigApp.getScene();scene.objects=[];scene.nextId=1;scene.parameters=[];scene.dirty=false;return scene;});
+   await page.evaluate(scene=>HyperFigApp.loadScene(JSON.stringify(scene)),empty);
+   await page.keyboard.press('Control+v');await page.waitForTimeout(50);
+   const pasted=await page.evaluate(()=>{const all=HyperFig.state.objects,groups=all.filter(o=>o.type==='group'),outer=groups.find(g=>!groupAncestry(g.id).length),inner=groups.find(g=>g.id!==outer.id),circle=all.find(o=>o.type==='circle'),r=resolve(circle.id);return{groups:groups.length,outerParents:outer.parents,inner:inner.id,circleParents:circle.parents,objects:all.map(o=>({id:o.id,type:o.type,parents:o.parents})),parameters:HyperFig.state.parameters.map(p=>({name:p.name,value:H.pretty(p.value)})),center:r.center,radius:r.radius,radiusExpr:H.pretty(circle.radius),selected:[...HyperFig.selected]};});
+   assert(pasted.groups===2&&pasted.outerParents.length===1&&pasted.outerParents[0]===pasted.inner,'paste restores the nested hierarchy: '+JSON.stringify(pasted.objects));
+   assert(pasted.objects.every(o=>o.parents.every(id=>pasted.objects.some(p=>p.id===id))),'every pasted parent reference is remapped inside the packet');
+   assert(pasted.parameters.length===1&&pasted.parameters[0].name==='r'&&pasted.radiusExpr==='r','exact parameter and symbolic radius survive');
+   close(pasted.center.x,source.center.x,1e-12,'pasted centre x');close(pasted.center.y,source.center.y,1e-12,'pasted centre y');close(pasted.radius,source.radius,1e-12,'pasted radius');
+   assert(pasted.selected.length===2&&pasted.selected.every(id=>pasted.objects.find(o=>o.id===id)?.type!=='group'),'fresh-scene paste selects the two grouped objects, not their external materialized centre');
+   await page.keyboard.press('Control+d');await page.waitForTimeout(50);
+   assert(await page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='group').length===4),'Ctrl+D duplicates both levels of the nested group');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 69 pasted text pins to a materialized local target, not the old scene',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   const source=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(.2,.1)),text=fr.newObject('text',{x:H.Num(.4),y:H.Num(.2),text:'Pinned',math:false,pin:{kind:'point',target:A.id,offset:{x:.03,y:-.02}}});fr.selected=new Set([text.id]);writeClipboard([text.id]);return{point:fr.resolve(text.id).point,target:A.id};});
+   const empty=await page.evaluate(()=>{const scene=HyperFigApp.getScene();scene.objects=[];scene.nextId=1;scene.parameters=[];scene.dirty=false;return scene;});
+   await page.evaluate(scene=>HyperFigApp.loadScene(JSON.stringify(scene)),empty);
+   const pasted=await page.evaluate(()=>{const result=pasteStoredClipboard(),text=HyperFig.state.objects.find(o=>o.type==='text'),target=objectById(text.pin.target);return{overlapping:result.overlapping,count:HyperFig.state.objects.length,target:target.id,targetType:target.type,staticPoint:target.staticPoint,point:resolve(text.id).point,missing:resolve(text.id).missing,pin:text.pin};});
+   assert(pasted.count===2&&pasted.targetType==='point'&&pasted.staticPoint,'pin target is a new materialized point: '+JSON.stringify(pasted));
+   assert(!pasted.missing&&!pasted.overlapping,'fresh-scene paste resolves and does not report an overlap');
+   close(pasted.point.x,source.point.x,1e-12,'pasted pinned text x');close(pasted.point.y,source.point.y,1e-12,'pasted pinned text y');
+   assert(Math.abs(pasted.staticPoint.x-.2)<1e-12&&Math.abs(pasted.staticPoint.y-.1)<1e-12,'pin geometry is materialized exactly');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
 
  }
 
