@@ -49,3 +49,8 @@ It shares its solver with HyperFig and can open the current figure in HyperFig.
 
 To publish HyperFig on a web page, `index.html`, `docs.html` and `hypertrig.html` are enough
 (plus `app.html` and `gtriangles.html` if old links should keep working).
+
+## Licence
+
+MIT, © 2026 Maxime Fortier Bourque; see [LICENSE](LICENSE).
+HyperFig bundles [KaTeX](https://katex.org) (MIT, © Khan Academy and other contributors) for typesetting labels.
