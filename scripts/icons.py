@@ -73,6 +73,12 @@ _c=complex(*[0,0])
 
 # segment: only the piece between the two points
 I['segment']=path("M3.2 12.2A13 13 0 0 1 12.8 4.6","st result")+dot(3.2,12.2)+dot(12.8,4.6)
+# ray: from a point, through a second, to the boundary (ideal end shown on a piece of the boundary circle)
+I['ray']=(path("M10.2 1.6A7 7 0 0 1 14.6 6.2","st thin")+path("M2.2 12.6A12 12 0 0 1 12.95 3.05","st result")
+  +dot(2.2,12.6)+dot(5.43,6.57))
+# midpoint: segment with two equal ticks, result point in the middle
+I['midpoint']=(path("M2.2 11.2A14 14 0 0 1 13.8 6.2","st")+dot(2.2,11.2)+dot(13.8,6.2)+dot(8.1,8.05,1.45,True)
+  +path("M4.6 8.4L5.5 10.2M10.6 6.2L11.2 8.1","st thin"))
 # perpendicular bisector
 I['bisector']=(path("M2.2 10.6Q8 8.7 13.8 10.6","st")+dot(2.4,10.55)+dot(13.6,10.55)
   +path("M8.3 1.8Q7.7 8 8.3 14.4","st result")
