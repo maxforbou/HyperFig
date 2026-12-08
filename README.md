@@ -44,7 +44,7 @@ It shares its solver with HyperFig and can open the current figure in HyperFig.
 | `index.html` | HyperFig, the whole app in one file (`app.html` redirects old links). |
 | `hypertrig.html` | HyperTrig (`gtriangles.html` redirects old links). |
 | `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
-| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (toolbar icons drawn from true hyperbolic geometry), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages). |
+| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `index.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages). |
 | `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
 | `prompts/` | The original specifications. |
 
