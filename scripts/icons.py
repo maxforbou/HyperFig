@@ -86,7 +86,7 @@ _tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(mat
 I['midpoint']=(path(f"M{P(_A)}A{f(_r)} {f(_r)} 0 0 1 {P(_B)}","st")+dot(_A.real,_A.imag)+dot(_B.real,_B.imag)
   +path(_tick(-_a/2)+_tick(_a/2),"st thin")+dot(_M.real,_M.imag,1.45,True))
 # perpendicular bisector
-_r=14.0; _c=complex(8,10.8+_r-1.35); _a=math.asin(6.0/_r)
+_r=14.0; _c=complex(8,10.8+_r-1.35); _a=math.asin(5.7/_r)
 _pt=lambda t: _c+_r*complex(math.sin(t),-math.cos(t))
 _A,_B,_M=_pt(-_a),_pt(_a),_pt(0)
 _tick=lambda t: (lambda q,n: f"M{P(q-0.95*n)}L{P(q+0.95*n)}")(_pt(t),complex(math.sin(t),-math.cos(t)))
@@ -107,7 +107,7 @@ I['perpendicular']=(path("M1.5 13A20 20 0 0 1 14.5 13","st")+path("M8 3V11.4","s
 I['commonPerp']=(path("M2.2 1.8A9 9 0 0 1 2.2 14.2","st")+path("M13.8 1.8A9 9 0 0 0 13.8 14.2","st")
   +path("M4.4 8H11.6","st result")+path("M4.25 6.2H6.2V8","st thin")+path("M11.75 6.2H9.8V8","st thin"))
 # arc of a curve between two points
-I['arc']=(path("M8 2A6 6 0 1 0 8.01 2","st thin",DASH)+path("M2.8 11A6 6 0 0 1 11.6 3.2","st result")+dot(2.8,11)+dot(11.6,3.2))
+I['arc']=(path("M3.76 12.24A6 6 0 1 1 12.24 12.24","st result")+dot(3.76,12.24)+dot(12.24,12.24))
 # circle with radius segment
 I['circle']=path("M8 1.8A6.2 6.2 0 1 1 7.99 1.8","st result")+path("M8 8L12.4 3.6","st thin")+dot(8,8,1.2)+dot(12.4,3.6,1.1)
 # hypercycle: boundary circle, base geodesic (diameter), equidistant arc through the same ideal points, distance segment
@@ -123,9 +123,9 @@ I['polygon']=path(poly(pent,O=8+8.6j,R=sc),"st result",FILL)+"".join(dot(p.real,
 sq=regular(5,4,math.pi/2); nbs=[]
 for i in range(5):
     a,b=sq[i],sq[(i+1)%5]; nbs.append([reflect_in(w,a,b) for w in sq])
-TS=6.6/max(abs(w) for nb in nbs for w in nb)
-t=path(poly(sq,R=TS),"st result",FILL)+"".join(path(poly(nb,R=TS),"st result") for nb in nbs)
-I['tessellation']=t
+TS=6.2/max(abs(w) for nb in nbs for w in nb)
+t=path(poly(sq,R=TS),"st result")+"".join(path(poly(nb,R=TS),"st result") for nb in nbs)
+I['tessellation']=path("M8 1A7 7 0 1 1 7.99 1","st thin")+t
 # triangle tiling: (4,4,4) triangles, 8 around a vertex, checkerboard
 a=math.pi/4; d=math.acosh((math.cos(a)+math.cos(a)**2)/math.sin(a)**2); r=math.tanh(d/2)
 V=[r*cmath.exp(1j*(math.pi/8+2*math.pi*k/8)) for k in range(8)]; s=""
@@ -140,7 +140,7 @@ def circ_inter(c1,r1,c2,r2):
     d=abs(c2-c1); a=(r1*r1-r2*r2+d*d)/(2*d); h=math.sqrt(max(r1*r1-a*a,0)); u=(c2-c1)/d; m=c1+a*u
     return [m+1j*u*h, m-1j*u*h]
 def inside(ps): return min(ps,key=abs)
-tL=0.36
+tL=0.44
 longs=[orth_circle(math.radians(a),tL) for a in (270,30,150)]
 shorts=[]
 for k,phi in enumerate((330,90,210)):
@@ -154,11 +154,11 @@ for k in range(3):
 cen=sum(V)/6
 HS=6.8/max(abs(v-cen) for v in V)
 Vc=[v-cen for v in V]
-gt=f'<path class="sf result" d="{poly(V,O=8+8j-HS*complex(cen.real,-cen.imag),R=HS)}" fill-opacity=".22"/>'
+gt=''
 Oc=8+8j-HS*complex(cen.real,-cen.imag)
 for i in range(6):
     long_side=(i%2==1)
-    gt+=path(geo_arc(V[i],V[(i+1)%6],O=Oc,R=HS),"st result" if long_side else "st","" if long_side else DASH)
+    gt+=path(geo_arc(V[i],V[(i+1)%6],O=Oc,R=HS),"st result" if long_side else "st","" if long_side else ' style="stroke-dasharray:1.9 1.5"')
 I['generalizedTriangle']=gt
 # coordinate grid (polar)
 g=path("M8 4.6A3.4 3.4 0 1 1 7.99 4.6","st result")+path("M8 1.4A6.6 6.6 0 1 1 7.99 1.4","st result")
@@ -177,8 +177,8 @@ for i in range(4):
     a,b=sq2[i],sq2[(i+1)%4]; m=to_icon(side_mid(a,b),O,R)
     rad=m-O; u=rad*1j/abs(rad)            # tangent, counterclockwise on screen
     if i>=2: u=-u                          # opposite sides point the same way
-    if i%2==0: fd+=arrowhead(m+u*0.9,u,1.6,"st")
-    else: fd+=arrowhead(m+u*0.2,u,1.6,"st")+arrowhead(m+u*1.6,u,1.6,"st")
+    if i%2==0: fd+=arrowhead(m+u*1.0,u,2.1,"st")
+    else: fd+=arrowhead(m+u*0.1,u,2.1,"st")+arrowhead(m+u*1.9,u,2.1,"st")
 I['fundamental']=fd
 # reflection in a geodesic
 I['reflect']=(path("M8 1.5V14.5","st",DASH)+path("M2 12.5L6 12.5L6 4.5Z","st")+path("M14 12.5L10 12.5L10 4.5Z","st result",FILL))
@@ -189,7 +189,7 @@ I['rotate']=dot(8,8.6,1.1)+path(f"M{P(p0)}A{r0} {r0} 0 1 0 {P(p1)}","st result")
 I['translate']=(path("M1.3 14Q8 12.4 14.7 14","st thin",DASH)+path("M1.2 11.2L5.2 11.2L1.2 4.2Z","st")+path("M10.8 11.2L14.8 11.2L10.8 4.2Z","st result",FILL)
   +path("M4.6 3.2Q7.2 2.3 9.6 3.2","st result")+arrowhead(9.9+3.35j,1+0.35j,1.9,"st result"))
 TXT=lambda s,x,y,size,cls='sf': f'<text class="{cls}" x="{x}" y="{y}" font-size="{size}" font-family="Georgia,Times New Roman,serif" font-style="italic" font-weight="bold" text-anchor="middle">{s}</text>'
-I['newIsometry']=TXT('iso',6.5,12.2,6.0)+path("M12.4 2V6.8M10 4.4H14.8","st result")
+I['newIsometry']=TXT('iso',6.0,13.0,5.6)+path("M12 1.8V7.2M9.3 4.5H14.7","st result")
 I['applyIsometry']=TXT('iso',8,11.3,7.6)
 I['measure']=(path("M2.6 10.2L10.2 2.6L13.4 5.8L5.8 13.4Z","st")+path("M5.3 7.5L6.7 8.9M7 5.8L8 6.8M8.7 4.1L10.1 5.5","st thin"))
 I['text']=TXT('A',8,12.2,10.5,'sf')
