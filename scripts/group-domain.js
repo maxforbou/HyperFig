@@ -40,8 +40,9 @@ function preset(key){if(key==='bolza')return polygonPreset('bolza',8,Math.PI/4,[
  const m=/^g([2-6])$/.exec(key);if(m){const g=+m[1];return polygonPreset(key,4*g,2*Math.PI/(4*g),recipe4g(g),`Standard surface pairing of the regular ${4*g}-gon (angles ${2*Math.PI/(4*g)}).`);}
  return null;
 }
-function polygonPreset(key,n,angle,recipe,note){const points=regularPolygon(n,angle),pairs=makePairs(points,recipe);return{key,n,points,pairs,recipe,note,kind:'surface'};}
+function polygonPreset(key,n,angle,recipe,note){const points=regularPolygon(n,angle),pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
 function numericLabelPairs(pairs){const out=pairs.map(p=>({...p,label:String((p.index%7)||7)}));return out;}
+const PAPER_SIDE_NUMBERS={klein:[5,2,4,1,3,7,2,6,1,5,7,4,6,3],bolza:[2,1,4,3,2,1,4,3]};
 function generators(polygon,pairs){const by=augmentPairs(polygon,pairs),out=[];for(const p of by.values())out.push(p);return out;}
 function validateReflection(){return{type:'reflection',valid:true,text:'reflection group (Coxeter polygon)',cycles:[]};}
 function validateSurface(polygon,pairs){const n=polygon.length,by=augmentPairs(polygon,pairs),angles=H.polygonAngles(polygon),visited=new Set(),cycles=[];
