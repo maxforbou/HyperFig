@@ -17,7 +17,9 @@ It is a single offline HTML file: no installation, no server, no network access.
 - **Publication marks:** fixed-size arrowheads on every curve, equal-length ticks on segments, arcs and
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
-  (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), fundamental domains.
+  (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**:
+  standard 4g-gons, the Bolza octagon and Klein quartic domain, custom isometric side pairings, reflection groups,
+  saved-isometry generators, outward side labels, and clipping of other objects to a domain.
 - **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six
   quantities α, β, γ, a, b, c (angles or distances between ultraparallel sides), including ideal vertices and crossed
   figures, with the identities used.
@@ -49,7 +51,7 @@ It shares its solver with HyperFig and can open the current figure in HyperFig.
 | `index.html` | HyperFig, the whole app in one file (`app.html` redirects old links). |
 | `hypertrig.html` | HyperTrig (`gtriangles.html` redirects old links). |
 | `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
-| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `index.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages). |
+| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `index.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages), `sync-domain.mjs` (copies the pure group/domain engine into `index.html`; use `--check` to verify synchronization). |
 | `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
 
 To publish HyperFig on a web page, `index.html`, `docs.html` and `hypertrig.html` are enough
