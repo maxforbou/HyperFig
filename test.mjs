@@ -2697,6 +2697,35 @@ test('selection opens its own tab; the context strip shows the active tool only'
   }finally{await browser.close();}
  });
 
+ test('Round 71b Centre here moves the rendered point while the model boundary stays fixed',async()=>{
+  const {browser,page,errors}=await launch();
+  const centreClick=async()=>{await page.click('[data-ctx="centre-here"]');await page.waitForFunction(()=>document.getElementById('message').textContent==='Centred on selection.');await page.waitForTimeout(100);};
+  const gesture=async(start,end,shift=false)=>{await page.keyboard.down('Alt');if(shift)await page.keyboard.down('Shift');await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:8});await page.mouse.up();if(shift)await page.keyboard.up('Shift');await page.keyboard.up('Alt');await page.waitForTimeout(80);};
+  try{
+   await page.setViewportSize({width:1000,height:700});
+   const ids=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;fr.state.view.motion=null;const A=fr.constructPoint(H.C(-.04,.02)),B=fr.constructPoint(H.C(.116,.141));fr.newObject('ray',{parents:[A.id,B.id]});fr.render();return{A:A.id,B:B.id};});
+   const canvasCentre=await page.evaluate(()=>{const e=document.querySelector('[data-boundary]');return{x:Number(e.getAttribute('cx')),y:Number(e.getAttribute('cy'))};});
+   await page.evaluate(id=>{HyperFig.selected=new Set([id]);HyperFig.render();const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(resolve(id).point);openCanvasContextMenu({clientX:r.left+p.x,clientY:r.top+p.y,preventDefault(){},stopPropagation(){}});},ids.B);
+   await centreClick();
+   const centred=await page.evaluate(id=>{const p=document.querySelector('.point[data-id="'+id+'"]'),b=document.querySelector('[data-boundary]'),r=document.getElementById('canvas').getBoundingClientRect(),hit=objectAtScreenPoint({x:Number(p.getAttribute('cx')),y:Number(p.getAttribute('cy'))}),exportPoint=HyperFig.exportItems().find(x=>x.id===id&&x.kind==='point');return{x:Number(p.getAttribute('cx')),y:Number(p.getAttribute('cy')),bx:Number(b.getAttribute('cx')),by:Number(b.getAttribute('cy')),hit,exportPoint,undo:history.length};},ids.B);
+   close(centred.x,centred.bx,1e-10,'centre here point x');close(centred.y,centred.by,1e-10,'centre here point y');
+   close(centred.bx,canvasCentre.x,1e-10,'boundary x unchanged');close(centred.by,canvasCentre.y,1e-10,'boundary y unchanged');
+   assert(centred.hit===ids.B,'hit-testing finds B at its rendered centre');close(centred.exportPoint.point.x,0,1e-10,'export centre x');close(centred.exportPoint.point.y,0,1e-10,'export centre y');assert(centred.undo>0,'Centre here is undoable');
+   await page.evaluate(()=>HyperFig.undo());assert(await page.evaluate(()=>!state.view.motion||ISO.same(state.view.motion,ISO.identity())),'Centre here uses one undo step');
+
+   await page.evaluate(id=>{state.view.motion=null;renderCache.clear();HyperFig.selected=new Set([id]);HyperFig.render();},ids.B);
+   await page.click('#menuBtn-view');await page.click('#centreSelectionBtn');await page.waitForFunction(()=>document.getElementById('message').textContent==='Centred on selection.');await page.waitForTimeout(100);
+   assert(await page.evaluate(id=>{const p=document.querySelector('.point[data-id="'+id+'"]'),b=document.querySelector('[data-boundary]');return p.getAttribute('cx')===b.getAttribute('cx')&&p.getAttribute('cy')===b.getAttribute('cy');},ids.B),'Centre on selection moves the rendered point to the same boundary centre');
+
+   const start=await page.evaluate(()=>{state.view.motion=null;setTool('point');renderCache.clear();HyperFig.render();const r=document.getElementById('canvas').getBoundingClientRect(),z=H.C(-.55,-.35),p=toScreen(z);return{x:p.x+r.left,y:p.y+r.top};});await gesture(start,{x:start.x+80,y:start.y-40});
+   const dragged=await page.evaluate(id=>{const p=document.querySelector('.point[data-id="'+id+'"]'),b=document.querySelector('[data-boundary]'),expected=toScreen(resolve(id).point);return{x:Number(p.getAttribute('cx')),y:Number(p.getAttribute('cy')),bx:Number(b.getAttribute('cx')),by:Number(b.getAttribute('cy')),expected};},ids.B);close(dragged.x,dragged.expected.x,1e-8,'Alt+drag rendered x');close(dragged.y,dragged.expected.y,1e-8,'Alt+drag rendered y');close(dragged.bx,canvasCentre.x,1e-10,'Alt+drag boundary x');close(dragged.by,canvasCentre.y,1e-10,'Alt+drag boundary y');
+
+   const turn=await page.evaluate(()=>{state.view.motion=null;renderCache.clear();HyperFig.render();const a=H.C(-.55,-.35),b=H.rot(a,Math.PI/2),r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(a),q=toScreen(b);return{ax:p.x+r.left,ay:p.y+r.top,bx:q.x+r.left,by:q.y+r.top};});await gesture({x:turn.ax,y:turn.ay},{x:turn.bx,y:turn.by},true);
+   const rotated=await page.evaluate(()=>({point:sceneMotionPoint(H.C(1,0)),boundary:(()=>{const e=document.querySelector('[data-boundary]');return{x:Number(e.getAttribute('cx')),y:Number(e.getAttribute('cy'))};})()}));close(rotated.point.x,0,1e-6,'Alt+Shift+drag rotation x');close(rotated.point.y,1,1e-6,'Alt+Shift+drag rotation y');close(rotated.boundary.x,canvasCentre.x,1e-10,'rotation boundary x');close(rotated.boundary.y,canvasCentre.y,1e-10,'rotation boundary y');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
  }
 
 
