@@ -2374,6 +2374,27 @@ test('selection opens its own tab; the context strip shows the active tool only'
 
 
 
+
+ test('Round 68 segment constructs a linked finite curve in all models and exports',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1100,height:850});await page.waitForTimeout(400);
+   const setup=await page.evaluate(()=>{renderCache.clear();HyperFig.state.objects=[];HyperFig.state.nextId=1;const fr=HyperFig,A=fr.constructPoint(H.C(-.3,-.1)),B=fr.constructPoint(H.C(.4,.2));fr.commit();fr.render();window.confirm=()=>false;const cv=document.getElementById('canvas').getBoundingClientRect(),at=id=>{const p=toScreen(fr.resolve(id).point);return{x:p.x+cv.left,y:p.y+cv.top};};return{A:A.id,B:B.id,a:at(A.id),b:at(B.id)};});
+   await page.keyboard.press('j');assert(await page.getAttribute('#toolStrip','data-tool')==='segment'&&await page.getAttribute('[data-tool="segment"]','aria-label')==='Segment (J)','J activates Segment with an honest hover name');assert((await page.textContent('#message')).includes('Only that geodesic segment is drawn'),'Segment status hint');
+   await page.mouse.click(setup.a.x,setup.a.y);await page.mouse.click(setup.b.x,setup.b.y);await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='segment'));
+   const first=await page.evaluate(()=>{const o=HyperFig.state.objects.find(o=>o.type==='segment'),r=HyperFig.resolve(o.id),g=HyperFig.newObject('geodesic',{parents:o.parents});return{id:o.id,parents:o.parents,kind:r.kind,from:r.from,to:r.to,length:H.dist(r.from,r.to),samples:samplesFor(r)[0],fullSamples:samplesFor(HyperFig.resolve(g.id))[0],style:o.style};});
+   assert(first.parents.length===2&&first.parents[0]===setup.A&&first.parents[1]===setup.B&&first.kind==='segment'&&first.style==='main','segment is a linked ordinary styled object: '+JSON.stringify(first));assert(Math.abs(first.samples[0].x-first.from.x)<1e-8&&Math.abs(first.samples.at(-1).x-first.to.x)<1e-8,'sampled curve ends at its endpoints, not ideal points');assert(first.fullSamples.at(-1).x!==first.to.x||first.fullSamples.at(-1).y!==first.to.y,'ordinary geodesic still draws the full line');
+   const moved=await page.evaluate(({id,A})=>{const a=objectById(A);a.x=H.Num(.05);a.y=H.Num(-.25);window.HyperFig.render();const r=window.HyperFig.resolve(id);return{from:r.from,to:r.to,points:r.points,expected:resolve(A).point};},{id:first.id,A:setup.A});assert(Math.abs(moved.from.x-moved.expected.x)<1e-12&&Math.abs(moved.from.y-moved.expected.y)<1e-12&&Math.abs(moved.points[0].x-moved.expected.x)<1e-8,'moving one endpoint rebuilds the linked segment');
+   const distance=await page.evaluate(id=>H.dist(HyperFig.resolve(id).from,HyperFig.resolve(id).to),first.id);
+   await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('r');for(let n=0;n<2;n++){const q=await page.evaluate(id=>{const r=HyperFig.resolve(id),p=toScreen(r.points[Math.floor(r.points.length/2)]),cv=document.getElementById('canvas').getBoundingClientRect();return{x:p.x+cv.left,y:p.y+cv.top};},first.id);await page.mouse.click(q.x,q.y);await page.waitForTimeout(50);}const measured=await page.evaluate(()=>{const m=HyperFig.state.objects.filter(o=>o.type==='measure').at(-1);return m&&{parents:m.parents,kind:measureData(m).kind,value:measureData(m).value};});assert(measured.parents[0]===first.id&&measured.kind==='length','measurement targets the segment');close(measured.value,distance,2e-8,'segment length matches its current endpoints');
+   for(const model of['disk','klein','halfplane','band']){
+    const out=await page.evaluate(async model=>{setModel(model);window.HyperFig.render();const o=HyperFig.state.objects.find(o=>o.type==='segment');window.confirm=()=>false;const png=await exportPNG(1,'transparent'),bytes=[...new Uint8Array(await png.blob.slice(0,8).arrayBuffer())];return{model:HyperFig.state.view.model,signature:bytes,tex:makeTikZSources({output:'standalone',macros:'inline',size:'natural',boundary:true}).tex,svg:HyperFig.exportSVG(),items:HyperFig.exportItems().filter(it=>it.id===o.id).map(it=>it.kind)};},model);
+    assert(out.model===model&&out.items.length&&out.items.every(k=>['path','geodesic'].includes(k)),model+': linked segment exports through the sampled path pipeline: '+JSON.stringify(out.items));assert(out.signature.slice(0,4).join(',')==='137,80,78,71'&&out.svg.includes('data-generator="HyperFig"'),model+': real SVG/PNG export');assert(out.tex.includes('\\hypArc[')||out.tex.includes('plot coordinates'),model+': finite segment in TikZ');if(latexCheck.status===0)compileTikZ('hyperfig-r68-segment-'+model,out.tex,true);
+   }
+   const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8');assert(docs.includes('id="tool-segment"')&&docs.includes('Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.'),'regenerated docs describe Segment');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
  test('Round 67 width-mode band and half-plane TikZ preserve model bounds',async()=>{
   const {browser,page,errors}=await launch();
   try{
