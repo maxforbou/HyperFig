@@ -2647,6 +2647,56 @@ test('selection opens its own tab; the context strip shows the active tool only'
   }finally{await browser.close();}
  });
 
+ test('Round 71 tiling placement reports numeric layers without expression-object text',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   await page.evaluate(()=>{renderCache.clear();history=[];future=[];HyperFig.state.objects=[];HyperFig.state.nextId=1;setToolOptionsOpen(true);HyperFig.render();});
+   await page.click('[data-tool="tessellation"]');
+   await page.fill('#tessP','7');await page.fill('#tessQ','3');await page.fill('#tessLayers','2');await page.click('#canvas',{position:{x:450,y:320}});
+   await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='tessellation'));
+   const result=await page.evaluate(()=>({message:document.getElementById('message').textContent,layers:val(HyperFig.state.objects[0].layers),polygons:resolve(HyperFig.state.objects[0].id).tessellation.polygons.length}));
+   assert(!result.message.includes('[object'),'status has no [object Object]: '+result.message);
+   assert(result.message==='8 polygons in 2 vertex-corona layers.'&&result.layers===2&&result.polygons===8,'exact tiling placement status: '+result.message);
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 71 text editor hint and aria-label use an explicit maths example',async()=>{
+  const {browser,page,errors}=await launch();
+  try{
+   await page.click('[data-tool="text"]');await page.click('#canvas',{position:{x:380,y:290}});
+   const result=await page.evaluate(()=>({aria:document.getElementById('textEditorInput').getAttribute('aria-label'),hint:document.getElementById('message').textContent}));
+   assert(result.aria.includes('$x^2$ for maths')&&result.hint.includes('$x^2$ for maths'),JSON.stringify(result));
+   assert(!result.aria.includes('$$ for maths')&&!result.hint.includes('$$ for maths'),'ellipsis removal did not leave an empty math delimiter');
+   const sourceCleanliness=await page.evaluate(()=>({source:document.documentElement.outerHTML.includes('$$ for maths'),comma:document.documentElement.outerHTML.includes(', ,')}));assert(!sourceCleanliness.source&&!sourceCleanliness.comma,'no malformed text or stripped sequence remains');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
+ test('Round 71 clicking one group member selects and duplicates the outermost group',async()=>{
+  const {browser,page,errors}=await launch();
+  const clickMember=async(id,modifiers=[])=>{const q=await page.evaluate(id=>{const r=document.getElementById('canvas').getBoundingClientRect(),v=resolve(id),p=toScreen(v.points[Math.floor(v.points.length/2)]);return{x:p.x+r.left,y:p.y+r.top};},id);for(const key of modifiers)await page.keyboard.down(key);await page.mouse.click(q.x,q.y);for(const key of modifiers.reverse())await page.keyboard.up(key);await page.waitForTimeout(70);};
+  try{
+   await page.setViewportSize({width:1280,height:800});
+   const ids=await page.evaluate(()=>{renderCache.clear();history=[];future=[];const fr=HyperFig;fr.state.objects=[];fr.state.nextId=1;const A=fr.constructPoint(H.C(-.3,-.15)),B=fr.constructPoint(H.C(.3,-.15)),C=fr.constructPoint(H.C(.05,.3)),seg=fr.newObject('segment',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[C.id],radius:H.Num(.35)});fr.render();return{seg:seg.id};});
+   await page.keyboard.press('Control+a');await page.keyboard.press('Control+g');await page.keyboard.press('Escape');
+   const grouped=await page.evaluate(()=>{const g=HyperFig.state.objects.find(o=>o.type==='group');return{id:g.id,members:selectionUnits([g.id])};});assert(grouped.members.length>=4,'fixture has a real multi-object group');
+   await clickMember(ids.seg);
+   const selected=await page.evaluate(()=>[...HyperFig.selected]);assert(selected.length===grouped.members.length&&grouped.members.every(id=>selected.includes(id)),'ordinary member click selects every member of the outermost group: '+JSON.stringify({selected,grouped}));
+   assert(/Alt\+click selects only that member/.test(await page.textContent('#message')),'status explains member-only alternative');
+   await page.keyboard.press('Escape');await clickMember(ids.seg,['Alt']);
+   const bare=await page.evaluate(()=>[...HyperFig.selected]);assert(bare.length===1&&bare[0]===ids.seg,'Alt+click leaves only the clicked member selected');
+   assert(/Selected only this member/.test(await page.textContent('#message')),'status confirms member-only selection');
+   await clickMember(ids.seg);
+   await page.keyboard.press('Control+d');await page.waitForTimeout(70);
+   const duplicated=await page.evaluate(original=>{const copy=HyperFig.state.objects.find(o=>o.type==='group'&&o.id!==original),members=[...groupDescendants(copy.id)].filter(id=>id!==copy.id);return{original,copy:copy.id,members,parents:objectById(copy.id).parents,groups:HyperFig.state.objects.filter(o=>o.type==='group').length,selected:[...HyperFig.selected]};},grouped.id);
+   assert(duplicated.groups===2&&duplicated.members.length===grouped.members.length,'Ctrl+D duplicates the whole selected group: '+JSON.stringify(duplicated));
+   assert(duplicated.parents.every(id=>duplicated.members.includes(id))&&!duplicated.members.some(id=>grouped.members.includes(id)),'duplicate has fresh group links and fresh member IDs');
+   assert(!errors.length,errors.join(' | '));
+  }finally{await browser.close();}
+ });
+
  }
 
 
