@@ -494,5 +494,25 @@ test('vertex values infer ideal and right angles, with no checkbox controls and 
  });
 });
 
+test('reduced pi fractions share the main app denominator and TeX rules',()=>{
+ for(const[ratio,plain]of[[1/2,'π/2'],[1/4,'π/4'],[3/4,'3π/4'],[2/3,'2π/3'],[4/5,'4π/5'],[3/7,'3π/7'],[1/8,'π/8'],[4/9,'4π/9'],[7/10,'7π/10'],[5/12,'5π/12']])assert.equal(G.formatPiFraction(ratio*Math.PI),plain,ratio);
+ assert.equal(G.formatPiFraction(3*Math.PI/4,true),'\\frac{3\\pi}{4}');assert.equal(G.formatPiFraction(Math.PI/2,true),'\\frac{\\pi}{2}');assert.equal(G.formatPiFraction(0),'0');assert.equal(G.formatPiFraction(Math.PI),'π');
+ assert.equal(G.formatPiFraction(1.2),null,'a non-fraction must fall back to decimals');assert.equal(G.exactPiFraction(Math.PI/25),null,'the shared maximum denominator is 24, as in HyperFig');
+});
+test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fractions',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));await page.click('.pattern[data-pattern="III"]');await page.waitForSelector('#q0');for(const[i,v]of['pi/2','pi/4','pi/8'].entries())await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await page.waitForTimeout(80);
+  const out=await page.evaluate(()=>({canvas:document.getElementById('view').textContent,solutions:document.getElementById('solutions').textContent,identities:document.getElementById('identities').textContent,svg:figureSVG(currentFigure,0,true),tex:tikz(currentFigure,0),kleinTex:tikzKlein(currentFigure,0),decimal:GTRI.formatPiFraction(1.2)===null&&fmtAngle(1.2)}));
+  for(const wanted of['α=π/2','β=π/4','γ=π/8']){assert(out.canvas.includes(wanted)&&out.svg.includes(wanted),`canvas/SVG missing ${wanted}: ${out.canvas}`);}
+  for(const unwanted of['6π/12','3π/12'])for(const[name,text]of Object.entries({canvas:out.canvas,solutions:out.solutions,identities:out.identities,svg:out.svg,tex:out.tex,kleinTex:out.kleinTex}))assert(!text.includes(unwanted),`${name} contains ${unwanted}`);
+  assert(out.solutions.includes('π/2')&&out.solutions.includes('π/4')&&out.solutions.includes('π/8'),'solution list also reduces angle fractions: '+out.solutions);assert(!out.identities.includes('6π/12'),'identities contain an unreduced fraction');
+  for(const wanted of['\\frac{\\pi}{2}','\\frac{\\pi}{4}','\\frac{\\pi}{8}'])assert(out.tex.includes(wanted)&&out.kleinTex.includes(wanted),`TikZ/Klein TikZ missing ${wanted}`);
+  assert(out.decimal==='1.200000','non-fraction angle remains decimal: '+out.decimal);
+  fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.tex',import.meta.url),out.tex);fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.svg',import.meta.url),out.svg);
+  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
 function status0(){return false;}
 console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;

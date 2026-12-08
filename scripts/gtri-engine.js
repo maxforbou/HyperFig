@@ -153,10 +153,16 @@ function identities(pattern,crossed,ctx){const p=getPattern(pattern);crossed=!!c
   if(p.name==='IAU'){const u=[0,1,2].find(k=>p.types[k]==='U'),f=fin[0];
    add(`Right angle: sinh ${sN(f)} = 1 / sinh ${vN(u)}`,`\\sinh ${sN(f,1)}=\\frac{1}{\\sinh ${vN(u,1)}}`,s=>{const m=M(s);return rel(Math.sinh(m[f]),1/Math.sinh(A(s,u)));});}}
  return out;}
+// Exact reduced multiples of pi, shared with HyperFig's angle-readout convention.
+function exactPiFraction(v,maxDenominator=24){if(!Number.isFinite(v))return null;const ratio=v/Math.PI,gcd=(a,b)=>b?gcd(b,a%b):a;
+ for(let d=1;d<=maxDenominator;d++){const n=Math.round(ratio*d);if(Math.abs(ratio-n/d)<1e-9){const g=gcd(Math.abs(n),d);return{n:n/g,d:d/g};} }return null;}
+function formatPiFraction(v,tex=false,maxDenominator=24){const exact=exactPiFraction(v,maxDenominator);if(!exact)return null;const{n,d}=exact;if(n===0)return'0';
+ const plain=n===1?'π':n===-1?'-π':n+'π';if(d===1)return plain;if(!tex)return plain+'/'+d;
+ const numerator=n===1?'\\pi':n===-1?'-\\pi':n+'\\pi';return `\\frac{${numerator}}{${d}}`;}
 function serializeState(state){return JSON.stringify({version:1,pattern:state.pattern,crossed:!!state.crossed,given:state.given},null,2);}
 const LEGACY_PATTERN_NAMES={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
 function parseState(json){const s=JSON.parse(json);if(s.version!==1)throw Error('Invalid generalized-triangle state');if(s.pattern in LEGACY_PATTERN_NAMES){const renamed=LEGACY_PATTERN_NAMES[s.pattern];return renamed===s.pattern?s:{...s,pattern:renamed,legacyPattern:s.pattern};}if(getPattern(s.pattern))return s;throw Error('Invalid generalized-triangle state');}
-return {patterns,signs,gram,realizable,det,inverse,eigenSymmetric,normalsFromGram,gramOfRows,quantities,sidesFromGram,geodesic,figure,solve,solveRaw,lawData,signedSides,classify,measuredSides,identities,combinations,serializeState,parseState,EPS};
+return {patterns,signs,gram,realizable,det,inverse,eigenSymmetric,normalsFromGram,gramOfRows,quantities,sidesFromGram,geodesic,figure,solve,solveRaw,lawData,signedSides,classify,measuredSides,identities,combinations,exactPiFraction,formatPiFraction,serializeState,parseState,EPS};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GTRI;
 // ==== END GTRI ENGINE ====
