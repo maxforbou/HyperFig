@@ -36,11 +36,11 @@ function makePairs(polygon,recipe){const maps=[];for(const [a,b,orientation='rev
 function augmentPairs(polygon,pairs){const bySide=new Map();for(const p of pairs){bySide.set(p.source,p);bySide.set(p.target,{...p,source:p.target,target:p.source,map:ISO.inverse(p.map),reflected:!p.reflected});}return bySide;}
 function recipe4g(g){const out=[];for(let i=0;i<g;i++)out.push([4*i,4*i+2,'reverse'],[4*i+1,4*i+3,'reverse']);return out;}
 function preset(key){if(key==='bolza')return polygonPreset('bolza',8,Math.PI/4,[[0,4,'reverse'],[1,5,'reverse'],[2,6,'reverse'],[3,7,'reverse']],'Opposite sides of the regular hyperbolic octagon (angles π/4), paired with reversed boundary direction.');
- if(key==='klein')return polygonPreset('klein',14,2*Math.PI/7,[[0,9,'reverse'],[1,6,'reverse'],[2,11,'reverse'],[3,8,'reverse'],[4,13,'reverse'],[5,10,'reverse'],[7,12,'reverse']],'Regular hyperbolic 14-gon (angles 2π/7), with the numeral side pairing shown in Fig. 1 of arXiv 2111.14699.');
+ if(key==='klein')return polygonPreset('klein',14,2*Math.PI/7,[[0,5,'reverse'],[1,10,'reverse'],[2,7,'reverse'],[3,12,'reverse'],[4,9,'reverse'],[6,11,'reverse'],[8,13,'reverse']],'Regular hyperbolic 14-gon (angles 2π/7), with the numeral side pairing shown in Fig. 1 of arXiv 2111.14699.');
  const m=/^g([2-6])$/.exec(key);if(m){const g=+m[1];return polygonPreset(key,4*g,2*Math.PI/(4*g),recipe4g(g),`Standard surface pairing of the regular ${4*g}-gon (angles ${2*Math.PI/(4*g)}).`);}
  return null;
 }
-function polygonPreset(key,n,angle,recipe,note){const points=regularPolygon(n,angle),pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
+function polygonPreset(key,n,angle,recipe,note){const points=regularPolygon(n,angle).map(z=>key==='klein'?H.rot(z,-Math.PI/n):z),pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
 function numericLabelPairs(pairs){const out=pairs.map(p=>({...p,label:String((p.index%7)||7)}));return out;}
 const PAPER_SIDE_NUMBERS={klein:[5,2,4,1,3,7,2,6,1,5,7,4,6,3],bolza:[2,1,4,3,2,1,4,3]};
 function generators(polygon,pairs){const by=augmentPairs(polygon,pairs),out=[];for(const p of by.values())out.push(p);return out;}

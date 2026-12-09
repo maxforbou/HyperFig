@@ -20,6 +20,9 @@ It is a single offline HTML file: no installation, no server, no network access.
   (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**:
   standard 4g-gons, the Bolza octagon and Klein quartic domain, custom isometric side pairings, reflection groups,
   saved-isometry generators, outward side labels, and clipping of other objects to a domain.
+  Continue geodesics through pairings into linked closed-geodesic pieces, draw axes of generator words,
+  and create linked group orbits with depth and clipping options. Piece lengths are checked against the
+  translation length from the pairing product, and vertex hits are reported rather than wrapped.
 - **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six
   quantities α, β, γ, a, b, c (angles or distances between ultraparallel sides), including ideal vertices and crossed
   figures, with the identities used.
