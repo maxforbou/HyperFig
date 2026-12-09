@@ -22,6 +22,11 @@ It is a single offline HTML file: no installation, no server, no network access.
   custom isometric side pairings, reflection groups, saved-isometry generators, outward side labels, and clipping of
   other objects to a domain. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests
   verify vertices, pairings, vertex cycles, areas and systoles for every new preset.
+  **Triangle surfaces:** all distinct quotients of ordinary hyperbolic triangle groups of genus 2 to 7, from Marston Conder’s
+  [Quotients of triangle groups acting on surfaces of genus 2 to 101](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt),
+  with duplicate actions removed offline by
+  comparing length spectra. Choose the surface and the order-p, order-q or order-r centre; the systole is recomputed
+  and checked. Picard, Bring and Wiman type I open the same entries.
   Continue geodesics through pairings into linked closed-geodesic pieces, draw axes of generator words,
   and create linked group orbits with depth and clipping options. Piece lengths are checked against the
   translation length from the pairing product, and vertex hits are reported rather than wrapped.

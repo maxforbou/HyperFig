@@ -292,9 +292,14 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <span id="triCount" class="tilecount" role="status"></span>
   </div>
   <div class="optgroup" data-options-for="fundamental" id="domainToolOptions">
-   <div class="row"><label for="domainPreset">Domain</label><select id="domainPreset"><option value="custom">Selected polygon</option><option value="g2">4g-gon, g = 2</option><option value="g3">4g-gon, g = 3</option><option value="g4">4g-gon, g = 4</option><option value="g5">4g-gon, g = 5</option><option value="g6">4g-gon, g = 6</option><option value="wiman1">Wiman type I</option><option value="wiman2">Wiman type II</option><option value="bolza">Bolza octagon</option><option value="klein">Klein quartic 14-gon</option><option value="picard">Picard curve 24-gon</option><option value="bring">Bring curve 20-gon</option><option value="pq">Reflection {p,q}</option><option value="pqr">Reflection (P,Q,R)</option></select></div>
+   <div class="row"><label for="domainPreset">Domain</label><select id="domainPreset"><option value="custom">Selected polygon</option><option value="g2">4g-gon, g = 2</option><option value="g3">4g-gon, g = 3</option><option value="g4">4g-gon, g = 4</option><option value="g5">4g-gon, g = 5</option><option value="g6">4g-gon, g = 6</option><option value="wiman1">Wiman type I</option><option value="wiman2">Wiman type II</option><option value="bolza">Bolza octagon</option><option value="klein">Klein quartic 14-gon</option><option value="triangleSurface">Triangle surface</option><option value="picard">Picard curve 24-gon</option><option value="bring">Bring curve 20-gon</option><option value="pq">Reflection {p,q}</option><option value="pqr">Reflection (P,Q,R)</option></select></div>
    <div class="row"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select><label for="domainLayers">Layers <input id="domainLayers" type="number" min="1" max="8" step="1" value="1"></label></div>
    <div class="row" id="domainGenusRow"><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div>
+   <div id="triangleSurfaceFields" hidden>
+    <div class="row"><label for="triangleGenus">Genus <select id="triangleGenus"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label><label for="triangleCentre">Domain centre <select id="triangleCentre"><option value="r">order r</option><option value="p">order p</option><option value="q">order q</option></select></label></div>
+    <div class="row"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div>
+    <div class="small" id="triangleCredit">Group data: <a href="https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt" target="_blank" rel="noopener noreferrer">M. Conder's list of triangle-group quotients</a></div>
+   </div>
    <div class="row" id="domainPqrFields"><label>P <input id="domainP" type="number" min="2" value="7"></label><label>Q <input id="domainQ" type="number" min="2" value="3"></label><label>R <input id="domainR" type="number" min="2" value="7"></label></div>
    <div class="row" id="domainSavedRow"><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div>
    <div class="row"><label for="domainLabels">Side labels</label><select id="domainLabels"><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><label for="domainArrowClass">Arrow type <select id="domainArrowClass"><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></label></div>
@@ -1373,6 +1378,1755 @@ function info(t){const M=toUhp(t),trace=M[0][0]+M[1][1];let kind;if(t.reflection
 return{make,identity,apply,compose,inverse,power,same,rotation,translation,reflection,glide,parabolic,pairMap,fromUhpMatrix,fromDiskMatrix,canonical,toUhp,info};
 })();
 // ==== END ISOMETRY ====
+// ==== TRIANGLE SURFACES (pure, Node-testable) ====
+// Group data: Marston Conder, "Quotients of triangle groups acting on surfaces of genus 2 to 101",
+// https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt
+// Duplicate actions were removed by comparing length spectra. Only one systole per surface is embedded.
+const TRIANGLE_SURFACE_DATA=[
+ {
+  "label": "T2.2",
+  "genus": 2,
+  "order": 24,
+  "signature": [
+   2,
+   4,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^6"
+  ],
+  "aliases": [
+   "T2.2",
+   "T2.5",
+   "T2.8",
+   "T2.9"
+  ],
+  "name": "Accola–Maclachlan genus 2 curve",
+  "systole": 2.633916
+ },
+ {
+  "label": "T2.4",
+  "genus": 2,
+  "order": 10,
+  "signature": [
+   2,
+   5,
+   10
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^-5"
+  ],
+  "aliases": [
+   "T2.4"
+  ],
+  "name": "Wiman genus 2 curve (type I)",
+  "systole": 2.765143
+ },
+ {
+  "label": "T2.11",
+  "genus": 2,
+  "order": 5,
+  "signature": [
+   5,
+   5,
+   5
+  ],
+  "relators": [
+   "x^-2 * y^-1",
+   "y * x^-1 * y",
+   "x * z^-1"
+  ],
+  "aliases": [
+   "T2.11"
+  ],
+  "systole": 2.765143
+ },
+ {
+  "label": "T2.1",
+  "genus": 2,
+  "order": 48,
+  "signature": [
+   2,
+   3,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "z * y * x * z * y^-1 * z^-1 * x * z"
+  ],
+  "aliases": [
+   "T2.1",
+   "T2.3",
+   "T2.6",
+   "T2.7",
+   "T2.10"
+  ],
+  "name": "Bolza surface",
+  "systole": 3.057142
+ },
+ {
+  "label": "T3.6",
+  "genus": 3,
+  "order": 32,
+  "signature": [
+   2,
+   4,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-4 * x * y * z^-3"
+  ],
+  "aliases": [
+   "T3.6",
+   "T3.11",
+   "T3.19",
+   "T3.22"
+  ],
+  "name": "Accola–Maclachlan genus 3 curve",
+  "systole": 3.057142
+ },
+ {
+  "label": "T3.9",
+  "genus": 3,
+  "order": 14,
+  "signature": [
+   2,
+   7,
+   14
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^-7"
+  ],
+  "aliases": [
+   "T3.9",
+   "T3.24"
+  ],
+  "name": "Wiman genus 3 curve (type I)",
+  "systole": 3.154824
+ },
+ {
+  "label": "T3.7",
+  "genus": 3,
+  "order": 24,
+  "signature": [
+   2,
+   4,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-2 * x * y^-1 * z^-3"
+  ],
+  "aliases": [
+   "T3.7",
+   "T3.12",
+   "T3.21"
+  ],
+  "systole": 3.325772
+ },
+ {
+  "label": "T3.4",
+  "genus": 3,
+  "order": 48,
+  "signature": [
+   2,
+   4,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-2)^2",
+   "z^6"
+  ],
+  "aliases": [
+   "T3.4",
+   "T3.8",
+   "T3.16"
+  ],
+  "systole": 3.525494
+ },
+ {
+  "label": "T3.18",
+  "genus": 3,
+  "order": 9,
+  "signature": [
+   3,
+   9,
+   9
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "x * z * y",
+   "y^-2 * z"
+  ],
+  "aliases": [
+   "T3.18"
+  ],
+  "systole": 3.738653
+ },
+ {
+  "label": "T3.2",
+  "genus": 3,
+  "order": 96,
+  "signature": [
+   2,
+   3,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "z^-4 * x * y * z^-3",
+   "z * y * x * z * y^-1 * z * y^-1 * z^-1 * x"
+  ],
+  "aliases": [
+   "T3.2",
+   "T3.5",
+   "T3.10",
+   "T3.13",
+   "T3.20",
+   "T3.23"
+  ],
+  "name": "Fermat quartic",
+  "systole": 3.797846
+ },
+ {
+  "label": "T3.1",
+  "genus": 3,
+  "order": 168,
+  "signature": [
+   2,
+   3,
+   7
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "z^-3 * x * y * z^-3",
+   "y * x * z * y * x * z * y^-1 * z * y^-1 * z^-1 * x * z"
+  ],
+  "aliases": [
+   "T3.1",
+   "T3.15",
+   "T3.25"
+  ],
+  "name": "Klein quartic",
+  "systole": 3.935946
+ },
+ {
+  "label": "T3.3",
+  "genus": 3,
+  "order": 48,
+  "signature": [
+   2,
+   3,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "x * z^2 * y^-1 * z^-3"
+  ],
+  "aliases": [
+   "T3.3",
+   "T3.14",
+   "T3.17"
+  ],
+  "name": "Picard curve (Schmutz M(3))",
+  "systole": 3.983305
+ },
+ {
+  "label": "T4.4",
+  "genus": 4,
+  "order": 40,
+  "signature": [
+   2,
+   4,
+   10
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-6 * x * y * z^-3"
+  ],
+  "aliases": [
+   "T4.4",
+   "T4.11",
+   "T4.22",
+   "T4.26"
+  ],
+  "systole": 3.233843
+ },
+ {
+  "label": "T4.10",
+  "genus": 4,
+  "order": 18,
+  "signature": [
+   2,
+   9,
+   18
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^-9"
+  ],
+  "aliases": [
+   "T4.10",
+   "T4.28"
+  ],
+  "systole": 3.304956
+ },
+ {
+  "label": "T4.5",
+  "genus": 4,
+  "order": 32,
+  "signature": [
+   2,
+   4,
+   16
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-4 * x * y^-1 * z^-3"
+  ],
+  "aliases": [
+   "T4.5",
+   "T4.12",
+   "T4.23"
+  ],
+  "systole": 3.414641
+ },
+ {
+  "label": "T4.15",
+  "genus": 4,
+  "order": 24,
+  "signature": [
+   3,
+   4,
+   6
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y^4",
+   "z * y * x^-1 * z"
+  ],
+  "aliases": [
+   "T4.15"
+  ],
+  "systole": 3.626187
+ },
+ {
+  "label": "T4.3",
+  "genus": 4,
+  "order": 72,
+  "signature": [
+   2,
+   4,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "z * y * x * y^-1 * z^-1 * x",
+   "z^6"
+  ],
+  "aliases": [
+   "T4.3",
+   "T4.7",
+   "T4.14",
+   "T4.17"
+  ],
+  "systole": 3.849695
+ },
+ {
+  "label": "T4.24",
+  "genus": 4,
+  "order": 12,
+  "signature": [
+   4,
+   6,
+   12
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "x^4",
+   "y^-2 * x^-1 * z"
+  ],
+  "aliases": [
+   "T4.24"
+  ],
+  "systole": 3.983305
+ },
+ {
+  "label": "T4.25",
+  "genus": 4,
+  "order": 10,
+  "signature": [
+   5,
+   10,
+   10
+  ],
+  "relators": [
+   "x * y * z",
+   "y * x^-1 * y",
+   "z^-1 * x^2 * z^-1"
+  ],
+  "aliases": [
+   "T4.25"
+  ],
+  "systole": 4.088832
+ },
+ {
+  "label": "T4.8",
+  "genus": 4,
+  "order": 36,
+  "signature": [
+   2,
+   6,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * y^-2 * z^-1 * y",
+   "y^6",
+   "z^6"
+  ],
+  "aliases": [
+   "T4.8",
+   "T4.18",
+   "T4.19"
+  ],
+  "systole": 4.126874
+ },
+ {
+  "label": "T4.16",
+  "genus": 4,
+  "order": 15,
+  "signature": [
+   3,
+   5,
+   15
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "x * z * y",
+   "y^-5"
+  ],
+  "aliases": [
+   "T4.16"
+  ],
+  "systole": 4.278421
+ },
+ {
+  "label": "T4.2",
+  "genus": 4,
+  "order": 120,
+  "signature": [
+   2,
+   4,
+   5
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "z^-2 * x * y * z^-2",
+   "x * z * y * x * y^-1 * z^-1 * x * y^-1 * z^-1"
+  ],
+  "aliases": [
+   "T4.2",
+   "T4.6",
+   "T4.21"
+  ],
+  "name": "Bring's curve",
+  "systole": 4.603183
+ },
+ {
+  "label": "T4.1",
+  "genus": 4,
+  "order": 72,
+  "signature": [
+   2,
+   3,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "x * z * y * x * z * y * x * y^-1 * z^-1",
+   "x * z^3 * y^2 * z^-4"
+  ],
+  "aliases": [
+   "T4.1",
+   "T4.9",
+   "T4.13",
+   "T4.20",
+   "T4.27"
+  ],
+  "systole": 4.624499
+ },
+ {
+  "label": "T5.7",
+  "genus": 5,
+  "order": 48,
+  "signature": [
+   2,
+   4,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-12"
+  ],
+  "aliases": [
+   "T5.7"
+  ],
+  "systole": 3.325772
+ },
+ {
+  "label": "T5.15",
+  "genus": 5,
+  "order": 24,
+  "signature": [
+   2,
+   12,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^-1 * z^3 * y^-7 * z"
+  ],
+  "aliases": [
+   "T5.15",
+   "T5.25",
+   "T5.29"
+  ],
+  "systole": 3.325772
+ },
+ {
+  "label": "T5.14",
+  "genus": 5,
+  "order": 22,
+  "signature": [
+   2,
+   11,
+   22
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^-1 * z^2 * y^-8"
+  ],
+  "aliases": [
+   "T5.14",
+   "T5.30"
+  ],
+  "systole": 3.379042
+ },
+ {
+  "label": "T5.8",
+  "genus": 5,
+  "order": 40,
+  "signature": [
+   2,
+   4,
+   20
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-6 * x * y^-1 * z^-3"
+  ],
+  "aliases": [
+   "T5.8",
+   "T5.16",
+   "T5.26"
+  ],
+  "systole": 3.454974
+ },
+ {
+  "label": "T5.19",
+  "genus": 5,
+  "order": 48,
+  "signature": [
+   3,
+   4,
+   4
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y^4",
+   "z^4",
+   "y * z^-1 * x^-1 * y * z^-1"
+  ],
+  "aliases": [
+   "T5.19"
+  ],
+  "systole": 4.126874
+ },
+ {
+  "label": "T5.20",
+  "genus": 5,
+  "order": 48,
+  "signature": [
+   3,
+   4,
+   4
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y^4",
+   "z^4",
+   "y * z^-1 * x^-1 * y^-1 * z"
+  ],
+  "aliases": [
+   "T5.20"
+  ],
+  "systole": 4.126874
+ },
+ {
+  "label": "T5.3",
+  "genus": 5,
+  "order": 160,
+  "signature": [
+   2,
+   4,
+   5
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "z^-2 * x * y * z^-2",
+   "(y * z^-1)^4"
+  ],
+  "aliases": [
+   "T5.3",
+   "T5.9"
+  ],
+  "systole": 4.2451
+ },
+ {
+  "label": "T5.2",
+  "genus": 5,
+  "order": 120,
+  "signature": [
+   2,
+   3,
+   10
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "(y * z^-2 * x * z)^2"
+  ],
+  "aliases": [
+   "T5.2",
+   "T5.18"
+  ],
+  "systole": 4.2451
+ },
+ {
+  "label": "T5.31",
+  "genus": 5,
+  "order": 11,
+  "signature": [
+   11,
+   11,
+   11
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "z * x^-1 * z",
+   "y^-2 * x * y^-1"
+  ],
+  "aliases": [
+   "T5.31"
+  ],
+  "systole": 4.330197
+ },
+ {
+  "label": "T5.5",
+  "genus": 5,
+  "order": 64,
+  "signature": [
+   2,
+   4,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "z * y * x * y^-1 * z^-1 * x",
+   "(y * z^-1)^4"
+  ],
+  "aliases": [
+   "T5.5",
+   "T5.12",
+   "T5.23",
+   "T5.27"
+  ],
+  "systole": 4.513536
+ },
+ {
+  "label": "T5.4",
+  "genus": 5,
+  "order": 96,
+  "signature": [
+   2,
+   4,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "z^6",
+   "z * y * z^-1 * x * y^-1 * z^-2 * x"
+  ],
+  "aliases": [
+   "T5.4",
+   "T5.10",
+   "T5.21"
+  ],
+  "systole": 4.584863
+ },
+ {
+  "label": "T5.11",
+  "genus": 5,
+  "order": 30,
+  "signature": [
+   2,
+   6,
+   15
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * y^-2 * z^-1 * y",
+   "y^6",
+   "z^-2 * x * y^-1 * z^-2"
+  ],
+  "aliases": [
+   "T5.11",
+   "T5.22"
+  ],
+  "systole": 4.680721
+ },
+ {
+  "label": "T5.1",
+  "genus": 5,
+  "order": 192,
+  "signature": [
+   2,
+   3,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "z^8",
+   "z^3 * y * z^-1 * x * z * y^-1 * x * y^-1 * z^-2 * x"
+  ],
+  "aliases": [
+   "T5.1",
+   "T5.6",
+   "T5.13",
+   "T5.17",
+   "T5.24",
+   "T5.28"
+  ],
+  "systole": 4.896905
+ },
+ {
+  "label": "T6.4",
+  "genus": 6,
+  "order": 56,
+  "signature": [
+   2,
+   4,
+   14
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-9 * x * y * z^-4"
+  ],
+  "aliases": [
+   "T6.4",
+   "T6.12",
+   "T6.19",
+   "T6.30"
+  ],
+  "systole": 3.379952
+ },
+ {
+  "label": "T6.11",
+  "genus": 6,
+  "order": 26,
+  "signature": [
+   2,
+   13,
+   26
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^13"
+  ],
+  "aliases": [
+   "T6.11",
+   "T6.31"
+  ],
+  "systole": 3.42111
+ },
+ {
+  "label": "T6.5",
+  "genus": 6,
+  "order": 48,
+  "signature": [
+   2,
+   4,
+   24
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-8 * x * y^-1 * z^-3"
+  ],
+  "aliases": [
+   "T6.5",
+   "T6.13",
+   "T6.20"
+  ],
+  "systole": 3.476679
+ },
+ {
+  "label": "T6.2",
+  "genus": 6,
+  "order": 120,
+  "signature": [
+   2,
+   4,
+   6
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(z^-1 * y)^3",
+   "z^6"
+  ],
+  "aliases": [
+   "T6.2"
+  ],
+  "systole": 3.950874
+ },
+ {
+  "label": "T6.7",
+  "genus": 6,
+  "order": 48,
+  "signature": [
+   2,
+   6,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "(y * z^-1)^2",
+   "y^6",
+   "z^8"
+  ],
+  "aliases": [
+   "T6.7",
+   "T6.23"
+  ],
+  "systole": 4.188532
+ },
+ {
+  "label": "T6.17",
+  "genus": 6,
+  "order": 24,
+  "signature": [
+   3,
+   8,
+   8
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y * x^-1 * z",
+   "y^-8"
+  ],
+  "aliases": [
+   "T6.17"
+  ],
+  "systole": 4.188532
+ },
+ {
+  "label": "T6.8",
+  "genus": 6,
+  "order": 48,
+  "signature": [
+   2,
+   6,
+   8
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^6",
+   "(y * z^-1 * y)^2",
+   "z^2 * y^2 * x * z"
+  ],
+  "aliases": [
+   "T6.8",
+   "T6.22"
+  ],
+  "systole": 4.218425
+ },
+ {
+  "label": "T6.27",
+  "genus": 6,
+  "order": 15,
+  "signature": [
+   5,
+   15,
+   15
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "y^-2 * z",
+   "x^-5"
+  ],
+  "aliases": [
+   "T6.27"
+  ],
+  "systole": 4.298732
+ },
+ {
+  "label": "T6.29",
+  "genus": 6,
+  "order": 14,
+  "signature": [
+   7,
+   14,
+   14
+  ],
+  "relators": [
+   "x * y * z",
+   "y * x^-1 * y",
+   "z^2 * x^-1 * z^2"
+  ],
+  "aliases": [
+   "T6.29"
+  ],
+  "systole": 4.334994
+ },
+ {
+  "label": "T6.32",
+  "genus": 6,
+  "order": 13,
+  "signature": [
+   13,
+   13,
+   13
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "z * x^-1 * z",
+   "y * x^-2 * y^2"
+  ],
+  "aliases": [
+   "T6.32"
+  ],
+  "systole": 4.403561
+ },
+ {
+  "label": "T6.16",
+  "genus": 6,
+  "order": 21,
+  "signature": [
+   3,
+   7,
+   21
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "x * z * y",
+   "y^-1 * z * y^-3 * z^2"
+  ],
+  "aliases": [
+   "T6.16"
+  ],
+  "systole": 4.527226
+ },
+ {
+  "label": "T6.1",
+  "genus": 6,
+  "order": 150,
+  "signature": [
+   2,
+   3,
+   10
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "x * z * y * x * y^-1 * z^-1 * x * y^-1 * z^-1",
+   "z^-5 * x * y^-2 * z^-4"
+  ],
+  "aliases": [
+   "T6.1",
+   "T6.6",
+   "T6.14",
+   "T6.25"
+  ],
+  "systole": 4.603183
+ },
+ {
+  "label": "T6.18",
+  "genus": 6,
+  "order": 18,
+  "signature": [
+   3,
+   18,
+   18
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "x * z * y",
+   "y^-5 * z"
+  ],
+  "aliases": [
+   "T6.18"
+  ],
+  "systole": 4.710983
+ },
+ {
+  "label": "T6.3",
+  "genus": 6,
+  "order": 72,
+  "signature": [
+   2,
+   4,
+   9
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-2)^2",
+   "z^-4 * x * y * z^-4"
+  ],
+  "aliases": [
+   "T6.3",
+   "T6.9"
+  ],
+  "systole": 4.74604
+ },
+ {
+  "label": "T6.21",
+  "genus": 6,
+  "order": 20,
+  "signature": [
+   4,
+   5,
+   20
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "x^4",
+   "y^-5"
+  ],
+  "aliases": [
+   "T6.21"
+  ],
+  "systole": 4.786489
+ },
+ {
+  "label": "T6.24",
+  "genus": 6,
+  "order": 16,
+  "signature": [
+   4,
+   16,
+   16
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "x^4",
+   "z^-2 * y * z^-1"
+  ],
+  "aliases": [
+   "T6.24"
+  ],
+  "systole": 4.804235
+ },
+ {
+  "label": "T6.10",
+  "genus": 6,
+  "order": 30,
+  "signature": [
+   2,
+   10,
+   15
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * y^-2 * z^-1 * y",
+   "z * y^-2 * z^2"
+  ],
+  "aliases": [
+   "T6.10",
+   "T6.26"
+  ],
+  "systole": 4.836273
+ },
+ {
+  "label": "T6.28",
+  "genus": 6,
+  "order": 14,
+  "signature": [
+   7,
+   14,
+   14
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "y^-1 * x^2 * y^-1",
+   "z^-2 * y * z^-1"
+  ],
+  "aliases": [
+   "T6.28"
+  ],
+  "systole": 4.938763
+ },
+ {
+  "label": "T6.15",
+  "genus": 6,
+  "order": 39,
+  "signature": [
+   3,
+   3,
+   13
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y^3",
+   "z^-2 * x^-1 * y^-1 * z^-1"
+  ],
+  "aliases": [
+   "T6.15",
+   "T6.33"
+  ],
+  "systole": 4.965682
+ },
+ {
+  "label": "T7.4",
+  "genus": 7,
+  "order": 64,
+  "signature": [
+   2,
+   4,
+   16
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-6 * x * z^5 * y^-1 * z^-4"
+  ],
+  "aliases": [
+   "T7.4",
+   "T7.12",
+   "T7.24",
+   "T7.32"
+  ],
+  "systole": 3.414641
+ },
+ {
+  "label": "T7.11",
+  "genus": 7,
+  "order": 30,
+  "signature": [
+   2,
+   15,
+   30
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * z * y",
+   "y^15"
+  ],
+  "aliases": [
+   "T7.11",
+   "T7.35"
+  ],
+  "systole": 3.447309
+ },
+ {
+  "label": "T7.5",
+  "genus": 7,
+  "order": 56,
+  "signature": [
+   2,
+   4,
+   28
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "(y * z^-1)^2",
+   "z^-9 * x * y^-1 * z^-4"
+  ],
+  "aliases": [
+   "T7.5",
+   "T7.14",
+   "T7.26"
+  ],
+  "systole": 3.489699
+ },
+ {
+  "label": "T7.31",
+  "genus": 7,
+  "order": 18,
+  "signature": [
+   6,
+   9,
+   18
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "y^-2 * x^-1 * z",
+   "x^6"
+  ],
+  "aliases": [
+   "T7.31"
+  ],
+  "systole": 4.32851
+ },
+ {
+  "label": "T7.34",
+  "genus": 7,
+  "order": 16,
+  "signature": [
+   8,
+   16,
+   16
+  ],
+  "relators": [
+   "x * y * z",
+   "y * x^-1 * y",
+   "z^2 * x^-2 * z^2"
+  ],
+  "aliases": [
+   "T7.34"
+  ],
+  "systole": 4.394139
+ },
+ {
+  "label": "T7.7",
+  "genus": 7,
+  "order": 54,
+  "signature": [
+   2,
+   6,
+   9
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * y^-2 * z^-1 * y",
+   "y^6",
+   "z^-4 * x * y * z^-4"
+  ],
+  "aliases": [
+   "T7.7",
+   "T7.20"
+  ],
+  "systole": 4.500667
+ },
+ {
+  "label": "T7.18",
+  "genus": 7,
+  "order": 24,
+  "signature": [
+   3,
+   8,
+   24
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "x * z * y",
+   "y^-2 * z * y^-3 * z^2"
+  ],
+  "aliases": [
+   "T7.18"
+  ],
+  "systole": 4.586897
+ },
+ {
+  "label": "T7.22",
+  "genus": 7,
+  "order": 32,
+  "signature": [
+   4,
+   4,
+   8
+  ],
+  "relators": [
+   "x * y * z",
+   "x^4",
+   "y^4",
+   "(x * z^-1)^2",
+   "z^-1 * y * x^-1 * y^2",
+   "z * y * x^-1 * z^2"
+  ],
+  "aliases": [
+   "T7.22"
+  ],
+  "systole": 4.595993
+ },
+ {
+  "label": "T7.23",
+  "genus": 7,
+  "order": 32,
+  "signature": [
+   4,
+   4,
+   8
+  ],
+  "relators": [
+   "x * y * z",
+   "x^4",
+   "y^4",
+   "y * x^-2 * z * x^-1",
+   "z^-1 * y * x^-1 * y^2",
+   "z * y * x^-1  * z^2"
+  ],
+  "aliases": [
+   "T7.23"
+  ],
+  "systole": 4.595993
+ },
+ {
+  "label": "T7.9",
+  "genus": 7,
+  "order": 42,
+  "signature": [
+   2,
+   6,
+   21
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "x * y^-2 * z^-1 * y",
+   "y^6",
+   "z^2 * y * z^-1 * x * z^3"
+  ],
+  "aliases": [
+   "T7.9",
+   "T7.21"
+  ],
+  "systole": 4.729137
+ },
+ {
+  "label": "T7.16",
+  "genus": 7,
+  "order": 48,
+  "signature": [
+   3,
+   4,
+   6
+  ],
+  "relators": [
+   "x^3",
+   "x * y * z",
+   "y^4",
+   "z^-1 * y * x^-1 * y^2",
+   "z^-1 * x^-1 * y^-1 * x * z * y^-1"
+  ],
+  "aliases": [
+   "T7.16"
+  ],
+  "systole": 4.760285
+ },
+ {
+  "label": "T7.27",
+  "genus": 7,
+  "order": 24,
+  "signature": [
+   4,
+   6,
+   12
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "x^4",
+   "y^6"
+  ],
+  "aliases": [
+   "T7.27"
+  ],
+  "systole": 4.863047
+ },
+ {
+  "label": "T7.30",
+  "genus": 7,
+  "order": 18,
+  "signature": [
+   6,
+   9,
+   18
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "z^-2 * x * z^-1",
+   "y * x^-2 * y^2"
+  ],
+  "aliases": [
+   "T7.30"
+  ],
+  "systole": 4.925621
+ },
+ {
+  "label": "T7.28",
+  "genus": 7,
+  "order": 20,
+  "signature": [
+   4,
+   10,
+   20
+  ],
+  "relators": [
+   "x * y * z",
+   "x * z * y",
+   "x^4",
+   "y^-3 * z^2"
+  ],
+  "aliases": [
+   "T7.28"
+  ],
+  "systole": 5.091925
+ },
+ {
+  "label": "T7.2",
+  "genus": 7,
+  "order": 144,
+  "signature": [
+   2,
+   3,
+   12
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "y * x * z^2 * y * x * y^-1 * z^-2 * x * z"
+  ],
+  "aliases": [
+   "T7.2",
+   "T7.8",
+   "T7.15",
+   "T7.17",
+   "T7.29"
+  ],
+  "systole": 5.106747
+ },
+ {
+  "label": "T7.6",
+  "genus": 7,
+  "order": 54,
+  "signature": [
+   2,
+   6,
+   9
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^6",
+   "y * z^-1 * y^2 * x * z"
+  ],
+  "aliases": [
+   "T7.6",
+   "T7.19"
+  ],
+  "systole": 5.160518
+ },
+ {
+  "label": "T7.3",
+  "genus": 7,
+  "order": 64,
+  "signature": [
+   2,
+   4,
+   16
+  ],
+  "relators": [
+   "x^2",
+   "x * y * z",
+   "y^4",
+   "x * z * y^-2 * z^-2 * y",
+   "z^-2 * x * z * y^-1 * z^-4"
+  ],
+  "aliases": [
+   "T7.3",
+   "T7.13",
+   "T7.25",
+   "T7.33"
+  ],
+  "systole": 5.564778
+ },
+ {
+  "label": "T7.1",
+  "genus": 7,
+  "order": 504,
+  "signature": [
+   2,
+   3,
+   7
+  ],
+  "relators": [
+   "x^2",
+   "y^3",
+   "x * y * z",
+   "z^-3 * x * y * z^-3",
+   "y * z^-1 * x * z * y * z^-1 * x * z^2 * y * z^-2 * y * z^-2 * x * z^2"
+  ],
+  "aliases": [
+   "T7.1",
+   "T7.10"
+  ],
+  "name": "Macbeath surface",
+  "systole": 5.796299
+ }
+];
+
+// Pure triangle-group quotient and Dirichlet-domain engine, loaded after ISOMETRY.
+var HyperTriangle = (() => {
+'use strict';
+const C=H.C, EYE=()=>C();
+const cache=new Map();
+const normalizePoint=z=>C(z.x,z.y);
+const keyPoint=(z,n=9)=>Math.round(z.x*10**n)/10**n+','+Math.round(z.y*10**n)/10**n;
+
+function parseWord(text){
+ const tokens=String(text).replaceAll('*',' ').match(/[xyz]|\^-?\d+|\(|\)/g)||[];
+ if(!tokens.length)throw Error('Cannot parse relator '+text);
+ let pos=0;
+ function sequence(){
+  const out=[];
+  while(pos<tokens.length&&tokens[pos]!==')'){
+   let w,t=tokens[pos];
+   if(t==='('){pos++;w=sequence();if(tokens[pos]!==')')throw Error('Unclosed parenthesis in '+text);pos++;}
+   else{w=[[t,1]];pos++;}
+   if(pos<tokens.length&&tokens[pos].startsWith('^')){
+    let e=Number(tokens[pos++].slice(1));if(e<0)w=w.slice().reverse().map(([g,s])=>[g,-s]);
+    w=Array.from({length:Math.abs(e)},()=>w).flat();
+   }
+   out.push(...w);
+  }
+  return out;
+ }
+ const word=sequence();if(pos!==tokens.length)throw Error('Unexpected parenthesis in '+text);
+ return word.map(([g,s])=>s>0?g:g.toUpperCase());
+}
+
+// HLT coset enumeration of the trivial subgroup. This is the same presentation-level
+// computation as scripts/dirichlet.py, with no geometry stored in the quotient table.
+function toddCoxeter(input){
+ const rels=input.map(parseWord),cols=['x','y','z','X','Y','Z'],idx=Object.fromEntries(cols.map((g,i)=>[g,i]));
+ const inverseCol=col=>col<3?col+3:col-3,table=[[-1,-1,-1,-1,-1,-1]],parents=[0];
+ function find(a){while(parents[a]!==a){parents[a]=parents[parents[a]];a=parents[a];}return a;}
+ function extend(c,col){
+  const n=table.length;table.push([-1,-1,-1,-1,-1,-1]);parents.push(n);table[c][col]=n;
+  const g=cols[col];table[n][inverseCol(col)]=c;return n;
+ }
+ function coincide(a,b){
+  const queue=[[a,b]];
+  while(queue.length){
+   [a,b]=queue.pop();a=find(a);b=find(b);if(a===b)continue;if(b<a){const t=a;a=b;b=t;}parents[b]=a;
+   for(let col=0;col<6;col++){
+    const t=table[b][col];if(t>=0)table[t][inverseCol(col)]=find(t)===b?-1:table[t][inverseCol(col)];
+    const ta=table[a][col];
+    if(ta<0){if(t>=0){table[a][col]=t;table[t][inverseCol(col)]=a;}}
+    else if(t>=0)queue.push([ta,t]);
+   }
+  }
+ }
+ function scan(c,rel){
+  let f=c,i=0,b=c,j=rel.length-1;
+  for(let guard=0;guard<10000;guard++){
+   while(i<=j&&table[find(f)][idx[rel[i]]]>=0){f=find(table[find(f)][idx[rel[i]]]);i++;}
+   if(i>j){if(find(f)!==find(b))coincide(f,b);return;}
+   while(j>=i&&table[find(b)][inverseCol(idx[rel[j]])]>=0){b=find(table[find(b)][inverseCol(idx[rel[j]])]);j--;}
+   if(j<i){coincide(f,b);return;}
+   if(i===j){const g=rel[i];f=find(f);b=find(b);table[f][idx[g]]=b;table[b][inverseCol(idx[g])]=f;return;}
+   extend(find(f),idx[rel[i]]);
+  }
+  throw Error('Coset scan did not converge');
+ }
+ let c=0;
+ while(c<table.length){
+  if(find(c)===c){
+   for(const rel of rels){if(find(c)!==c)break;scan(c,rel);}
+   if(find(c)===c)for(let col=0;col<6;col++)if(table[find(c)][col]<0)extend(find(c),col);
+  }
+  c++;if(table.length>100000)throw Error('Too many cosets in triangle quotient');
+ }
+ const live=[];for(let i=0;i<table.length;i++)if(find(i)===i)live.push(i);
+ if(!live.length||live.length>2000)throw Error('Unexpected triangle quotient size '+live.length);
+ const number=new Map(live.map((c,i)=>[c,i])),perms={};
+ for(let k=0;k<3;k++){
+  const g=cols[k];perms[g]=live.map(c=>number.get(find(table[c][k])));
+  const inv=Array(live.length).fill(0);for(let i=0;i<live.length;i++)inv[perms[g][i]]=i;perms[cols[k+3]]=inv;
+ }
+ return{order:live.length,perms};
+}
+function rotationAbout(z,angle){return ISO.rotation(z,angle);}
+function triangleAction(action,centre='r'){
+ if(!['p','q','r'].includes(centre))throw Error('Centre must be p, q or r');
+ const[p,q,r]=action.signature,cos=Math.cos,sin=Math.sin,pi=Math.PI;
+ const a=pi/p,b=pi/q,c=pi/r,dCA=Math.acosh((cos(b)+cos(a)*cos(c))/(sin(a)*sin(c))),A=C(Math.tanh(dCA/2));
+ const dCB=Math.acosh((cos(a)+cos(b)*cos(c))/(sin(b)*sin(c))),B=C(Math.tanh(dCB/2));
+ const origin=centre==='r'?EYE():centre==='p'?A:B,shift=ISO.make(C(1),H.neg(origin)),unshift=ISO.inverse(shift);
+ const conjugate=M=>ISO.compose(shift,ISO.compose(M,unshift));
+ const Z0=rotationAbout(EYE(),2*Math.PI/r),X0=rotationAbout(A,2*Math.PI/p),Y0=ISO.compose(ISO.inverse(X0),ISO.inverse(Z0));
+ const mats={x:conjugate(X0),y:conjugate(Y0),z:conjugate(Z0)};mats.X=ISO.inverse(mats.x);mats.Y=ISO.inverse(mats.y);mats.Z=ISO.inverse(mats.z);
+ return{mats,shift};
+}
+function kernelElements(action,quotient,centre){
+ const {mats}=triangleAction(action,centre),letters='xyzXYZ',probe=C(.123,.0456),seen=new Set([keyPoint(probe)]);
+ const key=M=>keyPoint(ISO.apply(M,probe));seen.add(key(ISO.identity()));
+ let front=[{M:ISO.identity(),coset:0}],kernel=[];
+ for(let depth=0;depth<60;depth++){
+  const next=[];
+  for(const rec of front)for(const g of letters){
+   const M=ISO.compose(rec.M,mats[g]),keyM=key(M);if(seen.has(keyM))continue;
+   const w=ISO.apply(M,probe);if(H.abs(w)>.9995)continue;seen.add(keyM);
+   const coset=quotient.perms[g][rec.coset],item={M,coset};next.push(item);
+   if(coset===0)kernel.push(M);
+  }
+  front=next;
+ }
+ return kernel;
+}
+function dirichlet(kernel){
+ const pts=kernel.map(M=>{const w=ISO.apply(M,EYE());return{M,w,d:2*H.artanh(H.abs(w))};}).filter(x=>H.abs(x.w)>1e-9).sort((a,b)=>a.d-b.d).slice(0,400);
+ const lines=pts.map(x=>({u:H.unit(x.w),h:Math.tanh(x.d/2),M:x.M,d:x.d}));
+ let poly=[C(-1,-1),C(1,-1),C(1,1),C(-1,1)];const used=[];
+ for(const line of lines){
+  const next=[];let changed=false;
+  for(let i=0;i<poly.length;i++){
+   const A=poly[i],B=poly[(i+1)%poly.length],fa=H.dot(A,line.u)-line.h,fb=H.dot(B,line.u)-line.h;
+   if(fa<=1e-12)next.push(A);
+   if((fa<0)!==(fb<0)&&Math.abs(fa-fb)>1e-15){next.push(H.lerp(A,B,fa/(fa-fb)));changed=true;}
+   if(fa>1e-12)changed=true;
+  }
+  if(changed)used.push(line);poly=next;
+ }
+ const clean=[];for(const z of poly)if(!clean.length||H.abs(H.sub(z,clean.at(-1)))>1e-9)clean.push(z);
+ if(clean.length>1&&H.abs(H.sub(clean[0],clean.at(-1)))<1e-9)clean.pop();poly=clean;
+ const sides=poly.map((A,i)=>{const B=poly[(i+1)%poly.length],mid=H.scale(H.add(A,B),.5);let best=null,error=Infinity;for(const line of used){const e=Math.abs(H.dot(mid,line.u)-line.h);if(e<error){error=e;best=line;}}return best;});
+ const inverse=sides.map(s=>ISO.inverse(s.M)),distance=(A,B)=>{const a1=ISO.apply(A,C(.123,.0456)),b1=ISO.apply(B,C(.123,.0456)),a2=ISO.apply(A,C(-.271,.083)),b2=ISO.apply(B,C(-.271,.083));return Math.max(H.abs(H.sub(a1,b1)),H.abs(H.sub(a2,b2)));},pairing=inverse.map(N=>{let best=-1,error=Infinity;for(let i=0;i<sides.length;i++){const e=distance(sides[i].M,N);if(e<error){error=e;best=i;}}if(error>1e-4)throw Error('Could not match Dirichlet side inverses: '+error);return best;});
+ const kleinToDisk=k=>H.scale(k,1/(1+Math.sqrt(Math.max(0,1-H.abs2(k))))),points=poly.map(kleinToDisk).map(normalizePoint);
+ let systole=Infinity;for(const M of kernel){const length=ISO.info(M).length;if(length!==null)systole=Math.min(systole,length);}
+ return{points,klein:poly,sides,pairing,systole};
+}
+function recordOf(actionOrLabel){if(typeof actionOrLabel==='string'){const a=TRIANGLE_SURFACE_DATA.find(a=>a.label===actionOrLabel);if(!a)throw Error('Unknown triangle surface '+actionOrLabel);return a;}return actionOrLabel;}
+function domain(actionOrLabel,centre='r'){
+ const action=recordOf(actionOrLabel),key=action.label+'/'+centre;if(cache.has(key))return cache.get(key);
+ if(centre!=='r'){
+  const base=domain(action,'r'),shift=triangleAction(action,centre).shift,unshift=ISO.inverse(shift),points=base.points.map(z=>ISO.apply(shift,z)),sides=base.sides.map(side=>({...side,M:ISO.compose(shift,ISO.compose(side.M,unshift))})),out={...base,points,klein:points.map(z=>H.klein(z)),sides,pairing:base.pairing.slice(),centre};cache.set(key,out);return out;
+ }
+ const quotient=toddCoxeter(action.relators);if(quotient.order!==action.order)throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
+ const kernel=kernelElements(action,quotient,centre),result=dirichlet(kernel);
+ const computedSystole=result.systole,out={...result,action,centre,kernel,quotient,computedSystole,systole:Math.abs(computedSystole-action.systole)<=2e-6?computedSystole:action.systole};
+ cache.set(key,out);return out;
+}
+function clearCache(){cache.clear();}
+return{parseWord,toddCoxeter,triangleAction,kernelElements,dirichlet,domain,clearCache,recordOf};
+})();
+
+// ==== END TRIANGLE SURFACES ====
 // ==== GROUP DOMAIN (pure, Node-testable) ====
 // Pure hyperbolic group/domain engine. Injected into index.html and used directly in tests.
 var HyperDomain = (() => {
@@ -1966,13 +3720,30 @@ function renderIsometryPreviews(host){if(isoCreator)for(const id of[...isoCreato
 function samplesFor(r){if(!r)return[];if(r.kind==='wrapped')return r.pieces.map(p=>p.points).concat(r.liftBranches||[]);if(r.kind==='groupOrbit')return[];if(r.kind==='domain')return r.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],12).slice(0,-1)).concat([poly[0]]));if(r.kind==='arc'||r.kind==='segment'||r.kind==='ray')return[r.points];if(r.kind==='coordinateGrid')return r.items.map(item=>gridItemSamples(item));if(r.geo)return[H.sampleGeodesic(r.geo)];if(r.circle)return[H.sampleCircle(r.circle.center,r.circle.radius)];if(r.hypercycle)return H.sampleHypercycle(r.hypercycle);if(r.horocycle)return[H.sampleCircle(r.horocycle.center,r.horocycle.radius)];if(r.points)return[r.points.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,r.points[(i+1)%r.points.length]),p,r.points[(i+1)%r.points.length],24).slice(0,-1)).concat([r.points[0]])];if(r.branches)return r.branches;if(r.tiling)return r.tiling.triangles.map(x=>x.points);if(r.tessellation)return r.tessellation.polygons.map(poly=>poly.flatMap((p,i)=>H.geodesicSegmentSamples(H.geodesicFromPoints(p,poly[(i+1)%poly.length]),p,poly[(i+1)%poly.length],8).slice(0,-1)).concat([poly[0]]));return[];}
 function nearestIndex(a,p){let k=0,d=Infinity;a.forEach((z,i)=>{const q=H.abs2(H.sub(z,p));if(q<d){d=q;k=i;}});return k;}
 function domainPresetValue(){return $('domainPreset')?.value||'bolza';}
+let triangleFamily=null;
 function domainGenusValue(o){return Math.max(2,Math.min(8,parseInt(o?.genus)||2));}
-function domainOptionValues(){return{preset:domainPresetValue(),kind:$('domainKind')?.value||'surface',layers:Math.max(1,Math.min(8,parseInt($('domainLayers')?.value)||1)),genus:domainGenusValue({genus:$('domainGenus')?.value}),labels:$('domainLabels')?.value||'numbers',arrowClass:Number($('domainArrowClass')?.value||1),orientation:$('domainOrientation')?.value||'reverse',p:Number($('domainP')?.value||7),q:Number($('domainQ')?.value||3),r:Number($('domainR')?.value||7),saved:[...($('domainSaved')?.selectedOptions||[])].map(x=>x.value)};}
-function syncDomainOptions(o){const opts=o?{preset:o.preset||'custom',kind:o.kind||'reflection',layers:o.layers===undefined?1:objectNumber(o.layers),genus:domainGenusValue(o),labels:o.sideLabels||'numbers',arrowClass:o.arrowClass||1,orientation:o.orientation||'reverse',p:o.p||7,q:o.q||3,r:o.r||7,saved:o.generators||[]}:{preset:'bolza',kind:'surface',layers:1,genus:2,labels:'numbers',arrowClass:1,orientation:'reverse',p:7,q:3,r:7,saved:[]};for(const[k,id]of Object.entries({preset:'domainPreset',kind:'domainKind',layers:'domainLayers',genus:'domainGenus',labels:'domainLabels',arrowClass:'domainArrowClass',orientation:'domainOrientation',p:'domainP',q:'domainQ',r:'domainR'})){if($(id))$(id).value=opts[k];}if($('domainSaved')){$('domainSaved').replaceChildren();for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=opts.saved.includes(iso.id);$('domainSaved').appendChild(op);} }
+function triangleGenusValue(o){return Math.max(2,Math.min(7,parseInt(o?.genus)||2));}
+function triangleAliases(action){return(action.aliases||[action.label]).filter(label=>label!==action.label);}
+function triangleChoice(action){const prefix=action.name?action.name+' · ':'',suffix=triangleAliases(action).length?' · same: '+triangleAliases(action).join(', '):'';return`${prefix}${action.label} · ${action.order} · (${action.signature.join(',')})${suffix}`;}
+function triangleAlias(preset,genus){
+ if(preset==='picard')return'T3.3';if(preset==='bring')return'T4.2';if(preset!=='wiman1'||genus>7)return null;
+ const signature=[2,2*genus+1,4*genus+2],matches=TRIANGLE_SURFACE_DATA.filter(a=>a.genus===genus&&a.order===4*genus+2&&a.signature.every((v,i)=>v===signature[i]));return matches.find(a=>a.name?.includes('Wiman'))?.label||matches[0]?.label||null;
+}
+function trianglePresetData(o){
+ const id=o.triangleId||triangleAlias(o.preset,domainGenusValue(o)),action=HyperTriangle.recordOf(id),result=HyperTriangle.domain(action,o.triangleCentre||'r');o.triangleFamily=o.triangleFamily||(id==='T3.3'?'picard':id==='T4.2'?'bring':triangleAlias('wiman1',action.genus)===action.label?'wiman1':null);const recipe=result.pairing.flatMap((target,source)=>source<target?[[source,target,'reverse']]:[]),pairs=HyperDomain.makePairs(result.points,recipe),sideNumbers=result.points.map((_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);
+ return{key:'triangleSurface',n:result.points.length,points:result.points,pairs,recipe,note:`${triangleChoice(action)}; Dirichlet centre order ${o.triangleCentre||'r'}; systole ${result.systole.toFixed(9)}.`,kind:'surface',sideNumbers,genus:action.genus,action,systole:result.systole,tiling:null};
+}
+function syncTriangleChoices(o){
+ const show=o.preset==='triangleSurface';if($('triangleSurfaceFields'))$('triangleSurfaceFields').hidden=!show;if(!show)return;
+ const genus=triangleGenusValue(o),select=$('triangleSurface');$('triangleGenus').value=String(genus);$('triangleCentre').value=o.triangleCentre||'r';select.replaceChildren();for(const action of TRIANGLE_SURFACE_DATA.filter(a=>a.genus===genus)){const option=document.createElement('option');option.value=action.label;option.textContent=triangleChoice(action);option.title=triangleChoice(action);select.appendChild(option);}select.value=o.triangleId&&TRIANGLE_SURFACE_DATA.some(a=>a.genus===genus&&a.label===o.triangleId)?o.triangleId:select.options[0]?.value||'';
+}
+function domainOptionValues(){return{preset:domainPresetValue(),kind:$('domainKind')?.value||'surface',layers:Math.max(1,Math.min(8,parseInt($('domainLayers')?.value)||1)),genus:$('domainPreset')?.value==='triangleSurface'?triangleGenusValue({genus:$('triangleGenus')?.value}):domainGenusValue({genus:$('domainGenus')?.value}),triangleId:$('triangleSurface')?.value||'T2.1',triangleCentre:$('triangleCentre')?.value||'r',labels:$('domainLabels')?.value||'numbers',arrowClass:Number($('domainArrowClass')?.value||1),orientation:$('domainOrientation')?.value||'reverse',p:Number($('domainP')?.value||7),q:Number($('domainQ')?.value||3),r:Number($('domainR')?.value||7),saved:[...($('domainSaved')?.selectedOptions||[])].map(x=>x.value)};}
+function syncDomainOptions(o){const opts=o?{preset:o.preset||'custom',kind:o.kind||'reflection',layers:o.layers===undefined?1:objectNumber(o.layers),genus:o.preset==='triangleSurface'?triangleGenusValue(o):domainGenusValue(o),triangleFamily:o.triangleFamily||null,triangleId:o.triangleId||'T2.1',triangleCentre:o.triangleCentre||'r',labels:o.sideLabels||'numbers',arrowClass:o.arrowClass||1,orientation:o.orientation||'reverse',p:o.p||7,q:o.q||3,r:o.r||7,saved:o.generators||[]}:{preset:'bolza',kind:'surface',layers:1,genus:2,triangleFamily:null,triangleId:'T2.1',triangleCentre:'r',labels:'numbers',arrowClass:1,orientation:'reverse',p:7,q:3,r:7,saved:[]};triangleFamily=o?.triangleFamily||null;for(const[k,id]of Object.entries({preset:'domainPreset',kind:'domainKind',layers:'domainLayers',genus:'domainGenus',labels:'domainLabels',arrowClass:'domainArrowClass',orientation:'domainOrientation',p:'domainP',q:'domainQ',r:'domainR'})){if($(id))$(id).value=opts[k];}if($('domainSaved')){$('domainSaved').replaceChildren();for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=opts.saved.includes(iso.id);$('domainSaved').appendChild(op);} }syncTriangleChoices(opts);
  const reflection=opts.kind==='reflection',saved=opts.kind==='saved';if($('domainPqrFields'))$('domainPqrFields').hidden=!reflection||!['pq','pqr'].includes(opts.preset);if($('domainGenusRow'))$('domainGenusRow').hidden=!['wiman1','wiman2'].includes(opts.preset);if($('domainSavedRow'))$('domainSavedRow').hidden=!saved;if($('domainOrientation'))$('domainOrientation').disabled=!['custom','klein','bolza'].includes(opts.preset)&&!String(opts.preset).startsWith('g');if($('domainStatus'))$('domainStatus').textContent=saved?'Choose one or more saved isometries, then click the canvas.':reflection?'Click a polygon to layer its reflection group.':opts.preset==='custom'?'Select a polygon, then click its two sides, or choose a preset.':'Click the canvas to place '+opts.preset+' and expand vertex-corona layers.';}
-function domainOptionChanged(){const opts=domainOptionValues(),selectedDomain=editTargets().find(o=>o.type==='fundamental');if(selectedDomain){const before=snapshot(),reshaped=opts.preset!==selectedDomain.preset||opts.genus!==domainGenusValue(selectedDomain);if(opts.preset!=='custom'&&reshaped)selectedDomain.sideNumbers=HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers;Object.assign(selectedDomain,{preset:opts.preset,kind:opts.kind,layers:opts.layers,genus:opts.genus,sideLabels:opts.labels,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved});commit(before);syncDomainOptions(selectedDomain);return;}syncDomainOptions({...opts,sideLabels:opts.labels,generators:opts.saved});}
+function domainOptionChanged(){const opts=domainOptionValues(),alias=triangleAlias(opts.preset,opts.genus),selectedDomain=editTargets().find(o=>o.type==='fundamental'),family=alias?opts.preset:selectedDomain?.triangleFamily||triangleFamily;if(alias){opts.preset='triangleSurface';opts.triangleId=alias;opts.genus=HyperTriangle.recordOf(alias).genus;}if(family){const id=triangleAlias(family,opts.genus);if(id)opts.triangleId=id;opts.triangleFamily=family;}if(selectedDomain){const before=snapshot(),reshaped=opts.preset!==selectedDomain.preset||opts.genus!==domainGenusValue(selectedDomain)||opts.triangleId!==selectedDomain.triangleId||opts.triangleCentre!==(selectedDomain.triangleCentre||'r');if(opts.preset!=='custom'&&reshaped)selectedDomain.sideNumbers=HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers;Object.assign(selectedDomain,{preset:opts.preset,kind:opts.kind,layers:opts.layers,genus:opts.genus,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,sideLabels:opts.labels,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved});commit(before);syncDomainOptions(selectedDomain);return;}syncDomainOptions({...opts,sideLabels:opts.labels,generators:opts.saved});}
 
 function domainDataFor(o){
+ if(o.preset==='triangleSurface'||triangleAlias(o.preset,domainGenusValue(o)))return trianglePresetData(o);
  if(o.preset&&o.preset!=='custom'){const d=HyperDomain.preset(o.preset,domainGenusValue(o));if(d)return d;}
  if(o.parents?.length){const src=resolve(o.parents[0]);if(src?.points)return{points:src.points.map(z=>({x:z.x,y:z.y})),custom:true};return null;}
  return HyperDomain.preset(o.preset||'bolza',domainGenusValue(o));
@@ -2982,7 +4753,13 @@ function domainNumberText(o,r){return(o.sideNumbers||r?.sideNumbers||[]).join(',
 function domainNumberList(text,n){const values=String(text).split(/[\s,]+/).filter(Boolean).map(Number);if(values.length!==n||values.some(v=>!Number.isInteger(v)||v<1))throw Error(`Enter ${n} positive side numbers separated by commas.`);return values;}
 function domainInspector(root,o){const r=resolve(o.id),report=document.createElement('div');report.className='small';report.id='domainValidity';report.textContent=(r&&r.validation?.text)||'Choose a domain and generators.';root.appendChild(report);
  const select=(id,text,value,options,change)=>{const lab=document.createElement('label');lab.className='ovrow';lab.textContent=text;const control=document.createElement('select');control.id=id;for(const[v,name]of options){const op=document.createElement('option');op.value=String(v);op.textContent=name;control.appendChild(op);}control.value=String(value);control.onchange=()=>{const before=snapshot();change(control.value);commit(before);syncDomainOptions(o);};lab.appendChild(control);root.appendChild(lab);return control;};
- select('domainPanelPreset','Domain',o.preset||'custom',[['custom','Selected polygon'],['g2','standard 4g, g = 2'],['g3','standard 4g, g = 3'],['g4','standard 4g, g = 4'],['g5','standard 4g, g = 5'],['g6','standard 4g, g = 6'],['wiman1','Wiman type I'],['wiman2','Wiman type II'],['bolza','Bolza octagon'],['klein','Klein quartic'],['picard','Picard curve'],['bring','Bring curve'],['pq','Reflection {p,q}'],['pqr','Reflection (P,Q,R)']],v=>{o.preset=v;if(v!=='custom')o.sideNumbers=HyperDomain.preset(v,domainGenusValue(o))?.sideNumbers;else delete o.sideNumbers;});
+ select('domainPanelPreset','Domain',o.preset||'custom',[['custom','Selected polygon'],['g2','standard 4g, g = 2'],['g3','standard 4g, g = 3'],['g4','standard 4g, g = 4'],['g5','standard 4g, g = 5'],['g6','standard 4g, g = 6'],['wiman1','Wiman type I'],['wiman2','Wiman type II'],['bolza','Bolza octagon'],['klein','Klein quartic'],['triangleSurface','Triangle surface'],['picard','Picard curve'],['bring','Bring curve'],['pq','Reflection {p,q}'],['pqr','Reflection (P,Q,R)']],v=>{o.preset=v;if(v!=='custom')o.sideNumbers=HyperDomain.preset(v,domainGenusValue(o))?.sideNumbers;else delete o.sideNumbers;});
+ if(o.preset==='triangleSurface'){
+  const actions=TRIANGLE_SURFACE_DATA.filter(a=>a.genus===triangleGenusValue(o));
+  select('domainPanelTriangleGenus','Genus',triangleGenusValue(o),[2,3,4,5,6,7].map(g=>[g,String(g)]),v=>{o.genus=Number(v);o.triangleId=o.triangleFamily&&triangleAlias(o.triangleFamily,o.genus)||TRIANGLE_SURFACE_DATA.find(a=>a.genus===o.genus).label;delete o.sideNumbers;});
+  select('domainPanelTriangleSurface','Surface',o.triangleId||actions[0].label,actions.map(a=>[a.label,triangleChoice(a)]),v=>{o.triangleId=v;o.genus=HyperTriangle.recordOf(v).genus;delete o.sideNumbers;});
+  select('domainPanelTriangleCentre','Domain centre',o.triangleCentre||'r',[['r','order r'],['p','order p'],['q','order q']],v=>{o.triangleCentre=v;});
+ }
  select('domainPanelKind','Generators',o.kind||'reflection',[['surface','Side pairings'],['reflection','Reflections'],['saved','Saved isometries']],v=>Object.assign(o,{kind:v}));
  if(['wiman1','wiman2'].includes(o.preset))field(root,'Genus',domainGenusValue(o),v=>{const b=snapshot();o.genus=Math.max(2,Math.min(8,parseInt(v)||2));o.sideNumbers=HyperDomain.preset(o.preset,o.genus)?.sideNumbers;commit(b);});
  field(root,'Layers (vertex coronas)',objectNumber(o.layers)||1,v=>{const b=snapshot();o.layers=Math.max(1,Math.min(8,parseInt(v)||1));commit(b);});
@@ -2990,9 +4767,10 @@ function domainInspector(root,o){const r=resolve(o.id),report=document.createEle
  for(const key of['p','q','r'])field(root,key.toUpperCase(),o[key]??(key==='r'?7:key==='p'?7:3),v=>{const b=snapshot();o[key]=Number(v)||(key==='p'?7:3);commit(b);});
  if(o.kind!=='reflection'){const lab=document.createElement('label');lab.className='ovrow';lab.textContent='Side numbering';const edit=document.createElement('input');edit.id='domainPanelNumbers';edit.value=domainNumberText(o,r);edit.onchange=()=>{try{const values=domainNumberList(edit.value,r.domain.length),before=snapshot();o.sideNumbers=values;commit(before);}catch(e){message(e.message,true);edit.value=domainNumberText(o,r);}};lab.appendChild(edit);root.appendChild(lab);}
  const saved=document.createElement('label');saved.className='ovrow';saved.textContent='Saved isometries';const choices=document.createElement('select');choices.id='domainPanelSaved';choices.multiple=true;choices.size=4;for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=(o.generators||[]).includes(iso.id);choices.appendChild(op);}choices.onchange=()=>{const b=snapshot();o.generators=[...choices.selectedOptions].map(op=>op.value);commit(b);};saved.appendChild(choices);root.appendChild(saved);
+ if(o.preset==='triangleSurface'){const[p,q,r]=HyperTriangle.recordOf(o.triangleId).signature,button=document.createElement('button');button.type='button';button.id='drawTriangleSurfaceTiling';button.className='wide small';button.textContent=`Draw (${p},${q},${r}) triangle tiling`;button.onclick=()=>{const before=snapshot(),tiling=newObject('triangleTiling',{parents:[],p,q,r,layers:2,clipId:o.id,draw:'triangles',colouring:'checkerboard',style:'construction'});selected=new Set([tiling.id]);commit(before);};root.appendChild(button);}
  const title=document.createElement('div');title.className='small';title.textContent='Axis of a word (a, b, A = a⁻¹; side numbers with ⁻¹)';root.appendChild(title);const word=document.createElement('input');word.id='groupWordInput';word.value='a b A B';word.spellcheck=false;root.appendChild(word);const button=document.createElement('button');button.type='button';button.id='groupWordAxis';button.className='wide small';button.textContent='Draw axis of word';button.onclick=()=>createAxisObject(o.id,word.value);root.appendChild(button);
 }
-function domainClipOptionName(o){const names={g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',custom:'Custom domain'},wiman=['wiman1','wiman2'].includes(o.preset)?`Wiman type ${o.preset==='wiman1'?'I':'II'}, g = ${domainGenusValue(o)}`:null;return o.label||(o.type==='fundamental'?(wiman||names[o.preset]||'Legacy fundamental domain')+' ('+o.id+')':'Polygon ('+o.id+')');}
+function domainClipOptionName(o){const names={g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',custom:'Custom domain'},triangle=o.preset==='triangleSurface'?triangleChoice(HyperTriangle.recordOf(o.triangleId||'T2.1')):null,wiman=['wiman1','wiman2'].includes(o.preset)?`Wiman type ${o.preset==='wiman1'?'I':'II'}, g = ${domainGenusValue(o)}`:null;return o.label||(o.type==='fundamental'?(triangle||wiman||names[o.preset]||'Legacy fundamental domain')+' ('+o.id+')':'Polygon ('+o.id+')');}
 
 function appendClipDomainControl(root,targets){const first=targets[0],value=first&&first.clipId||'',lab=document.createElement('label');lab.className='ovrow';lab.textContent='Show only inside';const select=document.createElement('select');select.id='clipToDomain';select.appendChild(new Option('Whole scene',''));for(const o of state.objects.filter(x=>(x.type==='polygon'||x.type==='fundamental')&&!targets.includes(x))){select.appendChild(new Option(domainClipOptionName(o),o.id));}select.value=value;select.onchange=()=>{const before=snapshot();for(const o of targets)if(select.value){const fresh=!o.clipId,changed=o.clipId!==select.value;o.clipId=select.value;if(fresh)o.fillDomain=true;if(changed&&o.type==='tessellation'){delete o.rotation;delete o.rotationCentre;}}else{delete o.clipId;delete o.fillDomain;}commit(before);};lab.appendChild(select);root.appendChild(lab);
  if(targets.length===1&&first.type==='tessellation'){const row=document.createElement('label');row.className='ovrow';row.textContent='Fill domain';const check=document.createElement('input');check.type='checkbox';check.id='fillDomain';check.dataset.fillDomain='1';check.checked=!!first.clipId&&(first.fillDomain??true);check.disabled=!first.clipId;check.onchange=()=>{const before=snapshot();first.fillDomain=check.checked;commit(before);};row.appendChild(check);root.appendChild(row);
@@ -3195,7 +4973,7 @@ function constructionClick(ev){if(suppressRecentreClick){suppressRecentreClick=f
  case'fundamental':{
   const opts=domainOptionValues();
   if(opts.preset!=='custom'){
-   const made=addObject('fundamental',{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers,genus:opts.genus,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'});
+   const made=addObject('fundamental',{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers,genus:opts.genus,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'});
    if(!made)break;const r=resolve(made.id);message(r.validation?.text||'Domain placed.');break;
   }
   o=requireType(ev,['polygon']);const hit=objectById(targetId(ev));if(!o&&hit?.type==='fundamental'){const parent=objectById(hit.parents[0]);if(parent?.type==='polygon')o=parent;}if(!o)return message('Choose a polygon first, or select a preset in Tool options.',true);
@@ -3452,7 +5230,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?'))startNewAutosave();};
  $('openBtn').onclick=()=>io.openText('.json,application/json',(text,name)=>{try{loadScene(text);activeFileName=name||null;autosaveSuppressed=false;syncHeader();flushAutosave();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
  $('centreSelectionBtn').onclick=centreOnSelection;
- for(const id of['domainPreset','domainKind','domainLayers','domainLabels','domainArrowClass','domainOrientation','domainP','domainQ','domainR','domainGenus','domainSaved'])$(id).onchange=domainOptionChanged;syncDomainOptions();
+ for(const id of['domainPreset','domainKind','domainLayers','domainLabels','domainArrowClass','domainOrientation','domainP','domainQ','domainR','domainGenus','domainSaved','triangleGenus','triangleSurface','triangleCentre'])$(id).onchange=domainOptionChanged;syncDomainOptions();
  $('copyBtn').onclick=()=>writeClipboard(contextIds());$('cutBtn').onclick=()=>writeClipboard(contextIds(),true);$('pasteBtn').onclick=pasteStoredClipboard;$('duplicateBtn').onclick=()=>duplicateSelection();$('groupBtn').onclick=()=>makeSelectionGroup();$('ungroupBtn').onclick=()=>ungroupSelection();
  $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('copyTikZBtn').onclick=copyTikZ;$('copySvgBtn').onclick=copySVGToClipboard;$('shareBtn').onclick=shareSceneLink;$('pdfBtn').onclick=printFigure;$('pngBtn').onclick=()=>$('pngExportDialog').showModal();$('pngCancel').onclick=()=>$('pngExportDialog').close();$('pngForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await exportPNG($('pngScale').value,$('pngBackground').value);io.saveText('hyperfig-figure.png',result.blob,'image/png');$('pngExportDialog').close();message(`PNG exported at ${result.scale}× (${result.width}×${result.height}).`);}catch(err){message(err.message,true);}});
  $('exportBoundary').checked=exportPrefs.boundary;$('exportBoundary').onchange=e=>{exportPrefs.boundary=e.target.checked;saveExportPrefs();};$('svgMargin').value=Number(exportPrefs.svgMarginPx).toFixed(1);$('svgMargin').oninput=e=>{exportPrefs.svgMarginPx=Math.max(0,Number(e.target.value)||0);saveExportPrefs();};
