@@ -114,7 +114,7 @@ const extraShortcuts=[
  ['Alt+Shift+drag on empty canvas','Rotate the plane','Rotate the whole scene about the disk centre. One drag is one undo step.'],
  ['Alt / Shift while placing a point','Free point','Temporarily disable snapping so the new point does not acquire an on-object parent.'],
  ['Mouse wheel / trackpad scroll','Pan','Wheel-down moves content up, capped at about 50 screen pixels per notch; small trackpad deltas move 1:1. Shift+wheel or horizontal trackpad scroll pans horizontally. Plain empty-space dragging under Select makes a selection rectangle.'],
- ['Zoom buttons','Zoom in / out','Use +/− or the View buttons to zoom about the canvas centre. The horizontal and bottom scrollbars pan by dragging or by focusing them and using arrow keys, Home and End.'],
+ ['Zoom buttons','Zoom in / out','Use +/− or the View buttons to zoom about the canvas centre. Plain grey scrollbar tracks pan by dragging or by focusing them and using arrow keys, Home and End. A centred thumb puts the disk or band origin in the centre.'],
  ['Scrollbars','Pan','Arrow keys on a focused scrollbar also pan without using the mouse.'],
  ['Ctrl+wheel / trackpad pinch','Zoom','Zoom smoothly about the cursor, from 25% to 4000%. The model is kept partly in view.'],
  ['Space+drag / middle-drag','Pan','Pan without changing the current selection. Mouse-wheel and drag pans are clamped so the canvas cannot become empty.'],
@@ -129,7 +129,7 @@ section('getting-started','Getting started',`<ol>
 <li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; double-click or press Enter to finish it.</li>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). TikZ includes its own macros and needs only <code>\\usepackage{tikz,amsmath}</code>; compile with pdflatex.</li></ol>
-<p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. The left View group, after Select, offers fit, plus/minus zoom, centre on selection and dark mode. Top menus open only when clicked.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`),
+<p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. View controls beside the model selector offer fit, plus/minus zoom, centre on selection and dark mode. The right inspector panel can be collapsed and expanded; text, label, measure and delete tools are grouped under Edit. Top menus open only when clicked.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`),
 section('models','Four hyperbolic models',`<div class="model-grid">${modelFigure('disk','Poincaré disk')}${modelFigure('klein','Klein')}${modelFigure('halfplane','Upper half-plane')}${modelFigure('band','Band')}</div>
 <ul><li><strong>Poincaré disk:</strong> geodesics are orthogonal circular arcs or diameters. Hyperbolic angles equal the Euclidean angle between their tangents in the drawing.</li>
 <li><strong>Klein disk:</strong> geodesics are straight chords of the unit disk. The coordinate map is projective; angles are not preserved in this screen picture.</li>

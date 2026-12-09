@@ -125,12 +125,21 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 .view-scroll{display:flex;align-items:center;justify-content:center;background:var(--panel);border-color:var(--line);border-style:solid;min-height:0;min-width:0}
 #viewScrollY{grid-column:2;grid-row:1;border-width:0 0 0 1px;position:relative;overflow:hidden}
 #viewScrollX{grid-column:1;grid-row:2;border-width:1px 0 0}
-.view-scroll input[type=range]{accent-color:var(--accent);margin:0;cursor:pointer}
+.view-scroll input[type=range]{accent-color:var(--muted);margin:0;cursor:pointer}
 #viewScrollYInput{writing-mode:horizontal-tb;direction:ltr;position:absolute;left:50%;top:50%;height:14px;padding:0;transform:translate(-50%,-50%) rotate(-90deg)}
 #viewScrollXInput{width:100%;height:14px;padding:0 3px}
 .view-scroll input[type=range]:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}
 .view-tools .tool{font-size:19px;line-height:1}
 @media print{#canvasViewport{display:block}#viewScrollX,#viewScrollY{display:none}}
+
+#app[data-side-collapsed="true"]{grid-template-columns:var(--toolbar-w) minmax(0,1fr) 0px}
+#app[data-side-collapsed="true"] #side{display:none}
+#leftHistory{gap:1px;padding:4px 0;border-bottom:1px solid var(--line);flex:none}
+.view-scroll input[type=range]{accent-color:var(--muted)}
+.view-scroll input[type=range]::-webkit-slider-runnable-track{background:var(--line)}
+.view-scroll input[type=range]::-webkit-slider-thumb{background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
+.view-scroll input[type=range]::-moz-range-track{background:var(--line)}
+.view-scroll input[type=range]::-moz-range-thumb{background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
 #side{grid-area:side;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
 .side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
@@ -262,6 +271,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 
 
   </div>
+     <button class="iconact" id="sideCollapse" data-tip="Hide right panel" data-description="Collapse or expand the right inspector panel" aria-label="Hide right panel" aria-expanded="true">»</button>
   <div id="toolTip" class="tool-tip" role="tooltip"></div>
   <span class="spacer"></span>
   <div class="scenebar"><input id="sceneName" class="scene-name" value="Untitled" aria-label="Scene name" autocomplete="off" spellcheck="false"><span id="dirtyDot" class="dirty-dot" title="Unsaved changes" aria-label="Unsaved changes" hidden></span></div>
@@ -4729,7 +4739,6 @@ const GENERATED_ICONS={
 };
 /* END GENERATED HYPERBOLIC ICONS */
 const ICONS={...GENERATED_ICONS};
-const VIEW_GROUP=['View',['fitView','zoomIn','zoomOut','centreSelection','darkTheme']];
 function updateSnapButton(){const b=$('snapToggle');if(!b)return;b.classList.toggle('active',state.snap);b.setAttribute('aria-pressed',String(state.snap));b.setAttribute('aria-checked',String(state.snap));}
 function toggleSnap(){state.snap=!state.snap;hoverCandidate=null;snapPreview=null;snapAttachments=[];updateSnapButton();if(state.snap&&lastPointer)updatePickerHover(lastPointer);else schedule();}
 function buildSnapToolControl(grid){const b=document.createElement('button');b.type='button';b.id='snapToggle';b.className='tool';b.setAttribute('role','switch');b.setAttribute('aria-label','Snap');b.setAttribute('aria-checked','true');b.dataset.tip='Snap';b.dataset.description='Snap to object points and intersections between rendered curves';b.innerHTML='<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle class="st" cx="8" cy="8" r="3.1"/><path class="st result" d="M8 1.6v3M8 11.4v3M1.6 8h3M11.4 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M3.4 12.6l2.1-2.1M10.5 5.5l2.1-2.1"/></svg>';grid.appendChild(b);updateSnapButton();}
@@ -4738,6 +4747,9 @@ function buildViewToolGroup(section,grid){
  const centre=document.createElement('button');centre.type='button';centre.className='tool';centre.id='centreSelectionBtn';centre.dataset.tip='Centre on selection';centre.dataset.description='Centre the figure on the selected object';centre.setAttribute('aria-label','Centre on selection');centre.innerHTML='<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path class="st" d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/><circle class="st" cx="8" cy="8" r="2.6"/></svg>';grid.appendChild(centre);
  for(const[id,label,tip]of[['zoomInBtn','+','Zoom in'],['zoomOutBtn','−','Zoom out']]){const button=document.createElement('button');button.type='button';button.className='tool';button.id=id;button.textContent=label;button.dataset.tip=tip;button.dataset.description=tip+' about the canvas centre';button.setAttribute('aria-label',tip);grid.appendChild(button);}
 }
+function buildHeaderViewControls(){const section=document.createElement('section'),grid=document.createElement('div');grid.className='iconbar view-tools';grid.id='topViewGroup';grid.setAttribute('aria-label','View');buildViewToolGroup(section,grid);$('modelSwitch').insertAdjacentElement('afterend',grid);}
+let sideCollapsed=false;try{sideCollapsed=localStorage.getItem('hyperfig.sideCollapsed')==='true';}catch(e){}
+function setSideCollapsed(collapsed){sideCollapsed=!!collapsed;try{localStorage.setItem('hyperfig.sideCollapsed',String(sideCollapsed));}catch(e){}$('app').dataset.sideCollapsed=String(sideCollapsed);const button=$('sideCollapse');button.setAttribute('aria-expanded',String(!sideCollapsed));button.dataset.tip=sideCollapsed?'Show right panel':'Hide right panel';button.setAttribute('aria-label',button.dataset.tip);button.textContent=sideCollapsed?'«':'»';const tip=$('toolTip');if(tip.style.display==='block'&&button.getAttribute('aria-describedby')==='toolTip')tip.innerHTML=tooltipMarkup(button.dataset.tip,'',button.dataset.description);maintainFit();schedule();}
 const TOOL_GROUPS=[
  ['Select',['select']],
  ['Points',['point','atDistance','midpoint']],
@@ -4745,9 +4757,7 @@ const TOOL_GROUPS=[
  ['Curves',['circle','hypercycle','horocycle']],
  ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','coordinateGrid','fundamental']],
  ['Transform',['reflect','rotate','translate','newIsometry','applyIsometry']],
- ['Measure',['measure']],
- ['Text',['text','label']],
- ['Delete',['delete']]
+ ['Edit',['text','label','measure','delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',segment:'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',ray:'Choose the start point, then a second point; an ideal second point is allowed.',midpoint:'Choose two points, or one segment. Ideal endpoints have no midpoint.',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Pick a polygon or preset. Build reflections, side pairings or saved isometries, labels and vertex-corona tilings.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
@@ -5878,9 +5888,9 @@ function updateTilingOptions(){if(!$('tessCount')||!$('triCount'))return;
  try{const p=tilingInputNumber('triP'),q=tilingInputNumber('triQ'),r=tilingInputNumber('triR'),layers=tilingInputNumber('triLayers'),t=H.triangleTiling(p,q,r,layers);tilingCount('triCount',t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' R-polygons');}catch(e){tilingCount('triCount',e.message,true);}
 }
 function initTools(){$('app').appendChild($('side'));$('canvasViewport').appendChild($('canvasWrap'));const root=$('tools');root.replaceChildren();
- for(const[group,tools]of[TOOL_GROUPS[0],VIEW_GROUP,...TOOL_GROUPS.slice(1)]){
+ buildHeaderViewControls();const history=document.createElement('div');history.id='leftHistory';history.className='iconbar';history.setAttribute('aria-label','Undo and redo');root.appendChild(history);for(const id of['undoBtn','redoBtn']){const b=$(id);b.className='tool';history.appendChild(b);}
+ for(const[group,tools]of TOOL_GROUPS){
   const section=document.createElement('section');section.className='toolgroup';section.setAttribute('aria-label',group);const cap=document.createElement('div');cap.className='caption';cap.textContent=group;const grid=document.createElement('div');grid.className='toolgrid';section.append(cap,grid);root.appendChild(section);
-  if(group==='View'){buildViewToolGroup(section,grid);continue;}
   for(const[t,label,key]of tools.map(id=>TOOLS.find(x=>x[0]===id))){const b=document.createElement('button');b.type='button';b.className='tool';b.dataset.tool=t;b.dataset.toolName=label;b.setAttribute('aria-label',label+(key?` (${key})`:''));b.setAttribute('aria-pressed','false');b.tabIndex=0;b.innerHTML=`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[t]||''}</svg>`;b.onclick=()=>setTool(t);b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setTool(t);}});grid.appendChild(b);}if(group==='Select')buildSnapToolControl(grid);}
  setTool('select');}
 function renderLayers(){const root=$('layers');root.replaceChildren();for(const l of state.layers){const row=document.createElement('div');row.className='row';const choose=document.createElement('button');choose.textContent=l.name;choose.className=l.name===state.activeLayer?'active':'';choose.style.flex='1';choose.onclick=()=>{state.activeLayer=l.name;commit();};const eye=toggle(l.visible?'◉':'○',()=>{l.visible=!l.visible;commit();renderLayers();});const lock=toggle(l.locked?'🔒':'🔓',()=>{l.locked=!l.locked;commit();renderLayers();});row.append(choose,eye,lock);root.appendChild(row);}}
@@ -6532,10 +6542,8 @@ function endDrag(ev){if(!drag)return;const d=drag;drag=null;
  schedule();refreshMeasurements();}
 function updateCoords(p,z){const m=modelPoint(z);$('coords').textContent=state.view.model==='disk'?`z = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |z| = ${H.abs(z).toFixed(4)}`:state.view.model==='klein'?`Klein k = (${m.x.toFixed(4)}, ${m.y.toFixed(4)})  |k| = ${H.abs(m).toFixed(4)}`:state.view.model==='band'?`band u + iv = ${m.x.toFixed(4)} + ${m.y.toFixed(4)}i`:`x + iy = ${m.x.toFixed(4)} + ${m.y.toFixed(4)}i`;}
 function fitScale(){return Math.min(size().w,size().h)*.43;}
-function clampPan(){const {w,h}=size(),s=state.view.scale,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));if(!Number.isFinite(s)||s<=0)return;
- if(state.view.model==='disk'||state.view.model==='klein'){let x=w/2-state.view.cx*s,y=h/2+state.view.cy*s;x=clamp(x,-.65*s,w+.65*s);y=clamp(y,-.65*s,h+.65*s);state.view.cx=(w/2-x)/s;state.view.cy=(y-h/2)/s;}
- else if(state.view.model==='halfplane'){const axis=clamp(h/2+state.view.cy*s,.15*h,.85*h);state.view.cy=(axis-h/2)/s;state.view.cx=clamp(state.view.cx,-2*w/s,2*w/s);}
- else{state.view.cy=clamp(state.view.cy,-Math.PI/2-.35*h/s,Math.PI/2+.35*h/s);state.view.cx=clamp(state.view.cx,-2*w/s,2*w/s);}}
+function clampPan(){const s=state.view.scale,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));if(!Number.isFinite(s)||s<=0)return;
+ const[xmin,xmax]=viewScrollLimits('x'),[ymin,ymax]=viewScrollLimits('y');state.view.cx=clamp(state.view.cx,xmin,xmax);state.view.cy=clamp(state.view.cy,ymin,ymax);}
 function syncRecentre(){const btn=$('recentreBtn');if(!btn)return;const {w,h}=size(),s=state.view.scale;let offscreen=false;if(state.view.model==='disk'||state.view.model==='klein'){const c=boundaryOriginScreen();offscreen=c.x-s<0||c.x+s>w||c.y-s<0||c.y+s>h;}else if(state.view.model==='halfplane'){const y=toScreen(H.fromUhp(H.C(0,0))).y;offscreen=y<0||y>h;}else{const a=toScreen(H.fromBand(H.C(0,-Math.PI/2))).y,b=toScreen(H.fromBand(H.C(0,Math.PI/2))).y;offscreen=Math.min(a,b)<0||Math.max(a,b)>h;}
  const changed=!fittedView||fittedView.model!==state.view.model||Math.abs(fittedView.scale-s)>Math.max(.01,s*.002)||Math.abs(fittedView.cx-state.view.cx)>.0001||Math.abs(fittedView.cy-state.view.cy)>.0001;btn.hidden=!(offscreen||changed);}
 function zoomView(factor){
@@ -6543,17 +6551,14 @@ function zoomView(factor){
 }
 function viewScrollLimits(axis){
  const {w,h}=size(),s=state.view.scale;
- if(axis==='x'){
-  if(state.view.model==='disk'||state.view.model==='klein')return[-.65*w/s,1.65*w/s];
-  return[-2*w/s,2*w/s];
- }
- if(state.view.model==='disk'||state.view.model==='klein')return[-.65*h/s,1.65*h/s];
- if(state.view.model==='halfplane')return[.15*h/s,.85*h/s];
+ if(axis==='x')return state.view.model==='disk'||state.view.model==='klein'?[-w/(2*s)-.65,w/(2*s)+.65]:[-2*w/s,2*w/s];
+ if(state.view.model==='disk'||state.view.model==='klein')return[-h/(2*s)-.65,h/(2*s)+.65];
+ if(state.view.model==='halfplane')return[-.35*h/s,.35*h/s];
  return[-Math.PI/2-.35*h/s,Math.PI/2+.35*h/s];
 }
 function syncViewScrollbars(){const vertical=$('viewScrollYInput');if(vertical&&vertical.parentElement)vertical.style.width=Math.max(1,vertical.parentElement.clientHeight)+'px';for(const axis of['x','y']){const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)continue;const[min,max]=viewScrollLimits(axis),value=axis==='x'?state.view.cx:state.view.cy;input.value=String(Math.round(1000*Math.max(0,Math.min(1,(value-min)/Math.max(1e-20,max-min)))));}}
 function scrollViewFromInput(axis){
- autoFit=false;const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)return;const[min,max]=viewScrollLimits(axis),value=min+(max-min)*Number(input.value)/1000;if(axis==='x')state.view.cx=value;else state.view.cy=value;clampPan();syncViewScrollbars();schedule();
+ autoFit=false;const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)return;const[min,max]=viewScrollLimits(axis),value=min+(max-min)*Number(input.value)/1000;if(axis==='x')state.view.cx=Number(input.value)===500?0:value;else state.view.cy=Number(input.value)===500?0:value;clampPan();syncViewScrollbars();schedule();
 }
 function initViewScrollbar(axis){const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)return;
  input.addEventListener('input',()=>scrollViewFromInput(axis));
@@ -6727,7 +6732,7 @@ function createInlineIsometry(){const mode=$('isoMode').value,parents=Array.from
 function initIsometryDialog(){$('isoExisting').onchange=()=>{$('isoInline').hidden=!!$('isoExisting').value;$('isoError').textContent='';};$('isoMode').onchange=refreshIsoDefinition;$('isoCancel').onclick=()=>{isoReferenceId=null;$('isometryDialog').close();};$('isometryDialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('isometryDialog').close();}});
  $('isometryForm').addEventListener('submit',e=>{e.preventDefault();const before=snapshot();try{const id=$('isoExisting').value||createInlineIsometry();applySelection(isometrySelection,id,$('isoAction').value,Math.max(1,parseInt($('isoCopies').value)||1),before);isoReferenceId=null;$('isometryDialog').close();}catch(err){restore(before);$('isoError').textContent=err.message;}});
 }
-function bindUI(){
+function bindUI(){setSideCollapsed(sideCollapsed);
  $('restoreAutosave').onclick=restoreAutosavedScene;$('startNewAutosave').onclick=startNewAutosave;window.addEventListener('pagehide',()=>{flushAutosave();});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAutosave();});$('canvas').addEventListener('pointerdown',isoCanvasPointer,true);$('canvas').addEventListener('pointerdown',startDrag);$('canvas').addEventListener('mousedown',ev=>{if(tool==='select'&&!textEditor)ev.preventDefault();});$('canvas').addEventListener('pointermove',ev=>{if(tool==='polygon'){polyCursor=fromScreen(pointerPos(ev));schedule();}});$('canvas').addEventListener('pointermove',moveDrag);$('canvas').addEventListener('pointerleave',()=>{hoverCandidate=null;schedule();});$('canvas').addEventListener('pointerup',endDrag);$('canvas').addEventListener('pointercancel',endDrag);$('canvas').addEventListener('wheel',wheel,{passive:false});$('canvas').addEventListener('contextmenu',e=>e.preventDefault());
 $('canvas').addEventListener('pointerup',e=>{if(e.button!==0)return;if(tool==='text'){textClick(e);return;}if(tool!=='select'&&tool!=='polygon')constructionClick(e);});
  // Polygons take their clicks on pointerup: a click that began as a drag (panning) is not a vertex.
@@ -6743,7 +6748,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  if(window.innerHeight<760||window.innerWidth<1000)setToolOptionsOpen(false);
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?'))startNewAutosave();};
  $('openBtn').onclick=()=>io.openText('.json,application/json',(text,name)=>{try{loadScene(text);activeFileName=name||null;autosaveSuppressed=false;syncHeader();flushAutosave();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
- $('centreSelectionBtn').onclick=centreOnSelection;$('zoomInBtn').onclick=()=>zoomView(1.25);$('zoomOutBtn').onclick=()=>zoomView(.8);for(const axis of['x','y'])initViewScrollbar(axis);
+ $('sideCollapse').onclick=()=>setSideCollapsed(!sideCollapsed);$('centreSelectionBtn').onclick=centreOnSelection;$('zoomInBtn').onclick=()=>zoomView(1.25);$('zoomOutBtn').onclick=()=>zoomView(.8);for(const axis of['x','y'])initViewScrollbar(axis);
  for(const id of['domainPreset','domainKind','domainLayers','domainLabels','domainArrowClass','domainOrientation','domainP','domainQ','domainR','domainGenus','domainSaved','triangleGenus','triangleSurface','triangleCentre'])$(id).onchange=domainOptionChanged;syncDomainOptions();
  $('copyBtn').onclick=()=>writeClipboard(contextIds());$('cutBtn').onclick=()=>writeClipboard(contextIds(),true);$('pasteBtn').onclick=pasteStoredClipboard;$('duplicateBtn').onclick=()=>duplicateSelection();$('groupBtn').onclick=()=>makeSelectionGroup();$('ungroupBtn').onclick=()=>ungroupSelection();
  $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('copyTikZBtn').onclick=copyTikZ;$('copySvgBtn').onclick=copySVGToClipboard;$('shareBtn').onclick=shareSceneLink;$('pdfBtn').onclick=printFigure;$('pngBtn').onclick=()=>$('pngExportDialog').showModal();$('pngCancel').onclick=()=>$('pngExportDialog').close();$('pngForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await exportPNG($('pngScale').value,$('pngBackground').value);io.saveText('hyperfig-figure.png',result.blob,'image/png');$('pngExportDialog').close();message(`PNG exported at ${result.scale}× (${result.width}×${result.height}).`);}catch(err){message(err.message,true);}});
