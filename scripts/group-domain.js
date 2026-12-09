@@ -35,12 +35,29 @@ function makePairs(polygon,recipe){const maps=[];for(const [a,b,orientation='rev
 }
 function augmentPairs(polygon,pairs){const bySide=new Map();for(const p of pairs){bySide.set(p.source,p);bySide.set(p.target,{...p,source:p.target,target:p.source,map:ISO.inverse(p.map),reflected:!p.reflected});}return bySide;}
 function recipe4g(g){const out=[];for(let i=0;i<g;i++)out.push([4*i,4*i+2,'reverse'],[4*i+1,4*i+3,'reverse']);return out;}
-function preset(key){if(key==='bolza')return polygonPreset('bolza',8,Math.PI/4,[[0,4,'reverse'],[1,5,'reverse'],[2,6,'reverse'],[3,7,'reverse']],'Opposite sides of the regular hyperbolic octagon (angles π/4), paired with reversed boundary direction.');
+function oppositeRecipe(n){return Array.from({length:n/2},(_,i)=>[i,i+n/2,'reverse']);}
+function preset(key,genus=2){
+ if(key==='wiman1'||key==='wiman2'){
+  const g=Number(genus);if(!Number.isInteger(g)||g<2||g>8)throw Error('Wiman presets need an integer genus from 2 to 8.');
+  const type=key==='wiman1'?1:2,n=type===1?4*g+2:4*g,angle=type===1?2*Math.PI/(2*g+1):Math.PI/(2*g),tiling=type===1?[n,2*g+1,'vertices']:[n,n,'vertices'];
+  return polygonPreset(key,n,angle,oppositeRecipe(n),`Wiman type ${type===1?'I':'II'}, genus ${g}: regular ${n}-gon with opposite sides paired (angles ${angleText(angle)}).`,{genus:g,tiling});
+ }
+ if(key==='picard'||key==='bring')return explicitSurfacePreset(key);
+ if(key==='bolza')return polygonPreset('bolza',8,Math.PI/4,oppositeRecipe(8),'Opposite sides of the regular hyperbolic octagon (angles π/4), paired with reversed boundary direction.');
  if(key==='klein')return polygonPreset('klein',14,2*Math.PI/7,[[0,5,'reverse'],[1,10,'reverse'],[2,7,'reverse'],[3,12,'reverse'],[4,9,'reverse'],[6,11,'reverse'],[8,13,'reverse']],'Regular hyperbolic 14-gon (angles 2π/7), with the numeral side pairing shown in Fig. 1 of arXiv 2111.14699.');
  const m=/^g([2-6])$/.exec(key);if(m){const g=+m[1];return polygonPreset(key,4*g,2*Math.PI/(4*g),recipe4g(g),`Standard surface pairing of the regular ${4*g}-gon (angles ${2*Math.PI/(4*g)}).`);}
  return null;
 }
-function polygonPreset(key,n,angle,recipe,note){const points=regularPolygon(n,angle).map(z=>key==='klein'?H.rot(z,-Math.PI/n):z),pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
+function explicitSurfacePreset(key){
+ const picard=key==='picard',n=picard?24:20,even=picard ? .826445825140535 : .945741609003172,odd=picard ? .855599677167352 : .899453719973931;
+ const pairing=picard?[7,18,9,20,11,22,13,0,15,2,17,4,19,6,21,8,23,10,1,12,3,14,5,16]:[9,12,15,10,13,16,19,14,17,0,3,18,1,4,7,2,5,8,11,6];
+ const points=Array.from({length:n},(_,k)=>{const angle=picard?(k-5)*Math.PI/12:(k/10-1/2)*Math.PI,radius=k%2?odd:even;return H.C(radius*Math.cos(angle),radius*Math.sin(angle));});
+ const recipe=pairing.flatMap((target,source)=>source<target?[[source,target,'reverse']]:[]),g=picard?3:4;
+ return surfacePreset(key,points,recipe,picard?'Picard curve: the Dirichlet domain centred at the order-12 point for Conder T3.3.':'Bring curve: the Dirichlet domain centred at the order-5 point for Conder T4.2.',{genus:g,tiling:null});
+}
+function polygonPreset(key,n,angle,recipe,note,extra={}){const points=regularPolygon(n,angle).map(z=>key==='klein'?H.rot(z,-Math.PI/n):z);return surfacePreset(key,points,recipe,note,extra);}
+function surfacePreset(key,points,recipe,note,extra={}){const n=points.length,pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{...extra,key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
+
 function numericLabelPairs(pairs){const out=pairs.map(p=>({...p,label:String((p.index%7)||7)}));return out;}
 const PAPER_SIDE_NUMBERS={klein:[5,2,4,1,3,7,2,6,1,5,7,4,6,3],bolza:[2,1,4,3,2,1,4,3]};
 function generators(polygon,pairs){const by=augmentPairs(polygon,pairs),out=[];for(const p of by.values())out.push(p);return out;}
@@ -64,5 +81,5 @@ function genericLayers(polygon,gens,layers=2,base=H.C(.013,.007)){const seen=new
 function normalSurfaceLayers(polygon,pairs,layers=2){const by=augmentPairs(polygon,pairs),recipes=[...by.values()],levels=[[{T:ISO.identity(),points:clonePoints(polygon),word:[]}]],seen=new Set(['']),g=pairs.length/2;
  for(let depth=1;depth<layers;depth++){const next=[],total=levels.reduce((n,level)=>n+level.length,0);for(const rec of levels.at(-1))for(const gen of recipes){const letter=gen.source<gen.target?gen.index:-gen.index,w=normalForm([...rec.word,letter],g),key=wordString(w);if(seen.has(key))continue;seen.add(key);if(total+next.length>=20000)throw Error('More than 20,000 polygons; reduce Layers.');const T=ISO.compose(gen.map,rec.T);next.push({T,points:tileTransform(polygon,T),word:w});}levels.push(next);}return levels;
 }
-return{clonePoints,regularPolygon,pairingIsometric,makePairs,augmentPairs,preset,recipe4g,shortlex,inverseWord,freeReduce,relator,normalForm,wordString,validateReflection,validateSurface,genericLayers,normalSurfaceLayers,tileTransform,angleText,SpatialKey,pointsInConvex};
+return{clonePoints,regularPolygon,oppositeRecipe,pairingIsometric,makePairs,augmentPairs,preset,recipe4g,shortlex,inverseWord,freeReduce,relator,normalForm,wordString,validateReflection,validateSurface,genericLayers,normalSurfaceLayers,tileTransform,angleText,SpatialKey,pointsInConvex};
 })();

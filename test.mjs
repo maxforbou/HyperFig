@@ -2894,7 +2894,48 @@ test('Round 76 menu wrapping, cap and vertex diagnostics, axis words and linked 
  }finally{await browser.close();}
 });
 
- test('Round 75 preset tilings are group-invariant and alignment repairs a misaligned stored scene',async()=>{
+ function round77Dirichlet(p,q,r,rels){
+ const run=spawnSync('python3',[path.join(root,'scripts','dirichlet.py'),String(p),String(q),String(r),rels],{encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024});assert(run.status===0,'Dirichlet script failed: '+(run.stderr||run.stdout).slice(-1200));const text=run.stdout,number=re=>{const m=re.exec(text);assert(m,'Dirichlet output missing '+re);return Number(m[1]);};
+ const verts=text.match(/^VERTS (.*)$/m)[1].trim().split(/\s+/).map(pair=>{const[x,y]=pair.split(',').map(Number);return C(x,y);}),pairing=JSON.parse(text.match(/^pairing (\[.*\])$/m)[1]);return{order:number(/^group order (\d+)$/m),sides:number(/^sides (\d+)$/m),area:number(/ area ([0-9.eE+-]+)/),systole:number(/^systole ([0-9.eE+-]+)/m),verts,pairing};
+}
+function round77SourceMatch(actual,data,target,label){
+ const n=data.points.length,expected=Array(n);for(const pair of data.pairs){expected[pair.source]=pair.target;expected[pair.target]=pair.source;}assert(actual.sides===n&&actual.verts.length===n&&actual.pairing.length===n,label+' Dirichlet side count');let best={error:Infinity};
+ for(const sign of[1,-1])for(let shift=0;shift<n;shift++){
+  const a=actual.verts[shift],b=data.points[0],theta=Math.atan2(b.y,b.x)-Math.atan2(a.y,a.x);let error=0;for(let j=0;j<n;j++){const at=(shift+sign*j+n*2)%n,q=H.rot(actual.verts[at],theta);error=Math.max(error,H.abs(H.sub(q,data.points[j])));}if(error<best.error)best={error,sign,shift};
+ }
+ assert(best.error<1e-9,label+' vertices differ from dirichlet.py: '+best.error);const{sign,shift}=best,side=j=>(shift+sign*j+(sign<0?1:0)+n*2)%n,inverse=at=>sign>0?(at-shift+n)%n:(shift-at-1+n*2)%n;
+ for(let j=0;j<n;j++)assert(inverse(actual.pairing[side(j)])===expected[j],`${label} pairing differs at side ${j}`);close(actual.area,H.polygonArea(data.points),1e-8,label+' script area');close(actual.systole,target,1e-8,label+' script systole');
+}
+function round77AxisSystole(data){
+ const polygon=data.points,maps=data.pairs.flatMap(pair=>{const a=polygon[pair.source],b=polygon[(pair.source+1)%polygon.length],c=polygon[pair.target],d=polygon[(pair.target+1)%polygon.length],T=ISO.pairMap(a,b,d,c,false);return[{letter:pair.index,T},{letter:-pair.index,T:ISO.inverse(T)}];});let front=[{T:ISO.identity(),last:0}],best={length:Infinity,word:[]};
+ for(let depth=1;depth<=4;depth++){const next=[];for(const rec of front)for(const g of maps){if(rec.last===-g.letter)continue;const T=ISO.compose(g.T,rec.T),info=ISO.info(T),word=[...(rec.word||[]),g.letter];next.push({T,last:g.letter,word});if(info.kind==='hyperbolic'&&info.length<best.length)best={length:info.length,word,depth};}front=next;}return best;
+}
+
+test('Round 77 dirichlet.py reproduces every preset vertex, pairing, area and systole',()=>{
+ const cases=[];
+ for(const g of[2,3]){const q=2*g+1,r=4*g+2,key='wiman1',target=g===2?2.7651426182:3.1548244561;cases.push({key,g,p:2,q,r,rels:`z^${r}; x*z^-${q}; y*z^-${q-1}`,order:r,target});}
+ for(const g of[2,3,4]){const r=4*g;cases.push({key:'wiman2',g,p:2,q:r,r,rels:`z^${r}; x*z^-${2*g}; y*z^-${2*g-1}`,order:r,target:[0,0,3.057141838962,3.325771782117223,3.4146412257142225][g]});}
+ cases.push({key:'picard',p:2,q:3,r:12,rels:'x^2; y^3; x*y*z; x * z^2 * y^-1 * z^-3',order:48,target:3.983304782},{key:'bring',p:2,q:4,r:5,rels:'x^2; x*y*z; y^4; z^-2 * x * y * z^-2; x * z * y * x * y^-1 * z^-1 * x * y^-1 * z^-1',order:120,target:4.603183310});
+ for(const cfg of cases){const out=round77Dirichlet(cfg.p,cfg.q,cfg.r,cfg.rels),data=DOMAIN.preset(cfg.key,cfg.g);assert(out.order===cfg.order,cfg.key+' quotient order');round77SourceMatch(out,data,cfg.target,`${cfg.key} g=${cfg.g||data.genus}`);}
+});
+
+test('Round 77 polygons pass validity through genus 8 and independent axis words give the systoles',()=>{
+ for(const key of['wiman1','wiman2'])for(let g=2;g<=8;g++){const d=DOMAIN.preset(key,g),n=key==='wiman1'?4*g+2:4*g,angle=key==='wiman1'?2*Math.PI/(2*g+1):Math.PI/(2*g),v=DOMAIN.validateSurface(d.points,d.pairs);assert(d.points.length===n&&d.pairs.length===n/2&&v.valid&&v.text===`closed surface of genus ${g}`,`${key} g=${g} validity: ${JSON.stringify(v)}`);close(H.polygonArea(d.points),4*Math.PI*(g-1),1e-8,`${key} g=${g} area`);for(const a of H.polygonAngles(d.points))close(a,angle,1e-10,`${key} g=${g} angle`);for(const pair of d.pairs)assert(pair.target===(pair.source+n/2)%n,`${key} g=${g} opposite pairing`);assert(d.tiling[0]===n&&d.tiling[1]===(key==='wiman1'?2*g+1:n)&&d.tiling[2]==='vertices',`${key} g=${g} natural tiling`);}
+ const bolza=DOMAIN.preset('bolza'),wiman=DOMAIN.preset('wiman2',2);assert(JSON.stringify(wiman.points)===JSON.stringify(bolza.points)&&JSON.stringify(wiman.pairs)===JSON.stringify(bolza.pairs),'Wiman II at genus 2 coincides geometrically with Bolza');
+ for(const[key,g,target]of[['wiman1',2,2.7651426182],['wiman1',3,3.1548244561],['wiman2',2,3.057141838962],['wiman2',3,3.325771782117223],['wiman2',4,3.4146412257142225],['picard',3,3.983304782],['bring',4,4.603183310]]){const d=DOMAIN.preset(key,g),v=DOMAIN.validateSurface(d.points,d.pairs),best=round77AxisSystole(d);assert(v.valid&&v.text===`closed surface of genus ${g}`&&best.depth<=4,key+' axis enumeration');close(best.length,target,1e-8,`${key} g=${g} axis systole (${best.word})`);}
+ for(const[key,g]of[['picard',3],['bring',4]]){const d=DOMAIN.preset(key,g),v=DOMAIN.validateSurface(d.points,d.pairs);close(H.polygonArea(d.points),4*Math.PI*(g-1),1e-8,key+' area');assert(v.valid&&d.tiling===null,key+' leaves non-invariant natural tilings off');}
+});
+
+test('Round 77 genus controls, scene persistence and all natural tiling defaults work in Chromium',async()=>{
+ const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1280,height:800});await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-tool="fundamental"]');await page.selectOption('#domainPreset','wiman1');assert(await page.isVisible('#domainGenusRow'),'Wiman I shows Genus');assert(await page.getAttribute('#domainGenus','min')==='2'&&await page.getAttribute('#domainGenus','max')==='8','Genus range is 2--8');await page.fill('#domainGenus','4');await page.press('#domainGenus','Tab');await page.click('#canvas',{position:{x:450,y:320}});
+  let placed=await page.evaluate(()=>{const o=HyperFig.state.objects.find(o=>o.type==='fundamental'),r=resolve(o.id);return{genus:o.genus,n:r.points.length,valid:r.validation.valid,saved:(()=>{const text=saveText();loadScene(text);return HyperFig.state.objects.find(o=>o.type==='fundamental').genus;})()};});assert(placed.genus===4&&placed.n===18&&placed.valid&&placed.saved===4,'Wiman I placement and scene JSON: '+JSON.stringify(placed));
+  await page.evaluate(()=>{const id=HyperFig.state.objects.find(o=>o.type==='fundamental').id;HyperFig.selected=new Set([id]);HyperFig.render();});await page.waitForSelector('#domainPanelPreset');await page.selectOption('#domainPanelPreset','wiman2');await page.waitForFunction(()=>resolve(HyperFig.state.objects.find(o=>o.type==='fundamental').id).points.length===16);assert(await page.evaluate(()=>resolve(HyperFig.state.objects.find(o=>o.type==='fundamental').id).validation.valid),'Wiman II genus edit in Selection');
+  const tilings=await page.evaluate(()=>{const out=[];for(const preset of['wiman1','wiman2'])for(let genus=2;genus<=8;genus++){HyperFig.state.objects=[];HyperFig.state.nextId=1;renderCache.clear();const data=HyperDomain.preset(preset,genus),d=HyperFig.newObject('fundamental',{preset,genus,kind:'surface',layers:1}),[p,q]=data.tiling,t=HyperFig.newObject('tessellation',{p,q,layers:1,clipId:d.id,fillDomain:false}),turn=tilingRotation(t,resolve(d.id).domain),check=tilingGroupCheck(t);out.push({preset,genus,valid:check.valid,error:check.error,sourceAligned:resolve(d.id).points.every(z=>Math.min(...H.regularTiling(p,q,1).polygons[0].map(v=>H.abs(H.sub(z,H.rotatePoint(v,turn.centre,turn.angle)))))<1e-8)});}return out;});assert(tilings.every(x=>x.valid&&x.error<1e-9&&x.sourceAligned),'Natural tilings align and remain invariant: '+JSON.stringify(tilings.filter(x=>!x.valid||x.error>=1e-9||!x.sourceAligned)));
+  for(const preset of['picard','bring']){await page.evaluate(()=>{HyperFig.state.objects=[];HyperFig.state.nextId=1;renderCache.clear();});await page.selectOption('#domainPreset',preset);assert(!(await page.isVisible('#domainGenusRow')),preset+' has no genus field');await page.click('#canvas',{position:{x:450,y:320}});assert(await page.evaluate(()=>resolve(HyperFig.state.objects.find(o=>o.type==='fundamental').id).validation.valid),preset+' UI placement');}
+  assert(!errors.length,errors.join(' | '));}finally{await browser.close();}
+});
+
+test('Round 75 preset tilings are group-invariant and alignment repairs a misaligned stored scene',async()=>{
   const {browser,page,errors}=await launch();
   try{
    await page.setViewportSize({width:1280,height:800});
