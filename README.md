@@ -18,8 +18,10 @@ It is a single offline HTML file: no installation, no server, no network access.
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
   (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**:
-  standard 4g-gons, the Bolza octagon and Klein quartic domain, custom isometric side pairings, reflection groups,
-  saved-isometry generators, outward side labels, and clipping of other objects to a domain.
+  standard 4g-gons, Wiman type I and II (genus 2 to 8), the Bolza octagon, Klein quartic, Picard and Bring domains,
+  custom isometric side pairings, reflection groups, saved-isometry generators, outward side labels, and clipping of
+  other objects to a domain. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests
+  verify vertices, pairings, vertex cycles, areas and systoles for every new preset.
   Continue geodesics through pairings into linked closed-geodesic pieces, draw axes of generator words,
   and create linked group orbits with depth and clipping options. Piece lengths are checked against the
   translation length from the pairing product, and vertex hits are reported rather than wrapped.
