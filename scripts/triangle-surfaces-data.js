@@ -24,6 +24,52 @@ const TRIANGLE_SURFACE_DATA=[
    "T2.8",
    "T2.9"
   ],
+  "triangleAliases": [
+   {
+    "label": "T2.5",
+    "signature": [
+     2,
+     6,
+     6
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^6"
+    ],
+    "order": 12
+   },
+   {
+    "label": "T2.8",
+    "signature": [
+     3,
+     4,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y * x^-1 * z",
+     "y^4"
+    ],
+    "order": 12
+   },
+   {
+    "label": "T2.9",
+    "signature": [
+     3,
+     6,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "y^-1 * x^-1 * y^-1",
+     "y * z^-1"
+    ],
+    "order": 6
+   }
+  ],
   "name": "Accola–Maclachlan genus 2 curve",
   "systole": 2.633916
  },
@@ -89,6 +135,69 @@ const TRIANGLE_SURFACE_DATA=[
    "T2.7",
    "T2.10"
   ],
+  "triangleAliases": [
+   {
+    "label": "T2.3",
+    "signature": [
+     2,
+     4,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^4",
+     "(y * z^-1)^2",
+     "z^-1 * x * y^-1 * z^-2"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T2.6",
+    "signature": [
+     2,
+     8,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^3 * z^-1"
+    ],
+    "order": 8
+   },
+   {
+    "label": "T2.7",
+    "signature": [
+     3,
+     3,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z^4",
+     "z * y * x^-1 * y^-1 * x"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T2.10",
+    "signature": [
+     4,
+     4,
+     4
+    ],
+    "relators": [
+     "x * y * z",
+     "y * x^-1 * z",
+     "z^-1 * x^-1 * y"
+    ],
+    "order": 8
+   }
+  ],
   "name": "Bolza surface",
   "systole": 3.057142
  },
@@ -114,6 +223,52 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.19",
    "T3.22"
   ],
+  "triangleAliases": [
+   {
+    "label": "T3.11",
+    "signature": [
+     2,
+     8,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-8"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T3.19",
+    "signature": [
+     4,
+     4,
+     4
+    ],
+    "relators": [
+     "x * y * z",
+     "y * x^-1 * z",
+     "x^4",
+     "y^4"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T3.22",
+    "signature": [
+     4,
+     8,
+     8
+    ],
+    "relators": [
+     "y^-1 * x^-1 * y^-1",
+     "x^4",
+     "y * z^-1"
+    ],
+    "order": 8
+   }
+  ],
   "name": "Accola–Maclachlan genus 3 curve",
   "systole": 3.057142
  },
@@ -135,6 +290,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T3.9",
    "T3.24"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T3.24",
+    "signature": [
+     7,
+     7,
+     7
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y^-2 * x * y^-1",
+     "x * z^-1"
+    ],
+    "order": 7
+   }
   ],
   "name": "Wiman genus 3 curve (type I)",
   "systole": 3.154824
@@ -160,6 +331,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.12",
    "T3.21"
   ],
+  "triangleAliases": [
+   {
+    "label": "T3.12",
+    "signature": [
+     2,
+     12,
+     12
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^5 * z^-1"
+    ],
+    "order": 12
+   },
+   {
+    "label": "T3.21",
+    "signature": [
+     4,
+     4,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z * y^-1 * x * z"
+    ],
+    "order": 12
+   }
+  ],
   "systole": 3.325772
  },
  {
@@ -182,6 +385,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.4",
    "T3.8",
    "T3.16"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T3.8",
+    "signature": [
+     2,
+     6,
+     6
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * y^-2 * z^-2",
+     "y^6"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T3.16",
+    "signature": [
+     3,
+     4,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x^-1 * y^-1 * x * z",
+     "y^4"
+    ],
+    "order": 24
+   }
   ],
   "systole": 3.525494
  },
@@ -229,6 +464,82 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.20",
    "T3.23"
   ],
+  "triangleAliases": [
+   {
+    "label": "T3.5",
+    "signature": [
+     2,
+     4,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^4",
+     "x * z * y^-1 * z^-2"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T3.10",
+    "signature": [
+     2,
+     8,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "z^-1 * y^2 * z^-1"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T3.13",
+    "signature": [
+     3,
+     3,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z^4",
+     "z * x^-1 * y^-1 * x * y^-1 * x"
+    ],
+    "order": 48
+   },
+   {
+    "label": "T3.20",
+    "signature": [
+     4,
+     4,
+     4
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "x^4",
+     "y^4"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T3.23",
+    "signature": [
+     4,
+     8,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "y * x^-1 * y",
+     "z * x^-1 * z"
+    ],
+    "order": 8
+   }
+  ],
   "name": "Fermat quartic",
   "systole": 3.797846
  },
@@ -253,6 +564,37 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.15",
    "T3.25"
   ],
+  "triangleAliases": [
+   {
+    "label": "T3.15",
+    "signature": [
+     3,
+     3,
+     7
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z * y * x * z"
+    ],
+    "order": 21
+   },
+   {
+    "label": "T3.25",
+    "signature": [
+     7,
+     7,
+     7
+    ],
+    "relators": [
+     "x^-2 * y",
+     "x * y * z",
+     "z * x^-1 * z"
+    ],
+    "order": 7
+   }
+  ],
   "name": "Klein quartic",
   "systole": 3.935946
  },
@@ -275,6 +617,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T3.3",
    "T3.14",
    "T3.17"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T3.14",
+    "signature": [
+     3,
+     3,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "y^-1 * z^-1 * x * z"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T3.17",
+    "signature": [
+     3,
+     4,
+     12
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "y^4"
+    ],
+    "order": 12
+   }
   ],
   "name": "Picard curve (Schmutz M(3))",
   "systole": 3.983305
@@ -301,6 +675,52 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.22",
    "T4.26"
   ],
+  "triangleAliases": [
+   {
+    "label": "T4.11",
+    "signature": [
+     2,
+     10,
+     10
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z * y^-7 * z"
+    ],
+    "order": 20
+   },
+   {
+    "label": "T4.22",
+    "signature": [
+     4,
+     4,
+     5
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^2 * y^-1 * x^-1 * z^2"
+    ],
+    "order": 20
+   },
+   {
+    "label": "T4.26",
+    "signature": [
+     5,
+     10,
+     10
+    ],
+    "relators": [
+     "y^-1 * x^-1 * y^-1",
+     "x^-5",
+     "y * z^-1"
+    ],
+    "order": 10
+   }
+  ],
   "systole": 3.233843
  },
  {
@@ -321,6 +741,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T4.10",
    "T4.28"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T4.28",
+    "signature": [
+     9,
+     9,
+     9
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y^2 * x^-1 * y^2",
+     "x * z^-1"
+    ],
+    "order": 9
+   }
   ],
   "systole": 3.304956
  },
@@ -344,6 +780,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.5",
    "T4.12",
    "T4.23"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T4.12",
+    "signature": [
+     2,
+     16,
+     16
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-7 * z"
+    ],
+    "order": 16
+   },
+   {
+    "label": "T4.23",
+    "signature": [
+     4,
+     4,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z * y * x^-1 * z^2"
+    ],
+    "order": 16
+   }
   ],
   "systole": 3.414641
  },
@@ -388,6 +856,55 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.7",
    "T4.14",
    "T4.17"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T4.7",
+    "signature": [
+     2,
+     6,
+     6
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "(y * z^-1)^2",
+     "y^6",
+     "z^6"
+    ],
+    "order": 36
+   },
+   {
+    "label": "T4.14",
+    "signature": [
+     3,
+     4,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^4",
+     "(y * z^-1)^2",
+     "z^4"
+    ],
+    "order": 36
+   },
+   {
+    "label": "T4.17",
+    "signature": [
+     3,
+     6,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y * x^-1 * z",
+     "y^-6"
+    ],
+    "order": 18
+   }
   ],
   "systole": 3.849695
  },
@@ -451,6 +968,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.18",
    "T4.19"
   ],
+  "triangleAliases": [
+   {
+    "label": "T4.18",
+    "signature": [
+     3,
+     6,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x^-1 * y^-1 * x * z",
+     "z^-1 * y^2 * z^-1"
+    ],
+    "order": 18
+   },
+   {
+    "label": "T4.19",
+    "signature": [
+     3,
+     6,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "y^-6"
+    ],
+    "order": 18
+   }
+  ],
   "systole": 4.126874
  },
  {
@@ -494,6 +1043,40 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.6",
    "T4.21"
   ],
+  "triangleAliases": [
+   {
+    "label": "T4.6",
+    "signature": [
+     2,
+     5,
+     5
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^-5",
+     "z^-2 * x * y * z^-2",
+     "(z^-1 * y)^3"
+    ],
+    "order": 60
+   },
+   {
+    "label": "T4.21",
+    "signature": [
+     4,
+     4,
+     5
+    ],
+    "relators": [
+     "x * y * z",
+     "x^4",
+     "(x * y^-1)^2",
+     "y^4",
+     "z^-1 * y * x * z^-1"
+    ],
+    "order": 20
+   }
+  ],
   "name": "Bring's curve",
   "systole": 4.603183
  },
@@ -519,6 +1102,70 @@ const TRIANGLE_SURFACE_DATA=[
    "T4.13",
    "T4.20",
    "T4.27"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T4.9",
+    "signature": [
+     2,
+     6,
+     12
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * y^-2 * z^-1 * y",
+     "x * z * y^-1 * z^-2",
+     "y^6"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T4.13",
+    "signature": [
+     3,
+     3,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z^-2 * x^-1 * z * y^-1",
+     "z * x^-1 * y^-1 * x * y^-1 * x"
+    ],
+    "order": 36
+   },
+   {
+    "label": "T4.20",
+    "signature": [
+     3,
+     12,
+     12
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "z^-1 * y^2 * z^-1"
+    ],
+    "order": 12
+   },
+   {
+    "label": "T4.27",
+    "signature": [
+     6,
+     6,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * x^2 * y^-1",
+     "z^-1 * x^2 * z^-1"
+    ],
+    "order": 12
+   }
   ],
   "systole": 4.624499
  },
@@ -563,6 +1210,37 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.25",
    "T5.29"
   ],
+  "triangleAliases": [
+   {
+    "label": "T5.25",
+    "signature": [
+     4,
+     4,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^6"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T5.29",
+    "signature": [
+     6,
+     12,
+     12
+    ],
+    "relators": [
+     "y^-1 * x^-1 * y^-1",
+     "x^6",
+     "y * z^-1"
+    ],
+    "order": 12
+   }
+  ],
   "systole": 3.325772
  },
  {
@@ -583,6 +1261,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T5.14",
    "T5.30"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T5.30",
+    "signature": [
+     11,
+     11,
+     11
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y^-3 * x * y^-2",
+     "x * z^-1"
+    ],
+    "order": 11
+   }
   ],
   "systole": 3.379042
  },
@@ -606,6 +1300,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.8",
    "T5.16",
    "T5.26"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T5.16",
+    "signature": [
+     2,
+     20,
+     20
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z * y^-8"
+    ],
+    "order": 20
+   },
+   {
+    "label": "T5.26",
+    "signature": [
+     4,
+     4,
+     10
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^2 * y^-1 * x * z^2"
+    ],
+    "order": 20
+   }
   ],
   "systole": 3.454974
  },
@@ -671,6 +1397,24 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.3",
    "T5.9"
   ],
+  "triangleAliases": [
+   {
+    "label": "T5.9",
+    "signature": [
+     2,
+     5,
+     5
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^-5",
+     "z * y * x * y^-1 * z^-1 * x",
+     "z^-2 * x * y * z^-2"
+    ],
+    "order": 80
+   }
+  ],
   "systole": 4.2451
  },
  {
@@ -691,6 +1435,24 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T5.2",
    "T5.18"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T5.18",
+    "signature": [
+     3,
+     3,
+     5
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "x^-1 * z * y^-1 * x * z^2",
+     "z^2 * y^-1 * x^-1 * z^2"
+    ],
+    "order": 60
+   }
   ],
   "systole": 4.2451
  },
@@ -736,6 +1498,55 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.23",
    "T5.27"
   ],
+  "triangleAliases": [
+   {
+    "label": "T5.12",
+    "signature": [
+     2,
+     8,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "(y * z^-1)^2",
+     "z * y * x * y^-1 * z^-1 * x"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T5.23",
+    "signature": [
+     4,
+     4,
+     4
+    ],
+    "relators": [
+     "x * y * z",
+     "x^4",
+     "(x * y^-1)^2",
+     "y^4",
+     "z^4",
+     "z^-2 * x^-1 * z * y^-1"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T5.27",
+    "signature": [
+     4,
+     8,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "y * x^-1 * z",
+     "x^4",
+     "(y * z^-1)^2"
+    ],
+    "order": 16
+   }
+  ],
   "systole": 4.513536
  },
  {
@@ -759,6 +1570,39 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.10",
    "T5.21"
   ],
+  "triangleAliases": [
+   {
+    "label": "T5.10",
+    "signature": [
+     2,
+     6,
+     6
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^6",
+     "(y * z^-1 * y)^2",
+     "z * y * x * y^-1 * z^-1 * x"
+    ],
+    "order": 48
+   },
+   {
+    "label": "T5.21",
+    "signature": [
+     3,
+     6,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x^-1 * y^-1 * x * z",
+     "(y * z^-1)^2"
+    ],
+    "order": 24
+   }
+  ],
   "systole": 4.584863
  },
  {
@@ -780,6 +1624,23 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T5.11",
    "T5.22"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T5.22",
+    "signature": [
+     3,
+     15,
+     15
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "y^-4 * z"
+    ],
+    "order": 15
+   }
   ],
   "systole": 4.680721
  },
@@ -807,6 +1668,88 @@ const TRIANGLE_SURFACE_DATA=[
    "T5.24",
    "T5.28"
   ],
+  "triangleAliases": [
+   {
+    "label": "T5.6",
+    "signature": [
+     2,
+     4,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^4",
+     "x * z * y^-2 * z^-2 * y",
+     "z^8"
+    ],
+    "order": 64
+   },
+   {
+    "label": "T5.13",
+    "signature": [
+     2,
+     8,
+     8
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * y^-2 * z^-1 * y",
+     "x * z * y^-1 * z^-2",
+     "y^8"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T5.17",
+    "signature": [
+     3,
+     3,
+     4
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z^4",
+     "z * y^-1 * z^-1 * x^-1 * z * y * x"
+    ],
+    "order": 96
+   },
+   {
+    "label": "T5.24",
+    "signature": [
+     4,
+     4,
+     4
+    ],
+    "relators": [
+     "x * y * z",
+     "x^4",
+     "y^4",
+     "z^4",
+     "y * x^-2 * z * x^-1",
+     "z^-1 * y * x^-1 * y^2"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T5.28",
+    "signature": [
+     4,
+     8,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "x^4",
+     "z^-1 * y^2 * z^-1"
+    ],
+    "order": 16
+   }
+  ],
   "systole": 4.896905
  },
  {
@@ -831,6 +1774,52 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.19",
    "T6.30"
   ],
+  "triangleAliases": [
+   {
+    "label": "T6.12",
+    "signature": [
+     2,
+     14,
+     14
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^14"
+    ],
+    "order": 28
+   },
+   {
+    "label": "T6.19",
+    "signature": [
+     4,
+     4,
+     7
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^3 * y * x * z^3"
+    ],
+    "order": 28
+   },
+   {
+    "label": "T6.30",
+    "signature": [
+     7,
+     14,
+     14
+    ],
+    "relators": [
+     "y^-1 * x^-1 * y^-1",
+     "x^-7",
+     "y * z^-1"
+    ],
+    "order": 14
+   }
+  ],
   "systole": 3.379952
  },
  {
@@ -851,6 +1840,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T6.11",
    "T6.31"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T6.31",
+    "signature": [
+     13,
+     13,
+     13
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y^-4 * x * y^-2",
+     "x * z^-1"
+    ],
+    "order": 13
+   }
   ],
   "systole": 3.42111
  },
@@ -874,6 +1879,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.5",
    "T6.13",
    "T6.20"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T6.13",
+    "signature": [
+     2,
+     24,
+     24
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z^3 * y^-8"
+    ],
+    "order": 24
+   },
+   {
+    "label": "T6.20",
+    "signature": [
+     4,
+     4,
+     12
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^2 * y * x^-1 * z^3"
+    ],
+    "order": 24
+   }
   ],
   "systole": 3.476679
  },
@@ -918,6 +1955,23 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.7",
    "T6.23"
   ],
+  "triangleAliases": [
+   {
+    "label": "T6.23",
+    "signature": [
+     4,
+     6,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "y * x^-1 * z",
+     "x^4",
+     "y^6"
+    ],
+    "order": 24
+   }
+  ],
   "systole": 4.188532
  },
  {
@@ -959,6 +2013,23 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T6.8",
    "T6.22"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T6.22",
+    "signature": [
+     4,
+     6,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "x^4",
+     "z * y^-1 * x * z",
+     "y^2 * x * z^-1"
+    ],
+    "order": 24
+   }
   ],
   "systole": 4.218425
  },
@@ -1063,6 +2134,54 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.14",
    "T6.25"
   ],
+  "triangleAliases": [
+   {
+    "label": "T6.6",
+    "signature": [
+     2,
+     5,
+     10
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^-5",
+     "x * z * y^-1 * z^-2"
+    ],
+    "order": 50
+   },
+   {
+    "label": "T6.14",
+    "signature": [
+     3,
+     3,
+     5
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z * x^-1 * y^-1 * x * y^-1 * x",
+     "z^2 * y^-1 * x^-1 * z^2"
+    ],
+    "order": 75
+   },
+   {
+    "label": "T6.25",
+    "signature": [
+     5,
+     5,
+     5
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "x^-5",
+     "y^-5"
+    ],
+    "order": 25
+   }
+  ],
   "systole": 4.603183
  },
  {
@@ -1104,6 +2223,23 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T6.3",
    "T6.9"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T6.9",
+    "signature": [
+     2,
+     9,
+     9
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * y^-2 * z^-2",
+     "y^9"
+    ],
+    "order": 36
+   }
   ],
   "systole": 4.74604
  },
@@ -1166,6 +2302,23 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.10",
    "T6.26"
   ],
+  "triangleAliases": [
+   {
+    "label": "T6.26",
+    "signature": [
+     5,
+     15,
+     15
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "y^-2 * x * y^-1",
+     "z^-2 * x * z^-1"
+    ],
+    "order": 15
+   }
+  ],
   "systole": 4.836273
  },
  {
@@ -1207,6 +2360,23 @@ const TRIANGLE_SURFACE_DATA=[
    "T6.15",
    "T6.33"
   ],
+  "triangleAliases": [
+   {
+    "label": "T6.33",
+    "signature": [
+     13,
+     13,
+     13
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "x^3 * y^-1",
+     "y^3 * z^-1"
+    ],
+    "order": 13
+   }
+  ],
   "systole": 4.965682
  },
  {
@@ -1231,6 +2401,52 @@ const TRIANGLE_SURFACE_DATA=[
    "T7.24",
    "T7.32"
   ],
+  "triangleAliases": [
+   {
+    "label": "T7.12",
+    "signature": [
+     2,
+     16,
+     16
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^16"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T7.24",
+    "signature": [
+     4,
+     4,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^4 * y^-1 * x^-1 * z^3"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T7.32",
+    "signature": [
+     8,
+     16,
+     16
+    ],
+    "relators": [
+     "y^-1 * x^-1 * y^-1",
+     "x^-8",
+     "y * z^-1"
+    ],
+    "order": 16
+   }
+  ],
   "systole": 3.414641
  },
  {
@@ -1251,6 +2467,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T7.11",
    "T7.35"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.35",
+    "signature": [
+     15,
+     15,
+     15
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y^-5 * x * y^-2",
+     "x * z^-1"
+    ],
+    "order": 15
+   }
   ],
   "systole": 3.447309
  },
@@ -1274,6 +2506,38 @@ const TRIANGLE_SURFACE_DATA=[
    "T7.5",
    "T7.14",
    "T7.26"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.14",
+    "signature": [
+     2,
+     28,
+     28
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^13 * z^-1"
+    ],
+    "order": 28
+   },
+   {
+    "label": "T7.26",
+    "signature": [
+     4,
+     4,
+     14
+    ],
+    "relators": [
+     "x * y * z",
+     "z * x^-1 * y^-1",
+     "x^4",
+     "z^3 * y * x^-1 * z^3"
+    ],
+    "order": 28
+   }
   ],
   "systole": 3.489699
  },
@@ -1335,6 +2599,23 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T7.7",
    "T7.20"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.20",
+    "signature": [
+     3,
+     9,
+     9
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "y^2 * z^-1 * y^4 * z^-2"
+    ],
+    "order": 27
+   }
   ],
   "systole": 4.500667
  },
@@ -1421,6 +2702,23 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T7.9",
    "T7.21"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.21",
+    "signature": [
+     3,
+     21,
+     21
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z * y^-4 * z"
+    ],
+    "order": 21
+   }
   ],
   "systole": 4.729137
  },
@@ -1527,6 +2825,70 @@ const TRIANGLE_SURFACE_DATA=[
    "T7.17",
    "T7.29"
   ],
+  "triangleAliases": [
+   {
+    "label": "T7.8",
+    "signature": [
+     2,
+     6,
+     12
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "y^6",
+     "(y * z^-1 * y)^2",
+     "y * z^-1 * x * y^-1 * z^-2"
+    ],
+    "order": 48
+   },
+   {
+    "label": "T7.15",
+    "signature": [
+     3,
+     3,
+     6
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^3",
+     "z^6",
+     "z^-1 * x^-1 * y * x^-1 * y^-1 * x * y^-1"
+    ],
+    "order": 72
+   },
+   {
+    "label": "T7.17",
+    "signature": [
+     3,
+     4,
+     12
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^4",
+     "z^-1 * y * x^-1 * y^2",
+     "z^-2 * x^-1 * z * y^-1"
+    ],
+    "order": 36
+   },
+   {
+    "label": "T7.29",
+    "signature": [
+     6,
+     6,
+     6
+    ],
+    "relators": [
+     "x * y * z",
+     "x^-1 * y^-1 * x * z",
+     "z^-1 * y * x * y^-1"
+    ],
+    "order": 24
+   }
+  ],
   "systole": 5.106747
  },
  {
@@ -1547,6 +2909,22 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T7.6",
    "T7.19"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.19",
+    "signature": [
+     3,
+     9,
+     9
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y^-2 * x * z"
+    ],
+    "order": 27
+   }
   ],
   "systole": 5.160518
  },
@@ -1572,6 +2950,56 @@ const TRIANGLE_SURFACE_DATA=[
    "T7.25",
    "T7.33"
   ],
+  "triangleAliases": [
+   {
+    "label": "T7.13",
+    "signature": [
+     2,
+     16,
+     16
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * y^-2 * z^-1 * y",
+     "x * z * y^-1 * z^-2",
+     "y^6 * z^-2"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T7.25",
+    "signature": [
+     4,
+     4,
+     8
+    ],
+    "relators": [
+     "x * y * z",
+     "x^4",
+     "y^4",
+     "y * x^-2 * z * x^-1",
+     "z^-1 * y * x^-1 * y^2",
+     "y^-1 * z^-1 * x^-1 * z^2"
+    ],
+    "order": 32
+   },
+   {
+    "label": "T7.33",
+    "signature": [
+     8,
+     16,
+     16
+    ],
+    "relators": [
+     "x * y * z",
+     "x * z * y",
+     "z^-1 * y^2 * z^-1",
+     "x^-3 * y^2"
+    ],
+    "order": 16
+   }
+  ],
   "systole": 5.564778
  },
  {
@@ -1593,6 +3021,24 @@ const TRIANGLE_SURFACE_DATA=[
   "aliases": [
    "T7.1",
    "T7.10"
+  ],
+  "triangleAliases": [
+   {
+    "label": "T7.10",
+    "signature": [
+     2,
+     7,
+     7
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "z * y * x * y^-1 * z^-1 * x",
+     "y^-7",
+     "x * y^-3 * z^-1 * y * z^-1"
+    ],
+    "order": 56
+   }
   ],
   "name": "Macbeath surface",
   "systole": 5.796299
