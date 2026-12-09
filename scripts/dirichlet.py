@@ -1,16 +1,33 @@
 """Dirichlet domain of a surface group Gamma = ker(Delta(p,q,r) -> G), G given by Conder's relators.
 Usage: py dirichlet.py p q r "relator; relator; ..."   (relators in x, y, z; x y z = 1 implied)"""
-import sys, math, cmath, itertools
+import sys, math, cmath, itertools, re
 import numpy as np
 
 def parse(rel):
-    toks=rel.replace('*',' ').split()
-    out=[]
-    for t in toks:
-        if '^' in t: g,e=t.split('^'); e=int(e)
-        else: g,e=t,1
-        out+=[(g,1 if e>0 else -1)]*abs(e)
-    return out
+    # Products, parenthesised subwords and integer powers, including (y*z^-2)^2.
+    toks=re.findall(r'[xyz]|\^-?\d+|\(|\)', rel.replace('*',' '))
+    if not toks: return []
+    pos=0
+    def sequence():
+        nonlocal pos
+        out=[]
+        while pos<len(toks) and toks[pos]!=')':
+            t=toks[pos]
+            if t=='(':
+                pos+=1; w=sequence()
+                if pos>=len(toks) or toks[pos]!=')': raise ValueError('unclosed parenthesis')
+                pos+=1
+            else:
+                w=[(t,1)]; pos+=1
+            if pos<len(toks) and toks[pos].startswith('^'):
+                e=int(toks[pos][1:]); pos+=1
+                if e<0: w=[(g,-s) for g,s in reversed(w)]
+                w=w*abs(e)
+            out+=w
+        return out
+    ans=sequence()
+    if pos!=len(toks): raise ValueError('unexpected parenthesis')
+    return ans
 
 def todd_coxeter(gens, rels, maxc=100000):
     # coset enumeration of the trivial subgroup (HLT). gens: names; returns permutation tables
@@ -196,4 +213,5 @@ def main(p,q,r,relstr):
     # systole: min translation length over kernel elements found
     tl=sorted(2*math.acosh(abs(np.trace(N/np.sqrt(np.linalg.det(N)))).real/2) for N in kernel if abs(np.trace(N/np.sqrt(np.linalg.det(N))))>2+1e-9)
     print('systole',tl[0],' count of lifts at systole', sum(1 for t in tl if abs(t-tl[0])<1e-7))
-main(int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4])
+if __name__=='__main__':
+    main(int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4])
