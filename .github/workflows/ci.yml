@@ -1,0 +1,50 @@
+name: HyperFig tests
+
+on:
+  push:
+    branches: [round71]
+  pull_request:
+    branches: [round71]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperfig-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node.js and Chromium tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: |
+          mkdir -p .scratch/node/bin
+          ln -s "$(command -v node)" .scratch/node/bin/node
+          npm install --prefix .scratch/browser --no-save playwright
+          ./.scratch/browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run HyperFig tests
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.scratch/pw-browsers
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
+        run: node test.mjs
+
+      - name: Run HyperTrig tests
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.scratch/pw-browsers
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
+        run: node hypertrig.test.mjs
