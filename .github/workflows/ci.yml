@@ -30,7 +30,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Playwright
+      - name: Install Playwright and Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.scratch/pw-browsers
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
         run: |
           mkdir -p .scratch/node/bin
           ln -s "$(command -v node)" .scratch/node/bin/node
