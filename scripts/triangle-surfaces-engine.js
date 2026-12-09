@@ -129,7 +129,9 @@ function dirichlet(kernel){
  let systole=Infinity;for(const M of kernel){const length=ISO.info(M).length;if(length!==null)systole=Math.min(systole,length);}
  return{points,klein:poly,sides,pairing,systole};
 }
-function recordOf(actionOrLabel){if(typeof actionOrLabel==='string'){const a=TRIANGLE_SURFACE_DATA.find(a=>a.label===actionOrLabel);if(!a)throw Error('Unknown triangle surface '+actionOrLabel);return a;}return actionOrLabel;}
+function recordOf(actionOrLabel){if(typeof actionOrLabel==='object')return actionOrLabel;const label=String(actionOrLabel);for(const a of TRIANGLE_SURFACE_DATA){if(a.label===label)return a;const alias=(a.triangleAliases||[]).find(x=>x.label===label);if(alias)return{...alias,genus:a.genus,order:alias.order||0,systole:a.systole,aliases:a.aliases,parentLabel:a.label};}throw Error('Unknown triangle surface '+label);}
+function aliasActions(action){return[action,...(action.triangleAliases||[]).map(a=>recordOf(a.label))];}
+
 function domain(actionOrLabel,centre='r'){
  const action=recordOf(actionOrLabel),key=action.label+'/'+centre;if(cache.has(key))return cache.get(key);
  if(centre!=='r'){
@@ -140,6 +142,7 @@ function domain(actionOrLabel,centre='r'){
  const computedSystole=result.systole,out={...result,action,centre,kernel,quotient,computedSystole,systole:Math.abs(computedSystole-action.systole)<=2e-6?computedSystole:action.systole};
  cache.set(key,out);return out;
 }
+function triangleGeometryGlobal(actionOrLabel,centre){return triangleAction(recordOf(actionOrLabel),centre).shift;}
 function clearCache(){cache.clear();}
-return{parseWord,toddCoxeter,triangleAction,kernelElements,dirichlet,domain,clearCache,recordOf};
+return{parseWord,toddCoxeter,triangleAction,kernelElements,dirichlet,domain,clearCache,recordOf,aliasActions,triangleGeometryGlobal};
 })();
