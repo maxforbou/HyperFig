@@ -1,5 +1,4 @@
 // Build the public surface metadata from the sanitized, deduplicated working list.
-// Private research spectra are never read by this script.
 import fs from 'node:fs';
 const input=process.argv[2]||'.scratch/triangle/distinct_surfaces.json';
 const output=process.argv[3]||'scripts/triangle-surfaces-data.js';

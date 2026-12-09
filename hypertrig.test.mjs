@@ -249,7 +249,7 @@ test('the picker is the four page patterns (spec 3e), with the crossed toggle ke
  const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
  assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
  assert(/for\(const variant of PICKER_BUTTONS\)/.test(pageSource2),'the picker must iterate its buttons');
- // Crossed variants are buttons of their own (owner decision): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
+ // Crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
  const buttons=/const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);assert(buttons,'PICKER_BUTTONS missing');
  assert.deepEqual(buttons[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
  assert(!/id="crossed"/.test(html),'the crossed checkbox is removed (round 13)');
