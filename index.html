@@ -771,7 +771,7 @@ function polygonAngles(vertices){return vertices.map((v,i)=>{if(Math.abs(abs(v)-
 function polygonArea(vertices){return Math.max(0,(vertices.length-2)*Math.PI-polygonAngles(vertices).reduce((a,b)=>a+b,0));}
 function polygonPerimeter(vertices){return vertices.reduce((s,v,i)=>s+(abs(v)<1-1e-7&&abs(vertices[(i+1)%vertices.length])<1-1e-7?dist(v,vertices[(i+1)%vertices.length]):Infinity),0);}
 function seedTessellation(p,q,depth=2){const R=acosh(1/Math.tan(Math.PI/p)/Math.tan(Math.PI/q)),rho=Math.tanh(R/2),seed=Array.from({length:p},(_,i)=>C(rho*Math.cos(TAU*i/p),rho*Math.sin(TAU*i/p)));const polys=[seed],seen=new Set();const key=v=>{const c=v.reduce(add,C(0,0));return v.map(z=>Math.round(z.x*1e6)+','+Math.round(z.y*1e6)).sort().join('|')+'@'+Math.round(c.x*1e6)+','+Math.round(c.y*1e6);};seen.add(key(seed));let frontier=[seed];for(let d=0;d<depth;d++){const next=[];for(const poly of frontier)for(let i=0;i<p;i++){const g=geodesicFromPoints(poly[i],poly[(i+1)%p]),mirror=poly.map(z=>reflectPoint(z,g)),k=key(mirror);if(!seen.has(k)&&mirror.every(z=>abs(z)<1+1e-6)){seen.add(k);polys.push(mirror);next.push(mirror);}}frontier=next;}return{polygons:polygonsFix(polys),radius:R,rho};}
-// Layered (P,Q,R) tilings. This is the owner's finite-state generator, with interval matrices
+// Layered (P,Q,R) tilings. This is the author's finite-state generator, with interval matrices
 // replaced by doubles. Words are retained exactly: no generated element needs floating-point deduplication.
 function triangleTiling(P,Q,R,layers=1,sort=true){
  const requestedP=Number(P),requestedQ=Number(Q),requestedR=Number(R);[P,Q,R]=[P,Q,R].map(Number);if(sort)[P,Q,R]=[P,Q,R].sort((a,b)=>a-b);layers=Number(layers);
