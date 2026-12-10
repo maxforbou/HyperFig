@@ -1,0 +1,5 @@
+// Keep the explanatory GTRI diagram renderer shared by both offline pages.
+// It is independent of the owner's toolbar icons.
+import fs from 'node:fs';
+const files=['hyperfig.html','hypertrig.html'],source=fs.readFileSync('scripts/gtri-diagram.js','utf8'),begin='// ==== END GTRI ENGINE ====',mark='// ==== GTRI DIAGRAM (shared) ====',end='// ==== END GTRI DIAGRAM (shared) ====',block=mark+'\n'+source+'\n'+end;
+for(const file of files){const html=fs.readFileSync(file,'utf8');if(!html.includes(begin))throw Error('GTRI engine insertion missing in '+file);let out;if(html.includes(mark))out=html.slice(0,html.indexOf(mark))+block+html.slice(html.indexOf(end)+end.length);else out=html.replace(begin,begin+'\n'+block);if(process.argv.includes('--check')){if(out!==html){console.error(file+': GTRI diagram is out of sync; run node scripts/sync-diagram.mjs');process.exitCode=1;}else console.log(file+': diagram shared');}else{if(out!==html)fs.writeFileSync(file,out);console.log(file+': diagram injected');}}

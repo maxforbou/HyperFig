@@ -1,0 +1,79 @@
+// Shared, engine-driven labelled generalized-triangle diagrams for both offline pages.
+// No toolbar icons are generated here: these are larger explanatory panel figures.
+(function(root){
+'use strict';
+const NAMES=['α','β','γ','a','b','c'], PLAIN={III:[.7,.8,.9],IIA:[1.2,1,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,.6],IAU:[1.3,0,.7],AAU:[0,0,.8],IUU:[1.3,.7,.8],AUU:[0,.9,.9],UUU:[.9,.9,.9]};
+const CROSSED={IIU:[.08,3.02,1.73],IUU:[3,.08,1.73],UUU:[.68,2.03,.68]};
+const engine=()=>root.GTRI||(typeof GTRI!=='undefined'?GTRI:null);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=(x,y)=>{const r=Math.hypot(x,y);return r>1e-12?{x:x/r,y:y/r}:{x:0,y:0}};
+const K=z=>{const d=1+z.x*z.x+z.y*z.y;return{x:2*z.x/d,y:2*z.y/d}};
+const pair=(a,b)=>a&&b&&Math.hypot(a.x-b.x,a.y-b.y)>1e-7;
+function idealEnds(n){const a=n[0]/Math.hypot(n[0],n[1]),b=n[1]/Math.hypot(n[0],n[1]),h=n[2]/Math.hypot(n[0],n[1]),w=Math.sqrt(Math.max(0,1-h*h));return[{x:h*a-w*b,y:h*b+w*a},{x:h*a+w*b,y:h*b-w*a}];}
+function outline(f){const pts=[];for(const i of[0,2,1])for(const z of[f.sides[i].a,f.sides[i].b])if(z&&(!pts.length||Math.hypot(pts.at(-1).x-z.x,pts.at(-1).y-z.y)>1e-8))pts.push(z);while(pts.length>1&&!pair(pts[0],pts.at(-1)))pts.pop();return pts.map(K);}
+function candidates(name,crossed){
+ if((crossed?CROSSED:PLAIN)[name])return[(crossed?CROSSED:PLAIN)[name]];
+ return [...name].map((_,i)=>[.7,.95,1.15,.08,3.02,3,.08].map(v=>[i,v]));
+}
+function figure(name,crossed){
+ if(!engine().patterns.some(p=>p.name===name))throw Error('Unknown pattern '+name);
+ if(crossed&&!name.includes('U'))throw Error('This pattern has no crossed variant');
+ for(const v of candidates(name,crossed)){
+  let f;try{f=engine().figure({pattern:name,crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
+  if(!crossed||f.crossings.some(Boolean))return f;
+ }
+ // A deterministic wider search handles crossed IAU, AAU and AUU without inventing a second geometry engine.
+ for(let a=.08;a<3.1;a+=.24){const us=[.6,.9,1.2,1.6,2.03,2.8];const v=[...name].map((t,i)=>{const j=(i+Math.floor(a*17))%3;return t==='I'?[a,Math.PI-a,.08,3.02][j%4]:t==='U'?us[(j+Math.floor(a*11))%us.length]:0;});let f;try{f=engine().figure({pattern:name,crossed:true,gramCrossed:true,vertices:v});}catch(e){continue;}if(f.crossings.some(Boolean))return f;}
+ throw Error('Representative figure unavailable for '+(crossed?'×':'')+name);
+}
+function feature(k,name,type,point,extra={}){return{index:k<3?k:k-3,key:name,name,type,colour:type==='side'?'#1769aa':'var(--draw-accent)',...extra};}
+function tangent(f,k,end){const q=f.points[k],other=end||f.sides.flatMap(s=>s.line===k?[s.a,s.b]:[]).find(z=>z&&pair(z,q));if(!other)return{x:1,y:0};return unit(other.x-q.x,other.y-q.y);}
+function data(name,crossed=false){
+ const f=figure(name,crossed),types=[...name],corners=outline(f),points=corners.concat(f.points.filter(Boolean).map(K),f.feet.filter(Boolean).flatMap(x=>x.map(y=>K(y.point))));
+ let radius=1.08;for(const q of points)radius=Math.max(radius,Math.hypot(q.x,q.y)*1.05);radius=clamp(radius,1.08,1.6);
+ const S=70/radius,T=q=>({x:80+S*q.x,y:80-S*q.y}),features=[],marks=[],lines=[];
+ for(let i=0;i<3;i++){const [a,b]=idealEnds(f.normals[i]);lines.push({a:T(a),b:T(b)});}
+ const centroid=corners.length?corners.reduce((s,q)=>({x:s.x+q.x/corners.length,y:s.y+q.y/corners.length}),{x:0,y:0}):{x:0,y:0};
+ for(let k=0;k<3;k++){
+  const name=NAMES[k],type=types[k];
+  if(type==='I'){
+   const at=K(f.points[k]),t1=tangent(f,k,f.sides.find(s=>s.line===k)?.a),t2=tangent(f,k,f.sides.find(s=>s.line===k)?.b),a=Math.atan2(t1.y,t1.x),b=Math.atan2(t2.y,t2.x),delta=Math.atan2(Math.sin(b-a),Math.cos(b-a));
+   const arc=Array.from({length:21},(_,j)=>{const x=a+delta*j/20;return{x:at.x+.095*Math.cos(x),y:at.y+.095*Math.sin(x)}}).map(T);
+   const mid=arc[Math.floor(arc.length/2)],dir=unit(mid.x-80,mid.y-80);features.push(feature(k,name,'vertex',T(at),{location:'angle',anchor:{x:mid.x+dir.x*12,y:mid.y+dir.y*12}}));marks.push({kind:'path',feature:k,points:arc});
+  }else if(type==='A'){
+   const q=K(f.points[k]),at=T(q),dir=unit(at.x-centroid.x,at.y-centroid.y);features.push(feature(k,name,'vertex',at,{location:'cusp',anchor:{x:at.x+dir.x*13,y:at.y+dir.y*13}}));marks.push({kind:'cusp',feature:k,point:at});
+  }else{
+   const feet=f.feet[k].map(x=>K(x.point)),a=T(feet[0]),b=T(feet[1]),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},dir=unit(mid.x-centroid.x,mid.y-centroid.y);features.push(feature(k,name,'vertex',mid,{location:'perpendicular',anchor:{x:mid.x+dir.x*13,y:mid.y+dir.y*13}}));marks.push({kind:'perpendicular',feature:k,a,b});
+  }
+ }
+ for(let i=0;i<3;i++){
+  const side=f.sides[i],a=side.a&&K(side.a),b=side.b&&K(side.b),mid=pair(a,b)?T({x:(a.x+b.x)/2,y:(a.y+b.y)/2}):T(K(side.geodesic?side.geodesic.mid:side.a)),dir=unit(mid.x-centroid.x,mid.y-centroid.y),infinite=!pair(a,b);features.push(feature(i+3,NAMES[i+3],'side',mid,{location:'side',anchor:{x:mid.x+dir.x*13,y:mid.y+dir.y*13},infinite,line:i}));marks.push({kind:'side',feature:i+3,a,b,infinite:a?T(a):null, line:lines[i]});
+ }
+ for(const f of features)f.anchor={x:clamp(f.anchor.x,9,151),y:clamp(f.anchor.y,11,149)};
+ return{pattern:name,crossed,types,f,corners:corners.map(T),lines,features,marks};
+}
+const fixed=(x)=>Number(x.toFixed(2));
+const pt=q=>`${fixed(q.x)},${fixed(q.y)}`;
+function svg(name,crossed=false,opts={}){
+ const d=data(name,crossed),colour='#1769aa',out=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="${crossed?'Crossed ':''}${name} labelled hyperbolic construction" data-gtri-diagram="${crossed?'×':''}${name}">`,'<title>'+(crossed?'×':'')+name+': vertex and side labels</title>'];
+ for(const l of d.lines)out.push(`<line x1="${fixed(l.a.x)}" y1="${fixed(l.a.y)}" x2="${fixed(l.b.x)}" y2="${fixed(l.b.y)}" stroke="currentColor" stroke-opacity=".34" stroke-width="1.1" fill="none"/>`);
+ if(d.corners.length>=3)out.push(`<polygon points="${d.corners.map(pt).join(' ')}" fill="var(--draw-accent)" fill-opacity=".1" stroke="var(--draw-accent)" stroke-width="1.2" fill-rule="nonzero"/>`);
+ for(const[i,f]of d.features.entries()){
+  out.push(`<g class="gtri-diagram-feature" data-gd-feature="${f.name}" data-gd-type="${f.type}" data-gd-index="${f.index}" style="--gd-color:${f.colour}">`);
+  const m=d.marks[i];
+  if(m.kind==='path')out.push(`<path class="gtri-angle" d="M${m.points.map(pt).join(' L')}" fill="none" stroke="var(--gd-color)" stroke-width="1.3"/>`);
+  if(m.kind==='cusp')out.push(`<circle class="gtri-cusp" cx="${fixed(m.point.x)}" cy="${fixed(m.point.y)}" r="3.1" fill="var(--panel)" stroke="var(--gd-color)" stroke-width="1.5"/>`);
+  if(m.kind==='perpendicular')out.push(`<line class="gtri-perpendicular" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.4" stroke-dasharray="4 2.7"/>`);
+  if(m.kind==='side'&&pair(m.a,m.b))out.push(`<line class="gtri-side" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.2"/>`);
+  out.push(`<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="3" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite?'∞':''}</text></g>`);
+ }
+ out.push('</svg>');return out.join('');
+}
+function bind(host,fields){
+ const result=new Map(fields.map(f=>[f.dataset.gdFeature,f]));
+ const on=(name,active)=>{host.querySelectorAll('[data-gd-feature]').forEach(e=>e.classList.toggle('is-active',active&&e.dataset.gdFeature===name));for(const[key,field]of result){const activeOne=active&&key===name;field.closest('label')?.classList.toggle('is-active',activeOne);if(activeOne)field.setAttribute('data-highlighted','true');else delete field.dataset.highlighted;}host.dataset.activeFeature=active?name:'';};
+ host.querySelectorAll('[data-gd-feature]').forEach(e=>{e.addEventListener('pointerenter',()=>on(e.dataset.gdFeature,true));e.addEventListener('pointerleave',()=>on('',false));});
+ for(const[key,field]of result){field.addEventListener('pointerenter',()=>on(key,true));field.addEventListener('pointerleave',()=>on('',false));field.addEventListener('focus',()=>on(key,true));field.addEventListener('blur',()=>on('',false));}
+ return on;
+}
+root.GTRIDiagram={NAMES,figure,data,svg,bind};
+})(typeof window!=='undefined'?window:globalThis);
