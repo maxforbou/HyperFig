@@ -17,17 +17,21 @@ It is a single offline HTML file: no installation, no server, no network access.
 - **Publication marks:** fixed-size arrowheads on every curve, equal-length ticks on segments, arcs and
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
-  (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**:
-  standard 4g-gons, Wiman type I and II (genus 2 to 8), the Bolza octagon, Klein quartic, Picard and Bring domains,
-  custom isometric side pairings, reflection groups, saved-isometry generators, outward side labels, and clipping of
-  other objects to a domain. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests
-  verify vertices, pairings, vertex cycles, areas and systoles for every new preset.
+  (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**.
+  New constructions offer four workflows: Selected polygon, Triangle surface, Reflection {p,q}, and Reflection
+  (P,Q,R). Construction controls are separate from layers and presentation. Saved standard 4g-gons, Wiman,
+  Bolza, Klein, Picard and Bring scenes retain their domains and appear explicitly as current legacy presets.
+  Custom isometric side pairings, saved-isometry generators, outward side labels and clipping of other objects
+  remain available. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests verify
+  vertices, pairings, vertex cycles, areas and systoles for the legacy presets.
   **Triangle surfaces:** all distinct quotients of ordinary hyperbolic triangle groups of genus 2 to 7, from Marston Conder’s
   [Quotients of triangle groups acting on surfaces of genus 2 to 101](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt),
-  with duplicate actions removed offline by
-  comparing length spectra. Choose the surface and the order-p, order-q or order-r centre; the systole is recomputed
-  and checked. Picard, Bring and Wiman type I open the same entries. A presentation picker also draws each alias’s
-  own Dirichlet domain and clipped triangle tiling, with its signature and relators retained in scene JSON.
+  with duplicate actions removed offline by comparing length spectra. Choose the genus, surface and p, q or r centre;
+  entries are sorted by their Tg,n identifier, followed by signature, aliases and name. The systole is recomputed
+  and checked. A presentation picker also draws each alias’s own Dirichlet domain and triangle tiling. Its layers
+  use the finite-state triangle-group automaton: exact words are accepted precisely when the Todd–Coxeter quotient
+  action is trivial, so they lie in the surface-group kernel. Empty raw coronas are skipped, accepted words reuse
+  the verified automaton vertices, and signature and relators are retained in scene JSON.
   Continue geodesics through pairings into linked closed-geodesic pieces, draw axes of generator words,
   and create linked group orbits with depth and clipping options. Piece lengths are checked against the
   translation length from the pairing product, and vertex hits are reported rather than wrapped.

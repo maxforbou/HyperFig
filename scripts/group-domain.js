@@ -53,7 +53,7 @@ function explicitSurfacePreset(key){
  const pairing=picard?[7,18,9,20,11,22,13,0,15,2,17,4,19,6,21,8,23,10,1,12,3,14,5,16]:[9,12,15,10,13,16,19,14,17,0,3,18,1,4,7,2,5,8,11,6];
  const points=Array.from({length:n},(_,k)=>{const angle=picard?(k-5)*Math.PI/12:(k/10-1/2)*Math.PI,radius=k%2?odd:even;return H.C(radius*Math.cos(angle),radius*Math.sin(angle));});
  const recipe=pairing.flatMap((target,source)=>source<target?[[source,target,'reverse']]:[]),g=picard?3:4;
- return surfacePreset(key,points,recipe,picard?'Picard curve: the Dirichlet domain centred at the order-12 point for Conder T3.3.':'Bring curve: the Dirichlet domain centred at the order-5 point for Conder T4.2.',{genus:g,tiling:null});
+ return surfacePreset(key,points,recipe,picard?'Picard curve: the Dirichlet domain centred at the order-12 point for T3.3.':'Bring curve: the Dirichlet domain centred at the order-5 point for T4.2.',{genus:g,tiling:null});
 }
 function polygonPreset(key,n,angle,recipe,note,extra={}){const points=regularPolygon(n,angle).map(z=>key==='klein'?H.rot(z,-Math.PI/n):z);return surfacePreset(key,points,recipe,note,extra);}
 function surfacePreset(key,points,recipe,note,extra={}){const n=points.length,pairs=makePairs(points,recipe),paper=PAPER_SIDE_NUMBERS[key],sideNumbers=paper?Array.from({length:n},(_,side)=>paper[(key==='bolza'?n-1-side:n-side+n)%n]):Array.from({length:n},(_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1);return{...extra,key,n,points,pairs,recipe,note,kind:'surface',sideNumbers};}
