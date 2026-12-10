@@ -2,9 +2,9 @@ name: HyperFig tests
 
 on:
   push:
-    branches: [round71]
+    branches: [main]
   pull_request:
-    branches: [round71]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
