@@ -1,4 +1,4 @@
-// Write the toolbar and model icons from scripts/icons.json into index.html.
+// Write the toolbar and model icons from scripts/icons.json into hyperfig.html.
 // The icons themselves are drawn by scripts/icons.py (exact hyperbolic geometry; run it with Python
 // after changing a drawing). This script applies the same JSON without Python, and --check verifies it.
 // Usage: node scripts/generate-icons.mjs [--check]
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const file=process.argv[2]&&process.argv[2]!=='--check'?process.argv[2]:path.join(root,'index.html');
+const file=process.argv[2]&&process.argv[2]!=='--check'?process.argv[2]:path.join(root,'hyperfig.html');
 const check=process.argv.includes('--check');
 const html=fs.readFileSync(file,'utf8');
 const {icons,models,buttons={}}=JSON.parse(fs.readFileSync(path.join(root,'scripts','icons.json'),'utf8'));

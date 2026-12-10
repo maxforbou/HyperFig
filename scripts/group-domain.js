@@ -1,4 +1,4 @@
-// Pure hyperbolic group/domain engine. Injected into index.html and used directly in tests.
+// Pure hyperbolic group/domain engine. Injected into hyperfig.html and used directly in tests.
 var HyperDomain = (() => {
 'use strict';
 const TAU=Math.PI*2;

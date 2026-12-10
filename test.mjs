@@ -5,11 +5,11 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const html=fs.readFileSync(path.join(root,'hyperfig.html'),'utf8');
 function extract(begin,end){if(!html.includes(begin)||!html.includes(end))throw Error(`Missing block ${begin}`);return html.split(begin)[1].split(end)[0];}
 const context={console};vm.createContext(context);
-vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'index.html#geometry'});
-vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'index.html#export'});
+vm.runInContext(extract('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),context,{filename:'hyperfig.html#geometry'});
+vm.runInContext(extract('// ==== EXPORT (pure, Node-testable) ====','// ==== END EXPORT ===='),context,{filename:'hyperfig.html#export'});
 const H=context.HyperGeometry,C=H.C;
 const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
 const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
@@ -20,12 +20,16 @@ function test(name,fn){const run=(async()=>{let timer;try{await Promise.race([Pr
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
 async function waitAutosave(page,predicate){for(let attempt=0;attempt<100;attempt++){const record=await page.evaluate(()=>readAutosave());if(await predicate(record))return record;await page.waitForTimeout(50);}throw Error('timed out waiting for autosave');}
-vm.runInContext('const H=HyperGeometry;\n'+extract('// ==== ISOMETRY (pure, Node-testable) ====','// ==== END ISOMETRY ===='),context,{filename:'index.html#isometry'});
-vm.runInContext(extract('// ==== COORDINATE GRIDS (pure, Node-testable) ====','// ==== END COORDINATE GRIDS ===='),context,{filename:'index.html#coordinate-grids'});
-vm.runInContext(extract('// ==== TRIANGLE SURFACES (pure, Node-testable) ====','// ==== END TRIANGLE SURFACES ===='),context,{filename:'index.html#triangle-surfaces'});
-vm.runInContext(extract('// ==== GROUP DOMAIN (pure, Node-testable) ====','// ==== END GROUP DOMAIN ===='),context,{filename:'index.html#group-domain'});
+vm.runInContext('const H=HyperGeometry;\n'+extract('// ==== ISOMETRY (pure, Node-testable) ====','// ==== END ISOMETRY ===='),context,{filename:'hyperfig.html#isometry'});
+vm.runInContext(extract('// ==== COORDINATE GRIDS (pure, Node-testable) ====','// ==== END COORDINATE GRIDS ===='),context,{filename:'hyperfig.html#coordinate-grids'});
+vm.runInContext(extract('// ==== TRIANGLE SURFACES (pure, Node-testable) ====','// ==== END TRIANGLE SURFACES ===='),context,{filename:'hyperfig.html#triangle-surfaces'});
+vm.runInContext(extract('// ==== GROUP DOMAIN (pure, Node-testable) ====','// ==== END GROUP DOMAIN ===='),context,{filename:'hyperfig.html#group-domain'});
 const ISO=P('ISO'),GRID=P('GRID'),DOMAIN=P('HyperDomain'),TRIANGLE=P('HyperTriangle'),TRIANGLE_DATA=P('TRIANGLE_SURFACE_DATA');
 const geo=(a,b)=>H.geodesicFromPoints(C(...a),C(...b));
+const iconData=JSON.parse(fs.readFileSync(path.join(root,'scripts','icons.json'),'utf8'));
+for(const id of ['fitBtn','themeBtn','undoBtn','redoBtn','centreSelectionBtn','snapToggle'])assert(html.includes(`<!-- GENERATED BUTTON ICON ${id} -->`)&&html.includes(`<!-- END GENERATED BUTTON ICON ${id} -->`),'generated marker for '+id);
+for(const[id,body]of Object.entries(iconData.buttons))assert(html.includes(`<!-- GENERATED BUTTON ICON ${id} -->${body}<!-- END GENERATED BUTTON ICON ${id} -->`),'current supplied button icon reached '+id);
+
 function sideMidpoint(a,b){const f=H.canonical(H.geodesicFromPoints(a,b));return f.inv(C(Math.tanh((Math.atanh(f.phi(a).x)+Math.atanh(f.phi(b).x))/2),0));}
 // Independent geometric vertex-corona oracle. Unlike the automaton this knows only rotations about
 // each displayed vertex and deduplicates centres (Euclidean distance <= 1e-9).
@@ -41,7 +45,7 @@ function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const 
 
 
 test('Round 57-58 labels remove only trailing ellipses, while mathematical sequences keep theirs',()=>{
- for(const file of['index.html','docs.html','scripts/generate-docs.mjs'])assert(!fs.readFileSync(path.join(root,file),'utf8').includes(', ,'),file+' has a stripped mathematical sequence');
+ for(const file of['hyperfig.html','docs.html','scripts/generate-docs.mjs'])assert(!fs.readFileSync(path.join(root,file),'utf8').includes(', ,'),file+' has a stripped mathematical sequence');
  assert(!html.includes('g(X), ,')&&html.includes('g(X), …, gⁿ(X)'),'Apply isometry keeps the sequence ellipsis');
  const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),generator=fs.readFileSync(path.join(root,'scripts/generate-docs.mjs'),'utf8');assert(docs.includes('g(X), …, gⁿ(X)')&&generator.includes('A, B, …'),'restored sequences reach documentation');
  assert(html.includes('id="openBtn" data-action="open">Open<')&&!html.includes('id="openBtn" data-action="open">Open'+String.fromCharCode(0x2026)),'File Open keeps its action and shortcut but loses the trailing ellipsis');
@@ -130,7 +134,7 @@ test('translation and rotation preserve hyperbolic distance',()=>{const g=geo([-
 // §12.4.
 test('{7,3} reflection tessellation is regular, hyperbolic and disk-clipped',()=>{assert(H.seedTessellation(3,3,0).polygons.length===1);const t=H.seedTessellation(7,3,1);close(t.polygons.length,8);assert(t.polygons.every(p=>p.every(z=>H.abs(z)<=1+1e-8)));for(const a of H.polygonAngles(t.polygons[0]))close(a,2*Math.PI/3,1e-9);});
 // Round 21: layered regular and triangle-group tilings, checked against independent geometric coronas.
-test('regular {p,q} vertex-corona layers match geometric rotation BFS through four layers',()=>{
+test('regular {P,Q} vertex-corona layers match geometric rotation BFS through four layers',()=>{
  for(const[p,q]of[[7,3],[8,3],[5,4],[4,5],[6,4],[3,7]]){
   const got=H.regularTiling(p,q,4),expected=coronaOracle([got.layers[0][0]],q,4);
   assert(got.branch===(q>p?'geometric-bfs':'triangle-group'),`${p},${q}: wrong generator branch`);
@@ -143,18 +147,18 @@ test('regular {p,q} vertex-corona layers match geometric rotation BFS through fo
   console.log(`   {${p},${q}} layers: ${got.layers.map(x=>x.length).join(', ')}`);
  }
 });
-test('(P,Q,R) C-star layers and their 2R triangles match independent geometric coronas',()=>{
+test('(p,q,r) C-star layers and their 2r triangles match independent geometric coronas',()=>{
  for(const[P,Q,R]of[[2,3,7],[2,4,5],[2,3,8],[3,3,4],[3,4,5],[4,4,4],[5,5,5]]){
   const count=P===5?3:4,got=H.triangleTiling(P,Q,R,count),orders=P===2?Q:Array.from({length:2*R},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,count);
   assertSameLayers(got.polygonLayers.map(layer=>layer.map(x=>x.points)),expected,`(${P},${Q},${R}) stars`);
   for(let n=0;n<count;n++)assert(got.triangleLayers[n].length===2*R*expected[n].length,`(${P},${Q},${R}) layer ${n+1} triangle expansion`);
   assertUniqueTiles(got.triangles,`(${P},${Q},${R}) triangles`);assertUniqueTiles(got.polygons,`(${P},${Q},${R}) stars`);assertVertexTouch(got.polygonLayers,`(${P},${Q},${R})`);
-  assert(got.polygons.length===got.triangles.length/(2*R),'one R-polygon per C image');
-  for(const tile of got.polygons)assert(tile.points.length===(P===2?R:2*R),'R-polygon vertex count');
+  assert(got.polygons.length===got.triangles.length/(2*R),'one r-polygon per C image');
+  for(const tile of got.polygons)assert(tile.points.length===(P===2?R:2*R),'r-polygon vertex count');
   const white=H.polygonAngles(got.triangles[0].points),shaded=H.polygonAngles(got.triangles[1].points);
   [Math.PI/P,Math.PI/Q,Math.PI/R].forEach((v,i)=>close(white[i],v,1e-9,'white triangle angle'));
   [Math.PI/P,Math.PI/R,Math.PI/Q].forEach((v,i)=>close(shaded[i],v,1e-9,'shaded triangle angle'));
-  console.log(`   (${P},${Q},${R}) triangle layers: ${got.triangleLayers.map(x=>x.length).join(', ')}; R-polygon layers: ${got.polygonLayers.map(x=>x.length).join(', ')}`);
+  console.log(`   (${P},${Q},${R}) triangle layers: ${got.triangleLayers.map(x=>x.length).join(', ')}; r-polygon layers: ${got.polygonLayers.map(x=>x.length).join(', ')}`);
  }
 });
 test('triangle checkerboard flips across every shared edge in all seven triples through three layers',()=>{
@@ -164,26 +168,26 @@ test('triangle checkerboard flips across every shared edge in all seven triples 
   assert(shared>tiling.triangles.length/2,`(${P},${Q},${R}): too few shared edges to check`);
  }
 });
-test('R selects the polygon family in any input order, and R-polygon colouring is conditional',()=>{
+test('r selects the polygon family in any input order, and r-polygon colouring is conditional',()=>{
  for(const[P,Q,R]of[[2,5,4],[2,7,3],[2,8,3],[3,5,4]]){
   const got=H.triangleTiling(P,Q,R,3),sides=P===2?R:2*R;
   assert(got.p===P&&got.q===Q&&got.r===R,`(${P},${Q},${R}): entered triple was not preserved`);
-  assert(got.polygons.every(x=>x.points.length===sides),`(${P},${Q},${R}): wrong R-polygon vertex count`);
+  assert(got.polygons.every(x=>x.points.length===sides),`(${P},${Q},${R}): wrong r-polygon vertex count`);
   const orders=P===2?Q:Array.from({length:sides},(_,i)=>i%2?Q:P),expected=coronaOracle([got.polygonLayers[0][0].points],orders,3),regular=P===2,expectedTriangleLayers=expected.map(layer=>layer.length*2*R);
   assert(JSON.stringify(got.triangleLayers.map(layer=>layer.length))===JSON.stringify(expectedTriangleLayers),`(${P},${Q},${R}) triangle layers follow requested R`);
   for(let n=0;n<got.polygonLayers.length;n++)for(let j=0;j<got.polygonLayers[n].length;j++){
    const poly=got.polygonLayers[n][j],fans=got.triangleLayers[n].slice(j*2*R,(j+1)*2*R),pts=poly.points;
-   assert(fans.length===2*R,'one triangle fan per R-polygon');
+   assert(fans.length===2*R,'one triangle fan per r-polygon');
    for(let k=0;k<pts.length;k++){
     const a=pts[k],b=pts[(k+1)%pts.length],expectedFans=regular?[[poly.center,a,sideMidpoint(a,b)],[poly.center,sideMidpoint(a,b),b]]:[[poly.center,a,b]];
-    for(const expectedFan of expectedFans){const tri=fans.shift();assert(tri&&tri.points.length===expectedFan.length&&tri.points.every((z,i)=>H.abs(H.sub(z,expectedFan[i]))<1e-9),'both-mode triangle lies in its R-polygon');}
+    for(const expectedFan of expectedFans){const tri=fans.shift();assert(tri&&tri.points.length===expectedFan.length&&tri.points.every((z,i)=>H.abs(H.sub(z,expectedFan[i]))<1e-9),'both-mode triangle lies in its r-polygon');}
    }
-   assert(fans.length===0,'every R-polygon side contributes its triangles');
+   assert(fans.length===0,'every r-polygon side contributes its triangles');
   }
   assertSameLayers(got.polygonLayers.map(layer=>layer.map(x=>x.points)),expected,`(${P},${Q},${R}) requested-R coronas`);
   assertUniqueTiles(got.polygons,`(${P},${Q},${R}) requested-R polygons`);assertVertexTouch(got.polygonLayers,`(${P},${Q},${R}) requested-R polygons`);
   const angles=H.polygonAngles(got.polygons[0].points);
-  angles.forEach((angle,i)=>close(angle,2*Math.PI/(P===2?Q:i%2?Q:P),1e-8,`(${P},${Q},${R}) R-polygon angle`));
+  angles.forEach((angle,i)=>close(angle,2*Math.PI/(P===2?Q:i%2?Q:P),1e-8,`(${P},${Q},${R}) r-polygon angle`));
  }
  for(const[P,Q,R,first,second]of[[2,5,4,8,96],[2,7,3,6,90],[3,5,4,8,128]]){
   const t=H.triangleTiling(P,Q,R,2);assert(t.p===P&&t.q===Q&&t.r===R,'returned triple for '+[P,Q,R]);
@@ -194,23 +198,23 @@ test('R selects the polygon family in any input order, and R-polygon colouring i
  assert(H.bipartiteTileColours(H.triangleTiling(4,4,4,2).polygons.map(x=>x.points))!==null,'even P,Q triangle stars');
  assert(H.bipartiteTileColours(H.triangleTiling(3,4,5,2).polygons.map(x=>x.points))===null,'odd P must suppress checkerboard');
 });
-test('every R-polygon fan has exact triangle angles and 2R triangles at each non-outer R vertex',()=>{
+test('every r-polygon fan has exact triangle angles and 2r triangles at each non-outer r vertex',()=>{
  for(const[P,Q,R]of[[2,5,4],[2,7,3],[2,8,3],[3,5,4],[2,3,7]]){
   const t=H.triangleTiling(P,Q,R,3),expected=[Math.PI/P,Math.PI/Q,Math.PI/R].sort((a,b)=>a-b),incidence=new Map(),key=z=>Math.round(z.x*1e11)+','+Math.round(z.y*1e11);
   for(let n=0;n<t.triangleLayers.length;n++)for(const tri of t.triangleLayers[n]){
    const angles=H.polygonAngles(tri.points).sort((a,b)=>a-b);for(let i=0;i<3;i++)close(angles[i],expected[i],1e-9,`(${P},${Q},${R}) layer ${n+1} triangle angles`);
    for(const k of new Set(tri.points.map(key)))incidence.set(k,(incidence.get(k)||0)+1);
   }
-  for(let n=0;n<t.polygonLayers.length-1;n++)for(const poly of t.polygonLayers[n])assert(incidence.get(key(poly.center))===2*R,`(${P},${Q},${R}) non-outer R vertex: expected ${2*R} triangles, got ${incidence.get(key(poly.center))||0}`);
+  for(let n=0;n<t.polygonLayers.length-1;n++)for(const poly of t.polygonLayers[n])assert(incidence.get(key(poly.center))===2*R,`(${P},${Q},${R}) non-outer r vertex: expected ${2*R} triangles, got ${incidence.get(key(poly.center))||0}`);
  }
 });
 test('tiling parameters reject non-hyperbolic data and excessive layer counts inline',()=>{
  const checks=[
   [()=>H.regularTiling(4,4,1),/>4/],
   [()=>H.regularTiling(7,3,0),/Layers|positive/],
-  [()=>H.triangleTiling(3,3,3,1),/1\/P/],
-  [()=>H.triangleTiling(2,3,6,1),/1\/P/],
-  [()=>H.triangleTiling(6,3,2,1),/1\/P/],
+  [()=>H.triangleTiling(3,3,3,1),/1\/p/],
+  [()=>H.triangleTiling(2,3,6,1),/1\/p/],
+  [()=>H.triangleTiling(6,3,2,1),/1\/p/],
   [()=>H.triangleTiling(2,3,7,0),/Layers|positive/],
   [()=>H.triangleTiling(5,5,5,4),/40,000/],
   [()=>H.regularTiling(3,7,12),/20,000/]
@@ -614,7 +618,7 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
  assert(docs.includes('Shortest segment between two ultraparallel geodesics'),'common-perpendicular phrase missing from docs');
  const toolShortcutRows=[...docs.matchAll(/data-shortcut="([^"]+)" data-tool="([^"]+)"/g)].map(m=>m[1].toLowerCase()+'|'+m[2]);assert(new Set(toolShortcutRows).size===toolShortcutRows.length,'duplicate tool/key shortcut entry');
  for(const h of docs.matchAll(/<h[1-3]\b[^>]*>/g))assert(/\bid="[^"]+"/.test(h[0]),'heading without an anchor: '+h[0]);
- assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(docs),'external resource reference');
+ const docsBody=docs.replace(/<section class=\"doc-section\" id=\"references\">[\s\S]*?(?=<section class=\"doc-section\" id=\"limitations\">)/,'');assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(docsBody),'external executable or asset reference outside documentation citations');
  assert(!/@import|<script[^>]+src=|<link[^>]+href=|url\(["']?(?:https?:)?\/\//i.test(docs),'external CSS/script/font asset');
  assert((docs.match(/data:font\/woff2;base64,/g)||[]).length===20,'all 20 KaTeX woff2 fonts must be inlined');
  assert(docs.includes('class="katex"')&&docs.includes('Permission is hereby granted'),'static KaTeX HTML and its licence');
@@ -652,12 +656,12 @@ test('Round 73 user-visible spelling is Canadian while technical tokens and keys
  assert(html.includes('centre + radius')&&html.includes('Centre-radius')&&html.includes('Euclidean centre')&&html.includes('<label for="styleColor">Colour</label>'),'Canadian UI labels');
  assert(docsGenerator.includes('left/centre/right')&&docsGenerator.includes('centred at the origin')&&docsGenerator.includes('parameter formulas, colours')&&docsGenerator.includes('auxiliary work (grey)'),'documentation prose is regenerated with Canadian spelling');
  assert(html.includes("const TEXT_ALIGN=['left','center','right']")&&html.includes("'gray'"),'internal alignment and xcolor tokens are not migrated');
- for(const file of['index.html','hypertrig.html','README.md','docs.html','scripts/generate-docs.mjs']){const source=fs.readFileSync(path.join(root,file),'utf8');assert(!/\b(?:normalise|analyse|traveled)\b/i.test(source),file+' contains British-only or American spelling');}
+ for(const file of['hyperfig.html','hypertrig.html','README.md','docs.html','scripts/generate-docs.mjs']){const source=fs.readFileSync(path.join(root,file),'utf8');assert(!/\b(?:normalise|analyse|traveled)\b/i.test(source),file+' contains British-only or American spelling');}
 });
 
 test('HyperFig branding has no legacy name outside compatibility code, including docs and HyperTrig',()=>{
  const oldNameLines=source=>source.split('\n').filter(line=>/HyperDraw|hyperdraw/.test(line)&&!/STOR(?:AGE_MIGRATIONS)|window\.HyperDraw|HyperDrawIO/.test(line));
- for(const file of['index.html','docs.html','hypertrig.html','README.md'])assert(!oldNameLines(fs.readFileSync(path.join(root,file),'utf8')).length,file+' has old user-visible branding');
+ for(const file of['hyperfig.html','docs.html','hypertrig.html','README.md'])assert(!oldNameLines(fs.readFileSync(path.join(root,file),'utf8')).length,file+' has old user-visible branding');
  assert(html.includes('Hyper<span>Fig</span>')&&html.includes('<title>HyperFig'),'HyperFig title and header');
  const trig=fs.readFileSync(path.join(root,'hypertrig.html'),'utf8');assert(trig.includes('<title>HyperTrig')&&trig.includes('<h1>HyperTrig'),'HyperTrig title and header');
  assert(fs.readFileSync(path.join(root,'docs.html'),'utf8').includes('href="hypertrig.html">HyperTrig</a>'),'documentation links to HyperTrig');
@@ -721,7 +725,7 @@ else{
   if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
   if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
+  await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
   return{browser,page,errors};};
  const scene=async page=>page.evaluate(()=>{const fr=window.HyperFig;const A=fr.constructPoint(H.C(-.3,.2)),B=fr.constructPoint(H.C(.4,-.1)),K=fr.constructPoint(H.C(.1,.4));const g=fr.newObject('geodesic',{parents:[A.id,B.id]});const poly=fr.newObject('polygon',{parents:[A.id,B.id,K.id]});fr.selected=new Set([g.id]);fr.commit();return{geodesic:g.id,polygon:poly.id};});
  test('header menus are hit-testable above the scrolling header at desktop and narrow widths',async()=>{
@@ -745,20 +749,6 @@ else{
    await page.evaluate(()=>{closeMenus();window.__menuShortcuts=[];io.openText=()=>window.__menuShortcuts.push('open');io.saveText=()=>window.__menuShortcuts.push('save');document.activeElement.blur();});
    await page.keyboard.press('Control+o');await page.keyboard.press('Control+s');
    eq(JSON.stringify(await page.evaluate(()=>window.__menuShortcuts)),JSON.stringify(['open','save']));
-   assert(!errors.length,errors.join(' | '));
-  }finally{await browser.close();}
- });
- test('index.html is HyperFig and app.html redirects with query, hash and saved browser data intact',async()=>{
-  const {browser,page,errors}=await launch();
-  try{
-   assert(page.url()==='file://'+path.join(root,'index.html'),'the main test suite loads index.html');
-   await page.evaluate(()=>localStorage.setItem('hyperfig.test.rename','preserved'));
-   await page.goto('file://'+path.join(root,'app.html')+'?source=legacy%20path&x=1#shortcuts');
-   await page.waitForFunction(()=>window.HyperFig&&location.pathname.endsWith('/index.html'));
-   const out=await page.evaluate(()=>({path:location.pathname,query:location.search,hash:location.hash,stored:localStorage.getItem('hyperfig.test.rename'),title:document.title}));
-   assert(out.path.endsWith('/index.html')&&out.query==='?source=legacy%20path&x=1'&&out.hash==='#shortcuts','app redirect destination: '+JSON.stringify(out));
-   assert(out.stored==='preserved'&&out.title.includes('HyperFig'),'old browser data and application state load after the rename');
-   const redirect=fs.readFileSync(path.join(root,'app.html'),'utf8');assert(redirect.length<600&&redirect.includes('index.html')&&redirect.includes('location.search+location.hash'),'app.html is a tiny preserving redirect');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -880,21 +870,21 @@ else{
   const hex=s=>/^#[0-9a-f]{6}$/i.test(s.trim()),channel=h=>parseInt(h,16)/255,lum=h=>{const c=[channel(h.slice(1,3)),channel(h.slice(3,5)),channel(h.slice(5,7))].map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return.2126*c[0]+.7152*c[1]+.0722*c[2];},ratio=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
   const {browser,page,errors}=await launch();
   try{
-   for(const file of['index.html','hypertrig.html','docs.html']){
+   for(const file of['hyperfig.html','hypertrig.html','docs.html']){
     await page.goto('file://'+path.join(root,file));
     for(const theme of['light','dark']){
      const values=await page.evaluate(theme=>{if(window.HyperFig){HyperFig.state.theme=theme;HyperFig.syncUI();}else document.documentElement.dataset.theme=theme;const css=getComputedStyle(document.documentElement);const read=k=>css.getPropertyValue(k).trim();return{accent:read('--accent'),sel:read('--sel'),primaryBg:read('--primary-bg'),primaryInk:read('--primary-ink'),selection:read('--selection'),styleAccent:read('--style-accent'),drawAccent:read('--draw-accent')};},theme);
      for(const key of['accent','sel','primaryBg','primaryInk'])assert(hex(values[key]),`${file} ${theme} invalid ${key}: ${values[key]}`);
      assert(values.accent===(theme==='light'?'#6B2D5C':'#E1A6D0'),`${file} ${theme} accent`);
      assert(ratio(values.accent,values.sel)>=4.5&&ratio(values.primaryInk,values.primaryBg)>=4.5,`${file} ${theme} contrast: ${JSON.stringify(values)}`);
-     if(file==='index.html')assert(ratio(values.selection,theme==='light'?'#ffffff':'#20242a')>=4.5&&values.styleAccent===(theme==='light'?'#1769aa':'#67b7ed'),'selection and drawing accent unchanged');
+     if(file==='hyperfig.html')assert(ratio(values.selection,theme==='light'?'#ffffff':'#20242a')>=4.5&&values.styleAccent===(theme==='light'?'#1769aa':'#67b7ed'),'selection and drawing accent unchanged');
      if(file==='hypertrig.html')assert(values.drawAccent===(theme==='light'?'#1769aa':'#67b7ed'),'HyperTrig drawings do not inherit the UI accent');
     }
    }
-   await page.goto('file://'+path.join(root,'index.html'));
-   const old=spawnSync('git',['show','4ed56a1:index.html'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});assert(old.status===0,old.stderr);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});const baseline=path.join(root,'.scratch','round48-before-index.html');fs.writeFileSync(baseline,old.stdout);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));
+   const old=spawnSync('git',['show','4ed56a1:index.html'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});assert(old.status===0,old.stderr);fs.mkdirSync(path.join(root,'.scratch'),{recursive:true});const baseline=path.join(root,'.scratch','round48-before-hyperfig.html');fs.writeFileSync(baseline,old.stdout);
    const draw=async file=>{await page.goto('file://'+file);await page.waitForFunction(()=>window.HyperFig);return page.evaluate(()=>{document.getElementById('canvasWrap').style.cssText='position:fixed;left:-10000px;top:0;width:458px;height:495.453125px;visibility:hidden;pointer-events:none;';const fr=window.HyperFig,A=fr.constructPoint(H.C(-.25,.2)),B=fr.constructPoint(H.C(.4,-.1)),g=fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('circle',{parents:[A.id],mode:'radius',radius:H.parseExpr('log(2)')});fr.newObject('polygon',{parents:[A.id,B.id,fr.constructPoint(H.C(.1,.45)).id]});for(const[k,c]of Object.entries({main:'#20242a',construction:'#7a828c',accent:'#1769aa',measure:'#a33a16',measurement:'#a33a16'}))fr.state.styles.styles[k].color=c;fr.state.view.model='disk';fr.render();fitView();window.confirm=()=>false;const state=saveText(),scene=()=>{HyperFigApp.loadScene(state);fr.state.view.model='disk';fr.render();return{tikz:fr.exportTikZ(),svg:fr.exportSVG(),state:saveText()};};return[scene(),scene()];});};
-   const before=await draw(baseline),after=await draw(path.join(root,'index.html')),stableScene=text=>{const scene=JSON.parse(text);delete scene.styles;delete scene.parameters;delete scene.valueLabels;return JSON.stringify(scene);};assert(stableScene(after[0].state)===stableScene(before[0].state),'core scene JSON changed beyond the established newer defaults');assert(after[0].tikz===after[1].tikz&&after[0].svg===after[1].svg,'repeated exports remain deterministic');assert(after[0].svg.includes(' A')&&after[0].tikz.includes('arc[radius='),'Round 84 intentionally replaces polygonal strokes with exact arcs');
+   const before=await draw(baseline),after=await draw(path.join(root,'hyperfig.html')),stableScene=text=>{const scene=JSON.parse(text);delete scene.styles;delete scene.parameters;delete scene.valueLabels;delete scene.latex;return JSON.stringify(scene);};assert(stableScene(after[0].state)===stableScene(before[0].state),'core scene JSON changed beyond the established newer defaults');assert(after[0].tikz===after[1].tikz&&after[0].svg===after[1].svg,'repeated exports remain deterministic');assert(after[0].svg.includes(' A')&&after[0].tikz.includes('arc[radius='),'Round 84 intentionally replaces polygonal strokes with exact arcs');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -1444,12 +1434,12 @@ else{
    assert(!t.some(x=>/unsupported/.test(x)),'no unsupported text');
    // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
    // distance — a point within the pick tolerance beats the curve it lies on.
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.4,.1)),B=fr.constructPoint(H.C(.3,-.15));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'A and B on a geodesic must give their distance: '+JSON.stringify(t));
    // Two vertices of one polygon give their distance; one click inside the polygon measures it once.
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const P=[fr.constructPoint(H.C(-.45,.2)),fr.constructPoint(H.C(.35,.25)),fr.constructPoint(H.C(.1,-.35))];fr.newObject('polygon',{parents:P.map(q=>q.id)});fr.commit();});
    await measure([await pnt('point',0),await pnt('point',1)]);
    await showAll();t=await texts();assert(t.length===1&&/^d\(A,B\) = [\d.]+$/.test(t[0]),'two polygon vertices must give their distance, not the polygon: '+JSON.stringify(t));
@@ -1464,22 +1454,22 @@ else{
    await page.mouse.click(60,60);await page.waitForTimeout(120);
    assert((await page.evaluate(()=>window.HyperFig.state.objects.length))===nObj,'an unmeasurable pick must not create an object');
    // one segment -> its length (two clicks on the same segment: the automatic mode's own reading)
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const M=H.C(-.35,.05),N=H.C(.4,-.1);const A=fr.constructPoint(H.lerp(M,H.unit(M),.25)),B=fr.constructPoint(H.lerp(N,H.unit(N),.25));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.commit();});
    const g=await onPath('geodesic',0,0.5);await measure([g,g]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('s(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'a segment must give its length: '+t.join(' | '));
    // a polygon -> area, perimeter and angles
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.35,.25)),B=fr.constructPoint(H.C(.35,.25)),C2=fr.constructPoint(H.C(.2,-.35)),D=fr.constructPoint(H.C(-.25,-.3));fr.newObject('polygon',{parents:[A.id,B.id,C2.id,D.id]});fr.commit();});
    const edge=await page.evaluate(()=>{const r=document.querySelector('#sceneLayer .poly-fill').getBoundingClientRect();return{x:r.left+r.width*0.5,y:r.top+2};});
    await measure([edge]);
    await showAll();t=await texts();assert(t.some(x=>x.includes('area = ')&&x.includes('perimeter ')&&x.includes('∠sum ')),'a polygon must give area/perimeter/angles: '+t.join(' | '));
    // two disjoint geodesics -> distance; two crossing -> angle
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.45)),B=fr.constructPoint(H.C(.5,.35)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,-.45));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.3),await onPath('geodesic',1,0.7)]);
    await showAll();t=await texts();assert(t.some(x=>x.startsWith('d(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'disjoint geodesics must give their distance: '+t.join(' | '));
-   await page.goto('file://'+path.join(root,'index.html'));await page.waitForTimeout(400);
+   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(400);
    await build(()=>{const fr=window.HyperFig,H=window.HyperGeometry;const A=fr.constructPoint(H.C(-.5,.4)),B=fr.constructPoint(H.C(.5,-.4)),C2=fr.constructPoint(H.C(-.5,-.4)),D=fr.constructPoint(H.C(.5,.4));fr.newObject('geodesic',{parents:[A.id,B.id]});fr.newObject('geodesic',{parents:[C2.id,D.id]});fr.commit();});
    await measure([await onPath('geodesic',0,0.15),await onPath('geodesic',1,0.85)]);
    await showAll();t=await texts();const crossingDebug=await page.evaluate(()=>({objects:HyperFig.state.objects.map(o=>({id:o.id,type:o.type,mode:o.mode,parents:o.parents})),steps:[...steps],message:document.getElementById('message').textContent}));assert(t.some(x=>x.startsWith('∠(')&&Number.isFinite(Number((x.split(') = ')[1]||'')))),'crossing geodesics must give their angle: '+t.join(' | ')+' '+JSON.stringify(crossingDebug));
@@ -1874,7 +1864,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert(/arc\[radius=/.test(triangle.tex)&&!/\\hypArc\[|\\hypPolygon\[/.test(triangle.tex),'TikZ uses direct exact arc commands');
    if(latexCheck.status===0)compileTikZ('hyperfig-corona-237',triangle.tex);
    const modes=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0],count=()=>{const items=fr.exportItems();return{items:items.length,fills:items.filter(x=>x.kind==='tilePolygon').length,edges:items.filter(x=>x.kind==='tileArc'||x.kind==='tileLine').length};};o.draw='polygons';fr.render();const polygons=count();o.draw='both';fr.render();return{polygons,both:count(),tex:fr.exportTikZ()};});
-   assert(modes.polygons.items===169&&modes.polygons.fills===29&&modes.polygons.edges===140,'R-polygon fills and unique edges: '+JSON.stringify(modes.polygons));
+   assert(modes.polygons.items===169&&modes.polygons.fills===29&&modes.polygons.edges===140,'r-polygon fills and unique edges: '+JSON.stringify(modes.polygons));
    assert(modes.both.items===1261&&modes.both.fills===435&&modes.both.edges===826,'combined export mode: '+JSON.stringify(modes.both));
    assert(Buffer.byteLength(modes.tex)<200000,'three-layer combined TikZ is '+Buffer.byteLength(modes.tex)+' bytes');
    if(latexCheck.status===0)compileTikZ('hyperfig-corona-237-both',modes.tex);
@@ -1945,8 +1935,8 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const none=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.colouring='outline';fr.render();return{fills:[...document.querySelectorAll('.tiling-tile')].map(e=>e.getAttribute('fill')),exported:fr.exportItems().filter(x=>x.kind==='tilePolygon'&&x.filled).length};});
    assert(none.fills.every(x=>x==='none')&&none.exported===0,'Colouring none removes both fills on canvas and in exports');
    const polygons=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.colouring='checkerboard';o.shadeABC=false;o.draw='polygons';fr.render();const r=fr.resolve(o.id),first={roles:[...document.querySelectorAll('.tiling-tile')].map(e=>({kind:e.dataset.tileKind,role:e.dataset.tilingFill,fill:e.getAttribute('fill')})),edges:document.querySelectorAll('.tiling-edge').length,bipartite:HyperGeometry.bipartiteTileColours(r.tiling.polygons.map(x=>x.points))!==null};o.draw='both';fr.render();return{...first,bothEdges:document.querySelectorAll('.tiling-edge').length};});
-   assert(polygons.bipartite&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='first'&&x.fill==='#ff0000')&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='second'&&x.fill==='#0000ff'),'bipartite R-polygons alternate both fills');
-   assert(polygons.edges>0&&polygons.bothEdges>polygons.edges,'R-polygon outlines remain in polygon-only and both modes');
+   assert(polygons.bipartite&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='first'&&x.fill==='#ff0000')&&polygons.roles.some(x=>x.kind==='polygon'&&x.role==='second'&&x.fill==='#0000ff'),'bipartite r-polygons alternate both fills');
+   assert(polygons.edges>0&&polygons.bothEdges>polygons.edges,'r-polygon outlines remain in polygon-only and both modes');
    const odd=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects[0];o.p=2;o.q=3;o.r=7;o.draw='polygons';fr.render();const r=fr.resolve(o.id);return{bipartite:HyperGeometry.bipartiteTileColours(r.tiling.polygons.map(x=>x.points)),fills:[...document.querySelectorAll('.tiling-tile')].map(e=>e.getAttribute('fill')),edges:document.querySelectorAll('.tiling-edge').length};});
    assert(odd.bipartite===null&&odd.fills.length>0&&odd.fills.every(x=>x==='none')&&odd.edges>0,'non-bipartite polygons keep outlines and have no fills');
    const roundtrip=await page.evaluate(({saved,legacy})=>{const fr=window.HyperFig;HyperFigApp.loadScene(saved);fr.render();const o=fr.state.objects[0],savedOverride={...o.override};HyperFigApp.loadScene(legacy);fr.render();return{savedOverride,oldOverride:fr.state.objects[0].override||null,oldTiles:[...document.querySelectorAll('.tiling-tile')].map(e=>({fill:e.getAttribute('fill'),opacity:e.getAttribute('fill-opacity'),role:e.dataset.tilingFill}))};},{saved:custom.saved,legacy:defaults.legacy});
@@ -1961,17 +1951,17 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.evaluate(()=>{window.prompt=()=>{throw Error('prompt() must not be used');};});
    await page.click('[data-tool="triangleTiling"]');await page.evaluate(()=>setToolOptionsOpen(true));
    await page.fill('#triP','2');await page.fill('#triQ','3');await page.fill('#triR','6');await page.fill('#triLayers','1');
-   assert((await page.textContent('#triCount')).includes('1/P'),'(2,3,6) is rejected inline by exact integer validation');
+   assert((await page.textContent('#triCount')).includes('1/p'),'(2,3,6) is rejected inline by exact integer validation');
    await page.mouse.click(400,300);await page.waitForTimeout(100);
    assert(await page.evaluate(()=>window.HyperFig.state.objects.filter(x=>x.type==='triangleTiling').length===0),'rejected canvas construction placed an object');
    await page.fill('#triP','2');await page.fill('#triQ','5');await page.fill('#triR','4');
    assert((await page.textContent('#triCount')).startsWith('8 triangles'),'initial 2R triangle count follows entered R');
    await page.mouse.click(400,300);await page.waitForFunction(()=>window.HyperFig.state.objects.some(x=>x.type==='triangleTiling'));
    let obj=await page.evaluate(()=>{const fr=window.HyperFig,o=fr.state.objects.find(x=>x.type==='triangleTiling'),t=fr.resolve(o.id).tiling;return{...o,vertices:t.polygons[0].points.length,resolvedR:t.r};});
-   assert(H.evalExpr(obj.p)===2&&H.evalExpr(obj.q)===5&&H.evalExpr(obj.r)===4&&H.evalExpr(obj.layers)===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves P,Q,R and requested polygon family: '+JSON.stringify(obj));
+   assert(H.evalExpr(obj.p)===2&&H.evalExpr(obj.q)===5&&H.evalExpr(obj.r)===4&&H.evalExpr(obj.layers)===1&&obj.resolvedR===4&&obj.vertices===4,'canvas construction preserves p,q,r and requested polygon family: '+JSON.stringify(obj));
    assert(await page.inputValue('#triP')==='2'&&await page.inputValue('#triQ')==='5'&&await page.inputValue('#triR')==='4','inputs are not sorted after construction');
    await page.fill('#triP','3');await page.fill('#triQ','3');await page.fill('#triR','3');
-   assert((await page.textContent('#triCount')).includes('1/P'),'non-hyperbolic triangle rejected inline');
+   assert((await page.textContent('#triCount')).includes('1/p'),'non-hyperbolic triangle rejected inline');
    await page.fill('#triP','5');await page.fill('#triQ','5');await page.fill('#triR','5');await page.fill('#triLayers','4');
    assert((await page.textContent('#triCount')).includes('40,000'),'triangle cap shown inline');
    await page.click('[data-tool="tessellation"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.fill('#tessP','3');await page.fill('#tessQ','7');await page.fill('#tessLayers','4');
@@ -2365,7 +2355,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    await page.setViewportSize({width:1024,height:768});const ids=await page.evaluate(()=>{const fr=HyperFig,A=fr.constructPoint(H.C(-.2,0)),B=fr.constructPoint(H.C(.2,0));fr.commit();fr.render();const r=document.getElementById('canvas').getBoundingClientRect(),at=id=>{const q=toScreen(fr.resolve(id).point);return{x:r.left+q.x,y:r.top+q.y};};return{A:A.id,B:B.id,a:at(A.id),b:at(B.id)};});await page.click('[data-tool="select"]');await page.mouse.click(ids.a.x,ids.a.y);await page.keyboard.down('Shift');await page.mouse.click(ids.b.x,ids.b.y);await page.keyboard.up('Shift');assert(await page.evaluate(({A,B})=>HyperFig.selected.has(A)&&HyperFig.selected.has(B)&&HyperFig.selected.size===2,ids),'Shift-click keeps both points selected');
    await page.mouse.click(ids.a.x,ids.a.y);await page.waitForFunction(()=>document.querySelectorAll('.tex-object-label').length>0);const handle=await page.locator(`#labelLayer .tex-object-label[data-id="${ids.A}"]`).boundingBox();await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();await page.mouse.move(handle.x+handle.width/2+60,handle.y+handle.height/2+12,{steps:4});await page.mouse.up();await page.waitForTimeout(60);await page.waitForFunction(id=>objectById(id).labelOffset&&Math.abs(objectById(id).labelOffset.dist-14)>1,ids.A);await page.click('#tab-selection');await page.waitForSelector('#resetLabelPosition',{state:'visible'});await page.click('#resetLabelPosition');assert(await page.evaluate(id=>objectById(id).labelOffset===undefined,ids.A),'Reset restores the ordinary point label default offset');
    await page.click('#tab-layers');await page.evaluate(()=>window.prompt=()=> 'Layer 2');await page.click('#addLayer');assert((await page.locator('#layers').textContent()).includes('Layer 2'),'Add layer refreshes the panel immediately');const layerButtons=page.locator('#layers .row').last().locator('.iconbtn');await layerButtons.nth(0).click();assert((await layerButtons.nth(0).textContent())==='○','visibility eye updates immediately');await layerButtons.nth(1).click();assert((await layerButtons.nth(1).textContent())==='🔒','lock icon updates immediately');
-   await page.goto('file://'+path.join(root,'hypertrig.html'));await page.waitForFunction(()=>GTRIPage.state().solutions.length>0);const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.length>0);const handoff={source:page.url(),popup:popup.url(),count:await popup.evaluate(()=>HyperFig.state.objects.length),pages:page.context().pages().length};assert(handoff.source.endsWith('hypertrig.html')&&handoff.popup.includes('index.html#gtri=')&&handoff.count>0&&handoff.pages===2,'Open in HyperFig creates one new tab and leaves HyperTrig in place: '+JSON.stringify(handoff));await popup.close();
+   await page.goto('file://'+path.join(root,'hypertrig.html'));await page.waitForFunction(()=>GTRIPage.state().solutions.length>0);const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.length>0);const handoff={source:page.url(),popup:popup.url(),count:await popup.evaluate(()=>HyperFig.state.objects.length),pages:page.context().pages().length};assert(handoff.source.endsWith('hypertrig.html')&&handoff.popup.includes('hyperfig.html#gtri=')&&handoff.count>0&&handoff.pages===2,'Open in HyperFig creates one new tab and leaves HyperTrig in place: '+JSON.stringify(handoff));await popup.close();
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -2384,7 +2374,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const fallback=await page.evaluate(async()=>{indexedDB.open=()=>{throw new Error('IDB disabled');};return flushAutosave();});assert(fallback===true,'IndexedDB failure falls back to localStorage');const local=await page.evaluate(()=>autosaveLocalRead());assert(local&&JSON.parse(local.scene).objects.length===1,'localStorage fallback contains the complete scene');
    await page.evaluate(()=>HyperFig.constructPoint(H.C(.03,.04)));const quota=await page.evaluate(async()=>{autosaveErrorReported=false;indexedDB.open=()=>{throw Object.assign(new Error('quota'),{name:'QuotaExceededError'});};Storage.prototype.setItem=function(){throw new DOMException('full','QuotaExceededError')};return flushAutosave();});assert(quota===false,'quota failures are reported rather than crashing');assert((await page.textContent('#message')).includes('Autosave could not write'),'quota warning tells the user to save to a file');await page.evaluate(()=>HyperFig.undo());
    const link=await page.evaluate(async()=>{const json=saveText(),encoded=base64url(await transformDeflate(new TextEncoder().encode(json)));return location.href.split('#')[0]+'#scene='+encoded;});await page.goto(link);await page.waitForTimeout(1300);assert(await page.locator('#autosaveBanner').isHidden(),'a shared link takes priority over the autosave offer');assert(await page.evaluate(()=>HyperFig.state.objects.length===1),'shared scene still loads normally');
-   const gtri={variant:'UUU',pattern:'UUU',crossed:false,ideal:[],given:['acosh(2)','acosh(2)','acosh(2)']};await page.goto('file://'+path.join(root,'index.html')+'#gtri='+encodeURIComponent(JSON.stringify(gtri)));await page.waitForFunction(()=>HyperFig.state.objects.length>0);await page.waitForTimeout(1100);assert(await page.locator('#autosaveBanner').isHidden(),'HyperTrig handoff also takes priority over autosave restore');
+   const gtri={variant:'UUU',pattern:'UUU',crossed:false,ideal:[],given:['acosh(2)','acosh(2)','acosh(2)']};await page.goto('file://'+path.join(root,'hyperfig.html')+'#gtri='+encodeURIComponent(JSON.stringify(gtri)));await page.waitForFunction(()=>HyperFig.state.objects.length>0);await page.waitForTimeout(1100);assert(await page.locator('#autosaveBanner').isHidden(),'HyperTrig handoff also takes priority over autosave restore');
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -2478,7 +2468,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   const {browser,page,errors}=await launch();
   try{
    for(const width of[800,1100,1400]){
-    await page.setViewportSize({width,height:900});await page.goto('file://'+path.join(root,'index.html'));await page.waitForFunction(()=>window.HyperFig);await page.waitForTimeout(400);await page.click('[data-tool="generalizedTriangle"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-gtri-variant="III"]');
+    await page.setViewportSize({width,height:900});await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForFunction(()=>window.HyperFig);await page.waitForTimeout(400);await page.click('[data-tool="generalizedTriangle"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-gtri-variant="III"]');
     for(const[id,value]of[['gtQ0','4'],['gtQ1','0.8'],['gtQ2','0.9']])await page.fill('#'+id,value);const base=await page.locator('#toolStrip').boundingBox();await page.click('#gtSolve');const error=await page.evaluate(()=>{const strip=document.getElementById('toolStrip').getBoundingClientRect(),host=document.getElementById('gtStatus'),css=getComputedStyle(host);return{height:strip.height,text:host.textContent,title:host.title,kind:host.dataset.status,white:css.whiteSpace,overflow:css.overflow,textOverflow:css.textOverflow,colour:css.color,measure:(()=>{const p=document.createElement('span');p.style.color='var(--style-measure)';document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return c;})()};});close(error.height,base.height,1e-6,`${width}: status must not change strip height`);assert(error.text.startsWith('Angles:')&&error.title===error.text&&error.kind==='error'&&error.white==='nowrap'&&error.overflow==='hidden'&&error.textOverflow==='ellipsis'&&error.colour===error.measure,`${width}: single-line full-title measurement-red error: ${JSON.stringify(error)}`);
     await page.fill('#gtQ0','0.7');await page.click('#gtSolve');await page.waitForSelector('[data-gtri-ghost]');const solved=await page.evaluate(()=>{const host=document.getElementById('gtStatus'),ghost=document.querySelector('[data-gtri-ghost]');window.confirm=()=>false;return{height:document.getElementById('toolStrip').getBoundingClientRect().height,text:host.textContent,title:host.title,colour:getComputedStyle(host).color,accent:(()=>{const p=document.createElement('span');p.style.color='var(--accent)';document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return c;})(),opacity:ghost.getAttribute('opacity'),events:getComputedStyle(ghost).pointerEvents,fieldsY:document.getElementById('gtFields').getBoundingClientRect().y,solveY:document.getElementById('gtSolveRow').getBoundingClientRect().y,exportSvg:exportSVG().includes('data-gtri-ghost')};});close(solved.height,base.height,1e-6,`${width}: Solve/status height`);assert(solved.text==='1 solution: click on the canvas to place it'&&solved.title===solved.text&&solved.colour===solved.accent&&solved.opacity==='.5'&&solved.events==='none'&&!solved.exportSvg,`${width}: placement preview/status/export: ${JSON.stringify(solved)}`);if(width===1400)close(solved.solveY,solved.fieldsY,1e-6,'wide Solve shares the fields row');
     const target={x:.22,y:-.13},at=await page.evaluate(target=>{const r=document.getElementById('canvas').getBoundingClientRect(),p=toScreen(H.C(target.x,target.y));return{x:p.x+r.left,y:p.y+r.top};},target);await page.mouse.move(at.x,at.y);await page.waitForFunction(target=>gtriPlacementCursor&&Math.abs(gtriPlacementCursor.x-target.x)<1e-6&&Math.abs(gtriPlacementCursor.y-target.y)<1e-6,target);await page.mouse.click(at.x,at.y);await page.waitForFunction(()=>HyperFig.state.objects.some(o=>o.type==='gtri'));const placed=await page.evaluate(()=>{const c=HyperFig.state.objects.find(o=>o.type==='gtri');return{point:gtriApply(c.transform,H.C()),status:document.getElementById('gtStatus').textContent,pending:gtriToolState().pendingPlacement,ghost:document.querySelectorAll('[data-gtri-ghost]').length};});close(placed.point.x,target.x,2e-7,`${width}: ghost x is placement x`);close(placed.point.y,target.y,2e-7,`${width}: ghost y is placement y`);assert(placed.status==='Give 3 data (0 = ideal, π/2 = right angle)'&&!placed.pending&&!placed.ghost,'placement resets prompt and ghost');
@@ -3012,8 +3002,8 @@ test('Round 91 kernel layers use exact quotient membership and established autom
 
 test('Round 91 Domain controls show only relevant fields and retain current legacy presets',async()=>{
  const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1280,height:800});await page.evaluate(()=>setToolOptionsOpen(true));await page.click('[data-tool="fundamental"]');assert(await page.locator('#domainPreset').inputValue()==='custom','Selected polygon is the new-tool default');const compact=await page.evaluate(()=>{const tools=document.getElementById('tools'),captions=[...tools.querySelectorAll('.caption')],rows=[...document.querySelectorAll('#domainToolOptions>.domain-options-row')];return{client:tools.clientHeight,scroll:tools.scrollHeight,captions:captions.every(e=>e.scrollWidth<=e.clientWidth+1),rows:rows.length,strip:document.getElementById('toolStrip').getBoundingClientRect().height};});assert(compact.client===compact.scroll&&compact.captions&&compact.rows<=2&&compact.strip<100,'1280x800 tools fit, captions do not clip and Domain uses at most two rows: '+JSON.stringify(compact));
- await page.selectOption('#domainPreset','pq');assert(await page.evaluate(()=>document.getElementById('domainKind').value==='reflection'&&document.getElementById('domainKind').disabled&&document.getElementById('domainRLabel').hidden&&document.getElementById('domainLabelsRow').hidden),'Reflection {p,q} fixes generators and hides R and side labels');await page.click('#canvas',{position:{x:450,y:320}});assert(await page.evaluate(()=>resolve(HyperFig.state.objects[0].id).kind==='tessellation'),'{p,q} actual canvas construction');
- await page.evaluate(()=>{HyperFig.state.objects=[];HyperFig.selected=new Set();renderCache.clear();syncDomainOptions();HyperFig.render();});await page.selectOption('#domainPreset','pqr');assert(await page.evaluate(()=>document.getElementById('domainKind').value==='reflection'&&!document.getElementById('domainRLabel').hidden),'Reflection (P,Q,R) shows R');await page.click('#canvas',{position:{x:450,y:320}});assert(await page.evaluate(()=>resolve(HyperFig.state.objects[0].id).kind==='triangleTiling'),'(P,Q,R) actual canvas construction');
+ await page.selectOption('#domainPreset','pq');assert(await page.evaluate(()=>document.getElementById('domainKind').value==='reflection'&&document.getElementById('domainKind').disabled&&document.getElementById('domainRLabel').hidden&&document.getElementById('domainLabelsRow').hidden),'Reflection {P,Q} fixes generators and hides R and side labels');await page.click('#canvas',{position:{x:450,y:320}});assert(await page.evaluate(()=>resolve(HyperFig.state.objects[0].id).kind==='tessellation'),'{P,Q} actual canvas construction');
+ await page.evaluate(()=>{HyperFig.state.objects=[];HyperFig.selected=new Set();renderCache.clear();syncDomainOptions();HyperFig.render();});await page.selectOption('#domainPreset','pqr');assert(await page.evaluate(()=>document.getElementById('domainKind').value==='reflection'&&!document.getElementById('domainRLabel').hidden),'Reflection (p,q,r) shows r');await page.click('#canvas',{position:{x:450,y:320}});assert(await page.evaluate(()=>resolve(HyperFig.state.objects[0].id).kind==='triangleTiling'),'(p,q,r) actual canvas construction');
  for(const[preset,genus]of[['bolza',2],['wiman1',3],['klein',2]]){const current=await page.evaluate(({preset,genus})=>{HyperFig.state.objects=[];HyperFig.state.nextId=1;renderCache.clear();const o=HyperFig.newObject('fundamental',{parents:[],preset,genus,kind:'surface',layers:1,sideNumbers:HyperDomain.preset(preset,genus)?.sideNumbers});HyperFig.selected=new Set([o.id]);syncDomainOptions(o);HyperFig.render();HyperFig.updateInspector();const panel=document.getElementById('domainPanelPreset'),tool=document.getElementById('domainPreset');return{panel:panel.value,panelText:panel.selectedOptions[0].textContent,panelCount:panel.options.length,tool:tool.value,valid:resolve(o.id).validation.valid};},{preset,genus});assert(current.panel===preset&&current.tool===preset&&current.panelText.startsWith('Current:')&&current.panelCount===6&&current.valid,preset+' legacy value and geometry remain explicit: '+JSON.stringify(current));}
  await page.evaluate(()=>{HyperFig.state.objects=[];HyperFig.selected=new Set();renderCache.clear();syncDomainOptions();HyperFig.render();});await page.selectOption('#domainPreset','triangleSurface');fs.mkdirSync(path.join(root,'.scratch','round91'),{recursive:true});await page.screenshot({path:path.join(root,'.scratch','round91','options-1440-light.png')});await page.click('#themeBtn');await page.screenshot({path:path.join(root,'.scratch','round91','options-1440-dark.png')});await page.setViewportSize({width:1024,height:768});await page.screenshot({path:path.join(root,'.scratch','round91','options-1024-dark.png')});await page.click('#themeBtn');await page.screenshot({path:path.join(root,'.scratch','round91','options-1024-light.png')});assert(!errors.length,errors.join(' | '));}finally{await browser.close();}
 });
@@ -3032,7 +3022,7 @@ test('Round 79/91 aliases draw their own centred domains and complete kernel til
 
 test('Round 81 left View controls, click-only menus, accessible scrollbars and construction highlights',async()=>{
  const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1200,height:800});
-  assert(await page.locator('#menuBtn-view').count()===0,'the former top View menu is gone');const groups=await page.locator('#tools>.toolgroup').evaluateAll(list=>list.map(e=>e.getAttribute('aria-label')));assert(groups[0]==='Select'&&groups[1]==='Points','construction groups follow Select: '+JSON.stringify(groups));assert(await page.locator('#topViewGroup').count()===1&&await page.locator('#topViewGroup button').count()===5,'five View controls beside the model choice');assert(await page.locator('#modelSwitch').evaluate(e=>e.nextElementSibling.id)==='topViewGroup','View controls follow the model selector directly');for(const id of['fitBtn','themeBtn','centreSelectionBtn','zoomInBtn','zoomOutBtn'])assert(await page.locator('#'+id).evaluate(e=>e.closest('#topViewGroup')!==null)===true,id+' is in top View controls');
+  assert(await page.locator('#menuBtn-view').count()===0,'the former top View menu is gone');const groups=await page.locator('#tools>.toolgroup').evaluateAll(list=>list.map(e=>e.getAttribute('aria-label')));assert(groups[0]==='Select'&&groups[1]==='Points','construction groups follow Select: '+JSON.stringify(groups));assert(JSON.stringify(await page.locator('#topViewGroup>button').evaluateAll(buttons=>buttons.map(b=>b.id)))===JSON.stringify(['fitBtn','centreSelectionBtn','zoomInBtn','zoomOutBtn','themeBtn']),'Dark mode is the final control after the other view controls');assert(await page.locator('#modelSwitch').evaluate(e=>e.nextElementSibling.id)==='topViewGroup','View controls follow the model selector directly');for(const id of['fitBtn','themeBtn','centreSelectionBtn','zoomInBtn','zoomOutBtn'])assert(await page.locator('#'+id).evaluate(e=>e.closest('#topViewGroup')!==null)===true,id+' is in top View controls');
   assert(await page.locator('#leftHistory').count()===1&&await page.locator('#leftHistory .tool-group-title, #leftHistory .caption').count()===0,'Undo and redo sit directly above the left groups with no caption');assert(groups.includes('Edit')&&groups.at(-1)==='Edit','Text, label, Measure and Delete share the Edit group');
   await page.hover('#menuBtn-help');await page.waitForTimeout(250);assert(await page.locator('#menuList-help').isHidden(),'hover alone never unrolls a top menu');await page.click('#menuBtn-help');assert(await page.locator('#menuList-help').isVisible(),'click opens Help');await page.click('#menuBtn-help');assert(await page.locator('#menuList-help').isHidden(),'click toggles Help closed');
   const before=await page.evaluate(()=>({scale:HyperFig.state.view.scale,theme:HyperFig.state.theme}));await page.click('#zoomInBtn');close(await page.evaluate(()=>HyperFig.state.view.scale),before.scale*1.25,1e-9,'+ zooms in');await page.click('#zoomOutBtn');close(await page.evaluate(()=>HyperFig.state.view.scale),before.scale,1e-9,'− zooms out');await page.click('#themeBtn');assert(await page.evaluate(()=>document.documentElement.dataset.theme)==='dark','Dark mode is in View');await page.click('#themeBtn');assert(await page.evaluate(()=>HyperFig.state.theme)===before.theme,'theme toggles back');
@@ -3059,7 +3049,7 @@ test('Round 82 Select Snap toggle, curve-intersection point and single submenu a
 test('Round 83 neutral centred scrollbars, right-panel collapse and final toolbar arrangement',async()=>{
  const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1200,height:800});
   const style=await page.locator('#viewScrollXInput').evaluate(e=>getComputedStyle(e).accentColor);assert(style==='var(--muted)'||style==='neutral'||style==='rgb(109, 116, 128)','scrollbars use neutral styling, not accent colour: '+style);
-  assert(await page.locator('#topViewGroup').count()===1&&(await page.locator('#topViewGroup button').count())===5,'the five view controls sit beside the model selector');assert(await page.locator('#tools>.toolgroup [aria-label="View"]').count()===0,'View no longer consumes a left tool group');
+  assert(JSON.stringify(await page.locator('#topViewGroup>button').evaluateAll(buttons=>buttons.map(b=>b.id)))===JSON.stringify(['fitBtn','centreSelectionBtn','zoomInBtn','zoomOutBtn','themeBtn']),'the five view controls have Dark mode last');assert(await page.locator('#tools>.toolgroup [aria-label="View"]').count()===0,'View no longer consumes a left tool group');
   const history=await page.locator('#tools').evaluate(e=>({first:e.firstElementChild.id,buttons:[...e.firstElementChild.querySelectorAll('button')].map(b=>b.id),captions:e.firstElementChild.querySelectorAll('.caption').length}));assert(history.first==='leftHistory'&&JSON.stringify(history.buttons)==='["undoBtn","redoBtn"]'&&history.captions===0,'Undo/Redo at the left top, without a group name: '+JSON.stringify(history));
   const groups=await page.locator('#tools>.toolgroup').evaluateAll(list=>list.map(e=>({name:e.getAttribute('aria-label'),buttons:[...e.querySelectorAll('.tool')].map(b=>b.dataset.tool)})));assert(groups.at(-1).name==='Edit'&&JSON.stringify(groups.at(-1).buttons)===JSON.stringify(['text','label','measure','delete']),'Edit contains the four controls: '+JSON.stringify(groups.at(-1)));assert(!groups.some(g=>['Text','Measure','Delete'].includes(g)),'there are no leftover Text/Measure/Delete groups');
   for(const model of['disk','band']){await page.evaluate(model=>{HyperFig.state.view.model=model;HyperFig.state.view.cx=.45;HyperFig.state.view.cy=-.32;renderCache.clear();HyperFig.render();},model);await page.locator('#viewScrollXInput').fill('500');await page.locator('#viewScrollYInput').fill('500');close(await page.evaluate(()=>HyperFig.state.view.cx),0,1e-12,model+' centred horizontal origin');close(await page.evaluate(()=>HyperFig.state.view.cy),0,1e-12,model+' centred vertical origin');await page.waitForFunction(()=>document.getElementById('viewScrollXInput').value==='500'&&document.getElementById('viewScrollYInput').value==='500');assert((await page.locator('#viewScrollXInput').inputValue())==='500'&&(await page.locator('#viewScrollYInput').inputValue())==='500',model+' thumbs are centred');}
@@ -3083,11 +3073,11 @@ test('Round 84 disk and half-plane strokes and TikZ use exact circular arcs',asy
 
 test('Round 85 independent Unsnap, attached inspector tab and disk centre icon',async()=>{
  const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1200,height:800});
-  const initial=await page.locator('#snapToggle').evaluate(e=>({name:e.dataset.tip,label:e.getAttribute('aria-label'),pressed:e.getAttribute('aria-pressed'),paths:e.querySelectorAll('svg path').length,circles:e.querySelectorAll('svg circle').length}));assert(initial.name==='Unsnap'&&initial.label==='Unsnap'&&initial.pressed==='false'&&initial.paths===1&&initial.circles===1,'Unsnap has its point-beside-line icon: '+JSON.stringify(initial));
+  const initial=await page.locator('#snapToggle').evaluate(e=>({name:e.dataset.tip,label:e.getAttribute('aria-label'),pressed:e.getAttribute('aria-pressed'),paths:e.querySelectorAll('svg path').length,circles:e.querySelectorAll('svg circle').length}));assert(initial.name==='Unsnap'&&initial.label==='Unsnap'&&initial.pressed==='false'&&initial.paths===2&&initial.circles===1,'Unsnap renders the owner-provided disconnected-point icon: '+JSON.stringify(initial));
   await page.click('[data-tool="point"]');await page.click('#snapToggle');assert(await page.evaluate(()=>HyperFig.state.snap===false),'Unsnap turns snapping off with one click');assert(await page.locator('#snapToggle').getAttribute('aria-pressed')==='true'&&await page.locator('#snapToggle').evaluate(e=>e.classList.contains('active')),'Unsnap stays independently selected');
   await page.click('[data-tool="geodesic"]');assert(await page.locator('button[data-tool="geodesic"]').getAttribute('aria-pressed')==='true'&&await page.locator('#snapToggle').getAttribute('aria-pressed')==='true'&&await page.locator('#snapToggle').evaluate(e=>e.classList.contains('active'))&&await page.evaluate(()=>HyperFig.state.snap===false),'choosing another tool preserves both selected states');
   await page.click('#snapToggle');assert(await page.evaluate(()=>HyperFig.state.snap===true),'snapping returns with one click');assert(await page.locator('#snapToggle').getAttribute('aria-pressed')==='false'&&await page.locator('button[data-tool="geodesic"]').getAttribute('aria-pressed')==='true','Unsnap releases without changing the construction tool');await page.click('[data-tool="polygon"]');assert(await page.locator('#snapToggle').getAttribute('aria-pressed')==='false'&&await page.locator('button[data-tool="polygon"]').getAttribute('aria-pressed')==='true','enabled snapping survives further tool changes');
-  const centre=await page.locator('#centreSelectionBtn svg').evaluate(e=>({disks:e.querySelectorAll('circle.st').length,arrows:e.querySelectorAll('path.st.result').length,centres:e.querySelectorAll('circle.sf').length}));assert(centre.disks===1&&centre.arrows===1&&centre.centres===1,'Centre icon is a disk with an arrow toward its centre: '+JSON.stringify(centre));
+  const centre=await page.locator('#centreSelectionBtn svg').evaluate(e=>({outlines:e.querySelectorAll('path.st.thin').length,arrows:e.querySelectorAll('path.st.result').length,centres:e.querySelectorAll('circle.sf').length}));assert(centre.outlines===2&&centre.arrows===2&&centre.centres===1,'Centre icon renders the owner-provided disk path and arrow: '+JSON.stringify(centre));
   const tabPosition=()=>page.locator('#sideCollapse').evaluate(e=>{const t=e.getBoundingClientRect(),s=document.getElementById('side').getBoundingClientRect();return{parent:e.parentElement.id,visible:!!(t.width&&t.height),gap:s.left-t.right,top:t.top-s.top,inside:t.left>=0&&t.right<=innerWidth};});let tab=await tabPosition();assert(tab.parent==='side'&&tab.visible&&Math.abs(tab.gap)<2&&tab.top>=0&&tab.top<30&&tab.inside,'expanded panel tab sticks out at its top left: '+JSON.stringify(tab));await page.click('#sideCollapse');tab=await tabPosition();assert(tab.visible&&Math.abs(tab.gap)<2&&tab.inside&&await page.locator('#side .tabpanels').isHidden(),'collapsed panel keeps the same accessible attached tab: '+JSON.stringify(tab));await page.click('#sideCollapse');
   assert(!errors.length,errors.join(' | '));}finally{await browser.close();}
 });
@@ -3194,6 +3184,43 @@ test('Round 75 preset tilings are group-invariant and alignment repairs a misali
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
+
+test('Round 93 custom LaTeX packages and macros reach every TikZ route and compile',()=>{
+ const latex={preamble:'\\usepackage{amssymb}',macros:'\\newcommand{\\Lsys}{L_{\\mathrm{sys}}}'};
+ const items=[{id:'label',kind:'label',point:C(),text:'$\\Lsys\\in\\mathbb{S}$',comment:'custom macro'}],tex=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'inline',size:'natural',latex}).tex;
+ assert(tex.includes('\\usepackage{amssymb}')&&tex.includes('\\newcommand{\\Lsys}{L_{\\mathrm{sys}}}')&&tex.includes('$\\Lsys\\in\\mathbb{S}$'),'standalone carries package, macro definition and use');
+ const pkg=context.tikzExportSources(items,'disk','paper',{output:'standalone',macros:'sty',size:'natural',latex});assert(pkg.sty.includes('\\newcommand{\\Lsys}{L_{\\mathrm{sys}}}')&&pkg.tex.includes('\\usepackage{amssymb}'),'separate hyperfig.sty retains macros and document packages');
+ if(latexCheck.status===0){compileTikZ('round93-custom-latex',tex,true);const text=spawnSync('pdftotext',[path.join(root,'.scratch','round93-custom-latex.pdf'),'-'],{encoding:'utf8'});assert(text.status===0&&/Lsys|L\s*sys/.test(text.stdout),'compiled PDF contains the expanded macro value: '+text.stdout);}
+});
+
+test('Round 93 persistent defaults, export/import/reset and scene LaTeX isolation',async()=>{
+ const {browser,page,errors}=await launch();
+ const change=async(id,type='fill',value)=>{const loc=page.locator('#'+id);if(type==='select')await loc.selectOption(value);else if(type==='check'){if(value)await loc.check();else await loc.uncheck();}else{await loc.fill(value);await loc.press('Tab');}};
+ try{
+  await page.setViewportSize({width:1440,height:900});
+  await page.click('#tab-settings');const baseline=await page.evaluate(()=>{localStorage.removeItem(EXPORT_PREFS_KEY);localStorage.removeItem(TIKZ_PREFS_KEY);return JSON.stringify({styles:state.styles,latex:currentLatex()});});
+  for(const [id,value]of Object.entries({prefModel:'klein',prefTheme:'dark',prefAngleUnit:'degrees',prefExportOutput:'picture',prefExportMacros:'sty',prefExportSize:'width',prefPointShape:'square'}))await change(id,'select',value);
+  for(const [id,value]of Object.entries({prefDecimals:'4',prefPointSize:'4.5',prefWidth:'1.1',prefLabelSize:'16',prefMainColour:'#123456',prefAccentColour:'#a01020',prefMeasureColour:'#ff00aa',prefExportWidth:'7cm',prefExportMargin:'3mm',prefSvgMargin:'10',latexPreamble:'\\usepackage{amssymb}',latexMacros:'\\newcommand{\\Lsys}{L_{\\mathrm{sys}}}'}))await change(id,'fill',value);
+  for(const id of['prefSnap','prefAutosave','prefExportBoundary'])await change(id,'check',false);
+  const controlled=await page.evaluate(()=>({saved:JSON.parse(localStorage.getItem(APP_SETTINGS_KEY)),unchanged:JSON.stringify({styles:state.styles,latex:currentLatex()}),exportPrefs,tikzPrefs}));
+  assert(controlled.saved.model==='klein'&&controlled.saved.autosave===false&&controlled.saved.style.width===1.1&&controlled.saved.export.output==='picture'&&controlled.saved.latex.macros.includes('\\Lsys'),'all controls write persistent global settings: '+JSON.stringify(controlled.saved));
+  assert(controlled.unchanged===baseline,'editing global defaults does not change current scene styles or macros');
+  assert(controlled.exportPrefs.boundary===false&&controlled.exportPrefs.margin==='3mm'&&controlled.exportPrefs.svgMarginPx===10&&controlled.tikzPrefs.output==='picture'&&controlled.tikzPrefs.macros==='sty'&&controlled.tikzPrefs.size==='width'&&controlled.tikzPrefs.width==='7cm','new export defaults replace older export-local preferences');
+  await page.evaluate(()=>openTikZExport());const choices=await page.evaluate(()=>Object.fromEntries(['tikzOutput','tikzMacros','tikzSize','tikzWidth','tikzMargin'].map(id=>[id,document.getElementById(id).value])));await page.evaluate(()=>document.getElementById('tikzExportDialog').close());assert(JSON.stringify(choices)===JSON.stringify({tikzOutput:'picture',tikzMacros:'sty',tikzSize:'width',tikzWidth:'7cm',tikzMargin:'3mm'}),JSON.stringify(choices));
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#exportAppSettings')]);const exported=path.join(root,'.scratch','round93-settings-export.json');await download.saveAs(exported);
+  const fromFile=JSON.parse(fs.readFileSync(exported,'utf8'));assert(fromFile.latex.macros===controlled.saved.latex.macros&&fromFile.export.width==='7cm','Export settings writes the stored global JSON');
+  await page.reload();await page.waitForFunction(()=>window.HyperFig&&appSettings.export.width==='7cm'&&state.view.model==='klein');const reloaded=await page.evaluate(()=>({model:state.view.model,theme:state.theme,angle:state.angleUnit,decimals:state.decimals,snap:state.snap,autosave:appSettings.autosave,styles:state.styles,latex:currentLatex(),tex:HyperFig.exportTikZ()}));
+  assert(reloaded.model==='klein'&&reloaded.theme==='dark'&&reloaded.angle==='degrees'&&reloaded.decimals===4&&!reloaded.snap&&!reloaded.autosave,'new scene reads display and editing defaults after reload');
+  assert(reloaded.styles.styles.main.color==='#123456'&&reloaded.styles.styles.main.width===1.1&&reloaded.styles.styles.main.pointSize===4.5&&reloaded.styles.styles.main.pointShape==='square','new scene receives global styles');
+  assert(reloaded.latex.preamble.includes('amssymb')&&reloaded.latex.macros.includes('\\Lsys')&&reloaded.tex.includes('\\usepackage{amssymb}')&&reloaded.tex.includes('\\newcommand{\\Lsys}'),'ordinary TikZ export uses scene macros and preamble');
+  const macro=await page.evaluate(()=>({good:katexRender('\\Lsys',false),warning:document.getElementById('latexMacroWarning').textContent}));assert(!macro.good.warning&&!macro.warning,'new-scene macros render in KaTeX and supported syntax has no warning');
+  await page.click('#tab-settings');await change('latexMacros','fill','\\newcommand{\\Other}{X}');const isolation=await page.evaluate(()=>{const saved=saveText(),original=currentLatex().macros;startNewAutosave();const fresh=currentLatex().macros;loadScene(saved);return{original,fresh,loaded:currentLatex().macros,good:katexRender('\\Lsys',false).warning,other:katexRender('\\Other',false).warning};});assert(isolation.original.includes('\\Lsys')&&isolation.fresh.includes('\\Other')&&!isolation.fresh.includes('\\Lsys')&&isolation.loaded.includes('\\Lsys'),JSON.stringify(isolation));assert(!isolation.good&&!!isolation.other,'loaded scene retains old macros instead of adopting changed globals');
+  await page.click('#resetAppSettings');const reset=await page.evaluate(()=>({app:appSettings,exportPrefs,tikzPrefs,scene:currentLatex()}));assert(reset.app.model==='disk'&&reset.app.autosave&&reset.app.style.width===.6&&reset.app.export.output==='standalone'&&reset.exportPrefs.boundary&&reset.tikzPrefs.output==='standalone'&&reset.scene.macros.includes('\\Lsys'),'reset restores globals and export choices but does not alter the open scene: '+JSON.stringify(reset));
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#importAppSettings')]);await chooser.setFiles(exported);await page.waitForFunction(()=>appSettings.export.width==='7cm'&&appSettings.latex.macros.includes('\\Lsys'));const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem(APP_SETTINGS_KEY)));assert(imported.export.output==='picture'&&imported.style.main==='#123456'&&imported.export.margin==='3mm','Import settings restores complete JSON to persistent globals');
+  assert(!errors.length,errors.join(' | '));
+ }finally{await browser.close();}
+});
+
 
 
  }
