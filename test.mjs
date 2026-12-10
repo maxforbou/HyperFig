@@ -422,8 +422,9 @@ test('all eight TikZ export configurations compile, with hyperfig.sty in a two-f
   assert(result.tex.includes('% HyperFig'),'exports use HyperFig comments: '+key);
   assert(!/HyperDraw|hyperdraw/i.test(result.tex+(result.sty||'')),'old application name in export: '+key);
   if(result.sty)fs.writeFileSync(path.join(root,'.scratch','hyperfig.sty'),result.sty);
-  if(output==='standalone'&&latexCheck.status===0){const info=compileTikZ('hyperfig-'+key,result.tex,size==='width');if(size==='width')close(info.w,8*72/2.54,(8*72/2.54)*.006,'8cm target');}
-  else{
+  if(output==='standalone'){
+   if(latexCheck.status===0){const info=compileTikZ('hyperfig-'+key,result.tex,size==='width');if(size==='width')close(info.w,8*72/2.54,(8*72/2.54)*.006,'8cm target');}
+  }else{
    assert(!result.tex.includes('\\documentclass')&&!result.tex.includes('\\begin{document}'),'picture-only has a document wrapper');
    if(latexCheck.status===0){
     const base=`hyperfig-paper-${key}`,figure=`${base}-figure`;
