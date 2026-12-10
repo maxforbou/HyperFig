@@ -217,13 +217,25 @@ M['band']=path("M1.8 4h12.4M1.8 12h12.4","st thin")+path("M1.8 5.2C6 5.2 10 10.8
 
 import os,re,sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-data={'icons':I,'models':M}
+# Non-tool buttons (replaced in index.html between <!-- GENERATED BUTTON ICON id --> markers, where present)
+B={}
+# Centre on selection: a point inside the disk moved to its centre
+_P=11.4+4.6j; _C=8+8j; _u=(_C-_P)/abs(_C-_P); _tip=_C-_u*1.0
+B['centreSelectionBtn']=(path("M8 1.7A6.3 6.3 0 1 1 7.99 1.7","st thin")+path("M7.1 8H8.9M8 7.1V8.9","st thin")
+  +path(f"M{P(_P)}L{P(_tip)}","st result")+arrowhead(_tip,_u,1.7,"st result")+dot(_P.real,_P.imag,1.25))
+# Unsnap: a point that stays off the line it is near (dashed gap to its foot)
+_A,_Bp=2.2+12.8j,13.8+3.2j; _Q=4.2+3.4j; _d=(_Bp-_A)/abs(_Bp-_A); _foot=_A+_d*((_Q-_A)/_d).real
+B['snapToggle']=(path(f"M{P(_A)}L{P(_Bp)}","st")+path(f"M{P(_Q)}L{P(_foot)}","st thin",DASH)+dot(_Q.real,_Q.imag,1.3,True))
+
+data={'icons':I,'models':M,'buttons':B}
 jtext=json.dumps(data,indent=1,ensure_ascii=False)+"\n"
 html_path=os.path.join(ROOT,'index.html'); html=open(html_path,encoding='utf8').read()
 _t=html.index('const TOOLS=['); tools=re.findall(r"\['(\w+)',",html[_t:html.index('];',_t)])
 def js(s): return json.dumps(s,ensure_ascii=False)
 block='/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+',\n'.join(f' {k}:{js(v)}' for k,v in I.items() if k in tools)+'\n};\n/* END GENERATED HYPERBOLIC ICONS */'
 out=re.sub(r'/\* BEGIN GENERATED HYPERBOLIC ICONS \*/[\s\S]*?/\* END GENERATED HYPERBOLIC ICONS \*/',lambda m:block,html)
+for k,v in B.items():
+    out=re.sub(rf'<!-- GENERATED BUTTON ICON {k} -->[\s\S]*?<!-- END GENERATED BUTTON ICON {k} -->',lambda m,k=k,v=v:f'<!-- GENERATED BUTTON ICON {k} -->{v}<!-- END GENERATED BUTTON ICON {k} -->',out)
 for k,v in M.items():
     out=re.sub(rf'<!-- GENERATED MODEL ICON {k} -->[\s\S]*?<!-- END GENERATED MODEL ICON {k} -->',lambda m:f'<!-- GENERATED MODEL ICON {k} -->{v}<!-- END GENERATED MODEL ICON {k} -->',out)
 jpath=os.path.join(ROOT,'scripts','icons.json')
