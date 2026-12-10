@@ -18,9 +18,11 @@ It is a single offline HTML file: no installation, no server, no network access.
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
   (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**.
-  New constructions offer four workflows: Selected polygon, Triangle surface, Reflection {p,q}, and Reflection
-  (P,Q,R). Construction controls are separate from layers and presentation. Saved standard 4g-gons, Wiman,
-  Bolza, Klein, Picard and Bring scenes retain their domains and appear explicitly as current legacy presets.
+  New constructions offer five workflows: Selected polygon, Triangle surface, Regular polygon surface,
+  Reflection {p,q}, and Reflection (P,Q,R). Regular polygon surfaces include Wiman I and II for genus 2–8 and
+  standard 4g-gons for genus 2–6, with triangle-surface equivalences noted. Construction and layers use at most
+  two rows. Saved standard 4g-gons, Wiman, Bolza, Klein, Picard and Bring scenes retain their domains and appear
+  explicitly as current legacy presets.
   Custom isometric side pairings, saved-isometry generators, outward side labels and clipping of other objects
   remain available. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests verify
   vertices, pairings, vertex cycles, areas and systoles for the legacy presets.
@@ -32,7 +34,9 @@ It is a single offline HTML file: no installation, no server, no network access.
   use the finite-state triangle-group automaton: exact words are accepted precisely when the Todd–Coxeter quotient
   action is trivial, so they lie in the surface-group kernel. Empty raw coronas are skipped, accepted words reuse
   the verified automaton vertices, and signature and relators are retained in scene JSON.
-  Continue geodesics through pairings into linked closed-geodesic pieces, draw axes of generator words,
+  Trim to selected point replaces a geodesic or arc by the desired segment, deleting its independent original or
+  hiding it as a carrier when dependents remain, with one-step undo. Continue geodesics through pairings into
+  linked closed-geodesic pieces, draw axes of generator words,
   and create linked group orbits with depth and clipping options. Piece lengths are checked against the
   translation length from the pairing product, and vertex hits are reported rather than wrapped.
 - **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six
