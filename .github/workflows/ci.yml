@@ -29,6 +29,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Fetch visual-regression baseline
+        run: git fetch --no-tags origin 4ed56a167946937f5a04e46b7b1f0650402131ba
+
+      - name: Install TeX toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk poppler-utils texlive-latex-extra texlive-pictures
  
       - name: Set up Python
         uses: actions/setup-python@v5
