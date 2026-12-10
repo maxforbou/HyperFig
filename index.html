@@ -6791,7 +6791,7 @@ function bindUI(){setSideCollapsed(sideCollapsed);
 $('canvas').addEventListener('pointerup',e=>{if(e.button!==0)return;if(tool==='text'){textClick(e);return;}if(tool!=='select'&&tool!=='polygon')constructionClick(e);});
  // Polygons take their clicks on pointerup: a click that began as a drag (panning) is not a vertex.
  $('canvas').addEventListener('pointerup',e=>{if(tool!=='polygon')return;if(drag&&drag.moved&&drag.kind!=='pan')return;polygonClick(e);});
-$('canvas').addEventListener('pointerup',e=>{if(tool==='select'&&drag&&drag.kind==='select'&&!drag.moved&&(e.shiftKey||e.ctrlKey||e.metaKey)){const id=targetId({target:e.target});if(id&&clickSelection(e,id))drag=null;}});
+// Selection modifiers are handled in startDrag/endDrag; do not toggle the same click again on pointerup.
 $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefault();finishPolygon();return;}if(tool==='select'&&!pickAtScreenPoint(pointerPos(e))){e.preventDefault();fitView();}});
  document.addEventListener('dblclick',e=>{if(tool!=='select'||textEditor)return;for(const div of document.querySelectorAll('#labelLayer .tex-measure')){const r=div.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){e.preventDefault();e.stopPropagation();resetLabelPositions([div.dataset.measureLabel]);return;}}},true);
  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('fitBtn').onclick=()=>fitView();$('recentreBtn').onclick=()=>fitView();$('themeBtn').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';try{localStorage.setItem('hyperfig.theme',state.theme);}catch(e){}syncUI();syncHeader();schedule();};
