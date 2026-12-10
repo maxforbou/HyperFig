@@ -91,6 +91,40 @@ function triangleAction(action,centre='r'){
  const mats={x:conjugate(X0),y:conjugate(Y0),z:conjugate(Z0)};mats.X=ISO.inverse(mats.x);mats.Y=ISO.inverse(mats.y);mats.Z=ISO.inverse(mats.z);
  return{mats,shift};
 }
+function automatonCoset(record,quotient){
+ let coset=0;
+ for(const step of record.seq){
+  if(!Array.isArray(step)||step.length!==2)throw Error('Malformed triangle-automaton word');
+  const [kind,power]=step,g='xyz'[kind-1];
+  if(!g||!Number.isInteger(power)||power<0)throw Error('Malformed triangle-automaton power');
+  for(let i=0;i<power;i++)coset=quotient.perms[g][coset];
+ }
+ return coset;
+}
+// Kernel translates of the triangle-group fundamental domain. Membership is decided only by
+// the finite quotient action on the exact automaton word; the established automaton supplies geometry.
+function kernelTiling(actionOrLabel,layers=1){
+ const action=recordOf(actionOrLabel),count=Number(layers);
+ if(!Number.isInteger(count)||count<1)throw Error('Layers must be a positive integer.');
+ const quotient=toddCoxeter(action.relators);
+ if(quotient.order!==action.order)throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
+ let raw,found=[];
+ for(let depth=1;depth<=12;depth++){
+  raw=H.triangleTiling(...action.signature,depth,false);
+  found=raw.automatonRecords.map((records,level)=>({level,accepted:records.filter(record=>automatonCoset(record,quotient)===0)})).filter(layer=>layer.accepted.length);
+  if(found.length>=count)break;
+  if(depth===12)throw Error(`${action.label}: only ${found.length} nonempty kernel layers found in 12 automaton layers`);
+ }
+ const selected=found.slice(0,count),automatonRecords=[],triangleLayers=[],polygonLayers=[];
+ for(const {level,accepted} of selected){
+  const indices=new Set(accepted.map(record=>raw.automatonRecords[level].indexOf(record))),stars=new Set(accepted.map(record=>record.starKey));
+  const triangles=raw.triangleLayers[level].filter((_,index)=>indices.has(Math.floor(index/2)));
+  const polygons=raw.polygonLayers[level].filter(poly=>stars.has(poly.starKey));
+  if(!triangles.length||!polygons.length)throw Error(`${action.label}: could not associate kernel words with automaton geometry in layer ${level+1}`);
+  automatonRecords.push(accepted);triangleLayers.push(triangles);polygonLayers.push(polygons);
+ }
+ return{...raw,automatonRecords,triangleLayers,polygonLayers,triangles:triangleLayers.flat(),polygons:polygonLayers.flat(),kernelVerified:true,layerWordCounts:automatonRecords.map(layer=>layer.length),sourceLayers:selected.map(layer=>layer.level+1),quotientOrder:quotient.order};
+}
 function kernelElements(action,quotient,centre){
  const {mats}=triangleAction(action,centre),letters='xyzXYZ',probe=C(.123,.0456),seen=new Set([keyPoint(probe)]);
  const key=M=>keyPoint(ISO.apply(M,probe));seen.add(key(ISO.identity()));
@@ -144,5 +178,5 @@ function domain(actionOrLabel,centre='r'){
 }
 function triangleGeometryGlobal(actionOrLabel,centre){return triangleAction(recordOf(actionOrLabel),centre).shift;}
 function clearCache(){cache.clear();}
-return{parseWord,toddCoxeter,triangleAction,kernelElements,dirichlet,domain,clearCache,recordOf,aliasActions,triangleGeometryGlobal};
+return{parseWord,toddCoxeter,triangleAction,automatonCoset,kernelTiling,kernelElements,dirichlet,domain,clearCache,recordOf,aliasActions,triangleGeometryGlobal};
 })();
