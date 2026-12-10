@@ -17,29 +17,19 @@ It is a single offline HTML file: no installation, no server, no network access.
 - **Publication marks:** fixed-size arrowheads on every curve, equal-length ticks on segments, arcs and
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {P,Q} tessellations, (p,q,r) triangle tilings
-  (layers by vertex coronas, two-colour checkerboard, triangles / r-polygons / both), and **Group & domain**. Tessellations, triangle tilings, Triangle surface / reflection domains and the polar grid have a Place at centre button, live ghost preview and one-step undo in all four models; point-based variants are unchanged.
-  New constructions offer five workflows: Selected polygon, Triangle surface, Polygon preset,
-  Reflection {P,Q}, and Reflection (p,q,r). Wiman types I and II for genus 2–7 are named entries in Triangle
-  surface, matched to their regular-polygon groups by length spectra through L = 7. The smaller Polygon preset
-  offers only the standard commutator 4g-gon for genus 2–6 (which has no triangle-list match) and Wiman I and II
-  at genus 8. Construction and layers use at most two rows. Saved standard 4g-gons, Wiman, Bolza, Klein, Picard
-  and Bring scenes retain their domains and appear explicitly as current legacy presets.
-  Custom isometric side pairings, saved-isometry generators, outward side labels and clipping of other objects
-  remain available. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests verify
-  vertices, pairings, vertex cycles, areas and systoles for the legacy presets.
+  (layers by vertex coronas, two-colour checkerboard, triangles / r-polygons / both), and **Group action**. Tessellations, triangle tilings, Triangle surface / reflection domains and the polar grid have a Place at centre button, live ghost preview and one-step undo in all four models; point-based variants are unchanged.
+  New constructions offer four sources: Known surface, Glue my own polygon, Reflection {P,Q}, and Reflection (p,q,r).
+  Saved isometry generators remain under Advanced, and all previously saved domain presets remain readable. The right-panel
+  Group tab contains domain layers and labels, tiling alignment, clipping, wrapping, axis words, orbits, and systoles.
+  Custom gluing guides side a then side b, colours pairs, marks unpaired sides, flips orientations by clicking arrows,
+  reports validity, and undoes the last pair. Ordinary Selection editing provides styling and labels for the resulting objects.
   **Triangle surfaces:** all distinct quotients of ordinary hyperbolic triangle groups of genus 2 to 7, from Marston Conder’s
   [Quotients of triangle groups acting on surfaces of genus 2 to 101](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt),
-  with duplicate actions removed offline by comparing length spectra. Choose the genus, surface and p, q or r centre;
-  entries are sorted by their Tg,n identifier, followed by signature, aliases and name. The systole is recomputed
-  and checked. A presentation picker also draws each alias’s own Dirichlet domain and triangle tiling. Place at centre covers Triangle surface and both reflection families. Its layers
-  use the finite-state triangle-group automaton: exact words are accepted precisely when the Todd–Coxeter quotient
-  action is trivial, so they lie in the surface-group kernel. Empty raw coronas are skipped, accepted words reuse
-  the verified automaton vertices, and signature and relators are retained in scene JSON.
-  Trim to selected point replaces a geodesic or arc by the desired segment, deleting its independent original or
-  hiding it as a carrier when dependents remain, with one-step undo. Continue geodesics through pairings into
-  linked closed-geodesic pieces, draw axes of generator words,
-  and create linked group orbits with depth and clipping options. Piece lengths are checked against the
-  translation length from the pairing product, and vertex hits are reported rather than wrapped.
+  with duplicate actions removed offline by comparing length spectra. Create linked tilings, wrapped geodesics, and group orbits;
+  the known Bolza, Klein, Picard, Bring and Macbeath examples also have one/all systoles. These axes are computed from finite
+  side-pairing products within $d(c,g(c))\leq L+2\rho$, deduplicated by geometric equivalence, and checked numerically. They are
+  ordinary editable, restylable, labellable objects, with no automatic length labels. Side/vertex axes that cannot be wrapped
+  unambiguously are drawn as an exact finite lift of the verified translation period.
 - **Generalized triangles:** triangles, quadrilaterals, pentagons and right-angled hexagons given by three of their six
   quantities α, β, γ, a, b, c (angles or distances between ultraparallel sides), including ideal vertices and crossed
   figures, with the identities used. The panel's enlarged diagram comes directly from the engine for all ten patterns and their crossed variants. It labels α, β, γ and a, b, c, with angle arcs, ideal cusps and dashed common perpendiculars, and two-way field/feature highlighting.
@@ -71,13 +61,17 @@ It shares its solver with HyperFig and can open the current figure in HyperFig.
 | `hyperfig.html` | HyperFig, the whole app in one file. |
 | `hypertrig.html` | HyperTrig, the standalone generalized-triangle app. |
 | `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
-| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `hyperfig.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages), `sync-domain.mjs` (copies the pure group/domain engine into `hyperfig.html`; use `--check` to verify synchronization). |
+| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `hyperfig.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages), `sync-domain.mjs` and `sync-action.mjs` (copy the pure group engines into `hyperfig.html`; use `--check` to verify synchronization), `sync-triangle.mjs` (triangle data and geometry). |
 | `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
 
 To publish HyperFig on a web page, `hyperfig.html`, `docs.html` and `hypertrig.html` are enough.
 The repository root intentionally has no `index.html`, so GitHub Pages does not open an app by itself. Share links explicitly contain `hyperfig.html`. Old share links to `index.html` may break; the two old redirect files have been removed.
 
 The explanatory GTRI diagrams are generated by `scripts/gtri-diagram.js` and copied into both pages with `node scripts/sync-diagram.mjs`. They are independent of the owner’s toolbar icons. Each constructed figure and hover example uses the GTRI engine.
+
+## Design and verification
+
+HyperFig was designed and directed by Maxime Fortier Bourque. The code was written by AI agents: mainly by agents on Open Math OS, with revisions, icons and reviews by Claude Code (Anthropic) and a few fixes by ChatGPT (OpenAI). All mathematical content was checked against independent computations and the literature cited below.
 
 ## Data and references
 

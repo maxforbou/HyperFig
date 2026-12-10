@@ -8,5 +8,5 @@ else if(app.includes(next))out=app.replace(next,block+'\n'+next);
 else throw Error('Group-domain insertion point not found');
 if(process.argv.includes('--check')){
  if(out!==app){console.error('Group-domain engine is out of sync; run node scripts/sync-domain.mjs');process.exitCode=1;}
- else console.log(JSON.stringify({checked:'Group & domain engine',bytes:engine.length}));
-}else{fs.writeFileSync('hyperfig.html',out);console.log(JSON.stringify({injected:'Group & domain engine',bytes:engine.length}));}
+ else console.log(JSON.stringify({checked:'Group domain engine',bytes:engine.length}));
+}else{fs.writeFileSync('hyperfig.html',out);console.log(JSON.stringify({injected:'Group domain engine',bytes:engine.length}));}
