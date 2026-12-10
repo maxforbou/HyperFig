@@ -18,11 +18,12 @@ It is a single offline HTML file: no installation, no server, no network access.
   polygon sides, and multiple arc or tick marks on angles; available in Selection, Style and named styles.
 - **Shapes:** geodesic polygons with filled areas, regular {p,q} tessellations, (P,Q,R) triangle tilings
   (layers by vertex coronas, two-colour checkerboard, triangles / R-polygons / both), and **Group & domain**.
-  New constructions offer five workflows: Selected polygon, Triangle surface, Regular polygon surface,
-  Reflection {p,q}, and Reflection (P,Q,R). Regular polygon surfaces include Wiman I and II for genus 2–8 and
-  standard 4g-gons for genus 2–6, with triangle-surface equivalences noted. Construction and layers use at most
-  two rows. Saved standard 4g-gons, Wiman, Bolza, Klein, Picard and Bring scenes retain their domains and appear
-  explicitly as current legacy presets.
+  New constructions offer five workflows: Selected polygon, Triangle surface, Polygon preset,
+  Reflection {p,q}, and Reflection (P,Q,R). Wiman types I and II for genus 2–7 are named entries in Triangle
+  surface, matched to their regular-polygon groups by length spectra through L = 7. The smaller Polygon preset
+  offers only the standard commutator 4g-gon for genus 2–6 (which has no triangle-list match) and Wiman I and II
+  at genus 8. Construction and layers use at most two rows. Saved standard 4g-gons, Wiman, Bolza, Klein, Picard
+  and Bring scenes retain their domains and appear explicitly as current legacy presets.
   Custom isometric side pairings, saved-isometry generators, outward side labels and clipping of other objects
   remain available. Wiman tilings are aligned and checked for group invariance; the Dirichlet-script tests verify
   vertices, pairings, vertex cycles, areas and systoles for the legacy presets.

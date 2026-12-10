@@ -107,7 +107,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 5
    }
   ],
-  "name": "Wiman genus 2 curve (type I)",
+  "name": "Wiman type I, genus 2",
   "systole": 2.765143
  },
  {
@@ -195,7 +195,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 8
    }
   ],
-  "name": "Bolza surface",
+  "name": "Bolza surface = Wiman type II, genus 2",
   "systole": 3.057142
  },
  {
@@ -304,7 +304,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 7
    }
   ],
-  "name": "Wiman genus 3 curve (type I)",
+  "name": "Wiman type I, genus 3",
   "systole": 3.154824
  },
  {
@@ -360,6 +360,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 12
    }
   ],
+  "name": "Wiman type II, genus 3",
   "systole": 3.325772
  },
  {
@@ -755,6 +756,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 9
    }
   ],
+  "name": "Wiman type I, genus 4",
   "systole": 3.304956
  },
  {
@@ -810,6 +812,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 16
    }
   ],
+  "name": "Wiman type II, genus 4",
   "systole": 3.414641
  },
  {
@@ -1271,6 +1274,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 11
    }
   ],
+  "name": "Wiman type I, genus 5",
   "systole": 3.379042
  },
  {
@@ -1326,6 +1330,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 20
    }
   ],
+  "name": "Wiman type II, genus 5",
   "systole": 3.454974
  },
  {
@@ -1850,6 +1855,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 13
    }
   ],
+  "name": "Wiman type I, genus 6",
   "systole": 3.42111
  },
  {
@@ -1905,6 +1911,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 24
    }
   ],
+  "name": "Wiman type II, genus 6",
   "systole": 3.476679
  },
  {
@@ -2473,6 +2480,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 15
    }
   ],
+  "name": "Wiman type I, genus 7",
   "systole": 3.447309
  },
  {
@@ -2528,6 +2536,7 @@ const TRIANGLE_SURFACE_DATA=[
     "order": 28
    }
   ],
+  "name": "Wiman type II, genus 7",
   "systole": 3.489699
  },
  {
