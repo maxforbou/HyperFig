@@ -57,7 +57,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip .optgroup{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-width:0}
 #toolStrip .optgroup[hidden]{display:none}
 #toolStrip .option-subtitle{flex-basis:100%;margin-top:2px;font-weight:600;color:var(--muted)}
-#toolStrip .option-subtitle:first-child{margin-top:0}
+
 #toolStrip .row{margin:0;gap:4px}
 #toolStrip #quantity{width:170px}
 #toolStrip #quantityInfo{display:none}
@@ -78,7 +78,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
-@media(max-height:760px){
+@media(max-height:850px){
  :root{--toolbar-w:150px}
  #tools{padding:3px 4px;display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row;gap:2px 5px;align-content:start}
  .toolgroup{padding:0}
@@ -214,6 +214,14 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
+#domainToolOptions{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%}
+#domainToolOptions .domain-options-row,#domainToolOptions .domain-source-fields{display:flex;align-items:center;flex-wrap:nowrap;gap:4px 7px;min-width:0}
+#domainToolOptions .domain-options-row{max-width:100%}
+#domainToolOptions .row{white-space:nowrap}
+#domainToolOptions #triangleSurface{max-width:min(580px,48vw)}
+#domainToolOptions #regularPolygonNote{font-size:11px;color:var(--muted);max-width:390px;overflow:hidden;text-overflow:ellipsis}
+#domainMore{position:relative;flex:none;font-size:11px}#domainMore>summary{cursor:pointer;color:var(--muted);padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--button)}
+#domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 </style>
 </head>
 <body>
@@ -312,22 +320,24 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <span id="triCount" class="tilecount" role="status"></span>
   </div>
   <div class="optgroup" data-options-for="fundamental" id="domainToolOptions">
-   <div class="row"><label for="domainPreset">Domain</label><select id="domainPreset"><option value="custom">Selected polygon</option><option value="triangleSurface">Triangle surface</option><option value="pq">Reflection {p,q}</option><option value="pqr">Reflection (P,Q,R)</option></select></div>
-   <div class="small option-subtitle">Construction</div>
-   <div id="triangleSurfaceFields" hidden>
-    <div class="row"><label for="triangleGenus">Genus <select id="triangleGenus"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label></div>
-    <div class="row"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div>
-    <div class="row"><label for="triangleCentre">Domain centre <select id="triangleCentre"><option value="r">r</option><option value="p">p</option><option value="q">q</option></select></label></div>
+   <div class="domain-options-row">
+    <div class="row"><label for="domainPreset">Domain</label><select id="domainPreset"><option value="custom">Selected polygon</option><option value="triangleSurface">Triangle surface</option><option value="regularPolygon">Regular polygon surface</option><option value="pq">Reflection {p,q}</option><option value="pqr">Reflection (P,Q,R)</option></select></div>
+    <div id="triangleSurfaceFields" class="domain-source-fields" hidden>
+     <div class="row"><label for="triangleGenus">Genus <select id="triangleGenus"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label><label for="triangleCentre">Centre <select id="triangleCentre"><option value="r">r</option><option value="p">p</option><option value="q">q</option></select></label></div>
+    </div>
+    <div id="regularPolygonFields" class="domain-source-fields" hidden><div class="row"><label for="regularPolygonPreset">Preset <select id="regularPolygonPreset"><option value="wiman1">Wiman type I</option><option value="wiman2">Wiman type II</option><option value="standard">Standard 4g-gon</option></select></label></div></div>
+    <div class="row" id="domainPqrFields" hidden><label id="domainPLabel" for="domainP">P <input id="domainP" type="number" min="2" value="7"></label><label id="domainQLabel" for="domainQ">Q <input id="domainQ" type="number" min="2" value="3"></label><label id="domainRLabel" for="domainR">R <input id="domainR" type="number" min="2" value="7"></label></div>
+    <div class="row" id="domainGeneratorRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div>
+    <div class="row" id="domainGenusRow" hidden><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div>
+    <div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div>
    </div>
-   <div class="row" id="domainPqrFields" hidden><label id="domainPLabel" for="domainP">P <input id="domainP" type="number" min="2" value="7"></label><label id="domainQLabel" for="domainQ">Q <input id="domainQ" type="number" min="2" value="3"></label><label id="domainRLabel" for="domainR">R <input id="domainR" type="number" min="2" value="7"></label></div>
-   <div class="row" id="domainGeneratorRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div>
-   <div class="row" id="domainGenusRow" hidden><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div>
-   <div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div>
-   <div class="small option-subtitle">Layers and presentation</div>
-   <div class="row" id="domainLayersRow"><label for="domainLayers">Layers</label><input id="domainLayers" type="number" min="1" max="8" step="1" value="1"></div>
-   <div class="row" id="domainLabelsRow"><label for="domainLabels">Side labels</label><select id="domainLabels"><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><label for="domainArrowClass" id="domainArrowTypeLabel">Arrow type <select id="domainArrowClass"><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></label></div>
-   <div class="row" id="domainOrientationRow"><label for="domainOrientation">Side-map orientation</label><select id="domainOrientation"><option value="reverse">reversing</option><option value="direct">preserving</option></select></div>
-   <div class="row" id="domainStatusRow"><span class="small" id="domainStatus">Select a polygon, or choose a domain.</span></div>
+   <div class="domain-options-row">
+    <div class="row" id="triangleSurfaceChoiceRow" hidden><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div>
+    <div class="row" id="regularPolygonNote" hidden></div>
+    <div class="row" id="domainLayersRow"><label for="domainLayers">Layers</label><input id="domainLayers" type="number" min="1" max="8" step="1" value="1"></div>
+    <div class="row" id="domainLabelsRow"><label for="domainLabels">Side labels</label><select id="domainLabels"><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><label for="domainArrowClass" id="domainArrowTypeLabel"><span>Arrow type</span> <select id="domainArrowClass"><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></label></div>
+    <details id="domainMore"><summary>More</summary><div id="domainMoreBody"><div class="row" id="domainOrientationRow"><label for="domainOrientation">Side-map orientation</label><select id="domainOrientation"><option value="reverse">reversing</option><option value="direct">preserving</option></select></div><div class="row" id="domainStatusRow"><span class="small" id="domainStatus">Select a polygon, or choose a domain.</span></div></div></details>
+   </div>
   </div>
   <div class="optgroup" data-options-for="generalizedTriangle">
    <span id="gtPatterns" class="gt-patterns" role="group" aria-label="Generalized-triangle pattern"></span><select id="gtVariant" hidden><option>III</option><option>IIU</option><option>×IIU</option><option>IUU</option><option>×IUU</option><option>UUU</option><option>×UUU</option></select>
@@ -1515,28 +1525,26 @@ const TRIANGLE_SURFACE_DATA=[
    "y^-5"
   ],
   "aliases": [
-   "T2.4"
-  ],
-  "name": "Wiman genus 2 curve (type I)",
-  "systole": 2.765143
- },
- {
-  "label": "T2.11",
-  "genus": 2,
-  "order": 5,
-  "signature": [
-   5,
-   5,
-   5
-  ],
-  "relators": [
-   "x^-2 * y^-1",
-   "y * x^-1 * y",
-   "x * z^-1"
-  ],
-  "aliases": [
+   "T2.4",
    "T2.11"
   ],
+  "triangleAliases": [
+   {
+    "label": "T2.11",
+    "signature": [
+     5,
+     5,
+     5
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y * x^-1 * y",
+     "x * z^-1"
+    ],
+    "order": 5
+   }
+  ],
+  "name": "Wiman genus 2 curve (type I)",
   "systole": 2.765143
  },
  {
@@ -2612,31 +2620,27 @@ const TRIANGLE_SURFACE_DATA=[
    "z^-12"
   ],
   "aliases": [
-   "T5.7"
-  ],
-  "systole": 3.325772
- },
- {
-  "label": "T5.15",
-  "genus": 5,
-  "order": 24,
-  "signature": [
-   2,
-   12,
-   12
-  ],
-  "relators": [
-   "x^2",
-   "x * y * z",
-   "x * z * y",
-   "y^-1 * z^3 * y^-7 * z"
-  ],
-  "aliases": [
+   "T5.7",
    "T5.15",
    "T5.25",
    "T5.29"
   ],
   "triangleAliases": [
+   {
+    "label": "T5.15",
+    "signature": [
+     2,
+     12,
+     12
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z^3 * y^-7 * z"
+    ],
+    "order": 24
+   },
    {
     "label": "T5.25",
     "signature": [
@@ -3379,9 +3383,25 @@ const TRIANGLE_SURFACE_DATA=[
   ],
   "aliases": [
    "T6.7",
+   "T6.17",
    "T6.23"
   ],
   "triangleAliases": [
+   {
+    "label": "T6.17",
+    "signature": [
+     3,
+     8,
+     8
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y * x^-1 * z",
+     "y^-8"
+    ],
+    "order": 24
+   },
    {
     "label": "T6.23",
     "signature": [
@@ -3397,26 +3417,6 @@ const TRIANGLE_SURFACE_DATA=[
     ],
     "order": 24
    }
-  ],
-  "systole": 4.188532
- },
- {
-  "label": "T6.17",
-  "genus": 6,
-  "order": 24,
-  "signature": [
-   3,
-   8,
-   8
-  ],
-  "relators": [
-   "x^3",
-   "x * y * z",
-   "y * x^-1 * z",
-   "y^-8"
-  ],
-  "aliases": [
-   "T6.17"
   ],
   "systole": 4.188532
  },
@@ -4819,7 +4819,7 @@ const TOOL_GROUPS=[
  ['Edit',['text','label','measure','delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
-const HINTS={select:'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',segment:'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',ray:'Two points: start point, then direction point. Or enter an exact CCW angle, choose the origin, then choose a geodesic or ray.',midpoint:'Choose two points, or one segment. Ideal endpoints have no midpoint.',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose Selected polygon, Triangle surface, Reflection {p,q} or Reflection (P,Q,R). Construction controls appear first, then layers and presentation.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+const HINTS={select:'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',segment:'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',ray:'Two points: start point, then direction point. Or enter an exact CCW angle, choose the origin, then choose a geodesic or ray.',midpoint:'Choose two points, or one segment. Ideal endpoints have no midpoint.',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set p, q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set P, Q, R in any order—R selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose Selected polygon, Triangle surface, Regular polygon surface, Reflection {p,q} or Reflection (P,Q,R). Construction appears first, then layers and presentation.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
 HINTS.coordinateGrid='Choose polar, Fermi or horocyclic spacing and construct a linked, exactly spaced coordinate grid.';
 HINTS.newIsometry='Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
 HINTS.select='Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
@@ -5291,8 +5291,15 @@ function triangleAliases(action){return(action.aliases||[action.label]).filter(l
 function triangleChoice(action){const suffix=triangleAliases(action).length?' · same: '+triangleAliases(action).join(', '):'';return`${action.label} · (${action.signature.join(',')})${suffix}${action.name?' · '+action.name:''}`;}
 function compareTriangleActions(a,b){const number=label=>Number(/^T\d+\.(\d+)$/.exec(label)?.[1]||0);return number(a.label)-number(b.label)||a.label.localeCompare(b.label);}
 function triangleActionsAtGenus(genus){return TRIANGLE_SURFACE_DATA.filter(action=>action.genus===genus).slice().sort(compareTriangleActions);}
-const DOMAIN_PRESET_NAMES={custom:'Selected polygon',triangleSurface:'Triangle surface',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',wiman1:'Wiman type I',wiman2:'Wiman type II',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon'};
-function domainPresetOptions(current){const out=['custom','triangleSurface','pq','pqr'].map(value=>[value,DOMAIN_PRESET_NAMES[value]]);if(current&&!out.some(([value])=>value===current))out.push([current,'Current: '+(DOMAIN_PRESET_NAMES[current]||'legacy domain')]);return out;}
+const DOMAIN_PRESET_NAMES={custom:'Selected polygon',triangleSurface:'Triangle surface',regularPolygon:'Regular polygon surface',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',wiman1:'Wiman type I',wiman2:'Wiman type II',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon'};
+function domainPresetOptions(current){const out=['custom','triangleSurface','regularPolygon','pq','pqr'].map(value=>[value,DOMAIN_PRESET_NAMES[value]]);if(current&&!out.some(([value])=>value===current))out.push([current,'Current: '+(DOMAIN_PRESET_NAMES[current]||'legacy domain')]);return out;}
+
+function regularSourceKey(type,genus){return type==='standard'?'g'+genus:type;}
+function domainSourceKey(o){return o.preset==='regularPolygon'?regularSourceKey(o.regularPreset||'wiman1',domainGenusValue(o)):o.preset;}
+function regularGenusLimit(o){return o?.regularPreset==='standard'?6:8;}
+function domainSourceSideNumbers(o){return HyperDomain.preset(domainSourceKey(o),domainGenusValue(o))?.sideNumbers;}
+function regularPolygonNoteText(o){const g=domainGenusValue(o),type=o.regularPreset||'wiman1';if(type==='standard')return`Standard 4g-gon, g = ${g}`;const label=`Wiman type ${type==='wiman1'?'I':'II'}, g = ${g}`;if(type==='wiman1'){const id=triangleAlias('wiman1',g);return label+(id?' same as '+triangleChoice(HyperTriangle.recordOf(id)):'');}return label+(g===2?' same as '+triangleChoice(HyperTriangle.recordOf('T2.1')):'');
+}
 function triangleActionsFor(o){
  const id=typeof o==='string'?o:o?.triangleId;if(!id)return[];const base=TRIANGLE_SURFACE_DATA.find(a=>a.label===id||(a.triangleAliases||[]).some(x=>x.label===id));return base?HyperTriangle.aliasActions(base):[];
 }
@@ -5305,20 +5312,21 @@ function trianglePresetData(o){
  return{key:'triangleSurface',n:result.points.length,points:result.points,pairs,recipe,note:`${triangleChoice(action)}; Dirichlet centre ${o.triangleCentre||'r'}; systole ${result.systole.toFixed(9)}.`,kind:'surface',sideNumbers,genus:action.genus,action,systole:result.systole,tiling:null};
 }
 function syncTriangleChoices(o){
- const show=o.preset==='triangleSurface';if($('triangleSurfaceFields'))$('triangleSurfaceFields').hidden=!show;if(!show)return;
+ const show=o.preset==='triangleSurface';if($('triangleSurfaceFields'))$('triangleSurfaceFields').hidden=!show;if($('triangleSurfaceChoiceRow'))$('triangleSurfaceChoiceRow').hidden=!show;if(!show)return;
  const genus=triangleGenusValue(o),select=$('triangleSurface');$('triangleGenus').value=String(genus);$('triangleCentre').value=o.triangleCentre||'r';select.replaceChildren();for(const action of triangleActionsAtGenus(genus)){const option=document.createElement('option');option.value=action.label;option.textContent=triangleChoice(action);option.title=triangleChoice(action);select.appendChild(option);}select.value=o.triangleId&&triangleActionsAtGenus(genus).some(a=>a.label===o.triangleId)?o.triangleId:select.options[0]?.value||'';
 }
-function domainOptionValues(){return{preset:domainPresetValue(),kind:$('domainKind')?.value||'surface',layers:Math.max(1,Math.min(8,parseInt($('domainLayers')?.value)||1)),genus:$('domainPreset')?.value==='triangleSurface'?triangleGenusValue({genus:$('triangleGenus')?.value}):domainGenusValue({genus:$('domainGenus')?.value}),triangleId:$('triangleSurface')?.value||'T2.1',triangleCentre:$('triangleCentre')?.value||'r',labels:$('domainLabels')?.value||'numbers',arrowClass:Number($('domainArrowClass')?.value||1),orientation:$('domainOrientation')?.value||'reverse',p:Number($('domainP')?.value||7),q:Number($('domainQ')?.value||3),r:Number($('domainR')?.value||7),saved:[...($('domainSaved')?.selectedOptions||[])].map(x=>x.value)};}
-function syncDomainOptions(o){const opts=o?{preset:o.preset||'custom',kind:o.kind||'reflection',layers:o.layers===undefined?1:objectNumber(o.layers),genus:o.preset==='triangleSurface'?triangleGenusValue(o):domainGenusValue(o),triangleFamily:o.triangleFamily||null,triangleId:o.triangleId||'T2.1',triangleCentre:o.triangleCentre||'r',labels:o.sideLabels||'numbers',arrowClass:o.arrowClass||1,orientation:o.orientation||'reverse',p:o.p||7,q:o.q||3,r:o.r||7,saved:o.generators||[]}:{preset:'custom',kind:'surface',layers:1,genus:2,triangleFamily:null,triangleId:'T2.1',triangleCentre:'r',labels:'numbers',arrowClass:1,orientation:'reverse',p:7,q:3,r:7,saved:[]};if(o?.preset==='triangleSurface')opts.triangleId=o.triangleActionId||opts.triangleId;triangleFamily=o?.triangleFamily||null;
- if(opts.preset==='triangleSurface')opts.kind='surface';if(['pq','pqr'].includes(opts.preset))opts.kind='reflection';
+function domainOptionValues(){return{preset:domainPresetValue(),kind:$('domainKind')?.value||'surface',regularPreset:$('regularPolygonPreset')?.value||'wiman1',layers:Math.max(1,Math.min(8,parseInt($('domainLayers')?.value)||1)),genus:$('domainPreset')?.value==='triangleSurface'?triangleGenusValue({genus:$('triangleGenus')?.value}):domainGenusValue({genus:$('domainGenus')?.value}),triangleId:$('triangleSurface')?.value||'T2.1',triangleCentre:$('triangleCentre')?.value||'r',labels:$('domainLabels')?.value||'numbers',arrowClass:Number($('domainArrowClass')?.value||1),orientation:$('domainOrientation')?.value||'reverse',p:Number($('domainP')?.value||7),q:Number($('domainQ')?.value||3),r:Number($('domainR')?.value||7),saved:[...($('domainSaved')?.selectedOptions||[])].map(x=>x.value)};}
+function syncDomainOptions(o){const opts=o?{preset:o.preset||'custom',kind:o.kind||'reflection',regularPreset:o.regularPreset||'wiman1',layers:o.layers===undefined?1:objectNumber(o.layers),genus:o.preset==='triangleSurface'?triangleGenusValue(o):domainGenusValue(o),triangleFamily:o.triangleFamily||null,triangleId:o.triangleId||'T2.1',triangleCentre:o.triangleCentre||'r',labels:o.sideLabels||'numbers',arrowClass:o.arrowClass||1,orientation:o.orientation||'reverse',p:o.p||7,q:o.q||3,r:o.r||7,saved:o.generators||[]}:{preset:'custom',kind:'surface',regularPreset:'wiman1',layers:1,genus:2,triangleFamily:null,triangleId:'T2.1',triangleCentre:'r',labels:'numbers',arrowClass:1,orientation:'reverse',p:7,q:3,r:7,saved:[]};if(o?.preset==='triangleSurface')opts.triangleId=o.triangleActionId||opts.triangleId;triangleFamily=o?.triangleFamily||null;
+ if(['triangleSurface','regularPolygon'].includes(opts.preset))opts.kind='surface';if(['pq','pqr'].includes(opts.preset))opts.kind='reflection';if(opts.preset==='regularPolygon')opts.genus=Math.min(regularGenusLimit(opts),opts.genus);
  const menu=$('domainPreset');if(menu){menu.replaceChildren();for(const[value,name]of domainPresetOptions(opts.preset))menu.appendChild(new Option(name,value));}
- for(const[k,id]of Object.entries({preset:'domainPreset',kind:'domainKind',layers:'domainLayers',genus:'domainGenus',labels:'domainLabels',arrowClass:'domainArrowClass',orientation:'domainOrientation',p:'domainP',q:'domainQ',r:'domainR'})){if($(id))$(id).value=opts[k];}if($('domainSaved')){$('domainSaved').replaceChildren();for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=opts.saved.includes(iso.id);$('domainSaved').appendChild(op);} }syncTriangleChoices(opts);
- const reflection=opts.kind==='reflection',saved=opts.kind==='saved',fixed=['triangleSurface','pq','pqr'].includes(opts.preset),orientation=opts.kind==='surface'&&['custom','klein','bolza'].includes(opts.preset)||opts.kind==='surface'&&String(opts.preset).startsWith('g');
- if($('domainKind'))$('domainKind').disabled=fixed;if($('domainPqrFields'))$('domainPqrFields').hidden=!reflection||!['pq','pqr'].includes(opts.preset);if($('domainRLabel'))$('domainRLabel').hidden=opts.preset!=='pqr';if($('domainGenusRow'))$('domainGenusRow').hidden=!['wiman1','wiman2'].includes(opts.preset);if($('domainSavedRow'))$('domainSavedRow').hidden=!saved;if($('domainLabelsRow'))$('domainLabelsRow').hidden=reflection;if($('domainArrowTypeLabel'))$('domainArrowTypeLabel').hidden=reflection||opts.labels!=='arrows';if($('domainOrientationRow'))$('domainOrientationRow').hidden=!orientation;if($('domainOrientation'))$('domainOrientation').disabled=!orientation;
- if($('domainStatus'))$('domainStatus').textContent=saved?'Choose one or more saved isometries, then click the canvas.':reflection?'Click the canvas to construct the reflection layers.':opts.preset==='custom'?'Select a polygon, then click its two sides.':opts.preset==='triangleSurface'?'Click the canvas to place the selected Dirichlet domain and expand its layers.':'Click the canvas to place the current domain and expand vertex-corona layers.';}
-function domainOptionChanged(){const opts=domainOptionValues(),alias=triangleAlias(opts.preset,opts.genus),selectedDomain=editTargets().find(o=>o.type==='fundamental'),family=alias?opts.preset:(selectedDomain?.triangleFamily||triangleFamily)==='wiman1'?'wiman1':null;if(opts.preset==='triangleSurface')opts.kind='surface';if(['pq','pqr'].includes(opts.preset))opts.kind='reflection';if(alias){opts.preset='triangleSurface';opts.kind='surface';opts.triangleId=alias;opts.genus=HyperTriangle.recordOf(alias).genus;}if(family){const id=triangleAlias(family,opts.genus);if(id)opts.triangleId=id;opts.triangleFamily=family;}if(selectedDomain){const before=snapshot(),reshaped=opts.preset!==selectedDomain.preset||opts.genus!==domainGenusValue(selectedDomain)||opts.triangleId!==selectedDomain.triangleId||opts.triangleCentre!==(selectedDomain.triangleCentre||'r');if(opts.preset!=='custom'&&reshaped)selectedDomain.sideNumbers=HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers;Object.assign(selectedDomain,{preset:opts.preset,kind:opts.kind,layers:opts.layers,genus:opts.genus,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,sideLabels:opts.labels,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved});commit(before);syncDomainOptions(selectedDomain);return;}syncDomainOptions({...opts,sideLabels:opts.labels,generators:opts.saved});}
+ for(const[k,id]of Object.entries({preset:'domainPreset',kind:'domainKind',regularPreset:'regularPolygonPreset',layers:'domainLayers',genus:'domainGenus',labels:'domainLabels',arrowClass:'domainArrowClass',orientation:'domainOrientation',p:'domainP',q:'domainQ',r:'domainR'})){if($(id))$(id).value=opts[k];}if($('domainSaved')){$('domainSaved').replaceChildren();for(const iso of state.objects.filter(x=>x.type==='isometry')){const op=document.createElement('option');op.value=iso.id;op.textContent=iso.label;op.selected=opts.saved.includes(iso.id);$('domainSaved').appendChild(op);} }syncTriangleChoices(opts);
+ const reflection=opts.kind==='reflection',saved=opts.kind==='saved',fixed=['triangleSurface','regularPolygon','pq','pqr'].includes(opts.preset),regular=opts.preset==='regularPolygon',orientation=!regular&&opts.kind==='surface'&&['custom','klein','bolza'].includes(opts.preset)||!regular&&opts.kind==='surface'&&String(opts.preset).startsWith('g'),genus=regular||['wiman1','wiman2'].includes(opts.preset);
+ if($('domainKind'))$('domainKind').disabled=fixed;if($('regularPolygonFields'))$('regularPolygonFields').hidden=!regular;if($('regularPolygonNote')){$('regularPolygonNote').hidden=!regular;$('regularPolygonNote').textContent=regular?regularPolygonNoteText(opts):'';$('regularPolygonNote').title=$('regularPolygonNote').textContent;}if($('domainPqrFields'))$('domainPqrFields').hidden=!reflection||!['pq','pqr'].includes(opts.preset);if($('domainRLabel'))$('domainRLabel').hidden=opts.preset!=='pqr';if($('domainGenusRow')){$('domainGenusRow').hidden=!genus;$('domainGenus').max=String(regular?regularGenusLimit(opts):8);}if($('domainSavedRow'))$('domainSavedRow').hidden=!saved;if($('domainLabelsRow'))$('domainLabelsRow').hidden=reflection;if($('domainArrowTypeLabel'))$('domainArrowTypeLabel').hidden=reflection||opts.labels!=='arrows';if($('domainOrientationRow'))$('domainOrientationRow').hidden=!orientation;if($('domainOrientation'))$('domainOrientation').disabled=!orientation;
+ if($('domainStatus'))$('domainStatus').textContent=saved?'Choose one or more saved isometries, then click the canvas.':reflection?'Click the canvas to construct the reflection layers.':opts.preset==='custom'?'Select a polygon, then click its two sides.':opts.preset==='triangleSurface'?'Click the canvas to place the selected Dirichlet domain and expand its layers.':regular?'Click the canvas to place this regular-polygon surface and expand its layers.':'Click the canvas to place the current domain and expand vertex-corona layers.';}
+function domainOptionChanged(){const opts=domainOptionValues(),alias=triangleAlias(opts.preset,opts.genus),selectedDomain=editTargets().find(o=>o.type==='fundamental'),family=alias?opts.preset:(selectedDomain?.triangleFamily||triangleFamily)==='wiman1'?'wiman1':null;if(['triangleSurface','regularPolygon'].includes(opts.preset))opts.kind='surface';if(['pq','pqr'].includes(opts.preset))opts.kind='reflection';if(opts.preset==='regularPolygon')opts.genus=Math.min(regularGenusLimit(opts),opts.genus);if(alias){opts.preset='triangleSurface';opts.kind='surface';opts.triangleId=alias;opts.genus=HyperTriangle.recordOf(alias).genus;}if(family){const id=triangleAlias(family,opts.genus);if(id)opts.triangleId=id;opts.triangleFamily=family;}if(selectedDomain){const before=snapshot(),reshaped=opts.preset!==selectedDomain.preset||opts.regularPreset!==(selectedDomain.regularPreset||'wiman1')||opts.genus!==domainGenusValue(selectedDomain)||opts.triangleId!==selectedDomain.triangleId||opts.triangleCentre!==(selectedDomain.triangleCentre||'r');if(opts.preset!=='custom'&&reshaped)selectedDomain.sideNumbers=domainSourceSideNumbers(opts);Object.assign(selectedDomain,{preset:opts.preset,kind:opts.kind,regularPreset:opts.regularPreset,layers:opts.layers,genus:opts.genus,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,sideLabels:opts.labels,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved});commit(before);syncDomainOptions(selectedDomain);return;}syncDomainOptions({...opts,sideLabels:opts.labels,generators:opts.saved});}
 
 function domainDataFor(o){
+ if(o.preset==='regularPolygon')return HyperDomain.preset(domainSourceKey(o),domainGenusValue(o));
  if(o.preset==='triangleSurface'||triangleAlias(o.preset,domainGenusValue(o)))return trianglePresetData(o);
  if(o.preset&&o.preset!=='custom'){const d=HyperDomain.preset(o.preset,domainGenusValue(o));if(d)return d;}
  if(o.parents?.length){const src=resolve(o.parents[0]);if(src?.points)return{points:src.points.map(z=>({x:z.x,y:z.y})),custom:true};return null;}
@@ -5345,7 +5353,7 @@ function domainResult(o){
  }
  const recipes=(o.sidePairs||[]).map(p=>[p.source,p.target,p.reflected?'reverse':'direct']),pairs=o.preset==='custom'?HyperDomain.makePairs(data.points,recipes):(data.pairs||[]);
  if(!pairs.length){const levels=[[{T:ISO.identity(),points:HyperDomain.clonePoints(data.points),word:[]}]];return{kind:'domain',preset:o.preset||'custom',domain:data.points,points:data.points,pairs,generators:[],levels,polygons:[data.points],sideNumbers:o.sideNumbers||data.sideNumbers||data.points.map((_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1),validation:{type:'warning',valid:false,text:'Choose two polygon sides to add a pairing.',cycles:[]}};}
- const exact=String(o.preset).startsWith('g')||o.preset==='bolza',generators=[...HyperDomain.augmentPairs(data.points,pairs).values()],levels=exact?HyperDomain.normalSurfaceLayers(data.points,pairs,layers):HyperDomain.genericLayers(data.points,generators,layers);
+ const exact=String(domainSourceKey(o)).startsWith('g')||domainSourceKey(o)==='bolza',generators=[...HyperDomain.augmentPairs(data.points,pairs).values()],levels=exact?HyperDomain.normalSurfaceLayers(data.points,pairs,layers):HyperDomain.genericLayers(data.points,generators,layers);
  return{kind:'domain',preset:o.preset||'custom',domain:data.points,points:data.points,pairs,generators,levels,polygons:levels.flat().map(rec=>rec.points),validation:HyperDomain.validateSurface(data.points,pairs),sideNumbers:o.sideNumbers||data.sideNumbers||data.points.map((_,side)=>pairs.find(p=>p.source===side||p.target===side)?.index??side+1)};
 }
 function domainSideLabelData(o,r){if(!r||r.kind!=='domain'||(o.sideLabels||'numbers')==='none')return[];const mode=o.sideLabels||'numbers',centre=centroid(r.domain),labels=[];const labelsBySide=new Map();for(const p of r.pairs)for(const [side,other]of[[p.source,p.target],[p.target,p.source]]){if(labelsBySide.has(side))continue;const a=r.domain[side],b=r.domain[(side+1)%r.domain.length],mid=H.lerp(a,b,.5),out=H.unit(H.sub(mid,centre)),point=H.add(mid,H.scale(out,.045));let text;
@@ -6343,14 +6351,19 @@ function domainNumberText(o,r){return(o.sideNumbers||r?.sideNumbers||[]).join(',
 function domainNumberList(text,n){const values=String(text).split(/[\s,]+/).filter(Boolean).map(Number);if(values.length!==n||values.some(v=>!Number.isInteger(v)||v<1))throw Error(`Enter ${n} positive side numbers separated by commas.`);return values;}
 function domainInspector(root,o){const r=resolve(o.id),report=document.createElement('div');report.className='small';report.id='domainValidity';report.textContent=(r&&r.validation?.text)||'Choose a domain and generators.';root.appendChild(report);
  const select=(id,text,value,options,change)=>{const lab=document.createElement('label');lab.className='ovrow';lab.textContent=text;const control=document.createElement('select');control.id=id;for(const[v,name]of options){const op=document.createElement('option');op.value=String(v);op.textContent=name;control.appendChild(op);}control.value=String(value);control.onchange=()=>{const before=snapshot();change(control.value);commit(before);syncDomainOptions(o);updateInspector();};lab.appendChild(control);root.appendChild(lab);return control;};
- select('domainPanelPreset','Domain',o.preset||'custom',domainPresetOptions(o.preset||'custom'),v=>{o.preset=v;if(v==='triangleSurface')o.kind='surface';if(['pq','pqr'].includes(v))o.kind='reflection';if(v!=='custom')o.sideNumbers=HyperDomain.preset(v,domainGenusValue(o))?.sideNumbers;else delete o.sideNumbers;});
+ select('domainPanelPreset','Domain',o.preset||'custom',domainPresetOptions(o.preset||'custom'),v=>{o.preset=v;if(['triangleSurface','regularPolygon'].includes(v))o.kind='surface';if(['pq','pqr'].includes(v))o.kind='reflection';if(v!=='custom')o.sideNumbers=domainSourceSideNumbers(o);else delete o.sideNumbers;});
  if(o.preset==='triangleSurface'){
   const actions=triangleActionsAtGenus(triangleGenusValue(o));
   select('domainPanelTriangleGenus','Genus',triangleGenusValue(o),[2,3,4,5,6,7].map(g=>[g,String(g)]),v=>{o.genus=Number(v);o.triangleId=o.triangleFamily&&triangleAlias(o.triangleFamily,o.genus)||triangleActionsAtGenus(o.genus)[0].label;delete o.sideNumbers;});
   select('domainPanelTriangleSurface','Surface',o.triangleId||actions[0].label,actions.map(a=>[a.label,triangleChoice(a)]),v=>{o.triangleId=v;delete o.triangleActionId;o.genus=HyperTriangle.recordOf(v).genus;delete o.sideNumbers;});
   select('domainPanelTriangleCentre','Domain centre',o.triangleCentre||'r',[['r','r'],['p','p'],['q','q']],v=>{o.triangleCentre=v;});
  }
- const panelKind=select('domainPanelKind','Generators',o.kind||'reflection',[['surface','Side pairings'],['reflection','Reflections'],['saved','Saved isometries']],v=>Object.assign(o,{kind:v}));panelKind.disabled=['triangleSurface','pq','pqr'].includes(o.preset);
+ if(o.preset==='regularPolygon'){
+  select('domainPanelRegularPreset','Regular surface',o.regularPreset||'wiman1',[['wiman1','Wiman type I'],['wiman2','Wiman type II'],['standard','Standard 4g-gon']],v=>{o.regularPreset=v;o.genus=Math.min(regularGenusLimit(o),domainGenusValue(o));o.sideNumbers=domainSourceSideNumbers(o);});
+  select('domainPanelRegularGenus','Genus',domainGenusValue(o),Array.from({length:regularGenusLimit(o)-1},(_,i)=>[i+2,String(i+2)]),v=>{o.genus=Number(v);o.sideNumbers=domainSourceSideNumbers(o);});
+  const note=document.createElement('div');note.className='small';note.id='domainPanelRegularNote';note.textContent=regularPolygonNoteText(o);root.appendChild(note);
+ }
+ const panelKind=select('domainPanelKind','Generators',o.kind||'reflection',[['surface','Side pairings'],['reflection','Reflections'],['saved','Saved isometries']],v=>Object.assign(o,{kind:v}));panelKind.disabled=['triangleSurface','regularPolygon','pq','pqr'].includes(o.preset);
  if(['wiman1','wiman2'].includes(o.preset))field(root,'Genus',domainGenusValue(o),v=>{const b=snapshot();o.genus=Math.max(2,Math.min(8,parseInt(v)||2));o.sideNumbers=HyperDomain.preset(o.preset,o.genus)?.sideNumbers;commit(b);});
  field(root,o.kind==='reflection'?'Layers':'Layers (vertex coronas)',objectNumber(o.layers)||1,v=>{const b=snapshot();o.layers=Math.max(1,Math.min(8,parseInt(v)||1));commit(b);});
  const panelLabels=select('domainPanelLabels','Side labels',o.sideLabels||'numbers',[['numbers','Numbers'],['letters','Letters with inverses'],['arrows','Paired arrows'],['none','None']],v=>Object.assign(o,{sideLabels:v})),panelArrow=select('domainPanelArrow','Arrow family',o.arrowClass||1,[[1,'Single'],[2,'Double'],[3,'Triple']],v=>Object.assign(o,{arrowClass:Number(v)})),panelOrientation=select('domainPanelOrientation','Side-map orientation',o.orientation||'reverse',[['reverse','orientation-reversing'],['direct','orientation-preserving']],v=>Object.assign(o,{orientation:v}));panelLabels.closest('label').hidden=o.kind==='reflection';panelArrow.closest('label').hidden=o.kind==='reflection'||o.sideLabels!=='arrows';panelOrientation.closest('label').hidden=o.kind!=='surface'||!['custom','klein','bolza'].includes(o.preset)&&!String(o.preset).startsWith('g');
@@ -6365,7 +6378,7 @@ function domainInspector(root,o){const r=resolve(o.id),report=document.createEle
 
  const title=document.createElement('div');title.className='small';title.textContent='Axis of a word (a, b, A = a⁻¹; side numbers with ⁻¹)';root.appendChild(title);const word=document.createElement('input');word.id='groupWordInput';word.value='a b A B';word.spellcheck=false;root.appendChild(word);const button=document.createElement('button');button.type='button';button.id='groupWordAxis';button.className='wide small';button.textContent='Draw axis of word';button.onclick=()=>createAxisObject(o.id,word.value);root.appendChild(button);
 }
-function domainClipOptionName(o){const names={g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',custom:'Custom domain'},triangle=o.preset==='triangleSurface'?triangleChoice(HyperTriangle.recordOf(o.triangleId||'T2.1')):null,wiman=['wiman1','wiman2'].includes(o.preset)?`Wiman type ${o.preset==='wiman1'?'I':'II'}, g = ${domainGenusValue(o)}`:null;return o.label||(o.type==='fundamental'?(triangle||wiman||names[o.preset]||'Legacy fundamental domain')+' ('+o.id+')':'Polygon ('+o.id+')');}
+function domainClipOptionName(o){const names={g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon',pq:'Reflection {p,q}',pqr:'Reflection (P,Q,R)',custom:'Custom domain'},triangle=o.preset==='triangleSurface'?triangleChoice(HyperTriangle.recordOf(o.triangleId||'T2.1')):null,regular=o.preset==='regularPolygon'?regularPolygonNoteText(o):null,wiman=['wiman1','wiman2'].includes(o.preset)?`Wiman type ${o.preset==='wiman1'?'I':'II'}, g = ${domainGenusValue(o)}`:null;return o.label||(o.type==='fundamental'?(triangle||regular||wiman||names[o.preset]||'Legacy fundamental domain')+' ('+o.id+')':'Polygon ('+o.id+')');}
 
 function appendClipDomainControl(root,targets){if(targets.every(o=>o.type==='triangleTiling'&&o.triangleActionId))return;const first=targets[0],value=first&&first.clipId||'',lab=document.createElement('label');lab.className='ovrow';lab.textContent='Show only inside';const select=document.createElement('select');select.id='clipToDomain';select.appendChild(new Option('Whole scene',''));for(const o of state.objects.filter(x=>(x.type==='polygon'||x.type==='fundamental')&&!targets.includes(x))){select.appendChild(new Option(domainClipOptionName(o),o.id));}select.value=value;select.onchange=()=>{const before=snapshot();for(const o of targets)if(select.value){const fresh=!o.clipId,changed=o.clipId!==select.value;o.clipId=select.value;if(fresh)o.fillDomain=true;if(changed&&o.type==='tessellation'){delete o.rotation;delete o.rotationCentre;}}else{delete o.clipId;delete o.fillDomain;}commit(before);};lab.appendChild(select);root.appendChild(lab);
  if(targets.length===1&&first.type==='tessellation'){const row=document.createElement('label');row.className='ovrow';row.textContent='Fill domain';const check=document.createElement('input');check.type='checkbox';check.id='fillDomain';check.dataset.fillDomain='1';check.checked=!!first.clipId&&(first.fillDomain??true);check.disabled=!first.clipId;check.onchange=()=>{const before=snapshot();first.fillDomain=check.checked;commit(before);};row.appendChild(check);root.appendChild(row);
@@ -6449,8 +6462,14 @@ function layerOrder(id,delta){const o=objectById(id);if(!o)return;const before=s
 // Enter activates, Escape or a click outside closes.
 let contextMenu=null;
 function extendObjectToGeodesic(id){const o=objectById(id);if(!o||!['segment','ray','arc'].includes(o.type))return null;const before=snapshot(),g=newObject('geodesic',{parents:o.type==='arc'?o.parents.slice(1,3):[...o.parents],mode:o.mode==='angleFrom'?'angleFrom':'through',angle:o.angle,direction:o.direction,style:o.style,override:o.override?{...o.override}:undefined});selected=new Set([g.id]);commit(before);message('Extended to a complete geodesic.');return g;}
-function trimChoices(geoId,pointId){const g=objectById(geoId),p=objectById(pointId);if(!g||g.type!=='geodesic'||!p||p.type!=='point')return[];const geo=resolve(geoId).geo,point=resolve(pointId).point;if(!geo||!point||Math.abs(H.abs(point)-1)<1e-7||H.pointToGeodesic(point,geo).distance>1e-7)return[];return g.parents.slice(0,2).map((id,which)=>{const anchor=objectById(id);return anchor&&anchor.type==='point'&&id!==pointId?{which,id:anchor.id,label:anchor.label||id+1}:null;}).filter(Boolean);}
-function trimGeodesicToPoint(geoId,pointId,which){const choices=trimChoices(geoId,pointId),choice=choices.find(x=>x.which===which),g=objectById(geoId);if(!choice)return message('Trim needs a different finite defining point on this geodesic.',true);const before=snapshot(),s=newObject('segment',{parents:[choice.id,pointId],mode:'through',style:g.style,override:g.override?{...g.override}:undefined});selected=new Set([s.id]);commit(before);return s;}
+function trimChoices(geoId,pointId){
+ const g=objectById(geoId),p=objectById(pointId);if(!g||!['geodesic','arc'].includes(g.type)||!p||p.type!=='point')return[];
+ if(g.type==='arc'&&objectById(g.parents[0])?.type!=='geodesic')return[];
+ const result=resolve(geoId),geo=result?.geo,point=resolve(pointId).point;if(!geo||!point||Math.abs(H.abs(point)-1)<1e-7||H.pointToGeodesic(point,geo).distance>1e-7)return[];
+ if(g.type==='arc'){const f=H.canonical(geo),x=f.phi(point).x,a=f.phi(result.from).x,b=f.phi(result.to).x;if(x<Math.min(a,b)-1e-7||x>Math.max(a,b)+1e-7)return[];}
+ return g.parents.slice(g.type==='arc'?1:0,g.type==='arc'?3:2).map((id,which)=>{const anchor=objectById(id);return anchor&&anchor.type==='point'&&id!==pointId?{which,id:anchor.id,label:anchor.label||id+1}:null;}).filter(Boolean);
+}
+function trimGeodesicToPoint(geoId,pointId,which){const choices=trimChoices(geoId,pointId),choice=choices.find(x=>x.which===which),g=objectById(geoId);if(!choice)return message('Trim needs a different finite defining point on this geodesic or arc.',true);const before=snapshot(),s=newObject('segment',{parents:[choice.id,pointId],mode:'through',style:g.style,override:g.override?{...g.override}:undefined}),dependents=state.objects.some(o=>o.id!==g.id&&(o.parents.includes(g.id)||(o.components||[]).includes(g.id)));if(dependents)g.visible=false;else state.objects=state.objects.filter(o=>o.id!==g.id);selected=new Set([s.id]);commit(before);return s;}
 function contextCanCentre(){const ids=contextIds();return ids.length>0&&!!centreTarget(ids);}
 function contextHasSavedIsometries(){return state.objects.some(o=>o.type==='isometry')&&applySourceIds(contextIds()).length>0;}
 function makeContextStyleItems(){const style=[{header:'Apply style'},...STYLE_KEYS.map(k=>({label:k,action:()=>setStyleName(contextIds(),k)})),{header:'Preset'},...PRESET_NAMES.map(n=>({label:STYLE_PRESETS[n].label,action:()=>{const b=snapshot();state.styles=clonePreset(n);commit(b);renderStyles();}}))],curveTypes=['geodesic','segment','ray','arc','circle','hypercycle','horocycle','polygon','commonPerp'],targets=contextIds().map(objectById);if(targets.every(o=>curveTypes.includes(o.type)||o.type==='image'&&curveTypes.includes(o.sourceType)))style.push({header:'Arrows'},...ARROW_MODES.map(v=>({id:'arrows-'+v,label:v==='middle2'?'middle ×2':v,action:()=>setOverride(contextIds(),'arrows',v)})));if(targets.every(o=>['segment','arc','polygon'].includes(o.type)||o.type==='image'&&['segment','arc','polygon'].includes(o.sourceType)))style.push({header:'Ticks'},...TICK_COUNTS.map(v=>({id:'ticks-'+v,label:v?String(v):'none',action:()=>setOverride(contextIds(),'ticks',v)})));if(targets.every(o=>o.type==='measure'&&measureData(o).kind==='angle'))style.push({header:'Angle marks'},...ANGLE_MARK_MODES.map(v=>({id:'marks-'+v,label:v,action:()=>setOverride(contextIds(),'marks',v)})));style.push({header:'Reset'},{id:'reset-all',label:'Reset all overrides',action:()=>resetAllOverrides(contextIds())});return style;}
@@ -6463,7 +6482,7 @@ const CONTEXT_ITEMS=[
  {id:'points',when:()=>contextIds().every(id=>objectById(id)?.type==='point'),label:'Points',submenu:()=>[{header:'Size'},{label:'tiny',action:()=>setOverride(contextIds(),'pointSize',2)},{label:'normal',action:()=>setOverride(contextIds(),'pointSize',3)},{label:'large',action:()=>setOverride(contextIds(),'pointSize',5)},{header:'Shape'},...POINT_SHAPES.map(sh=>({label:sh,action:()=>setOverride(contextIds(),'pointShape',sh)}))]},
  {id:'style',label:'Style',submenu:makeContextStyleItems},
  ()=>{const ids=contextIds();if(ids.length!==1)return null;const o=objectById(ids[0]);return['segment','ray'].includes(o?.type)||o?.type==='arc'&&!!resolve(o.id)?.geo?{id:'extend',label:'Extend to complete geodesic',action:()=>extendObjectToGeodesic(ids[0])}:null;},
- ()=>{const ids=contextIds();if(ids.length!==2)return null;const geo=ids.find(id=>objectById(id)?.type==='geodesic'),point=ids.find(id=>objectById(id)?.type==='point'),choices=geo&&point&&trimChoices(geo,point);if(!choices?.length)return null;return{id:'trim',label:'Trim to selected point',submenu:()=>choices.map(choice=>({id:'trim-'+choice.which,label:'From '+choice.label+' to selected point',action:()=>trimGeodesicToPoint(geo,point,choice.which)}))};},
+ ()=>{const ids=contextIds();if(ids.length!==2)return null;const geo=ids.find(id=>['geodesic','arc'].includes(objectById(id)?.type)),point=ids.find(id=>objectById(id)?.type==='point'),choices=geo&&point&&trimChoices(geo,point);if(!choices?.length)return null;return{id:'trim',label:'Trim to selected point',submenu:()=>choices.map(choice=>({id:'trim-'+choice.which,label:'From '+choice.label+' to selected point',action:()=>trimGeodesicToPoint(geo,point,choice.which)}))};},
  ()=>contextIds().length===1&&['geodesic','segment','ray'].includes(objectById(contextIds()[0])?.type)&&surfaceDomains().length?{id:'continue-pairings',label:'Continue through pairings',action:()=>continueThroughPairings(contextIds()[0],surfaceDomains()[0].id)}:null,
  {id:'centre-here',when:contextCanCentre,label:'Centre here',action:()=>centreOnIds(contextIds())},
  {id:'centre-selection',when:contextCanCentre,label:'Centre on selection',action:()=>centreOnSelection()},
@@ -6580,7 +6599,7 @@ function constructionClick(ev){if(suppressRecentreClick){suppressRecentreClick=f
  case'fundamental':{
   const opts=domainOptionValues();
   if(opts.preset!=='custom'){
-   const made=addObject('fundamental',{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:HyperDomain.preset(opts.preset,opts.genus)?.sideNumbers,genus:opts.genus,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'});
+   const made=addObject('fundamental',{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:domainSourceSideNumbers(opts),genus:opts.genus,regularPreset:opts.regularPreset,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'});
    if(!made)break;const r=resolve(made.id);message(r.validation?.text||'Domain placed.');break;
   }
   o=requireType(ev,['polygon']);const hit=objectById(targetId(ev));if(!o&&hit?.type==='fundamental'){const parent=objectById(hit.parents[0]);if(parent?.type==='polygon')o=parent;}if(!o)return message('Choose a polygon first, or select a preset in Tool options.',true);
@@ -6870,7 +6889,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('newBtn').onclick=()=>{if(!state.dirty||confirm('Discard the current unsaved scene?'))startNewAutosave();};
  $('openBtn').onclick=()=>io.openText('.json,application/json',(text,name)=>{try{loadScene(text);activeFileName=name||null;autosaveSuppressed=false;syncHeader();flushAutosave();}catch(e){message(e.message,true);}});$('saveBtn').onclick=saveScene;
  $('sideCollapse').onclick=()=>setSideCollapsed(!sideCollapsed);$('centreSelectionBtn').onclick=centreOnSelection;$('zoomInBtn').onclick=()=>zoomView(1.25);$('zoomOutBtn').onclick=()=>zoomView(.8);for(const axis of['x','y'])initViewScrollbar(axis);
- for(const id of['domainPreset','domainKind','domainLayers','domainLabels','domainArrowClass','domainOrientation','domainP','domainQ','domainR','domainGenus','domainSaved','triangleGenus','triangleSurface','triangleCentre'])$(id).onchange=domainOptionChanged;syncDomainOptions();
+ for(const id of['domainPreset','domainKind','regularPolygonPreset','domainLayers','domainLabels','domainArrowClass','domainOrientation','domainP','domainQ','domainR','domainGenus','domainSaved','triangleGenus','triangleSurface','triangleCentre'])$(id).onchange=domainOptionChanged;syncDomainOptions();
  $('copyBtn').onclick=()=>writeClipboard(contextIds());$('cutBtn').onclick=()=>writeClipboard(contextIds(),true);$('pasteBtn').onclick=pasteStoredClipboard;$('duplicateBtn').onclick=()=>duplicateSelection();$('groupBtn').onclick=()=>makeSelectionGroup();$('ungroupBtn').onclick=()=>ungroupSelection();
  $('tikzBtn').onclick=openTikZExport;$('svgBtn').onclick=()=>io.saveText('hyperfig-figure.svg',exportSVG(),'image/svg+xml');$('copyTikZBtn').onclick=copyTikZ;$('copySvgBtn').onclick=copySVGToClipboard;$('shareBtn').onclick=shareSceneLink;$('pdfBtn').onclick=printFigure;$('pngBtn').onclick=()=>$('pngExportDialog').showModal();$('pngCancel').onclick=()=>$('pngExportDialog').close();$('pngForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await exportPNG($('pngScale').value,$('pngBackground').value);io.saveText('hyperfig-figure.png',result.blob,'image/png');$('pngExportDialog').close();message(`PNG exported at ${result.scale}× (${result.width}×${result.height}).`);}catch(err){message(err.message,true);}});
  $('exportBoundary').checked=exportPrefs.boundary;$('exportBoundary').onchange=e=>{exportPrefs.boundary=e.target.checked;saveExportPrefs();};$('svgMargin').value=Number(exportPrefs.svgMarginPx).toFixed(1);$('svgMargin').oninput=e=>{exportPrefs.svgMarginPx=Math.max(0,Number(e.target.value)||0);saveExportPrefs();};

@@ -88,28 +88,26 @@ const TRIANGLE_SURFACE_DATA=[
    "y^-5"
   ],
   "aliases": [
-   "T2.4"
-  ],
-  "name": "Wiman genus 2 curve (type I)",
-  "systole": 2.765143
- },
- {
-  "label": "T2.11",
-  "genus": 2,
-  "order": 5,
-  "signature": [
-   5,
-   5,
-   5
-  ],
-  "relators": [
-   "x^-2 * y^-1",
-   "y * x^-1 * y",
-   "x * z^-1"
-  ],
-  "aliases": [
+   "T2.4",
    "T2.11"
   ],
+  "triangleAliases": [
+   {
+    "label": "T2.11",
+    "signature": [
+     5,
+     5,
+     5
+    ],
+    "relators": [
+     "x^-2 * y^-1",
+     "y * x^-1 * y",
+     "x * z^-1"
+    ],
+    "order": 5
+   }
+  ],
+  "name": "Wiman genus 2 curve (type I)",
   "systole": 2.765143
  },
  {
@@ -1185,31 +1183,27 @@ const TRIANGLE_SURFACE_DATA=[
    "z^-12"
   ],
   "aliases": [
-   "T5.7"
-  ],
-  "systole": 3.325772
- },
- {
-  "label": "T5.15",
-  "genus": 5,
-  "order": 24,
-  "signature": [
-   2,
-   12,
-   12
-  ],
-  "relators": [
-   "x^2",
-   "x * y * z",
-   "x * z * y",
-   "y^-1 * z^3 * y^-7 * z"
-  ],
-  "aliases": [
+   "T5.7",
    "T5.15",
    "T5.25",
    "T5.29"
   ],
   "triangleAliases": [
+   {
+    "label": "T5.15",
+    "signature": [
+     2,
+     12,
+     12
+    ],
+    "relators": [
+     "x^2",
+     "x * y * z",
+     "x * z * y",
+     "y^-1 * z^3 * y^-7 * z"
+    ],
+    "order": 24
+   },
    {
     "label": "T5.25",
     "signature": [
@@ -1952,9 +1946,25 @@ const TRIANGLE_SURFACE_DATA=[
   ],
   "aliases": [
    "T6.7",
+   "T6.17",
    "T6.23"
   ],
   "triangleAliases": [
+   {
+    "label": "T6.17",
+    "signature": [
+     3,
+     8,
+     8
+    ],
+    "relators": [
+     "x^3",
+     "x * y * z",
+     "y * x^-1 * z",
+     "y^-8"
+    ],
+    "order": 24
+   },
    {
     "label": "T6.23",
     "signature": [
@@ -1970,26 +1980,6 @@ const TRIANGLE_SURFACE_DATA=[
     ],
     "order": 24
    }
-  ],
-  "systole": 4.188532
- },
- {
-  "label": "T6.17",
-  "genus": 6,
-  "order": 24,
-  "signature": [
-   3,
-   8,
-   8
-  ],
-  "relators": [
-   "x^3",
-   "x * y * z",
-   "y * x^-1 * z",
-   "y^-8"
-  ],
-  "aliases": [
-   "T6.17"
   ],
   "systole": 4.188532
  },
