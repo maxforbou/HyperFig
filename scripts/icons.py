@@ -1,7 +1,7 @@
 """Toolbar and model icons for HyperFig, drawn from exact hyperbolic geometry.
 
-Usage: python scripts/icons.py          writes scripts/icons.json and updates index.html
-       python scripts/icons.py --check  exits 1 if index.html or icons.json is stale
+Usage: python scripts/icons.py          writes scripts/icons.json and updates hyperfig.html
+       python scripts/icons.py --check  exits 1 if hyperfig.html or icons.json is stale
 node scripts/generate-icons.mjs [--check] applies or checks the same icons.json.
 Style: 16x16 view box; inputs neutral (currentColor), the constructed result in the
 accent colour (class "result"); fills are separate "sf" shapes so outlines stay unfilled.
@@ -217,7 +217,7 @@ M['band']=path("M1.8 4h12.4M1.8 12h12.4","st thin")+path("M1.8 5.2C6 5.2 10 10.8
 
 import os,re,sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Non-tool buttons (replaced in index.html between <!-- GENERATED BUTTON ICON id --> markers, where present)
+# Non-tool buttons (replaced in hyperfig.html between <!-- GENERATED BUTTON ICON id --> markers, where present)
 B={}
 # Centre on selection: a point inside the disk moved to its centre
 _P=11.4+4.6j; _C=8+8j; _u=(_C-_P)/abs(_C-_P); _tip=_C-_u*1.0
@@ -229,7 +229,7 @@ B['snapToggle']=(path(f"M{P(_A)}L{P(_Bp)}","st")+path(f"M{P(_Q)}L{P(_foot)}","st
 
 data={'icons':I,'models':M,'buttons':B}
 jtext=json.dumps(data,indent=1,ensure_ascii=False)+"\n"
-html_path=os.path.join(ROOT,'index.html'); html=open(html_path,encoding='utf8').read()
+html_path=os.path.join(ROOT,'hyperfig.html'); html=open(html_path,encoding='utf8').read()
 _t=html.index('const TOOLS=['); tools=re.findall(r"\['(\w+)',",html[_t:html.index('];',_t)])
 def js(s): return json.dumps(s,ensure_ascii=False)
 block='/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+',\n'.join(f' {k}:{js(v)}' for k,v in I.items() if k in tools)+'\n};\n/* END GENERATED HYPERBOLIC ICONS */'
