@@ -29,7 +29,9 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 .pattern svg{display:block;width:100%;height:46px}
 .pattern .pattern-name{font-size:12px;font-weight:600;letter-spacing:.04em}
 .patterns{grid-template-columns:repeat(4,1fr)}
-.right-angle{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:11px;white-space:nowrap}
+.vertex-mode{display:inline-flex;align-items:center;gap:0;flex:0 0 auto}.vertex-mode button{font-size:10px;line-height:1.45;padding:2px 5px;border-radius:0}.vertex-mode button:first-child{border-radius:3px 0 0 3px}.vertex-mode button:last-child{border-radius:0 3px 3px 0}.vertex-mode button.active{background:var(--sel);color:var(--accent);border-color:var(--accent)}
+.quantity-row{flex-wrap:wrap}.quantity-row>.vertex-value{flex:1 0 100%;min-width:0}.crossed-control{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.crossed-control[hidden]{display:none}
+.patterns{max-width:100%}.preset-heading{font-size:11px;color:var(--muted)}
 .right-angle input{width:auto;margin:0}
 .ideal-pair{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:11px;white-space:nowrap}
 .ideal-pair input{width:auto;margin:0}
@@ -48,10 +50,10 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 </style></head><body>
 <header><a class="brand" href="hyperfig.html" title="Open HyperFig">HyperFig</a><h1>HyperTrig · Generalized triangles</h1><button id="saveBtn" title="Save inputs as JSON">Save</button><button id="loadBtn">Load</button><button id="svgBtn">Export SVG</button><button id="tikzBtn">Export TikZ</button><button id="themeBtn">Dark</button><a id="openHyperFig" href="hyperfig.html">Open in HyperFig</a><a id="helpLink" href="docs.html#gtriangles" target="_blank" rel="noopener">Help</a></header>
 <div id="layout"><aside id="panel">
-<h2>Intersection pattern</h2><div id="patterns" class="patterns"></div>
-<div class="row hint"><span id="dofText"></span><span class="crossed-state" id="crossedState" aria-live="polite"></span></div>
+<div class="row hint"><span id="dofText"></span><label id="crossedToggle" class="crossed-control" for="crossed"><input id="crossed" type="checkbox"> Crossed</label><span class="crossed-state" id="crossedState" aria-live="polite"></span></div>
 <h2>Data</h2><div class="schematic"><div id="pairNames" class="hint"></div><div class="gtri-data-layout"><div id="gtriPanelDiagram" class="gtri-guide" aria-live="polite"></div><div id="quantityInputs"></div></div></div>
-<div class="hint">I: intersecting (angle) · U: ultraparallel (orthogeodesic distance). At a vertex enter 0 for an asymptotic (ideal) pair (it counts as one datum), or π/2 for a right angle. Clearing the field or entering a nonzero value restores the ordinary pair.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
+<div class="hint">Choose Angle for an intersecting vertex or Distance for ultraparallel sides and their common perpendicular. 0 in either mode makes an ideal vertex. π/2 in Angle mode marks a right angle.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
+<div class="preset-heading">Preset patterns</div><div id="patterns" class="patterns"></div>
 <div id="status" role="status">Enter data, then solve.</div><div class="actions"><button id="solveBtn" class="primary">Solve and draw</button></div>
 <h2>Solutions</h2><div id="solutions" class="hint">No solution computed.</div>
 <h2>Identities used</h2><div id="identities"></div>
@@ -245,14 +247,28 @@ function candidates(name,crossed){
  return [...name].map((_,i)=>[.7,.95,1.15,.08,3.02,3,.08].map(v=>[i,v]));
 }
 function figure(name,crossed){
- if(!engine().patterns.some(p=>p.name===name))throw Error('Unknown pattern '+name);
- if(crossed&&!name.includes('U'))throw Error('This pattern has no crossed variant');
+ if(typeof name!=='string'||!/^[IUA]{3}$/.test(name))throw Error('Unknown pattern '+name);
+ // A vertex-specific toggle may produce a noncanonical permutation such as UIU.
+ // The engine accepts a definition object with the same types, so labels never move.
+ const pattern=engine().patterns.some(p=>p.name===name)?name:{name,types:[...name],ideal:[...name].filter(t=>t==='A').length,dof:3-[...name].filter(t=>t==='A').length,crossable:name.includes('U')};
+ if(crossed&&!name.includes('U'))throw Error('No crossed representative is available for this pattern.');
  for(const v of candidates(name,crossed)){
-  let f;try{f=engine().figure({pattern:name,crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
+  let f;try{f=engine().figure({pattern, crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
   if(!crossed||f.crossings.some(Boolean))return f;
  }
- // A deterministic wider search handles crossed IAU, AAU and AUU without inventing a second geometry engine.
- for(let a=.08;a<3.1;a+=.24){const us=[.6,.9,1.2,1.6,2.03,2.8];const v=[...name].map((t,i)=>{const j=(i+Math.floor(a*17))%3;return t==='I'?[a,Math.PI-a,.08,3.02][j%4]:t==='U'?us[(j+Math.floor(a*11))%us.length]:0;});let f;try{f=engine().figure({pattern:name,crossed:true,gramCrossed:true,vertices:v});}catch(e){continue;}if(f.crossings.some(Boolean))return f;}
+ // In particular, a zero-turned ideal vertex needs data accepted by the solver, not just
+ // any positive angle and distance. Use exact solver results for the representative too.
+ const v=[...name].map(t=>t==='A'?0:t==='I'?.8:.9),solved=engine().solve(pattern,!!crossed,v);
+ if(solved.ok){const f=engine().figure(solved.solutions[0]);if(!crossed||f.crossings.some(Boolean))return f;}
+ // Arbitrary permutations of I/U/A need a wider representative search too.
+ // Keep it deterministic: diagram snapshots must be stable between render calls.
+ let seed=0x9e3779b9;
+ for(let attempt=0;attempt<2000;attempt++){
+  const next=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+  const v=[...name].map(t=>t==='I'?.04+3.05*next():t==='U'?.005+3.0*next():0);
+  let f;try{f=engine().figure({pattern,crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
+  if(!crossed||f.crossings.some(Boolean))return f;
+ }
  throw Error('Representative figure unavailable for '+(crossed?'×':'')+name);
 }
 function feature(k,name,type,point,extra={}){return{index:k<3?k:k-3,key:name,name,type,colour:type==='side'?'#1769aa':'var(--draw-accent)',...extra};}
@@ -499,11 +515,15 @@ function refreshPatterns(){for(const b of document.querySelectorAll('.pattern'))
 // Tooltips: plain buttons name the figure; a crossed button says what is crossed, in the current wording.
 const BUTTON_TITLE={III:'III: triangle (three intersecting pairs)',IIU:'IIU: quadrilateral with two right angles',IUU:'IUU: pentagon with one right angle',UUU:'UUU: orthogonal hexagon',
  '×IIU':'×IIU: crossed quadrilateral (the orthogeodesic crosses the third geodesic)','×IUU':'×IUU: crossed pentagon (the orthogeodesic crosses the third geodesic)','×UUU':'×UUU: crossed hexagon (one geodesic separates the other two)'};
-function buildPatterns(){for(const variant of PICKER_BUTTONS){const name=variant.replace('×',''),isCrossed=variant.startsWith('×');const b=document.createElement('button');b.className='pattern'+(variant===currentPicker?' active':'');b.dataset.pattern=variant;b.dataset.name=name;b.dataset.crossed=isCrossed?'1':'0';b.innerHTML=`${patternIconSVG(name,isCrossed)}<span class="pattern-name">${variant}</span>`;b.title=BUTTON_TITLE[variant]||`${variant}: ${BASE_FIGURE[name]||'generalized triangle'}`;b.setAttribute('aria-label',BUTTON_TITLE[variant]||variant);b.setAttribute('aria-pressed',variant===currentPicker?'true':'false');b.onclick=()=>{setPickerButton(variant);setCrossed(isCrossed);currentPattern=name;rightAngles.clear();idealPairs.clear();clearInputs();refreshPanel();$('status').className='';$('status').textContent=isCrossed?'Crossed figures use their own data; enter the given data and press Solve.':'Plain figures: enter the given data and press Solve.';};$('patterns').appendChild(b);}}
+function buildPatterns(){for(const variant of PICKER_BUTTONS){const name=variant.replace('×',''),isCrossed=variant.startsWith('×');const b=document.createElement('button');b.className='pattern'+(variant===currentPicker?' active':'');b.dataset.pattern=variant;b.dataset.name=name;b.dataset.crossed=isCrossed?'1':'0';b.innerHTML=`${patternIconSVG(name,isCrossed)}<span class="pattern-name">${variant}</span>`;b.title=BUTTON_TITLE[variant]||`${variant}: ${BASE_FIGURE[name]||'generalized triangle'}`;b.setAttribute('aria-label',BUTTON_TITLE[variant]||variant);b.setAttribute('aria-pressed',variant===currentPicker?'true':'false');b.onclick=()=>{setPickerButton(variant);currentPattern=name;setCrossed(isCrossed);rightAngles.clear();idealPairs.clear();clearInputs();refreshPanel();$('status').className='';$('status').textContent=isCrossed?'Crossed figures use their own data; enter the given data and press Solve.':'Plain figures: enter the given data and press Solve.';};$('patterns').appendChild(b);}}
 // The crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
 const PICKER_BUTTONS=['III','IIU','×IIU','IUU','×IUU','UUU','×UUU'];
 function setPickerButton(variant){window.currentPicker=variant;for(const b of document.querySelectorAll('.pattern')){const on=b.dataset.pattern===variant;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');}}
-function setCrossed(on){window.crossedOn=!!on;document.documentElement.dataset.crossed=on?'1':'0';}
+function currentModeBase(){return currentPattern;}
+function syncCrossedControl(){const row=$('crossedToggle');if(row)row.hidden=!currentModeBase().includes('U');if(!currentModeBase().includes('U'))window.crossedOn=false;$('crossed').checked=!!window.crossedOn;document.documentElement.dataset.crossed=window.crossedOn?'1':'0';}
+function setCrossed(on){window.crossedOn=!!on;syncCrossedControl();$('crossedState').textContent=window.crossedOn?'crossed figure':'';renderGtriPanelDiagram();}
+function setVertexMode(k,mode){if(k<0||k>2||!['I','U'].includes(mode))return;currentPattern=currentPattern.slice(0,k)+mode+currentPattern.slice(k+1);rightAngles.delete(k);lastSolve=null;currentFigure=null;solutions=[];syncCrossedControl();for(const b of document.querySelectorAll(`[data-vertex-mode="${k}"]`)){const on=b.dataset.mode===mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}const input=$(`q${k}`);if(input){input.placeholder=mode==='I'?'pi/3, 0, or π/2':'acosh(2) or 0';input.title=mode==='I'?'Angle; 0 = ideal, π/2 = right angle':'Common-perpendicular distance; 0 = ideal';}checkInputs();renderSolutions();renderIdentities();renderGtriPanelDiagram();}
+function modeBaseFromPattern(name){return [...String(name).replace('×','')].map(t=>t==='I'?'I':'U').join('');}
 // Figure naming follows the current data, including typed right angles.
 // The figure's name (spec 3e) follows the internal pattern: an A vertex is an ideal pair of the page pattern.
 function figureName(){const internal=internalOfPage(),base=idealFigureName(internal);return base;}
@@ -516,9 +536,10 @@ function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)
  const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
 function quantityName(i){return i<3?(idealPairs.has(i)?'0':vertexNames[i]):sideNames[i-3];}
 function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;renderSolutions();renderFigure();}
-function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn);host.dataset.pattern=(window.crossedOn?'×':'')+name;GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
+function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();host.dataset.pattern=(window.crossedOn?'×':'')+name;try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn);GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
 function refreshPanel(){const previousQuantities=[...document.querySelectorAll('.quantity')].reduce((out,input)=>(out[input.dataset.i]=input.value,out),{});const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossedState').textContent=window.crossedOn?'crossed figure':'';$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
- for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false" title="0 = asymptotic (ideal), π/2 = right angle">`;const input=row.lastChild;input.dataset.gdFeature=GTRIDiagram.NAMES[i];row.style.setProperty('--gd-color',i<3?'var(--accent)':'#1769aa');
+ for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false" title="0 = asymptotic (ideal), π/2 = right angle">`;const input=row.lastChild;input.classList.add('vertex-value');input.dataset.gdFeature=GTRIDiagram.NAMES[i];row.classList.add('quantity-row');row.dataset.quantityIndex=String(i);
+ if(i<3){const modes=document.createElement('span');modes.className='vertex-mode';modes.setAttribute('role','group');modes.setAttribute('aria-label',vertexNames[i]+' quantity mode');for(const[type,text]of[['I','Angle'],['U','Distance']]){const b=document.createElement('button');b.type='button';b.dataset.vertexMode=String(i);b.dataset.mode=type;b.textContent=text;b.title=type==='I'?'Intersecting sides; enter the angle (0 or π/2 also accepted)':'Ultraparallel sides; enter their common-perpendicular distance (0 also accepted)';b.setAttribute('aria-pressed',String(currentModeBase()[i]===type));b.classList.toggle('active',currentModeBase()[i]===type);b.onclick=()=>setVertexMode(i,type);modes.appendChild(b);}row.insertBefore(modes,input);}row.style.setProperty('--gd-color',i<3?'var(--accent)':'#1769aa');
   if(fixed){input.value=fixed;input.disabled=i>=3;}else{if(previousQuantities[i]!==undefined)input.value=previousQuantities[i];input.placeholder=i<3&&currentPattern[i]==='I'?'pi/3, 0, or pi/2':'acosh(2) or 0';}
   input.oninput=()=>{input.dataset.source=input.value;let value=null;if(i<3&&input.value.trim()){try{value=evaluateFormula(input.value);}catch(e){}}
    if(i<3){const zero=value!==null&&Math.abs(value)<1e-12,right=value!==null&&Math.abs(value-Math.PI/2)<=1e-12&&currentPattern[i]==='I'&&!zero;if(zero!==idealPairs.has(i))setIdealPair(i,zero);if(right)rightAngles.add(i);else rightAngles.delete(i);}checkInputs();renderSolutions();renderIdentities();renderGtriPanelDiagram();};host.appendChild(row);}
@@ -641,13 +662,13 @@ function initTooltips(){const tip=document.createElement('div');tip.id='hyperTri
 const initialTheme=preferredTheme();document.documentElement.dataset.theme=initialTheme;$('themeBtn').textContent=initialTheme==='dark'?'Light':'Dark';
 initTooltips();setCrossed(false);setPickerButton('UUU');currentPattern='UUU';buildPatterns();refreshPanel();$('openHyperFig').onclick=e=>{e.preventDefault();const input=numericInputs(true),data={variant:(window.crossedOn?'×':'')+currentPattern,pattern:currentPattern,crossed:!!window.crossedOn,ideal:[...idealPairs],given:input.strings};window.open('hyperfig.html#gtri='+encodeURIComponent(JSON.stringify(data)),'_blank','noopener');};$('solveBtn').onclick=solveAndDraw;$('svgBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.svg',viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),true):figureSVG(currentFigure,Number($('rotate').value),true),'image/svg+xml');};$('tikzBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.tex',viewModel==='klein'?tikzKlein(currentFigure,Number($('rotate').value)):tikz(currentFigure,Number($('rotate').value)),'text/plain');};$('themeBtn').onclick=()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('hyperfig.theme',dark?'dark':'light');}catch(e){}$('themeBtn').textContent=dark?'Light':'Dark';renderFigure();};$('rotate').oninput=()=>{$('angleValue').textContent=$('rotate').value+'°';renderFigure();};
  function setView(v){viewModel=v==='klein'?'klein':'poincare';$('viewPoincare').classList.toggle('active',viewModel==='poincare');$('viewKlein').classList.toggle('active',viewModel==='klein');$('viewPoincare').setAttribute('aria-pressed',viewModel==='poincare'?'true':'false');$('viewKlein').setAttribute('aria-pressed',viewModel==='klein'?'true':'false');$('modelBadge').textContent=viewModel==='klein'?'Klein model':'Poincaré disk';renderFigure();}
- $('viewPoincare').onclick=()=>setView('poincare');$('viewKlein').onclick=()=>setView('klein');$('saveBtn').onclick=saveState;$('loadBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const s=GTRI.parseState(reader.result);
+ $('crossed').onchange=()=>setCrossed($('crossed').checked);syncCrossedControl();$('viewPoincare').onclick=()=>setView('poincare');$('viewKlein').onclick=()=>setView('klein');$('saveBtn').onclick=saveState;$('loadBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const s=GTRI.parseState(reader.result);
  // An internal pattern becomes the page pattern it belongs to, with its A vertices as ideal pairs (spec 3e).
- currentPattern=s.pagePattern&&PAGE_PATTERNS.includes(s.pagePattern)?s.pagePattern:pageBaseOfInternal(s.pattern);
+ currentPattern=modeBaseFromPattern(s.pagePattern&&PAGE_PATTERNS.includes(s.pagePattern)?s.pagePattern:pageBaseOfInternal(s.pattern));
  idealPairs=new Set(Array.isArray(s.ideal)?s.ideal.filter(k=>Number.isInteger(k)):[...internalIdealSet(s.pattern)]);
  document.querySelectorAll('.pattern').forEach(b=>{const on=b.dataset.pattern===currentPattern;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});setCrossed(!!s.crossed);setPickerButton((s.crossed?'×':'')+currentPattern);refreshPanel();clearInputs();s.given.forEach((v,i)=>{if(v!=null){$(`q${i}`).value=v;$(`q${i}`).disabled=false;}});checkInputs();solveAndDraw();if(s.legacyPattern)$('status').textContent=`Loaded an older file: pattern ${s.legacyPattern} is now ${s.pattern}.`;}catch(e){$('status').className='error';$('status').textContent=e.message;}};reader.readAsText(file);};
 // Scripted runs (the test suite) drive exactly the same functions the buttons call.
-window.GTRIPage={get pattern(){return currentPattern;},get ideal(){return [...idealPairs];},setCrossed:(on)=>{setCrossed(on);refreshPanel();},setIdeal:(k,on)=>{setIdealPair(k,on);refreshPanel();checkInputs();renderSolutions();renderIdentities();},solve:()=>solveAndDraw(),set:(i,v)=>{const e=$(`q${i}`);e.value=v;e.disabled=false;e.dispatchEvent(new Event('input',{bubbles:true}));},state:()=>({pattern:currentPattern,crossed:!!window.crossedOn,picker:window.currentPicker,ideal:[...idealPairs],solutions:solutions.map(x=>({pattern:x.pattern,quantities:x.quantities,display:x.displayQuantities})),figure:figureName(),internals:(typeof internalOfPage==='function'?internalOfPage():null),status:$('status').textContent}),pageSolve:(pp,ide,given,crossed)=>pageSolve(pp,ide,given,crossed)};
+window.GTRIPage={get pattern(){return currentPattern;},get ideal(){return [...idealPairs];},setMode:(k,mode)=>{setVertexMode(k,mode);},setCrossed:(on)=>{setCrossed(on);refreshPanel();},setIdeal:(k,on)=>{setIdealPair(k,on);refreshPanel();checkInputs();renderSolutions();renderIdentities();},solve:()=>solveAndDraw(),set:(i,v)=>{const e=$(`q${i}`);e.value=v;e.disabled=false;e.dispatchEvent(new Event('input',{bubbles:true}));},state:()=>({pattern:currentPattern,crossed:!!window.crossedOn,picker:window.currentPicker,ideal:[...idealPairs],solutions:solutions.map(x=>({pattern:x.pattern,quantities:x.quantities,display:x.displayQuantities})),figure:figureName(),internals:(typeof internalOfPage==='function'?internalOfPage():null),status:$('status').textContent}),pageSolve:(pp,ide,given,crossed)=>pageSolve(pp,ide,given,crossed)};
 // Page errors are shown in the status bar instead of vanishing into the console.
 window.addEventListener('error',e=>{const st=document.getElementById('status');if(st){st.className='error';st.textContent='Page error: '+(e.message||'unknown');}});
 // The opening figure is UUU with α = β = γ = acosh 2: the picker, the fields, the hint and the drawing agree.
