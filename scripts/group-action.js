@@ -70,6 +70,7 @@ function boundedElements(data,bound){
  return all;
 }
 function complete(data,L){
+ // The finite-search bound below is due to Craig D. Hodgson and Jeffrey R. Weeks.
  // If rho = max_{z in D} d(c,z), then a closed geodesic of length <= L has a lift
  // starting in D. Its endpoint lies in a translate in B(c,L,rho), and every tile met
  // by that lift lies in B(c,L,2rho). Thus only translations with d(c,gc) <= L+2rho

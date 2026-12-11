@@ -1,5 +1,5 @@
 // Internal finite triangle-group data (credited in README and offline documentation).
-// Duplicate actions were removed by comparing length spectra. Only one systole per surface is embedded.
+// Duplicate actions were removed offline. Only one systole per surface is embedded.
 const TRIANGLE_SURFACE_DATA=[
  {
   "label": "T2.2",
