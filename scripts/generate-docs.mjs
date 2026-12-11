@@ -7,6 +7,9 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const appPath=process.argv[2]||'hyperfig.html',outPath=process.argv[3]||'docs.html';
 const app=fs.readFileSync(appPath,'utf8');
+const versionMatch=app.match(/const HYPERFIG_VERSION='([^']+)'/);
+if(!versionMatch)throw Error('Missing the single HYPERFIG_VERSION declaration in '+appPath);
+const VERSION=versionMatch[1];
 function between(a,b){return app.slice(app.indexOf(a)+a.length,app.indexOf(b,app.indexOf(a)+a.length));}
 const metadataSource=[
  `const TOOLS=${between('const TOOLS=','const ICONS=')}`,
@@ -310,7 +313,7 @@ const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta n
 <p>This page is the offline reference for constructing, measuring, styling and exporting figures in HyperFig.</p>
 <div id="empty" hidden>No matching section or tool.</div>
 ${docsSections.join('\n')}
-<footer class="hint">Built from the current app. Coordinate figures are small inline SVGs, not screenshots.<details><summary>KaTeX licence (MIT)</summary><pre>${esc(lic)}</pre></details></footer>
+<footer class="hint"><strong>HyperFig ${esc(VERSION)}</strong> · <a href="CHANGELOG.md">Changelog</a><br>Built from the current app. Coordinate figures are small inline SVGs, not screenshots.<details><summary>KaTeX licence (MIT)</summary><pre>${esc(lic)}</pre></details></footer>
 </main></div><script>${script}</script></body></html>`;
 fs.writeFileSync(outPath,html, 'utf8');
 console.log(JSON.stringify({output:outPath,bytes:Buffer.byteLength(html),tools:TOOLS.length,shortcuts:TOOLS.filter(x=>x[2]).length,fonts:(katexCss.match(/data:font\/woff2/g)||[]).length}));
