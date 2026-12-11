@@ -32,7 +32,8 @@ owner confirms.
    off, bound to the repository; one builder chat; the house rules installed; fresh chats for reviews.
 5. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
    end to end before anything large.
-6. **Keep the lessons** ("Lessons" below) as rules from the start. Each one cost us at least a round.
+6. **Keep the lessons** ("Lessons" below) as rules from the start, and set up the code-health checks ("Code health
+   from day one") before the first feature. Each one cost us at least a round.
 7. Before the repository goes public, work through "Before making the repository public" with the owner.
 
 Never publish, push to a public place, create accounts or spend money without the owner's explicit yes for that action.
@@ -58,8 +59,11 @@ re-checked by someone else, and that caught most of the real problems.
    Agents commit under their own identity (e.g. `agent@localhost`). Otherwise your personal email ends up in the
    history, and removing it later means rewriting the history.
 3. Add a `.gitignore` for agents' scratch folders and skills (`.scratch/`, `.skill/`) from day one.
-4. Add a CI workflow that runs the test suites on `main`. It catches what a single agent run misses.
-5. Work on one branch (`main`). Side branches by different tools diverged and had to be merged by hand.
+4. Add a CI workflow that runs the test suites on every pull request and on `main`. It catches what a single agent
+   run misses. From the first commit it should also check formatting and the build (see "Code health from day one").
+5. One branch per round (`round-N`), merged into `main` by pull request after review. Long-lived side branches by
+   different tools diverged and had to be merged by hand. Branch protection (require a pull request and green CI)
+   is free on public repositories; on a private one it needs a paid plan, so until then it is a convention.
 
 ### Open Math OS
 1. Create a team and one **project** for the software, private, with model training **off**.
@@ -91,6 +95,8 @@ re-checked by someone else, and that caught most of the real problems.
    behaviour, constraints, tests to add, and the commit message.
 4. **Builder implements**, runs the tests, commits "Round N: …", pushes, and reports the hash and test counts.
 5. **Reviewer verifies in the real app**: pull, reload, click through the feature, measure. Problems become the next round.
+   The reviewer also **reads the diff**, not only the behaviour: long lines, duplicated code, a file growing past its
+   budget or logic in the wrong place are review findings too.
 6. **Testers** run independent passes at milestones: functional passes, and usability passes with fixed tasks
    whose click counts are compared from pass to pass.
 7. **Reviewer triages** the testers' findings: reproduces each, discards taste where the owner did not ask for it,
@@ -139,6 +145,30 @@ A good test is one real feature run fully this way, checked by an outside review
 - **One tool per repository.** A few fixes made with another assistant used the owner's personal email and a side
   branch; they had to be rewritten and merged.
 
+## Code health from day one
+
+HyperFig grew for a hundred rounds as one hand-edited 1.4 MB HTML file, in a near-minified style (lines up to
+2,500 characters, many statements per line). Every round's behaviour was checked; nobody read the code as code. Two
+refactoring rounds were then needed before the project could be opened to others. This would have avoided them:
+
+- **Sources and a build step from round 1.** Even if the product is one offline file, keep small source files by
+  topic (`src/…`) and generate the product with a build script. Commit the product if users download it, and let CI
+  fail when it differs from a fresh build. Never let agents edit the generated file.
+- **A formatter and a linter in CI from the first commit** (for JavaScript, Prettier and ESLint, pinned as dev
+  dependencies). Agents then cannot write code no one can read, and formatting never shows up in a review.
+- **Budgets the tests enforce**: a maximum line length, and a maximum size per source file (e.g. 1,000 lines). When
+  a file reaches it, the next round splits it before adding to it.
+- **Write the structure into the house rules**: where each kind of code lives, how files are named, one topic per
+  file, shared code in one place, readable names. Agents follow written rules well and invent their own otherwise.
+- **The reviewer reads the diff every round** (see "The cycle"), and every ten rounds or so a fresh agent does a
+  **code-health pass**: duplication, dead code, files over budget, unclear names. Its findings become a round like
+  any other.
+- **Reliable tests from the start**: each browser test on a fresh page, waiting for conditions rather than fixed
+  delays. Tests that fail at random get ignored, and then they stop protecting anything.
+
+Doing this at the start costs about one round; doing it after a hundred rounds cost two, plus merge conflicts with
+every branch in flight.
+
 ## Protecting unpublished research
 
 Software written next to active research can leak it: data in tests, a method in a helper, a sentence in a comment.
@@ -172,7 +202,8 @@ Round N: <title>. Pull main first; follow .skill/<project>-house-rules/SKILL.md.
 2. …
 
 Tests: <what each test checks>.
-Commit as "Round N: <title>", push, and report the hash, the test counts and anything not done.
+Branch round-N from main; commit as "Round N: <title>"; open a pull request; report the hash, the PR link, the test
+counts and anything not done.
 ```
 
 ### Review pass
@@ -191,7 +222,11 @@ name: <project>-house-rules
 description: Rules every agent must follow in this project. Read before any work here.
 ---
 - Keep this chat small: no images or base64 in the conversation; short command output; long jobs in the background.
-- Repository: branch main only; pull before committing; never force-push; report hash and test counts.
+- Repository: one branch per round from the latest main, pull request into main, never push to main or force-push;
+  report hash, PR link and test counts.
+- Code: edit the sources under src/, never the generated product; run the formatter and the build; keep files under
+  their size budget and split them before they pass it; one topic per file; readable names; no new dependency
+  without asking.
 - Owned by others: <icons, data files, …>; never edit them.
 - Owner's decisions: <spelling, notation, layout rules, scope limits>.
 - Privacy: <exact list of private methods and data>; never commit them; credit <sources>.
