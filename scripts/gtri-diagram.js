@@ -64,7 +64,7 @@ function svg(name,crossed=false,opts={}){
   if(m.kind==='cusp')out.push(`<circle class="gtri-cusp" cx="${fixed(m.point.x)}" cy="${fixed(m.point.y)}" r="3.1" fill="var(--panel)" stroke="var(--gd-color)" stroke-width="1.5"/>`);
   if(m.kind==='perpendicular')out.push(`<line class="gtri-perpendicular" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.4" stroke-dasharray="4 2.7"/>`);
   if(m.kind==='side'&&pair(m.a,m.b))out.push(`<line class="gtri-side" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.2"/>`);
-  out.push(`<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="3" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite?'∞':''}</text></g>`);
+  out.push(`<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite?'∞':''}</text></g>`);
  }
  out.push('</svg>');return out.join('');
 }

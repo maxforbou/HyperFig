@@ -10,6 +10,16 @@ const G=context.GTRI;
 let passed=0,failed=0;
 function test(name,fn){try{fn();passed++;console.log('ok',name);}catch(e){failed++;console.error('not ok',name,'\n ',e.stack);}}
 function close(a,b,tol=1e-8){assert(Number.isFinite(a)&&Number.isFinite(b),`${a}, ${b}`);assert(Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);}
+test('Round 96 consolidated controls and paper styling remain wired',()=>{
+ assert(html.includes('<button id="solveBtn" class="primary">Solve and draw</button>'),'one primary solve-and-draw action');
+ assert(!html.includes('id="drawBtn"')&&!pageSourceCheck(), 'no stale Draw handler');
+ function pageSourceCheck(){return /\$\('drawBtn'\)/.test(html);}
+ assert(html.includes('gtri side/.style={blue!65!black}'),'sides are visibly distinguished in paper output');
+ assert((html.match(/fill=white,inner sep=1pt/g)||[]).length===2,'Poincare and Klein value nodes have white paper backing');
+ assert((html.match(/stroke-width="1.1" paint-order="stroke"/g)||[]).length===2,'screen halos are reduced in both the shared diagram and main figure');
+ assert(html.includes('function syncExportAvailability()')&&/currentFigure=null;renderFigure\(\);\$\('status'\)/.test(html),'invalid solves clear the figure and synchronize both export buttons');
+});
+
 test('HyperTrig branding and links use the current app filenames',()=>{
  assert(html.includes('<title>HyperTrig — Generalized triangles</title>'),'HyperTrig page title');
  assert(html.includes('<h1>HyperTrig · Generalized triangles</h1>'),'HyperTrig page header');
@@ -522,6 +532,22 @@ test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fraction
   assert(out.decimal==='1.200000','non-fraction angle remains decimal: '+out.decimal);
   fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.tex',import.meta.url),out.tex);fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.svg',import.meta.url),out.svg);
   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+
+test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and invalid data disables exports',async()=>{
+ await withPage(async(page,errors)=>{
+  assert.equal(await page.locator('.patterns .pattern').count(),7,'seven familiar pattern choices');
+  for(const[width,height]of[[1024,768],[1280,800],[1440,900],[1920,1080]]){
+   await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);await page.setViewportSize({width,height});await page.waitForTimeout(60);
+   const gtriDiagramWidth=await page.locator('#gtriPanelDiagram').evaluate(e=>e.getBoundingClientRect().width);assert(gtriDiagramWidth>=140&&gtriDiagramWidth<=160.5,`panel diagram stays compact at ${width}: ${gtriDiagramWidth}`);
+   const boxed=await page.evaluate(()=>{const v=document.getElementById('view').getBoundingClientRect(),s=document.querySelector('#view svg').getBoundingClientRect(),c=document.querySelector('#view svg circle').getBoundingClientRect(),caption=document.querySelector('#view .figcaption').getBoundingClientRect();return{v:{x:v.x,y:v.y,r:v.right,b:v.bottom},s:{x:s.x,y:s.y,r:s.right,b:s.bottom},c:{x:c.x,y:c.y,r:c.right,b:c.bottom},caption:{x:caption.x,y:caption.y,r:caption.right,b:caption.bottom},cols:getComputedStyle(document.getElementById('patterns')).gridTemplateColumns.split(' ').length,panel:document.getElementById('panel').getBoundingClientRect().width,exports:[document.getElementById('svgBtn').disabled,document.getElementById('tikzBtn').disabled],body:document.body.scrollHeight===innerHeight};});
+   const inside=q=>q.x>=boxed.v.x-.5&&q.r<=boxed.v.r+.5&&q.y>=boxed.v.y-.5&&q.b<=boxed.v.b+.5;assert(inside(boxed.s)&&inside(boxed.c)&&inside(boxed.caption)&&boxed.body,`${width}: SVG, disk and caption stay in the view: ${JSON.stringify(boxed)}`);
+   assert.equal(boxed.cols,4,`${width}: four columns gives 4+3`);assert.equal(boxed.panel,width>=1440?480:390);assert(boxed.exports.every(x=>!x),'valid initial solve enables both exports');
+   await page.locator('#q0').fill('zzz');await page.click('#solveBtn');const bad=await page.evaluate(()=>({disabled:[document.getElementById('svgBtn').disabled,document.getElementById('tikzBtn').disabled],figure:!!currentFigure,message:document.getElementById('status').textContent}));assert(bad.disabled.every(Boolean)&&!bad.figure&&/Unknown name zzz/.test(bad.message),`${width}: invalid solve clears figure and disables SVG/TikZ: ${JSON.stringify(bad)}`);
+  }
   assert(!errors.length,errors.join(' | '));
  });
 });
