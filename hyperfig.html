@@ -5119,7 +5119,8 @@ const MEASUREMENT_LABEL_POSITIONS_KEY='hyperfig.measurementLabelPositions';
 // Keep a browser-local copy of the current scene's custom measurement anchors. Scene JSON remains authoritative:
 // loading a legacy scene clears this map rather than applying positions from an unrelated previous scene.
 function saveMeasurementLabelPositions(){const positions={};for(const o of state.objects)if(o.type==='measure'&&o.labelOffset)positions[o.id]={...o.labelOffset};try{localStorage.setItem(MEASUREMENT_LABEL_POSITIONS_KEY,JSON.stringify(positions));}catch(e){}}
-function saveText(){finishNudgeBurst();return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
+// Passive serialization, including autosave, must not commit an in-flight nudge burst.
+function saveText(){return JSON.stringify({...state,format:'HyperFig',dirty:!!state.dirty},null,2);}
 // Undo/history compare a scene without the presentation-only dirty flag or the file name.
 function snapshot(){const{dirty:_dirty,name:_name,...scene}=state;return JSON.stringify(scene);}
 function finishNudgeBurst(){if(!nudgeBurst)return false;clearTimeout(nudgeBurstTimer);nudgeBurstTimer=0;const burst=nudgeBurst,unchanged=burst.before===snapshot();nudgeBurst=null;commit(burst.before);if(unchanged){state.dirty=burst.dirty;syncHeader();}return true;}
@@ -7382,7 +7383,7 @@ async function copySVGToClipboard(){const ok=await copyText(exportSVG());if(ok)p
 async function transformDeflate(bytes,decompress=false){const Ctor=decompress?DecompressionStream:CompressionStream;if(decompress&&typeof DecompressionStream==='undefined'||!decompress&&typeof CompressionStream==='undefined')throw Error('This browser does not support deflate scene links.');const stream=new Blob([bytes]).stream().pipeThrough(new Ctor('deflate-raw'));return new Uint8Array(await new Response(stream).arrayBuffer());}
 function base64url(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');}
 function unbase64url(text){const binary=atob(text.replaceAll('-','+').replaceAll('_','/'));return Uint8Array.from(binary,c=>c.charCodeAt(0));}
-async function shareSceneLink(){const encoded=base64url(await transformDeflate(new TextEncoder().encode(saveText()))),link=location.href.split('#')[0]+'#scene='+encoded;const copied=await copyText(link);copied?passiveMessage('Copied scene link.'):message('Scene link could not be copied.',true);return link;}
+async function shareSceneLink(){finishNudgeBurst();const encoded=base64url(await transformDeflate(new TextEncoder().encode(saveText()))),link=location.href.split('#')[0]+'#scene='+encoded;const copied=await copyText(link);copied?passiveMessage('Copied scene link.'):message('Scene link could not be copied.',true);return link;}
 async function openSharedScene(){if(!location.hash.startsWith('#scene='))return false;try{if(state.objects.length&&!confirm('Replace the current scene with the linked figure?')){message('Shared scene not loaded.');return false;}const data=unbase64url(location.hash.slice(7)),json=new TextDecoder().decode(await transformDeflate(data,true));loadScene(json);passiveMessage('Scene loaded from shared link.');return true;}catch(e){message('Invalid shared scene link: '+e.message,true);return false;}}
 const EXPORT_PREFS_KEY='hyperfig.exportOptions';
 let exportPrefs={boundary:appSettings.export.boundary,margin:appSettings.export.margin,svgMarginPx:appSettings.export.svgMarginPx};
