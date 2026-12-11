@@ -119,6 +119,10 @@ I['horocycle']=(path("M1.2 13.6H14.8","st thin")+path("M8 13.6A5.9 5.9 0 1 1 8.0
 pent=regular(5,4,math.pi/2); sc=5.9/abs(pent[0])
 pts=[to_icon(w,8+8.6j,sc) for w in pent]
 I['polygon']=path(poly(pent,O=8+8.6j,R=sc),"st result",FILL)+"".join(dot(p.real,p.imag,1.05) for p in pts)
+# regular polygon: hexagon about a marked centre, radius to the first vertex
+_hx=regular(6,4,math.pi/2); _hs=6.4/abs(_hx[0]); _hp=[to_icon(w,8+8j,_hs) for w in _hx]
+I['regularPolygon']=(path(poly(_hx,O=8+8j,R=_hs),"st result",FILL)+path(f"M8 8L{P(_hp[0])}","st thin",DASH)
+  +dot(8,8,1.25)+dot(_hp[0].real,_hp[0].imag,1.05))
 # tessellation {5,4}: central pentagon + edge neighbours, scaled to fill
 sq=regular(5,4,math.pi/2); nbs=[]
 for i in range(5):
