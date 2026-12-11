@@ -1633,7 +1633,7 @@ return{make,identity,apply,compose,inverse,power,same,rotation,translation,refle
 // ==== END ISOMETRY ====
 // ==== TRIANGLE SURFACES (pure, Node-testable) ====
 // Internal finite triangle-group data (credited in README and offline documentation).
-// Duplicate actions were removed by comparing length spectra. Only one systole per surface is embedded.
+// Duplicate actions were removed offline. Only one systole per surface is embedded.
 const TRIANGLE_SURFACE_DATA=[
  {
   "label": "T2.2",
@@ -5023,6 +5023,7 @@ function boundedElements(data,bound){
  return all;
 }
 function complete(data,L){
+ // The finite-search bound below is due to Craig D. Hodgson and Jeffrey R. Weeks.
  // If rho = max_{z in D} d(c,z), then a closed geodesic of length <= L has a lift
  // starting in D. Its endpoint lies in a translate in B(c,L,rho), and every tile met
  // by that lift lies in B(c,L,2rho). Thus only translations with d(c,gc) <= L+2rho
