@@ -59,9 +59,10 @@ It shares its solver with HyperFig and can open the current figure in HyperFig.
 | File | Purpose |
 |---|---|
 | `hyperfig.html` | HyperFig, the whole app in one file. |
+| `src/hyperfig/` | HyperFig source manifest, HTML/CSS/KaTeX template, and ordered classic-script fragments. Rebuild the generated app with `node scripts/build-hyperfig.mjs`; check it with `--check`. |
 | `hypertrig.html` | HyperTrig, the standalone generalized-triangle app. |
 | `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
-| `scripts/` | Build helpers, run with Node: `generate-docs.mjs` (docs from the app's own tool list), `generate-icons.mjs` (writes the toolbar and model icons from `icons.json` into `hyperfig.html`; the icons are drawn from exact hyperbolic geometry by `icons.py`, run with Python), `sync-gtri.mjs` (copies the generalized-triangle solver `gtri-engine.js` into both pages), `sync-domain.mjs` and `sync-action.mjs` (copy the pure group engines into `hyperfig.html`; use `--check` to verify synchronization), `sync-triangle.mjs` (triangle data and geometry). |
+| `scripts/` | Build helpers, run with Node: `build-hyperfig.mjs`, `generate-docs.mjs` (docs from the generated app's own tool list), `generate-icons.mjs` (applies the owner-drawn `icons.json` to source-owned spans and rebuilds; drawings come from `icons.py`), and `sync-*.mjs` (rebuild from canonical shared engines, also updating the standalone HyperTrig copies where applicable). Every source/sync/icon command supports `--check`. |
 | `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
 
 To publish HyperFig on a web page, `hyperfig.html`, `docs.html` and `hypertrig.html` are enough.

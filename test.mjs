@@ -58,6 +58,11 @@ function assertSameLayers(actual,expected,label){assert(actual.length===expected
 function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const vertices=new Set();for(const poly0 of layers[n-1])for(const z of(poly0.points||poly0))vertices.add(Math.round(z.x*1e6)+','+Math.round(z.y*1e6));for(const poly0 of layers[n])assert((poly0.points||poly0).some(z=>vertices.has(Math.round(z.x*1e6)+','+Math.round(z.y*1e6))),`${label}: layer ${n+1} tile does not touch layer ${n}`);}}
 
 
+test('Round 101 source assembly is deterministic, syntax-valid and checked without writes',()=>{
+ const checked=spawnSync(process.execPath,['scripts/build-hyperfig.mjs','--check'],{cwd:root,encoding:'utf8',timeout:30000});assert(checked.status===0,checked.stderr||checked.stdout);
+ const isolated=spawnSync(process.execPath,['scripts/test-hyperfig-build.mjs'],{cwd:root,encoding:'utf8',timeout:120000});assert(isolated.status===0,isolated.stderr||isolated.stdout);
+});
+
 test('Round 95 finite Dirichlet-axis systoles match all five length and unoriented-class counts',()=>{
  const synced=spawnSync(process.execPath,['scripts/sync-action.mjs','--check'],{cwd:root,encoding:'utf8',timeout:30000});assert(synced.status===0,synced.stderr||synced.stdout);
  const action=vm.runInContext('GroupAction',context),cases=[['T2.1','triangleSurface',3.0571418390,12],['T3.1','triangleSurface',3.9359462488,21],['T3.3','triangleSurface',3.983304782,24],['T4.2','triangleSurface',4.603183310,20],['T7.1','triangleSurface',5.7962988907,126]];
