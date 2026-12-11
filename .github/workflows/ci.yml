@@ -56,6 +56,20 @@ jobs:
           npm install --prefix .scratch/browser --no-save playwright
           ./.scratch/browser/node_modules/.bin/playwright install --with-deps chromium
 
+      - name: Install KaTeX for documentation reproduction
+        run: |
+          mkdir -p .scratch/katex
+          npm install --prefix .scratch/katex --no-save --no-package-lock katex@0.16.25
+          ln -s node_modules/katex .scratch/katex/package
+
+      - name: Check generated icons, shared sources and documentation
+        run: |
+          node scripts/generate-icons.mjs --check
+          python3 scripts/icons.py --check
+          for script in scripts/sync-*.mjs; do node "$script" --check; done
+          node scripts/generate-docs.mjs
+          git diff --exit-code
+
       - name: Run HyperFig tests
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.scratch/pw-browsers
