@@ -169,6 +169,22 @@ refactoring rounds were then needed before the project could be opened to others
 Doing this at the start costs about one round; doing it after a hundred rounds cost two, plus merge conflicts with
 every branch in flight.
 
+## Spending model usage where it matters
+
+The reviewer's usage is the scarce resource; the builders run on cheaper models and are checked from outside.
+- **Strongest model for review and design**: checking the mathematics, reading the builder's diff, catching a
+  "done" that is not, privacy judgements, and turning the owner's one-line ideas into briefs complete enough to work
+  the first time. A brief that misses costs a whole round, far more than the price difference between models.
+- **A cheaper model for stretches of waiting and relaying** (queued briefs already decided, status questions, routine
+  merges with green tests, small documentation edits): switch the session's model for those stretches.
+- **Scripts do the watching.** A background script waiting for a chat's turn to end costs nothing; each reviewer turn
+  re-reads the whole conversation. Fewer, larger check-ins save more than a cheaper model.
+- **Start a fresh reviewer session at quiet points** (e.g. after a merge, with nothing in flight). Keep the queue,
+  the decisions and the state of each chat in a notes file, so a new session starts from that file and this one
+  instead of a long history. The notes file also makes a crash or restart cheap.
+- **Keep the reviewer's machine up.** Automatic operating-system updates restarted the computer overnight and stopped
+  every watcher for hours, while the agents kept working unwatched; pause or defer restarts during long runs.
+
 ## Protecting unpublished research
 
 Software written next to active research can leak it: data in tests, a method in a helper, a sentence in a comment.
