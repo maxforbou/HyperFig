@@ -4,6 +4,39 @@ HyperFig and HyperTrig were written almost entirely by AI agents, directed by a 
 describes the process we converged on, including the mistakes that shaped it, so that others (or we, on the
 next project) can start from it. It is not specific to hyperbolic geometry.
 
+**To use it:** give this file to your AI assistant and say "Set up my project following WORKFLOW.md". The next
+section is written for the assistant. The rest explains the process to both of you. We used Open Math OS for the
+agents that build and test, and Claude Code for the reviewer. Any platform that runs coding agents with shell
+access and a git remote can play the first part, and any capable coding assistant the second. The roles matter
+more than the tools.
+
+## If you are an AI assistant setting up a project with this file
+
+Work through these steps with the owner (the researcher). Do one step at a time, and do not move on until the
+owner confirms.
+
+1. **Interview the owner** before creating anything. Ask, one question at a time:
+   - what the software should do, for whom, and in what form (web page, library, command-line tool);
+   - which tools they have: a code host (e.g. GitHub), an agent platform for builders and testers, a reviewer
+     assistant (possibly you), and how much usage each allows;
+   - what is **private**: unpublished methods, data, results, names. Get an exact list, and also what is
+     explicitly allowed (e.g. published methods);
+   - standing preferences: spelling variety, notation, licence, how they want to be asked questions;
+   - whether they want to follow from a phone (then every message to them must stand on its own).
+2. **Record the answers** in a decisions file the reviewer keeps (not in the public repository), and in a
+   house-rules file for the agents (template below), leaving out private details that agents do not need.
+3. **Set up the repository** as in "Setting up → GitHub": private, noreply identity, ignore rules, CI, one branch.
+   Confirm with the owner before creating any account, project or key; never handle passwords or keys yourself:
+   the owner creates them and stores keys in files you read.
+4. **Set up the agents** as in "Setting up → Open Math OS" (or the owner's platform): a private project, training
+   off, bound to the repository; one builder chat; the house rules installed; fresh chats for reviews.
+5. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
+   end to end before anything large.
+6. **Keep the lessons** ("Lessons" below) as rules from the start. Each one cost us at least a round.
+7. Before the repository goes public, work through "Before making the repository public" with the owner.
+
+Never publish, push to a public place, create accounts or spend money without the owner's explicit yes for that action.
+
 ## Roles
 
 | Role | Who | Does |
@@ -64,6 +97,25 @@ re-checked by someone else, and that caught most of the real problems.
    and turns the rest into a round.
 
 Rounds queue: the reviewer sends the next brief when the builder's current turn has ended, so the builder is never interrupted mid-task.
+
+## Variant: everything on one agent platform
+
+We kept the reviewer outside the agent platform, but it may also work entirely inside it. We have not tried this yet. A sketch:
+- An **orchestrator chat** that the owner talks to directly. It holds the decisions in project files and the
+  workflow in a skill (this file can be the starting point), writes the round briefs, and triages reviews.
+- A **builder chat**, as above.
+- A **reviewer chat running a different model** from the builder. Its house rule: re-check every reported success
+  in the real app before the round counts as done. Self-review missed most of the problems that mattered here.
+- **Fresh tester chats** for each review pass.
+
+What to watch for:
+- Visual work (icons, layout) needs many images, and chats have size limits, so plan more fresh chats or rely on
+  measurements.
+- Coordination over time (waiting for one chat and then messaging another) needs an agent that can use the
+  platform's own interface across chats, which may mean storing a platform key inside the project: a security
+  trade-off.
+- Private data should not be uploaded just because it is convenient: give agents only what a task needs, then delete it.
+A good test is one real feature run fully this way, checked by an outside reviewer: did the in-platform reviewer catch what the outside one caught?
 
 ## Lessons (each cost at least one round)
 
