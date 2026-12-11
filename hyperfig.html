@@ -359,6 +359,9 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <div class="optgroup" data-options-for="circle">
    <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">centre + radius</option><option value="three">through 3 points</option></select></div>
   </div>
+  <div class="optgroup" data-options-for="regularPolygon" id="regularPolygonToolOptions">
+   <div class="row"><label for="regularPolygonMode">Construction</label><select id="regularPolygonMode"><option value="vertex">Centre and first vertex</option><option value="angle">Centre and interior angle</option></select><label for="regularPolygonSides">Sides</label><input id="regularPolygonSides" type="number" min="3" step="1" value="5" style="width:48px"><span id="regularPolygonAngleFields" hidden><label for="regularPolygonAngle">Interior angle</label><input id="regularPolygonAngle" value="pi/2" autocomplete="off" spellcheck="false" style="width:76px"></span></div>
+  </div>
   <div class="optgroup" data-options-for="measure">
    <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
   </div>
@@ -927,6 +930,42 @@ function canonical(g){
 }
 function reflectPoint(z,g){if(g.diameter){const n=perp(unit(g.endpoints[0]));return sub(z,scale(n,2*dot(z,n)));}const v=sub(z,g.c);return add(g.c,scale(v,g.r*g.r/abs2(v)));}
 function rotatePoint(z,a,angle){return mobiusPlus(a,rot(mobiusMinus(z,a),angle));}
+// Regular polygons are computed in a canonical disk chart, then returned by the same
+// exact Möbius translation used elsewhere. Only their ordinary vertices are stored.
+function regularPolygonCircumradius(n,theta){
+ if(!Number.isInteger(n)||n<3)throw Error('Sides must be an integer at least 3.');
+ const upper=(n-2)*Math.PI/n;
+ if(!Number.isFinite(theta)||theta<0||theta>=upper)throw Error('Interior angle must satisfy 0 ≤ θ < (n−2)π/n.');
+ if(theta===0)return{radius:Infinity,rho:1,ideal:true};
+ const coshR=(1/Math.tan(Math.PI/n))*(1/Math.tan(theta/2)),radius=Math.acosh(coshR),rho=Math.tanh(radius/2);
+ if(!Number.isFinite(radius)||!(rho>0&&rho<1))throw Error('The regular polygon is numerically degenerate.');
+ return{radius,rho,ideal:false};
+}
+function regularPolygonCentre(centre){
+ if(!centre||![centre.x,centre.y].every(Number.isFinite)||abs(centre)>=1-1e-9)throw Error('Choose a finite centre.');
+}
+function regularPolygonFromLocal(n,centre,first,ideal){
+ const points=Array.from({length:n},(_,i)=>mobiusPlus(centre,rot(first,TAU*i/n)));
+ if(ideal)for(let i=0;i<points.length;i++)points[i]=unit(points[i]);
+ if(points.some(z=>![z.x,z.y].every(Number.isFinite)||abs(z)>1+1e-7))throw Error('The regular polygon could not be computed.');
+ return points;
+}
+function regularPolygonFromVertex(n,centre,first,ideal=false){
+ regularPolygonCentre(centre);
+ if(!Number.isInteger(n)||n<3)throw Error('Sides must be an integer at least 3.');
+ if(!first||![first.x,first.y].every(Number.isFinite))throw Error('Choose a valid first vertex.');
+ const local=mobiusMinus(first,centre),rho=abs(local);
+ if(!(rho>1e-10))throw Error('The first vertex must differ from the centre.');
+ if(rho>1+1e-7)throw Error('Choose a first vertex in the disk or on its boundary.');
+ const boundary=ideal||Math.abs(rho-1)<1e-7,canonical=boundary?unit(local):local,points=regularPolygonFromLocal(n,centre,canonical,boundary);
+ points[0]=first;return points;
+}
+function regularPolygonFromAngle(n,theta,centre,direction){
+ regularPolygonCentre(centre);
+ const {rho,ideal}=regularPolygonCircumradius(n,theta),local=direction&&mobiusMinus(direction,centre);
+ if(!local||![local.x,local.y].every(Number.isFinite)||abs(local)<=1e-10)throw Error('The direction must differ from the centre.');
+ return regularPolygonFromLocal(n,centre,scale(unit(local),rho),ideal);
+}
 function translation(g,d){const f=canonical(g),t=C(Math.tanh(d/2),0);return z=>f.inv(mobiusPlus(t,f.phi(z)));}
 function translatePoint(z,g,d){return translation(g,d)(z);}
 function geodesicIntersection(g,h){
@@ -1113,7 +1152,7 @@ function bipartiteTileColours(polygons){const edge=new Map(),neighbours=polygons
 function polygonsFix(p){return p;}
 function reflectObjectSamples(samples,g){return samples.map(branch=>branch.map(z=>reflectPoint(z,g)));}
 
-root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,band,fromBand,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,parametersInExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,circularArcFromPoints,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,geodesicMidpoint,seedTessellation,triangleTiling,regularCoronaTiling,regularTiling,bipartiteTileColours,checkerTriangleColours,tileCentre,reflectObjectSamples};
+root.HyperGeometry={EPS,TAU,C,add,sub,mul,div,scale,neg,conj,dot,cross,abs2,abs,unit,rot,perp,lerp,dist,uhp,fromUhp,band,fromBand,klein,fromKlein,artanh,acosh,R,Sym,Op,Fn,Num,isNumericExpr,rat,isRat,rval,parseExpr,evalExpr,parametersInExpr,pretty,latex,geodesicFromPoints,geodesicFromEndpoints,orthogonalResidual,mobiusMinus,mobiusPlus,canonical,reflectPoint,rotatePoint,regularPolygonCircumradius,regularPolygonFromVertex,regularPolygonFromAngle,translatePoint,geodesicIntersection,sharedIdeal,sampleGeodesic,geodesicSegmentSamples,tangentAt,pointToGeodesic,commonPerpendicular,crossRatioDistance,hyperbolicCircle,circumcircle,circleThroughThree,circularArcFromPoints,endpointCrossRatio,crossRatioDistance,hypercycle,sampleHypercircle:sampleHypercycle,sampleHypercycle,horocycle,horocycleLevel,sampleCircle,polygonAngles,polygonArea,polygonPerimeter,geodesicMidpoint,seedTessellation,triangleTiling,regularCoronaTiling,regularTiling,bipartiteTileColours,checkerTriangleColours,tileCentre,reflectObjectSamples};
 })(typeof window!=='undefined'?window:globalThis);
 // ==== END GEOMETRY ====
 // ==== EXPORT (pure, Node-testable) ====
@@ -5045,7 +5084,7 @@ return{polar,fermi,horocyclic};
 const TOOLS=[
  ['select','Select / Move','V'],['point','Point','P'],['geodesic','Geodesic','G'],['segment','Segment','J'],['ray','Ray',''],
  ['bisector','Perpendicular bisector','B'],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular','E'],['atDistance','Point at distance','D'],['midpoint','Midpoint',''],
- ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
+ ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon','Y'],['regularPolygon','Regular polygon',''],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
  ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['newIsometry','New isometry',''],['applyIsometry','Apply isometry','I'],
  ['measure','Measure','R'],['tessellation','{P,Q} tessellation',''],['triangleTiling','(p,q,r) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['coordinateGrid','Coordinate grid','N'],['fundamental','Group action',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
 ];
@@ -5100,12 +5139,13 @@ const TOOL_GROUPS=[
  ['Points',['point','atDistance','midpoint']],
  ['Lines',['geodesic','segment','ray','bisector','angleBisector','perpendicular','commonPerp','arc']],
  ['Curves',['circle','hypercycle','horocycle']],
- ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','coordinateGrid','fundamental']],
+ ['Shapes',['polygon','regularPolygon','tessellation','triangleTiling','generalizedTriangle','coordinateGrid','fundamental']],
  ['Transform',['reflect','rotate','translate','newIsometry','applyIsometry']],
  ['Edit',['text','label','measure','delete']]
 ];
 const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
 const HINTS={select:'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',segment:'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',ray:'Two points: start point, then direction point. Or enter an exact CCW angle, choose the origin, then choose a geodesic or ray.',midpoint:'Choose two points, or one segment. Ideal endpoints have no midpoint.',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose vertices in order; double-click or press Enter to finish.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose Known surface, Glue my own polygon, Reflection {P,Q} or Reflection (p,q,r). Use the Group tab for layers, systoles, wrapping and orbits.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
+HINTS.regularPolygon='Choose centre and first vertex, or centre and interior angle. Set Sides and, in angle mode, an angle from 0 up to the Euclidean bound. Place at centre uses circumradius 1 in first-vertex mode.';
 HINTS.coordinateGrid='Choose polar, Fermi or horocyclic spacing and construct a linked, exactly spaced coordinate grid.';
 HINTS.newIsometry='Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
 HINTS.select='Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
@@ -6056,7 +6096,7 @@ function renderSelectionHighlights(){const host=$('selectionLayer');if(!host)ret
  if(drag&&drag.kind==='marquee'&&drag.moved){const p=drag.start,q=drag.current||p;el('rect',{x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),width:Math.abs(q.x-p.x),height:Math.abs(q.y-p.y),'data-marquee':'1'},host);}}
 function toolCandidateAllowed(id){const o=objectById(id),r=o&&resolve(id);if(!o||!r)return false;if(tool==='select')return true;const point=o.type==='point',geodesic=o.type==='geodesic',curve=['geodesic','circle','hypercycle','horocycle'].includes(o.type),polygon=o.type==='polygon';
  switch(tool){
- case'point':case'geodesic':case'segment':case'bisector':case'angleBisector':case'circle':case'polygon':return point;
+ case'point':case'geodesic':case'segment':case'bisector':case'angleBisector':case'circle':case'polygon':case'regularPolygon':return point;
  case'ray':return steps.length&&$('quantity').value.trim()?['geodesic','ray'].includes(o.type):point;
  case'perpendicular':case'atDistance':return steps.length?geodesic:point;
  case'arc':return steps.length?point:curve;
@@ -6072,7 +6112,7 @@ function toolCandidateAllowed(id){const o=objectById(id),r=o&&resolve(id);if(!o|
  case'label':case'delete':return true;
  case'measure':{const kind=r.kind==='point'?'point':r.kind==='polygon'?'polygon':r.geo?'geodesic':r.circle||r.hypercycle||r.horocycle?'curve':'other',mode=measurePlan();if(mode==='length')return kind==='geodesic'||kind==='curve';if(mode==='area')return kind==='polygon';if(mode==='angle'){if(!steps.length)return kind==='point'||kind==='polygon';if(objectById(steps[0])?.type==='polygon')return kind==='point';if(steps.length===2&&steps.every(id=>resolve(id)?.kind==='point'))return kind==='point';return kind==='geodesic'||kind==='curve';}if(mode==='pointGeo')return steps.length?kind==='geodesic'||kind==='curve':kind==='point';if(mode==='geoGeo')return kind==='geodesic'||kind==='curve';return kind!=='other';}
  default:return false;}}
-function toolNeedsPointInput(){if(tool==='newIsometry'&&isometryCreatorPointTypes())return true;if(['point','geodesic','segment','ray','bisector','angleBisector','circle','polygon','horocycle'].includes(tool))return true;if(['perpendicular','atDistance','hypercycle','rotate'].includes(tool))return(['perpendicular','atDistance','hypercycle'].includes(tool)?!steps.length:steps.length===1);if(tool==='arc')return steps.length>0;if(tool==='coordinateGrid'){const mode=$('gridMode').value;return mode==='polar'||steps.length>0;}return false;}
+function toolNeedsPointInput(){if(tool==='newIsometry'&&isometryCreatorPointTypes())return true;if(['point','geodesic','segment','ray','bisector','angleBisector','circle','polygon','regularPolygon','horocycle'].includes(tool))return true;if(['perpendicular','atDistance','hypercycle','rotate'].includes(tool))return(['perpendicular','atDistance','hypercycle'].includes(tool)?!steps.length:steps.length===1);if(tool==='arc')return steps.length>0;if(tool==='coordinateGrid'){const mode=$('gridMode').value;return mode==='polar'||steps.length>0;}return false;}
 function describeSnap(snap){if(snap.on==='boundary')return'hint: ideal point';if(snap.on&&typeof snap.on==='object')return'intersection of '+snap.on.ids.map(id=>isoObjectName(objectById(id))).join(' and ');const o=objectById(snap.on);return o&&o.type==='point'?'point '+(o.label||o.id):o?'on '+isoObjectName(o):null;}
 function updatePickerHover(p,direction=0,modifiers={}){if(drag){hoverCandidate=null;snapPreview=null;snapAttachments=[];return;}const ids=pickCandidatesAtScreenPoint(p).filter(toolCandidateAllowed),signature=tool+':'+steps.join(',')+':'+ids.join('|');if(signature!==pickCycle.signature)pickCycle={signature,index:0};else if(direction)pickCycle.index=(pickCycle.index+direction+Math.max(1,ids.length))%Math.max(1,ids.length);hoverCandidate=ids.length?ids[pickCycle.index%ids.length]:null;
  snapPreview=null;snapAttachments=[];if(toolNeedsPointInput()&&!(modifiers.altKey||modifiers.shiftKey)){const z=fromScreen(p),snap=snapPoint(z);if(snap.on){const hint=describeSnap(snap);if(hint){snapPreview={point:snap.z,hint};snapAttachments=snap.on==='boundary'?[]:typeof snap.on==='object'?snap.on.ids:[snap.on];}}}
@@ -6415,8 +6455,51 @@ function initHeaderTools(){const tip=$('toolTip');let anchor=null,timer=0;
  const hide=()=>{clearTimeout(timer);if(anchor)anchor.removeAttribute('aria-describedby');anchor=null;tip.style.display='none';};
  const queue=el=>{clearTimeout(timer);if(!el){hide();return;}if(anchor&&tip.style.display==='block')show(el);else timer=setTimeout(()=>show(el),400);};
  document.addEventListener('pointerover',e=>{const t=target(e.target);if(t&&t!==anchor)queue(t);});document.addEventListener('pointerout',e=>{const t=target(e.target);if(t&&!target(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const t=target(e.target);if(t)show(t);});document.addEventListener('focusout',e=>{if(target(e.target))hide();});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});document.addEventListener('pointerdown',hide);window.addEventListener('blur',hide);$('tools').addEventListener('scroll',hide);window.addEventListener('resize',hide);}
-const PLACE_CENTRE_BUTTONS={tessellation:['tessellation','tessPlaceCentre'],triangleTiling:['triangleTiling','triPlaceCentre'],fundamental:['fundamental','domainPlaceCentre'],coordinateGrid:['coordinateGrid','gridPlaceCentre']};
+let regularPolygonSession=null;
+function regularPolygonSpec(){
+ const n=Number($('regularPolygonSides').value),mode=$('regularPolygonMode').value==='angle'?'angle':'vertex';
+ if(!Number.isInteger(n)||n<3)throw Error('Sides must be an integer at least 3.');
+ if(mode==='vertex')return{n,mode};
+ let theta;try{theta=val(parseAngleExpr($('regularPolygonAngle').value));}catch(e){throw Error('Enter a valid interior angle.');}
+ H.regularPolygonCircumradius(n,theta);return{n,mode,theta};
+}
+function regularPolygonOptionsChanged(){
+ const angle=$('regularPolygonMode').value==='angle';$('regularPolygonAngleFields').hidden=!angle;
+ if(tool!=='regularPolygon')return;
+ try{regularPolygonSpec();toolInstruction(nextToolInstruction());}catch(e){toolInstruction(e.message,true);}schedule();
+}
+function regularPolygonDirection(ev,z){
+ const disabled=ev&&(ev.altKey||ev.shiftKey),id=disabled?null:(targetId(ev)||pickAtScreenPoint(pointerPos(ev))),o=objectById(id),r=o&&resolve(id),picked=disabled?null:objectById(pickAtScreenPoint(pointerPos(ev)));
+ if(picked?.type==='point')return resolve(picked.id)?.point;if(r?.point&&o.type==='point')return r.point;return snapPoint(z,null,disabled).z;
+}
+function regularPolygonPointsAtCentre(spec,z){return spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,z,H.mobiusPlus(z,H.C(.5,0))):H.regularPolygonFromVertex(spec.n,z,H.mobiusPlus(z,H.C(Math.tanh(1/2),0)));}
+function regularPolygonObject(points,firstId=null){
+ const parents=points.map((z,i)=>i===0&&firstId?firstId:newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),ideal:Math.abs(H.abs(z)-1)<1e-7,parents:[]}).id),polygon=newObject('polygon',{parents}),resolved=resolve(polygon.id);
+ if(!resolved||resolved.kind!=='polygon'||resolved.points.some(z=>!z||![z.x,z.y].every(Number.isFinite)))throw Error('The regular polygon could not be created.');return polygon;
+}
+function placeRegularPolygonAtCentre(z=H.C()){
+ const spec=regularPolygonSpec(),before=snapshot();try{newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),parents:[]});const polygon=regularPolygonObject(regularPolygonPointsAtCentre(spec,z));selected=new Set([polygon.id]);steps=[];regularPolygonSession=null;commit(before);message('Regular polygon placed at centre.');return polygon;}catch(e){restore(before);throw e;}
+}
+function regularPolygonClick(ev,z){
+ let spec;try{spec=regularPolygonSpec();}catch(e){message(e.message,true);schedule();return;}
+ if(!steps.length){
+  const before=snapshot();try{const centreId=ensurePoint(ev,z,false),centre=resolve(centreId)?.point;if(!centre||H.abs(centre)>=1-1e-9)throw Error('Choose a finite centre.');regularPolygonSession={before,centreId};steps=[centreId];toolInstruction(nextToolInstruction());}catch(e){regularPolygonSession=null;restore(before);steps=[];message(e.message,true);}schedule();return;
+ }
+ const session=regularPolygonSession;if(!session||steps[0]!==session.centreId){steps=[];regularPolygonSession=null;message('Click the centre again.',true);schedule();return;}
+ try{
+  const centre=resolve(session.centreId)?.point;if(!centre)throw Error('Choose a finite centre.');let points,firstId=null;
+  if(spec.mode==='vertex'){firstId=ensurePoint(ev,z,false);const first=resolve(firstId)?.point;points=H.regularPolygonFromVertex(spec.n,centre,first,objectById(firstId)?.ideal);}
+  else points=H.regularPolygonFromAngle(spec.n,spec.theta,centre,regularPolygonDirection(ev,z));
+  const polygon=regularPolygonObject(points,firstId);selected=new Set([polygon.id]);steps=[];regularPolygonSession=null;commit(session.before);message('Regular polygon created.');
+ }catch(e){restore(session.before);regularPolygonSession=null;steps=[];selected.clear();message(e.message,true);}
+ snapPreview=null;snapAttachments=[];hoverCandidate=null;schedule();
+}
+function cancelRegularPolygon(notify=true){
+ const session=regularPolygonSession;regularPolygonSession=null;if(session)restore(session.before);else{steps=[];renderCache.clear();}selected.clear();if(notify)message('Regular polygon cancelled.');schedule();
+}
+const PLACE_CENTRE_BUTTONS={regularPolygon:['regularPolygon','regularPolygonPlaceCentre'],tessellation:['tessellation','tessPlaceCentre'],triangleTiling:['triangleTiling','triPlaceCentre'],fundamental:['fundamental','domainPlaceCentre'],coordinateGrid:['coordinateGrid','gridPlaceCentre']};
 function shapePlacementEnabled(which=tool){
+ if(which==='regularPolygon')return true;
  if(which==='tessellation'||which==='triangleTiling')return true;
  if(which==='coordinateGrid')return $('gridMode')?.value==='polar';
  if(which==='fundamental'){const preset=$('domainPreset')?.value;return['known','triangleSurface','pq','pqr'].includes(preset);}
@@ -6424,6 +6507,7 @@ function shapePlacementEnabled(which=tool){
 }
 function syncPlacementControls(){for(const[which,id]of Object.values(PLACE_CENTRE_BUTTONS)){const b=$(id);if(b)b.hidden=!shapePlacementEnabled(which);}}
 function shapeSpec(z,ev){
+ if(tool==='regularPolygon')return{special:'regularPolygon'};
  if(tool==='tessellation'){const p=tilingInputExpr('tessP'),q=tilingInputExpr('tessQ'),layers=tilingInputExpr('tessLayers');return{type:'tessellation',props:{parents:[],p,q,layers},message:()=>tesselationMessage(p,q,layers)};}
  if(tool==='triangleTiling'){const[p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(x=>H.parseExpr(x)),layers=H.parseExpr($('triLayers').value);return{type:'triangleTiling',props:{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked},message:o=>{const t=resolve(o.id).tiling;return t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' r-polygons.';}};}
  if(tool==='coordinateGrid'){const parent=ev?ensurePoint(ev,z):newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y)}).id;return{special:'coordinateGrid',parent};}
@@ -6437,11 +6521,13 @@ function makeShapeAtCentre(z=H.C(),ev=null){
  if(!shapePlacementEnabled())return null;
  try{const before=snapshot(),spec=shapeSpec(z,ev);if(!spec)return null;
   if(spec.special==='coordinateGrid')return addCoordinateGrid('polar',[spec.parent],before);
+  if(spec.special==='regularPolygon')return placeRegularPolygonAtCentre(z);
   const made=addObject(spec.type,spec.props);if(made){steps=[];message(typeof spec.message==='function'?spec.message(made):'Placed at centre.');}return made;
  }catch(e){message(e.message,true);return null;}
 }
 function previewShapeAtCentre(){
  if(!shapePlacementEnabled())return null;
+ if(tool==='regularPolygon')try{const spec=regularPolygonSpec(),points=spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,H.C(),H.C(.5,0)):H.regularPolygonFromVertex(spec.n,H.C(),H.C(Math.tanh(1/2),0));return{object:{type:'polygon'},result:{kind:'polygon',points,centre:H.C()}};}catch(e){return null;}
  const savedState=state,previousCache=renderCache;
  try{
   state={...savedState,objects:[...savedState.objects]};
@@ -6479,7 +6565,20 @@ function drawShapePlacementGhost(host){
  else if(r.kind==='triangleTiling')for(const tile of r.tiling.triangles){const d=tilingPathD(tilingSides(tile.points,state.view.model),true);if(d)el('path',{d},group);}
  else if(r.kind==='domain')for(const poly of r.polygons)path(poly);
  else if(r.kind==='coordinateGrid')for(const item of r.items)path(gridItemSamples(item));
+ else if(r.kind==='polygon')drawRegularPolygonPath(group,r.points,'placement');
+ drawRegularPolygonPointerGhost(host);
 }
+function drawRegularPolygonPath(group,points,stage){
+ const outline=polygonGeodesicOutline(points,'disk'),exact=state.view.model==='disk'||state.view.model==='halfplane'?exactPolygonPathD(points):null,d=exact||pathD(outline,true,state.view.model==='klein');if(!d)return;
+ el('path',{d,fill:'var(--accent)','fill-opacity':.1,stroke:'none','data-regular-ghost-part':stage+'-fill'},group);
+ el('path',{d,fill:'none',stroke:'var(--accent)','stroke-width':1.15,'stroke-dasharray':'5 3','data-regular-ghost-part':stage+'-outline'},group);
+ for(const z of points){const p=toScreen(z);if(Number.isFinite(p.x)&&Number.isFinite(p.y))el('circle',{cx:p.x,cy:p.y,r:2.4,fill:'var(--canvas)',stroke:'var(--accent)','stroke-width':1,'data-regular-ghost-part':stage+'-vertex'},group);}
+}
+function drawRegularPolygonPointerGhost(host){
+ if(tool!=='regularPolygon'||!regularPolygonSession||!lastPointer)return;
+ try{const spec=regularPolygonSpec(),centre=resolve(regularPolygonSession.centreId)?.point;if(!centre)return;const guide=snapPreview?.point||fromScreen(lastPointer),points=spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,centre,guide):H.regularPolygonFromVertex(spec.n,centre,guide,H.abs(guide)>=1-1e-7);const group=el('g',{'data-regular-ghost':'pointer','pointer-events':'none',opacity:.48},host);drawRegularPolygonPath(group,points,'pointer');}catch(e){/* an incomplete or coincident pointer has no ghost */}
+}
+
 
 function nextToolInstruction(){
  const n=steps.length;
@@ -6493,6 +6592,7 @@ function nextToolInstruction(){
   case'atDistance':return n?'Now click the axis geodesic; enter the exact distance above first if needed.':'Click the origin point.';
   case'circle':return $('circleMode').value==='three'?(['Click the first point on the circle.','Now click the second point on the circle.','Now click the third point on the circle.'][n]||'Circle created. Click the first point of another.'):(n?'Now click the radius point, or enter an exact radius.':'Click the centre point.');
   case'arc':return['Choose a curve.','Now click the first point on or near the curve.','Now click the second point on or near the curve.'][n]||'Arc created. Choose another curve.';
+  case'regularPolygon':return steps.length?($('regularPolygonMode').value==='angle'?'Now click a direction point.':'Now click the first vertex.'):($('regularPolygonMode').value==='angle'?'Click a finite centre, or use Place at centre.':'Click the centre, or use Place at centre.');
   case'polygon':return['Click the first vertex.','Now click the second vertex.','Now click the third vertex.'][n]||'Click the next vertex, or return to the first, double-click or press Enter to finish.';
   case'hypercycle':return n?'Now click a point to set the hypercycle distance.':'Choose a base geodesic; an exact distance above finishes it immediately.';
   case'horocycle':return n?'Click a point for the base horocycle, or enter a Busemann level above.':'Click an ideal point on the boundary.';
@@ -6507,7 +6607,7 @@ function nextToolInstruction(){
  }
 }
 function completedToolInstruction(){
- const name={point:'Point',geodesic:'Geodesic',segment:'Segment',ray:'Ray',bisector:'Perpendicular bisector',angleBisector:'Angle bisector',perpendicular:'Perpendicular',midpoint:'Midpoint',atDistance:'Point at distance',circle:'Circle',arc:'Arc',hypercycle:'Hypercycle',horocycle:'Horocycle',reflect:'Reflection',rotate:'Rotation',translate:'Translation',label:'Label',delete:'Deletion'}[tool]||'Object';
+ const name={regularPolygon:'Regular polygon',point:'Point',geodesic:'Geodesic',segment:'Segment',ray:'Ray',bisector:'Perpendicular bisector',angleBisector:'Angle bisector',perpendicular:'Perpendicular',midpoint:'Midpoint',atDistance:'Point at distance',circle:'Circle',arc:'Arc',hypercycle:'Hypercycle',horocycle:'Horocycle',reflect:'Reflection',rotate:'Rotation',translate:'Translation',label:'Label',delete:'Deletion'}[tool]||'Object';
  return name+' completed. '+(tool==='point'?'Click to place another point, or select a point to edit its coordinates.':'Choose the first input for another, or change tools.');
 }
 function measureHintInstruction(){
@@ -6527,7 +6627,7 @@ function measureHintInstruction(){
  if(steps.every(id=>resolve(id)?.kind==='point'))return n===1?'Now click the second point for the distance.':'Click a third point for the angle at the second, or press Enter for the distance';
  return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
-function setTool(t){finishNudgeBurst();if(t==='fundamental'){const current=editTargets().find(o=>o.type==='fundamental'),opts=domainOptionValues();syncDomainOptions(current||{...opts,sideLabels:opts.labels,generators:opts.saved});}if(tool==='generalizedTriangle'&&t!=='generalizedTriangle')cancelGtriPlacement();if(tool==='newIsometry'&&t!=='newIsometry')isoCreator=null;hoverCandidate=null;snapPreview=null;snapAttachments=[];snapMessageBackup=null;isoTransformPreviewId=null;tool=t;steps=[];updateToolOptions();updateTilingOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});if(t==='newIsometry'&&!isoCreator){beginIsometryCreator('reflect');return;}if(t==='applyIsometry')renderIsometryApplyChoices();toolInstruction(nextToolInstruction());updateSnapButton();syncPlacementControls();schedule();}
+function setTool(t){finishNudgeBurst();if(tool==='regularPolygon'&&t!=='regularPolygon')cancelRegularPolygon(false);if(t==='fundamental'){const current=editTargets().find(o=>o.type==='fundamental'),opts=domainOptionValues();syncDomainOptions(current||{...opts,sideLabels:opts.labels,generators:opts.saved});}if(tool==='generalizedTriangle'&&t!=='generalizedTriangle')cancelGtriPlacement();if(tool==='newIsometry'&&t!=='newIsometry')isoCreator=null;hoverCandidate=null;snapPreview=null;snapAttachments=[];snapMessageBackup=null;isoTransformPreviewId=null;tool=t;steps=[];updateToolOptions();updateTilingOptions();document.querySelectorAll('.tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');});if(t==='newIsometry'&&!isoCreator){beginIsometryCreator('reflect');return;}if(t==='applyIsometry')renderIsometryApplyChoices();toolInstruction(nextToolInstruction());updateSnapButton();syncPlacementControls();schedule();}
 // The thin context strip across the canvas shows only what the active tool takes; an empty strip is hidden
 // (the Select tool has no tool options). The controls keep their ids and handlers, wherever they sit.
 function updateToolOptions(){const wrap=$('canvasWrap');if(wrap)wrap.dataset.tool=tool;const strip=$('toolStrip');if(!strip)return;let any=false;
@@ -7167,8 +7267,8 @@ function snapPoint(z,exclude=null,disable=false){if(!state.snap||disable)return{
 }
 function segmentIntersection(a,b,c,d){const den=H.cross(H.sub(b,a),H.sub(d,c));if(Math.abs(den)<1e-10)return null;const t=H.cross(H.sub(c,a),H.sub(d,c))/den,u=H.cross(H.sub(c,a),H.sub(b,a))/den;return t>=0&&t<=1&&u>=0&&u<=1?H.lerp(a,b,t):null;}
 function createPointAt(z,ideal=false){return newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),ideal:ideal||Math.abs(H.abs(z)-1)<1e-6,parents:[]});}
-function ensurePoint(ev,z){const disabled=ev&&(ev.altKey||ev.shiftKey),id=disabled?null:(targetId(ev)||pickAtScreenPoint(pointerPos(ev))),o=objectById(id),r=o&&resolve(id),picked=disabled?null:objectById(pickAtScreenPoint(pointerPos(ev)));if(picked&&picked.type==='point')return picked.id;if(r&&r.point&&o.type==='point')return o.id;const snapped=snapPoint(z,null,disabled);if(snapped.on){if(typeof snapped.on==='object'&&snapped.on.kind==='intersection'){const before=snapshot(),q=snapped.z,p=newObject('point',{x:numberExpr(q.x),y:numberExpr(q.y),parents:snapped.on.ids,mode:'intersection'});commit(before);return p.id;}const so=objectById(snapped.on);if(so&&so.type==='point')return so.id;if(so){const before=snapshot(),q=snapped.z,p=newObject('point',{x:numberExpr(q.x),y:numberExpr(q.y),parents:[so.id],mode:'onObject'});commit(before);return p.id;}}
- const q=snapped.z;if(Math.abs(H.abs(q)-1)<12/state.view.scale)return constructPoint(H.unit(q),true).id;return constructPoint(q).id;}
+function ensurePoint(ev,z,commitNow=true){const disabled=ev&&(ev.altKey||ev.shiftKey),id=disabled?null:(targetId(ev)||pickAtScreenPoint(pointerPos(ev))),o=objectById(id),r=o&&resolve(id),picked=disabled?null:objectById(pickAtScreenPoint(pointerPos(ev)));if(picked&&picked.type==='point')return picked.id;if(r&&r.point&&o.type==='point')return o.id;const snapped=snapPoint(z,null,disabled);if(snapped.on){if(typeof snapped.on==='object'&&snapped.on.kind==='intersection'){const before=snapshot(),q=snapped.z,p=newObject('point',{x:numberExpr(q.x),y:numberExpr(q.y),parents:snapped.on.ids,mode:'intersection'});if(commitNow)commit(before);return p.id;}const so=objectById(snapped.on);if(so&&so.type==='point')return so.id;if(so){const before=snapshot(),q=snapped.z,p=newObject('point',{x:numberExpr(q.x),y:numberExpr(q.y),parents:[so.id],mode:'onObject'});if(commitNow)commit(before);return p.id;}}
+ const q=snapped.z;if(Math.abs(H.abs(q)-1)<12/state.view.scale)return constructPoint(H.unit(q),true,commitNow).id;return constructPoint(q,false,commitNow).id;}
 function isPlaceholderLabel(o){return !!o.label&&new RegExp('^'+o.type[0].toUpperCase()+'\\d+$').test(o.label);}
 function uniquePlaceholder(prefix){let name=prefix,i=2;while(state.objects.some(x=>x.label===name))name=prefix+(i++);return name;}
 function constructPoint(z,ideal=false,commitNow=true){const before=snapshot();const others=state.objects.filter(x=>!isPlaceholderLabel(x)).map(x=>x.label).concat(steps.map(p=>objectById(p)&&objectById(p).label).filter(Boolean));const o=newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),ideal:ideal||Math.abs(H.abs(z)-1)<1e-6,parents:[]});o.label=pointLabelNameSequence(1,others)[0];if(commitNow)commit(before);return o;}
@@ -7177,6 +7277,7 @@ function rayOrientationFromClick(id,startId,z){const g=resolve(id).geo,a=resolve
 function exactQuantity(fallback){const s=$('quantity').value.trim();if(!s)return{expr:H.Num(Number(fallback)),exact:false};return{expr:['rotate','ray'].includes(tool)?parseAngleExpr(s):H.parseExpr(s),exact:true};}
 function consumeQuantity(){$('quantity').value='';$('quantityInfo').textContent='Used by circle, distance, angle, hypercycle and horocycle tools.';}
 function constructionClick(ev){const objectsBeforeAction=state.objects.length;toolInstruction(nextToolInstruction());interactionMessage=false;if(suppressRecentreClick){suppressRecentreClick=false;return;}const z=fromScreen(pointerPos(ev));if(state.view.model!=='halfplane'&&H.abs(z)>1+12/state.view.scale)return;let o,id,r;
+ if(tool==='regularPolygon'){regularPolygonClick(ev,z);return;}
  if(shapePlacementEnabled()){makeShapeAtCentre(z,ev);return;}
  try{switch(tool){
  case'point':{const p=ensurePoint(ev,z);selected=new Set([p]);break;}
@@ -7506,7 +7607,7 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('gridSelect').onchange=e=>{state.grid=e.target.value;schedule();};$('valueLabels').onchange=e=>{const before=snapshot();state.valueLabels=e.target.value==='decimal'?'decimal':'exact';commit(before);renderCache.clear();updateInspector();schedule();};$('gridStep').onchange=e=>{try{const expr=H.parseExpr(e.target.value),n=val(expr);if(!(n>0&&Number.isFinite(n)))throw Error('Grid spacing must be positive and finite');state.gridStep=expr;schedule();}catch(err){message(err.message,true);syncUI();}};$('snapToggle').setAttribute('aria-checked',String(!state.snap));$('snapToggle').addEventListener('click',toggleSnap);$('angleSnap').onchange=e=>{try{const expr=H.parseExpr(e.target.value),n=val(expr);if(!(n>=0&&Number.isFinite(n)))throw Error('Angle snap must be non-negative and finite');state.angleSnap=expr;}catch(err){message(err.message,true);syncUI();}};$('decimals').onchange=e=>{state.decimals=Math.max(0,Math.min(12,parseInt(e.target.value)||0));schedule();};$('angleUnit').onchange=e=>{const before=snapshot();state.angleUnit=ANGLE_UNITS.includes(e.target.value)?e.target.value:'radians';try{localStorage.setItem('hyperfig.angleUnit',state.angleUnit);}catch(err){}commit(before);renderCache.clear();updateInspector();schedule();};
  $('quantity').onchange=()=>{try{const e=['rotate','ray'].includes(tool)?parseAngleExpr($('quantity').value):H.parseExpr($('quantity').value);$('quantityInfo').textContent=H.pretty(e)+' = '+fmt(val(e));}catch(err){$('quantityInfo').textContent=err.message;}};
  for(const id of['tessP','tessQ','tessLayers','triP','triQ','triR','triLayers'])$(id).addEventListener('input',updateTilingOptions);
- for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();gtriInitTool();$('gridMode').addEventListener('change',()=>{syncPlacementControls();toolInstruction(nextToolInstruction());});$('measureMode').addEventListener('change',()=>toolInstruction(nextToolInstruction()));$('circleMode').addEventListener('change',()=>toolInstruction(nextToolInstruction()));
+ for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();gtriInitTool();$('gridMode').addEventListener('change',()=>{syncPlacementControls();toolInstruction(nextToolInstruction());});$('measureMode').addEventListener('change',()=>toolInstruction(nextToolInstruction()));$('circleMode').addEventListener('change',()=>toolInstruction(nextToolInstruction()));for(const id of['regularPolygonSides','regularPolygonAngle'])$(id).addEventListener('input',regularPolygonOptionsChanged);$('regularPolygonMode').addEventListener('change',regularPolygonOptionsChanged);regularPolygonOptionsChanged();
  function syncAppSettingsControls(){for(const[id,value]of Object.entries({prefModel:appSettings.model,prefTheme:appSettings.theme,prefAngleUnit:appSettings.angleUnit,prefDecimals:appSettings.decimals,prefSnap:appSettings.snap,prefAutosave:appSettings.autosave,prefShowNewMeasurements:appSettings.showNewMeasurements,prefPointSize:appSettings.style.pointSize,prefPointShape:appSettings.style.pointShape,prefWidth:appSettings.style.width,prefLabelSize:appSettings.style.labelSize,prefMainColour:appSettings.style.main,prefAccentColour:appSettings.style.accent,prefMeasureColour:appSettings.style.measure,prefExportOutput:appSettings.export.output,prefExportMacros:appSettings.export.macros,prefExportSize:appSettings.export.size,prefExportWidth:appSettings.export.width,prefExportBoundary:appSettings.export.boundary,prefExportMargin:appSettings.export.margin,prefSvgMargin:appSettings.export.svgMarginPx,latexPreamble:appSettings.latex.preamble,latexMacros:appSettings.latex.macros})){const el=$(id);if(!el)continue;if(el.type==='checkbox')el.checked=!!value;else el.value=String(value);}
  if($('prefPointShape')&&!$('prefPointShape').options.length)for(const name of POINT_SHAPES)$('prefPointShape').appendChild(new Option(name,name));$('prefPointShape').value=appSettings.style.pointShape;
  const warnings=latexKatexMacros(appSettings.latex.macros).warnings;if($('latexMacroWarning'))$('latexMacroWarning').textContent=warnings.length?'KaTeX may not understand: '+warnings.join(' '):'';
@@ -7538,11 +7639,11 @@ syncAppSettingsControls();
  $('canvas').addEventListener('contextmenu',ev=>openCanvasContextMenu(ev));
  document.addEventListener('pointerdown',e=>{if(!contextMenu||rightPress)return;if(!(e.target.closest&&e.target.closest('#contextMenu,.ctx-submenu')))closeContextMenu();},true);
  window.addEventListener('blur',()=>closeContextMenu());window.addEventListener('resize',()=>closeContextMenu());
- window.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key==='Escape')&&pendingDistance()){const escape=e.key==='Escape';e.preventDefault();finishPendingDistance();if(escape)setTool('select');return;}if(isoCanvasPick!==null&&e.key==='Escape'){isoCanvasPick=null;$('isometryDialog').showModal();e.preventDefault();return;}if(nudgeKeyEvent(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,bracket=e.code==='BracketLeft'||k==='['||k==='{'?'[':e.code==='BracketRight'||k===']'||k==='}'?']':k;
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&tool==='regularPolygon'&&regularPolygonSession){cancelRegularPolygon();e.preventDefault();return;}if((e.key==='Enter'||e.key==='Escape')&&pendingDistance()){const escape=e.key==='Escape';e.preventDefault();finishPendingDistance();if(escape)setTool('select');return;}if(isoCanvasPick!==null&&e.key==='Escape'){isoCanvasPick=null;$('isometryDialog').showModal();e.preventDefault();return;}if(nudgeKeyEvent(e))return;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,bracket=e.code==='BracketLeft'||k==='['||k==='{'?'[':e.code==='BracketRight'||k===']'||k==='}'?']':k;
  if(!mod&&e.key===' '){spaceHeld=true;if(!e.repeat)spaceDragged=false;e.preventDefault();return;}if(!mod&&e.key==='Tab'&&lastPointer){e.preventDefault();updatePickerHover(lastPointer,e.shiftKey?-1:1);return;}
  if(!mod&&(e.key==='+'||e.key==='='||e.key==='Add')){e.preventDefault();zoomView(1.25);return;}if(!mod&&(e.key==='-'||e.key==='Subtract')){e.preventDefault();zoomView(.8);return;}if(!mod&&e.key==='Home'){e.preventDefault();fitView();return;}if(!mod&&e.key==='?'){e.preventDefault();openDocs('shortcuts');return;}
  if(mod&&!e.altKey&&(bracket===']'||bracket==='[')){const action=bracket===']'?(e.shiftKey?'front':'forward'):(e.shiftKey?'back':'backward');if(stackingOrder(action))e.preventDefault();return;}if(mod&&k==='a'){finishNudgeBurst();e.preventDefault();selected=new Set(selectionUnits(state.objects.filter(o=>o.visible&&!layerLocked(o)).map(o=>o.id)));schedule();return;}if(mod&&k==='t'&&e.shiftKey){e.preventDefault();$('tikzBtn').click();return;}if(mod&&k==='s'&&e.shiftKey){e.preventDefault();$('svgBtn').click();return;}if(mod&&k==='s'){e.preventDefault();saveScene();return;}if(mod&&k==='o'){e.preventDefault();$('openBtn').click();return;}if(mod&&k==='n'){e.preventDefault();$('newBtn').click();return;}if(mod&&k==='p'){e.preventDefault();io.print();return;}if(mod&&k==='0'){e.preventDefault();fitView();return;}
- if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&k==='y'){e.preventDefault();redo();return;}if(mod&&k==='c'){e.preventDefault();writeClipboard(contextIds());return;}if(mod&&k==='x'){e.preventDefault();writeClipboard(contextIds(),true);return;}if(mod&&k==='v'){e.preventDefault();pasteStoredClipboard();return;}if(mod&&k==='d'){e.preventDefault();duplicateSelection();return;}if(mod&&k==='g'){e.preventDefault();e.shiftKey?ungroupSelection():makeSelectionGroup();return;}if(e.key==='Enter'){if(tool==='coordinateGrid'&&$('gridMode').value==='horocyclic'&&steps.length===1){addCoordinateGrid('horocyclic',[steps[0]]);e.preventDefault();return;}if(tool==='polygon'){finishPolygon();e.preventDefault();return;}finishPolygon();return;}if(e.key==='Escape'){if(tool==='generalizedTriangle'&&gtriToolState().pendingPlacement){cancelGtriPlacement();e.preventDefault();return;}if(tool==='polygon'){cancelPolygon();e.preventDefault();return;}selected.clear();closeMenus();steps=[];setTool('select');return;}if(!mod&&(e.key==='Delete'||e.key==='Backspace')&&selected.size&&!textEditor){e.preventDefault();deleteSelection([...selected]);return;}if(!mod&&k==='m'){setModel(state.view.model==='disk'?'klein':state.view.model==='klein'?'halfplane':state.view.model==='halfplane'?'band':'disk');return;}const found=TOOLS.find(t=>t[2]&&t[2].toLowerCase()===e.key.toLowerCase());if(found)setTool(found[0]);});
+ if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&k==='y'){e.preventDefault();redo();return;}if(mod&&k==='c'){e.preventDefault();writeClipboard(contextIds());return;}if(mod&&k==='x'){e.preventDefault();writeClipboard(contextIds(),true);return;}if(mod&&k==='v'){e.preventDefault();pasteStoredClipboard();return;}if(mod&&k==='d'){e.preventDefault();duplicateSelection();return;}if(mod&&k==='g'){e.preventDefault();e.shiftKey?ungroupSelection():makeSelectionGroup();return;}if(e.key==='Enter'){if(tool==='coordinateGrid'&&$('gridMode').value==='horocyclic'&&steps.length===1){addCoordinateGrid('horocyclic',[steps[0]]);e.preventDefault();return;}if(tool==='polygon'){finishPolygon();e.preventDefault();return;}finishPolygon();return;}if(e.key==='Escape'){if(tool==='generalizedTriangle'&&gtriToolState().pendingPlacement){cancelGtriPlacement();e.preventDefault();return;}if(tool==='regularPolygon'){cancelRegularPolygon();e.preventDefault();return;}if(tool==='polygon'){cancelPolygon();e.preventDefault();return;}selected.clear();closeMenus();steps=[];setTool('select');return;}if(!mod&&(e.key==='Delete'||e.key==='Backspace')&&selected.size&&!textEditor){e.preventDefault();deleteSelection([...selected]);return;}if(!mod&&k==='m'){setModel(state.view.model==='disk'?'klein':state.view.model==='klein'?'halfplane':state.view.model==='halfplane'?'band':'disk');return;}const found=TOOLS.find(t=>t[2]&&t[2].toLowerCase()===e.key.toLowerCase());if(found)setTool(found[0]);});
  window.addEventListener('keyup',e=>{if(e.key===' '){if(spaceHeld&&!spaceDragged&&lastPointer)updatePickerHover(lastPointer,1);spaceHeld=false;spaceDragged=false;e.preventDefault();}});window.addEventListener('blur',()=>{finishNudgeBurst();spaceHeld=false;spaceDragged=false;});window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperFigApp=window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
