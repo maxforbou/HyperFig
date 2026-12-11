@@ -1,6 +1,6 @@
 """Toolbar and model icons for HyperFig, drawn from exact hyperbolic geometry.
 
-Usage: python scripts/icons.py          writes scripts/icons.json and updates hyperfig.html
+Usage: python scripts/icons.py          writes scripts/icons.json/source spans and rebuilds hyperfig.html
        python scripts/icons.py --check  exits 1 if hyperfig.html or icons.json is stale
 node scripts/generate-icons.mjs [--check] applies or checks the same icons.json.
 Style: 16x16 view box; inputs neutral (currentColor), the constructed result in the
@@ -219,9 +219,9 @@ semi=lambda cx,r,n=30: [complex(cx-r*math.cos(math.pi*k/n),12-r*math.sin(math.pi
 M['halfplane']='<path class="st thin" d="M1.8 12h12.4"/>'+path(poly_d(semi(5.4,3.4)),"st result")+path(poly_d(semi(9.6,4.4)),"st result")
 M['band']=path("M1.8 4h12.4M1.8 12h12.4","st thin")+path("M1.8 5.2C6 5.2 10 10.8 14.2 10.8","st result")+path("M1.8 9C5 9 11 7.4 14.2 7.4","st result")
 
-import os,re,sys
+import os,re,sys,subprocess,shutil
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Non-tool buttons (replaced in hyperfig.html between <!-- GENERATED BUTTON ICON id --> markers, where present)
+# Non-tool buttons (replaced in source-owned HyperFig spans between their generated BUTTON ICON markers)
 B={}
 # Centre on selection: a point inside the disk moved to its centre
 _P=11.4+4.6j; _C=8+8j; _u=(_C-_P)/abs(_C-_P); _tip=_C-_u*1.0
@@ -233,19 +233,53 @@ B['snapToggle']=(path(f"M{P(_A)}L{P(_Bp)}","st")+path(f"M{P(_Q)}L{P(_foot)}","st
 
 data={'icons':I,'models':M,'buttons':B}
 jtext=json.dumps(data,indent=1,ensure_ascii=False)+"\n"
-html_path=os.path.join(ROOT,'hyperfig.html'); html=open(html_path,encoding='utf8').read()
-_t=html.index('const TOOLS=['); tools=re.findall(r"\['(\w+)',",html[_t:html.index('];',_t)])
+tool_source='src/hyperfig/app/10-tools.js'
+template_source='src/hyperfig/template/prefix.html'
+source_paths=[tool_source,template_source]
+source={name:open(os.path.join(ROOT,name),encoding='utf8',newline='').read() for name in source_paths}
+out=dict(source)
+_t=source[tool_source].index('const TOOLS=['); tools=re.findall(r"\['(\w+)',",source[tool_source][_t:source[tool_source].index('];',_t)])
 def js(s): return json.dumps(s,ensure_ascii=False)
 block='/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+',\n'.join(f' {k}:{js(v)}' for k,v in I.items() if k in tools)+'\n};\n/* END GENERATED HYPERBOLIC ICONS */'
-out=re.sub(r'/\* BEGIN GENERATED HYPERBOLIC ICONS \*/[\s\S]*?/\* END GENERATED HYPERBOLIC ICONS \*/',lambda m:block,html)
+def replace_owned(begin,end,replacement):
+    owners=[name for name in source_paths if begin in out[name]]
+    if len(owners)!=1: raise RuntimeError('icon marker must have exactly one owning source: '+begin)
+    name=owners[0]; text=out[name]
+    if text.count(begin)!=1 or text.count(end)!=1 or text.index(end)<text.index(begin):
+        raise RuntimeError('incomplete, duplicate or reversed icon markers in '+name)
+    out[name]=text[:text.index(begin)]+replacement+text[text.index(end)+len(end):]
+replace_owned(r'/* BEGIN GENERATED HYPERBOLIC ICONS */',r'/* END GENERATED HYPERBOLIC ICONS */',block)
 for k,v in B.items():
-    out=re.sub(rf'<!-- GENERATED BUTTON ICON {k} -->[\s\S]*?<!-- END GENERATED BUTTON ICON {k} -->',lambda m,k=k,v=v:f'<!-- GENERATED BUTTON ICON {k} -->{v}<!-- END GENERATED BUTTON ICON {k} -->',out)
+    begin=f'<!-- GENERATED BUTTON ICON {k} -->'; end=f'<!-- END GENERATED BUTTON ICON {k} -->'
+    replace_owned(begin,end,begin+v+end)
 for k,v in M.items():
-    out=re.sub(rf'<!-- GENERATED MODEL ICON {k} -->[\s\S]*?<!-- END GENERATED MODEL ICON {k} -->',lambda m:f'<!-- GENERATED MODEL ICON {k} -->{v}<!-- END GENERATED MODEL ICON {k} -->',out)
+    begin=f'<!-- GENERATED MODEL ICON {k} -->'; end=f'<!-- END GENERATED MODEL ICON {k} -->'
+    replace_owned(begin,end,begin+v+end)
 jpath=os.path.join(ROOT,'scripts','icons.json')
+def atomic_source_write(name,text):
+    target=os.path.join(ROOT,name); temp=target+f'.{os.getpid()}.icons.tmp'
+    try:
+        with open(temp,'w',encoding='utf8',newline='') as handle: handle.write(text)
+        os.replace(temp,target)
+    finally:
+        if os.path.exists(temp): os.unlink(temp)
+def rebuild(check):
+    node=os.environ.get('NODE') or shutil.which('node')
+    if not node: raise RuntimeError('Node.js is required to assemble hyperfig.html')
+    command=[node,os.path.join(ROOT,'scripts','build-hyperfig.mjs')]+(['--check'] if check else [])
+    result=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
+    if result.returncode:
+        print((result.stderr or result.stdout).strip(),file=sys.stderr)
+        return False
+    return True
+source_stale=any(out[name]!=source[name] for name in source_paths)
+stale=source_stale or not os.path.exists(jpath) or open(jpath,encoding='utf8').read()!=jtext
 if '--check' in sys.argv:
-    stale=out!=html or not os.path.exists(jpath) or open(jpath,encoding='utf8').read()!=jtext
+    stale=stale or not rebuild(True)
     print('stale' if stale else 'ok'); sys.exit(1 if stale else 0)
-open(jpath,'w',encoding='utf8',newline='\n').write(jtext)
-open(html_path,'w',encoding='utf8',newline='').write(out)
+if stale:
+    atomic_source_write('scripts/icons.json',jtext)
+    for name in source_paths:
+        if out[name]!=source[name]: atomic_source_write(name,out[name])
+if not rebuild(False): sys.exit(1)
 print(len([k for k in I if k in tools]),'tool icons,',len(M),'models')
