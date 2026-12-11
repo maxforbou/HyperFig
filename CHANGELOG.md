@@ -9,9 +9,13 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ### Added
 - Added this changelog and displayed the application version in the documentation footer and exported figure headers.
 - Added a contributor guide for preparing and reviewing round-based pull requests.
+- Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
 - Future rounds will use their own `round-N` branch and a pull request reviewed by the outside reviewer or the owner.
+
+### Fixed
+- Fixed missing LaTeX commands, control characters, and formula rendering in the offline documentation, and corrected the verification terminology.
 
 ## [0.9.0] - 2026-12-11
 
