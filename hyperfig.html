@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HyperFig — hyperbolic geometry editor</title>
+
 <style>
 :root{color-scheme:light;--bg:#f7f7f5;--panel:#fff;--ink:#20242a;--muted:#6d7480;--line:#d9dce1;--accent:#6B2D5C;--sel:#F3E6EF;--selection:#00796B;--selection-secondary:#73C8BC;--selection-hover:#A0DCD3;--primary-bg:#6B2D5C;--primary-ink:#ffffff;--button:#f4f5f6;--canvas:#fff;--disk:#27303a}
 :root{--style-main:#20242a;--style-construction:#7a828c;--style-accent:#1769aa;--style-measure:#a33a16}
@@ -237,6 +238,34 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainToolOptions #regularPolygonNote{font-size:11px;color:var(--muted);max-width:390px;overflow:hidden;text-overflow:ellipsis}
 #domainMore{position:relative;flex:none;font-size:11px}#domainMore>summary{cursor:pointer;color:var(--muted);padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--button)}
 #domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
+/* Round 96: option strips grow instead of scrolling. */
+#toolStrip{overflow:visible}
+#domainToolOptions{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:4px 8px;align-items:start;width:100%;min-width:0}
+#domainToolOptions>.domain-options-row{display:flex;flex-direction:column;gap:3px;min-width:0}
+#domainToolOptions .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;min-width:0}
+#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{min-width:0;display:grid;gap:3px}
+#domainToolOptions .row>label,#domainToolOptions label{min-width:0}
+#domainToolOptions input,#domainToolOptions select{width:100%;min-width:0;max-width:100%;overflow:hidden}
+#domainPqrFields{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#domainSavedRow{display:grid;grid-template-columns:1fr!important}#domainSaved{max-width:100%;min-width:0;width:100%;max-height:66px;overflow:auto}
+#domainAdvanced{border:0;padding:0;min-width:0}#domainAdvanced>.row{margin:0}#domainCustomGuide{min-width:0}#domainUndoPair{max-width:100%;white-space:normal}
+#panel-group label{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;margin-top:7px}
+#panel-group input,#panel-group select{width:100%;min-width:0;max-width:100%;overflow:visible;text-overflow:clip}
+#panel-group .ovrow{overflow:visible}.surface-alias-details{margin-top:8px}.surface-alias-details>div,.surface-alias-details .small{white-space:normal;overflow-wrap:anywhere}
+#toolStrip [data-options-for=generalizedTriangle]{flex-wrap:wrap;min-width:0;max-width:100%}
+#gtStudy{grid-template-columns:150px minmax(0,1fr);max-width:100%}#gtDiagram{min-width:0}#gtFields{min-width:0}
+@media(max-width:1199px){
+ #toolStrip [data-options-for=generalizedTriangle] #gtStudy{grid-template-columns:120px minmax(0,1fr);width:100%;min-width:0}
+ #gtDiagram{width:120px;max-width:120px}#gtDiagram>svg{max-height:120px;width:120px}
+ #gtFields{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px 6px!important;min-width:0}
+ #gtFields input{max-width:64px;width:64px}
+ #domainToolOptions{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+}
+.ctx-separator{border-top:1px solid var(--line);margin:5px 2px 4px;pointer-events:none}
+
+/* Round 96: keep measurements and option text complete as the strip grows. */
+#toolStrip #gtStatus{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+#domainToolOptions #regularPolygonNote{max-width:100%;overflow:visible;text-overflow:clip;white-space:normal}
 </style>
 </head>
 <body>
@@ -400,7 +429,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <section class="tabpanel" role="tabpanel" id="panel-selection" aria-labelledby="tab-selection" tabindex="0" data-panel="selection"><h2 id="selectionTitle">Selection</h2><div id="inspector"><span class="small">Nothing selected. Click objects or points.</span></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-group" aria-labelledby="tab-group" tabindex="0" data-panel="group"><h2>Group action</h2><div id="groupPanel"></div></section>
   <section class="tabpanel active" role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" tabindex="0" data-panel="layers"><h2>Layers</h2><div id="layers"></div><button id="addLayer" class="wide">Add layer</button></section>
-  <section class="tabpanel" role="tabpanel" id="panel-measurements" aria-labelledby="tab-measurements" tabindex="0" data-panel="measurements"><h2>Measurements</h2><div id="measureList" class="measure-list"></div><div class="small" id="measureHint">The Measure tool adds a row here. A row's switch puts the measurement on the figure.</div></section>
+  <section class="tabpanel" role="tabpanel" id="panel-measurements" aria-labelledby="tab-measurements" tabindex="0" data-panel="measurements"><h2>Measurements</h2><button id="showAllMeasurements" class="wide">Show all on figure</button><div id="measureList" class="measure-list"></div><div class="small" id="measureHint">The Measure tool adds a row here. A row's switch puts the measurement on the figure.</div></section>
   <section class="tabpanel" role="tabpanel" id="panel-styles" aria-labelledby="tab-styles" tabindex="0" data-panel="styles"><h2>Style preset</h2><div id="presetList" class="presetlist" role="radiogroup" aria-label="Style preset"></div><div class="small" id="presetInfo">Each object takes one of four styles: main, construction, accent or measure. Individual properties can be overridden per object (Selection).</div><h2 style="margin-top:8px">Stylesheet</h2><div id="styles"></div><div class="row"><label for="styleSelect">Edit style</label><select id="styleSelect"></select></div><div class="row"><label for="styleColor">Colour</label><span class="colour-line"><input id="styleColor" type="color" value="#000000"><input id="styleColorText" aria-label="Hex or xcolor expression" placeholder="#1f77b4 or red!70!black" value="black"></span><select id="styleColorRole" aria-label="Colour role"><option value="hex">colour</option><option value="palette">palette slot</option></select></div><div class="row"><label>Recent colours</label><div id="styleRecentColours" class="ovpalette recent-colours"></div></div><div class="row"><label for="styleWidth">Stroke width (pt)</label><input id="styleWidth" type="number" min="0.2" step="0.1" value="1.6"></div><div class="row"><label for="styleDash">Dash</label><select id="styleDash"><option value="">solid</option><option value="5 3">dashed</option><option value="1.2 2">dotted</option><option value="5 2 1.2 2">dash-dotted</option></select></div><div class="row"><label for="stylePointShape">Point shape</label><select id="stylePointShape"><option>disk</option><option>circle</option><option>square</option><option>cross</option></select></div><div class="row"><label for="stylePointSize">Point size</label><input id="stylePointSize" type="number" min="1" step="0.5" value="3"></div><div class="row"><label for="styleLabelSize">Label size</label><input id="styleLabelSize" type="number" min="6" step="1" value="13"></div><div class="row"><label for="styleArrows">Arrows</label><select id="styleArrows"><option value="none">none</option><option value="end">end</option><option value="start">start</option><option value="both">both</option><option value="middle">middle</option><option value="middle2">middle ×2</option></select></div><div class="row"><label for="styleTicks">Ticks</label><select id="styleTicks"><option value="0">none</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div><div class="row" id="styleMarksRow"><label for="styleMarks">Angle marks</label><select id="styleMarks"><option value="arc1">1 arc</option><option value="arc2">2 arcs</option><option value="arc3">3 arcs</option><option value="tick1">1 tick</option><option value="tick2">2 ticks</option></select></div><div class="row" id="styleArcRadiusRow"><label for="styleArcRadius">Arc radius (mm)</label><input id="styleArcRadius" type="number" min="2" max="30" step="0.5" value="6"></div><div class="row"><button id="styleReset" class="wide" title="Restore this preset to its built-in values">Reset preset</button></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-isometries" aria-labelledby="tab-isometries" tabindex="0" data-panel="isometries"><h2>Isometries</h2><div id="isometryList" class="isometry-list"></div><button id="addIsometry" class="wide">New isometry</button><p class="small">Hover a row to preview it on the selected objects. Images stay linked to their defining isometry.</p></section>
   <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
@@ -418,7 +447,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <p class="small">Packages affect only standalone and beamer exports; KaTeX cannot load them. Macros are used in labels and exports. The scene keeps its own copies and overrides global macros.</p><div class="small" id="latexMacroWarning" role="status"></div>
    <h4>Defaults for new figures</h4><div class="row"><label for="prefModel">Model</label><select id="prefModel"><option value="disk">Poincaré disk</option><option value="klein">Klein disk</option><option value="halfplane">Upper half-plane</option><option value="band">Band</option></select></div><div class="row"><label for="prefTheme">Theme</label><select id="prefTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="row"><label for="prefAngleUnit">Angle units</label><select id="prefAngleUnit"><option value="radians">Radians</option><option value="degrees">Degrees</option><option value="pi">Multiples of π</option></select></div><div class="row"><label for="prefDecimals">Readout decimals</label><input id="prefDecimals" type="number" min="0" max="12" value="2"></div>
-   <div class="row"><label for="prefSnap"><input id="prefSnap" type="checkbox"> Snapping enabled</label><label for="prefAutosave"><input id="prefAutosave" type="checkbox"> Autosave enabled</label></div>
+   <div class="row"><label for="prefSnap"><input id="prefSnap" type="checkbox"> Snapping enabled</label><label for="prefShowNewMeasurements"><input id="prefShowNewMeasurements" type="checkbox" checked> Show new measurements on the figure</label><label for="prefAutosave"><input id="prefAutosave" type="checkbox"> Autosave enabled</label></div>
    <h4>Default styles</h4><div class="row"><label for="prefPointSize">Point size</label><input id="prefPointSize" type="number" min="0.5" max="20" step="0.5"></div><div class="row"><label for="prefPointShape">Point shape</label><select id="prefPointShape"></select></div><div class="row"><label for="prefWidth">Line width (pt)</label><input id="prefWidth" type="number" min="0.2" max="8" step="0.1"></div><div class="row"><label for="prefLabelSize">Label size (px)</label><input id="prefLabelSize" type="number" min="6" max="50" step="1"></div>
    <div class="row"><label for="prefMainColour">Main colour</label><input id="prefMainColour" value="black" spellcheck="false"></div><div class="row"><label for="prefAccentColour">Accent colour</label><input id="prefAccentColour" value="blue" spellcheck="false"></div><div class="row"><label for="prefMeasureColour">Measurement colour</label><input id="prefMeasureColour" value="red!70!black" spellcheck="false"></div>
    <h4>Export defaults</h4><div class="row"><label for="prefExportOutput">Format</label><select id="prefExportOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></div><div class="row"><label for="prefExportMacros">Macros</label><select id="prefExportMacros"><option value="inline">inline</option><option value="sty">separate hyperfig.sty</option></select></div><div class="row"><label for="prefExportSize">Size</label><select id="prefExportSize"><option value="natural">natural</option><option value="width">fixed width</option></select></div><div class="row"><label for="prefExportWidth">Width</label><input id="prefExportWidth" value="0.6\textwidth" spellcheck="false"></div>
@@ -770,7 +799,7 @@ function svg(name,crossed=false,opts={}){
   if(m.kind==='cusp')out.push(`<circle class="gtri-cusp" cx="${fixed(m.point.x)}" cy="${fixed(m.point.y)}" r="3.1" fill="var(--panel)" stroke="var(--gd-color)" stroke-width="1.5"/>`);
   if(m.kind==='perpendicular')out.push(`<line class="gtri-perpendicular" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.4" stroke-dasharray="4 2.7"/>`);
   if(m.kind==='side'&&pair(m.a,m.b))out.push(`<line class="gtri-side" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.2"/>`);
-  out.push(`<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="3" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite?'∞':''}</text></g>`);
+  out.push(`<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite?'∞':''}</text></g>`);
  }
  out.push('</svg>');return out.join('');
 }
@@ -5052,7 +5081,7 @@ HINTS.select='Click or drag a selection rectangle. Alt+drag empty space moves th
 HINTS.applyIsometry='Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',label:p.label,palette:p.palette,styles:p.styles}));}
 const APP_SETTINGS_KEY='hyperfig.settings.v1';
-function defaultAppSettings(){return{model:'disk',theme:'system',angleUnit:'radians',decimals:2,snap:true,autosave:true,
+function defaultAppSettings(){return{model:'disk',theme:'system',angleUnit:'radians',decimals:2,snap:true,autosave:true,showNewMeasurements:true,
  style:{pointSize:2.5,pointShape:'disk',width:.6,labelSize:13,main:'black',accent:'blue',measure:'red!70!black'},
  latex:{preamble:'',macros:''},export:{output:'standalone',macros:'inline',size:'natural',width:'0.6\\textwidth',boundary:true,margin:'2mm',svgMarginPx:96/25.4*2}};}
 function readAppSettings(){const base=defaultAppSettings();try{const saved=JSON.parse(localStorage.getItem(APP_SETTINGS_KEY)||'null');if(saved&&typeof saved==='object')return{...base,...saved,style:{...base.style,...(saved.style||{})},latex:{...base.latex,...(saved.latex||{})},export:{...base.export,...(saved.export||{})}};}catch(e){}return base;}
@@ -5538,6 +5567,8 @@ function domainGenusValue(o){return Math.max(2,Math.min(8,parseInt(o?.genus)||2)
 function triangleGenusValue(o){return Math.max(2,Math.min(7,parseInt(o?.genus)||2));}
 function triangleAliases(action){return(action.aliases||[action.label]).filter(label=>label!==action.label);}
 function triangleChoice(action){const suffix=triangleAliases(action).length?' · same: '+triangleAliases(action).join(', '):'';return`${action.label} · (${action.signature.join(',')})${suffix}${action.name?' · '+action.name:''}`;}
+function triangleShortChoice(action){return `${action.label} · (${action.signature.join(',')})${action.name?' · '+String(action.name).split(' = ')[0]:''}`;}
+function trianglePresentationDetails(action){return `${triangleChoice(action)} — other presentations: ${triangleActionsFor(action).map(a=>`${a.label} (${a.signature.join(',')})`).join(', ')}`;}
 function compareTriangleActions(a,b){const number=label=>Number(/^T\d+\.(\d+)$/.exec(label)?.[1]||0);return number(a.label)-number(b.label)||a.label.localeCompare(b.label);}
 function triangleActionsAtGenus(genus){return TRIANGLE_SURFACE_DATA.filter(action=>action.genus===genus).slice().sort(compareTriangleActions);}
 const DOMAIN_PRESET_NAMES={known:'Known surface',custom:'Glue my own polygon',triangleSurface:'Known surface',regularPolygon:'Known surface',pq:'Reflection {P,Q}',pqr:'Reflection (p,q,r)',g2:'4g-gon, g = 2',g3:'4g-gon, g = 3',g4:'4g-gon, g = 4',g5:'4g-gon, g = 5',g6:'4g-gon, g = 6',wiman1:'Wiman type I',wiman2:'Wiman type II',bolza:'Bolza octagon',klein:'Klein quartic 14-gon',picard:'Picard curve 24-gon',bring:'Bring curve 20-gon'};
@@ -5565,7 +5596,7 @@ function trianglePresetData(o){
 }
 function syncTriangleChoices(o){
  const show=o.preset==='triangleSurface';if($('triangleSurfaceChoiceRow'))$('triangleSurfaceChoiceRow').hidden=!show;if(!show)return;
- const genus=triangleGenusValue(o),select=$('triangleSurface');$('triangleGenus').value=String(genus);$('triangleCentre').value=o.triangleCentre||'r';select.replaceChildren();for(const action of triangleActionsAtGenus(genus)){const option=document.createElement('option');option.value=action.label;option.textContent=triangleChoice(action);option.title=triangleChoice(action);select.appendChild(option);}select.value=o.triangleId&&triangleActionsAtGenus(genus).some(a=>a.label===o.triangleId)?o.triangleId:select.options[0]?.value||'';
+ const genus=triangleGenusValue(o),select=$('triangleSurface');$('triangleGenus').value=String(genus);$('triangleCentre').value=o.triangleCentre||'r';select.replaceChildren();for(const action of triangleActionsAtGenus(genus)){const option=document.createElement('option');option.value=action.label;option.textContent=triangleShortChoice(action);option.title=triangleChoice(action);select.appendChild(option);}select.value=o.triangleId&&triangleActionsAtGenus(genus).some(a=>a.label===o.triangleId)?o.triangleId:select.options[0]?.value||'';
 }
 function domainOptionValues(){return{preset:domainPresetValue(),kind:$('domainKind')?.value||'surface',regularPreset:$('regularPolygonPreset')?.value||'standard',layers:Math.max(1,Math.min(8,parseInt($('domainLayers')?.value)||1)),genus:domainPresetValue()==='triangleSurface'?triangleGenusValue({genus:$('triangleGenus')?.value}):domainGenusValue({genus:$('domainGenus')?.value}),triangleId:$('triangleSurface')?.value||'T2.1',triangleCentre:$('triangleCentre')?.value||'r',labels:$('domainLabels')?.value||'numbers',arrowClass:Number($('domainArrowClass')?.value||1),orientation:$('domainOrientation')?.value||'reverse',p:Number($('domainP')?.value||7),q:Number($('domainQ')?.value||3),r:Number($('domainR')?.value||7),saved:[...($('domainSaved')?.selectedOptions||[])].map(x=>x.value)};}
 function syncDomainOptions(o){const opts=o?{preset:o.preset||'custom',kind:o.kind||'reflection',regularPreset:o.regularPreset||'standard',layers:o.layers===undefined?1:objectNumber(o.layers),genus:o.preset==='triangleSurface'?triangleGenusValue(o):domainGenusValue(o),triangleFamily:o.triangleFamily||null,triangleId:o.triangleId||'T2.1',triangleCentre:o.triangleCentre||'r',labels:o.sideLabels||'numbers',arrowClass:o.arrowClass||1,orientation:o.orientation||'reverse',p:o.p||7,q:o.q||3,r:o.r||7,saved:o.generators||[]}:{preset:'custom',kind:'surface',regularPreset:'standard',layers:1,genus:2,triangleFamily:null,triangleId:'T2.1',triangleCentre:'r',labels:'numbers',arrowClass:1,orientation:'reverse',p:7,q:3,r:7,saved:[]};if(o?.preset==='triangleSurface')opts.triangleId=o.triangleActionId||opts.triangleId;triangleFamily=o?.triangleFamily||null;
@@ -5785,13 +5816,21 @@ function reflectionGroup(points,depth){let polys=[points],front=[points];const k
 // A measurement is only made when the picked objects can be measured together; a pick that cannot be measured
 // reports in the status bar and leaves the scene alone (no object, nothing selected as pending agreement).
 function measurePlan(){const mode=$('measureMode').value;return mode;}
+function pendingDistance(){return measurePlan()==='auto'&&steps.length===2&&steps.every(id=>resolve(id)?.kind==='point');}
+function finishPendingDistance(){if(!pendingDistance())return false;addMeasurement([...steps],'auto');steps=[];pendingSegment=null;statusHint('Distance measured.');schedule();return true;}
+function addPolygonVertexAngle(polygonId,pointId){
+ const polygon=objectById(polygonId),r=polygon&&resolve(polygonId),point=pointId&&resolve(pointId)?.point;if(!polygon||polygon.type!=='polygon'||!r?.points?.length||!point)throw Error('Choose a polygon and one of its vertices.');
+ const n=r.points.length,index=r.points.findIndex(v=>H.dist(v,point)<1e-7);if(index<0)throw Error('Choose a vertex of this polygon, not merely a point on a side.');
+ const parents=[(index+n-1)%n,index,(index+1)%n].map(i=>polygon.parents[i]);return addMeasurement(parents,'angle');
+}
+
 // The status bar's message is the last thing that happened; a hint about the next pick replaces it (the tool's own
 // instruction is restored when the measurement completes).
 const TOOL_HINT={measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.'};
 function statusHint(t){$('message').textContent=t;$('message').classList.remove('error');}
-// A new measurement: not on the figure until its switch is turned on, and selected in the Measurements tab.
-// A new measurement starts off the figure, with the name shown on it once it is switched on (the 'name' toggle clears it).
-function addMeasurement(parents,mode){const before=snapshot(),o=newObject('measure',{parents,mode,show:false,annotateName:true,style:'measurement'}),d=measureData(o);if(d.kind==='unsupported'){state.objects=state.objects.filter(x=>x.id!==o.id);message('Measured: this selection cannot be measured.',true);schedule();return null;}selected=new Set([o.id]);commit(before);showTab('measurements');lastSelectionForTab=o.id;message(measureText(o,d));return o;}
+// New measurements follow the persistent figure-visibility default. They are selected in the Measurements tab.
+// The name is shown with the measurement annotation; the name toggle clears it.
+function addMeasurement(parents,mode){const before=snapshot(),o=newObject('measure',{parents,mode,show:appSettings.showNewMeasurements,annotateName:true,style:'measurement'}),d=measureData(o);if(d.kind==='unsupported'){state.objects=state.objects.filter(x=>x.id!==o.id);message('Measured: this selection cannot be measured.',true);schedule();return null;}selected=new Set([o.id]);commit(before);showTab('measurements');lastSelectionForTab=o.id;message(measureText(o,d));return o;}
 // The one picking rule for every tool that picks an object from a click: a point within the pick tolerance wins,
 // then the nearest curve (a hit stroke within reach, else the nearest drawn path), then a polygon's interior.
 // Picking from the pixels the browser reports is not enough — a point sits on top of its geodesics, and the DOM
@@ -5833,9 +5872,24 @@ function measureClick(ev){const picked=pickFromEvent(ev);const id=picked.id;
  if(mode==='length'){if(kind!=='geodesic'&&kind!=='curve')return reset('Length: choose a segment (a geodesic) to measure.');addMeasurement([id],mode);steps=[];statusHint('Measured.');schedule();return;}
  if(mode==='area'){if(kind!=='polygon')return reset('Area: choose a polygon.');addMeasurement([id],mode);steps=[];statusHint('Measured.');schedule();return;}
  if(mode==='angle'){
- if(!steps.length){if(kind!=='point')return reset('Angle: choose the vertex point first, then two curves through it.');steps.push(id);statusHint('Now choose two curves meeting at this point.');return;}
- if(kind!=='geodesic'&&kind!=='curve')return reset('Angle: now choose the two curves through the vertex.');
- if(steps.length===1){steps.push(id);statusHint('Choose the second curve through the vertex.');return;}
+ if(!steps.length){
+  if(kind==='polygon'){steps.push(id);statusHint('Choose a vertex of this polygon.');return;}
+  if(kind!=='point')return reset('Angle: choose a point on one ray, the vertex, then a point on the other ray. Or choose a polygon.');steps.push(id);statusHint('Choose the vertex, then a point on the other ray, two curves, or a polygon.');return;
+ }
+ if(steps.length===1&&objectById(steps[0])?.type==='polygon'){
+  if(kind!=='point')return reset('Choose the polygon vertex whose interior angle you want.');addPolygonVertexAngle(steps[0],id);steps=[];statusHint('Angle measured.');schedule();return;
+ }
+ if(kind==='polygon'){addPolygonVertexAngle(id,steps[0]);steps=[];statusHint('Angle measured.');schedule();return;}
+ if(kind==='point'){
+  steps.push(id);
+  if(steps.length===2&&steps.every(id=>resolve(id).kind==='point')){statusHint('Choose a point on the other ray to complete the three-point angle.');return;}
+  addMeasurement([...steps],'angle');steps=[];statusHint('Angle measured.');schedule();return;
+ }
+ if(kind!=='geodesic'&&kind!=='curve')return reset('Angle: choose the other point, or two curves through the vertex.');
+ if(steps.length===2&&steps.every(id=>resolve(id)?.kind==='point'))return reset('Choose a point on the other ray, not a curve.');
+ if(steps.length===1&&objectById(steps[0])?.type==='point'){
+  steps.push(id);statusHint('Choose the second curve through the vertex.');schedule();return;
+ }
  steps.push(id);addMeasurement([...steps],'angle');steps=[];statusHint('Angle measured.');schedule();return;}
  if(mode==='pointGeo'){if(!steps.length){if(kind!=='point')return reset('Point to geodesic: choose the point first.');statusHint('Now choose the geodesic.');steps.push(id);return;}
   if(kind!=='geodesic'&&kind!=='curve')return reset('Point to geodesic: now choose a geodesic.');addMeasurement([steps[0],id],mode);steps=[];statusHint('Measured.');schedule();return;}
@@ -5852,7 +5906,11 @@ function measureClick(ev){const picked=pickFromEvent(ev);const id=picked.id;
  if(kind==='point'){
   if(!steps.length){statusHint('Point A chosen: choose a second point for the distance.');steps.push(id);return;}
   const first=objectById(steps[0]),firstKind=first&&kindOf(first.id);
-  if(firstKind==='point'){addMeasurement([steps[0],id],'auto');steps=[];statusHint('Distance measured.');schedule();return;}
+  if(firstKind==='point'){
+   steps.push(id);
+   if(steps.length===2){statusHint('Click a third point for the angle at the second, or press Enter for the distance');schedule();return;}
+   addMeasurement([...steps],'angle');steps=[];statusHint('Angle measured.');schedule();return;
+  }
   if(firstKind==='geodesic'||firstKind==='curve'){addMeasurement([steps[0],id],'auto');steps=[];statusHint('Measured.');schedule();return;}
   return reset('Choose a second point for the distance, or a geodesic for the angle.');}
  if(kind==='geodesic'||kind==='curve'){
@@ -5950,7 +6008,7 @@ function toolCandidateAllowed(id){const o=objectById(id),r=o&&resolve(id);if(!o|
  case'coordinateGrid':{const mode=$('gridMode').value;return mode==='polar'?point:mode==='fermi'?steps.length?point||geodesic:geodesic:steps.length?point:point&&objectById(id).ideal;}
  case'fundamental':return polygon;
  case'label':case'delete':return true;
- case'measure':{const kind=r.kind==='point'?'point':r.kind==='polygon'?'polygon':r.geo?'geodesic':r.circle||r.hypercycle||r.horocycle?'curve':'other',mode=measurePlan();if(mode==='length')return kind==='geodesic'||kind==='curve';if(mode==='area')return kind==='polygon';if(mode==='angle')return steps.length?kind==='geodesic'||kind==='curve':kind==='point';if(mode==='pointGeo')return steps.length?kind==='geodesic'||kind==='curve':kind==='point';if(mode==='geoGeo')return kind==='geodesic'||kind==='curve';return kind!=='other';}
+ case'measure':{const kind=r.kind==='point'?'point':r.kind==='polygon'?'polygon':r.geo?'geodesic':r.circle||r.hypercycle||r.horocycle?'curve':'other',mode=measurePlan();if(mode==='length')return kind==='geodesic'||kind==='curve';if(mode==='area')return kind==='polygon';if(mode==='angle'){if(!steps.length)return kind==='point'||kind==='polygon';if(objectById(steps[0])?.type==='polygon')return kind==='point';if(steps.length===2&&steps.every(id=>resolve(id)?.kind==='point'))return kind==='point';return kind==='geodesic'||kind==='curve';}if(mode==='pointGeo')return steps.length?kind==='geodesic'||kind==='curve':kind==='point';if(mode==='geoGeo')return kind==='geodesic'||kind==='curve';return kind!=='other';}
  default:return false;}}
 function toolNeedsPointInput(){if(tool==='newIsometry'&&isometryCreatorPointTypes())return true;if(['point','geodesic','segment','ray','bisector','angleBisector','circle','polygon','horocycle'].includes(tool))return true;if(['perpendicular','atDistance','hypercycle','rotate'].includes(tool))return(['perpendicular','atDistance','hypercycle'].includes(tool)?!steps.length:steps.length===1);if(tool==='arc')return steps.length>0;if(tool==='coordinateGrid'){const mode=$('gridMode').value;return mode==='polar'||steps.length>0;}return false;}
 function describeSnap(snap){if(snap.on==='boundary')return'hint: ideal point';if(snap.on&&typeof snap.on==='object')return'intersection of '+snap.on.ids.map(id=>isoObjectName(objectById(id))).join(' and ');const o=objectById(snap.on);return o&&o.type==='point'?'point '+(o.label||o.id):o?'on '+isoObjectName(o):null;}
@@ -6009,10 +6067,13 @@ function drawTriangleTiling(o,g,r){const showTriangles=r.draw!=='polygons',showP
 // Boundary is semantic model furniture, not an object.
  if(state.view.model==='band'){for(const y of[-Math.PI/2,Math.PI/2]){const a=toScreen(H.fromBand(H.C(0,y)));el('line',{x1:0,y1:a.y,x2:w,y2:a.y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);}}else if(state.view.model!=='halfplane'){const c=boundaryOriginScreen();el('circle',{cx:c.x,cy:c.y,r:state.view.scale,fill:'none',stroke:'var(--disk)','stroke-width':1.1,class:'boundary','data-boundary':'1'},over);}else el('line',{x1:0,y1:toScreen(H.fromUhp(H.C(0,0))).y,x2:w,y2:toScreen(H.fromUhp(H.C(0,0))).y,stroke:'var(--disk)','stroke-width':1.1,'data-boundary':'1'},over);
  if(isoReferenceId&&!selected.has(isoReferenceId)){const r=resolve(isoReferenceId);if(r){if(r.point){const p=toScreen(r.point);el('circle',{cx:p.x,cy:p.y,r:9,class:'handle annotation','data-reference':'1'},over);}else for(const branch of samplesFor(r)){const d=pathD(branch);if(d)el('path',{d,fill:'none',stroke:'var(--selection)','stroke-width':4,class:'annotation','data-reference':'1'},over);}}}
+ if(pendingDistance()){
+  const preview={id:'__pendingDistance',type:'measure',parents:[...steps],show:true,annotateName:true,style:'measure'},data=measureData(preview),ghost=el('g',{'data-preview':'distance'},over);if(data.kind==='distance')drawAnnotation(preview,ghost,data);
+ }
  // A pending measurement: mark what is chosen so far.
  if(tool==='measure'&&steps.length){for(const id of steps){const r=resolve(id);if(!r)continue;const pts=r.point?[r.point]:r.kind==='polygon'?r.points:(r.geo?H.sampleGeodesic(r.geo).filter((_,i)=>i%8===0):[]);
   for(const p2 of pts){const s2=toScreen(p2);if(Number.isFinite(s2.x)&&Number.isFinite(s2.y))el('circle',{cx:s2.x,cy:s2.y,r:5,fill:'none',stroke:'var(--selection)','stroke-width':2,class:'measure-pick','data-preview':'measure-pick'},over);}}}
- // While the polygon tool is drawing: the edge to the cursor and the edge that would close the polygon.
+ drawConstructionGhost(over); // While the polygon tool is drawing: the edge to the cursor and the edge that would close the polygon.
  if(tool==='polygon'&&steps.length){const pts=steps.map(id=>{const r=resolve(id);return r&&r.point;}).filter(Boolean);
   const band=(a,b,cls)=>{if(!a||!b)return;const A=toScreen(a),B=toScreen(b);if(![A.x,A.y,B.x,B.y].every(Number.isFinite))return;el('line',{x1:A.x,y1:A.y,x2:B.x,y2:B.y,stroke:'var(--selection)','stroke-width':1.4,'stroke-dasharray':'5 4',class:cls,'data-preview':cls},over);};
   band(pts[pts.length-1],polyCursor,'poly-rubber');
@@ -6332,6 +6393,21 @@ function previewShapeAtCentre(){
   state.objects.push(o);return{object:o,result:resolve(o.id)};
  }catch(e){return null;}finally{state=savedState;renderCache=previousCache;}
 }
+function drawConstructionGhost(over){
+ if(!lastPointer||!steps.length||!['geodesic','segment','ray','circle','hypercycle','bisector','angleBisector'].includes(tool))return;
+ const z=snapPreview?.point||fromScreen(lastPointer),point=resolve(steps[0])?.point,ghost=(points,name)=>{if(!points)return;const d=pathD(points,false,state.view.model==='klein');if(d)el('path',{d,fill:'none',stroke:'var(--selection)','stroke-width':1.6,'stroke-dasharray':'5 4','data-preview':name},over);};
+ try{
+  switch(tool){
+   case'geodesic':case'segment':case'ray':{const first=resolve(steps[0]).point,g=H.geodesicFromPoints(first,z);ghost(tool==='geodesic'?H.sampleGeodesic(g):tool==='segment'?H.geodesicSegmentSamples(g,first,z,24):H.geodesicSegmentSamples(g,first,H.canonical(g).inv(H.C(H.canonical(g).phi(z).x>=H.canonical(g).phi(first).x?1:-1,0)),24),'curve');break;}
+   case'bisector':{const first=resolve(steps[0]).point,g=H.geodesicFromPoints(first,z),mid=H.geodesicMidpoint(g,first,z),normal=H.rot(H.tangentAt(g,mid,z),Math.PI/2);ghost(H.sampleGeodesic(H.geodesicFromPoints(mid,H.add(mid,normal))),'perpendicular-bisector');break;}
+   case'angleBisector':{const a=resolve(steps[0]).point;
+    if(steps.length===1)ghost(H.sampleGeodesic(H.geodesicFromPoints(a,z)),'angle-bisector-arm');
+    else{const v=resolve(steps[1]).point,ua=H.unit(H.tangentAt(H.geodesicFromPoints(v,a),v,a)),w=H.unit(H.tangentAt(H.geodesicFromPoints(v,z),v,z)),normal=H.unit(H.add(ua,w));ghost(H.sampleGeodesic(H.geodesicFromPoints(v,H.add(v,normal))),'angle-bisector');}break;}
+   case'circle':{const first=resolve(steps[0]).point,circle=H.hyperbolicCircle(first,H.dist(first,z));ghost(H.sampleCircle(circle.center,circle.radius),'circle');break;}
+   case'hypercycle':{const geo=resolve(steps[0]).geo,cycle=H.hypercycle(geo,H.pointToGeodesic(z,geo).distance);for(const branch of H.sampleHypercycle(cycle))ghost(branch,'hypercycle');break;}
+  }
+ }catch(e){/* a coincident endpoint does not yet define a preview */}
+}
 function drawShapePlacementGhost(host){
  drawCustomGlueGuide($('overlayLayer')||host);if(!shapePlacementEnabled())return;const preview=previewShapeAtCentre();if(!preview?.result||preview.result.kind==='error')return;
  const group=el('g',{'data-placement-ghost':tool,stroke:'var(--accent)','stroke-width':1.15,'stroke-dasharray':'5 3',fill:'none',opacity:.48,'pointer-events':'none'},host),r=preview.result,path=(points,klein=false)=>{const d=pathD(points,false,klein);if(d)el('path',{d},group);};
@@ -6459,6 +6535,7 @@ function renderMeasurements(){const host=$('measureList');if(!host)return;host.r
   row.tabIndex=0;host.appendChild(row);}}
 // Drags call this: the panel and the shown annotations follow every move.
 function refreshMeasurements(){renderMeasurements();}
+$('showAllMeasurements').onclick=()=>{const before=snapshot();for(const o of measurementObjects())o.show=true;commit(before);message('All measurements are shown on the figure.');};
 // ---- Annotations on the figure ----
 function annotationPaint(o){return objectPaint({style:'measurement',override:o&&o.override});}
 // An annotation's label sits just past its mark: a short offset along the mark's direction (a segment's midpoint,
@@ -6683,7 +6760,7 @@ function overrideControls(host,o,targets){host.replaceChildren();const ids=targe
  overrideRow(host,o,'color','Colour',colourWrap,true);
  const width=document.createElement('select');width.id='ovDash';width.innerHTML=[['','solid'],['5 3','dashed'],['1.2 2','dotted'],['5 2 1.2 2','dash-dotted']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');width.value=eff.dash&&[...width.options].some(x=>x.value===eff.dash)?eff.dash:'';width.onchange=()=>setOverride(ids,'dash',width.value||'');overrideRow(host,o,'dash','Dash',width,true);
  const wnum=document.createElement('input');wnum.type='number';wnum.min='0.2';wnum.step='0.1';wnum.id='ovWidth';wnum.value=Number(eff.width).toFixed(1);wnum.onchange=()=>setOverride(ids,'width',Math.max(.2,Number(wnum.value)||.6));overrideRow(host,o,'width','Width (pt)',wnum,true);
- const tiling=targets.every(x=>x.type==='triangleTiling'),first=tiling?tilingFirstFill(o):null,ov=o.override||{};
+ const allowFill=targets.every(o=>['polygon','tessellation','triangleTiling'].includes(o.type));if(allowFill){const tiling=targets.every(x=>x.type==='triangleTiling'),first=tiling?tilingFirstFill(o):null,ov=o.override||{};
  const fill=document.createElement('select');fill.id='ovFill';fill.innerHTML=tiling?`<option value="line">line colour</option><option value="none">none</option><option value="light">custom colour</option>`:`<option value="none">none</option><option value="light">light</option><option value="custom">custom opacity</option>`;
  fill.value=tiling?(ov.fill??(eff.fill==='none'?'line':'light')):['none','light'].includes(eff.fill)?eff.fill:eff.fill==='none'?'none':'custom';
  fill.onchange=()=>{if(tiling)setOverride(ids,'fill',fill.value);else if(fill.value==='none')setOverride(ids,'fill','none');else if(fill.value==='light'){setOverride(ids,'fill','light');setOverride(ids,'fillOpacity',.12);}else{setOverride(ids,'fill','light');}};
@@ -6694,7 +6771,7 @@ function overrideControls(host,o,targets){host.replaceChildren();const ids=targe
  if(tiling){const second=tilingSecondFill(o),secondSel=document.createElement('select');secondSel.id='ovSecondFill';secondSel.innerHTML='<option value="none">none</option><option value="light">custom colour</option>';secondSel.value=second?'light':'none';secondSel.onchange=()=>setOverride(ids,'secondFill',secondSel.value==='none'?'none':(second||first||{color:eff.color}).color);
   const wrap=document.createElement('span');wrap.className='ovcolour';wrap.appendChild(secondSel);const colour=document.createElement('input');colour.type='color';colour.id='ovSecondFillColor';colour.value=resolveColourHex((second||first||{color:'#000000'}).color,p);colour.setAttribute('aria-label','Second fill colour');colour.onchange=()=>setOverride(ids,'secondFill',colour.value);wrap.appendChild(colour);overrideRow(host,o,'secondFill','Second fill',wrap,true);
   const op=document.createElement('input');op.type='number';op.min='0';op.max='1';op.step='0.02';op.id='ovSecondFillOpacity';op.value=Number(ov.secondFillOpacity??.16).toFixed(2);op.onchange=()=>setOverride(ids,'secondFillOpacity',Math.min(1,Math.max(0,Number(op.value)||0)));overrideRow(host,o,'secondFillOpacity','Second fill opacity',op,true);}
- const size=document.createElement('input');size.type='number';size.min='1';size.step='0.5';size.id='ovPointSize';size.value=eff.pointSize;size.onchange=()=>setOverride(ids,'pointSize',Math.max(1,Number(size.value)||3));overrideRow(host,o,'pointSize','Point size',size,true);
+ }const size=document.createElement('input');size.type='number';size.min='1';size.step='0.5';size.id='ovPointSize';size.value=eff.pointSize;size.onchange=()=>setOverride(ids,'pointSize',Math.max(1,Number(size.value)||3));overrideRow(host,o,'pointSize','Point size',size,true);
  const shape=document.createElement('select');shape.id='ovPointShape';shape.innerHTML=POINT_SHAPES.map(n=>`<option value="${n}">${n}</option>`).join('');shape.value=eff.pointShape;shape.onchange=()=>setOverride(ids,'pointShape',shape.value);overrideRow(host,o,'pointShape','Point shape',shape,true);
  const lsize=document.createElement('input');lsize.type='number';lsize.min='6';lsize.step='1';lsize.id='ovLabelSize';lsize.value=eff.labelSize;lsize.onchange=()=>setOverride(ids,'labelSize',Math.max(6,Number(lsize.value)||13));overrideRow(host,o,'labelSize','Label size',lsize,true);
  const curveTypes=['geodesic','segment','ray','arc','circle','hypercycle','horocycle','polygon','commonPerp'],curves=targets.every(o=>curveTypes.includes(o.type)||o.type==='image'&&curveTypes.includes(o.sourceType));if(curves){const arrows=document.createElement('select');arrows.id='ovArrows';for(const value of ARROW_MODES){const op=document.createElement('option');op.value=value;op.textContent=value==='middle2'?'middle ×2':value;arrows.appendChild(op);}arrows.value=eff.arrows;arrows.onchange=()=>setOverride(ids,'arrows',arrows.value);overrideRow(host,o,'arrows','Arrows',arrows,true);}
@@ -6717,7 +6794,7 @@ function groupDomainInspector(root,o,wordValue='a b A B'){
  for(const key of['p','q','r']){if(!['pq','pqr'].includes(o.preset)||key==='r'&&o.preset!=='pqr')continue;const input=field(root,key,o[key]??(key==='r'?7:key==='p'?7:3),v=>{const b=snapshot();o[key]=Number(v)||(key==='p'?7:3);commit(b);});input.id='domainPanel'+key.toUpperCase();}
  if(o.kind!=='reflection'){const lab=document.createElement('label');lab.className='ovrow';lab.textContent='Side numbering';const edit=document.createElement('input');edit.id='domainPanelNumbers';edit.value=domainNumberText(o,r);edit.onchange=()=>{try{const values=domainNumberList(edit.value,r.domain.length),before=snapshot();o.sideNumbers=values;commit(before);}catch(e){message(e.message,true);edit.value=domainNumberText(o,r);}};lab.appendChild(edit);root.appendChild(lab);}
  if(o.preset==='triangleSurface'){
-  const actions=triangleActionsFor(o),label=document.createElement('label');label.className='ovrow';label.textContent='Triangle-group presentation';const select=document.createElement('select');select.id='triangleActionPicker';for(const action of actions){const option=document.createElement('option');option.value=action.label;option.textContent=`${action.label} · (${action.signature.join(',')}`;option.textContent+=')';select.appendChild(option);}select.value=o.triangleActionPicker||o.triangleActionId||o.triangleId;select.onchange=()=>{o.triangleActionPicker=select.value;};label.appendChild(select);root.appendChild(label);
+  const actions=triangleActionsFor(o),label=document.createElement('label');label.className='ovrow';label.textContent='Triangle-group presentation';const select=document.createElement('select');select.id='triangleActionPicker';for(const action of actions){const option=document.createElement('option');option.value=action.label;option.textContent=`${action.label} · (${action.signature.join(',')}`;option.textContent+=')';select.appendChild(option);}select.value=o.triangleActionPicker||o.triangleActionId||o.triangleId;select.onchange=()=>{o.triangleActionPicker=select.value;};label.appendChild(select);root.appendChild(label);const details=document.createElement('details');details.id='trianglePresentationDetails';details.className='surface-alias-details';const summary=document.createElement('summary');summary.textContent='Aliases and other presentations';details.appendChild(summary);for(const action of actions){const line=document.createElement('div');line.className='small';line.textContent=`${action.label} · (${action.signature.join(',')}) · ${triangleAliases(action).join(', ')}${action.name?' · '+action.name:''}`;details.appendChild(line);}root.appendChild(details);
   const button=document.createElement('button');button.type='button';button.id='drawTriangleSurfaceTiling';button.className='wide small';button.textContent='Draw this triangle tiling';button.onclick=()=>createTriangleActionTiling(o.id,select.value);root.appendChild(button);
  }
  const heading=document.createElement('h3');heading.textContent='Systoles';root.appendChild(heading);
@@ -6876,11 +6953,13 @@ const CONTEXT_ITEMS=[
  {id:'fill',when:()=>contextIds().every(id=>['polygon','tessellation','triangleTiling'].includes(objectById(id)?.type)),label:'Fill',submenu:()=>[{header:'Fill'},{id:'fill-none',label:'none',action:()=>setOverride(contextIds(),'fill','none')},{id:'fill-light',label:'light',action:()=>setOverride(contextIds(),'fill','light')},{header:'Palette'},...preset().palette.map((c,i)=>({label:`Palette ${i+1}`,swatch:c,action:()=>{setOverride(contextIds(),'fill','palette');setOverride(contextIds(),'color',`palette:${i}`);}})),{header:'Opacity'},...[.05,.1,.2,.35,.5].map(op=>({label:`${Math.round(op*100)}%`,action:()=>{setOverride(contextIds(),'fill','light');setOverride(contextIds(),'fillOpacity',op);}}))]},
  {id:'points',when:()=>contextIds().every(id=>objectById(id)?.type==='point'),label:'Points',submenu:()=>[{header:'Size'},{label:'tiny',action:()=>setOverride(contextIds(),'pointSize',2)},{label:'normal',action:()=>setOverride(contextIds(),'pointSize',3)},{label:'large',action:()=>setOverride(contextIds(),'pointSize',5)},{header:'Shape'},...POINT_SHAPES.map(sh=>({label:sh,action:()=>setOverride(contextIds(),'pointShape',sh)}))]},
  {id:'style',label:'Style',submenu:makeContextStyleItems},
+ {separator:'Style'},
  ()=>{const ids=contextIds();if(ids.length!==1)return null;const o=objectById(ids[0]);return['segment','ray'].includes(o?.type)||o?.type==='arc'&&!!resolve(o.id)?.geo?{id:'extend',label:'Extend to complete geodesic',action:()=>extendObjectToGeodesic(ids[0])}:null;},
  ()=>{const ids=contextIds();if(ids.length!==2)return null;const geo=ids.find(id=>['geodesic','arc'].includes(objectById(id)?.type)),point=ids.find(id=>objectById(id)?.type==='point'),choices=geo&&point&&trimChoices(geo,point);if(!choices?.length)return null;return{id:'trim',label:'Trim to selected point',submenu:()=>choices.map(choice=>({id:'trim-'+choice.which,label:'From '+choice.label+' to selected point',action:()=>trimGeodesicToPoint(geo,point,choice.which)}))};},
  ()=>contextIds().length===1&&['geodesic','segment','ray'].includes(objectById(contextIds()[0])?.type)&&surfaceDomains().length?{id:'continue-pairings',label:'Continue through pairings',action:()=>continueThroughPairings(contextIds()[0],surfaceDomains()[0].id)}:null,
  {id:'centre-here',when:contextCanCentre,label:'Centre here',action:()=>centreOnIds(contextIds())},
  {id:'centre-selection',when:contextCanCentre,label:'Centre on selection',action:()=>centreOnSelection()},
+ {separator:'View'},
  {id:'label',label:'Label',action:()=>setLabelDialog()},
  {id:'reset-label-position',when:()=>contextIds().some(id=>{const o=objectById(id);return o&&(o.labelPosition||o.labelOffset);}),label:'Reset label position',action:()=>resetLabelPositions(contextIds())},
  {id:'apply-isometry',when:contextHasSavedIsometries,label:'Apply isometry',submenu:()=>[...state.objects.filter(o=>o.type==='isometry').map(o=>({id:'apply-iso-'+o.id,label:o.label,action:()=>{const ids=contextIds();isoApplyId=o.id;const old=isoApplyAction;isoApplyAction='copy';applySavedIsometry(o.id,ids);isoApplyAction=old;}})),{id:'new-isometry',label:'New isometry',action:()=>beginIsometryCreator('reflect')}]},
@@ -6892,8 +6971,10 @@ const CONTEXT_ITEMS=[
  {id:'ungroup-selection',when:()=>selectionTopUnits(contextIds()).some(id=>objectById(id)?.type==='group'),label:'Ungroup',action:()=>ungroupSelection(contextIds())},
  ()=>contextIds().map(objectById).some(o=>o&&o.type==='image')?{id:'detach-isometry',label:'Detach',action:()=>detachImages(contextIds())}:null,
  ()=>contextIds().map(objectById).some(o=>o&&o.type==='text')?{id:'textmenu',label:'Text',submenu:()=>textSubmenu()}:null,
+ {separator:'Edit'},
  {id:'hide',label:'Hide',action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.visible=false;commit(b);}},
  {id:'layer',label:'Layer',submenu:()=>[{header:'Move to layer'},...state.layers.map(l=>({label:l.name,action:()=>{const b=snapshot();for(const o of contextIds().map(objectById).filter(Boolean))o.layer=l.name;commit(b);}}))]},
+ {separator:'Layer'},
  {id:'delete',label:'Delete',action:()=>deleteSelection(contextIds())}
 ];
 function contextIds(){return editTargets().map(o=>o.id);}
@@ -6905,7 +6986,7 @@ function closeContextSubmenu(focus=false){clearSubmenuTimers();if(contextSubmenu
 function safeSubmenuTriangle(ev){if(!contextSubmenu||!contextSubmenuTrigger)return false;const a=contextSubmenuTrigger.getBoundingClientRect(),b=contextSubmenu.getBoundingClientRect(),x=b.left<a.left?b.left:b.right,p={x:a.left+a.width/2,y:a.top+a.height/2},q={x,y:b.top},r={x,y:b.bottom},m={x:ev.clientX,y:ev.clientY},cross=(u,v,w)=>(v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x);return cross(p,q,m)*cross(p,q,r)>=0&&cross(q,r,m)*cross(q,r,p)>=0&&cross(r,p,m)*cross(r,p,q)>=0;}
 function scheduleSubmenuClose(ev){clearTimeout(submenuCloseTimer);submenuCloseTimer=setTimeout(()=>{if(!contextSubmenu?.matches(':hover')&&!contextSubmenuTrigger?.matches(':hover'))closeContextSubmenu(false);},safeSubmenuTriangle(ev)?450:160);}
 function scheduleSubmenuOpen(item,key,trigger){clearSubmenuTimers();submenuOpenTimer=setTimeout(()=>openContextSubmenu(item,key,trigger),175);}
-function buildContextMenu(items,parent,path){items.forEach((item,index)=>{if(item.header){const h=document.createElement('div');h.className='ctx-header';h.textContent=item.header;parent.appendChild(h);return;}
+function buildContextMenu(items,parent,path){items.forEach((item,index)=>{if(item.separator){const h=document.createElement('div');h.className='ctx-separator';h.setAttribute('role','separator');h.dataset.section=item.separator;parent.appendChild(h);return;}if(item.header){const h=document.createElement('div');h.className='ctx-header';h.textContent=item.header;parent.appendChild(h);return;}
  const b=document.createElement('button');b.type='button';b.className='ctx-item';b.dataset.ctx=item.id||`${path}${index}`;b.setAttribute('role','menuitem');if(item.submenu){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');}
  if(item.swatch){const sw=document.createElement('i');sw.className='sw';sw.style.background=item.swatch;b.appendChild(sw);}
  const t=document.createElement('span');t.textContent=item.label;b.appendChild(t);
@@ -7298,16 +7379,16 @@ $('canvas').addEventListener('dblclick',e=>{if(tool==='polygon'){e.preventDefaul
  $('quantity').onchange=()=>{try{const e=['rotate','ray'].includes(tool)?parseAngleExpr($('quantity').value):H.parseExpr($('quantity').value);$('quantityInfo').textContent=H.pretty(e)+' = '+fmt(val(e));}catch(err){$('quantityInfo').textContent=err.message;}};
  for(const id of['tessP','tessQ','tessLayers','triP','triQ','triR','triLayers'])$(id).addEventListener('input',updateTilingOptions);
  for(const id of['triColour','triDraw','triSwap'])$(id).addEventListener('change',updateTilingOptions);updateTilingOptions();gtriInitTool();$('gridMode').addEventListener('change',syncPlacementControls);
- function syncAppSettingsControls(){for(const[id,value]of Object.entries({prefModel:appSettings.model,prefTheme:appSettings.theme,prefAngleUnit:appSettings.angleUnit,prefDecimals:appSettings.decimals,prefSnap:appSettings.snap,prefAutosave:appSettings.autosave,prefPointSize:appSettings.style.pointSize,prefPointShape:appSettings.style.pointShape,prefWidth:appSettings.style.width,prefLabelSize:appSettings.style.labelSize,prefMainColour:appSettings.style.main,prefAccentColour:appSettings.style.accent,prefMeasureColour:appSettings.style.measure,prefExportOutput:appSettings.export.output,prefExportMacros:appSettings.export.macros,prefExportSize:appSettings.export.size,prefExportWidth:appSettings.export.width,prefExportBoundary:appSettings.export.boundary,prefExportMargin:appSettings.export.margin,prefSvgMargin:appSettings.export.svgMarginPx,latexPreamble:appSettings.latex.preamble,latexMacros:appSettings.latex.macros})){const el=$(id);if(!el)continue;if(el.type==='checkbox')el.checked=!!value;else el.value=String(value);}
+ function syncAppSettingsControls(){for(const[id,value]of Object.entries({prefModel:appSettings.model,prefTheme:appSettings.theme,prefAngleUnit:appSettings.angleUnit,prefDecimals:appSettings.decimals,prefSnap:appSettings.snap,prefAutosave:appSettings.autosave,prefShowNewMeasurements:appSettings.showNewMeasurements,prefPointSize:appSettings.style.pointSize,prefPointShape:appSettings.style.pointShape,prefWidth:appSettings.style.width,prefLabelSize:appSettings.style.labelSize,prefMainColour:appSettings.style.main,prefAccentColour:appSettings.style.accent,prefMeasureColour:appSettings.style.measure,prefExportOutput:appSettings.export.output,prefExportMacros:appSettings.export.macros,prefExportSize:appSettings.export.size,prefExportWidth:appSettings.export.width,prefExportBoundary:appSettings.export.boundary,prefExportMargin:appSettings.export.margin,prefSvgMargin:appSettings.export.svgMarginPx,latexPreamble:appSettings.latex.preamble,latexMacros:appSettings.latex.macros})){const el=$(id);if(!el)continue;if(el.type==='checkbox')el.checked=!!value;else el.value=String(value);}
  if($('prefPointShape')&&!$('prefPointShape').options.length)for(const name of POINT_SHAPES)$('prefPointShape').appendChild(new Option(name,name));$('prefPointShape').value=appSettings.style.pointShape;
  const warnings=latexKatexMacros(appSettings.latex.macros).warnings;if($('latexMacroWarning'))$('latexMacroWarning').textContent=warnings.length?'KaTeX may not understand: '+warnings.join(' '):'';
 }
-function updateAppSettingsFromControls(){appSettings.model=$('prefModel').value;appSettings.theme=$('prefTheme').value;appSettings.angleUnit=$('prefAngleUnit').value;appSettings.decimals=Math.max(0,Math.min(12,parseInt($('prefDecimals').value)||0));appSettings.snap=$('prefSnap').checked;appSettings.autosave=$('prefAutosave').checked;
+function updateAppSettingsFromControls(){appSettings.model=$('prefModel').value;appSettings.theme=$('prefTheme').value;appSettings.angleUnit=$('prefAngleUnit').value;appSettings.decimals=Math.max(0,Math.min(12,parseInt($('prefDecimals').value)||0));appSettings.snap=$('prefSnap').checked;appSettings.autosave=$('prefAutosave').checked;appSettings.showNewMeasurements=$('prefShowNewMeasurements').checked;
  appSettings.style={...appSettings.style,pointSize:Math.max(.5,Number($('prefPointSize').value)||2.5),pointShape:$('prefPointShape').value,width:Math.max(.2,Number($('prefWidth').value)||.6),labelSize:Math.max(6,Number($('prefLabelSize').value)||13),main:$('prefMainColour').value.trim()||'black',accent:$('prefAccentColour').value.trim()||'blue',measure:$('prefMeasureColour').value.trim()||'red!70!black'};
  appSettings.export={...appSettings.export,output:$('prefExportOutput').value,macros:$('prefExportMacros').value,size:$('prefExportSize').value,width:$('prefExportWidth').value,boundary:$('prefExportBoundary').checked,margin:$('prefExportMargin').value,svgMarginPx:Math.max(0,Number($('prefSvgMargin').value)||0)};
  appSettings.latex={preamble:$('latexPreamble').value,macros:$('latexMacros').value};applyGlobalExportDefaults();saveAppSettings();syncAppSettingsControls();
 }
-for(const id of['prefModel','prefTheme','prefAngleUnit','prefDecimals','prefSnap','prefAutosave','prefPointSize','prefPointShape','prefWidth','prefLabelSize','prefMainColour','prefAccentColour','prefMeasureColour','prefExportOutput','prefExportMacros','prefExportSize','prefExportWidth','prefExportBoundary','prefExportMargin','prefSvgMargin','latexPreamble','latexMacros'])$(id).addEventListener('change',updateAppSettingsFromControls);
+for(const id of['prefModel','prefTheme','prefAngleUnit','prefDecimals','prefSnap','prefAutosave','prefShowNewMeasurements','prefPointSize','prefPointShape','prefWidth','prefLabelSize','prefMainColour','prefAccentColour','prefMeasureColour','prefExportOutput','prefExportMacros','prefExportSize','prefExportWidth','prefExportBoundary','prefExportMargin','prefSvgMargin','latexPreamble','latexMacros'])$(id).addEventListener('change',updateAppSettingsFromControls);
 $('resetAppSettings').onclick=()=>{appSettings=defaultAppSettings();applyGlobalExportDefaults();saveAppSettings();syncAppSettingsControls();message('Settings restored to defaults; existing figures are unchanged.');};
 $('exportAppSettings').onclick=()=>io.saveText('hyperfig-settings.json',JSON.stringify(appSettings,null,2),'application/json');
 $('importAppSettings').onclick=()=>io.openText('application/json,.json',(text)=>{try{const data=JSON.parse(text),base=defaultAppSettings();if(!data||typeof data!=='object')throw Error('Not a settings object');appSettings={...base,...data,style:{...base.style,...(data.style||{})},latex:{...base.latex,...(data.latex||{})},export:{...base.export,...(data.export||{})}};applyGlobalExportDefaults();saveAppSettings();syncAppSettingsControls();message('Settings imported; existing figures are unchanged.');}catch(e){message(e.message,true);}});
@@ -7329,7 +7410,7 @@ syncAppSettingsControls();
  $('canvas').addEventListener('contextmenu',ev=>openCanvasContextMenu(ev));
  document.addEventListener('pointerdown',e=>{if(!contextMenu||rightPress)return;if(!(e.target.closest&&e.target.closest('#contextMenu,.ctx-submenu')))closeContextMenu();},true);
  window.addEventListener('blur',()=>closeContextMenu());window.addEventListener('resize',()=>closeContextMenu());
- window.addEventListener('keydown',e=>{if(isoCanvasPick!==null&&e.key==='Escape'){isoCanvasPick=null;$('isometryDialog').showModal();e.preventDefault();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ window.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key==='Escape')&&pendingDistance()){const escape=e.key==='Escape';e.preventDefault();finishPendingDistance();if(escape)setTool('select');return;}if(isoCanvasPick!==null&&e.key==='Escape'){isoCanvasPick=null;$('isometryDialog').showModal();e.preventDefault();return;}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(!mod&&e.key===' '){spaceHeld=true;if(!e.repeat)spaceDragged=false;e.preventDefault();return;}if(!mod&&e.key==='Tab'&&lastPointer){e.preventDefault();updatePickerHover(lastPointer,e.shiftKey?-1:1);return;}
  if(!mod&&(e.key==='+'||e.key==='='||e.key==='Add')){e.preventDefault();zoomView(1.25);return;}if(!mod&&(e.key==='-'||e.key==='Subtract')){e.preventDefault();zoomView(.8);return;}if(!mod&&e.key==='Home'){e.preventDefault();fitView();return;}if(!mod&&e.key==='?'){e.preventDefault();openDocs('shortcuts');return;}
  if(mod&&k==='a'){e.preventDefault();selected=new Set(selectionUnits(state.objects.filter(o=>o.visible&&!layerLocked(o)).map(o=>o.id)));schedule();return;}if(mod&&k==='t'&&e.shiftKey){e.preventDefault();$('tikzBtn').click();return;}if(mod&&k==='s'&&e.shiftKey){e.preventDefault();$('svgBtn').click();return;}if(mod&&k==='s'){e.preventDefault();saveScene();return;}if(mod&&k==='o'){e.preventDefault();$('openBtn').click();return;}if(mod&&k==='n'){e.preventDefault();$('newBtn').click();return;}if(mod&&k==='p'){e.preventDefault();io.print();return;}if(mod&&k==='0'){e.preventDefault();fitView();return;}
@@ -7337,7 +7418,7 @@ syncAppSettingsControls();
  window.addEventListener('keyup',e=>{if(e.key===' '){if(spaceHeld&&!spaceDragged&&lastPointer)updatePickerHover(lastPointer,1);spaceHeld=false;spaceDragged=false;e.preventDefault();}});window.addEventListener('blur',()=>{spaceHeld=false;spaceDragged=false;});window.addEventListener('resize',maintainFit);new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperFigApp=window.HyperDrawApp={getScene:()=>JSON.parse(JSON.stringify(state)),loadScene,exportTikZ,exportSVG,resolve:id=>resolve(id),fitView,toScreen,fromScreen,constructPoint,naming:{pointLabelNameSequence,isPlaceholderLabel}};
-initTools();initTabs();bindUI();syncUI();updateToolOptions();if(gtriOpenHash()){autosaveSuppressed=false;scheduleAutosave();}fitView();schedule();openSharedScene().then(loaded=>{if(loaded){autosaveSuppressed=false;scheduleAutosave();}});initAutosaveRecovery();
+$('app').appendChild($('status'));initTools();initTabs();bindUI();syncUI();updateToolOptions();if(gtriOpenHash()){autosaveSuppressed=false;scheduleAutosave();}fitView();schedule();openSharedScene().then(loaded=>{if(loaded){autosaveSuppressed=false;scheduleAutosave();}});initAutosaveRecovery();
 // Layout can settle after first paint; fit once real dimensions exist and on every resize until the user pans/zooms.
 requestAnimationFrame(()=>{fitView();});
 </script>
