@@ -15,8 +15,8 @@ const H=context.HyperGeometry,C=H.C;
 const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
 const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
 let passed=0,failed=0;
-const pendingTests=[],testConcurrency=Math.max(0,Number(process.env.HF_TEST_CONCURRENCY)||0);
-// Tests may run concurrently, but the final summary waits for all of them and each timeout is cleared. Set HF_TEST_CONCURRENCY to bound browser use on small machines.
+const pendingTests=[],testConcurrency=process.env.HF_TEST_CONCURRENCY===undefined?2:Math.max(0,Number(process.env.HF_TEST_CONCURRENCY)||0);
+// Default to two concurrent tests to avoid exhausting shared CI runners. Set HF_TEST_CONCURRENCY=0 to opt into unbounded runs, or to a positive limit explicitly.
 function test(name,fn){const run=()=>(async()=>{let timer;try{await Promise.race([Promise.resolve().then(fn),new Promise((_,rej)=>{timer=setTimeout(()=>rej(Error('test timed out after 180 s')),180000);})]);passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\\n  ${e.stack||e}`);}finally{clearTimeout(timer);}})();if(testConcurrency)pendingTests.push(run);else pendingTests.push(run());}
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
