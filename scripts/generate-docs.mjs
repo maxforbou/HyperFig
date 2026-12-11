@@ -245,23 +245,24 @@ section('gtriangles','Generalized triangles',`<p>The <strong>Generalized triangl
 section('shortcuts','Keyboard shortcuts',`<p>Each key is listed once. Tool letters are case-insensitive; modifier shortcuts follow the displayed menu items.</p>
 <h3 id="shortcuts-tools"><a href="#shortcuts-tools">Tool keys</a></h3>${rowsByTool}
 <h3 id="shortcuts-application"><a href="#shortcuts-application">Application and navigation</a></h3>${globalRowsContent}`),
-section('references','References and data sources',`<p>These sources document the constructions, presets, systole search and independent database comparison in HyperFig. They are reference links only: HyperFig itself remains offline.</p>
+section('references','References and data sources',`<p>These sources document the constructions, trigonometry, presets, systole search and independent database comparison in HyperFig. They are reference links only: HyperFig itself remains offline.</p>
 <h3 id="reference-tilings"><a href="#reference-tilings">Triangle tilings</a></h3><p>The triangle-tiling layers use the finite-state generator described in the following paper:</p><ul class="reference-list">
 <li>Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, <a href="https://arxiv.org/abs/2312.03504"><em>Three counterexamples to a conjecture of Colin de Verdière on multiplicity</em></a>, arXiv:2312.03504.</li>
 </ul>
-<h3 id="reference-surfaces"><a href="#reference-surfaces">Surface presets</a></h3><p>The presentations of the triangle surfaces and other group actions are taken from Conder's two lists, with his survey describing them:</p><ul class="reference-list">
+<h3 id="reference-trigonometry"><a href="#reference-trigonometry">Trigonometry</a></h3><p>HyperTrig's formulas for triangles and generalized triangles follow Thurston:</p><ul class="reference-list">
+<li>William P. Thurston, <a href="https://library.msri.org/books/gt3m/"><em>The Geometry and Topology of Three-Manifolds</em></a>, lecture notes, Princeton University, 1980.</li>
+<li>William P. Thurston, <em>Three-Dimensional Geometry and Topology</em>, Volume 1, Princeton University Press, 1997, Section 2.4.</li>
+</ul>
+<h3 id="reference-surfaces"><a href="#reference-surfaces">Surface presets</a></h3><p>The presentations of the triangle surfaces are taken from Conder's list of triangle-group quotients, which his survey describes:</p><ul class="reference-list">
 <li>Marston Conder, <a href="https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt">Quotients of triangle groups acting on surfaces of genus 2 to 101</a>.</li>
-<li>Marston Conder, <a href="https://www.math.auckland.ac.nz/~conder/BigSurfaceActions-Genus2to101-ByGenus.txt">Large groups of automorphisms on compact Riemann surfaces of genus 2 to 101, listed by genus</a>.</li>
 <li>Marston Conder, <a href="https://www.math.auckland.ac.nz/~conder/publist"><em>Large group actions on surfaces</em></a>, in <em>Riemann and Klein Surfaces, Automorphisms, Symmetries and Moduli Spaces</em>, Contemporary Mathematics 629 (2014), 77–97.</li>
 </ul>
 <h3 id="reference-systoles"><a href="#reference-systoles">Systoles</a></h3><p>The systole search uses the bound ${math('d(c,g(c))\\leq L+2\\rho')}: from a Dirichlet domain of radius ρ about c, only these translations can give closed geodesics of length at most L:</p><ul class="reference-list">
 <li>Craig D. Hodgson and Jeffrey R. Weeks, <em>Symmetries, isometries and length spectra of closed hyperbolic three-manifolds</em>, Experimental Mathematics 3 (1994), no. 4, 261–274.</li>
 </ul>
-<h3 id="reference-checking"><a href="#reference-checking">Checking the list</a></h3><p>Sources on full automorphism groups and on when one action extends to a larger one; the LMFDB comparison checks the preset list against the database:</p><ul class="reference-list">
-<li>Thomas Breuer, <a href="https://www.math.rwth-aachen.de/homes/Thomas.Breuer/publ.html"><em>Characters and automorphism groups of compact Riemann surfaces</em></a>, London Mathematical Society Lecture Note Series 280, Cambridge University Press, 2000.</li>
+<h3 id="reference-checking"><a href="#reference-checking">Checking the list</a></h3><p>The preset list was compared with the LMFDB database of group actions:</p><ul class="reference-list">
 <li>Jennifer Paulhus, <a href="https://doi.org/10.1007/978-3-031-17859-7_35"><em>A database of group actions on Riemann surfaces</em></a>, Springer Proceedings in Mathematics &amp; Statistics 409, 693–708.</li>
 <li>The LMFDB, <a href="https://www.lmfdb.org/HigherGenus/C/Aut/">higher-genus families</a> and their <a href="https://www.lmfdb.org/HigherGenus/C/Aut/Source">source and citation information</a>.</li>
-<li>Emilio Bujalance, F. J. Cirre and Marston Conder, <a href="https://www.ams.org/journals/tran/2003-355-04/S0002-9947-02-03184-7/"><em>On extendability of group actions on compact Riemann surfaces</em></a>, Transactions of the AMS 355 (2003), no. 4, 1537–1557. Relevant when an action is not the full automorphism group.</li>
 </ul>
 <p>The checker <code>scripts/check-lmfdb.py</code> uses GAP to compare the actual surface kernels with LMFDB generating vectors. Candidate rows are restricted by genus, group order and unordered signature before kernel comparison. Exported LMFDB rows and generated GAP files stay in <code>.scratch</code>; the repository stores the checker, not database downloads.</p>
 <h3 id="lmfdb-verification"><a href="#lmfdb-verification">Verification and its limits</a></h3>
