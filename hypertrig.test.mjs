@@ -7,8 +7,8 @@ const source=html.match(/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== 
 assert(source,'engine block markers');
 const context={Math,console};vm.createContext(context);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',context);
 const G=context.GTRI;
-let passed=0,failed=0;
-function test(name,fn){try{fn();passed++;console.log('ok',name);}catch(e){failed++;console.error('not ok',name,'\n ',e.stack);}}
+let passed=0,failed=0;const pendingTests=[];
+function test(name,fn){const run=(async()=>{try{await fn();passed++;console.log('ok',name);}catch(e){failed++;console.error('not ok',name,'\n ',e.stack);}})();pendingTests.push(run);return run;}
 function close(a,b,tol=1e-8){assert(Number.isFinite(a)&&Number.isFinite(b),`${a}, ${b}`);assert(Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);}
 test('Round 96 consolidated controls and paper styling remain wired',()=>{
  assert(html.includes('<button id="solveBtn" class="primary">Solve and draw</button>'),'one primary solve-and-draw action');
@@ -267,14 +267,14 @@ test('single-argument log and ln both mean the natural logarithm',()=>{
  close(ctx.evaluate('log(2)+ln(3)'),Math.log(2)+Math.log(3),1e-12);
  close(ctx.evaluate('log(8,2)'),3,1e-12);
 });
-test('the picker is the four page patterns (spec 3e), with the crossed toggle kept',()=>{
+test('compact presets have per-vertex modes, and Crossed is conditional',()=>{
  const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
  assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
  assert(/for\(const variant of PICKER_BUTTONS\)/.test(pageSource2),'the picker must iterate its buttons');
  // Crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
  const buttons=/const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);assert(buttons,'PICKER_BUTTONS missing');
  assert.deepEqual(buttons[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
- assert(!/id="crossed"/.test(html),'the crossed checkbox is removed (round 13)');
+ assert(/id="crossedToggle"/.test(html)&&/id="crossed"/.test(html),'the conditional Crossed checkbox exists');assert(/row.hidden=!currentModeBase\(\).includes\('U'\)/.test(pageSource2)||/row.hidden=!currentModeBase\(\)\.includes\('U'\)/.test(pageSource2),'Crossed is hidden when there is no Distance');
 });
 test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs',()=>{
  // The page's mapping, taken as source: it is the whole boundary between page and engine.
@@ -448,11 +448,11 @@ test('the crossed icon path has no fallback to the plain figure',()=>{
  assert(/const SHOWCASE_CROSSED=\{/.test(pageSource2),'crossed icon data');
 });
 
-test('× buttons: the seven buttons, each crossed button solving with crossed=true and no checkbox anywhere',async()=>{
+test('× buttons act as presets of vertex modes and the conditional Crossed checkbox',async()=>{
  await withPage(async(page,errors)=>{
   const buttons=await page.evaluate(()=>[...document.querySelectorAll('.pattern')].map(b=>({v:b.dataset.pattern,title:b.title,icon:b.querySelector('svg')&&b.querySelector('svg').outerHTML.includes('polygon')})));
   assert.deepEqual(buttons.map(b=>b.v),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
-  assert(!status0(page)&&!(await page.evaluate(()=>!!document.getElementById('crossed'))),'the crossed checkbox must be gone');
+  await page.evaluate(()=>{for(let k=0;k<3;k++)GTRIPage.setMode(k,'I');});assert(await page.locator('#crossedToggle').isHidden()&&await page.evaluate(()=>!window.crossedOn),'Crossed hides and clears with no Distance');await page.evaluate(()=>GTRIPage.setMode(0,'U'));assert(await page.locator('#crossedToggle').isVisible(),'Crossed is available when a Distance is chosen');assert(!status0(page));
   for(const b of buttons.filter(x=>x.v.startsWith('×')))assert(/^×/.test(b.title)&&/cross/.test(b.title),`${b.v}: tooltip ${b.title}`);
   // crossing data entered through a × button gives the engine's crossed solution
   const cases=[['×IIU',[0.6,null,2.8,1.18,null,null],'IIU'],['×IUU',[null,0.4,2.8,1.52,null,null],'IUU'],['×UUU',[null,null,null,0.46,-1.56,2.38],'UUU']];
@@ -552,5 +552,40 @@ test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and inv
  });
 });
 
+
+const ROUND97_PLAIN={III:[.7,.8,.9],IIA:[1.2,1,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,.6],IAU:[1.3,0,.7],AAU:[0,0,.8],IUU:[1.3,.7,.8],AUU:[0,.9,.9],UUU:[.9,.9,.9]};
+const ROUND97_CROSSED={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
+
+test('Round 97 every canonical pattern is reachable in HyperTrig, derived from the same solver values',async()=>{
+ await withPage(async(page,errors)=>{
+  function GTRIPageSolver(base,ide,vertices,crossed){return page.evaluate(([base,ide,vertices,crossed])=>GTRI.solve({name:base,types:[...base],ideal:ide.length,dof:3-ide.length,crossable:base.includes('U')},crossed,vertices),[base,ide,vertices,crossed]);}
+  for(const crossed of[false,true])for(const[name,input]of Object.entries(ROUND97_PLAIN)){
+   if(crossed&&!name.includes('U'))continue;const vertices=crossed?ROUND97_CROSSED[name]:input;
+   await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);
+   await page.evaluate(()=>{for(let k=0;k<3;k++)GTRIPage.setMode(k,'I');GTRIPage.setCrossed(false);GTRIPage.setIdeal(0,false);GTRIPage.setIdeal(1,false);GTRIPage.setIdeal(2,false);for(let i=0;i<6;i++)GTRIPage.set(i,'');});
+   for(let k=0;k<3;k++)await page.locator(`[data-vertex-mode="${k}"][data-mode="${name[k]==='U'?'U':'I'}"]`).click();if(crossed)await page.locator('#crossed').check();for(let k=0;k<3;k++)await page.locator('#q'+k).fill(String(vertices[k]));await page.locator('#solveBtn').click();await page.waitForTimeout(50);
+   const out=await page.evaluate(()=>({pattern:GTRIPage.state().internals,crossed:GTRIPage.state().crossed,diagram:document.getElementById('gtriPanelDiagram').dataset.pattern,solutions:GTRIPage.state().solutions,ideal:GTRIPage.state().ideal,status:GTRIPage.state().status}));
+   assert.equal(out.pattern,name,`${crossed?'×':''}${name}: derived internal pattern`);assert.equal(out.crossed,crossed,`${crossed?'×':''}${name}: Crossed state`);assert.equal(out.diagram,(crossed?'×':'')+name,`${crossed?'×':''}${name}: live diagram`);
+   const base=name,ide=vertices.flatMap((v,i)=>v===0?[i]:[]),expected=await GTRIPageSolver(base,ide,vertices,crossed);assert(out.solutions.length===expected.solutions.length,`${crossed?'×':''}${name}: solution count ${out.status}`);
+   const a=out.solutions[0],e=expected.solutions[0];assert(a&&e&&a.quantities.every((v,i)=>v===e.quantities[i]||Number.isFinite(v)&&Math.abs(v-e.quantities[i])<1e-8),`${crossed?'×':''}${name}: values ${JSON.stringify({actual:a&&a.quantities,expected:e&&e.quantities})}`);
+  }
+  await page.evaluate(()=>{GTRIPage.setCrossed(false);for(let k=0;k<3;k++)GTRIPage.setMode(k,k===1?'I':'U');});assert.equal(await page.locator('#gtriPanelDiagram').getAttribute('data-pattern'),'UIU','a noncanonical mode permutation still updates the shared engine diagram');
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+test('Round 97 old HyperTrig scene files map patterns back into vertex toggles',async()=>{
+ await withPage(async(page,errors)=>{
+  for(const[name,crossed]of[['IIA',false],['AAU',true]]){
+   const values=crossed?ROUND97_CROSSED.AAU:ROUND97_PLAIN.IIA,scene={version:1,pattern:crossed?'IIU':name,crossed,given:values};
+   await page.locator('#fileInput').setInputFiles({name:'old-gtri.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scene))});await page.waitForFunction(name=>GTRIPage.state().internals===name,name);
+   const out=await page.evaluate(()=>({pattern:GTRIPage.state().internals,mode:GTRIPage.state().pattern,crossed:GTRIPage.state().crossed,diagram:document.getElementById('gtriPanelDiagram').dataset.pattern,ideal:GTRIPage.state().ideal,modes:[...document.querySelectorAll('[data-vertex-mode].active')].map(b=>b.dataset.mode)}));
+   assert.equal(out.pattern,name);assert.equal(out.mode,name.replace(/A/g,'I'));assert.equal(out.crossed,crossed);assert.equal(out.diagram,(crossed?'×':'')+name);assert.equal(out.modes.join(''),name.replace(/A/g,'I'),`${name}: per-vertex restored modes`);assert.equal(out.ideal.join(','),[...name].flatMap((t,k)=>t==='A'?[k]:[]).join(','),`${name}: ideal flags restored from the legacy pattern`);
+   assert(await page.evaluate(()=>GTRIPage.state().solutions.length>0),`${name}: legacy solve still works`);
+  }
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
 function status0(){return false;}
-console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
+await Promise.all(pendingTests);console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;

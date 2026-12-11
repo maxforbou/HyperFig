@@ -15,14 +15,28 @@ function candidates(name,crossed){
  return [...name].map((_,i)=>[.7,.95,1.15,.08,3.02,3,.08].map(v=>[i,v]));
 }
 function figure(name,crossed){
- if(!engine().patterns.some(p=>p.name===name))throw Error('Unknown pattern '+name);
- if(crossed&&!name.includes('U'))throw Error('This pattern has no crossed variant');
+ if(typeof name!=='string'||!/^[IUA]{3}$/.test(name))throw Error('Unknown pattern '+name);
+ // A vertex-specific toggle may produce a noncanonical permutation such as UIU.
+ // The engine accepts a definition object with the same types, so labels never move.
+ const pattern=engine().patterns.some(p=>p.name===name)?name:{name,types:[...name],ideal:[...name].filter(t=>t==='A').length,dof:3-[...name].filter(t=>t==='A').length,crossable:name.includes('U')};
+ if(crossed&&!name.includes('U'))throw Error('No crossed representative is available for this pattern.');
  for(const v of candidates(name,crossed)){
-  let f;try{f=engine().figure({pattern:name,crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
+  let f;try{f=engine().figure({pattern, crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
   if(!crossed||f.crossings.some(Boolean))return f;
  }
- // A deterministic wider search handles crossed IAU, AAU and AUU without inventing a second geometry engine.
- for(let a=.08;a<3.1;a+=.24){const us=[.6,.9,1.2,1.6,2.03,2.8];const v=[...name].map((t,i)=>{const j=(i+Math.floor(a*17))%3;return t==='I'?[a,Math.PI-a,.08,3.02][j%4]:t==='U'?us[(j+Math.floor(a*11))%us.length]:0;});let f;try{f=engine().figure({pattern:name,crossed:true,gramCrossed:true,vertices:v});}catch(e){continue;}if(f.crossings.some(Boolean))return f;}
+ // In particular, a zero-turned ideal vertex needs data accepted by the solver, not just
+ // any positive angle and distance. Use exact solver results for the representative too.
+ const v=[...name].map(t=>t==='A'?0:t==='I'?.8:.9),solved=engine().solve(pattern,!!crossed,v);
+ if(solved.ok){const f=engine().figure(solved.solutions[0]);if(!crossed||f.crossings.some(Boolean))return f;}
+ // Arbitrary permutations of I/U/A need a wider representative search too.
+ // Keep it deterministic: diagram snapshots must be stable between render calls.
+ let seed=0x9e3779b9;
+ for(let attempt=0;attempt<2000;attempt++){
+  const next=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+  const v=[...name].map(t=>t==='I'?.04+3.05*next():t==='U'?.005+3.0*next():0);
+  let f;try{f=engine().figure({pattern,crossed:!!crossed,gramCrossed:!!crossed,vertices:v});}catch(e){continue;}
+  if(!crossed||f.crossings.some(Boolean))return f;
+ }
  throw Error('Representative figure unavailable for '+(crossed?'×':'')+name);
 }
 function feature(k,name,type,point,extra={}){return{index:k<3?k:k-3,key:name,name,type,colour:type==='side'?'#1769aa':'var(--draw-accent)',...extra};}
