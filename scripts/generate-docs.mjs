@@ -21,6 +21,8 @@ const metadataSource=[
 ].join('\n');
 const metadata=vm.runInNewContext(metadataSource);
 const {TOOLS,ICONS,GROUPS,HINTS}=metadata;
+const macShortcutText=vm.runInNewContext('globalThis.navigator={userAgentData:{platform:"Mac OS"}};\nconst IS_MAC_PLATFORM='+between('const IS_MAC_PLATFORM=','function formatShortcutLabels')+'\n({format:shortcutText})',{}).format;
+const macShortcut=text=>text.startsWith('Home')?'Fn+Left (Home)':macShortcutText(text);
 const sandbox={};vm.runInNewContext(between('// ==== GEOMETRY (pure, Node-testable) ====','// ==== END GEOMETRY ===='),sandbox);const HG=sandbox.HyperGeometry;
 const katexPackage=path.join('.scratch','katex','package','dist');
 const katex=require(path.resolve(katexPackage,'katex.min.js'));
@@ -93,7 +95,7 @@ const modelFigure=(kind,label)=>{
  return `<figure class="model-figure"><svg viewBox="0 0 84 92" role="img" aria-label="${kind}">${drawing}<text x="42" y="88" text-anchor="middle">${label}</text></svg></figure>`;};
 const tocEntries=[['getting-started','Getting started'],['models','Four hyperbolic models'],['tools-icons','Tool icons'],['tools-select','Tools: Select'],['tools-points','Tools: Points'],['tools-lines','Tools: Lines'],['tools-curves','Tools: Curves'],['tools-shapes','Tools: Shapes'],['tools-transform','Tools: Transform'],['tools-measure','Tools: Measure'],['tools-text','Tools: Text'],['tools-delete','Tools: Delete'],['editing','Selecting and editing'],['measurements','Measurements'],['latex','Text and LaTeX'],['export','Export'],['isometries','Isometries'],['parameters','Parameters'],['grids','Coordinate grids'],['gtriangles','HyperTrig'],['shortcuts','Keyboard shortcuts'],['references','References and data sources'],['limitations','Conventions and limits']];
 const extraShortcuts=[
- ['Ctrl+N','New','New scene, if the unsaved-scene question is accepted.'],
+ ['Alt+N','New','New scene, if the unsaved-scene question is accepted.'],
  ['Ctrl+O','Open','Restore a JSON scene, preserving exact values.'],
  ['Ctrl+S','Save','Download the JSON scene.'],
  ['Ctrl+C','Copy','Copy selected objects and their group structure to HyperFig’s browser-local clipboard.'],
@@ -107,7 +109,7 @@ const extraShortcuts=[
  ['Ctrl+[','Send backward','Move the selection past the previous unselected drawing unit in its layer.'],
  ['Ctrl+Shift+[','Send to back','Move the selection to the back of its layer, preserving relative and group order.'],
  ['Ctrl+P','Print / PDF','The browser print dialog.'],
- ['Ctrl+Shift+T','Export TikZ','Open the remembered output, macro and width choices, then download or copy the figure.'],
+ ['Ctrl+Shift+E','Export TikZ','Open the remembered output, macro and width choices, then download or copy the figure.'],
  ['Ctrl+Shift+S','Export SVG','Download the drawing as a self-contained SVG.'],
  ['Ctrl+Z','Undo','One action, including construction dragging and deletions.'],
  ['Ctrl+Shift+Z / Ctrl+Y','Redo','Restore an action just undone.'],
@@ -130,7 +132,7 @@ const extraShortcuts=[
  ['Space+drag / middle-drag','Pan','Pan without changing the current selection. Mouse-wheel and drag pans are clamped so the canvas cannot become empty.'],
  ['Home / Recentre / empty Select double-click','Recentre','Restore the fitted view. The Recentre button appears when the view differs from fit.'],
  ['?','Documentation','Open this page at the keyboard shortcuts section.']];
-const globalRowsContent=extraShortcuts.map(([key,activity,desc])=>{const anchor=key.toLowerCase().replace(/\[/g,' open bracket ').replace(/\]/g,' close bracket '),id=`shortcut-global-${anchor.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}`;return `<h3 id="${id}" class="shortcut" data-key="${esc(key)}" data-shortcut="${esc(key)}"><a href="#${id}"><kbd>${esc(key)}</kbd></a> <span>${esc(activity)}</span> <span class="hint">${esc(desc)}</span></h3>`;}).join('');
+const globalRowsContent='<table class="shortcut-table"><thead><tr><th>Windows / Linux</th><th>Mac</th><th>Action</th><th>Details</th></tr></thead><tbody>'+extraShortcuts.map(([key,activity,desc])=>{const anchor=key.toLowerCase().replace(/\[/g,' open bracket ').replace(/\]/g,' close bracket '),id=`shortcut-global-${anchor.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}`;return `<tr id="${id}" class="shortcut" data-key="${esc(key)}" data-shortcut="${esc(key)}"><td><kbd>${esc(key)}</kbd></td><td><kbd>${esc(macShortcut(key))}</kbd></td><td><a href="#${id}">${esc(activity)}</a></td><td class="hint">${esc(desc)}</td></tr>`;}).join('')+'</tbody></table>';
 const rowsByTool=TOOLS.filter(t=>t[2]).map(([id,title,key])=>{const anchor=`shortcut-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${id}`;return `<h3 id="${anchor}" data-shortcut="${esc(key)}" data-tool="${id}"><a href="#${anchor}"><kbd>${esc(key)}</kbd></a> <span>activate ${esc(title)}</span></h3>`;}).join('');
 const docsSections=[
 section('getting-started','Getting started',`<ol>
@@ -198,7 +200,7 @@ section('latex','Text and LaTeX',`<h3 id="latex-usage"><a href="#latex-usage">Te
 <h3 id="latex-export"><a href="#latex-export">Exports keep the source</a></h3>
 <p>On screen, labels and text are typeset with KaTeX. TikZ keeps text verbatim in a node with its alignment anchor, so your LaTeX installation does the real typesetting. SVG embeds the glyph runs and font data URLs, not a browser-dependent foreignObject.</p>`),
 section('export','Export',`<h3 id="export-tikz"><a href="#export-tikz">TikZ for a paper</a></h3>
-<p><strong>Export → TikZ</strong> or <kbd>Ctrl+Shift+T</kbd> opens the export dialog, which remembers its last choices. Output is either a standalone document or just a tikzpicture suitable for <code>\\input{fig.tex}</code>; picture-only output has no document class or document environment. Enter downloads, Escape cancels.</p>
+<p><strong>Export → TikZ</strong> or <kbd>Ctrl+Shift+E</kbd> opens the export dialog, which remembers its last choices. Output is either a standalone document or just a tikzpicture suitable for <code>\\input{fig.tex}</code>; picture-only output has no document class or document environment. Enter downloads, Escape cancels.</p>
 <p><strong>Inline macros</strong> are guarded by <code>\\ifdefined\\hypPoint</code>, so two picture files can be input into one paper without redefining anything. <strong>Separate hyperfig.sty</strong> downloads the proper package <code>\\ProvidesPackage{hyperfig}</code> alongside the figure; standalone package mode uses <code>\\usepackage{hyperfig}</code> and picture-only output carries a comment saying it is needed. Copy to clipboard uses the Clipboard API with a textarea fallback; in separate-package mode it copies only the picture, not the package, and says so.</p>
 <p><strong>Natural</strong> keeps the usual scale. <strong>Width</strong> accepts any TeX length, such as <code>0.6\\textwidth</code> or <code>8cm</code>, and computes a TikZ scale that fits the picture while labels and line widths keep their natural size. Standalone width mode uses varwidth with no outer padding, so an 8cm PDF is 8cm wide. TeX width is enabled only in Width mode; Margin is enabled only when Draw boundary is off.</p>
 <p><strong>Draw boundary</strong> is on by default and remembered. Turn it off to omit the disk/Klein circle or half-plane real axis and crop to the drawn objects, including label extents. TikZ uses a reset content bounding box with a default 2mm margin (any TeX length is accepted); SVG and Print/PDF use the rendered geometry and a pixel margin, with the SVG viewBox, width and height set to that crop. Objects reaching an ideal boundary retain that extent, while half-plane content is still cut at the current view rectangle first.</p>
@@ -291,6 +293,7 @@ code{font:12px ui-monospace,Menlo,Consolas,monospace}table{border-collapse:colla
 .toc nav{display:grid;gap:3px}.toc nav a{display:block;color:var(--muted);font-size:12px;text-transform:capitalize}.toc nav a.active,.toc nav a:hover{background:var(--sel);color:var(--accent)}
 main{padding:20px 30px;max-width:925px}.doc-section{margin-bottom:26px;border-bottom:1px solid var(--line);padding-bottom:12px}.hint{color:var(--muted);font-size:12px}.tool{margin-bottom:14px}h2,h3{scroll-margin-top:20px}.tool h3{margin-bottom:5px}.tool h3 a{display:flex;gap:9px;align-items:center}.tool-icon{width:18px;height:18px;flex:none;background:var(--button);border:1px solid var(--line);border-radius:3px;color:var(--ink)}.tool-icon .st{stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}.tool-icon .sf{fill:currentColor;stroke:none}.tool-icon .result{stroke:var(--accent);stroke-width:1.55}.tool-icon .sf.result{fill:var(--accent);stroke:none}.tool-icon .thin{stroke-width:1;opacity:.7}.icon-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.icon-card{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:5px;padding:7px;background:var(--canvas)}.large-icon{width:64px;height:64px}.icon-pair{display:flex;align-items:center;gap:6px}.model-icon-compare{display:flex;gap:24px;align-items:center;margin:10px 0}.model-icon-cell{display:inline-flex;align-items:center;gap:6px}
 footer pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,monospace}
+.shortcut-table td kbd{white-space:normal}
 .geo{fill:none;stroke:var(--style-accent);stroke-width:1.5}.boundary{fill:none;stroke:var(--muted);stroke-width:1}.model-grid{display:flex;gap:9px;flex-wrap:wrap}.model-figure{margin:0;width:135px;max-width:33%}.model-figure svg{display:block;width:100%;background:var(--canvas);border:1px solid var(--line);border-radius:4px}.model-figure text{fill:var(--muted);font-size:9px}
 #empty{border:1px dashed var(--line);padding:14px;border-radius:6px;color:var(--muted);margin-bottom:20px}[hidden]{display:none!important}
 @media(max-width:760px){.layout{display:block}.toc{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}.toc header{top:-16px}.toc nav{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:17px}}
