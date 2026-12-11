@@ -25,7 +25,7 @@ It is a single offline HTML file: no installation, no server, no network access.
   reports validity, and undoes the last pair. Ordinary Selection editing provides styling and labels for the resulting objects.
   **Triangle surfaces:** all distinct quotients of ordinary hyperbolic triangle groups of genus 2 to 7, from Marston Conder’s
   [Quotients of triangle groups acting on surfaces of genus 2 to 101](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt),
-  with duplicate actions removed offline by comparing length spectra. Create linked tilings, wrapped geodesics, and group orbits;
+  with duplicate actions removed offline. Create linked tilings, wrapped geodesics, and group orbits;
   the known Bolza, Klein, Picard, Bring and Macbeath examples also have one/all systoles. These axes are computed from finite
   side-pairing products within $d(c,g(c))\leq L+2\rho$, deduplicated by geometric equivalence, and checked numerically. They are
   ordinary editable, restylable, labellable objects, with no automatic length labels. Side/vertex axes that cannot be wrapped
