@@ -77,9 +77,26 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 
 ## Data and references
 
-The finite-state triangle-tiling generator is described in Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
-The surface presentations come from Marston Conder’s [triangle-group quotients, genus 2 to 101](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt) and his [large surface actions, genus 2 to 101](https://www.math.auckland.ac.nz/~conder/BigSurfaceActions-Genus2to101-ByGenus.txt).
-Related sources are his [“Large group actions on surfaces”](https://www.math.auckland.ac.nz/~conder/publist), *Contemporary Mathematics* 629 (2014), 77–97; Thomas Breuer’s [*Characters and automorphism groups of compact Riemann surfaces*](https://www.math.rwth-aachen.de/homes/Thomas.Breuer/publ.html), Cambridge University Press, 2000; Jennifer Paulhus’s [*A database of group actions on Riemann surfaces*](https://doi.org/10.1007/978-3-031-17859-7_35) and the [LMFDB higher-genus families and their source documentation](https://www.lmfdb.org/HigherGenus/C/Aut/Source); and Bujalance–Cirre–Conder, [*On extendability of group actions on compact Riemann surfaces*](https://www.ams.org/journals/tran/2003-355-04/S0002-9947-02-03184-7/), *Transactions of the AMS* 355 (2003), 1537–1557.
+**Triangle tilings.** The layers of the triangle tilings come from the finite-state generator of
+
+- Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, *Three counterexamples to a conjecture of Colin de Verdière on multiplicity*, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
+
+**Surface presets.** The presentations of the triangle surfaces and other group actions are taken from Conder's lists; his survey describes them.
+
+- Marston Conder, [*Quotients of triangle groups acting on surfaces of genus 2 to 101*](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt).
+- Marston Conder, [*Large groups of automorphisms on compact Riemann surfaces of genus 2 to 101, listed by genus*](https://www.math.auckland.ac.nz/~conder/BigSurfaceActions-Genus2to101-ByGenus.txt).
+- Marston Conder, [*Large group actions on surfaces*](https://www.math.auckland.ac.nz/~conder/publist), in *Riemann and Klein Surfaces, Automorphisms, Symmetries and Moduli Spaces*, Contemporary Mathematics 629 (2014), 77–97.
+
+**Systoles.** The systole search uses the bound of Hodgson and Weeks: from a Dirichlet domain of radius ρ about c, only the elements g with d(c, gc) ≤ L + 2ρ can give closed geodesics of length at most L.
+
+- Craig D. Hodgson and Jeffrey R. Weeks, *Symmetries, isometries and length spectra of closed hyperbolic three-manifolds*, Experimental Mathematics 3 (1994), no. 4, 261–274.
+
+**Checking the list.** Sources on full automorphism groups and on when one action extends to a larger one; the LMFDB comparison below checks the preset list against the database.
+
+- Thomas Breuer, [*Characters and automorphism groups of compact Riemann surfaces*](https://www.math.rwth-aachen.de/homes/Thomas.Breuer/publ.html), London Mathematical Society Lecture Note Series 280, Cambridge University Press, 2000.
+- Jennifer Paulhus, [*A database of group actions on Riemann surfaces*](https://doi.org/10.1007/978-3-031-17859-7_35), Springer Proceedings in Mathematics & Statistics 409, 693–708.
+- The LMFDB, [higher-genus families](https://www.lmfdb.org/HigherGenus/C/Aut/) and their [source and citation information](https://www.lmfdb.org/HigherGenus/C/Aut/Source).
+- Emilio Bujalance, F. J. Cirre and Marston Conder, [*On extendability of group actions on compact Riemann surfaces*](https://www.ams.org/journals/tran/2003-355-04/S0002-9947-02-03184-7/), Transactions of the AMS 355 (2003), no. 4, 1537–1557. Relevant when an action is not the full automorphism group.
 
 `python3 scripts/check-lmfdb.py ACTIONS.json LMFDB.csv --gap /path/to/gap --output .scratch/lmfdb-report.json` compares the genuine triangle-group kernels rather than just group identifiers. The LMFDB CSV export needs `gen_vectors`; downloads and generated GAP inputs belong in `.scratch` and are not versioned. Further scope and interpretation caveats are in the References section of the documentation.
 
