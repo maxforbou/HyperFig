@@ -15,8 +15,8 @@ const H=context.HyperGeometry,C=H.C;
 const P=key=>vm.runInContext(key,context); // const bindings of the export block live in the vm, not on its global object
 const PRESETS=P('STYLE_PRESETS'),KEYS=P('STYLE_KEYS'),OPTIONS=P('tikzStyleOptions'),PAINT=P('svgPaintFor'),PREAMBLE=P('tikzPreamble');
 let passed=0,failed=0;
-const pendingTests=[],testConcurrency=Math.max(0,Number(process.env.HF_TEST_CONCURRENCY)||0);
-// Tests may run concurrently, but the final summary waits for all of them and each timeout is cleared. Set HF_TEST_CONCURRENCY to bound browser use on small machines.
+const pendingTests=[],testConcurrency=process.env.HF_TEST_CONCURRENCY===undefined?2:Math.max(0,Number(process.env.HF_TEST_CONCURRENCY)||0);
+// Default to two concurrent tests to avoid exhausting shared CI runners. Set HF_TEST_CONCURRENCY=0 to opt into unbounded runs, or to a positive limit explicitly.
 function test(name,fn){const run=()=>(async()=>{let timer;try{await Promise.race([Promise.resolve().then(fn),new Promise((_,rej)=>{timer=setTimeout(()=>rej(Error('test timed out after 180 s')),180000);})]);passed++;console.log(`ok ${passed} - ${name}`);}catch(e){failed++;console.error(`not ok - ${name}\\n  ${e.stack||e}`);}finally{clearTimeout(timer);}})();if(testConcurrency)pendingTests.push(run);else pendingTests.push(run());}
 function close(actual,expected,eps=1e-8,msg=''){if(!(Math.abs(actual-expected)<=eps))throw Error(`${msg} expected ${expected}, got ${actual} (error ${Math.abs(actual-expected)})`);}
 function assert(v,msg='assertion failed'){if(!v)throw Error(msg);}
@@ -371,7 +371,7 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
 test('top bar has File/Edit/Export menus, model switch, icon actions and a scene bar',()=>{
  for(const id of['menuBtn-file','menuBtn-edit','menuBtn-export','menuList-file','menuList-edit','menuList-export','newBtn','openBtn','saveBtn','copyBtn','cutBtn','pasteBtn','duplicateBtn','groupBtn','ungroupBtn','tikzBtn','svgBtn','pdfBtn','modelDisk','modelHalf','undoBtn','redoBtn','fitBtn','themeBtn','sceneName','dirtyDot'])if(!html.includes(id))throw Error('missing control #'+id);
  if(!/aria-haspopup="menu"/.test(html)||!/role="menu"/.test(html)||!/role="menuitem"/.test(html))throw Error('menu ARIA missing');
- for(const k of['Ctrl+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
+ for(const k of['Alt+N','Ctrl+O','Ctrl+S','Ctrl+P'])if(!html.includes('>'+k+'<'))throw Error('shortcut not shown: '+k);
  if(!/aria-pressed="true"[^>]*title="Poincaré disk/.test(html))throw Error('model switch initial state');
  if(!/function sceneFileName\(/.test(html)||!/dirtyDot/.test(html))throw Error('scene name/dirty marker wiring');
  if(!html.includes('Zoom to fit')||!html.includes('Ctrl+0'))throw Error('View zoom tooltip and Ctrl+0 are missing');
@@ -393,7 +393,7 @@ test('no two tool icons have identical SVG markup, and every tool has a tooltip 
  const meta=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const ICONS=')};const ICONS=${extract('const ICONS=','const TOOL_GROUPS=')};const HINTS=${extract('const HINTS=','function clonePreset')};this.meta={TOOLS,ICONS,HINTS};`);
  const seen=new Map();
  for(const[id,title]of meta.TOOLS){
-  const markup=meta.ICONS[id];if(id==='regularPolygon'&&(markup===undefined||!markup.trim()))continue; // Reserved: the outside reviewer supplies this icon after Pilot 2.
+  const markup=meta.ICONS[id];
   assert(typeof markup==='string'&&markup.trim().length>0,`missing icon for ${id}`);
   assert(!seen.has(markup),`${id} and ${seen.get(markup)} have identical SVG markup`);seen.set(markup,id);
   assert(typeof meta.HINTS[id]==='string'&&meta.HINTS[id].trim().length>0,`missing tooltip phrase for ${title}`);
@@ -403,8 +403,14 @@ test('no two tool icons have identical SVG markup, and every tool has a tooltip 
 test('generated hyperbolic icons reproduce the committed SVG and documentation sheet',()=>{
  const run=spawnSync(process.execPath,['scripts/generate-icons.mjs','--check'],{cwd:root,encoding:'utf8',timeout:120000});
  assert(run.status===0,run.stderr||run.stdout);
- const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),tools=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const GENERATED_ICONS=')};this.TOOLS=TOOLS;`);
- assert((docs.match(/class="icon-card"/g)||[]).length===tools.length,'every tool has a large icon-sheet entry');
+ const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8'),meta=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const ICONS=')};const ICONS=${extract('const ICONS=','const TOOL_GROUPS=')};this.meta={TOOLS,ICONS};`);
+ const sheet=docs.split('id="tools-icons"')[1].split('</section>')[0],cards=[...sheet.matchAll(/<div class="icon-card">([\s\S]*?)<\/div>/g)];
+ assert(cards.length===meta.TOOLS.length,'every tool has a large icon-sheet entry');
+ for(const[index,[id,title]]of meta.TOOLS.entries()){
+  const source=meta.ICONS[id],bodies=[...cards[index][1].matchAll(/<svg class="tool-icon(?: large-icon)?"[^>]*>([\s\S]*?)<\/svg>/g)].map(m=>m[1]);
+  assert(typeof source==='string'&&source.trim(),`icon-sheet source is nonempty for ${id}`);
+  assert(bodies.length===2&&bodies.every(body=>body===source),`${title} icon-sheet markup differs from ICONS.${id}`);
+ }
  assert(docs.includes('id="tools-icons"')&&docs.includes('scripts/generate-icons.mjs'),'icon sheet and its generator are documented');
 });
 // Round 6: Klein (projective) view.
@@ -652,6 +658,7 @@ test('documentation covers every tool and shortcut, with unique anchors and no e
  const meta=vm.runInNewContext(`const TOOLS=${extract('const TOOLS=','const HINTS=')};this.meta={TOOLS,SHORTCUTS};`);
  const ids=[...docs.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert(ids.length===new Set(ids).size,'duplicate HTML ids in docs.html');
+ for(const[key,id]of[['Ctrl+Shift+]','shortcut-global-ctrl-shift-close-bracket'],['Ctrl+]','shortcut-global-ctrl-close-bracket'],['Ctrl+[','shortcut-global-ctrl-open-bracket'],['Ctrl+Shift+[','shortcut-global-ctrl-shift-open-bracket']])assert(docs.includes(`id="${id}" class="shortcut" data-key="${key}"`),`bracket-safe shortcut anchor ${key}`);assert(!docs.includes('Ctrl+Shift+T'),'replaced TikZ shortcut is absent from generated documentation');
  for(const [id,,key]of meta.TOOLS){
   assert(docs.includes(`id="tool-${id}"`),'missing tool anchor '+id);
   assert(docs.includes(`data-tool="${id}"`)||!key,'missing tool shortcut row '+id);
@@ -764,10 +771,13 @@ test('Round 72 custom pairing rejects unequal sides with both hyperbolic measure
 const playwright=fs.existsSync(path.join(root,'.scratch','node','bin','node'))&&fs.existsSync(path.join(root,'.scratch','browser','node_modules','playwright'))?path.join(root,'.scratch','browser','node_modules','playwright','index.mjs'):null;
 if(!playwright)console.log('ok - browser checks skipped (no Playwright in .scratch)');
 else{
- const launch=async()=>{const {chromium}=await import(playwright);
-  // The browsers and the platform override live in .scratch beside the package.
-  if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
-  if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
+ // Playwright resolves its browser registry at import time, so configure the environment first.
+ if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve(root,'.scratch','pw-browsers');
+ if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';
+ let chromium;
+ try{({chromium}=await import(playwright));const executable=chromium.executablePath();if(!fs.existsSync(executable))throw Error('Chromium executable is missing: '+executable);}
+ catch(error){throw Error('Playwright/Chromium setup failed. Install Chromium or set PLAYWRIGHT_BROWSERS_PATH before running the suite: '+error.message,{cause:error});}
+ const launch=async()=>{const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:800,height:600}});const errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto('file://'+path.join(root,'hyperfig.html'));await page.waitForTimeout(500);await page.evaluate(()=>{window.HyperFig&&window.HyperFig.syncUI();});
   return{browser,page,errors};};
@@ -988,7 +998,7 @@ else{
    for(const d of out.klein)assert(deviation(d)<.02,'Klein icon is not a straight chord: '+d);
    assert(out.half.length===2&&out.half.every(d=>!d.includes('Infinity')&&!d.includes('NaN')), 'finite half-plane glyphs');
    for(const d of out.half){const p=pairs(d);assert(p.some(([x,y])=>Math.abs(y-12)<.11),'half-plane arc meets the drawn axis: '+d);assert(new Set(p.map(([x])=>x.toFixed(2))).size>3&&Math.min(...p.map(([x,y])=>y))<11,'half-plane geodesic is a visible semicircle, not a vertical ray: '+d);}
-   await page.goto('file://'+path.join(root,'docs.html'));const review=await page.evaluate(()=>({cards:[...document.querySelectorAll('#tools-icons .icon-card')].every(card=>{const icons=card.querySelectorAll('.tool-icon');return icons.length===2&&icons[0].getBoundingClientRect().width===18&&icons[1].getBoundingClientRect().width===64;}),models:[...document.querySelectorAll('.model-icon-compare svg')].map(svg=>({width:svg.getBoundingClientRect().width,main:[...svg.querySelectorAll('path.st:not(.thin)')].map(path=>getComputedStyle(path).strokeWidth)}))}));assert(review.cards,'docs review sheet pairs 18 px and 64 px icons');assert(review.models.length===3&&review.models.every(m=>m.width===18&&m.main.length===2&&m.main.every(w=>parseFloat(w)>=1.3)),'all three model icons have two main-weight strokes at 18 px: '+JSON.stringify(review.models));const bounded=await page.locator('#tools-icons svg.tool-icon:not(.large-icon)').evaluateAll(svgs=>svgs.flatMap(svg=>{const width=svg.getBoundingClientRect().width;return[...svg.children].flatMap(child=>{const b=child.getBBox(),padding=(parseFloat(getComputedStyle(child).strokeWidth)||0)/2;if(width!==18)return[['bad-width',width]];if(child.getBoundingClientRect().width===0)return[];return b.x-padding>=0.4&&b.y-padding>=0.4&&b.x+b.width+padding<=15.6&&b.y+b.height+padding<=15.6?[]:[[svg.closest('.icon-card').textContent,child.outerHTML,b.x-padding,b.y-padding,b.x+b.width+padding,b.y+b.height+padding]];});}));assert(!bounded.length,'every icon stroke has padding at the real 18 px size: '+JSON.stringify(bounded));
+   await page.goto('file://'+path.join(root,'docs.html'));const review=await page.evaluate(()=>({cards:[...document.querySelectorAll('#tools-icons .icon-card')].every(card=>{const icons=card.querySelectorAll('.tool-icon');return icons.length===2&&icons[0].getBoundingClientRect().width===18&&icons[1].getBoundingClientRect().width===64;}),models:[...document.querySelectorAll('.model-icon-compare svg')].map(svg=>({width:svg.getBoundingClientRect().width,main:[...svg.querySelectorAll('path.st:not(.thin)')].map(path=>getComputedStyle(path).strokeWidth)}))}));assert(review.cards,'docs review sheet pairs 18 px and 64 px icons');assert(review.models.length===3&&review.models.every(m=>m.width===18&&m.main.length===2&&m.main.every(w=>parseFloat(w)>=1.3)),'all three model icons have two main-weight strokes at 18 px: '+JSON.stringify(review.models));const bounded=await page.locator('#tools-icons svg.tool-icon:not(.large-icon)').evaluateAll(svgs=>svgs.flatMap(svg=>{const width=svg.getBoundingClientRect().width;return[...svg.children].flatMap(child=>{const b=child.getBBox(),style=getComputedStyle(child),padding=style.stroke==='none'?0:(parseFloat(style.strokeWidth)||0)/2;if(width!==18)return[['bad-width',width]];if(child.getBoundingClientRect().width===0)return[];return b.x-padding>=0.4&&b.y-padding>=0.4&&b.x+b.width+padding<=15.6&&b.y+b.height+padding<=15.6?[]:[[svg.closest('.icon-card').textContent,child.outerHTML,b.x-padding,b.y-padding,b.x+b.width+padding,b.y+b.height+padding]];});}));assert(!bounded.length,'every icon stroke has padding at the real 18 px size: '+JSON.stringify(bounded));
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -2155,7 +2165,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   const {browser,page,errors}=await launch();
   try{
    await page.evaluate(()=>{window.__downloads=[];io.saveText=(name,text,type)=>window.__downloads.push({name,text,type});});
-   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   await page.keyboard.press('Control+Shift+E');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
    assert(await page.evaluate(()=>document.activeElement.id)==='tikzOutput','dialog focuses its first option');
    await page.selectOption('#tikzOutput','picture');await page.selectOption('#tikzMacros','sty');await page.selectOption('#tikzSize','width');await page.fill('#tikzWidth','8cm');
    await page.click('#tikzDownload');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
@@ -2166,7 +2176,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
    const remembered=await page.evaluate(()=>JSON.parse(localStorage.getItem('hyperfig.tikzExport')));
    assert(remembered.output==='picture'&&remembered.macros==='sty'&&remembered.size==='width'&&remembered.width==='8cm','localStorage choices: '+JSON.stringify(remembered));
 
-   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   await page.keyboard.press('Control+Shift+E');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
    assert(await page.inputValue('#tikzOutput')==='picture'&&await page.inputValue('#tikzMacros')==='sty'&&await page.inputValue('#tikzSize')==='width'&&await page.inputValue('#tikzWidth')==='8cm','dialog restores choices');
    await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});document.execCommand=cmd=>{if(cmd==='copy'){window.__clipboard=document.activeElement.value;return true;}return false;};});
    await page.click('#tikzCopy');await page.waitForFunction(()=>typeof window.__clipboard==='string');
@@ -2175,12 +2185,12 @@ test('selection opens its own tab; the context strip shows the active tool only'
    assert((await page.textContent('#message')).includes('Copied TikZ picture'),'package-only copy is explained without duplicating the current tool prompt');
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
 
-   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
+   await page.keyboard.press('Control+Shift+E');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);
    await page.selectOption('#tikzOutput','standalone');await page.selectOption('#tikzMacros','inline');await page.selectOption('#tikzSize','natural');await page.keyboard.press('Enter');
    await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    downloads=await page.evaluate(()=>window.__downloads);
    assert(downloads.length===3&&downloads[2].name==='hyperfig-figure.tex'&&downloads[2].text.includes('\\documentclass[tikz,border=4pt]{standalone}')&&downloads[2].text.includes('\\ifdefined\\hypPoint'),'Enter downloads inline standalone');
-   await page.keyboard.press('Control+Shift+T');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);await page.click('#tikzCancel');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
+   await page.keyboard.press('Control+Shift+E');await page.waitForFunction(()=>document.getElementById('tikzExportDialog').open);await page.click('#tikzCancel');await page.waitForFunction(()=>!document.getElementById('tikzExportDialog').open);
    assert(!errors.length,errors.join(' | '));
   }finally{await browser.close();}
  });
@@ -3279,8 +3289,8 @@ test('Round 94 labelled GTRI diagrams cover every type and link matching fields 
   assert(rows.length===16,'16 plain/crossed figures, including all ten named patterns');for(const row of rows){assert(row.name&&row.names.join('')==='αβγabc','labels match quantity fields: '+row.name);assert(row.finite,'engine figure is realizable: '+row.name);assert(row.marks.filter(x=>x==='side').length===3,'three side labels: '+row.name);const vertexTypes=row.name.replace('×','').slice(0,3);assert(row.angles===vertexTypes.split('').filter(x=>x==='I').length,'angle arcs: '+row.name);assert(row.cusps===vertexTypes.split('').filter(x=>x==='A').length,'ideal cusps: '+row.name);assert(row.dashes===vertexTypes.split('').filter(x=>x==='U').length,'dashed perpendiculars: '+row.name);if(row.name.startsWith('×'))assert(row.crossings.some(Boolean),'genuine crossing: '+row.name);}
   const shown=await page.evaluate(()=>GTRI_VARIANTS.map(v=>{gtriChooseVariant(v);return{variant:v,pattern:document.getElementById('gtDiagram').dataset.pattern,labels:[...document.querySelectorAll('#gtDiagram [data-gd-label]')].map(x=>x.textContent),fields:[...document.querySelectorAll('#gtFields label')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.querySelector('input').dataset.gdFeature)};}));
   for(const row of shown){assert(row.pattern===row.variant,'every picker variant shows its engine diagram: '+JSON.stringify(row));assert(row.labels.length===6&&row.fields.every(x=>row.labels.includes(x)),'each visible field is explicit in its diagram: '+JSON.stringify(row));}
-  await page.evaluate(()=>gtriChooseVariant('IUU'));await page.hover('#gtQ0');assert(await page.locator('#gtDiagram').getAttribute('data-active-feature')==='α','field hover highlights diagram feature');await page.locator('#gtDiagram [data-gd-feature="α"]').first().hover();assert(await page.locator('#gtQ0').getAttribute('data-highlighted')==='true','diagram hover highlights its field');
-  await page.goto('file://'+path.join(root,'hypertrig.html'));await page.waitForFunction(()=>document.querySelector('#gtriPanelDiagram [data-gd-label]')!==null);await page.hover('#q0');assert(await page.locator('#gtriPanelDiagram').getAttribute('data-active-feature')==='α','HyperTrig field hover');await page.locator('#gtriPanelDiagram [data-gd-feature="α"]').first().hover();assert(await page.locator('#q0').getAttribute('data-highlighted')==='true','HyperTrig diagram-to-field hover');
+  await page.evaluate(()=>gtriChooseVariant('IUU'));await page.hover('#gtQ0');assert(await page.locator('#gtDiagram').getAttribute('data-active-feature')==='α','field hover highlights diagram feature');await page.locator('#gtDiagram [data-gd-label="α"]').first().hover();assert(await page.locator('#gtQ0').getAttribute('data-highlighted')==='true','diagram hover highlights its field');
+  await page.goto('file://'+path.join(root,'hypertrig.html'));await page.waitForFunction(()=>document.querySelector('#gtriPanelDiagram [data-gd-label]')!==null);await page.hover('#q0');assert(await page.locator('#gtriPanelDiagram').getAttribute('data-active-feature')==='α','HyperTrig field hover');await page.locator('#gtriPanelDiagram [data-gd-label="α"]').first().hover();assert(await page.locator('#q0').getAttribute('data-highlighted')==='true','HyperTrig diagram-to-field hover');
   const sz=await page.locator('#gtriPanelDiagram').boundingBox();assert(sz.width>=140&&sz.width<=190,'readable approximately 160 px layout: '+JSON.stringify(sz));await page.fill('#q0','0');await page.press('#q0','Tab');assert(await page.locator('#gtriPanelDiagram').getAttribute('data-pattern')==='AUU','ideal field changes the diagram to its internal type');assert(!errors.length,errors.join(' | '));
  }finally{await browser.close();}
 });
@@ -3383,7 +3393,7 @@ test('Round 96 options grow without scrolling or clipping, footer stays visible 
     await page.selectOption('#domainPreset',source);await page.waitForTimeout(35);const q=await page.evaluate(()=>{const strip=document.getElementById('toolStrip'),footer=document.getElementById('status').getBoundingClientRect();return{overflow:strip.scrollWidth>strip.clientWidth||strip.scrollHeight>strip.clientHeight+1,overflowY:getComputedStyle(strip).overflowY,footer:document.getElementById('status').parentElement.id==='app'&&footer.bottom<=innerHeight+.5,body:document.body.scrollHeight===innerHeight,clipped:[...strip.querySelectorAll('input,select')].filter(e=>e.getBoundingClientRect().width&&e.scrollWidth>e.clientWidth+2).map(e=>e.id)};});assert(!q.overflow&&q.overflowY==='visible'&&q.footer&&q.body&&!q.clipped.length,`${source} at ${width}: ${JSON.stringify(q)}`);
    }
   }
-  await page.setViewportSize({width:1024,height:768});await page.click('[data-tool="generalizedTriangle"]');const gt=await page.evaluate(()=>({h:document.getElementById('toolStrip').getBoundingClientRect().height,diagram:document.getElementById('gtDiagram').getBoundingClientRect().width,overflow:document.getElementById('toolStrip').scrollWidth>document.getElementById('toolStrip').clientWidth,solve:document.getElementById('gtSolve').getBoundingClientRect().width,place:document.getElementById('gtPlaceCentre').getBoundingClientRect().width}));assert(gt.h<270&&gt.diagram<=120&&!gt.overflow&&gt.solve>0&&gt.place>0,'compact generalized-triangle strip keeps Solve/Place visible: '+JSON.stringify(gt));
+  await page.setViewportSize({width:1024,height:768});await page.click('[data-tool="generalizedTriangle"]');const gt=await page.evaluate(()=>({h:document.getElementById('toolStrip').getBoundingClientRect().height,diagram:document.getElementById('gtDiagram').getBoundingClientRect().width,overflow:document.getElementById('toolStrip').scrollWidth>document.getElementById('toolStrip').clientWidth,solve:document.getElementById('gtSolve').getBoundingClientRect().width,place:document.getElementById('gtPlaceCentre').getBoundingClientRect().width}));assert(gt.h<270&&gt.diagram>=148&&gt.diagram<=152&&!gt.overflow&&gt.solve>0&&gt.place>0,'compact generalized-triangle strip keeps Solve/Place visible: '+JSON.stringify(gt));
   assert(!errors.length,errors.join(' | '));
  }finally{await browser.close();}
 });
@@ -3431,7 +3441,8 @@ async function pilot1ScreenPoint(page,id){return page.evaluate(id=>toScreen(poin
 async function pilot1Select(page,ids){await page.evaluate(ids=>{HyperFig.selected=new Set(ids);setTool('select');HyperFig.render();document.activeElement?.blur();},ids);}
 
 test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persistence, SVG and TikZ',async()=>{
- const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1200,height:850});const[p1,p2,p3]=await pilot1StackingScene(page),selected=[p1,p2],polygons=()=>page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='polygon').map(o=>o.id));assert(JSON.stringify(await polygons())===JSON.stringify([p1,p2,p3]),'UI creates three polygons in draw order');
+ const {browser,page,errors}=await launch();try{await page.setViewportSize({width:1200,height:850});const[p1,p2,p3]=await pilot1StackingScene(page),selected=[p1,p2],polygons=()=>page.evaluate(()=>HyperFig.state.objects.filter(o=>o.type==='polygon').map(o=>o.id));assert(JSON.stringify(await polygons())===JSON.stringify([p1,p2,p3]),'UI creates three polygons in draw order');await pilot1Select(page,selected);
+  for(const[key,expected,label]of[['Control+]',[p3,p1,p2],'forward'],['Control+Shift+[',[p1,p2,p3],'back'],['Control+Shift+]',[p3,p1,p2],'front'],['Control+[',[p1,p2,p3],'backward']]){await page.keyboard.press(key);assert(JSON.stringify(await polygons())===JSON.stringify(expected),key+' moves the selection '+label);}
   await pilot1Select(page,selected);await page.evaluate(ids=>openContextMenu(430,170,ids),selected);for(const id of['bring-front','bring-forward','send-backward','send-back'])assert(await page.locator('#contextMenu [data-ctx="'+id+'"]').count()===1,'right-click offers '+id);await page.click('#contextMenu [data-ctx="bring-forward"]');assert(JSON.stringify(await polygons())===JSON.stringify([p3,p1,p2]),'one-step forward preserves selected relative order');
   await page.click('#menuBtn-edit');assert(await page.locator('#bringFrontBtn').isDisabled(),'front is disabled at a no-op extreme');await page.click('#sendBackBtn');assert(JSON.stringify(await polygons())===JSON.stringify([p1,p2,p3]),'Edit sends the complete multi-selection to the back');await page.keyboard.press('Control+Shift+]');assert(JSON.stringify(await polygons())===JSON.stringify([p3,p1,p2]),'Ctrl+Shift+] brings the selection to front');
   const noOp=await page.evaluate(()=>({history:history.length,order:HyperFig.state.objects.map(o=>o.id)}));await page.keyboard.press('Control+Shift+]');assert(await page.evaluate(n=>history.length===n,noOp.history)&&JSON.stringify(await page.evaluate(()=>HyperFig.state.objects.map(o=>o.id)))===JSON.stringify(noOp.order),'a no-op extreme creates neither an edit nor history');
@@ -3586,6 +3597,71 @@ test('Round 98 has one version shared by TikZ, SVG, documentation, the changelog
  }finally{await browser.close();}
 });
 
+
+test('Round 100 Mac shortcut labels, page-reachable commands and persistent plane guidance',async()=>{
+ const {browser,page,errors}=await launch();
+ const point=()=>page.evaluate(()=>{const o=HyperFig.constructPoint(H.C(.12,.06));HyperFig.selected=new Set([o.id]);HyperFig.render();return HyperFig.state.objects.length;});
+ const canvasPoint=async()=>page.evaluate(()=>{const r=document.getElementById('canvas').getBoundingClientRect();return{x:r.left+r.width*.62,y:r.top+r.height*.53};});
+ const pan=async()=>{const q=await canvasPoint();await page.keyboard.down('Space');await page.mouse.move(q.x,q.y);await page.mouse.down();await page.mouse.move(q.x+28,q.y+11,{steps:5});await page.mouse.up();await page.keyboard.up('Space');};
+ try{
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'userAgentData',{configurable:true,value:{platform:'Mac OS'}});});await page.reload();await page.waitForTimeout(500);await page.evaluate(()=>{for(const key of['hyperfig.gtriDiagramCollapsed','hyperfig.planeGestureHintSeen'])localStorage.removeItem(key);});await page.reload();await page.waitForTimeout(500);
+  const formatting=await page.evaluate(()=>{const brackets=['Ctrl+Shift+]','Ctrl+]','Ctrl+[','Ctrl+Shift+['];return{mac:IS_MAC_PLATFORM,save:formatShortcut('Ctrl+S',true),export:formatShortcut('Ctrl+Shift+S',true),redo:formatShortcut('Ctrl+Shift+Z / Ctrl+Y',true),option:shortcutText('Alt+drag'),wheel:shortcutText('Ctrl+wheel'),home:formatShortcut('Home'),modifiers:formatShortcut('Control+Alt+Shift+S',true),windowsSave:formatShortcut('Ctrl+S',false),windowsRedo:formatShortcut('Ctrl+Y',false),chordBrackets:brackets.map(x=>shortcutChord(x,true)),textBrackets:brackets.map(x=>shortcutText(x)),windowsBrackets:brackets.map(x=>formatShortcut(x,false)),optionBracket:shortcutText('Cmd+Option+Shift+[')};});
+  const expectedBrackets=['⇧⌘]','⌘]','⌘[','⇧⌘['],windowsBrackets=['Ctrl+Shift+]','Ctrl+]','Ctrl+[','Ctrl+Shift+['];assert(formatting.mac&&formatting.save==='⌘S'&&formatting.export==='⇧⌘S'&&formatting.redo==='⇧⌘Z'&&formatting.option==='⌥-drag'&&formatting.wheel==='⌘-scroll'&&formatting.home==='Fn←'&&formatting.modifiers==='⌃⌥⇧S','Mac formatter: '+JSON.stringify(formatting));assert(formatting.windowsSave==='Ctrl+S'&&formatting.windowsRedo==='Ctrl+Y','formatter keeps Windows/Linux labels');assert(JSON.stringify(formatting.chordBrackets)===JSON.stringify(expectedBrackets)&&JSON.stringify(formatting.textBrackets)===JSON.stringify(expectedBrackets)&&JSON.stringify(formatting.windowsBrackets)===JSON.stringify(windowsBrackets)&&formatting.optionBracket==='⌥⇧⌘[','bracket and Option chord formatting: '+JSON.stringify(formatting));
+  const menus=await page.evaluate(()=>({newBtn:document.getElementById('newBtn').innerText,tikz:document.getElementById('tikzBtn').innerText,undo:document.getElementById('undoBtn').getAttribute('aria-label'),redo:document.getElementById('redoBtn').getAttribute('aria-label'),centre:document.getElementById('centreSelectionBtn').dataset.description,appText:document.getElementById('app').innerText,documentShortcuts:[...document.querySelectorAll('.shortcut')].map(e=>e.textContent),stacking:['bringFrontBtn','bringForwardBtn','sendBackwardBtn','sendBackBtn'].map(id=>document.getElementById(id).querySelector('.shortcut').textContent),altAttributes:[...document.querySelectorAll('[title],[aria-label],[data-description],[data-tip],[data-shortcut]')].flatMap(e=>['title','aria-label','data-description','data-tip','data-shortcut'].map(a=>e.getAttribute(a)).filter(Boolean).filter(x=>/Ctrl\+/.test(x)))}));
+  assert(menus.newBtn.includes('⌥N')&&menus.tikz.includes('⇧⌘E')&&menus.undo==='Undo (⌘Z)'&&menus.redo==='Redo (⇧⌘Z)','menu promises: '+JSON.stringify(menus));assert(JSON.stringify(menus.stacking)===JSON.stringify(['⇧⌘]','⌘]','⌘[','⇧⌘[']),'re-parented Edit menu has exact Mac bracket labels: '+JSON.stringify(menus.stacking));assert(!menus.appText.includes('Ctrl+')&&!menus.altAttributes.length&&menus.documentShortcuts.every(x=>!x.includes('Ctrl+')),'no Ctrl+ text remains in the Mac UI or document-level menus: '+JSON.stringify(menus.altAttributes));assert(menus.centre.includes('⌥-drag')&&menus.centre.includes('Centre on selection'),'Centre tooltip advertises the hyperbolic move');
+  await page.keyboard.down('Meta');await page.keyboard.press('Shift+e');await page.keyboard.up('Meta');assert(await page.locator('#tikzExportDialog').evaluate(e=>e.open),'Cmd+Shift+E reaches the TikZ dialog');await page.click('#tikzCancel');
+  assert(await point()===1);await page.keyboard.down('Meta');await page.keyboard.press('z');await page.keyboard.up('Meta');assert(await page.evaluate(()=>HyperFig.state.objects.length===0),'Cmd+Z undoes');await page.keyboard.down('Meta');await page.keyboard.press('Shift+z');await page.keyboard.up('Meta');assert(await page.evaluate(()=>HyperFig.state.objects.length===1),'Cmd+Shift+Z redoes');
+  await page.evaluate(()=>{HyperFig.selected=new Set([HyperFig.state.objects[0].id]);});await page.keyboard.press('Backspace');assert(await page.evaluate(()=>HyperFig.state.objects.length===0),'Mac delete arrives as Backspace and deletes the selection');
+  await point();await page.evaluate(()=>{state.view.cx=.37;window.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',code:'ArrowLeft'}));});assert(await page.evaluate(()=>state.view.cx===0),'Fn+Left arrives as Home and fits the view');
+  await pan();assert((await page.textContent('#message'))==='⌥-drag moves the plane hyperbolically','Option-drag hint on first pan');await page.evaluate(()=>passiveMessage('sentinel'));await pan();assert((await page.textContent('#message'))==='sentinel','plane gesture hint never repeats within a session');assert(await page.evaluate(()=>localStorage.getItem('hyperfig.planeGestureHintSeen')==='1'),'hint is remembered');
+  await page.reload();await page.waitForTimeout(500);assert(await page.evaluate(()=>planeGestureHintShown),'remembered plane hint survives reload');
+  const fallback=await browser.newPage();await fallback.addInitScript(()=>{Object.defineProperty(navigator,'userAgentData',{configurable:true,value:undefined});Object.defineProperty(navigator,'platform',{configurable:true,value:'iPad'});});await fallback.goto('file://'+path.join(root,'hyperfig.html'));assert(await fallback.evaluate(()=>IS_MAC_PLATFORM&&shortcutText('Ctrl+wheel')==='⌘-scroll'),'Mac detection falls back to navigator.platform / iPad');await fallback.close();
+  await page.goto('file://'+path.join(root,'docs.html'));await page.waitForTimeout(250);const help=await page.locator('#shortcuts-application + .shortcut-table').evaluate(table=>({head:[...table.querySelectorAll('th')].map(e=>e.textContent),rows:[...table.querySelectorAll('tbody tr')].map(row=>({id:row.id,cells:[...row.cells].map(cell=>cell.textContent)}))}));assert(JSON.stringify(help.head)===JSON.stringify(['Windows / Linux','Mac','Action','Details']),'one two-platform shortcut table: '+JSON.stringify(help.head));
+  const bracketHelp={'Bring to front':['Ctrl+Shift+]','⇧⌘]','shortcut-global-ctrl-shift-close-bracket'],'Bring forward':['Ctrl+]','⌘]','shortcut-global-ctrl-close-bracket'],'Send backward':['Ctrl+[','⌘[','shortcut-global-ctrl-open-bracket'],'Send to back':['Ctrl+Shift+[','⇧⌘[','shortcut-global-ctrl-shift-open-bracket']},seenBracketRows=new Set();
+  for(const{id,cells:row}of help.rows){assert(!row[1].includes('Ctrl+'),'no Ctrl+ in the Mac help column: '+row.join(' | '));if(row[2]==='Redo')assert(row[1]==='⇧⌘Z'&&!row[1].includes('⌘Y'),'Mac Redo uses only ⇧⌘Z');if(row[2]==='New')assert(row[0]==='Alt+N'&&row[1]==='⌥N'&&row[3].startsWith('New scene'),'new shortcut conventions in both columns');if(row[2]==='Recentre')assert(row[1].includes('Fn+Left (Home)'),'Mac fit includes Fn+Left');const expected=bracketHelp[row[2]];if(expected){seenBracketRows.add(row[2]);assert(row[0]===expected[0]&&row[1]===expected[1]&&id===expected[2],'exact bracket shortcut docs: '+JSON.stringify({id,row}));}}assert(seenBracketRows.size===4,'all four stacking rows are present');
+  await page.close();const win=await browser.newPage({viewport:{width:1024,height:768}});await win.goto('file://'+path.join(root,'hyperfig.html'));assert(await win.evaluate(()=>!IS_MAC_PLATFORM&&formatShortcut('Ctrl+Shift+S')==='Ctrl+Shift+S'),'ordinary platform detection remains unchanged');
+  const confirmation=await win.evaluate(()=>{HyperFig.constructPoint(H.C(.2,0));window.confirm=()=>true;window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',code:'KeyN',altKey:true}));return HyperFig.state.objects.length;});assert(confirmation===0,'Alt+N reaches New in the page handler');await win.close();assert(!errors.length,errors.join(' | '));
+ }finally{await browser.close();}
+});
+
+
+test('Round 100 Mac Alt+N dead-key simulation preserves guards and the TikZ replacement',async()=>{
+ const {browser,page,errors}=await launch();try{
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'userAgentData',{configurable:true,value:{platform:'Mac OS'}});});await page.reload();await page.waitForTimeout(500);assert(await page.evaluate(()=>IS_MAC_PLATFORM),'targeted Mac platform simulation is active');
+  await page.evaluate(()=>{window.confirm=()=>true;HyperFig.constructPoint(H.C(.2,0));document.activeElement?.blur();});await page.keyboard.press('Alt+n');assert(await page.evaluate(()=>HyperFig.state.objects.length===0),'normal Alt+N reaches New through a real browser key event');
+  const out=await page.evaluate(()=>{
+   const fire=(target,init)=>{HyperFig.constructPoint(H.C(.2,0));const before=HyperFig.state.objects.length,event=new KeyboardEvent('keydown',{bubbles:true,cancelable:true,...init});target.dispatchEvent(event);return{before,after:HyperFig.state.objects.length,prevented:event.defaultPrevented};},canvas=document.getElementById('canvas');
+   const dead=fire(canvas,{key:'Dead',code:'KeyN',altKey:true}),modified=['ctrlKey','metaKey'].map(mod=>fire(canvas,{key:'n',code:'KeyN',altKey:true,[mod]:true}));
+   const host=document.createElement('div');host.innerHTML='<select id="guardSelect"><option>a</option></select><textarea id="guardTextarea"></textarea><div id="guardContent" contenteditable="true" tabindex="0">text</div><div role="dialog"><button id="guardDialogButton">dialog</button></div>';document.body.appendChild(host);
+   const guarded=['#sceneName','#guardSelect','#guardTextarea','#guardContent','#newBtn','#guardDialogButton'].map(selector=>fire(document.querySelector(selector),{key:'Dead',code:'KeyN',altKey:true}));
+   const oldTikZEvent=new KeyboardEvent('keydown',{key:'T',code:'KeyT',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(oldTikZEvent);return{dead,modified,guarded,oldTikZ:{open:document.getElementById('tikzExportDialog').open,prevented:oldTikZEvent.defaultPrevented}};
+  });
+  assert(out.dead.after===0&&out.dead.prevented,'simulated Mac key=Dead, code=KeyN invokes New and prevents browser handling: '+JSON.stringify(out.dead));for(const result of[...out.modified,...out.guarded])assert(result.after===result.before&&!result.prevented,'Alt+N does not bypass Ctrl/Meta or editing/menu/dialog guards: '+JSON.stringify(out));assert(!out.oldTikZ.open&&!out.oldTikZ.prevented,'replaced Ctrl+Shift+T does not invoke TikZ');assert(!errors.length,errors.join(' | '));
+ }finally{await browser.close();}
+});
+
+test('Round 100 generalized-triangle floating diagram, compact controls and cleared labels',async()=>{
+ const {browser,page,errors}=await launch();try{
+  await page.evaluate(()=>localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));await page.reload();await page.waitForTimeout(500);await page.click('[data-tool="generalizedTriangle"]');await page.evaluate(()=>setToolOptionsOpen(true));await page.waitForTimeout(200);
+  for(const theme of['light','dark']){
+   if(theme==='dark')await page.click('#themeBtn');
+   for(const v of[{width:800,height:600},{width:1024,height:768},{width:1280,height:800},{width:1440,height:900}]){
+    await page.setViewportSize(v);await page.waitForTimeout(100);
+    const out=await page.evaluate(()=>{
+     const strip=document.getElementById('toolStrip'),leaves=[...document.querySelectorAll('#gtFields input,#gtFields button,#gtSolveRow>button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height}).map(e=>({name:e.id||e.textContent,rect:e.getBoundingClientRect().toJSON()})),intersections=[];for(let i=0;i<leaves.length;i++)for(let j=i+1;j<leaves.length;j++){const a=leaves[i].rect,b=leaves[j].rect;if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)intersections.push([leaves[i].name,leaves[j].name]);}
+     const panel=document.getElementById('gtDiagramPanel'),r=panel.getBoundingClientRect(),x=document.getElementById('viewScrollX').getBoundingClientRect(),y=document.getElementById('viewScrollY').getBoundingClientRect();return{parent:panel.parentElement.id,position:getComputedStyle(panel).position,width:r.width,stripHeight:strip.getBoundingClientRect().height,overflow:strip.scrollWidth>strip.clientWidth,intersections,truncated:[...document.querySelectorAll('.gt-mode-toggle button')].filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent),top:r.top>=document.getElementById('toolStrip').getBoundingClientRect().bottom,clearScrollbars:r.right<=y.left||r.bottom<=x.top,background:getComputedStyle(panel).backgroundColor,stripBackground:getComputedStyle(strip).backgroundColor};
+    });
+    assert(out.parent==='canvasWrap'&&out.position==='absolute'&&out.width>=148&&out.width<=152&&!out.overflow&&out.top&&out.clearScrollbars,`${theme} ${v.width}: detached panel with clear edges: ${JSON.stringify(out)}`);assert(!out.intersections.length&&!out.truncated.length,`${theme} ${v.width}: no overlap or truncation: ${JSON.stringify(out)}`);assert(out.stripHeight<=(v.width===800?225:v.width===1024?180:120),`${theme} ${v.width}: compact strip height ${out.stripHeight}: ${JSON.stringify(out)}`);assert(out.background===out.stripBackground,theme+' follows --panel');
+   }
+  }
+  const labels=await page.evaluate(()=>{
+   const datasets=['III','IIA','IAA','AAA','IIU','IAU','AAU','IUU','AUU','UUU','×IIU','×IAU','×AAU','×IUU','×AUU','×UUU'].map(name=>GTRIDiagram.data(name.replace('×',''),name.startsWith('×'))),turn=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),hits=(a,b,box)=>{const inside=q=>q.x>=box.left&&q.x<=box.right&&q.y>=box.top&&q.y<=box.bottom;if(inside(a)||inside(b))return true;const corners=[{x:box.left,y:box.top},{x:box.right,y:box.top},{x:box.right,y:box.bottom},{x:box.left,y:box.bottom}];for(let i=0;i<4;i++){const c=corners[i],q=corners[(i+1)%4],s1=turn(a,b,c),s2=turn(a,b,q),s3=turn(c,q,a),s4=turn(c,q,b);if(s1===0&&c.x>=Math.min(a.x,b.x)&&c.x<=Math.max(a.x,b.x)&&c.y>=Math.min(a.y,b.y)&&c.y<=Math.max(a.y,b.y))return true;if(s2===0&&q.x>=Math.min(a.x,b.x)&&q.x<=Math.max(a.x,b.x)&&q.y>=Math.min(a.y,b.y)&&q.y<=Math.max(a.y,b.y))return true;if(s1*s2<0&&s3*s4<0)return true;}return false;};
+   const collisions=[];for(const d of datasets)d.features.forEach((f,i)=>{const w=f.type==='side'?(f.infinite?12:8):7,box={left:f.anchor.x-w,right:f.anchor.x+w,top:f.anchor.y-7,bottom:f.anchor.y+7};const segments=d.corners.map((a,j)=>[a,d.corners[(j+1)%d.corners.length]]).concat(d.lines.map(l=>[l.a,l.b]));if(segments.some(([a,b])=>hits(a,b,box)))collisions.push({name:f.name,box,hits:segments.filter(([a,b])=>hits(a,b,box))});});return{collisions,svg:document.querySelector('#gtDiagram>svg')?.outerHTML};
+  });assert(!labels.collisions.length,'no feature label touches a polygon line: '+JSON.stringify(labels.collisions));assert(labels.svg.includes('id="gtri-panel-clip"'),'construction extensions stay inside the diagram clip');
+  await page.click('#gtDiagramCollapse');assert(await page.evaluate(()=>document.getElementById('gtDiagram').hidden&&localStorage.getItem('hyperfig.gtriDiagramCollapsed')==='1'&&document.getElementById('gtDiagramCollapse').getAttribute('aria-expanded')==='false'),'collapse hides and remembers content');
+  await page.reload();await page.waitForTimeout(500);await page.click('[data-tool="generalizedTriangle"]');assert(await page.evaluate(()=>document.getElementById('gtDiagram').hidden),'collapsed state survives reload');await page.click('#gtDiagramCollapse');assert(await page.evaluate(()=>!document.getElementById('gtDiagram').hidden),'collapse control expands the diagram');await page.click('[data-tool="select"]');assert(await page.locator('#gtDiagramPanel').isHidden(),'the canvas panel is shown only while the triangle tool is active');assert(!errors.length,errors.join(' | '));
+ }finally{await browser.close();}
+});
 
 test('Round 99 documentation renders every literal math span and cites the bibliography sources',async()=>{
  const docs=fs.readFileSync(path.join(root,'docs.html'),'utf8');
