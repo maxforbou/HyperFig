@@ -7,11 +7,13 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Added
+- Added platform-specific Windows/Linux and Mac keyboard guidance, plus discoverable hyperbolic-plane gesture hints.
 - Added this changelog and displayed the application version in the documentation footer and exported figure headers.
 - Added a contributor guide for preparing and reviewing round-based pull requests.
 
 ### Changed
 - Future rounds will use their own `round-N` branch and a pull request reviewed by the outside reviewer or the owner.
+- Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ## [0.9.0] - 2026-12-11
 
@@ -31,6 +33,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Distinguished ordinary objects, group members, construction curves, and measurements more clearly through styling and selection.
 
 ### Fixed
+- Corrected Mac shortcut symbols, Option-drag wording, diagram control overlap, labels touching construction lines, and clipped diagram extensions.
 - Fixed automatic distance measurements waiting for the intended Enter/Escape or third-point action.
 - Fixed tooltips, status messages, object row selection, and inspector controls becoming stale after edits.
 - Corrected polygon-vertex angle measurements and stabilized grouped construction editing.
