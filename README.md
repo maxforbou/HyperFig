@@ -84,7 +84,7 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 
 **Trigonometry.** HyperTrig's formulas for triangles and generalized triangles follow Thurston.
 
-- William P. Thurston, [*The Geometry and Topology of Three-Manifolds*](https://library.msri.org/books/gt3m/), lecture notes, Princeton University, 1980.
+- William P. Thurston, [*The Geometry and Topology of Three-Manifolds*](https://library.msri.org/books/gt3m/), lecture notes, Princeton University, 1980, Section 2.6.
 - William P. Thurston, *Three-Dimensional Geometry and Topology*, Volume 1, Princeton University Press, 1997, Section 2.4.
 
 **Surface presets.** The presentations of the triangle surfaces are taken from Conder's list of triangle-group quotients; his survey describes it.
