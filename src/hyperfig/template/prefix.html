@@ -90,6 +90,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
 #isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}#isometryReferences{display:grid;gap:6px}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
+#saveAsDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:16px;max-width:420px}#saveAsDialog form{display:grid;gap:12px}#saveAsDialog fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}#saveAsDialog .actions{display:flex;gap:7px;justify-content:flex-end}#saveAsDialog .hint{margin:0}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
@@ -297,6 +298,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <button role="menuitem" id="newBtn" data-action="new">New<span class="shortcut">Alt+N</span></button>
      <button role="menuitem" id="openBtn" data-action="open">Open<span class="shortcut">Ctrl+O</span></button>
      <button role="menuitem" id="saveBtn" data-action="save">Save<span class="shortcut">Ctrl+S</span></button>
+     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As</button>
     </div>
    </div>
    <div class="menu">
@@ -485,6 +487,18 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 </aside>
 <footer id="status"><span id="modelLabel" class="badge">Disk</span><span id="coords">—</span><span id="message" aria-live="polite"></span><span class="spacer"></span><span id="zoom">100%</span></footer>
 </div>
+<dialog id="saveAsDialog" aria-labelledby="saveAsTitle">
+ <form id="saveAsForm">
+  <h2 id="saveAsTitle">Save As</h2>
+  <fieldset>
+   <legend>File format</legend>
+   <label><input type="radio" name="saveAsFormat" value="json" checked> HyperFig scene (.json)</label>
+   <label><input type="radio" name="saveAsFormat" value="svg"> Editable SVG (.svg)</label>
+  </fieldset>
+  <p class="hint">Editable SVG keeps the complete scene for reopening, in addition to the figure shown by Export → SVG.</p>
+  <div class="actions"><button id="saveAsCancel" type="button">Cancel</button><button id="saveAsDownload" type="submit" class="primary">Save</button></div>
+ </form>
+</dialog>
 <dialog id="tikzExportDialog" aria-labelledby="tikzDialogTitle">
  <form id="tikzExportForm">
   <h2 id="tikzDialogTitle">Export TikZ</h2>

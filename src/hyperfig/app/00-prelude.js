@@ -38,6 +38,7 @@ const AUTOSAVE_KEY = 'hyperfig.autosave.current.v1',
 let autosaveTimer = 0,
   autosaveSuppressed = true,
   activeFileName = null,
+  activeFileFormat = 'json',
   autosaveErrorReported = false,
   restorePending = null;
 function autosaveLocalRead() {
@@ -129,7 +130,12 @@ async function writeAutosave() {
     const old = await readAutosave();
     if (old && old.scene === scene) return true;
   } catch (e) {}
-  const record = { scene, timestamp: Date.now(), fileName: activeFileName };
+  const record = {
+    scene,
+    timestamp: Date.now(),
+    fileName: activeFileName,
+    fileFormat: activeFileFormat,
+  };
   try {
     await autosaveIdb('readwrite', (store) => store.put(record, 'current'));
     autosaveLocalWrite(record);
@@ -234,12 +240,14 @@ function restoreAutosavedScene() {
   autosaveSuppressed = false;
   loadScene(record.scene);
   activeFileName = record.fileName || null;
+  activeFileFormat = record.fileFormat === 'svg' ? 'svg' : 'json';
   syncHeader();
 }
 function abandonAutosavedScene() {
   hideAutosaveBanner();
   autosaveSuppressed = false;
   activeFileName = null;
+  activeFileFormat = 'json';
   clearAutosave();
 }
 function startNewAutosave() {
@@ -250,6 +258,7 @@ function startNewAutosave() {
   stopAllParameters();
   state = initialState();
   activeFileName = null;
+  activeFileFormat = 'json';
   autoFit = true;
   history = [];
   future = [];

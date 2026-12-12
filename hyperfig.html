@@ -90,6 +90,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
 #isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}#isometryReferences{display:grid;gap:6px}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
+#saveAsDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:16px;max-width:420px}#saveAsDialog form{display:grid;gap:12px}#saveAsDialog fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}#saveAsDialog .actions{display:flex;gap:7px;justify-content:flex-end}#saveAsDialog .hint{margin:0}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .toolgroup{display:flex;flex-direction:column;gap:2px;flex:none}
 /* Short windows: two tool columns, each with its caption, so every tool fits without scrolling. */
@@ -297,6 +298,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <button role="menuitem" id="newBtn" data-action="new">New<span class="shortcut">Alt+N</span></button>
      <button role="menuitem" id="openBtn" data-action="open">Open<span class="shortcut">Ctrl+O</span></button>
      <button role="menuitem" id="saveBtn" data-action="save">Save<span class="shortcut">Ctrl+S</span></button>
+     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As</button>
     </div>
    </div>
    <div class="menu">
@@ -485,6 +487,18 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 </aside>
 <footer id="status"><span id="modelLabel" class="badge">Disk</span><span id="coords">—</span><span id="message" aria-live="polite"></span><span class="spacer"></span><span id="zoom">100%</span></footer>
 </div>
+<dialog id="saveAsDialog" aria-labelledby="saveAsTitle">
+ <form id="saveAsForm">
+  <h2 id="saveAsTitle">Save As</h2>
+  <fieldset>
+   <legend>File format</legend>
+   <label><input type="radio" name="saveAsFormat" value="json" checked> HyperFig scene (.json)</label>
+   <label><input type="radio" name="saveAsFormat" value="svg"> Editable SVG (.svg)</label>
+  </fieldset>
+  <p class="hint">Editable SVG keeps the complete scene for reopening, in addition to the figure shown by Export → SVG.</p>
+  <div class="actions"><button id="saveAsCancel" type="button">Cancel</button><button id="saveAsDownload" type="submit" class="primary">Save</button></div>
+ </form>
+</dialog>
 <dialog id="tikzExportDialog" aria-labelledby="tikzDialogTitle">
  <form id="tikzExportForm">
   <h2 id="tikzDialogTitle">Export TikZ</h2>
@@ -588,6 +602,7 @@ const AUTOSAVE_KEY = 'hyperfig.autosave.current.v1',
 let autosaveTimer = 0,
   autosaveSuppressed = true,
   activeFileName = null,
+  activeFileFormat = 'json',
   autosaveErrorReported = false,
   restorePending = null;
 function autosaveLocalRead() {
@@ -679,7 +694,12 @@ async function writeAutosave() {
     const old = await readAutosave();
     if (old && old.scene === scene) return true;
   } catch (e) {}
-  const record = { scene, timestamp: Date.now(), fileName: activeFileName };
+  const record = {
+    scene,
+    timestamp: Date.now(),
+    fileName: activeFileName,
+    fileFormat: activeFileFormat,
+  };
   try {
     await autosaveIdb('readwrite', (store) => store.put(record, 'current'));
     autosaveLocalWrite(record);
@@ -784,12 +804,14 @@ function restoreAutosavedScene() {
   autosaveSuppressed = false;
   loadScene(record.scene);
   activeFileName = record.fileName || null;
+  activeFileFormat = record.fileFormat === 'svg' ? 'svg' : 'json';
   syncHeader();
 }
 function abandonAutosavedScene() {
   hideAutosaveBanner();
   autosaveSuppressed = false;
   activeFileName = null;
+  activeFileFormat = 'json';
   clearAutosave();
 }
 function startNewAutosave() {
@@ -800,6 +822,7 @@ function startNewAutosave() {
   stopAllParameters();
   state = initialState();
   activeFileName = null;
+  activeFileFormat = 'json';
   autoFit = true;
   history = [];
   future = [];
@@ -23499,6 +23522,14 @@ function objectAtScreenPoint(p) {
       }
     if (best) break;
   }
+  // Match left-click selection: a polygon's sampled interior is pickable as well
+  // as its edge. Points and nearby curve edges retain their priority above.
+  for (const id of order) {
+    const o = objectById(id);
+    if (!o || o.type !== 'polygon') continue;
+    const r = resolve(id);
+    if (r?.points && pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+  }
   return best;
 }
 function pointerPos(ev) {
@@ -25723,6 +25754,101 @@ function exportSVG() {
     new XMLSerializer().serializeToString(clone)
   );
 }
+const SVG_SCENE_NS = 'https://hyperfig.app/ns/scene/1',
+  SVG_ELEMENT_NS = 'http://www.w3.org/2000/svg',
+  XHTML_ELEMENT_NS = 'http://www.w3.org/1999/xhtml';
+function exportEditableSVG() {
+  const source = exportSVG();
+  // Build metadata as XML, never as JSON-derived markup. Splitting a CDATA end
+  // delimiter also preserves arbitrary text fields without producing markup.
+  const doc = new DOMParser().parseFromString(source, 'image/svg+xml'),
+    metadata = doc.createElementNS(SVG_ELEMENT_NS, 'metadata'),
+    scene = doc.createElementNS(SVG_SCENE_NS, 'hyperfig:scene');
+  scene.setAttribute('version', '1');
+  const json = saveText();
+  let offset = 0;
+  while (true) {
+    const end = json.indexOf(']]>', offset);
+    if (end < 0) {
+      scene.appendChild(doc.createCDATASection(json.slice(offset)));
+      break;
+    }
+    // Keep the two closing brackets in this section and the greater-than sign
+    // for the next, so no individual CDATA body contains its end delimiter.
+    scene.appendChild(doc.createCDATASection(json.slice(offset, end + 2)));
+    offset = end + 2;
+  }
+  metadata.appendChild(scene);
+  const rootStart = source.indexOf('<svg'),
+    insertAt = source.indexOf('>', rootStart) + 1;
+  if (rootStart < 0 || insertAt <= 0) throw Error('Could not write editable SVG metadata');
+  // Insert into the paper export verbatim, so its only difference is metadata.
+  return (
+    source.slice(0, insertAt) +
+    new XMLSerializer().serializeToString(metadata) +
+    source.slice(insertAt)
+  );
+}
+function sceneTextFromEditableSVG(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  if (
+    doc.querySelector('parsererror') ||
+    doc.documentElement.localName !== 'svg' ||
+    doc.documentElement.namespaceURI !== SVG_ELEMENT_NS
+  )
+    throw Error('Invalid SVG: expected a well-formed SVG document.');
+  if (doc.doctype)
+    throw Error('This SVG cannot be opened because it has a document type declaration.');
+  const scenes = doc.getElementsByTagNameNS(SVG_SCENE_NS, 'scene');
+  if (!scenes.length) throw Error('This SVG does not contain an editable HyperFig scene.');
+  if (scenes.length !== 1 || scenes[0].getAttribute('version') !== '1')
+    throw Error('This SVG does not contain exactly one supported HyperFig scene.');
+  const scene = scenes[0],
+    metadata = scene.parentElement;
+  if (!metadata || metadata.localName !== 'metadata' || metadata.namespaceURI !== SVG_ELEMENT_NS)
+    throw Error('The HyperFig scene must be inside an SVG metadata element.');
+  const activeElements = new Set([
+    'script',
+    'foreignobject',
+    'iframe',
+    'object',
+    'embed',
+    'audio',
+    'video',
+    'link',
+  ]);
+  for (const element of doc.querySelectorAll('*')) {
+    if (
+      element.namespaceURI === XHTML_ELEMENT_NS ||
+      activeElements.has(element.localName.toLowerCase())
+    )
+      throw Error('This SVG contains active or HTML content and cannot be opened.');
+    for (const attribute of element.attributes) {
+      const name = attribute.localName.toLowerCase(),
+        value = attribute.value.replace(/\s/g, '').toLowerCase();
+      if (
+        name.startsWith('on') ||
+        ((name === 'href' || name.endsWith(':href')) &&
+          (value.startsWith('javascript:') || value.startsWith('data:text/html')))
+      )
+        throw Error('This SVG contains active or HTML content and cannot be opened.');
+    }
+  }
+  // loadScene performs exactly the same JSON validation as File → Open on JSON.
+  return scene.textContent;
+}
+function openSceneText(text, name = '') {
+  const isSVG =
+    /\.svg$/i.test(name) || (!/\.json$/i.test(name) && /^(?:\s*<\?xml\b|\s*<svg\b)/i.test(text));
+  const json = isSVG ? sceneTextFromEditableSVG(text) : text;
+  loadScene(json);
+  activeFileName = name || null;
+  activeFileFormat = isSVG ? 'svg' : 'json';
+  autosaveSuppressed = false;
+  syncHeader();
+  flushAutosave();
+  return activeFileFormat;
+}
 async function exportPNG(scale = 1, background = 'transparent') {
   scale = Number(scale);
   if (![1, 2, 4].includes(scale)) throw Error('PNG scale must be 1, 2 or 4');
@@ -25964,21 +26090,23 @@ function printFigure() {
     '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>' +
     exportSVG();
 }
-function sceneFileName() {
+function sceneFileName(format = activeFileFormat) {
   const base =
     String(state.name || 'Untitled')
       .replace(/[\\/:*?"<>|]+/g, '-')
       .trim() || 'Untitled';
-  return (/^hyperfig-scene(\.|$)/i.test(base) ? base : base) + '.json';
+  return base + (format === 'svg' ? '.svg' : '.json');
 }
-function saveScene() {
+function saveScene(format = activeFileFormat) {
   finishNudgeBurst();
-  const name = sceneFileName();
+  activeFileFormat = format === 'svg' ? 'svg' : 'json';
+  const name = sceneFileName(activeFileFormat);
   state.dirty = false;
   activeFileName = name;
   autosaveSuppressed = false;
   syncHeader();
-  io.saveText(name, saveText(), 'application/json');
+  if (activeFileFormat === 'svg') io.saveText(name, exportEditableSVG(), 'image/svg+xml');
+  else io.saveText(name, saveText(), 'application/json');
   flushAutosave();
   passiveMessage('Saved ' + name);
 }
@@ -26306,7 +26434,7 @@ function bindUI() {
   });
   // Polygons take their clicks on pointerup: a click that began as a drag (panning) is not a vertex.
   $('canvas').addEventListener('pointerup', (e) => {
-    if (tool !== 'polygon' || usingRegularPolygonTool()) return;
+    if (e.button !== 0 || tool !== 'polygon' || usingRegularPolygonTool()) return;
     if (drag && drag.moved && drag.kind !== 'pan') return;
     polygonClick(e);
   });
@@ -26395,18 +26523,28 @@ function bindUI() {
     if (!state.dirty || confirm('Discard the current unsaved scene?')) startNewAutosave();
   };
   $('openBtn').onclick = () =>
-    io.openText('.json,application/json', (text, name) => {
+    io.openText('.json,.svg,application/json,image/svg+xml', (text, name) => {
       try {
-        loadScene(text);
-        activeFileName = name || null;
-        autosaveSuppressed = false;
-        syncHeader();
-        flushAutosave();
+        openSceneText(text, name);
       } catch (e) {
         message(e.message, true);
       }
     });
-  $('saveBtn').onclick = saveScene;
+  $('saveBtn').onclick = () => saveScene();
+  $('saveAsBtn').onclick = () => {
+    const choice = document.querySelector(
+      `input[name="saveAsFormat"][value="${activeFileFormat}"]`
+    );
+    if (choice) choice.checked = true;
+    $('saveAsDialog').showModal();
+  };
+  $('saveAsCancel').onclick = () => $('saveAsDialog').close();
+  $('saveAsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const choice = document.querySelector('input[name="saveAsFormat"]:checked');
+    saveScene(choice ? choice.value : 'json');
+    $('saveAsDialog').close();
+  });
   $('sideCollapse').onclick = () => setSideCollapsed(!sideCollapsed);
   $('movePlaneBtn').onclick = () => setMovePlane(!movePlaneActive);
   $('centreSelectionBtn').onclick = centreOnSelection;

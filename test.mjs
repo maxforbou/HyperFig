@@ -22044,6 +22044,231 @@ print(len(probes),'bar images passed both endpoint probes')`,
       await browser.close();
     }
   });
+
+  const round103RegularPolygon = async (page) => {
+    await page.click('[data-tool="polygon"]');
+    await page.evaluate(() => setToolOptionsOpen(true));
+    await page.click('#polygonRegularMode');
+    await page.click('#regularPolygonPlaceCentre');
+    await page.click('#tab-selection');
+    await page.selectOption('#ovFill', 'light');
+    await page.waitForTimeout(100);
+    return page.evaluate(() => HyperFig.state.objects.find((o) => o.type === 'polygon').id);
+  };
+
+  test('Round 103 right-click opens a filled polygon context menu in the interior and on its edge', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const polygon = await round103RegularPolygon(page);
+      await page.click('[data-tool="select"]');
+      const position = await page.evaluate((id) => {
+        const r = resolve(id),
+          sum = r.points.reduce((a, z) => H.add(a, z), H.C()),
+          centre = H.scale(sum, 1 / r.points.length),
+          interior = H.add(centre, H.scale(H.sub(r.points[0], centre), 0.3)),
+          edge = H.lerp(r.points[0], r.points[1], 0.5),
+          a = toScreen(interior),
+          b = toScreen(edge),
+          rect = document.getElementById('canvas').getBoundingClientRect();
+        return {
+          interior: { x: rect.left + a.x, y: rect.top + a.y },
+          edge: { x: rect.left + b.x, y: rect.top + b.y },
+          count: HyperFig.state.objects.length,
+        };
+      }, polygon);
+      await page.mouse.click(position.interior.x, position.interior.y, { button: 'right' });
+      await page.waitForTimeout(80);
+      assert(
+        await page.locator('#contextMenu').count(),
+        'right-click inside a filled polygon opens its context menu'
+      );
+      assert(
+        await page.evaluate((id) => selected.has(id), polygon),
+        'the interior click targets the polygon'
+      );
+      await page.evaluate(() => closeContextMenu());
+      await page.mouse.click(position.edge.x, position.edge.y, { button: 'right' });
+      await page.waitForTimeout(80);
+      assert(await page.locator('#contextMenu').count(), 'the polygon edge keeps its context menu');
+      assert(
+        (await page.evaluate(() => HyperFig.state.objects.length)) === position.count,
+        'context clicks create no objects'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 103 right-click never creates objects in any tool, including Polygon', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const ids = await page.evaluate(() => TOOLS.map((entry) => entry[0]));
+      for (const id of ids) {
+        await page.click(`[data-tool="${id}"]`);
+        const before = await page.evaluate(() => ({
+          objects: JSON.stringify(HyperFig.state.objects),
+          steps: steps.length,
+          history: history.length,
+        }));
+        const rect = await page.locator('#canvas').boundingBox();
+        await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2, {
+          button: 'right',
+        });
+        await page.waitForTimeout(30);
+        const after = await page.evaluate(() => ({
+          objects: JSON.stringify(HyperFig.state.objects),
+          steps: steps.length,
+          history: history.length,
+        }));
+        assert(
+          JSON.stringify(before) === JSON.stringify(after),
+          'right-click creates nothing in ' + id
+        );
+      }
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 103 editable SVG preserves the scene and picture, rejects unsafe files and keeps Save format', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await round103RegularPolygon(page);
+      await page.fill('#sceneName', 'Editable ]]> <script>window.__svgExecuted = true;</script>');
+      await page.evaluate(() => {
+        document.getElementById('sceneName').blur();
+        window.confirm = () => true;
+        window.__downloads = [];
+        io.saveText = (name, text, type) => window.__downloads.push({ name, text, type });
+        io.openText = (accept, callback) => (window.__openRequest = { accept, callback });
+      });
+      await page.click('#menuBtn-file');
+      await page.click('#saveAsBtn');
+      assert(
+        JSON.stringify(
+          await page.locator('input[name="saveAsFormat"]').evaluateAll((inputs) =>
+            inputs.map((input) => ({
+              value: input.value,
+              label: input.closest('label').textContent.trim(),
+            }))
+          )
+        ) ===
+          JSON.stringify([
+            { value: 'json', label: 'HyperFig scene (.json)' },
+            { value: 'svg', label: 'Editable SVG (.svg)' },
+          ]),
+        'Save As offers exactly scene JSON and editable SVG'
+      );
+      await page.click('#saveAsDownload');
+      const jsonDownload = await page.evaluate(() => window.__downloads.at(-1));
+      assert(jsonDownload.type === 'application/json' && jsonDownload.name.endsWith('.json'));
+      await page.click('#menuBtn-file');
+      await page.click('#saveAsBtn');
+      await page.check('input[name="saveAsFormat"][value="svg"]');
+      await page.click('#saveAsDownload');
+      const round = await page.evaluate(() => {
+        const editable = window.__downloads.at(-1),
+          normal = exportSVG(),
+          doc = new DOMParser().parseFromString(editable.text, 'image/svg+xml'),
+          scenes = doc.getElementsByTagNameNS('https://hyperfig.app/ns/scene/1', 'scene');
+        if (!(editable.type === 'image/svg+xml' && editable.name.endsWith('.svg')))
+          throw Error('editable SVG download and MIME type');
+        if (!(scenes.length === 1 && scenes[0].getAttribute('version') === '1'))
+          throw Error('one scene element');
+        const embeddedJSON = scenes[0].textContent,
+          scene = JSON.parse(embeddedJSON);
+        scenes[0].parentElement.remove();
+        const paper = new DOMParser().parseFromString(normal, 'image/svg+xml'),
+          serializer = new XMLSerializer();
+        return {
+          editable: editable.text,
+          embeddedJSON,
+          scene,
+          pictureMatches:
+            serializer.serializeToString(paper.documentElement) ===
+            serializer.serializeToString(doc.documentElement),
+          paperHasScene: normal.includes('hyperfig:scene'),
+          documentJSON: saveText(),
+        };
+      });
+      assert(round.pictureMatches, 'removing scene metadata leaves the ordinary SVG picture');
+      assert(!round.paperHasScene, 'Export → SVG remains free of embedded scene data');
+      assert(JSON.stringify(round.scene) === JSON.stringify(JSON.parse(round.documentJSON)));
+      assert(
+        round.embeddedJSON.includes(']]>') && round.scene.name.includes('<script>'),
+        'CDATA preserves delimiters and markup-looking text'
+      );
+      await page.click('#menuBtn-file');
+      await page.click('#openBtn');
+      const accept = await page.evaluate(() => window.__openRequest.accept);
+      assert(accept.includes('.json') && accept.includes('.svg'), 'Open accepts both file formats');
+      const reopened = await page.evaluate((source) => {
+        window.__openRequest.callback(source, 'editable.svg');
+        return { format: activeFileFormat, scene: saveText() };
+      }, round.editable);
+      assert(reopened.format === 'svg', 'opening editable SVG remembers its format');
+      assert(
+        JSON.stringify(JSON.parse(reopened.scene)) === JSON.stringify(round.scene),
+        'scene → editable SVG → Open returns identical scene JSON'
+      );
+      await page.keyboard.press('Control+s');
+      const repeat = await page.evaluate(() => {
+        const download = window.__downloads.at(-1),
+          doc = new DOMParser().parseFromString(download.text, 'image/svg+xml'),
+          scene = doc.getElementsByTagNameNS('https://hyperfig.app/ns/scene/1', 'scene')[0];
+        return { download, embedded: scene && JSON.parse(scene.textContent), current: saveText() };
+      });
+      assert(repeat.download.type === 'image/svg+xml' && !repeat.download.name.endsWith('.json'));
+      assert(JSON.stringify(repeat.embedded) === JSON.stringify(JSON.parse(repeat.current)));
+      await page.click('#menuBtn-file');
+      await page.click('#openBtn');
+      const jsonOpen = await page.evaluate((source) => {
+        window.__openRequest.callback(source, 'scene.json');
+        return { format: activeFileFormat, scene: saveText() };
+      }, jsonDownload.text);
+      assert(jsonOpen.format === 'json', 'JSON still opens through the same scene loader');
+      assert(
+        JSON.stringify(JSON.parse(jsonOpen.scene)) === JSON.stringify(JSON.parse(jsonDownload.text))
+      );
+      const rejected = await page.evaluate((source) => {
+        const before = saveText(),
+          foreign = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>',
+          tampered = source.replace('"version": 1', '"version": 9'),
+          malicious = source.replace(
+            '</svg>',
+            '<script>window.__svgExecuted = true;</script></svg>'
+          ),
+          html = source.replace(
+            '</svg>',
+            '<foreignObject><body xmlns="http://www.w3.org/1999/xhtml"><img src="x" onerror="window.__svgExecuted = true"/></body></foreignObject></svg>'
+          ),
+          report = {};
+        for (const [name, text] of Object.entries({ foreign, tampered, malicious, html })) {
+          window.__openRequest.callback(text, name + '.svg');
+          report[name] = {
+            message: document.getElementById('toolInstruction').textContent,
+            unchanged: saveText() === before,
+          };
+        }
+        return { report, executed: !!window.__svgExecuted };
+      }, round.editable);
+      assert(
+        rejected.report.foreign.message.includes('does not contain an editable HyperFig scene')
+      );
+      assert(rejected.report.tampered.message.includes('Not a HyperFig v1 scene'));
+      assert(rejected.report.malicious.message.includes('active or HTML content'));
+      assert(rejected.report.html.message.includes('active or HTML content'));
+      assert(
+        Object.values(rejected.report).every((entry) => entry.unchanged) && !rejected.executed,
+        'rejected SVG neither changes the scene nor executes markup'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
 }
 
 if (testConcurrency)

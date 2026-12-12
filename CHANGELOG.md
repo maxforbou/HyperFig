@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Added
+- Added File → Save As with JSON and editable-SVG formats, safe scene metadata, format-preserving repeat saves, and opening of editable SVG files.
 - Added Plain, the default style preset for new figures: every style class is black and solid, with a white background and Paper's palette. Legacy scenes with no stylesheet still open as Paper.
 - Added a combined Polygon tool, with a persistent Vertices | Regular switch and the existing live ghost and Place at centre options.
 - Added a View → Move plane toggle for mouse-only hyperbolic translation and rotation on the canvas, including over objects.
@@ -21,6 +22,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ### Fixed
+- Right-clicking a polygon interior now opens its context menu, and right-clicking with Polygon active no longer creates a point.
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
 - Corrected Drop perpendicular to use the main curve style by default.
 - Fixed missing LaTeX commands, control characters, and formula rendering in the offline documentation, and corrected the verification terminology.
