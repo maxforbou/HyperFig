@@ -957,6 +957,7 @@ function saveScene(format = activeFileFormat) {
 }
 function loadScene(text) {
   finishNudgeBurst();
+  blurPanelEditors();
   stopCentreAnimation();
   stopAllParameters();
   activeFileName = null;
@@ -1231,7 +1232,15 @@ function bindUI() {
   setSideCollapsed(sideCollapsed);
   $('polygonVerticesMode').onclick = () => setPolygonMode('vertices');
   $('polygonRegularMode').onclick = () => setPolygonMode('regular');
-  document.addEventListener('pointerdown', () => finishNudgeBurst(), true);
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      // SVG selection prevents a native blur. Commit the old editor before the action changes objects.
+      blurPanelEditors(event.target);
+      finishNudgeBurst();
+    },
+    true
+  );
   document.addEventListener('dblclick', movePlaneCaptureDoubleClick, true);
   window.addEventListener('hashchange', () => {
     if (location.hash.startsWith('#gtri=')) gtriOpenHash();
@@ -1801,7 +1810,7 @@ function bindUI() {
     true
   );
   window.addEventListener('blur', () => closeContextMenu());
-  window.addEventListener('resize', () => closeContextMenu());
+  window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && movePlaneActive) {
       setMovePlane(false);

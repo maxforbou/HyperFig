@@ -124,9 +124,56 @@ function isometryInspector(root, o) {
   detail.style.whiteSpace = 'pre-wrap';
   root.appendChild(detail);
 }
+// Refreshing a panel must never strand an editor for an object which is no longer inspected.
+// Outside pointer handlers use blurPanelEditors before changing the selection or scene. A same-context
+// refresh waits for focusout; a different selection or a replaced scene commits the old control first.
+function panelEditorContextKey() {
+  return JSON.stringify([activeTab, [...selected].sort()]);
+}
+function flushPanelEditor(editor) {
+  if (!editor || !editor.matches('input,select,textarea')) return;
+  editor.blur();
+  // A script-requested blur is not a reliable native-change barrier. Use the control's real
+  // change handlers synchronously before the next selection or scene action can get another value.
+  editor.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function panelEditorLifecycle(root, refresh) {
+  const lifecycle = { context: '', scene: null };
+  root.addEventListener('focusout', (event) => {
+    // Do not replace a sibling button between pointerdown and its click. Its own action will schedule
+    // the appropriate refresh; an outside interaction uses the explicit blur/commit barrier below.
+    if (event.relatedTarget && root.contains(event.relatedTarget)) return;
+    // Native change runs before focusout, so the pending edit has committed to its original object.
+    queueMicrotask(() => {
+      if (root.querySelector(':focus')) return;
+      lifecycle.context = '';
+      lifecycle.scene = null;
+      refresh();
+    });
+  });
+  return {
+    defer(context) {
+      const editor = root.querySelector(':focus');
+      if (editor && lifecycle.context === context && lifecycle.scene === state) return true;
+      if (editor) flushPanelEditor(editor);
+      lifecycle.context = context;
+      lifecycle.scene = state;
+      return false;
+    },
+  };
+}
+function blurPanelEditors(target = null) {
+  for (const id of ['inspector', 'groupPanel', 'isometryList']) {
+    const root = $(id),
+      editor = root?.querySelector(':focus');
+    if (editor && !(target && root.contains(target))) flushPanelEditor(editor);
+  }
+}
+const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
 let lastSelectionForTab = '';
 function updateInspector() {
   const root = $('inspector');
+  if (inspectorEditor.defer(panelEditorContextKey())) return;
   const targets = editTargets(),
     o = targets[0],
     gtriController = o?.type === 'gtri' ? o : o?.groupId ? objectById(o.groupId) : null,

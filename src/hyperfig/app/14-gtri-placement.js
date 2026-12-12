@@ -147,7 +147,9 @@ function gtriSetStatus(text, kind = '') {
   host.title = text;
   host.className = 'small' + (kind ? ' ' + kind : '');
   host.dataset.status = kind || 'prompt';
-  toolInstruction(text, kind === 'error');
+  // The general GTRI panel has its own status row. Do not overwrite the
+  // current tool's prompt after its controls are no longer active.
+  if (tool === 'generalizedTriangle') toolInstruction(text, kind === 'error');
 }
 function gtriNormalPrompt() {
   gtriSetStatus(GTRI_NORMAL_PROMPT);
