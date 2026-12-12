@@ -244,7 +244,7 @@ template_source='src/hyperfig/template/prefix.html'
 source_paths=[tool_source,template_source]
 source={name:open(os.path.join(ROOT,name),encoding='utf8',newline='').read() for name in source_paths}
 out=dict(source)
-_t=source[tool_source].index('const TOOLS=['); tools=re.findall(r"\['(\w+)',",source[tool_source][_t:source[tool_source].index('];',_t)])
+_t=source[tool_source].index('const TOOLS = ['); tools=re.findall(r"\['(\w+)',",source[tool_source][_t:source[tool_source].index('];',_t)])
 def js(s): return json.dumps(s,ensure_ascii=False)
 block='/* BEGIN GENERATED HYPERBOLIC ICONS */\nconst GENERATED_ICONS={\n'+',\n'.join(f' {k}:{js(v)}' for k,v in I.items() if k in tools)+'\n};\n/* END GENERATED HYPERBOLIC ICONS */'
 def replace_owned(begin,end,replacement):

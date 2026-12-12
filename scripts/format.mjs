@@ -21,13 +21,19 @@ function filesUnder(relative) {
 const files = [
   ...filesUnder('src'),
   ...filesUnder('scripts'),
-  ...fs.readdirSync(path.join(root, 'scripts'))
+  ...fs
+    .readdirSync(path.join(root, 'scripts'))
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => path.join('scripts', name)),
   'test.mjs',
-].filter((file) => !file.endsWith('triangle-surfaces-data.js')).sort();
+]
+  .filter((file) => !file.endsWith('triangle-surfaces-data.js'))
+  .sort();
 
-function generatedRegions(source) {
+function generatedRegions(source, owner) {
+  // Only this manifest-owned source contains actual generated icon spans.
+  // Generators and tests contain marker literals that must not be intercepted.
+  if (owner !== 'src/hyperfig/app/11-tools.js') return [];
   const regions = [];
   const groups = [
     ['<!-- GENERATED BUTTON ICON', '<!-- END GENERATED BUTTON ICON'],
@@ -38,27 +44,45 @@ function generatedRegions(source) {
     while (true) {
       const start = source.indexOf(begin, from);
       if (start < 0) break;
-      const stop = source.indexOf(end, start);
+      const button = begin.startsWith('<!-- GENERATED BUTTON ICON')
+        ? /^<!-- GENERATED BUTTON ICON (\w+) -->/.exec(source.slice(start))
+        : null;
+      if (begin.startsWith('<!-- GENERATED BUTTON ICON') && !button) {
+        from = start + begin.length;
+        continue;
+      }
+      const actualEnd = button ? `<!-- END GENERATED BUTTON ICON ${button[1]} -->` : end;
+      const stop = source.indexOf(actualEnd, start);
       if (stop < 0) throw new Error(`Generated region has no end marker: ${begin}`);
-      regions.push({ start, stop: stop + end.length, beginMarker: source.slice(start, start + begin.length), endMarker: source.slice(stop - end.length, stop) });
-      from = stop + end.length;
+      regions.push({ start, stop: stop + actualEnd.length });
+      from = stop + actualEnd.length;
     }
   }
   return regions;
 }
 
-function restoreGenerated(source, original) {
-  const regions = generatedRegions(original).reverse();
-  let formatted = source;
+function protectGenerated(source, owner) {
+  const regions = generatedRegions(source, owner).sort((a, b) => b.start - a.start);
+  const replacements = [];
+  let protectedSource = source;
   for (const [index, region] of regions.entries()) {
     const token = `__HYPERFIG_GENERATED_${index}__`;
-    formatted = formatted.slice(0, region.start) + token + formatted.slice(region.stop);
+    const placeholder = `const ${token} = null;`;
+    replacements.push({ placeholder, body: source.slice(region.start, region.stop) });
+    protectedSource =
+      protectedSource.slice(0, region.start) + placeholder + protectedSource.slice(region.stop);
   }
-  for (const [index, region] of regions.entries()) {
-    const token = `__HYPERFIG_GENERATED_${index}__`;
-    formatted = formatted.replace(token, original.slice(region.start, region.stop));
+  return { protectedSource, replacements };
+}
+function restoreGenerated(source, replacements) {
+  let restored = source;
+  for (const { placeholder, body } of replacements) {
+    const parts = restored.split(placeholder);
+    if (parts.length !== 2)
+      throw new Error(`Generated placeholder was not preserved: ${placeholder}`);
+    restored = parts.join(body);
   }
-  return formatted;
+  return restored;
 }
 async function main() {
   const changed = [];
@@ -66,8 +90,10 @@ async function main() {
     const target = path.join(root, file);
     const before = fs.readFileSync(target, 'utf8');
     const config = (await prettier.resolveConfig(target)) || {};
-    let after = await prettier.format(before, { ...config, filepath: target });
-    after = restoreGenerated(after, before);
+    const { protectedSource, replacements } = protectGenerated(before, file);
+    let after = await prettier.format(protectedSource, { ...config, filepath: target });
+    after = restoreGenerated(after, replacements);
+    await prettier.__debug.parse(after, { parser: 'babel', filepath: target });
     if (after === before) continue;
     changed.push(file);
     if (!check) {

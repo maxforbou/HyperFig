@@ -1,129 +1,604 @@
-const POLYGON_MODE_KEY='hyperfig.polygonMode';
-let polygonMode='vertices';
-try{const stored=localStorage.getItem(POLYGON_MODE_KEY),legacy=['hyperfig.tool','hyperfig.currentTool'].some(key=>localStorage.getItem(key)==='regularPolygon');if(stored==='regular'||stored==='vertices')polygonMode=stored;if(legacy||new URLSearchParams(location.search).get('tool')==='regularPolygon'||location.hash==='#tool=regularPolygon')polygonMode='regular';}catch(e){}
-function usingRegularPolygonTool(){return tool==='regularPolygon'||tool==='polygon'&&polygonMode==='regular';}
-function syncPolygonModeControls(){const regular=usingRegularPolygonTool();for(const[mode,id]of[['vertices','polygonVerticesMode'],['regular','polygonRegularMode']]){const b=$(id);if(!b)continue;const on=(polygonMode===mode);b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}const options=$('regularPolygonToolOptions');if(options)options.hidden=!regular;syncPlacementControls();}
-function setPolygonMode(mode){if(!['vertices','regular'].includes(mode))return;const changed=polygonMode!==mode;if(changed&&tool==='polygon'){cancelPolygon();cancelRegularPolygon(false);}polygonMode=mode;try{localStorage.setItem(POLYGON_MODE_KEY,mode);}catch(e){}syncPolygonModeControls();if(tool==='polygon')toolInstruction(nextToolInstruction());schedule();}
-let regularPolygonSession=null;
-function regularPolygonSpec(){
- const n=Number($('regularPolygonSides').value),mode=$('regularPolygonMode').value==='angle'?'angle':'vertex';
- if(!Number.isInteger(n)||n<3)throw Error('Sides must be an integer at least 3.');
- if(mode==='vertex')return{n,mode};
- let theta;try{theta=val(parseAngleExpr($('regularPolygonAngle').value));}catch(e){throw Error('Enter a valid interior angle.');}
- H.regularPolygonCircumradius(n,theta);return{n,mode,theta};
+const POLYGON_MODE_KEY = 'hyperfig.polygonMode';
+let polygonMode = 'vertices';
+try {
+  const stored = localStorage.getItem(POLYGON_MODE_KEY),
+    legacy = ['hyperfig.tool', 'hyperfig.currentTool'].some(
+      (key) => localStorage.getItem(key) === 'regularPolygon'
+    );
+  if (stored === 'regular' || stored === 'vertices') polygonMode = stored;
+  if (
+    legacy ||
+    new URLSearchParams(location.search).get('tool') === 'regularPolygon' ||
+    location.hash === '#tool=regularPolygon'
+  )
+    polygonMode = 'regular';
+} catch (e) {}
+function usingRegularPolygonTool() {
+  return tool === 'regularPolygon' || (tool === 'polygon' && polygonMode === 'regular');
 }
-function regularPolygonOptionsChanged(){
- const angle=$('regularPolygonMode').value==='angle';$('regularPolygonAngleFields').hidden=!angle;
- if(!usingRegularPolygonTool())return;
- try{regularPolygonSpec();toolInstruction(nextToolInstruction());}catch(e){toolInstruction(e.message,true);}schedule();
-}
-function regularPolygonDirection(ev,z){
- const disabled=ev&&(ev.altKey||ev.shiftKey),id=disabled?null:(targetId(ev)||pickAtScreenPoint(pointerPos(ev))),o=objectById(id),r=o&&resolve(id),picked=disabled?null:objectById(pickAtScreenPoint(pointerPos(ev)));
- if(picked?.type==='point')return resolve(picked.id)?.point;if(r?.point&&o.type==='point')return r.point;return snapPoint(z,null,disabled).z;
-}
-function regularPolygonPointsAtCentre(spec,z){return spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,z,H.mobiusPlus(z,H.C(.5,0))):H.regularPolygonFromVertex(spec.n,z,H.mobiusPlus(z,H.C(Math.tanh(1/2),0)));}
-function regularPolygonObject(points,firstId=null){
- const parents=points.map((z,i)=>i===0&&firstId?firstId:newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),ideal:Math.abs(H.abs(z)-1)<1e-7,parents:[]}).id),polygon=newObject('polygon',{parents,regular:true,n:points.length}),resolved=resolve(polygon.id);
- if(!resolved||resolved.kind!=='polygon'||resolved.points.some(z=>!z||![z.x,z.y].every(Number.isFinite)))throw Error('The regular polygon could not be created.');return polygon;
-}
-function placeRegularPolygonAtCentre(z=H.C()){
- const spec=regularPolygonSpec(),before=snapshot();try{newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y),parents:[]});const polygon=regularPolygonObject(regularPolygonPointsAtCentre(spec,z));selected=new Set([polygon.id]);steps=[];regularPolygonSession=null;commit(before);message('Regular polygon placed at centre.');return polygon;}catch(e){restore(before);throw e;}
-}
-function regularPolygonClick(ev,z){
- let spec;try{spec=regularPolygonSpec();}catch(e){message(e.message,true);schedule();return;}
- if(!steps.length){
-  const before=snapshot();try{const centreId=ensurePoint(ev,z,false),centre=resolve(centreId)?.point;if(!centre||H.abs(centre)>=1-1e-9)throw Error('Choose a finite centre.');regularPolygonSession={before,centreId};steps=[centreId];toolInstruction(nextToolInstruction());}catch(e){regularPolygonSession=null;restore(before);steps=[];message(e.message,true);}schedule();return;
- }
- const session=regularPolygonSession;if(!session||steps[0]!==session.centreId){steps=[];regularPolygonSession=null;message('Click the centre again.',true);schedule();return;}
- try{
-  const centre=resolve(session.centreId)?.point;if(!centre)throw Error('Choose a finite centre.');let points,firstId=null;
-  if(spec.mode==='vertex'){firstId=ensurePoint(ev,z,false);const first=resolve(firstId)?.point;points=H.regularPolygonFromVertex(spec.n,centre,first,objectById(firstId)?.ideal);}
-  else points=H.regularPolygonFromAngle(spec.n,spec.theta,centre,regularPolygonDirection(ev,z));
-  const polygon=regularPolygonObject(points,firstId);selected=new Set([polygon.id]);steps=[];regularPolygonSession=null;commit(session.before);message('Regular polygon created.');
- }catch(e){restore(session.before);regularPolygonSession=null;steps=[];selected.clear();message(e.message,true);}
- snapPreview=null;snapAttachments=[];hoverCandidate=null;schedule();
-}
-function cancelRegularPolygon(notify=true){
- const session=regularPolygonSession;regularPolygonSession=null;if(session)restore(session.before);else{steps=[];renderCache.clear();}selected.clear();if(notify)message('Regular polygon cancelled.');schedule();
-}
-const PLACE_CENTRE_BUTTONS={polygon:['polygon','regularPolygonPlaceCentre'],tessellation:['tessellation','tessPlaceCentre'],triangleTiling:['triangleTiling','triPlaceCentre'],fundamental:['fundamental','domainPlaceCentre'],coordinateGrid:['coordinateGrid','gridPlaceCentre']};
-function shapePlacementEnabled(which=tool){
- if(which==='regularPolygon'||which==='polygon'&&polygonMode==='regular')return true;
- if(which==='tessellation'||which==='triangleTiling')return true;
- if(which==='coordinateGrid')return $('gridMode')?.value==='polar';
- if(which==='fundamental'){const preset=$('domainPreset')?.value;return['known','triangleSurface','pq','pqr'].includes(preset);}
- return false;
-}
-function syncPlacementControls(){for(const[which,id]of Object.values(PLACE_CENTRE_BUTTONS)){const b=$(id);if(b)b.hidden=!shapePlacementEnabled(which);}}
-function shapeSpec(z,ev){
- if(usingRegularPolygonTool())return{special:'regularPolygon'};
- if(tool==='tessellation'){const p=tilingInputExpr('tessP'),q=tilingInputExpr('tessQ'),layers=tilingInputExpr('tessLayers');return{type:'tessellation',props:{parents:[],p,q,layers},message:()=>tesselationMessage(p,q,layers)};}
- if(tool==='triangleTiling'){const[p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(x=>H.parseExpr(x)),layers=H.parseExpr($('triLayers').value);return{type:'triangleTiling',props:{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked},message:o=>{const t=resolve(o.id).tiling;return t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' r-polygons.';}};}
- if(tool==='coordinateGrid'){const parent=ev?ensurePoint(ev,z):newObject('point',{x:numberExpr(z.x),y:numberExpr(z.y)}).id;return{special:'coordinateGrid',parent};}
- if(tool==='fundamental'){
-  const opts=domainOptionValues();return{type:'fundamental',props:{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:domainSourceSideNumbers(opts),genus:opts.genus,regularPreset:opts.regularPreset,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'},message:o=>resolve(o.id).validation?.text||'Domain placed.'};
- }
- return null;
-}
-function tesselationMessage(p,q,layers){const t=H.regularTiling(tilingInputNumber('tessP'),tilingInputNumber('tessQ'),tilingInputNumber('tessLayers'));return t.polygons.length.toLocaleString()+' polygons in '+tilingInputNumber('tessLayers')+' vertex-corona layers.';}
-function makeShapeAtCentre(z=H.C(),ev=null){
- if(!shapePlacementEnabled())return null;
- try{const before=snapshot(),spec=shapeSpec(z,ev);if(!spec)return null;
-  if(spec.special==='coordinateGrid')return addCoordinateGrid('polar',[spec.parent],before);
-  if(spec.special==='regularPolygon')return placeRegularPolygonAtCentre(z);
-  const made=addObject(spec.type,spec.props);if(made){steps=[];message(typeof spec.message==='function'?spec.message(made):'Placed at centre.');}return made;
- }catch(e){message(e.message,true);return null;}
-}
-function previewShapeAtCentre(){
- if(!shapePlacementEnabled())return null;
- if(usingRegularPolygonTool())try{const spec=regularPolygonSpec(),points=spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,H.C(),H.C(.5,0)):H.regularPolygonFromVertex(spec.n,H.C(),H.C(Math.tanh(1/2),0));return{object:{type:'polygon'},result:{kind:'polygon',points,centre:H.C()}};}catch(e){return null;}
- const savedState=state,previousCache=renderCache;
- try{
-  state={...savedState,objects:[...savedState.objects]};
-  let o;
-  if(tool==='coordinateGrid'){
-   const parentId='__placement_centre__';
-   state.objects.push({id:parentId,type:'point',label:'',visible:false,layer:state.activeLayer,style:'main',parents:[],x:H.Num(0),y:H.Num(0)});
-   o={id:'__placement_grid__',type:'coordinateGrid',label:'Polar grid',mode:'polar',parents:[parentId],...gridOptions('polar'),style:'construction'};
-  }else{
-   const spec=shapeSpec(H.C(),null);if(!spec?.type)return null;
-   o={id:'__placement_shape__',type:spec.type,label:'',visible:true,layer:state.activeLayer,style:'main',parents:[],...spec.props};
+function syncPolygonModeControls() {
+  const regular = usingRegularPolygonTool();
+  for (const [mode, id] of [
+    ['vertices', 'polygonVerticesMode'],
+    ['regular', 'polygonRegularMode'],
+  ]) {
+    const b = $(id);
+    if (!b) continue;
+    const on = polygonMode === mode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
   }
-  state.objects.push(o);return{object:o,result:resolve(o.id)};
- }catch(e){return null;}finally{state=savedState;renderCache=previousCache;}
+  const options = $('regularPolygonToolOptions');
+  if (options) options.hidden = !regular;
+  syncPlacementControls();
 }
-function drawConstructionGhost(over){
- if(!lastPointer||!steps.length||!['geodesic','segment','ray','circle','hypercycle','bisector','angleBisector'].includes(tool))return;
- const z=snapPreview?.point||fromScreen(lastPointer),point=resolve(steps[0])?.point,ghost=(points,name)=>{if(!points)return;const d=pathD(points,false,state.view.model==='klein');if(d)el('path',{d,fill:'none',stroke:'var(--selection)','stroke-width':1.6,'stroke-dasharray':'5 4','data-preview':name},over);};
- try{
-  switch(tool){
-   case'geodesic':case'segment':case'ray':{const first=resolve(steps[0]).point,g=H.geodesicFromPoints(first,z);ghost(tool==='geodesic'?H.sampleGeodesic(g):tool==='segment'?H.geodesicSegmentSamples(g,first,z,24):H.geodesicSegmentSamples(g,first,H.canonical(g).inv(H.C(H.canonical(g).phi(z).x>=H.canonical(g).phi(first).x?1:-1,0)),24),'curve');break;}
-   case'bisector':{const first=resolve(steps[0]).point,g=H.geodesicFromPoints(first,z),mid=H.geodesicMidpoint(g,first,z),normal=H.rot(H.tangentAt(g,mid,z),Math.PI/2);ghost(H.sampleGeodesic(H.geodesicFromPoints(mid,H.add(mid,normal))),'perpendicular-bisector');break;}
-   case'angleBisector':{const a=resolve(steps[0]).point;
-    if(steps.length===1)ghost(H.sampleGeodesic(H.geodesicFromPoints(a,z)),'angle-bisector-arm');
-    else{const v=resolve(steps[1]).point,ua=H.unit(H.tangentAt(H.geodesicFromPoints(v,a),v,a)),w=H.unit(H.tangentAt(H.geodesicFromPoints(v,z),v,z)),normal=H.unit(H.add(ua,w));ghost(H.sampleGeodesic(H.geodesicFromPoints(v,H.add(v,normal))),'angle-bisector');}break;}
-   case'circle':{const first=resolve(steps[0]).point,circle=H.hyperbolicCircle(first,H.dist(first,z));ghost(H.sampleCircle(circle.center,circle.radius),'circle');break;}
-   case'hypercycle':{const geo=resolve(steps[0]).geo,cycle=H.hypercycle(geo,H.pointToGeodesic(z,geo).distance);for(const branch of H.sampleHypercycle(cycle))ghost(branch,'hypercycle');break;}
+function setPolygonMode(mode) {
+  if (!['vertices', 'regular'].includes(mode)) return;
+  const changed = polygonMode !== mode;
+  if (changed && tool === 'polygon') {
+    cancelPolygon();
+    cancelRegularPolygon(false);
   }
- }catch(e){/* a coincident endpoint does not yet define a preview */}
+  polygonMode = mode;
+  try {
+    localStorage.setItem(POLYGON_MODE_KEY, mode);
+  } catch (e) {}
+  syncPolygonModeControls();
+  if (tool === 'polygon') toolInstruction(nextToolInstruction());
+  schedule();
 }
-function drawShapePlacementGhost(host){
- drawCustomGlueGuide($('overlayLayer')||host);if(!shapePlacementEnabled())return;const preview=previewShapeAtCentre();if(!preview?.result||preview.result.kind==='error')return;
- const group=el('g',{'data-placement-ghost':usingRegularPolygonTool()?'regularPolygon':tool,stroke:'var(--accent)','stroke-width':1.15,'stroke-dasharray':'5 3',fill:'none',opacity:.48,'pointer-events':'none'},host),r=preview.result,path=(points,klein=false)=>{const d=pathD(points,false,klein);if(d)el('path',{d},group);};
- if(r.kind==='tessellation')for(const poly of r.tessellation.polygons){const d=tilingPathD(tilingSides(poly,state.view.model),true);if(d)el('path',{d},group);}
- else if(r.kind==='triangleTiling')for(const tile of r.tiling.triangles){const d=tilingPathD(tilingSides(tile.points,state.view.model),true);if(d)el('path',{d},group);}
- else if(r.kind==='domain')for(const poly of r.polygons)path(poly);
- else if(r.kind==='coordinateGrid')for(const item of r.items)path(gridItemSamples(item));
- else if(r.kind==='polygon')drawRegularPolygonPath(group,r.points,'placement');
- drawRegularPolygonPointerGhost(host);
+let regularPolygonSession = null;
+function regularPolygonSpec() {
+  const n = Number($('regularPolygonSides').value),
+    mode = $('regularPolygonMode').value === 'angle' ? 'angle' : 'vertex';
+  if (!Number.isInteger(n) || n < 3) throw Error('Sides must be an integer at least 3.');
+  if (mode === 'vertex') return { n, mode };
+  let theta;
+  try {
+    theta = val(parseAngleExpr($('regularPolygonAngle').value));
+  } catch (e) {
+    throw Error('Enter a valid interior angle.');
+  }
+  H.regularPolygonCircumradius(n, theta);
+  return { n, mode, theta };
 }
-function drawRegularPolygonPath(group,points,stage){
- const outline=polygonGeodesicOutline(points,'disk'),exact=state.view.model==='disk'||state.view.model==='halfplane'?exactPolygonPathD(points):null,d=exact||pathD(outline,true,state.view.model==='klein');if(!d)return;
- el('path',{d,fill:'var(--accent)','fill-opacity':.1,stroke:'none','data-regular-ghost-part':stage+'-fill'},group);
- el('path',{d,fill:'none',stroke:'var(--accent)','stroke-width':1.15,'stroke-dasharray':'5 3','data-regular-ghost-part':stage+'-outline'},group);
- for(const z of points){const p=toScreen(z);if(Number.isFinite(p.x)&&Number.isFinite(p.y))el('circle',{cx:p.x,cy:p.y,r:2.4,fill:'var(--canvas)',stroke:'var(--accent)','stroke-width':1,'data-regular-ghost-part':stage+'-vertex'},group);}
+function regularPolygonOptionsChanged() {
+  const angle = $('regularPolygonMode').value === 'angle';
+  $('regularPolygonAngleFields').hidden = !angle;
+  if (!usingRegularPolygonTool()) return;
+  try {
+    regularPolygonSpec();
+    toolInstruction(nextToolInstruction());
+  } catch (e) {
+    toolInstruction(e.message, true);
+  }
+  schedule();
 }
-function drawRegularPolygonPointerGhost(host){
- if(!usingRegularPolygonTool()||!regularPolygonSession||!lastPointer)return;
- try{const spec=regularPolygonSpec(),centre=resolve(regularPolygonSession.centreId)?.point;if(!centre)return;const guide=snapPreview?.point||fromScreen(lastPointer),points=spec.mode==='angle'?H.regularPolygonFromAngle(spec.n,spec.theta,centre,guide):H.regularPolygonFromVertex(spec.n,centre,guide,H.abs(guide)>=1-1e-7);const group=el('g',{'data-regular-ghost':'pointer','pointer-events':'none',opacity:.48},host);drawRegularPolygonPath(group,points,'pointer');}catch(e){/* an incomplete or coincident pointer has no ghost */}
+function regularPolygonDirection(ev, z) {
+  const disabled = ev && (ev.altKey || ev.shiftKey),
+    id = disabled ? null : targetId(ev) || pickAtScreenPoint(pointerPos(ev)),
+    o = objectById(id),
+    r = o && resolve(id),
+    picked = disabled ? null : objectById(pickAtScreenPoint(pointerPos(ev)));
+  if (picked?.type === 'point') return resolve(picked.id)?.point;
+  if (r?.point && o.type === 'point') return r.point;
+  return snapPoint(z, null, disabled).z;
+}
+function regularPolygonPointsAtCentre(spec, z) {
+  return spec.mode === 'angle'
+    ? H.regularPolygonFromAngle(spec.n, spec.theta, z, H.mobiusPlus(z, H.C(0.5, 0)))
+    : H.regularPolygonFromVertex(spec.n, z, H.mobiusPlus(z, H.C(Math.tanh(1 / 2), 0)));
+}
+function regularPolygonObject(points, firstId = null) {
+  const parents = points.map((z, i) =>
+      i === 0 && firstId
+        ? firstId
+        : newObject('point', {
+            x: numberExpr(z.x),
+            y: numberExpr(z.y),
+            ideal: Math.abs(H.abs(z) - 1) < 1e-7,
+            parents: [],
+          }).id
+    ),
+    polygon = newObject('polygon', { parents, regular: true, n: points.length }),
+    resolved = resolve(polygon.id);
+  if (
+    !resolved ||
+    resolved.kind !== 'polygon' ||
+    resolved.points.some((z) => !z || ![z.x, z.y].every(Number.isFinite))
+  )
+    throw Error('The regular polygon could not be created.');
+  return polygon;
+}
+function placeRegularPolygonAtCentre(z = H.C()) {
+  const spec = regularPolygonSpec(),
+    before = snapshot();
+  try {
+    newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y), parents: [] });
+    const polygon = regularPolygonObject(regularPolygonPointsAtCentre(spec, z));
+    selected = new Set([polygon.id]);
+    steps = [];
+    regularPolygonSession = null;
+    commit(before);
+    message('Regular polygon placed at centre.');
+    return polygon;
+  } catch (e) {
+    restore(before);
+    throw e;
+  }
+}
+function regularPolygonClick(ev, z) {
+  let spec;
+  try {
+    spec = regularPolygonSpec();
+  } catch (e) {
+    message(e.message, true);
+    schedule();
+    return;
+  }
+  if (!steps.length) {
+    const before = snapshot();
+    try {
+      const centreId = ensurePoint(ev, z, false),
+        centre = resolve(centreId)?.point;
+      if (!centre || H.abs(centre) >= 1 - 1e-9) throw Error('Choose a finite centre.');
+      regularPolygonSession = { before, centreId };
+      steps = [centreId];
+      toolInstruction(nextToolInstruction());
+    } catch (e) {
+      regularPolygonSession = null;
+      restore(before);
+      steps = [];
+      message(e.message, true);
+    }
+    schedule();
+    return;
+  }
+  const session = regularPolygonSession;
+  if (!session || steps[0] !== session.centreId) {
+    steps = [];
+    regularPolygonSession = null;
+    message('Click the centre again.', true);
+    schedule();
+    return;
+  }
+  try {
+    const centre = resolve(session.centreId)?.point;
+    if (!centre) throw Error('Choose a finite centre.');
+    let points,
+      firstId = null;
+    if (spec.mode === 'vertex') {
+      firstId = ensurePoint(ev, z, false);
+      const first = resolve(firstId)?.point;
+      points = H.regularPolygonFromVertex(spec.n, centre, first, objectById(firstId)?.ideal);
+    } else
+      points = H.regularPolygonFromAngle(
+        spec.n,
+        spec.theta,
+        centre,
+        regularPolygonDirection(ev, z)
+      );
+    const polygon = regularPolygonObject(points, firstId);
+    selected = new Set([polygon.id]);
+    steps = [];
+    regularPolygonSession = null;
+    commit(session.before);
+    message('Regular polygon created.');
+  } catch (e) {
+    restore(session.before);
+    regularPolygonSession = null;
+    steps = [];
+    selected.clear();
+    message(e.message, true);
+  }
+  snapPreview = null;
+  snapAttachments = [];
+  hoverCandidate = null;
+  schedule();
+}
+function cancelRegularPolygon(notify = true) {
+  const session = regularPolygonSession;
+  regularPolygonSession = null;
+  if (session) restore(session.before);
+  else {
+    steps = [];
+    renderCache.clear();
+  }
+  selected.clear();
+  if (notify) message('Regular polygon cancelled.');
+  schedule();
+}
+const PLACE_CENTRE_BUTTONS = {
+  polygon: ['polygon', 'regularPolygonPlaceCentre'],
+  tessellation: ['tessellation', 'tessPlaceCentre'],
+  triangleTiling: ['triangleTiling', 'triPlaceCentre'],
+  fundamental: ['fundamental', 'domainPlaceCentre'],
+  coordinateGrid: ['coordinateGrid', 'gridPlaceCentre'],
+};
+function shapePlacementEnabled(which = tool) {
+  if (which === 'regularPolygon' || (which === 'polygon' && polygonMode === 'regular')) return true;
+  if (which === 'tessellation' || which === 'triangleTiling') return true;
+  if (which === 'coordinateGrid') return $('gridMode')?.value === 'polar';
+  if (which === 'fundamental') {
+    const preset = $('domainPreset')?.value;
+    return ['known', 'triangleSurface', 'pq', 'pqr'].includes(preset);
+  }
+  return false;
+}
+function syncPlacementControls() {
+  for (const [which, id] of Object.values(PLACE_CENTRE_BUTTONS)) {
+    const b = $(id);
+    if (b) b.hidden = !shapePlacementEnabled(which);
+  }
+}
+function shapeSpec(z, ev) {
+  if (usingRegularPolygonTool()) return { special: 'regularPolygon' };
+  if (tool === 'tessellation') {
+    const p = tilingInputExpr('tessP'),
+      q = tilingInputExpr('tessQ'),
+      layers = tilingInputExpr('tessLayers');
+    return {
+      type: 'tessellation',
+      props: { parents: [], p, q, layers },
+      message: () => tesselationMessage(p, q, layers),
+    };
+  }
+  if (tool === 'triangleTiling') {
+    const [p, q, r] = [$('triP').value, $('triQ').value, $('triR').value].map((x) =>
+        H.parseExpr(x)
+      ),
+      layers = H.parseExpr($('triLayers').value);
+    return {
+      type: 'triangleTiling',
+      props: {
+        parents: [],
+        p,
+        q,
+        r,
+        layers,
+        colouring: $('triColour').value,
+        draw: $('triDraw').value,
+        shadeABC: $('triSwap').checked,
+      },
+      message: (o) => {
+        const t = resolve(o.id).tiling;
+        return (
+          t.triangles.length.toLocaleString() +
+          ' triangles · ' +
+          t.polygons.length.toLocaleString() +
+          ' r-polygons.'
+        );
+      },
+    };
+  }
+  if (tool === 'coordinateGrid') {
+    const parent = ev
+      ? ensurePoint(ev, z)
+      : newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y) }).id;
+    return { special: 'coordinateGrid', parent };
+  }
+  if (tool === 'fundamental') {
+    const opts = domainOptionValues();
+    return {
+      type: 'fundamental',
+      props: {
+        parents: [],
+        preset: opts.preset,
+        kind: opts.kind,
+        layers: opts.layers,
+        sideLabels: opts.labels,
+        sideNumbers: domainSourceSideNumbers(opts),
+        genus: opts.genus,
+        regularPreset: opts.regularPreset,
+        triangleFamily: opts.triangleFamily || null,
+        triangleId: opts.triangleId,
+        triangleCentre: opts.triangleCentre,
+        arrowClass: opts.arrowClass,
+        orientation: opts.orientation,
+        p: opts.p,
+        q: opts.q,
+        r: opts.r,
+        generators: opts.saved,
+        style: 'construction',
+      },
+      message: (o) => resolve(o.id).validation?.text || 'Domain placed.',
+    };
+  }
+  return null;
+}
+function tesselationMessage(p, q, layers) {
+  const t = H.regularTiling(
+    tilingInputNumber('tessP'),
+    tilingInputNumber('tessQ'),
+    tilingInputNumber('tessLayers')
+  );
+  return (
+    t.polygons.length.toLocaleString() +
+    ' polygons in ' +
+    tilingInputNumber('tessLayers') +
+    ' vertex-corona layers.'
+  );
+}
+function makeShapeAtCentre(z = H.C(), ev = null) {
+  if (!shapePlacementEnabled()) return null;
+  try {
+    const before = snapshot(),
+      spec = shapeSpec(z, ev);
+    if (!spec) return null;
+    if (spec.special === 'coordinateGrid') return addCoordinateGrid('polar', [spec.parent], before);
+    if (spec.special === 'regularPolygon') return placeRegularPolygonAtCentre(z);
+    const made = addObject(spec.type, spec.props);
+    if (made) {
+      steps = [];
+      message(typeof spec.message === 'function' ? spec.message(made) : 'Placed at centre.');
+    }
+    return made;
+  } catch (e) {
+    message(e.message, true);
+    return null;
+  }
+}
+function previewShapeAtCentre() {
+  if (!shapePlacementEnabled()) return null;
+  if (usingRegularPolygonTool())
+    try {
+      const spec = regularPolygonSpec(),
+        points =
+          spec.mode === 'angle'
+            ? H.regularPolygonFromAngle(spec.n, spec.theta, H.C(), H.C(0.5, 0))
+            : H.regularPolygonFromVertex(spec.n, H.C(), H.C(Math.tanh(1 / 2), 0));
+      return { object: { type: 'polygon' }, result: { kind: 'polygon', points, centre: H.C() } };
+    } catch (e) {
+      return null;
+    }
+  const savedState = state,
+    previousCache = renderCache;
+  try {
+    state = { ...savedState, objects: [...savedState.objects] };
+    let o;
+    if (tool === 'coordinateGrid') {
+      const parentId = '__placement_centre__';
+      state.objects.push({
+        id: parentId,
+        type: 'point',
+        label: '',
+        visible: false,
+        layer: state.activeLayer,
+        style: 'main',
+        parents: [],
+        x: H.Num(0),
+        y: H.Num(0),
+      });
+      o = {
+        id: '__placement_grid__',
+        type: 'coordinateGrid',
+        label: 'Polar grid',
+        mode: 'polar',
+        parents: [parentId],
+        ...gridOptions('polar'),
+        style: 'construction',
+      };
+    } else {
+      const spec = shapeSpec(H.C(), null);
+      if (!spec?.type) return null;
+      o = {
+        id: '__placement_shape__',
+        type: spec.type,
+        label: '',
+        visible: true,
+        layer: state.activeLayer,
+        style: 'main',
+        parents: [],
+        ...spec.props,
+      };
+    }
+    state.objects.push(o);
+    return { object: o, result: resolve(o.id) };
+  } catch (e) {
+    return null;
+  } finally {
+    state = savedState;
+    renderCache = previousCache;
+  }
+}
+function drawConstructionGhost(over) {
+  if (
+    !lastPointer ||
+    !steps.length ||
+    !['geodesic', 'segment', 'ray', 'circle', 'hypercycle', 'bisector', 'angleBisector'].includes(
+      tool
+    )
+  )
+    return;
+  const z = snapPreview?.point || fromScreen(lastPointer),
+    point = resolve(steps[0])?.point,
+    ghost = (points, name) => {
+      if (!points) return;
+      const d = pathD(points, false, state.view.model === 'klein');
+      if (d)
+        el(
+          'path',
+          {
+            d,
+            fill: 'none',
+            stroke: 'var(--selection)',
+            'stroke-width': 1.6,
+            'stroke-dasharray': '5 4',
+            'data-preview': name,
+          },
+          over
+        );
+    };
+  try {
+    switch (tool) {
+      case 'geodesic':
+      case 'segment':
+      case 'ray': {
+        const first = resolve(steps[0]).point,
+          g = H.geodesicFromPoints(first, z);
+        ghost(
+          tool === 'geodesic'
+            ? H.sampleGeodesic(g)
+            : tool === 'segment'
+              ? H.geodesicSegmentSamples(g, first, z, 24)
+              : H.geodesicSegmentSamples(
+                  g,
+                  first,
+                  H.canonical(g).inv(
+                    H.C(H.canonical(g).phi(z).x >= H.canonical(g).phi(first).x ? 1 : -1, 0)
+                  ),
+                  24
+                ),
+          'curve'
+        );
+        break;
+      }
+      case 'bisector': {
+        const first = resolve(steps[0]).point,
+          g = H.geodesicFromPoints(first, z),
+          mid = H.geodesicMidpoint(g, first, z),
+          normal = H.rot(H.tangentAt(g, mid, z), Math.PI / 2);
+        ghost(
+          H.sampleGeodesic(H.geodesicFromPoints(mid, H.add(mid, normal))),
+          'perpendicular-bisector'
+        );
+        break;
+      }
+      case 'angleBisector': {
+        const a = resolve(steps[0]).point;
+        if (steps.length === 1)
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(a, z)), 'angle-bisector-arm');
+        else {
+          const v = resolve(steps[1]).point,
+            ua = H.unit(H.tangentAt(H.geodesicFromPoints(v, a), v, a)),
+            w = H.unit(H.tangentAt(H.geodesicFromPoints(v, z), v, z)),
+            normal = H.unit(H.add(ua, w));
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(v, H.add(v, normal))), 'angle-bisector');
+        }
+        break;
+      }
+      case 'circle': {
+        const first = resolve(steps[0]).point,
+          circle = H.hyperbolicCircle(first, H.dist(first, z));
+        ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+        break;
+      }
+      case 'hypercycle': {
+        const geo = resolve(steps[0]).geo,
+          cycle = H.hypercycle(geo, H.pointToGeodesic(z, geo).distance);
+        for (const branch of H.sampleHypercycle(cycle)) ghost(branch, 'hypercycle');
+        break;
+      }
+    }
+  } catch (e) {
+    /* a coincident endpoint does not yet define a preview */
+  }
+}
+function drawShapePlacementGhost(host) {
+  drawCustomGlueGuide($('overlayLayer') || host);
+  if (!shapePlacementEnabled()) return;
+  const preview = previewShapeAtCentre();
+  if (!preview?.result || preview.result.kind === 'error') return;
+  const group = el(
+      'g',
+      {
+        'data-placement-ghost': usingRegularPolygonTool() ? 'regularPolygon' : tool,
+        stroke: 'var(--accent)',
+        'stroke-width': 1.15,
+        'stroke-dasharray': '5 3',
+        fill: 'none',
+        opacity: 0.48,
+        'pointer-events': 'none',
+      },
+      host
+    ),
+    r = preview.result,
+    path = (points, klein = false) => {
+      const d = pathD(points, false, klein);
+      if (d) el('path', { d }, group);
+    };
+  if (r.kind === 'tessellation')
+    for (const poly of r.tessellation.polygons) {
+      const d = tilingPathD(tilingSides(poly, state.view.model), true);
+      if (d) el('path', { d }, group);
+    }
+  else if (r.kind === 'triangleTiling')
+    for (const tile of r.tiling.triangles) {
+      const d = tilingPathD(tilingSides(tile.points, state.view.model), true);
+      if (d) el('path', { d }, group);
+    }
+  else if (r.kind === 'domain') for (const poly of r.polygons) path(poly);
+  else if (r.kind === 'coordinateGrid') for (const item of r.items) path(gridItemSamples(item));
+  else if (r.kind === 'polygon') drawRegularPolygonPath(group, r.points, 'placement');
+  drawRegularPolygonPointerGhost(host);
+}
+function drawRegularPolygonPath(group, points, stage) {
+  const outline = polygonGeodesicOutline(points, 'disk'),
+    exact =
+      state.view.model === 'disk' || state.view.model === 'halfplane'
+        ? exactPolygonPathD(points)
+        : null,
+    d = exact || pathD(outline, true, state.view.model === 'klein');
+  if (!d) return;
+  el(
+    'path',
+    {
+      d,
+      fill: 'var(--accent)',
+      'fill-opacity': 0.1,
+      stroke: 'none',
+      'data-regular-ghost-part': stage + '-fill',
+    },
+    group
+  );
+  el(
+    'path',
+    {
+      d,
+      fill: 'none',
+      stroke: 'var(--accent)',
+      'stroke-width': 1.15,
+      'stroke-dasharray': '5 3',
+      'data-regular-ghost-part': stage + '-outline',
+    },
+    group
+  );
+  for (const z of points) {
+    const p = toScreen(z);
+    if (Number.isFinite(p.x) && Number.isFinite(p.y))
+      el(
+        'circle',
+        {
+          cx: p.x,
+          cy: p.y,
+          r: 2.4,
+          fill: 'var(--canvas)',
+          stroke: 'var(--accent)',
+          'stroke-width': 1,
+          'data-regular-ghost-part': stage + '-vertex',
+        },
+        group
+      );
+  }
+}
+function drawRegularPolygonPointerGhost(host) {
+  if (!usingRegularPolygonTool() || !regularPolygonSession || !lastPointer) return;
+  try {
+    const spec = regularPolygonSpec(),
+      centre = resolve(regularPolygonSession.centreId)?.point;
+    if (!centre) return;
+    const guide = snapPreview?.point || fromScreen(lastPointer),
+      points =
+        spec.mode === 'angle'
+          ? H.regularPolygonFromAngle(spec.n, spec.theta, centre, guide)
+          : H.regularPolygonFromVertex(spec.n, centre, guide, H.abs(guide) >= 1 - 1e-7);
+    const group = el(
+      'g',
+      { 'data-regular-ghost': 'pointer', 'pointer-events': 'none', opacity: 0.48 },
+      host
+    );
+    drawRegularPolygonPath(group, points, 'pointer');
+  } catch (e) {
+    /* an incomplete or coincident pointer has no ghost */
+  }
 }

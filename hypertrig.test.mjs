@@ -47,7 +47,7 @@ test('the single canonical GTRI engine and shared diagram code agree across both
  const index=fs.readFileSync(new URL('./hyperfig.html',import.meta.url),'utf8'),markers=/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/,shared=index.match(markers);
  assert(shared&&shared[1].trim()===source[1].trim(),'the two offline pages contain the same engine');
  assert.equal(fs.readFileSync(new URL('./src/shared/gtri-engine.js',import.meta.url),'utf8').trim(),('// ==== GTRI ENGINE (pure) ===='+source[1]+'// ==== END GTRI ENGINE ====').trim(),'src/shared/gtri-engine.js is the source of truth');
-});const sharedDiagram='// ==== GTRI DIAGRAM (shared) ====\n'+diagram+'\n// ==== END GTRI DIAGRAM (shared) ====';for(const file of ['hyperfig.html','hypertrig.html'])assert(fs.readFileSync(new URL('./'+file,import.meta.url),'utf8').includes(sharedDiagram),file+' has the current shared renderer');
+});const diagramMarkers=/\/\/ ==== GTRI DIAGRAM \(shared\) ====([\s\S]*?)\/\/ ==== END GTRI DIAGRAM \(shared\) ====/;for(const file of ['hyperfig.html','hypertrig.html']){const page=fs.readFileSync(new URL('./'+file,import.meta.url),'utf8'),embedded=page.match(diagramMarkers);assert(embedded&&embedded[1].trim()===diagram.trim(),file+' has the current shared renderer');}
 
 
 test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='I'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});

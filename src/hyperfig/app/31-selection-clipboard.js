@@ -1,24 +1,245 @@
-function groupDescendants(id,seen=new Set()){if(seen.has(id))return seen;seen.add(id);const o=objectById(id);if(o?.type==='group')for(const parent of o.parents)groupDescendants(parent,seen);return seen;}
-function outermostGroupRoots(ids){const roots=new Set();for(const id of ids)for(const o of state.objects)if(o.type==='group'&&groupDescendants(o.id).has(id)&&!groupAncestry(o.id).length)roots.add(o.id);return[...roots];}
-function selectionUnits(ids,expandGroups=true){const expanded=new Set();const grow=id=>{for(const child of groupDescendants(id))expanded.add(child);const o=objectById(id);if(o?.groupId){expanded.add(o.groupId);for(const part of state.objects)if(part.groupId===o.groupId)expanded.add(part.id);}else if(o?.type==='gtri')for(const part of state.objects)if(part.groupId===o.id)expanded.add(part.id);};for(const id of ids){const roots=expandGroups?outermostGroupRoots([id]):[];if(roots.length)for(const root of roots)grow(root);else grow(id);}return[...expanded].filter(id=>objectById(id)?.type!=='group');}
-function selectionTopUnits(ids){const members=new Set(selectionUnits(ids)),remaining=new Set(members),units=state.objects.filter(o=>o.type==='group').map(o=>({id:o.id,members:[...groupDescendants(o.id)].filter(id=>objectById(id)?.type!=='group')})).filter(g=>g.members.length&&g.members.every(id=>members.has(id))).map(g=>g.id),roots=units.filter(id=>!units.some(other=>other!==id&&groupDescendants(other).has(id)));for(const root of roots)for(const id of groupDescendants(root))remaining.delete(id);return[...roots,...remaining];}
-function selectionWithGroupRoots(ids){const out=new Set(ids);for(const o of state.objects)if(o.type==='group'&&[...groupDescendants(o.id)].some(id=>out.has(id)))out.add(o.id);return out;}
-function groupName(id){return(objectById(id)||{}).label||id;}
-function groupAncestry(id){const out=[];for(const o of state.objects)if(o.type==='group'&&o.id!==id&&groupDescendants(o.id).has(id))out.push({id:o.id,name:groupName(o.id)});return out;}
-let nextGroupNumber=1;
-function makeSelectionGroup(ids=editTargets().map(o=>o.id)){const units=selectionTopUnits(ids);if(selectionUnits(ids).length<2){message('Select at least two objects to group.');return null;}const before=snapshot(),number=nextGroupNumber++,o=newObject('group',{parents:units,label:`Group ${number}`,style:'main'});selected=new Set(selectionUnits([o.id]));commit(before);message(`${o.label}: ${selectionUnits(ids).length} objects. Ctrl+Shift+G ungroups one level.`);return o;}
-function ungroupSelection(ids=editTargets().map(o=>o.id)){const units=selectionTopUnits(ids).filter(id=>objectById(id)?.type==='group');if(!units.length){message('No selected group to ungroup.');return false;}const before=snapshot();for(const id of units){const o=objectById(id);if(o)state.objects.splice(state.objects.indexOf(o),1);}commit(before);message(`Ungrouped ${units.length} group${units.length===1?'':'s'}; nested groups kept.`);return true;}
-function deleteSelection(ids=editTargets().map(o=>o.id)){const before=snapshot();for(const id of selectionWithGroupRoots(ids))if(objectById(id))deleteObject(id);commit(before);}
-function materializedParent(o){const r=resolve(o.id),out={...JSON.parse(JSON.stringify(o)),parents:[],mode:undefined};delete out.mode;if(o.type==='point'){out.x=numberExpr(r.point.x);out.y=numberExpr(r.point.y);out.staticPoint=r.point;}else if(o.type==='geodesic')out.staticGeo=r.geo;else out.freeGeometry=true,out.staticResult=JSON.parse(JSON.stringify(r));if(out.freeGeometry){out.type='freeGeometry';delete out.x;delete out.y;}return out;}
-function clipboardPacket(ids){const included=new Set(selectionUnits(ids));for(const root of selectionTopUnits(ids))if(objectById(root)?.type==='group')for(const id of groupDescendants(root))if(objectById(id)?.type==='group')included.add(id);const selectedObjects=state.objects.filter(o=>included.has(o.id)),external=new Map();for(const o of selectedObjects){const refs=[...o.parents,...(o.components||[]),...(o.groupId?[o.groupId]:[]),...(o.isometryId?[o.isometryId]:[]),...(o.clipId?[o.clipId]:[]),...(o.pin?.target?[o.pin.target]:[])];for(const parent of refs)if(objectById(parent)&&!included.has(parent))external.set(parent,materializedParent(objectById(parent)));}
- return{format:'HyperFigClipboard',version:1,selected:selectedObjects.map(o=>o.id),objects:[...external.values(),...selectedObjects.map(o=>JSON.parse(JSON.stringify(o)))],parameters:JSON.parse(JSON.stringify(state.parameters||[]))};}
-const CLIPBOARD_KEY='hyperfig.clipboard.v1';
-function writeClipboard(ids,cut=false){const packet=clipboardPacket(ids);if(!packet.objects.length){message('Select objects to copy.');return null;}try{localStorage.setItem(CLIPBOARD_KEY,JSON.stringify(packet));}catch(e){message('The copied scene could not be stored in this browser.');return null;}if(cut){deleteSelection(ids);message(`Cut ${packet.objects.length} objects. Paste puts them on top of the original position.`);}else passiveMessage(`Copied ${packet.objects.length} objects.`);return packet;}
-function pasteClipboard(packet){if(!packet||packet.format!=='HyperFigClipboard'||!Array.isArray(packet.objects))throw Error('No copied HyperFig objects to paste');const before=snapshot(),map=new Map(),made=[];for(const param of packet.parameters||[])if(!parameterByName(param.name))state.parameters.push(JSON.parse(JSON.stringify(param)));
- const pasted=JSON.parse(JSON.stringify(packet.objects));for(const source of pasted){const replacement='o'+state.nextId++,o=newObject(source.type,{...source,id:replacement});map.set(source.id,replacement);made.push(o);}
- for(const o of made){o.parents=(o.parents||[]).map(id=>map.get(id));if(o.components)o.components=o.components.map(id=>map.get(id));if(o.groupId)o.groupId=map.get(o.groupId);if(o.isometryId)o.isometryId=map.get(o.isometryId);if(o.pin?.target)o.pin.target=map.get(o.pin.target);if(o.clipId)o.clipId=map.get(o.clipId);}
- selected=new Set(selectionUnits(pasted.filter(o=>(packet.selected||packet.objects.map(x=>x.id)).includes(o.id)).map(o=>map.get(o.id))));const beforeObjects=new Set(before?JSON.parse(before).objects.map(o=>o.id):[]);const overlapping=packet.objects.some(o=>beforeObjects.has(o.id));commit(before);return{made,overlapping};}
-function readClipboard(){try{return JSON.parse(localStorage.getItem(CLIPBOARD_KEY)||'null');}catch(e){return null;}}
-function duplicateSelection(ids=editTargets().map(o=>o.id)){const packet=clipboardPacket(ids);if(!packet.objects.length){message('Select objects to duplicate.');return false;}const result=pasteClipboard(packet);message(`Duplicate placed on top of the original${result.overlapping?'; drag the selected copy away.':'.'}`);return result;}
-function pasteStoredClipboard(){try{const packet=readClipboard();if(!packet){message('Nothing copied to paste.');return false;}const result=pasteClipboard(packet);message(`${result.overlapping?'Pasted on top of the original; drag the selected copy away.':'Pasted the copied objects on top of their original position.'}`);return result;}catch(e){message(e.message,true);return false;}}
-function editTargets(){const list=selectionUnits([...selected]).map(id=>objectById(id)).filter(Boolean);return list;}
+function groupDescendants(id, seen = new Set()) {
+  if (seen.has(id)) return seen;
+  seen.add(id);
+  const o = objectById(id);
+  if (o?.type === 'group') for (const parent of o.parents) groupDescendants(parent, seen);
+  return seen;
+}
+function outermostGroupRoots(ids) {
+  const roots = new Set();
+  for (const id of ids)
+    for (const o of state.objects)
+      if (o.type === 'group' && groupDescendants(o.id).has(id) && !groupAncestry(o.id).length)
+        roots.add(o.id);
+  return [...roots];
+}
+function selectionUnits(ids, expandGroups = true) {
+  const expanded = new Set();
+  const grow = (id) => {
+    for (const child of groupDescendants(id)) expanded.add(child);
+    const o = objectById(id);
+    if (o?.groupId) {
+      expanded.add(o.groupId);
+      for (const part of state.objects) if (part.groupId === o.groupId) expanded.add(part.id);
+    } else if (o?.type === 'gtri')
+      for (const part of state.objects) if (part.groupId === o.id) expanded.add(part.id);
+  };
+  for (const id of ids) {
+    const roots = expandGroups ? outermostGroupRoots([id]) : [];
+    if (roots.length) for (const root of roots) grow(root);
+    else grow(id);
+  }
+  return [...expanded].filter((id) => objectById(id)?.type !== 'group');
+}
+function selectionTopUnits(ids) {
+  const members = new Set(selectionUnits(ids)),
+    remaining = new Set(members),
+    units = state.objects
+      .filter((o) => o.type === 'group')
+      .map((o) => ({
+        id: o.id,
+        members: [...groupDescendants(o.id)].filter((id) => objectById(id)?.type !== 'group'),
+      }))
+      .filter((g) => g.members.length && g.members.every((id) => members.has(id)))
+      .map((g) => g.id),
+    roots = units.filter(
+      (id) => !units.some((other) => other !== id && groupDescendants(other).has(id))
+    );
+  for (const root of roots) for (const id of groupDescendants(root)) remaining.delete(id);
+  return [...roots, ...remaining];
+}
+function selectionWithGroupRoots(ids) {
+  const out = new Set(ids);
+  for (const o of state.objects)
+    if (o.type === 'group' && [...groupDescendants(o.id)].some((id) => out.has(id))) out.add(o.id);
+  return out;
+}
+function groupName(id) {
+  return (objectById(id) || {}).label || id;
+}
+function groupAncestry(id) {
+  const out = [];
+  for (const o of state.objects)
+    if (o.type === 'group' && o.id !== id && groupDescendants(o.id).has(id))
+      out.push({ id: o.id, name: groupName(o.id) });
+  return out;
+}
+let nextGroupNumber = 1;
+function makeSelectionGroup(ids = editTargets().map((o) => o.id)) {
+  const units = selectionTopUnits(ids);
+  if (selectionUnits(ids).length < 2) {
+    message('Select at least two objects to group.');
+    return null;
+  }
+  const before = snapshot(),
+    number = nextGroupNumber++,
+    o = newObject('group', { parents: units, label: `Group ${number}`, style: 'main' });
+  selected = new Set(selectionUnits([o.id]));
+  commit(before);
+  message(`${o.label}: ${selectionUnits(ids).length} objects. Ctrl+Shift+G ungroups one level.`);
+  return o;
+}
+function ungroupSelection(ids = editTargets().map((o) => o.id)) {
+  const units = selectionTopUnits(ids).filter((id) => objectById(id)?.type === 'group');
+  if (!units.length) {
+    message('No selected group to ungroup.');
+    return false;
+  }
+  const before = snapshot();
+  for (const id of units) {
+    const o = objectById(id);
+    if (o) state.objects.splice(state.objects.indexOf(o), 1);
+  }
+  commit(before);
+  message(`Ungrouped ${units.length} group${units.length === 1 ? '' : 's'}; nested groups kept.`);
+  return true;
+}
+function deleteSelection(ids = editTargets().map((o) => o.id)) {
+  const before = snapshot();
+  for (const id of selectionWithGroupRoots(ids)) if (objectById(id)) deleteObject(id);
+  commit(before);
+}
+function materializedParent(o) {
+  const r = resolve(o.id),
+    out = { ...JSON.parse(JSON.stringify(o)), parents: [], mode: undefined };
+  delete out.mode;
+  if (o.type === 'point') {
+    out.x = numberExpr(r.point.x);
+    out.y = numberExpr(r.point.y);
+    out.staticPoint = r.point;
+  } else if (o.type === 'geodesic') out.staticGeo = r.geo;
+  else ((out.freeGeometry = true), (out.staticResult = JSON.parse(JSON.stringify(r))));
+  if (out.freeGeometry) {
+    out.type = 'freeGeometry';
+    delete out.x;
+    delete out.y;
+  }
+  return out;
+}
+function clipboardPacket(ids) {
+  const included = new Set(selectionUnits(ids));
+  for (const root of selectionTopUnits(ids))
+    if (objectById(root)?.type === 'group')
+      for (const id of groupDescendants(root))
+        if (objectById(id)?.type === 'group') included.add(id);
+  const selectedObjects = state.objects.filter((o) => included.has(o.id)),
+    external = new Map();
+  for (const o of selectedObjects) {
+    const refs = [
+      ...o.parents,
+      ...(o.components || []),
+      ...(o.groupId ? [o.groupId] : []),
+      ...(o.isometryId ? [o.isometryId] : []),
+      ...(o.clipId ? [o.clipId] : []),
+      ...(o.pin?.target ? [o.pin.target] : []),
+    ];
+    for (const parent of refs)
+      if (objectById(parent) && !included.has(parent))
+        external.set(parent, materializedParent(objectById(parent)));
+  }
+  return {
+    format: 'HyperFigClipboard',
+    version: 1,
+    selected: selectedObjects.map((o) => o.id),
+    objects: [...external.values(), ...selectedObjects.map((o) => JSON.parse(JSON.stringify(o)))],
+    parameters: JSON.parse(JSON.stringify(state.parameters || [])),
+  };
+}
+const CLIPBOARD_KEY = 'hyperfig.clipboard.v1';
+function writeClipboard(ids, cut = false) {
+  const packet = clipboardPacket(ids);
+  if (!packet.objects.length) {
+    message('Select objects to copy.');
+    return null;
+  }
+  try {
+    localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(packet));
+  } catch (e) {
+    message('The copied scene could not be stored in this browser.');
+    return null;
+  }
+  if (cut) {
+    deleteSelection(ids);
+    message(
+      `Cut ${packet.objects.length} objects. Paste puts them on top of the original position.`
+    );
+  } else passiveMessage(`Copied ${packet.objects.length} objects.`);
+  return packet;
+}
+function pasteClipboard(packet) {
+  if (!packet || packet.format !== 'HyperFigClipboard' || !Array.isArray(packet.objects))
+    throw Error('No copied HyperFig objects to paste');
+  const before = snapshot(),
+    map = new Map(),
+    made = [];
+  for (const param of packet.parameters || [])
+    if (!parameterByName(param.name)) state.parameters.push(JSON.parse(JSON.stringify(param)));
+  const pasted = JSON.parse(JSON.stringify(packet.objects));
+  for (const source of pasted) {
+    const replacement = 'o' + state.nextId++,
+      o = newObject(source.type, { ...source, id: replacement });
+    map.set(source.id, replacement);
+    made.push(o);
+  }
+  for (const o of made) {
+    o.parents = (o.parents || []).map((id) => map.get(id));
+    if (o.components) o.components = o.components.map((id) => map.get(id));
+    if (o.groupId) o.groupId = map.get(o.groupId);
+    if (o.isometryId) o.isometryId = map.get(o.isometryId);
+    if (o.pin?.target) o.pin.target = map.get(o.pin.target);
+    if (o.clipId) o.clipId = map.get(o.clipId);
+  }
+  selected = new Set(
+    selectionUnits(
+      pasted
+        .filter((o) => (packet.selected || packet.objects.map((x) => x.id)).includes(o.id))
+        .map((o) => map.get(o.id))
+    )
+  );
+  const beforeObjects = new Set(before ? JSON.parse(before).objects.map((o) => o.id) : []);
+  const overlapping = packet.objects.some((o) => beforeObjects.has(o.id));
+  commit(before);
+  return { made, overlapping };
+}
+function readClipboard() {
+  try {
+    return JSON.parse(localStorage.getItem(CLIPBOARD_KEY) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+function duplicateSelection(ids = editTargets().map((o) => o.id)) {
+  const packet = clipboardPacket(ids);
+  if (!packet.objects.length) {
+    message('Select objects to duplicate.');
+    return false;
+  }
+  const result = pasteClipboard(packet);
+  message(
+    `Duplicate placed on top of the original${result.overlapping ? '; drag the selected copy away.' : '.'}`
+  );
+  return result;
+}
+function pasteStoredClipboard() {
+  try {
+    const packet = readClipboard();
+    if (!packet) {
+      message('Nothing copied to paste.');
+      return false;
+    }
+    const result = pasteClipboard(packet);
+    message(
+      `${result.overlapping ? 'Pasted on top of the original; drag the selected copy away.' : 'Pasted the copied objects on top of their original position.'}`
+    );
+    return result;
+  } catch (e) {
+    message(e.message, true);
+    return false;
+  }
+}
+function editTargets() {
+  const list = selectionUnits([...selected])
+    .map((id) => objectById(id))
+    .filter(Boolean);
+  return list;
+}

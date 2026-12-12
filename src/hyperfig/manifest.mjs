@@ -63,7 +63,7 @@ export const appRecords=[
     "syntax": "javascript",
     "markers": [
       "// ==== EXPORT (pure, Node-testable) ====",
-      "const HYPERFIG_VERSION='0.9.0';",
+      "const HYPERFIG_VERSION =",
       "// ==== END EXPORT ===="
     ]
   },
@@ -120,14 +120,14 @@ export const appRecords=[
       "// ==== END GROUP ACTION ====",
       "// ==== COORDINATE GRIDS (pure, Node-testable) ====",
       "// ==== END COORDINATE GRIDS ====",
-      "const TOOLS=",
-      "const GENERATED_ICONS=",
+      "const TOOLS",
+      "const GENERATED_ICONS",
       "/* BEGIN GENERATED HYPERBOLIC ICONS */",
       "/* END GENERATED HYPERBOLIC ICONS */",
-      "const ICONS=",
-      "const TOOL_GROUPS=",
-      "const SHORTCUTS=",
-      "const HINTS=",
+      "const ICONS",
+      "const TOOL_GROUPS",
+      "const SHORTCUTS",
+      "const HINTS",
       "<!-- GENERATED BUTTON ICON fitBtn -->",
       "<!-- END GENERATED BUTTON ICON fitBtn -->",
       "<!-- GENERATED BUTTON ICON themeBtn -->",
@@ -204,7 +204,7 @@ export const appRecords=[
     "path": "src/hyperfig/app/23-platform-shortcuts.js",
     "syntax": "javascript",
     "markers": [
-      "const IS_MAC_PLATFORM=",
+      "const IS_MAC_PLATFORM",
       "function formatShortcutLabels"
     ]
   },
@@ -298,7 +298,7 @@ export const appRecords=[
     "path": "src/hyperfig/app/41-io-bootstrap.js",
     "syntax": "javascript",
     "markers": [
-      "window.HyperFigApp=window.HyperDrawApp="
+      "window.HyperFigApp"
     ]
   }
 ]
@@ -350,37 +350,37 @@ export const requiredSpans=[
   },
   {
     "name": "TOOLS to ICONS",
-    "begin": "const TOOLS=",
-    "end": "const ICONS="
+    "begin": "const TOOLS",
+    "end": "const ICONS"
   },
   {
     "name": "TOOLS to GENERATED_ICONS",
-    "begin": "const TOOLS=",
-    "end": "const GENERATED_ICONS="
+    "begin": "const TOOLS",
+    "end": "const GENERATED_ICONS"
   },
   {
     "name": "TOOLS to HINTS",
-    "begin": "const TOOLS=",
-    "end": "const HINTS="
+    "begin": "const TOOLS",
+    "end": "const HINTS"
   },
   {
     "name": "ICONS to TOOL_GROUPS",
-    "begin": "const ICONS=",
-    "end": "const TOOL_GROUPS="
+    "begin": "const ICONS",
+    "end": "const TOOL_GROUPS"
   },
   {
     "name": "HINTS to clonePreset",
-    "begin": "const HINTS=",
+    "begin": "const HINTS",
     "end": "function clonePreset"
   },
   {
     "name": "TOOL_GROUPS to SHORTCUTS",
-    "begin": "const TOOL_GROUPS=",
-    "end": "const SHORTCUTS="
+    "begin": "const TOOL_GROUPS",
+    "end": "const SHORTCUTS"
   },
   {
     "name": "shortcut formatter",
-    "begin": "const IS_MAC_PLATFORM=",
+    "begin": "const IS_MAC_PLATFORM",
     "end": "function formatShortcutLabels"
   }
 ];

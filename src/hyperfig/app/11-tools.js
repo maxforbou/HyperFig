@@ -1,23 +1,117 @@
-
 // ==== END GROUP ACTION ====
 // ==== COORDINATE GRIDS (pure, Node-testable) ====
-const GRID=(()=>{
-const C=H.C;
-function polar(center,r,n=3,k=6,start=0){const items=[];for(let j=1;j<=n;j++)items.push({kind:'circle',center,radius:j*r,euclidean:H.hyperbolicCircle(center,j*r)});for(let i=0;i<k;i++){const end=H.rotatePoint(C(Math.cos(start),Math.sin(start)),center,i*2*Math.PI/k);items.push({kind:'geodesic',geo:H.geodesicFromPoints(center,end),angle:start+i*2*Math.PI/k});}return{mode:'polar',center,items};}
-function fermi(axis,h=0.25,n=2,s=0.5,m=2,base=null){const foot=base||H.pointToGeodesic(C(),axis).foot,items=[];for(let j=-n;j<=n;j++){const distance=j*h,hc=distance===0?null:H.hypercycle(axis,Math.abs(distance));items.push(distance===0?{kind:'geodesic',geo:axis,base:true}:{kind:'hypercycle',distance,circle:hc.branches[distance>0?0:1]});}const perp=H.geodesicFromPoints(H.canonical(axis).inv(C(0,1)),H.canonical(axis).inv(C(0,-1)));
- for(let j=-m;j<=m;j++){const tr=ISO.translation(axis,j*s);items.push({kind:'geodesic',geo:{...H.geodesicFromPoints(ISO.apply(tr,perp.endpoints[0]),ISO.apply(tr,perp.endpoints[1]))},distance:j*s,point:ISO.apply(tr,foot),perpendicular:true});}return{mode:'fermi',axis,base:foot,items};}
-function horocyclic(xi,h=0.3,n=2,s=0.5,m=2,base=C()){const chart=z=>H.uhp(H.mul(H.conj(xi),z)),w0=chart(base),level=Math.log(w0.y),items=[];
- for(let j=-n;j<=n;j++)items.push({kind:'horocycle',level:level+j*h,horocycle:H.horocycleLevel(xi,level+j*h),base:j===0});
- for(let j=-m;j<=m;j++){const at=H.mul(xi,H.fromUhp(C(w0.x+j*s*w0.y,w0.y)));items.push({kind:'geodesic',geo:H.geodesicFromPoints(at,xi),distance:j*s,point:at,base:j===0});}return{mode:'horocyclic',xi,base,level,items};}
-return{polar,fermi,horocyclic};
+const GRID = (() => {
+  const C = H.C;
+  function polar(center, r, n = 3, k = 6, start = 0) {
+    const items = [];
+    for (let j = 1; j <= n; j++)
+      items.push({
+        kind: 'circle',
+        center,
+        radius: j * r,
+        euclidean: H.hyperbolicCircle(center, j * r),
+      });
+    for (let i = 0; i < k; i++) {
+      const end = H.rotatePoint(C(Math.cos(start), Math.sin(start)), center, (i * 2 * Math.PI) / k);
+      items.push({
+        kind: 'geodesic',
+        geo: H.geodesicFromPoints(center, end),
+        angle: start + (i * 2 * Math.PI) / k,
+      });
+    }
+    return { mode: 'polar', center, items };
+  }
+  function fermi(axis, h = 0.25, n = 2, s = 0.5, m = 2, base = null) {
+    const foot = base || H.pointToGeodesic(C(), axis).foot,
+      items = [];
+    for (let j = -n; j <= n; j++) {
+      const distance = j * h,
+        hc = distance === 0 ? null : H.hypercycle(axis, Math.abs(distance));
+      items.push(
+        distance === 0
+          ? { kind: 'geodesic', geo: axis, base: true }
+          : { kind: 'hypercycle', distance, circle: hc.branches[distance > 0 ? 0 : 1] }
+      );
+    }
+    const perp = H.geodesicFromPoints(
+      H.canonical(axis).inv(C(0, 1)),
+      H.canonical(axis).inv(C(0, -1))
+    );
+    for (let j = -m; j <= m; j++) {
+      const tr = ISO.translation(axis, j * s);
+      items.push({
+        kind: 'geodesic',
+        geo: {
+          ...H.geodesicFromPoints(
+            ISO.apply(tr, perp.endpoints[0]),
+            ISO.apply(tr, perp.endpoints[1])
+          ),
+        },
+        distance: j * s,
+        point: ISO.apply(tr, foot),
+        perpendicular: true,
+      });
+    }
+    return { mode: 'fermi', axis, base: foot, items };
+  }
+  function horocyclic(xi, h = 0.3, n = 2, s = 0.5, m = 2, base = C()) {
+    const chart = (z) => H.uhp(H.mul(H.conj(xi), z)),
+      w0 = chart(base),
+      level = Math.log(w0.y),
+      items = [];
+    for (let j = -n; j <= n; j++)
+      items.push({
+        kind: 'horocycle',
+        level: level + j * h,
+        horocycle: H.horocycleLevel(xi, level + j * h),
+        base: j === 0,
+      });
+    for (let j = -m; j <= m; j++) {
+      const at = H.mul(xi, H.fromUhp(C(w0.x + j * s * w0.y, w0.y)));
+      items.push({
+        kind: 'geodesic',
+        geo: H.geodesicFromPoints(at, xi),
+        distance: j * s,
+        point: at,
+        base: j === 0,
+      });
+    }
+    return { mode: 'horocyclic', xi, base, level, items };
+  }
+  return { polar, fermi, horocyclic };
 })();
 // ==== END COORDINATE GRIDS ====
-const TOOLS=[
- ['select','Select / Move','V'],['point','Point','P'],['geodesic','Geodesic','G'],['segment','Segment','J'],['ray','Ray',''],
- ['bisector','Perpendicular bisector','B'],['angleBisector','Angle bisector',''],['perpendicular','Drop perpendicular','E'],['atDistance','Point at distance','D'],['midpoint','Midpoint',''],
- ['circle','Circle','C'],['arc','Arc','A'],['polygon','Polygon (vertices or regular)','Y'],['hypercycle','Hypercycle','H'],['horocycle','Horocycle','O'],
- ['commonPerp','Common perpendicular','X'],['reflect','Reflect','F'],['rotate','Rotate',''],['translate','Translate','S'],['newIsometry','New isometry',''],['applyIsometry','Apply isometry','I'],
- ['measure','Measure','R'],['tessellation','{P,Q} tessellation',''],['triangleTiling','(p,q,r) triangle tiling',''],['generalizedTriangle','Generalized triangle',''],['coordinateGrid','Coordinate grid','N'],['fundamental','Group action',''],['text','Text','T'],['label','Label','L'],['delete','Delete','Del']
+const TOOLS = [
+  ['select', 'Select / Move', 'V'],
+  ['point', 'Point', 'P'],
+  ['geodesic', 'Geodesic', 'G'],
+  ['segment', 'Segment', 'J'],
+  ['ray', 'Ray', ''],
+  ['bisector', 'Perpendicular bisector', 'B'],
+  ['angleBisector', 'Angle bisector', ''],
+  ['perpendicular', 'Drop perpendicular', 'E'],
+  ['atDistance', 'Point at distance', 'D'],
+  ['midpoint', 'Midpoint', ''],
+  ['circle', 'Circle', 'C'],
+  ['arc', 'Arc', 'A'],
+  ['polygon', 'Polygon (vertices or regular)', 'Y'],
+  ['hypercycle', 'Hypercycle', 'H'],
+  ['horocycle', 'Horocycle', 'O'],
+  ['commonPerp', 'Common perpendicular', 'X'],
+  ['reflect', 'Reflect', 'F'],
+  ['rotate', 'Rotate', ''],
+  ['translate', 'Translate', 'S'],
+  ['newIsometry', 'New isometry', ''],
+  ['applyIsometry', 'Apply isometry', 'I'],
+  ['measure', 'Measure', 'R'],
+  ['tessellation', '{P,Q} tessellation', ''],
+  ['triangleTiling', '(p,q,r) triangle tiling', ''],
+  ['generalizedTriangle', 'Generalized triangle', ''],
+  ['coordinateGrid', 'Coordinate grid', 'N'],
+  ['fundamental', 'Group action', ''],
+  ['text', 'Text', 'T'],
+  ['label', 'Label', 'L'],
+  ['delete', 'Delete', 'Del'],
 ];
 /* BEGIN GENERATED HYPERBOLIC ICONS */
 const GENERATED_ICONS={
@@ -53,35 +147,216 @@ const GENERATED_ICONS={
  delete:"<path class=\"st\" d=\"M2.6 4H13.4M6 4V2.4H10V4M4 4L4.9 14.2H11.1L12 4M6.6 6.6V11.8M9.4 6.6V11.8\"/>"
 };
 /* END GENERATED HYPERBOLIC ICONS */
-const ICONS={...GENERATED_ICONS};
-function updateSnapButton(){const b=$('snapToggle');if(!b)return;const unsnapped=!state.snap;b.classList.toggle('active',unsnapped);b.setAttribute('aria-pressed',String(unsnapped));b.setAttribute('aria-checked',String(unsnapped));}
-function toggleSnap(){state.snap=!state.snap;hoverCandidate=null;snapPreview=null;snapAttachments=[];updateSnapButton();if(state.snap&&lastPointer)updatePickerHover(lastPointer);else schedule();}
-function buildSnapToolControl(grid){const b=document.createElement('button');b.type='button';b.id='snapToggle';b.className='tool';b.setAttribute('role','switch');b.setAttribute('aria-label','Unsnap');b.setAttribute('aria-checked','false');b.dataset.tip='Unsnap';b.dataset.description='Turn snapping off independently of the selected construction tool';b.innerHTML='<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON snapToggle --><path class="st" d="M2.2 12.8L13.8 3.2"/><path class="st thin" d="M4.2 3.4L8 8" style="stroke-dasharray:1.6 1.6"/><circle class="sf result" cx="4.2" cy="3.4" r="1.3"/><!-- END GENERATED BUTTON ICON snapToggle --></svg>';grid.appendChild(b);updateSnapButton();}
-let movePlaneActive=false;
-function syncMovePlaneButton(){const button=$('movePlaneBtn');if(button){button.setAttribute('aria-pressed',String(movePlaneActive));button.classList.toggle('active',movePlaneActive);}const canvas=$('canvas');if(canvas){if(movePlaneActive)canvas.style.cursor=drag?.kind==='recentre'?'grabbing':'grab';else canvas.style.removeProperty('cursor');}}
-function setMovePlane(on){movePlaneActive=!!on;syncMovePlaneButton();if(movePlaneActive)passiveMessage('Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.');}
-function buildViewToolGroup(section,grid){
- section.id='groupView';section.classList.add('view-tools');grid.insertAdjacentHTML('beforeend',"   <button class=\"tool\" id=\"fitBtn\" data-tip=\"Zoom to fit\" data-description=\"Fit the model and figure in the canvas\" data-shortcut=\"Ctrl+0\" aria-label=\"Zoom to fit (Ctrl+0)\"><svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><!-- GENERATED BUTTON ICON fitBtn --><path class=\"st\" d=\"M2.4 6V2.4H6M10 2.4h3.6V6M13.6 10v3.6H10M6 13.6H2.4V10\"/><circle class=\"st thin\" cx=\"8\" cy=\"8\" r=\"2.6\"/><!-- END GENERATED BUTTON ICON fitBtn --></svg></button>" );
- const move=document.createElement('button');move.type='button';move.className='tool';move.id='movePlaneBtn';move.dataset.tip='Move plane: drag to move the hyperbolic plane; Shift+drag rotates (also Alt+drag with any tool)';move.setAttribute('aria-label',move.dataset.tip);move.setAttribute('aria-pressed','false');move.innerHTML='<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON movePlaneBtn --><path class="st" d="M4.5 9.6V4.4A1.1 1.1 0 0 1 6.7 4.4V7.6V2.9A1.1 1.1 0 0 1 9 2.9V7.6V3.3A1.1 1.1 0 0 1 11.3 3.3V7.6V4.9A1.1 1.1 0 0 1 13.6 4.9V9.6C13.6 12.2 12.2 14.6 9.6 14.6H8.1C6.6 14.6 5.6 13.9 4.8 12.8L2.7 10C2.1 9.2 3.1 8.2 3.9 8.8L4.5 9.6"/><path class="st thin" d="M7.9 7.6V9.8M10.2 7.6V9.8"/><!-- END GENERATED BUTTON ICON movePlaneBtn --></svg>';grid.appendChild(move);
- const centre=document.createElement('button');centre.type='button';centre.className='tool';centre.id='centreSelectionBtn';centre.dataset.tip='Centre on selection';centre.dataset.description='Centre on selection (or Alt+drag the plane)';centre.setAttribute('aria-label','Centre on selection');centre.innerHTML='<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON centreSelectionBtn --><path class="st thin" d="M8 1.7A6.3 6.3 0 1 1 7.99 1.7"/><path class="st thin" d="M7.1 8H8.9M8 7.1V8.9"/><path class="st result" d="M11.4 4.6L8.71 7.29"/><path class="st result" d="M9.19 5.37L8.71 7.29L10.63 6.81"/><circle class="sf" cx="11.4" cy="4.6" r="1.25"/><!-- END GENERATED BUTTON ICON centreSelectionBtn --></svg>';grid.appendChild(centre);
- for(const[id,label,tip]of[['zoomInBtn','+','Zoom in'],['zoomOutBtn','−','Zoom out']]){const button=document.createElement('button');button.type='button';button.className='tool';button.id=id;button.textContent=label;button.dataset.tip=tip;button.dataset.description=tip+' about the canvas centre';button.setAttribute('aria-label',tip);grid.appendChild(button);}grid.insertAdjacentHTML('beforeend',"   <button class=\"tool\" id=\"themeBtn\" data-tip=\"Dark mode\" data-description=\"Switch between light and dark colours\" data-shortcut=\"\" aria-label=\"Dark mode\" aria-pressed=\"false\"><svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><!-- GENERATED BUTTON ICON themeBtn --><path class=\"st\" d=\"M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z\"/><!-- END GENERATED BUTTON ICON themeBtn --></svg></button>");
+const ICONS = { ...GENERATED_ICONS };
+function updateSnapButton() {
+  const b = $('snapToggle');
+  if (!b) return;
+  const unsnapped = !state.snap;
+  b.classList.toggle('active', unsnapped);
+  b.setAttribute('aria-pressed', String(unsnapped));
+  b.setAttribute('aria-checked', String(unsnapped));
 }
-function buildHeaderViewControls(){const section=document.createElement('section'),grid=document.createElement('div');grid.className='iconbar view-tools';grid.id='topViewGroup';grid.setAttribute('aria-label','View');buildViewToolGroup(section,grid);$('modelSwitch').insertAdjacentElement('afterend',grid);}
-let sideCollapsed=false;try{sideCollapsed=localStorage.getItem('hyperfig.sideCollapsed')==='true';}catch(e){}
-function setSideCollapsed(collapsed){sideCollapsed=!!collapsed;try{localStorage.setItem('hyperfig.sideCollapsed',String(sideCollapsed));}catch(e){}$('app').dataset.sideCollapsed=String(sideCollapsed);const button=$('sideCollapse');button.setAttribute('aria-expanded',String(!sideCollapsed));button.dataset.tip=sideCollapsed?'Show right panel':'Hide right panel';button.setAttribute('aria-label',button.dataset.tip);button.textContent=sideCollapsed?'«':'»';const tip=$('toolTip');if(tip.style.display==='block'&&button.getAttribute('aria-describedby')==='toolTip')tip.innerHTML=tooltipMarkup(button.dataset.tip,'',button.dataset.description);maintainFit();schedule();}
-const TOOL_GROUPS=[
- ['Select',['select']],
- ['Points',['point','atDistance','midpoint']],
- ['Lines',['geodesic','segment','ray','bisector','angleBisector','perpendicular','commonPerp','arc']],
- ['Curves',['circle','hypercycle','horocycle']],
- ['Shapes',['polygon','tessellation','triangleTiling','generalizedTriangle','coordinateGrid','fundamental']],
- ['Transform',['reflect','rotate','translate','newIsometry','applyIsometry']],
- ['Edit',['text','label','measure','delete']]
+function toggleSnap() {
+  state.snap = !state.snap;
+  hoverCandidate = null;
+  snapPreview = null;
+  snapAttachments = [];
+  updateSnapButton();
+  if (state.snap && lastPointer) updatePickerHover(lastPointer);
+  else schedule();
+}
+function buildSnapToolControl(grid) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'snapToggle';
+  b.className = 'tool';
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-label', 'Unsnap');
+  b.setAttribute('aria-checked', 'false');
+  b.dataset.tip = 'Unsnap';
+  b.dataset.description = 'Turn snapping off independently of the selected construction tool';
+  b.innerHTML =
+    '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON snapToggle --><path class="st" d="M2.2 12.8L13.8 3.2"/><path class="st thin" d="M4.2 3.4L8 8" style="stroke-dasharray:1.6 1.6"/><circle class="sf result" cx="4.2" cy="3.4" r="1.3"/><!-- END GENERATED BUTTON ICON snapToggle --></svg>';
+  grid.appendChild(b);
+  updateSnapButton();
+}
+let movePlaneActive = false;
+function syncMovePlaneButton() {
+  const button = $('movePlaneBtn');
+  if (button) {
+    button.setAttribute('aria-pressed', String(movePlaneActive));
+    button.classList.toggle('active', movePlaneActive);
+  }
+  const canvas = $('canvas');
+  if (canvas) {
+    if (movePlaneActive) canvas.style.cursor = drag?.kind === 'recentre' ? 'grabbing' : 'grab';
+    else canvas.style.removeProperty('cursor');
+  }
+}
+function setMovePlane(on) {
+  movePlaneActive = !!on;
+  syncMovePlaneButton();
+  if (movePlaneActive)
+    passiveMessage(
+      'Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.'
+    );
+}
+function buildViewToolGroup(section, grid) {
+  section.id = 'groupView';
+  section.classList.add('view-tools');
+  grid.insertAdjacentHTML(
+    'beforeend',
+    '   <button class="tool" id="fitBtn" data-tip="Zoom to fit" data-description="Fit the model and figure in the canvas" data-shortcut="Ctrl+0" aria-label="Zoom to fit (Ctrl+0)"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON fitBtn --><path class=\"st\" d=\"M2.4 6V2.4H6M10 2.4h3.6V6M13.6 10v3.6H10M6 13.6H2.4V10\"/><circle class=\"st thin\" cx=\"8\" cy=\"8\" r=\"2.6\"/><!-- END GENERATED BUTTON ICON fitBtn --></svg></button>'
+  );
+  const move = document.createElement('button');
+  move.type = 'button';
+  move.className = 'tool';
+  move.id = 'movePlaneBtn';
+  move.dataset.tip =
+    'Move plane: drag to move the hyperbolic plane; Shift+drag rotates (also Alt+drag with any tool)';
+  move.setAttribute('aria-label', move.dataset.tip);
+  move.setAttribute('aria-pressed', 'false');
+  move.innerHTML =
+    '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON movePlaneBtn --><path class="st" d="M4.5 9.6V4.4A1.1 1.1 0 0 1 6.7 4.4V7.6V2.9A1.1 1.1 0 0 1 9 2.9V7.6V3.3A1.1 1.1 0 0 1 11.3 3.3V7.6V4.9A1.1 1.1 0 0 1 13.6 4.9V9.6C13.6 12.2 12.2 14.6 9.6 14.6H8.1C6.6 14.6 5.6 13.9 4.8 12.8L2.7 10C2.1 9.2 3.1 8.2 3.9 8.8L4.5 9.6"/><path class="st thin" d="M7.9 7.6V9.8M10.2 7.6V9.8"/><!-- END GENERATED BUTTON ICON movePlaneBtn --></svg>';
+  grid.appendChild(move);
+  const centre = document.createElement('button');
+  centre.type = 'button';
+  centre.className = 'tool';
+  centre.id = 'centreSelectionBtn';
+  centre.dataset.tip = 'Centre on selection';
+  centre.dataset.description = 'Centre on selection (or Alt+drag the plane)';
+  centre.setAttribute('aria-label', 'Centre on selection');
+  centre.innerHTML =
+    '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON centreSelectionBtn --><path class="st thin" d="M8 1.7A6.3 6.3 0 1 1 7.99 1.7"/><path class="st thin" d="M7.1 8H8.9M8 7.1V8.9"/><path class="st result" d="M11.4 4.6L8.71 7.29"/><path class="st result" d="M9.19 5.37L8.71 7.29L10.63 6.81"/><circle class="sf" cx="11.4" cy="4.6" r="1.25"/><!-- END GENERATED BUTTON ICON centreSelectionBtn --></svg>';
+  grid.appendChild(centre);
+  for (const [id, label, tip] of [
+    ['zoomInBtn', '+', 'Zoom in'],
+    ['zoomOutBtn', '−', 'Zoom out'],
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tool';
+    button.id = id;
+    button.textContent = label;
+    button.dataset.tip = tip;
+    button.dataset.description = tip + ' about the canvas centre';
+    button.setAttribute('aria-label', tip);
+    grid.appendChild(button);
+  }
+  grid.insertAdjacentHTML(
+    'beforeend',
+    '   <button class="tool" id="themeBtn" data-tip="Dark mode" data-description="Switch between light and dark colours" data-shortcut="" aria-label="Dark mode" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><!-- GENERATED BUTTON ICON themeBtn --><path class=\"st\" d=\"M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z\"/><!-- END GENERATED BUTTON ICON themeBtn --></svg></button>'
+  );
+}
+function buildHeaderViewControls() {
+  const section = document.createElement('section'),
+    grid = document.createElement('div');
+  grid.className = 'iconbar view-tools';
+  grid.id = 'topViewGroup';
+  grid.setAttribute('aria-label', 'View');
+  buildViewToolGroup(section, grid);
+  $('modelSwitch').insertAdjacentElement('afterend', grid);
+}
+let sideCollapsed = false;
+try {
+  sideCollapsed = localStorage.getItem('hyperfig.sideCollapsed') === 'true';
+} catch (e) {}
+function setSideCollapsed(collapsed) {
+  sideCollapsed = !!collapsed;
+  try {
+    localStorage.setItem('hyperfig.sideCollapsed', String(sideCollapsed));
+  } catch (e) {}
+  $('app').dataset.sideCollapsed = String(sideCollapsed);
+  const button = $('sideCollapse');
+  button.setAttribute('aria-expanded', String(!sideCollapsed));
+  button.dataset.tip = sideCollapsed ? 'Show right panel' : 'Hide right panel';
+  button.setAttribute('aria-label', button.dataset.tip);
+  button.textContent = sideCollapsed ? '«' : '»';
+  const tip = $('toolTip');
+  if (tip.style.display === 'block' && button.getAttribute('aria-describedby') === 'toolTip')
+    tip.innerHTML = tooltipMarkup(button.dataset.tip, '', button.dataset.description);
+  maintainFit();
+  schedule();
+}
+const TOOL_GROUPS = [
+  ['Select', ['select']],
+  ['Points', ['point', 'atDistance', 'midpoint']],
+  [
+    'Lines',
+    [
+      'geodesic',
+      'segment',
+      'ray',
+      'bisector',
+      'angleBisector',
+      'perpendicular',
+      'commonPerp',
+      'arc',
+    ],
+  ],
+  ['Curves', ['circle', 'hypercycle', 'horocycle']],
+  [
+    'Shapes',
+    [
+      'polygon',
+      'tessellation',
+      'triangleTiling',
+      'generalizedTriangle',
+      'coordinateGrid',
+      'fundamental',
+    ],
+  ],
+  ['Transform', ['reflect', 'rotate', 'translate', 'newIsometry', 'applyIsometry']],
+  ['Edit', ['text', 'label', 'measure', 'delete']],
 ];
-const SHORTCUTS=Object.fromEntries(TOOLS.filter(t=>t[2]).map(t=>[t[0],t[2]]));
-const HINTS={select:'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',point:'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',geodesic:'Choose two points (blank clicks create them).',segment:'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',ray:'Two points: start point, then direction point. Or enter an exact CCW angle, choose the origin, then choose a geodesic or ray.',midpoint:'Choose two points, or one segment. Ideal endpoints have no midpoint.',bisector:'Choose two points.',angleBisector:'Choose a point on one ray, the vertex, then a point on the other ray.',perpendicular:'Choose a point, then a geodesic.',atDistance:'Choose origin point, then geodesic. Enter the exact distance above before finishing.',circle:'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',arc:'Choose a curve, then two points on/near it.',polygon:'Choose Vertices or Regular. Vertices are clicked in order; Regular supports centre-first and centre-and-angle construction.',hypercycle:'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',horocycle:'Choose an ideal point; then a point, or enter a Busemann level above.',commonPerp:'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',reflect:'Choose an object, then the mirror geodesic.',rotate:'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',translate:'Choose an object, then a geodesic; use exact quantity for the translation distance.',measure:'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',tessellation:'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',generalizedTriangle:'Enter the pattern and three data, Solve, then click to place the generalized triangle.',triangleTiling:'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',text:'Click anywhere to place text; $...$ for formulas; Enter to finish.',fundamental:'Choose Known surface, Glue my own polygon, Reflection {P,Q} or Reflection (p,q,r). Use the Group tab for layers, systoles, wrapping and orbits.',label:'Choose an object and enter a LaTeX-ish label.',delete:'Choose an object; its dependents are deleted too.'};
-HINTS.regularPolygon='Choose centre and first vertex, or centre and interior angle. Set Sides and, in angle mode, an angle from 0 up to the Euclidean bound. Place at centre uses circumradius 1 in first-vertex mode.';
-HINTS.coordinateGrid='Choose polar, Fermi or horocyclic spacing and construct a linked, exactly spaced coordinate grid.';
-HINTS.newIsometry='Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
-HINTS.select='Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle View → Move plane. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
-HINTS.applyIsometry='Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';
+const SHORTCUTS = Object.fromEntries(TOOLS.filter((t) => t[2]).map((t) => [t[0], t[2]]));
+const HINTS = {
+  select:
+    'Click or drag a selection rectangle. Space+drag/middle-drag pans; wheel scrolls; Ctrl+wheel zooms. Home recentres.',
+  point:
+    'Click to place a point. Select it to edit exact x/y formulas. Click the boundary for an ideal point.',
+  geodesic: 'Choose two points (blank clicks create them).',
+  segment: 'Choose two endpoints (blank clicks create them). Only that geodesic segment is drawn.',
+  ray: 'Two points: start point, then direction point. Or enter an exact CCW angle, choose the origin, then choose a geodesic or ray.',
+  midpoint: 'Choose two points, or one segment. Ideal endpoints have no midpoint.',
+  bisector: 'Choose two points.',
+  angleBisector: 'Choose a point on one ray, the vertex, then a point on the other ray.',
+  perpendicular: 'Choose a point, then a geodesic.',
+  atDistance:
+    'Choose origin point, then geodesic. Enter the exact distance above before finishing.',
+  circle:
+    'Centre-radius: choose centre then radius point; an exact quantity overrides the second radius. Through-3 mode: choose three points.',
+  arc: 'Choose a curve, then two points on/near it.',
+  polygon:
+    'Choose Vertices or Regular. Vertices are clicked in order; Regular supports centre-first and centre-and-angle construction.',
+  hypercycle:
+    'Choose a base geodesic. With an exact quantity it finishes there; otherwise choose a point to set distance.',
+  horocycle: 'Choose an ideal point; then a point, or enter a Busemann level above.',
+  commonPerp:
+    'Shortest segment between two ultraparallel geodesics; intersecting/asymptotic cases are reported explicitly.',
+  reflect: 'Choose an object, then the mirror geodesic.',
+  rotate:
+    'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',
+  translate: 'Choose an object, then a geodesic; use exact quantity for the translation distance.',
+  measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
+  tessellation: 'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',
+  generalizedTriangle:
+    'Enter the pattern and three data, Solve, then click to place the generalized triangle.',
+  triangleTiling:
+    'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',
+  text: 'Click anywhere to place text; $...$ for formulas; Enter to finish.',
+  fundamental:
+    'Choose Known surface, Glue my own polygon, Reflection {P,Q} or Reflection (p,q,r). Use the Group tab for layers, systoles, wrapping and orbits.',
+  label: 'Choose an object and enter a LaTeX-ish label.',
+  delete: 'Choose an object; its dependents are deleted too.',
+};
+HINTS.regularPolygon =
+  'Choose centre and first vertex, or centre and interior angle. Set Sides and, in angle mode, an angle from 0 up to the Euclidean bound. Place at centre uses circumradius 1 in first-vertex mode.';
+HINTS.coordinateGrid =
+  'Choose polar, Fermi or horocyclic spacing and construct a linked, exactly spaced coordinate grid.';
+HINTS.newIsometry =
+  'Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
+HINTS.select =
+  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle View → Move plane. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
+HINTS.applyIsometry =
+  'Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';

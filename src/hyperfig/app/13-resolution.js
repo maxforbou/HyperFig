@@ -1,38 +1,325 @@
-function resolve(id,stack=new Set()){
- if(renderCache.has(id))return renderCache.get(id);const o=objectById(id);if(!o)return null;if(stack.has(id))throw Error('Dependency cycle at '+id);stack.add(id);
- const P=i=>{const r=resolve(o.parents[i],stack);return r&&r.point}, G=i=>{const r=resolve(o.parents[i],stack);return r&&r.geo};let r=null;
- try{switch(o.type){
- case'point':{let p;if(o.staticPoint)p=o.staticPoint;else if(o.mode==='midpoint'){let a,b;if(o.parents.length===1){const side=resolve(o.parents[0],stack);a=side.from;b=side.to;}else{a=P(0);b=P(1);}if(!a||!b)throw Error('Midpoint needs two endpoints');if(Math.abs(H.abs(a)-1)<1e-7||Math.abs(H.abs(b)-1)<1e-7)throw Error('No hyperbolic midpoint exists when either point is ideal.');p=H.geodesicMidpoint(H.geodesicFromPoints(a,b),a,b);}else if(o.mode==='onObject')p=projectPointOntoResult(pointValue(o),resolve(o.parents[0],stack));else if(o.mode==='intersection'){const near=pointValue(o);p=intersectionForResults(resolve(o.parents[0],stack),resolve(o.parents[1],stack),near);if(!p)throw Error('The two curves no longer meet inside the disk.');}else if(o.mode==='atDistance'){const a=P(0),g=G(1),f=H.canonical(g),x=f.phi(a).x,t=Math.tanh(H.artanh(x)+val(o.distance)/2);p=f.inv(H.C(t,0));}else p=pointValue(o);r={kind:'point',point:p};break;}
- case'segment':{const a=P(0),b=P(1),g=H.geodesicFromPoints(a,b);r={kind:'segment',points:H.geodesicSegmentSamples(g,a,b,48),from:a,to:b,geo:g};break;}
- case'ray':{const a=P(0);let end0,through;
-  if(o.mode==='angleFrom'){const carrier=resolve(o.parents[1],stack),g=carrier&&carrier.geo;if(!g)throw Error('Choose a geodesic or ray for the base direction.');const start=H.pointToGeodesic(a,g).foot,guide=carrier.kind==='ray'?carrier.through:o.direction<0?g.endpoints[0]:g.endpoints[1],t=H.rot(H.tangentAt(g,start,guide),val(o.angle)),b=H.add(start,H.scale(t,.2)),geo=H.geodesicFromPoints(start,b),f=H.canonical(geo),end=f.inv(H.C(f.phi(b).x>=f.phi(start).x?1:-1,0));r={kind:'ray',points:H.geodesicSegmentSamples(geo,start,end,48),from:start,to:end,through:b,geo,angle:o.angle,direction:o.direction};break;}
-  const b0=P(1),g0=H.geodesicFromPoints(a,b0),f0=H.canonical(g0);end0=f0.inv(H.C(f0.phi(b0).x>=f0.phi(a).x?1:-1,0));through=b0;r={kind:'ray',points:H.geodesicSegmentSamples(g0,a,end0,48),from:a,to:end0,through,geo:g0};break;}
- case'geodesic':{if(o.staticGeo){r={kind:'geodesic',geo:o.staticGeo,from:o.staticGeo.endpoints[0],to:o.staticGeo.endpoints[1]};break;}let a,b;
-  if(o.mode==='angleFrom'){const carrier=resolve(o.parents[1],stack);a=P(0);const g=carrier&&carrier.geo;if(!g)throw Error('Choose a geodesic or ray for the base direction.');const start=H.pointToGeodesic(a,g).foot,guide=carrier.kind==='ray'?carrier.through:o.direction<0?g.endpoints[0]:g.endpoints[1],t=H.rot(H.tangentAt(g,start,guide),val(o.angle));b=H.add(start,H.scale(t,.2));r={kind:'geodesic',geo:H.geodesicFromPoints(start,b),from:start,to:b,angle:o.angle,direction:o.direction};break;}
-  if(o.mode==='bisector'){const u=P(0),v=P(1),base=H.geodesicFromPoints(u,v),f=H.canonical(base),x=f.phi(u).x,y=f.phi(v).x,m=f.inv(H.C(Math.tanh((H.artanh(x)+H.artanh(y))/2),0)),z=f.phi(m).x;let q=Math.abs(z)<1e-8?{diameter:true,endpoints:[H.C(0,1),H.C(0,-1)]}:null;if(!q){const c=H.C(1/z,0),rr=Math.sqrt(Math.max(0,H.abs2(c)-1));q=H.geodesicFromPoints(H.C(c.x,rr),H.C(c.x,-rr));}a=f.inv(q.endpoints[0]);b=f.inv(q.endpoints[1]);}
-  else if(o.mode==='angleBisector'){const u=P(0),v=P(1),w=P(2),f=z=>H.mobiusMinus(z,v),du=H.unit(f(u)),dw=H.unit(f(w)),d=H.unit(H.add(du,dw));a=v;b=H.mobiusPlus(v,d);}
-  else if(o.mode==='perpendicular'){a=P(0);b=H.pointToGeodesic(a,G(1)).foot;}
-  else{a=P(0);b=P(1);}r={kind:'geodesic',geo:H.geodesicFromPoints(a,b),from:a,to:b};break;}
- case'circle':{if(o.mode==='three'){const cc=H.circleThroughThree(P(0),P(1),P(2));r={kind:'circle',center:cc.center,radius:cc.radius,circle:cc.euclidean,radiusExpr:null};}else{const c=P(0),radius=val(o.radius),circle=H.hyperbolicCircle(c,radius);r={kind:'circle',center:c,radius,circle,radiusExpr:o.radius};}break;}
- case'polygon':r={kind:'polygon',points:o.parents.map((_,i)=>P(i))};break;
- case'hypercycle':{const geo=G(0),distance=o.distance?val(o.distance):H.pointToGeodesic(P(1),geo).distance;r={kind:'hypercycle',hypercycle:H.hypercycle(geo,distance),distance};break;}
- case'horocycle':{const xi=P(0),point=o.level?H.scale(xi,1-2*Math.exp(-val(o.level))/(1+Math.exp(-val(o.level)))):P(1);r={kind:'horocycle',horocycle:H.horocycle(xi,point),point,level:o.level};break;}
- case'commonPerp':r={kind:'commonPerp',...H.commonPerpendicular(G(0),G(1))};break;
- case'arc':{const base=resolve(o.parents[0],stack),a=P(1),b=P(2),branches=samplesFor(base);let best=[];for(const branch of branches){const ia=nearestIndex(branch,a),ib=nearestIndex(branch,b);const direct=[];if(ia<=ib)for(let i=ia;i<=ib;i++)direct.push(branch[i]);else for(let i=ia;i>=ib;i--)direct.push(branch[i]);const wrap=ia<=ib?[...branch.slice(ia),...branch.slice(0,ib+1)]:[...branch.slice(ib),...branch.slice(0,ia+1)];best=wrap.length&&wrap.length<direct.length?wrap:direct;if(best.length)break;}r={kind:'arc',points:base.geo?H.geodesicSegmentSamples(base.geo,a,b,24):best,from:a,to:b,geo:base.geo};break;}
- case'freeGeometry':r=o.staticResult||null;break;
- case'isometry':r={kind:'isometry',mode:o.mode,transform:isometryTransform(o,stack)};break;
- case'image':{const src=resolve(o.parents[0],stack),tr=transformFunction(o);r=transformResult(src,tr);break;}
- case'measure':r=measureResult(o);break;
- case'text':{const at=textPosition(o);r=at?{kind:'text',point:at.point,text:String(o.text??''),math:!!o.math}:{kind:'text',missing:true,text:String(o.text??''),math:!!o.math};break;}
- case'tessellation':r={kind:'tessellation',tessellation:regularTilingResult(o)};break;
- case'wrappedGeodesic':r=wrappedGeodesicResult(o);break;
- case'groupImage':{const src=resolve(o.parents[0]),domain=resolve(o.parents[1]);let transform=ISO.identity();for(const k of o.word||[]){const pair=domain.pairs[Math.abs(k)-1];transform=ISO.compose(transform,groupWordMap(pair,domain.domain,k<0));}r=transformResult(src,z=>ISO.apply(transform,z));break;}
- case'groupOrbit':r={kind:'groupOrbit',depth:o.depth,clipMode:o.clipMode};break;
- case'triangleTiling':r={kind:'triangleTiling',tiling:triangleTilingResult(o),draw:o.draw||'triangles',colouring:o.colouring||'checkerboard',shadeABC:!!o.shadeABC};break;
- case'coordinateGrid':{const grid=gridResolve(o);r={kind:'coordinateGrid',mode:o.mode,items:grid.items,showAxis:o.axisMain};break;}
- case'gtri':r={kind:'gtri',solution:o.solution,internal:o.internal};break;
- case'fundamental':r=domainResult(o);break;
- default:r=null;
- }}catch(e){r={kind:'error',error:e.message};}
- stack.delete(id);renderCache.set(id,r);return r;
+function resolve(id, stack = new Set()) {
+  if (renderCache.has(id)) return renderCache.get(id);
+  const o = objectById(id);
+  if (!o) return null;
+  if (stack.has(id)) throw Error('Dependency cycle at ' + id);
+  stack.add(id);
+  const P = (i) => {
+      const r = resolve(o.parents[i], stack);
+      return r && r.point;
+    },
+    G = (i) => {
+      const r = resolve(o.parents[i], stack);
+      return r && r.geo;
+    };
+  let r = null;
+  try {
+    switch (o.type) {
+      case 'point': {
+        let p;
+        if (o.staticPoint) p = o.staticPoint;
+        else if (o.mode === 'midpoint') {
+          let a, b;
+          if (o.parents.length === 1) {
+            const side = resolve(o.parents[0], stack);
+            a = side.from;
+            b = side.to;
+          } else {
+            a = P(0);
+            b = P(1);
+          }
+          if (!a || !b) throw Error('Midpoint needs two endpoints');
+          if (Math.abs(H.abs(a) - 1) < 1e-7 || Math.abs(H.abs(b) - 1) < 1e-7)
+            throw Error('No hyperbolic midpoint exists when either point is ideal.');
+          p = H.geodesicMidpoint(H.geodesicFromPoints(a, b), a, b);
+        } else if (o.mode === 'onObject')
+          p = projectPointOntoResult(pointValue(o), resolve(o.parents[0], stack));
+        else if (o.mode === 'intersection') {
+          const near = pointValue(o);
+          p = intersectionForResults(
+            resolve(o.parents[0], stack),
+            resolve(o.parents[1], stack),
+            near
+          );
+          if (!p) throw Error('The two curves no longer meet inside the disk.');
+        } else if (o.mode === 'atDistance') {
+          const a = P(0),
+            g = G(1),
+            f = H.canonical(g),
+            x = f.phi(a).x,
+            t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
+          p = f.inv(H.C(t, 0));
+        } else p = pointValue(o);
+        r = { kind: 'point', point: p };
+        break;
+      }
+      case 'segment': {
+        const a = P(0),
+          b = P(1),
+          g = H.geodesicFromPoints(a, b);
+        r = {
+          kind: 'segment',
+          points: H.geodesicSegmentSamples(g, a, b, 48),
+          from: a,
+          to: b,
+          geo: g,
+        };
+        break;
+      }
+      case 'ray': {
+        const a = P(0);
+        let end0, through;
+        if (o.mode === 'angleFrom') {
+          const carrier = resolve(o.parents[1], stack),
+            g = carrier && carrier.geo;
+          if (!g) throw Error('Choose a geodesic or ray for the base direction.');
+          const start = H.pointToGeodesic(a, g).foot,
+            guide =
+              carrier.kind === 'ray'
+                ? carrier.through
+                : o.direction < 0
+                  ? g.endpoints[0]
+                  : g.endpoints[1],
+            t = H.rot(H.tangentAt(g, start, guide), val(o.angle)),
+            b = H.add(start, H.scale(t, 0.2)),
+            geo = H.geodesicFromPoints(start, b),
+            f = H.canonical(geo),
+            end = f.inv(H.C(f.phi(b).x >= f.phi(start).x ? 1 : -1, 0));
+          r = {
+            kind: 'ray',
+            points: H.geodesicSegmentSamples(geo, start, end, 48),
+            from: start,
+            to: end,
+            through: b,
+            geo,
+            angle: o.angle,
+            direction: o.direction,
+          };
+          break;
+        }
+        const b0 = P(1),
+          g0 = H.geodesicFromPoints(a, b0),
+          f0 = H.canonical(g0);
+        end0 = f0.inv(H.C(f0.phi(b0).x >= f0.phi(a).x ? 1 : -1, 0));
+        through = b0;
+        r = {
+          kind: 'ray',
+          points: H.geodesicSegmentSamples(g0, a, end0, 48),
+          from: a,
+          to: end0,
+          through,
+          geo: g0,
+        };
+        break;
+      }
+      case 'geodesic': {
+        if (o.staticGeo) {
+          r = {
+            kind: 'geodesic',
+            geo: o.staticGeo,
+            from: o.staticGeo.endpoints[0],
+            to: o.staticGeo.endpoints[1],
+          };
+          break;
+        }
+        let a, b;
+        if (o.mode === 'angleFrom') {
+          const carrier = resolve(o.parents[1], stack);
+          a = P(0);
+          const g = carrier && carrier.geo;
+          if (!g) throw Error('Choose a geodesic or ray for the base direction.');
+          const start = H.pointToGeodesic(a, g).foot,
+            guide =
+              carrier.kind === 'ray'
+                ? carrier.through
+                : o.direction < 0
+                  ? g.endpoints[0]
+                  : g.endpoints[1],
+            t = H.rot(H.tangentAt(g, start, guide), val(o.angle));
+          b = H.add(start, H.scale(t, 0.2));
+          r = {
+            kind: 'geodesic',
+            geo: H.geodesicFromPoints(start, b),
+            from: start,
+            to: b,
+            angle: o.angle,
+            direction: o.direction,
+          };
+          break;
+        }
+        if (o.mode === 'bisector') {
+          const u = P(0),
+            v = P(1),
+            base = H.geodesicFromPoints(u, v),
+            f = H.canonical(base),
+            x = f.phi(u).x,
+            y = f.phi(v).x,
+            m = f.inv(H.C(Math.tanh((H.artanh(x) + H.artanh(y)) / 2), 0)),
+            z = f.phi(m).x;
+          let q =
+            Math.abs(z) < 1e-8 ? { diameter: true, endpoints: [H.C(0, 1), H.C(0, -1)] } : null;
+          if (!q) {
+            const c = H.C(1 / z, 0),
+              rr = Math.sqrt(Math.max(0, H.abs2(c) - 1));
+            q = H.geodesicFromPoints(H.C(c.x, rr), H.C(c.x, -rr));
+          }
+          a = f.inv(q.endpoints[0]);
+          b = f.inv(q.endpoints[1]);
+        } else if (o.mode === 'angleBisector') {
+          const u = P(0),
+            v = P(1),
+            w = P(2),
+            f = (z) => H.mobiusMinus(z, v),
+            du = H.unit(f(u)),
+            dw = H.unit(f(w)),
+            d = H.unit(H.add(du, dw));
+          a = v;
+          b = H.mobiusPlus(v, d);
+        } else if (o.mode === 'perpendicular') {
+          a = P(0);
+          b = H.pointToGeodesic(a, G(1)).foot;
+        } else {
+          a = P(0);
+          b = P(1);
+        }
+        r = { kind: 'geodesic', geo: H.geodesicFromPoints(a, b), from: a, to: b };
+        break;
+      }
+      case 'circle': {
+        if (o.mode === 'three') {
+          const cc = H.circleThroughThree(P(0), P(1), P(2));
+          r = {
+            kind: 'circle',
+            center: cc.center,
+            radius: cc.radius,
+            circle: cc.euclidean,
+            radiusExpr: null,
+          };
+        } else {
+          const c = P(0),
+            radius = val(o.radius),
+            circle = H.hyperbolicCircle(c, radius);
+          r = { kind: 'circle', center: c, radius, circle, radiusExpr: o.radius };
+        }
+        break;
+      }
+      case 'polygon':
+        r = { kind: 'polygon', points: o.parents.map((_, i) => P(i)) };
+        break;
+      case 'hypercycle': {
+        const geo = G(0),
+          distance = o.distance ? val(o.distance) : H.pointToGeodesic(P(1), geo).distance;
+        r = { kind: 'hypercycle', hypercycle: H.hypercycle(geo, distance), distance };
+        break;
+      }
+      case 'horocycle': {
+        const xi = P(0),
+          point = o.level
+            ? H.scale(xi, 1 - (2 * Math.exp(-val(o.level))) / (1 + Math.exp(-val(o.level))))
+            : P(1);
+        r = { kind: 'horocycle', horocycle: H.horocycle(xi, point), point, level: o.level };
+        break;
+      }
+      case 'commonPerp':
+        r = { kind: 'commonPerp', ...H.commonPerpendicular(G(0), G(1)) };
+        break;
+      case 'arc': {
+        const base = resolve(o.parents[0], stack),
+          a = P(1),
+          b = P(2),
+          branches = samplesFor(base);
+        let best = [];
+        for (const branch of branches) {
+          const ia = nearestIndex(branch, a),
+            ib = nearestIndex(branch, b);
+          const direct = [];
+          if (ia <= ib) for (let i = ia; i <= ib; i++) direct.push(branch[i]);
+          else for (let i = ia; i >= ib; i--) direct.push(branch[i]);
+          const wrap =
+            ia <= ib
+              ? [...branch.slice(ia), ...branch.slice(0, ib + 1)]
+              : [...branch.slice(ib), ...branch.slice(0, ia + 1)];
+          best = wrap.length && wrap.length < direct.length ? wrap : direct;
+          if (best.length) break;
+        }
+        r = {
+          kind: 'arc',
+          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : best,
+          from: a,
+          to: b,
+          geo: base.geo,
+        };
+        break;
+      }
+      case 'freeGeometry':
+        r = o.staticResult || null;
+        break;
+      case 'isometry':
+        r = { kind: 'isometry', mode: o.mode, transform: isometryTransform(o, stack) };
+        break;
+      case 'image': {
+        const src = resolve(o.parents[0], stack),
+          tr = transformFunction(o);
+        r = transformResult(src, tr);
+        break;
+      }
+      case 'measure':
+        r = measureResult(o);
+        break;
+      case 'text': {
+        const at = textPosition(o);
+        r = at
+          ? { kind: 'text', point: at.point, text: String(o.text ?? ''), math: !!o.math }
+          : { kind: 'text', missing: true, text: String(o.text ?? ''), math: !!o.math };
+        break;
+      }
+      case 'tessellation':
+        r = { kind: 'tessellation', tessellation: regularTilingResult(o) };
+        break;
+      case 'wrappedGeodesic':
+        r = wrappedGeodesicResult(o);
+        break;
+      case 'groupImage': {
+        const src = resolve(o.parents[0]),
+          domain = resolve(o.parents[1]);
+        let transform = ISO.identity();
+        for (const k of o.word || []) {
+          const pair = domain.pairs[Math.abs(k) - 1];
+          transform = ISO.compose(transform, groupWordMap(pair, domain.domain, k < 0));
+        }
+        r = transformResult(src, (z) => ISO.apply(transform, z));
+        break;
+      }
+      case 'groupOrbit':
+        r = { kind: 'groupOrbit', depth: o.depth, clipMode: o.clipMode };
+        break;
+      case 'triangleTiling':
+        r = {
+          kind: 'triangleTiling',
+          tiling: triangleTilingResult(o),
+          draw: o.draw || 'triangles',
+          colouring: o.colouring || 'checkerboard',
+          shadeABC: !!o.shadeABC,
+        };
+        break;
+      case 'coordinateGrid': {
+        const grid = gridResolve(o);
+        r = { kind: 'coordinateGrid', mode: o.mode, items: grid.items, showAxis: o.axisMain };
+        break;
+      }
+      case 'gtri':
+        r = { kind: 'gtri', solution: o.solution, internal: o.internal };
+        break;
+      case 'fundamental':
+        r = domainResult(o);
+        break;
+      default:
+        r = null;
+    }
+  } catch (e) {
+    r = { kind: 'error', error: e.message };
+  }
+  stack.delete(id);
+  renderCache.set(id, r);
+  return r;
 }
