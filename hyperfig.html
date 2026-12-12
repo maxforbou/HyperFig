@@ -24539,6 +24539,7 @@ function beginPlaneDrag(ev) {
     baseMotion,
     inverse: ISO.inverse(baseMotion),
     startRaw: sceneInversePoint(rawFromScreen(p)),
+    startScreenRaw: rawFromScreen(p),
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
@@ -24687,11 +24688,14 @@ function moveDrag(ev) {
     return;
   }
   if (drag.kind === 'recentre') {
-    const q = ISO.apply(drag.inverse, rawFromScreen(p));
+    // Work in screen-model coordinates (after the base motion) so that the grabbed point
+    // stays under the cursor: the new motion maps the grabbed point to the cursor's point.
+    const q = rawFromScreen(p),
+      q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
     const motion = drag.rotate
-      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(drag.startRaw.y, drag.startRaw.x))
-      : diskTranslation(drag.startRaw, q);
+      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
+      : diskTranslation(q0, q);
     state.view.motion = ISO.compose(motion, drag.baseMotion);
     renderCache.clear();
     schedule();
