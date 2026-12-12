@@ -4,7 +4,7 @@
 
 Edit HyperFig through `src/hyperfig/manifest.mjs` and the source files it lists in order.
 The HTML/CSS/KaTeX surroundings live in `src/hyperfig/template/`; classic-script application
-code lives in `src/hyperfig/app/`. The existing canonical engines in `scripts/` are direct
+code lives in `src/hyperfig/app/`. The canonical shared engines in `src/shared/` are direct
 manifest inputs, not copies to fork or edit separately in a generated page.
 
 `hyperfig.html` is a generated, self-contained offline deliverable. Do not hand-edit its
@@ -23,7 +23,7 @@ must pass `node --check`. `hypertrig.html` remains a separately maintained stand
 only its existing shared engine/diagram regions are synchronized by the scripts below.
 
 - Edit shared GTRI, diagram, triangle, group-domain, or group-action code in their canonical
-  `scripts/*.js` files. Run the corresponding `node scripts/sync-*.mjs` command, then verify
+  `src/shared/*.js` files. Run the corresponding `node scripts/sync-*.mjs` command, then verify
   it with `--check`. These commands assemble HyperFig from source; the GTRI and diagram
   commands also update HyperTrig's shared block.
 - The owner draws icons in `scripts/icons.py`, producing `scripts/icons.json`. Apply them with
@@ -36,6 +36,21 @@ only its existing shared engine/diagram regions are synchronized by the scripts 
 Run `git diff --check`, all sync/icon checks, and both complete suites before committing.
 The ordinary `file://` artifacts remain `hyperfig.html`, `hypertrig.html`, and `docs.html` at
 the repository root; the build adds no runtime server, package, fetch, or module requirement.
+
+## Formatting
+
+Install the pinned formatter dependencies after checking out the repository and whenever the
+lockfile changes:
+
+```sh
+npm install
+```
+
+After editing JavaScript source or test files, run `npm run format`. Check formatting without
+writing with `npm run format:check`; the main test suite enforces this check. Formatting covers
+`src/`, the JavaScript tools in `scripts/`, and `test.mjs`. It excludes the generated triangle
+surface data and preserves every generated icon region verbatim, so those generated regions
+must still be changed only through their established generators.
 
 ## Round workflow
 

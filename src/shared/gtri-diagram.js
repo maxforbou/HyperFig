@@ -1,0 +1,408 @@
+// Shared, engine-driven labelled generalized-triangle diagrams for both offline pages.
+// No toolbar icons are generated here: these are larger explanatory panel figures.
+(function (root) {
+  'use strict';
+  const NAMES = ['α', 'β', 'γ', 'a', 'b', 'c'],
+    PLAIN = {
+      III: [0.7, 0.8, 0.9],
+      IIA: [1.2, 1, 0],
+      IAA: [1.2, 0, 0],
+      AAA: [0, 0, 0],
+      IIU: [1.2, 1.2, 0.6],
+      IAU: [1.3, 0, 0.7],
+      AAU: [0, 0, 0.8],
+      IUU: [1.3, 0.7, 0.8],
+      AUU: [0, 0.9, 0.9],
+      UUU: [0.9, 0.9, 0.9],
+    };
+  const CROSSED = { IIU: [0.08, 3.02, 1.73], IUU: [3, 0.08, 1.73], UUU: [0.68, 2.03, 0.68] };
+  const engine = () => root.GTRI || (typeof GTRI !== 'undefined' ? GTRI : null);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
+    unit = (x, y) => {
+      const r = Math.hypot(x, y);
+      return r > 1e-12 ? { x: x / r, y: y / r } : { x: 0, y: 0 };
+    };
+  const K = (z) => {
+    const d = 1 + z.x * z.x + z.y * z.y;
+    return { x: (2 * z.x) / d, y: (2 * z.y) / d };
+  };
+  const pair = (a, b) => a && b && Math.hypot(a.x - b.x, a.y - b.y) > 1e-7;
+  function idealEnds(n) {
+    const a = n[0] / Math.hypot(n[0], n[1]),
+      b = n[1] / Math.hypot(n[0], n[1]),
+      h = n[2] / Math.hypot(n[0], n[1]),
+      w = Math.sqrt(Math.max(0, 1 - h * h));
+    return [
+      { x: h * a - w * b, y: h * b + w * a },
+      { x: h * a + w * b, y: h * b - w * a },
+    ];
+  }
+  function outline(f) {
+    const pts = [];
+    for (const i of [0, 2, 1])
+      for (const z of [f.sides[i].a, f.sides[i].b])
+        if (z && (!pts.length || Math.hypot(pts.at(-1).x - z.x, pts.at(-1).y - z.y) > 1e-8))
+          pts.push(z);
+    while (pts.length > 1 && !pair(pts[0], pts.at(-1))) pts.pop();
+    return pts.map(K);
+  }
+  function candidates(name, crossed) {
+    if ((crossed ? CROSSED : PLAIN)[name]) return [(crossed ? CROSSED : PLAIN)[name]];
+    return [...name].map((_, i) => [0.7, 0.95, 1.15, 0.08, 3.02, 3, 0.08].map((v) => [i, v]));
+  }
+  function figure(name, crossed) {
+    if (typeof name !== 'string' || !/^[IUA]{3}$/.test(name))
+      throw Error('Unknown pattern ' + name);
+    // A vertex-specific toggle may produce a noncanonical permutation such as UIU.
+    // The engine accepts a definition object with the same types, so labels never move.
+    const pattern = engine().patterns.some((p) => p.name === name)
+      ? name
+      : {
+          name,
+          types: [...name],
+          ideal: [...name].filter((t) => t === 'A').length,
+          dof: 3 - [...name].filter((t) => t === 'A').length,
+          crossable: name.includes('U'),
+        };
+    if (crossed && !name.includes('U'))
+      throw Error('No crossed representative is available for this pattern.');
+    for (const v of candidates(name, crossed)) {
+      let f;
+      try {
+        f = engine().figure({ pattern, crossed: !!crossed, gramCrossed: !!crossed, vertices: v });
+      } catch (e) {
+        continue;
+      }
+      if (!crossed || f.crossings.some(Boolean)) return f;
+    }
+    // In particular, a zero-turned ideal vertex needs data accepted by the solver, not just
+    // any positive angle and distance. Use exact solver results for the representative too.
+    const v = [...name].map((t) => (t === 'A' ? 0 : t === 'I' ? 0.8 : 0.9)),
+      solved = engine().solve(pattern, !!crossed, v);
+    if (solved.ok) {
+      const f = engine().figure(solved.solutions[0]);
+      if (!crossed || f.crossings.some(Boolean)) return f;
+    }
+    // Arbitrary permutations of I/U/A need a wider representative search too.
+    // Keep it deterministic: diagram snapshots must be stable between render calls.
+    let seed = 0x9e3779b9;
+    for (let attempt = 0; attempt < 2000; attempt++) {
+      const next = () => {
+        seed = (1664525 * seed + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const v = [...name].map((t) =>
+        t === 'I' ? 0.04 + 3.05 * next() : t === 'U' ? 0.005 + 3.0 * next() : 0
+      );
+      let f;
+      try {
+        f = engine().figure({ pattern, crossed: !!crossed, gramCrossed: !!crossed, vertices: v });
+      } catch (e) {
+        continue;
+      }
+      if (!crossed || f.crossings.some(Boolean)) return f;
+    }
+    throw Error('Representative figure unavailable for ' + (crossed ? '×' : '') + name);
+  }
+  function feature(k, name, type, point, extra = {}) {
+    return {
+      index: k < 3 ? k : k - 3,
+      key: name,
+      name,
+      type,
+      colour: type === 'side' ? '#1769aa' : 'var(--draw-accent)',
+      ...extra,
+    };
+  }
+  function tangent(f, k, end) {
+    const q = f.points[k],
+      other =
+        end ||
+        f.sides.flatMap((s) => (s.line === k ? [s.a, s.b] : [])).find((z) => z && pair(z, q));
+    if (!other) return { x: 1, y: 0 };
+    return unit(other.x - q.x, other.y - q.y);
+  }
+  function data(name, crossed = false) {
+    const f = figure(name, crossed),
+      types = [...name],
+      corners = outline(f),
+      points = corners.concat(
+        f.points.filter(Boolean).map(K),
+        f.feet.filter(Boolean).flatMap((x) => x.map((y) => K(y.point)))
+      );
+    let radius = 1.08;
+    for (const q of points) radius = Math.max(radius, Math.hypot(q.x, q.y) * 1.05);
+    radius = clamp(radius, 1.08, 1.6);
+    const S = 70 / radius,
+      T = (q) => ({ x: 80 + S * q.x, y: 80 - S * q.y }),
+      features = [],
+      marks = [],
+      lines = [];
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = idealEnds(f.normals[i]);
+      lines.push({ a: T(a), b: T(b) });
+    }
+    const centroid = corners.length
+      ? corners.reduce(
+          (s, q) => ({ x: s.x + q.x / corners.length, y: s.y + q.y / corners.length }),
+          { x: 0, y: 0 }
+        )
+      : { x: 0, y: 0 };
+    for (let k = 0; k < 3; k++) {
+      const name = NAMES[k],
+        type = types[k];
+      if (type === 'I') {
+        const at = K(f.points[k]),
+          t1 = tangent(f, k, f.sides.find((s) => s.line === k)?.a),
+          t2 = tangent(f, k, f.sides.find((s) => s.line === k)?.b),
+          a = Math.atan2(t1.y, t1.x),
+          b = Math.atan2(t2.y, t2.x),
+          delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        const arc = Array.from({ length: 21 }, (_, j) => {
+          const x = a + (delta * j) / 20;
+          return { x: at.x + 0.095 * Math.cos(x), y: at.y + 0.095 * Math.sin(x) };
+        }).map(T);
+        const mid = arc[Math.floor(arc.length / 2)],
+          dir = unit(mid.x - 80, mid.y - 80);
+        features.push(
+          feature(k, name, 'vertex', T(at), {
+            location: 'angle',
+            anchor: { x: mid.x + dir.x * 12, y: mid.y + dir.y * 12 },
+          })
+        );
+        marks.push({ kind: 'path', feature: k, points: arc });
+      } else if (type === 'A') {
+        const q = K(f.points[k]),
+          at = T(q),
+          dir = unit(at.x - centroid.x, at.y - centroid.y);
+        features.push(
+          feature(k, name, 'vertex', at, {
+            location: 'cusp',
+            anchor: { x: at.x + dir.x * 13, y: at.y + dir.y * 13 },
+          })
+        );
+        marks.push({ kind: 'cusp', feature: k, point: at });
+      } else {
+        const feet = f.feet[k].map((x) => K(x.point)),
+          a = T(feet[0]),
+          b = T(feet[1]),
+          mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+          dir = unit(mid.x - centroid.x, mid.y - centroid.y);
+        features.push(
+          feature(k, name, 'vertex', mid, {
+            location: 'perpendicular',
+            anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
+          })
+        );
+        marks.push({ kind: 'perpendicular', feature: k, a, b });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = f.sides[i],
+        a = side.a && K(side.a),
+        b = side.b && K(side.b),
+        mid = pair(a, b)
+          ? T({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+          : T(K(side.geodesic ? side.geodesic.mid : side.a)),
+        dir = unit(mid.x - centroid.x, mid.y - centroid.y),
+        infinite = !pair(a, b);
+      features.push(
+        feature(i + 3, NAMES[i + 3], 'side', mid, {
+          location: 'side',
+          anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
+          infinite,
+          line: i,
+        })
+      );
+      marks.push({ kind: 'side', feature: i + 3, a, b, infinite: a ? T(a) : null, line: lines[i] });
+    }
+    for (const f of features)
+      f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
+    clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
+    return { pattern: name, crossed, types, f, corners: corners.map(T), lines, features, marks };
+  }
+  function turn(a, b, c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  }
+  function segmentHitsBox(a, b, box) {
+    const inside = (q) =>
+      q.x >= box.left && q.x <= box.right && q.y >= box.top && q.y <= box.bottom;
+    if (inside(a) || inside(b)) return true;
+    const corners = [
+      { x: box.left, y: box.top },
+      { x: box.right, y: box.top },
+      { x: box.right, y: box.bottom },
+      { x: box.left, y: box.bottom },
+    ];
+    for (let i = 0; i < 4; i++) {
+      const c = corners[i],
+        d = corners[(i + 1) % 4],
+        s1 = turn(a, b, c),
+        s2 = turn(a, b, d),
+        s3 = turn(c, d, a),
+        s4 = turn(c, d, b);
+      if (
+        s1 === 0 &&
+        c.x >= Math.min(a.x, b.x) &&
+        c.x <= Math.max(a.x, b.x) &&
+        c.y >= Math.min(a.y, b.y) &&
+        c.y <= Math.max(a.y, b.y)
+      )
+        return true;
+      if (
+        s2 === 0 &&
+        d.x >= Math.min(a.x, b.x) &&
+        d.x <= Math.max(a.x, b.x) &&
+        d.y >= Math.min(a.y, b.y) &&
+        d.y <= Math.max(a.y, b.y)
+      )
+        return true;
+      if (s1 * s2 < 0 && s3 * s4 < 0) return true;
+    }
+    return false;
+  }
+  function clearLabelAnchors(d) {
+    // Labels have a small painted glyph box, not just a nominal point anchor. Search
+    // outwards, retaining the engine's anchors as a direction cue but not as line contact.
+    const prior = [];
+    for (const [index, f] of d.features.entries()) {
+      const m = d.marks[index],
+        base =
+          m.kind === 'path'
+            ? m.points[Math.floor(m.points.length / 2)]
+            : m.kind === 'cusp'
+              ? m.point
+              : m.kind === 'side'
+                ? { x: (m.line.a.x + m.line.b.x) / 2, y: (m.line.a.y + m.line.b.y) / 2 }
+                : m.kind === 'perpendicular'
+                  ? { x: (m.a.x + m.b.x) / 2, y: (m.a.y + m.b.y) / 2 }
+                  : { x: (m.a.x + m.b.x) / 2, y: (m.a.y + m.b.y) / 2 };
+      const halfW = f.type === 'side' ? (f.infinite ? 12 : 8) : 7,
+        halfH = 7;
+      const preferred =
+          f.type === 'side'
+            ? unit(base.x - 80, base.y - 80)
+            : unit(f.anchor.x - base.x, f.anchor.y - base.y),
+        direction =
+          preferred.x || preferred.y ? preferred : unit(f.anchor.x - base.x, f.anchor.y - base.y),
+        angle = Math.atan2(direction.y, direction.x),
+        directions = Array.from({ length: 12 }, (_, i) => ({
+          x: Math.cos(angle + (i * Math.PI) / 6),
+          y: Math.sin(angle + (i * Math.PI) / 6),
+        }));
+      const segments = d.corners
+        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
+        .concat(d.lines.map((l) => [l.a, l.b]));
+      let chosen = null;
+      outer: for (const dir of directions)
+        for (let distance = 16; distance <= 68; distance += 4) {
+          const candidate = {
+            x: clamp(base.x + dir.x * distance, 10 + halfW, 150 - halfW),
+            y: clamp(base.y + dir.y * distance, 11 + halfH, 149 - halfH),
+          };
+          const box = {
+            left: candidate.x - halfW,
+            right: candidate.x + halfW,
+            top: candidate.y - halfH,
+            bottom: candidate.y + halfH,
+          };
+          if (
+            prior.some(
+              (other) =>
+                !(
+                  other.right < box.left ||
+                  box.right < other.left ||
+                  other.bottom < box.top ||
+                  box.bottom < other.top
+                )
+            )
+          )
+            continue;
+          if (segments.some(([a, b]) => segmentHitsBox(a, b, box))) continue;
+          chosen = { candidate, box };
+          break outer;
+        }
+      if (chosen) {
+        f.anchor = chosen.candidate;
+        prior.push(chosen.box);
+      }
+    }
+  }
+  const fixed = (x) => Number(x.toFixed(2));
+  const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
+  function svg(name, crossed = false, opts = {}) {
+    const d = data(name, crossed),
+      colour = '#1769aa',
+      out = [
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="${crossed ? 'Crossed ' : ''}${name} labelled hyperbolic construction" data-gtri-diagram="${crossed ? '×' : ''}${name}">`,
+        '<title>' + (crossed ? '×' : '') + name + ': vertex and side labels</title>',
+      ];
+    out.push(
+      '<defs><clipPath id="gtri-panel-clip"><rect x="2" y="2" width="156" height="156"/></clipPath></defs><g clip-path="url(#gtri-panel-clip)">'
+    );
+    for (const l of d.lines)
+      out.push(
+        `<line x1="${fixed(l.a.x)}" y1="${fixed(l.a.y)}" x2="${fixed(l.b.x)}" y2="${fixed(l.b.y)}" stroke="currentColor" stroke-opacity=".34" stroke-width="1.1" fill="none"/>`
+      );
+    out.push('</g>');
+    if (d.corners.length >= 3)
+      out.push(
+        `<polygon points="${d.corners.map(pt).join(' ')}" fill="var(--draw-accent)" fill-opacity=".1" stroke="var(--draw-accent)" stroke-width="1.2" fill-rule="nonzero"/>`
+      );
+    for (const [i, f] of d.features.entries()) {
+      out.push(
+        `<g class="gtri-diagram-feature" data-gd-feature="${f.name}" data-gd-type="${f.type}" data-gd-index="${f.index}" style="--gd-color:${f.colour}">`
+      );
+      const m = d.marks[i];
+
+      if (m.kind === 'path')
+        out.push(
+          `<path class="gtri-angle" d="M${m.points.map(pt).join(' L')}" fill="none" stroke="var(--gd-color)" stroke-width="1.3"/>`
+        );
+      if (m.kind === 'cusp')
+        out.push(
+          `<circle class="gtri-cusp" cx="${fixed(m.point.x)}" cy="${fixed(m.point.y)}" r="3.1" fill="var(--panel)" stroke="var(--gd-color)" stroke-width="1.5"/>`
+        );
+      if (m.kind === 'perpendicular')
+        out.push(
+          `<line class="gtri-perpendicular" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.4" stroke-dasharray="4 2.7"/>`
+        );
+      if (m.kind === 'side' && pair(m.a, m.b))
+        out.push(
+          `<line class="gtri-side" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.2"/>`
+        );
+      out.push(
+        `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite ? '∞' : ''}</text></g>`
+      );
+    }
+    out.push('</svg>');
+    return out.join('');
+  }
+  function bind(host, fields) {
+    const result = new Map(fields.map((f) => [f.dataset.gdFeature, f]));
+    const on = (name, active) => {
+      host
+        .querySelectorAll('[data-gd-feature]')
+        .forEach((e) => e.classList.toggle('is-active', active && e.dataset.gdFeature === name));
+      for (const [key, field] of result) {
+        const activeOne = active && key === name;
+        field.closest('label')?.classList.toggle('is-active', activeOne);
+        if (activeOne) field.setAttribute('data-highlighted', 'true');
+        else delete field.dataset.highlighted;
+      }
+      host.dataset.activeFeature = active ? name : '';
+    };
+    host.querySelectorAll('[data-gd-feature]').forEach((e) => {
+      e.addEventListener('pointerenter', () => on(e.dataset.gdFeature, true));
+      e.addEventListener('pointerleave', () => on('', false));
+    });
+    for (const [key, field] of result) {
+      field.addEventListener('pointerenter', () => on(key, true));
+      field.addEventListener('pointerleave', () => on('', false));
+      field.addEventListener('focus', () => on(key, true));
+      field.addEventListener('blur', () => on('', false));
+    }
+    return on;
+  }
+  root.GTRIDiagram = { NAMES, figure, data, svg, bind };
+})(typeof window !== 'undefined' ? window : globalThis);
