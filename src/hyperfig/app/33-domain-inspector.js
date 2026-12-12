@@ -33,13 +33,7 @@ function groupTypeText(o, r) {
     pairs = r?.pairs || o.sidePairs || [],
     custom = o.type === 'fundamental' && o.preset === 'custom' && pairs.length;
   if (!generators.length && !custom) return '';
-  // ISO.pairMap's reflection flag chooses the conjugated endpoint-matching map, not the
-  // quotient type. Direct holomorphic generators (reflection === false) are Fuchsian.
-  const reversing = custom
-    ? pairs.some((pair) => pair.reflected)
-    : o.kind === 'saved'
-      ? generators.some((generator) => generator.map?.reflection)
-      : generators.some((generator) => generator.map?.reflection === false);
+  const reversing = generators.some((generator) => generator.map?.reflection === true);
   let text = reversing
     ? 'Contains orientation-reversing elements'
     : 'Fuchsian (orientation-preserving)';

@@ -2775,6 +2775,49 @@ test('Round 72 group-domain engine stays in sync and its preset topology and are
   for (const c of kv.cycles) close(c.sum, H.TAU, 3e-9, 'Klein cycle angle sum');
 });
 
+test('Round 105 preset generators are hyperbolic and reverse each paired side’s endpoint order', () => {
+  for (const [key, genus, sides] of [
+    ['bolza', 2, 8],
+    ['g3', 3, 12],
+    ['klein', 3, 14],
+  ]) {
+    const d = DOMAIN.preset(key, genus),
+      generators = [...DOMAIN.augmentPairs(d.points, d.pairs).values()];
+    assert(
+      d.points.length === sides && generators.length === sides,
+      key + ' has one directed generator per side'
+    );
+    for (const generator of generators) {
+      assert(
+        generator.map.reflection === false && ISO.info(generator.map).kind === 'hyperbolic',
+        key + ' generator ' + generator.index + ' must be holomorphic and hyperbolic'
+      );
+    }
+    for (const pair of d.pairs) {
+      const { source: s, target: t, map } = pair,
+        A = d.points[s],
+        B = d.points[(s + 1) % sides],
+        targetStart = d.points[t],
+        targetEnd = d.points[(t + 1) % sides];
+      close(H.dist(ISO.apply(map, A), targetEnd), 0, 1e-11, key + ' A maps to D');
+      close(H.dist(ISO.apply(map, B), targetStart), 0, 1e-11, key + ' B maps to C');
+      for (const [actual, expected] of [
+        [ISO.apply(ISO.inverse(map), targetStart), B],
+        [ISO.apply(ISO.inverse(map), targetEnd), A],
+      ])
+        close(H.dist(actual, expected), 0, 1e-10, key + ' inverse reverses target endpoints');
+      const expected = ISO.pairMap(A, B, targetEnd, targetStart, false),
+        probe = C(0.123, -0.045);
+      close(H.dist(ISO.apply(map, probe), ISO.apply(expected, probe)), 0, 1e-11);
+    }
+    const v = DOMAIN.validateSurface(d.points, d.pairs);
+    assert(
+      v.valid && v.type === 'closed' && v.cycles.every((c) => Math.abs(c.sum - H.TAU) < 1e-7),
+      key + ' holomorphic pairings retain closed 2π cycles'
+    );
+  }
+});
+
 test('Round 72 normal forms preserve random group words through length twelve', () => {
   let seed = 0x72d04a1;
   const random = () => {
@@ -14319,6 +14362,7 @@ else {
             const r = fr.resolve(o.id);
             curves.push({
               id: o.id,
+              closed: r.closed,
               pieces: r.pieces.length,
               length: r.length,
               trace: r.traceLength,
@@ -14376,7 +14420,7 @@ else {
           close(x.trace, expected.target, 1e-9, cfg.preset + ' ' + expected.word + ' trace length');
           close(x.error, 0, 1e-9, cfg.preset + ' ' + expected.word + ' agreement');
           assert(
-            x.pieces === expected.pieces && x.fallback === !!expected.fallback,
+            x.closed && x.pieces === expected.pieces && x.fallback === !!expected.fallback,
             `${cfg.preset} ${expected.word} pieces/fallback: ${JSON.stringify(x)}`
           );
           if (expected.sides)
@@ -17881,6 +17925,7 @@ else {
           cfg.preset + ' paper numbering: ' + JSON.stringify(initial)
         );
         await page.click('[data-tab="group"]');
+        await round104SettleView(page);
         await page.selectOption('#domainPanelLabels', 'letters');
         await page.waitForFunction((expected) => {
           const o = HyperFig.state.objects[0];
@@ -22471,6 +22516,33 @@ else {
         (await page.textContent('#groupTypeInfo')) === 'Group: Fuchsian (orientation-preserving).',
         'Bolza reads as an orientation-preserving Fuchsian group'
       );
+      const bolzaMaps = await page.evaluate(() => {
+        const r = resolve(HyperFig.state.objects[0].id);
+        return {
+          generators: r.generators.map((generator) => ({
+            reflected: generator.map.reflection,
+            kind: ISO.info(generator.map).kind,
+          })),
+          pairErrors: r.pairs.map((pair) =>
+            Math.max(
+              H.dist(
+                ISO.apply(pair.map, r.domain[pair.source]),
+                r.domain[(pair.target + 1) % r.domain.length]
+              ),
+              H.dist(
+                ISO.apply(pair.map, r.domain[(pair.source + 1) % r.domain.length]),
+                r.domain[pair.target]
+              )
+            )
+          ),
+        };
+      });
+      assert(
+        bolzaMaps.generators.length === 8 &&
+          bolzaMaps.generators.every((g) => !g.reflected && g.kind === 'hyperbolic') &&
+          bolzaMaps.pairErrors.every((error) => error < 1e-10),
+        'all eight T2.1 generators are holomorphic hyperbolics with reversed endpoint order'
+      );
       const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
         parent: element.parentElement.id,
         visible: element.offsetParent !== null,
@@ -22513,11 +22585,9 @@ else {
         Object.assign(window, { round105Polygon: polygon.id, round105Domain: domain.id });
       });
       await page.waitForFunction(() =>
-        document
-          .getElementById('groupTypeInfo')
-          ?.textContent.includes('Contains orientation-reversing elements')
+        document.getElementById('groupTypeInfo')?.textContent.includes('orientable, genus 2')
       );
-      const flipping = await page.evaluate(() => {
+      const preserving = await page.evaluate(() => {
         const r = resolve(HyperFig.state.objects.find((o) => o.preset === 'custom').id);
         return {
           type: document.getElementById('groupTypeInfo').textContent,
@@ -22526,15 +22596,23 @@ else {
           flags: HyperFig.state.objects
             .find((o) => o.preset === 'custom')
             .sidePairs.map((pair) => pair.reflected),
+          generators: r.generators.map((generator) => ({
+            reflected: generator.map.reflection,
+            kind: ISO.info(generator.map).kind,
+          })),
+          validation: r.validation,
         };
       });
       assert(
-        flipping.type ===
-          'Group: Contains orientation-reversing elements · non-orientable, genus 4.' &&
-          flipping.visible &&
-          flipping.height > 0 &&
-          flipping.flags.every((flag) => flag),
-        'validated reflected pairings report the non-orientable surface and all stored directions'
+        preserving.type === 'Group: Fuchsian (orientation-preserving) · orientable, genus 2.' &&
+          preserving.visible &&
+          preserving.height > 0 &&
+          preserving.flags.every((flag) => flag) &&
+          preserving.generators.every((g) => !g.reflected && g.kind === 'hyperbolic') &&
+          preserving.validation.valid &&
+          preserving.validation.type === 'closed' &&
+          preserving.validation.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
+        'unflipped pairings are validated holomorphic generators of an orientable surface'
       );
       await page.evaluate(() => {
         HyperFig.selected = new Set([window.round105Polygon]);
@@ -22551,19 +22629,38 @@ else {
         showTab('group');
         renderGroupPanel();
       });
-      await page.waitForFunction(
-        () =>
-          document
-            .getElementById('groupTypeInfo')
-            ?.textContent.includes('Contains orientation-reversing elements') &&
-          !document.getElementById('groupTypeInfo')?.textContent.includes('genus')
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('non-orientable, genus 4')
       );
+      const flipped = await page.evaluate(() => {
+        const r = resolve(window.round105Domain);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          reflected: r.pairs.map((pair) => pair.map.reflection),
+          kind: ISO.info(r.pairs[0].map).kind,
+          validation: r.validation,
+          area: H.polygonArea(r.domain),
+          start: ISO.apply(r.pairs[0].map, r.domain[0]),
+          end: ISO.apply(r.pairs[0].map, r.domain[1]),
+          expectedStart: r.domain[4],
+          expectedEnd: r.domain[5],
+        };
+      });
       assert(
-        (await page.textContent('#groupTypeInfo')) ===
-          'Group: Contains orientation-reversing elements.',
-        'a flip updates the stored direction and withholds genus if validation fails'
+        flipped.type ===
+          'Group: Contains orientation-reversing elements · non-orientable, genus 4.' &&
+          flipped.reflected[0] &&
+          flipped.reflected.slice(1).every((value) => !value) &&
+          flipped.kind === 'glide' &&
+          flipped.validation.valid &&
+          flipped.validation.type === 'closed' &&
+          flipped.validation.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7) &&
+          Math.abs(flipped.area - 4 * Math.PI) < 1e-8 &&
+          H.dist(flipped.start, flipped.expectedStart) < 1e-10 &&
+          H.dist(flipped.end, flipped.expectedEnd) < 1e-10,
+        'a flipped pair is anti-holomorphic A→C, B→D on a validated non-orientable genus-4 surface'
       );
-      const closedNonOrientable = await page.evaluate(() => {
+      const restoredOrientable = await page.evaluate(() => {
         const data = HyperFigApp.getScene();
         data.objects = [];
         data.nextId = 1;
@@ -22597,24 +22694,24 @@ else {
         };
       });
       assert(
-        closedNonOrientable.validation.type === 'closed' &&
-          closedNonOrientable.validation.valid &&
-          closedNonOrientable.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
-        'flipped octagon is a closed surface with 2π cycles'
+        restoredOrientable.validation.type === 'closed' &&
+          restoredOrientable.validation.valid &&
+          restoredOrientable.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
+        'the restored octagon is a closed surface with 2π cycles'
       );
       assert(
-        Math.abs(closedNonOrientable.area - 4 * Math.PI) < 1e-8 &&
-          closedNonOrientable.type ===
-            'Group: Contains orientation-reversing elements · non-orientable, genus 4.',
-        'non-orientable genus is 2 − χ = 2 + Area/(2π) = 4'
+        Math.abs(restoredOrientable.area - 4 * Math.PI) < 1e-8 &&
+          restoredOrientable.type ===
+            'Group: Fuchsian (orientation-preserving) · orientable, genus 2.',
+        'orientable genus is 1 − χ/2 = 1 + Area/(4π) = 2'
       );
-      const flippedVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
+      const restoredVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
         visible: element.offsetParent !== null,
         height: element.getBoundingClientRect().height,
       }));
       assert(
-        flippedVisible.visible && flippedVisible.height > 0,
-        'the flipped gluing type and genus are visible in the Group tab'
+        restoredVisible.visible && restoredVisible.height > 0,
+        'the restored gluing type and genus remain visible in the Group tab'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {

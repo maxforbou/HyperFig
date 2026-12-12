@@ -30,6 +30,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ### Fixed
+- Corrected surface side pairings: the default reversed-endpoint maps are holomorphic and hyperbolic, while a flipped custom pair is anti-holomorphic. Group words, lifts, layers, vertex-cycle validation and type reporting now use those resolved maps.
 - Right-clicking a polygon interior now opens its context menu, and right-clicking with Polygon active no longer creates a point.
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
 - Corrected Drop perpendicular to use the main curve style by default.

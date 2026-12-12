@@ -340,12 +340,7 @@ function wrappedSuccess(o, pieces, crossings, closure, candidate) {
   };
 }
 function groupWordMap(pair, polygon, invert = false) {
-  const a = polygon[pair.source],
-    b = polygon[(pair.source + 1) % polygon.length],
-    c = polygon[pair.target],
-    d = polygon[(pair.target + 1) % polygon.length],
-    map = ISO.pairMap(a, b, d, c, false);
-  return invert ? ISO.inverse(map) : map;
+  return invert ? ISO.inverse(pair.map) : pair.map;
 }
 function axisFromWord(domainId, input) {
   const domain = resolve(domainId);
