@@ -793,7 +793,8 @@ function render() {
     state.styles.preset === 'plain' ? objectPaint({ style: 'main' }).stroke : 'var(--disk)';
   if (state.view.model === 'band') {
     for (const y of [-Math.PI / 2, Math.PI / 2]) {
-      const a = toScreen(H.fromBand(H.C(0, y)));
+      // Chart coordinates: the boundary is fixed furniture, not moved with the plane.
+      const a = screenFromModel(H.C(0, y));
       el(
         'line',
         {
@@ -829,9 +830,9 @@ function render() {
       'line',
       {
         x1: 0,
-        y1: toScreen(H.fromUhp(H.C(0, 0))).y,
+        y1: screenFromModel(H.C(0, 0)).y,
         x2: w,
-        y2: toScreen(H.fromUhp(H.C(0, 0))).y,
+        y2: screenFromModel(H.C(0, 0)).y,
         stroke: boundaryInk,
         'stroke-width': 1.1,
         'data-boundary': '1',

@@ -20,11 +20,11 @@ function syncRecentre() {
     const c = boundaryOriginScreen();
     offscreen = c.x - s < 0 || c.x + s > w || c.y - s < 0 || c.y + s > h;
   } else if (state.view.model === 'halfplane') {
-    const y = toScreen(H.fromUhp(H.C(0, 0))).y;
+    const y = screenFromModel(H.C(0, 0)).y;
     offscreen = y < 0 || y > h;
   } else {
-    const a = toScreen(H.fromBand(H.C(0, -Math.PI / 2))).y,
-      b = toScreen(H.fromBand(H.C(0, Math.PI / 2))).y;
+    const a = screenFromModel(H.C(0, -Math.PI / 2)).y,
+      b = screenFromModel(H.C(0, Math.PI / 2)).y;
     offscreen = Math.min(a, b) < 0 || Math.max(a, b) > h;
   }
   const changed =
@@ -112,11 +112,11 @@ function modelOverlapsViewport() {
     return c.x + r > 0 && c.x - r < w && c.y + r > 0 && c.y - r < h;
   }
   if (state.view.model === 'halfplane') {
-    const y = toScreen(H.fromUhp(H.C(0, 0))).y;
+    const y = screenFromModel(H.C(0, 0)).y;
     return y > 0 && y < h;
   }
-  const a = toScreen(H.fromBand(H.C(0, -Math.PI / 2))).y,
-    b = toScreen(H.fromBand(H.C(0, Math.PI / 2))).y;
+  const a = screenFromModel(H.C(0, -Math.PI / 2)).y,
+    b = screenFromModel(H.C(0, Math.PI / 2)).y;
   return Math.max(a, b) > 0 && Math.min(a, b) < h;
 }
 function wheel(ev) {
@@ -140,7 +140,8 @@ function wheel(ev) {
   } else {
     const sx = ev.shiftKey && !dx ? dy : dx,
       sy = ev.shiftKey ? 0 : dy;
-    state.view.cx -= sx / state.view.scale;
+    // Scrolling right (positive deltaX) moves the view right, so the figure moves left.
+    state.view.cx += sx / state.view.scale;
     state.view.cy -= sy / state.view.scale;
   }
   if (!(ev.ctrlKey || ev.metaKey) || !modelOverlapsViewport()) clampPan();
