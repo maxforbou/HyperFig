@@ -45,7 +45,7 @@ const hyperBlock =
   marker.hyperBegin +
   '\nconst GENERATED_ICONS={\n' +
   Object.entries(icons)
-    .filter(([key]) => tools.has(key) || key === 'tessellation')
+    .filter(([key]) => tools.has(key))
     .map(([key, value]) => ` ${key}:${JSON.stringify(value)}`)
     .join(',\n') +
   '\n};\n' +
@@ -72,7 +72,7 @@ if (stale.length) {
     );
   for (const file of stale) writeAtomic(file, output[file]);
 }
-const count = Object.keys(icons).filter((key) => tools.has(key) || key === 'tessellation').length;
+const count = Object.keys(icons).filter((key) => tools.has(key)).length;
 syncHyperFig('Toolbar/model icons', [toolSource, templateSource]);
 console.log(
   JSON.stringify({ ok: true, icons: count, models: Object.keys(models).length, changed: stale })

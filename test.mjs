@@ -2249,7 +2249,7 @@ test('standard LaTeX colours parse exactly, preserve SVG hex and define the pape
     eq(got.value, value);
     eq(got.hex, hex);
   }
-  for (const input of ['', 'not-a-colour', 'red!101!black', '#12ab', 'red!70!bogus']) {
+  for (const input of ['', 'not-a-colour', 'red!101!black', '#12ab', 'red!70!correct']) {
     let message = '';
     try {
       parse(input);
@@ -22277,15 +22277,18 @@ else {
   test('Round 105 one Tiling button preserves both constructions and all legacy entry paths', async () => {
     const { browser, page, errors } = await launch();
     try {
-      const metadata = await page.evaluate(() => ({
-        count: TOOLS.length,
-        tiling: document.querySelectorAll('[data-tool="tiling"]').length,
-        optionGroups: document.querySelectorAll('[data-options-for="tiling"]').length,
-        old: document.querySelectorAll('[data-tool="tessellation"],[data-tool="triangleTiling"]')
-          .length,
-        sharedIcon: ICONS.tiling === ICONS.tessellation,
-        sources: [...document.getElementById('domainPreset').options].map((o) => o.value),
-      }));
+      const metadata = await page.evaluate(
+        (tessellationIcon) => ({
+          count: TOOLS.length,
+          tiling: document.querySelectorAll('[data-tool="tiling"]').length,
+          optionGroups: document.querySelectorAll('[data-options-for="tiling"]').length,
+          old: document.querySelectorAll('[data-tool="tessellation"],[data-tool="triangleTiling"]')
+            .length,
+          sharedIcon: ICONS.tiling === tessellationIcon,
+          sources: [...document.getElementById('domainPreset').options].map((o) => o.value),
+        }),
+        iconData.icons.tessellation
+      );
       assert(
         metadata.count === 29 &&
           metadata.tiling === 1 &&
@@ -22448,21 +22451,18 @@ else {
   test('Round 105 Group type uses resolved generators and updates custom orientability', async () => {
     const { browser, page, errors } = await launch();
     try {
-      const ids = await page.evaluate(() => {
-        const data = HyperFigApp.getScene();
-        data.objects = [];
-        data.nextId = 1;
-        HyperFigApp.loadScene(JSON.stringify(data));
-        const bolza = HyperFig.newObject('fundamental', {
-          parents: [],
-          preset: 'bolza',
-          kind: 'surface',
-          layers: 1,
-        });
+      await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('[data-tool="fundamental"]');
+      await page.selectOption('#domainPreset', 'known');
+      await page.selectOption('#knownFamily', 'triangleSurface');
+      await page.selectOption('#triangleSurface', 'T2.1');
+      await round104SettleView(page);
+      await page.locator('#canvas').click();
+      await page.evaluate(() => {
+        const bolza = HyperFig.state.objects[0];
         HyperFig.selected = new Set([bolza.id]);
         showTab('group');
         HyperFig.render();
-        return bolza.id;
       });
       await page.waitForFunction(() =>
         document.getElementById('groupTypeInfo')?.textContent.includes('Fuchsian')
@@ -22470,6 +22470,24 @@ else {
       assert(
         (await page.textContent('#groupTypeInfo')) === 'Group: Fuchsian (orientation-preserving).',
         'Bolza reads as an orientation-preserving Fuchsian group'
+      );
+      const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
+        parent: element.parentElement.id,
+        visible: element.offsetParent !== null,
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+        afterPicker: element.previousElementSibling.contains(
+          document.getElementById('groupDomainPicker')
+        ),
+      }));
+      assert(
+        bolzaVisible.parent === 'groupPanel' &&
+          bolzaVisible.visible &&
+          bolzaVisible.afterPicker &&
+          bolzaVisible.width > 0 &&
+          bolzaVisible.height > 0,
+        'the group type is visible in the Group tab under Working domain: ' +
+          JSON.stringify(bolzaVisible)
       );
       await page.evaluate(() => {
         const points = HyperDomain.preset('bolza').points,
@@ -22487,7 +22505,7 @@ else {
               [1, 5],
               [2, 6],
               [3, 7],
-            ].map(([source, target]) => ({ source, target, reflected: false })),
+            ].map(([source, target]) => ({ source, target, reflected: true })),
           });
         HyperFig.selected = new Set([domain.id]);
         renderGroupPanel();
@@ -22495,44 +22513,108 @@ else {
         Object.assign(window, { round105Polygon: polygon.id, round105Domain: domain.id });
       });
       await page.waitForFunction(() =>
-        document.getElementById('groupTypeInfo')?.textContent.includes('orientable, genus 2')
+        document
+          .getElementById('groupTypeInfo')
+          ?.textContent.includes('Contains orientation-reversing elements')
       );
-      const preserving = await page.evaluate(() => {
+      const flipping = await page.evaluate(() => {
         const r = resolve(HyperFig.state.objects.find((o) => o.preset === 'custom').id);
         return {
           type: document.getElementById('groupTypeInfo').textContent,
+          visible: document.getElementById('groupTypeInfo').offsetParent !== null,
+          height: document.getElementById('groupTypeInfo').getBoundingClientRect().height,
           flags: HyperFig.state.objects
             .find((o) => o.preset === 'custom')
             .sidePairs.map((pair) => pair.reflected),
         };
       });
       assert(
-        preserving.type === 'Group: Fuchsian (orientation-preserving) · orientable, genus 2.' &&
-          preserving.flags.every((flag) => !flag),
-        'all preserving custom gluings are Fuchsian and orientable'
+        flipping.type ===
+          'Group: Contains orientation-reversing elements · non-orientable, genus 4.' &&
+          flipping.visible &&
+          flipping.height > 0 &&
+          flipping.flags.every((flag) => flag),
+        'validated reflected pairings report the non-orientable surface and all stored directions'
       );
       await page.evaluate(() => {
         HyperFig.selected = new Set([window.round105Polygon]);
         setTool('fundamental');
-        HyperFig.render();
       });
+      await page.selectOption('#domainPreset', 'custom');
       await round104SettleView(page);
       await page.locator('[data-glue-arrow="0"]').first().click();
       await page.waitForFunction(
-        () => HyperFig.state.objects.find((o) => o.preset === 'custom').sidePairs[0].reflected
+        () => !HyperFig.state.objects.find((o) => o.preset === 'custom').sidePairs[0].reflected
       );
       await page.evaluate(() => {
         HyperFig.selected = new Set([window.round105Domain]);
         showTab('group');
         renderGroupPanel();
       });
-      await page.waitForFunction(() =>
-        document.getElementById('groupTypeInfo')?.textContent.includes('non-orientable, genus 2')
+      await page.waitForFunction(
+        () =>
+          document
+            .getElementById('groupTypeInfo')
+            ?.textContent.includes('Contains orientation-reversing elements') &&
+          !document.getElementById('groupTypeInfo')?.textContent.includes('genus')
       );
       assert(
         (await page.textContent('#groupTypeInfo')) ===
-          'Group: Contains orientation-reversing elements · non-orientable, genus 2.',
-        'flipping one identification updates the group type and orientability at once'
+          'Group: Contains orientation-reversing elements.',
+        'a flip updates the stored direction and withholds genus if validation fails'
+      );
+      const closedNonOrientable = await page.evaluate(() => {
+        const data = HyperFigApp.getScene();
+        data.objects = [];
+        data.nextId = 1;
+        HyperFigApp.loadScene(JSON.stringify(data));
+        const points = HyperDomain.preset('bolza').points,
+          vertices = points.map((z) => HyperFig.constructPoint(z)),
+          polygon = HyperFig.newObject('polygon', {
+            parents: vertices.map((o) => o.id),
+          }),
+          domain = HyperFig.newObject('fundamental', {
+            parents: [polygon.id],
+            preset: 'custom',
+            kind: 'surface',
+            layers: 1,
+            sidePairs: [
+              [0, 4],
+              [1, 5],
+              [2, 6],
+              [3, 7],
+            ].map(([source, target]) => ({ source, target, reflected: true })),
+          });
+        HyperFig.selected = new Set([domain.id]);
+        showTab('group');
+        HyperFig.render();
+        const resolved = resolve(domain.id);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          cycles: resolved.validation.cycles,
+          area: H.polygonArea(resolved.domain),
+          validation: resolved.validation,
+        };
+      });
+      assert(
+        closedNonOrientable.validation.type === 'closed' &&
+          closedNonOrientable.validation.valid &&
+          closedNonOrientable.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
+        'flipped octagon is a closed surface with 2π cycles'
+      );
+      assert(
+        Math.abs(closedNonOrientable.area - 4 * Math.PI) < 1e-8 &&
+          closedNonOrientable.type ===
+            'Group: Contains orientation-reversing elements · non-orientable, genus 4.',
+        'non-orientable genus is 2 − χ = 2 + Area/(2π) = 4'
+      );
+      const flippedVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
+        visible: element.offsetParent !== null,
+        height: element.getBoundingClientRect().height,
+      }));
+      assert(
+        flippedVisible.visible && flippedVisible.height > 0,
+        'the flipped gluing type and genus are visible in the Group tab'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {

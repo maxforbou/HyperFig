@@ -33,8 +33,8 @@ function groupTypeText(o, r) {
     pairs = r?.pairs || o.sidePairs || [],
     custom = o.type === 'fundamental' && o.preset === 'custom' && pairs.length;
   if (!generators.length && !custom) return '';
-  // Custom pairings explicitly store their identification direction. Other generators use
-  // the map's own flag; direct gluings can therefore be described even while validation warns.
+  // ISO.pairMap's reflection flag chooses the conjugated endpoint-matching map, not the
+  // quotient type. Direct holomorphic generators (reflection === false) are Fuchsian.
   const reversing = custom
     ? pairs.some((pair) => pair.reflected)
     : o.kind === 'saved'
@@ -43,11 +43,23 @@ function groupTypeText(o, r) {
   let text = reversing
     ? 'Contains orientation-reversing elements'
     : 'Fuchsian (orientation-preserving)';
+  const cycles = r?.validation?.cycles || [];
+  if (
+    !custom ||
+    !r.domain ||
+    r.validation?.type !== 'closed' ||
+    !r.validation.valid ||
+    !cycles.length ||
+    cycles.some((cycle) => Math.abs(cycle.sum - 2 * Math.PI) > 1e-7)
+  )
+    return text;
+  // χ = −Area/(2π). Gauss–Bonnet distinguishes orientable and non-orientable genus.
   if (custom) {
-    const polygon = r?.domain || (o.parents.length ? resolve(o.parents[0])?.points : null);
-    if (!polygon) return text;
     text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
-    text += (1 + H.polygonArea(polygon) / (4 * Math.PI)).toFixed(0);
+    text += (
+      (reversing ? 2 : 1) +
+      H.polygonArea(r.domain) / ((reversing ? 2 : 4) * Math.PI)
+    ).toFixed(0);
   }
   return text;
 }
@@ -58,14 +70,6 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   report.id = 'domainValidity';
   report.textContent = (r && r.validation?.text) || 'Choose a domain and generators.';
   root.appendChild(report);
-  const groupType = groupTypeText(o, r);
-  if (groupType) {
-    const line = document.createElement('p');
-    line.className = 'small';
-    line.id = 'groupTypeInfo';
-    line.textContent = 'Group: ' + groupType + '.';
-    root.appendChild(line);
-  }
   const select = (id, text, value, options, change) => {
     const lab = document.createElement('label');
     lab.className = 'ovrow';
@@ -401,7 +405,14 @@ function renderGroupPanel() {
   };
   lab.appendChild(picker);
   root.appendChild(lab);
-  const domain = id && objectById(id);
+  const domain = id && objectById(id),
+    groupType = domain && groupTypeText(domain, resolve(domain.id));
+  if (groupType) {
+    const line = document.createElement('p');
+    line.id = 'groupTypeInfo';
+    line.textContent = 'Group: ' + groupType + '.';
+    lab.after(line);
+  }
   if (domain) {
     const workspace = document.createElement('div');
     workspace.id = 'groupDomainWorkspace';
