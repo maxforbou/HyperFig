@@ -33,7 +33,7 @@ const files = [
 function generatedRegions(source, owner) {
   // Only this manifest-owned source contains actual generated icon spans.
   // Generators and tests contain marker literals that must not be intercepted.
-  if (owner !== 'src/hyperfig/app/11-tools.js') return [];
+  if (owner.split(path.sep).join('/') !== 'src/hyperfig/app/11-tools.js') return [];
   const regions = [];
   const groups = [
     ['<!-- GENERATED BUTTON ICON', '<!-- END GENERATED BUTTON ICON'],
