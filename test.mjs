@@ -289,6 +289,17 @@ test('Round 102b formatting is enforced', () => {
     ...process.env,
     PATH: path.dirname(process.execPath) + path.delimiter + (process.env.PATH || ''),
   };
+  // The unchanged CI workflow does not install development dependencies. Install
+  // the exact lockfile versions there or in any fresh checkout before checking.
+  if (!fs.existsSync(path.join(root, 'node_modules', 'prettier', 'package.json'))) {
+    const installed = spawnSync(npm, ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 120000,
+      env,
+    });
+    assert(installed.status === 0, (installed.stdout || '') + (installed.stderr || ''));
+  }
   const result = spawnSync(npm, ['run', 'format:check'], {
     cwd: root,
     encoding: 'utf8',
