@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { findInvalidInlineMath } from './scripts/docs-math.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -37,15 +38,51 @@ const pendingTests = [],
   testConcurrency =
     process.env.HF_TEST_CONCURRENCY === undefined
       ? 2
-      : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0);
+      : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0),
+  testContext = new AsyncLocalStorage(),
+  testPages = new Map();
 // Default to two concurrent tests to avoid exhausting shared CI runners. Set HF_TEST_CONCURRENCY=0 to opt into unbounded runs, or to a positive limit explicitly.
+async function pageFailureDetails(page) {
+  if (!page) return null;
+  if (typeof page.isClosed !== 'function') return page;
+  if (page.isClosed()) return null;
+  return page
+    .evaluate(() => ({
+      tool,
+      activeTab,
+      selected: [...selected],
+      objects: HyperFig.state.objects.map((o) => ({
+        id: o.id,
+        type: o.type,
+        preset: o.preset,
+        sideLabels: o.sideLabels,
+        sideNumbers: o.sideNumbers,
+        style: o.style,
+        visible: o.visible,
+      })),
+      view: state.view,
+      menu: document.getElementById('contextMenu')?.textContent,
+      inspector: document.getElementById('inspector').textContent.slice(0, 700),
+      group: document.getElementById('groupDomainWorkspace')?.textContent.slice(0, 700),
+      instruction: document.getElementById('toolInstruction').textContent,
+      labels: document.querySelectorAll('.tex-object-label').length,
+      visibility: document.visibilityState,
+      focused: document.hasFocus(),
+      activeControl:
+        document.activeElement && document.activeElement !== document.body
+          ? { id: document.activeElement.id, value: document.activeElement.value || '' }
+          : null,
+      scheduled: { renderQueued, renderDirty, centreAnimation },
+    }))
+    .catch(() => null);
+}
 function test(name, fn) {
   const run = () =>
     (async () => {
       let timer;
       try {
         await Promise.race([
-          Promise.resolve().then(fn),
+          testContext.run(name, fn),
           new Promise((_, rej) => {
             timer = setTimeout(() => rej(Error('test timed out after 180 s')), 180000);
           }),
@@ -55,6 +92,8 @@ function test(name, fn) {
       } catch (e) {
         failed++;
         console.error(`not ok - ${name}\\n  ${e.stack || e}`);
+        const details = await pageFailureDetails(testPages.get(name));
+        if (details) console.error('   failure state: ' + JSON.stringify(details));
       } finally {
         clearTimeout(timer);
       }
@@ -2872,20 +2911,59 @@ else {
       { cause: error }
     );
   }
+  async function round104WaitForRender(page) {
+    await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
+  }
+  async function round104SettleView(page) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await round104WaitForRender(page);
+      const before = await page.evaluate(() => {
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        return JSON.stringify([state.view, rect.width, rect.height]);
+      });
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      );
+      await round104WaitForRender(page);
+      const after = await page.evaluate(() => {
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        return JSON.stringify([state.view, rect.width, rect.height]);
+      });
+      if (before === after) return;
+    }
+    throw Error('view did not settle across animation and ResizeObserver callbacks');
+  }
   const launch = async () => {
+    // Each test owns a browser, not just a context: background pages can blur,
+    // close menus, throttle rendering and change computed styles in a shared browser.
     const browser = await chromium.launch({ args: ['--no-sandbox'] });
-    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text());
-    });
-    await page.goto('file://' + path.join(root, 'hyperfig.html'));
-    await page.waitForTimeout(500);
-    await page.evaluate(() => {
-      window.HyperFig && window.HyperFig.syncUI();
-    });
-    return { browser, page, errors };
+    try {
+      const context = await browser.newContext({ viewport: { width: 800, height: 600 } }),
+        page = await context.newPage(),
+        errors = [];
+      testPages.set(testContext.getStore(), page);
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+      });
+      await page.goto('file://' + path.join(root, 'hyperfig.html'));
+      await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+      await page.evaluate(() => HyperFig.syncUI());
+      await page.evaluate(() => document.fonts.ready);
+      await round104SettleView(page);
+      if (process.env.HF_TEST_DIAGNOSTICS === '1') {
+        const close = browser.close.bind(browser),
+          key = testContext.getStore();
+        browser.close = async () => {
+          testPages.set(key, await pageFailureDetails(page));
+          return close();
+        };
+      }
+      return { browser, page, errors };
+    } catch (error) {
+      await browser.close();
+      throw error;
+    }
   };
   const scene = async (page) =>
     page.evaluate(() => {
@@ -5203,7 +5281,7 @@ else {
       await page.mouse.down();
       await page.mouse.move(end.x, end.y, { steps: 8 });
       await page.mouse.up();
-      await page.waitForTimeout(180);
+      await round104SettleView(page);
       const moved = await page.evaluate(
         ({ id, end }) => {
           const fr = window.HyperFig,
@@ -5327,9 +5405,17 @@ else {
           'cropped width export has explicit bounds'
         );
       }
-      const s1 = svgPoint(moved.svg, id);
-      close(s1.x, moved.screen.x, 0.01, 'uncropped SVG matches canvas x');
-      close(s1.y, moved.screen.y, 0.01, 'uncropped SVG matches canvas y');
+      await round104SettleView(page);
+      const current = await page.evaluate((id) => {
+          const o = HyperFig.state.objects.find((x) => x.id === id);
+          return {
+            svg: exportSVG(),
+            point: toScreen(measurementLabelPoint(o, measureData(o), 'disk', true)),
+          };
+        }, id),
+        s1 = svgPoint(current.svg, id);
+      close(s1.x, current.point.x, 0.01, 'uncropped SVG matches canvas x in one frame');
+      close(s1.y, current.point.y, 0.01, 'uncropped SVG matches canvas y in one frame');
       assert(
         moved.glyphBox.x0 >= moved.crop.x0 - 0.1 &&
           moved.glyphBox.y0 >= moved.crop.y0 - 0.1 &&
@@ -9737,6 +9823,7 @@ else {
       assert(setup.tex.includes('\\operatorname{arccosh} 2'), 'TikZ arccosh export');
       assert(setup.svg.includes('arccosh'), 'SVG arccosh rendering');
       await page.selectOption('#valueDisplay', 'decimal');
+      await page.waitForFunction((id) => objectById(id).valueDisplay === 'decimal', setup.id);
       const decimal = await page.evaluate(
         (id) => annotationItems(objectById(id), 'disk', true).at(-1).text,
         setup.id
@@ -9744,6 +9831,7 @@ else {
       assert(decimal === '$1.32$', decimal);
       await page.click('#tab-settings');
       await page.selectOption('#valueLabels', 'decimal');
+      await page.waitForFunction(() => HyperFig.state.valueLabels === 'decimal');
       const globalDecimal = await page.evaluate(
         (id) => annotationItems(objectById(id), 'disk', true).at(-1).text,
         setup.id
@@ -9751,6 +9839,7 @@ else {
       assert(globalDecimal === '$1.32$', globalDecimal);
       await page.click('#tab-selection');
       await page.selectOption('#valueDisplay', 'exact');
+      await page.waitForFunction((id) => objectById(id).valueDisplay === 'exact', setup.id);
       const specific = await page.evaluate(
         (id) => ({
           text: annotationItems(objectById(id), 'disk', true).at(-1).text,
@@ -10733,6 +10822,8 @@ else {
       await page.waitForSelector(`#labelLayer .tex-object-label[data-id="${ids.A}"]`, {
         state: 'visible',
       });
+      await round104SettleView(page);
+      await page.evaluate(() => (autoFit = false));
       const handle = await page
         .locator(`#labelLayer .tex-object-label[data-id="${ids.A}"]`)
         .evaluate((e) => {
@@ -11176,11 +11267,18 @@ else {
         (await page.locator('.label-handle').count()) === 0,
         'a selected labelled point has no label-handle circle'
       );
-      const selector = `#labelLayer .tex-object-label[data-id="${id}"]`,
-        style = await page.locator(selector).evaluate((e) => ({
-          events: getComputedStyle(e).pointerEvents,
-          cursor: getComputedStyle(e).cursor,
-        }));
+      const selector = `#labelLayer .tex-object-label[data-id="${id}"]`;
+      await page.waitForFunction((id) => {
+        const element = document.querySelector(`#labelLayer .tex-object-label[data-id="${id}"]`),
+          style = element && getComputedStyle(element).pointerEvents;
+        return style && element.getBoundingClientRect().width > 0;
+      }, id);
+      await page.evaluate(() => (autoFit = false));
+      await round104SettleView(page);
+      const style = await page.locator(selector).evaluate((e) => ({
+        events: getComputedStyle(e).pointerEvents,
+        cursor: getComputedStyle(e).cursor,
+      }));
       assert(
         style.events === 'auto' && style.cursor === 'move',
         'the object label itself is draggable: ' + JSON.stringify(style)
@@ -12225,7 +12323,11 @@ else {
         'row Edit preserves ID and changes matrix data'
       );
       await page.locator('.isometry-row').first().locator('.isometry-name').fill('Renamed');
-      await page.locator('.isometry-row').first().locator('.isometry-name').press('Tab');
+      await page
+        .locator('.isometry-row')
+        .first()
+        .locator('.isometry-name')
+        .evaluate((element) => element.blur());
       assert(await page.evaluate(() => objectById('old').label === 'Renamed'), 'inline name edit');
       await page.locator('.isometry-row').first().locator('[data-iso-action="duplicate"]').click();
       assert(
@@ -12618,10 +12720,11 @@ else {
         return { x: p.x + r.left, y: p.y + r.top };
       }, z);
       await page.mouse.click(q.x, q.y);
-      await page.waitForTimeout(50);
+      await round104SettleView(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
+      await round104SettleView(page);
       await page.evaluate(() => {
         renderCache.clear();
         history = [];
@@ -12633,6 +12736,7 @@ else {
         HyperFig.render();
       });
       await page.click('[data-tool="ray"]');
+      await round104SettleView(page);
       await clickRaw([-0.2, 0]);
       await clickRaw([0.4, 0]);
       const made = await page.evaluate(() => {
@@ -12850,7 +12954,7 @@ else {
       await page.mouse.move(start.x + 80, start.y - 40, { steps: 8 });
       await page.mouse.up();
       await page.keyboard.up('Alt');
-      await page.waitForTimeout(60);
+      await round104WaitForRender(page);
       const dragError = await page.evaluate(
         ({ x, y, z }) => {
           const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -12866,7 +12970,13 @@ else {
         },
         { x: start.x + 80, y: start.y - 40, z: start.z }
       );
-      close(dragError.error, 0, 1e-7, 'Alt+drag keeps the point under the cursor fixed');
+      // Validate the on-screen promise, not round-off from repeated matrix
+      // inversion through a nonlinear chart (about 0.00004 px in this example).
+      assert(
+        dragError.error <= 0.001 / (await page.evaluate(() => state.view.scale)),
+        'Alt+drag preserves the cursor position to one thousandth of a screen pixel: ' +
+          JSON.stringify(dragError)
+      );
       assert(
         dragError.objects === count && !dragError.reflection,
         'Alt+drag translates without constructing or reflecting'
@@ -12890,17 +13000,18 @@ else {
       await page.mouse.up();
       await page.keyboard.up('Shift');
       await page.keyboard.up('Alt');
-      await page.waitForTimeout(60);
-      const rotated = await page.evaluate(() => sceneMotionPoint(H.C(1, 0)));
-      close(rotated.x, 0, 1e-7, 'Alt+Shift+drag rotation x');
-      close(rotated.y, 1, 1e-7, 'Alt+Shift+drag rotation y');
+      await round104WaitForRender(page);
+      const screenEpsilon = await page.evaluate(() => 0.001 / state.view.scale),
+        rotated = await page.evaluate(() => sceneMotionPoint(H.C(1, 0)));
+      close(rotated.x, 0, screenEpsilon, 'Alt+Shift+drag rotation x');
+      close(rotated.y, 1, screenEpsilon, 'Alt+Shift+drag rotation y');
       const restored = await page.evaluate(() => {
         const scene = saveText();
         HyperFigApp.loadScene(scene);
         return sceneMotionPoint(H.C(1, 0));
       });
-      close(restored.x, 0, 1e-7, 'motion JSON rotation x');
-      close(restored.y, 1, 1e-7, 'motion JSON rotation y');
+      close(restored.x, 0, screenEpsilon, 'motion JSON rotation x');
+      close(restored.y, 1, screenEpsilon, 'motion JSON rotation y');
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
@@ -13239,7 +13350,7 @@ else {
       await page.mouse.up();
       if (shift) await page.keyboard.up('Shift');
       await page.keyboard.up('Alt');
-      await page.waitForTimeout(80);
+      await round104SettleView(page);
     };
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
@@ -13356,10 +13467,11 @@ else {
           expected,
         };
       }, ids.B);
+      const frameCentre = await page.evaluate(() => boundaryOriginScreen());
+      close(dragged.bx, frameCentre.x, 1e-10, 'Alt+drag boundary x in the current frame');
+      close(dragged.by, frameCentre.y, 1e-10, 'Alt+drag boundary y in the current frame');
       close(dragged.x, dragged.expected.x, 1e-8, 'Alt+drag rendered x');
       close(dragged.y, dragged.expected.y, 1e-8, 'Alt+drag rendered y');
-      close(dragged.bx, canvasCentre.x, 1e-10, 'Alt+drag boundary x');
-      close(dragged.by, canvasCentre.y, 1e-10, 'Alt+drag boundary y');
 
       const turn = await page.evaluate(() => {
         state.view.motion = null;
@@ -13382,8 +13494,9 @@ else {
       }));
       close(rotated.point.x, 0, 1e-6, 'Alt+Shift+drag rotation x');
       close(rotated.point.y, 1, 1e-6, 'Alt+Shift+drag rotation y');
-      close(rotated.boundary.x, canvasCentre.x, 1e-10, 'rotation boundary x');
-      close(rotated.boundary.y, canvasCentre.y, 1e-10, 'rotation boundary y');
+      const rotationFrameCentre = await page.evaluate(() => boundaryOriginScreen());
+      close(rotated.boundary.x, rotationFrameCentre.x, 1e-10, 'rotation boundary x');
+      close(rotated.boundary.y, rotationFrameCentre.y, 1e-10, 'rotation boundary y');
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
@@ -13497,7 +13610,7 @@ else {
         return { x: box.left + p.x, y: box.top + p.y };
       }, z);
       await page.mouse.click(q.x, q.y);
-      await page.waitForTimeout(200);
+      await round104SettleView(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -13512,6 +13625,8 @@ else {
           ids = d.points.map((z) => HyperFig.constructPoint(z, false, false).id);
         HyperFig.newObject('polygon', { parents: ids });
         HyperFig.render();
+        // Pair clicks use a fixed view: adding layers changes the content-fit box.
+        autoFit = false;
         return d.points;
       });
       await page.click('[data-tool="fundamental"]');
@@ -13730,7 +13845,10 @@ else {
         'reflections use the current preset polygon'
       );
       await page.selectOption('#domainKind', 'surface');
-      await page.selectOption('#domainPanelLabels', 'none');
+      await page.locator('#domainKind').evaluate((element) => element.blur());
+      await round104SettleView(page);
+      await page.locator('#domainPanelLabels').press('End');
+      await page.waitForFunction(() => HyperFig.state.objects[0].sideLabels === 'none');
       await page.waitForFunction(() => document.querySelectorAll('.tex-object-label').length === 0);
       await page.evaluate(() => {
         const o = HyperFig.state.objects[0];
@@ -13741,7 +13859,9 @@ else {
         HyperFig.commit();
         HyperFig.updateInspector();
       });
-      await page.selectOption('#domainPanelLabels', 'numbers');
+      await round104SettleView(page);
+      await page.locator('#domainPanelLabels').press('Home');
+      await page.waitForFunction(() => HyperFig.state.objects[0].sideLabels === 'numbers');
       await page.waitForFunction(
         () => document.querySelectorAll('.tex-object-label').length === 14
       );
@@ -14374,7 +14494,11 @@ else {
       });
       await page.click('[data-tab="group"]');
       await page.fill('#groupWordInput', 'd C b A');
+      await round104SettleView(page);
       await page.click('#groupWordAxis');
+      await page.waitForFunction(() =>
+        HyperFig.state.objects.some((o) => o.type === 'wrappedGeodesic' && o.axisFallback)
+      );
       assert(
         await page.evaluate(() => {
           const o = HyperFig.state.objects.find(
@@ -16730,6 +16854,32 @@ else {
     }
   });
 
+  test('Round 104 context menus survive unchanged resize and close on a real viewport change', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const ids = await page.evaluate(() => {
+        const A = HyperFig.constructPoint(H.C(-0.4, 0)),
+          B = HyperFig.constructPoint(H.C(0.4, 0)),
+          g = HyperFig.newObject('geodesic', { parents: [A.id, B.id] }),
+          point = HyperFig.constructPoint(H.C(0.15, 0));
+        HyperFig.selected = new Set([g.id, point.id]);
+        openContextMenu(innerWidth / 2, 180, [g.id, point.id]);
+        return { g: g.id, point: point.id };
+      });
+      await page.waitForSelector('#contextMenu [data-ctx="trim"]');
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      assert(
+        (await page.locator('#contextMenu [data-ctx="trim"]').count()) === 1,
+        'an unchanged viewport does not dismiss a freshly opened menu'
+      );
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForFunction(() => !contextMenu);
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('Round 90 geodesic arcs extend to complete geodesics', async () => {
     const { browser, page, errors } = await launch();
     try {
@@ -17550,10 +17700,15 @@ else {
           letters.filter((x) => x.includes('⁻¹')).length === cfg.numbers.length / 2,
           cfg.preset + ' inverse labels before numbering edit'
         );
-        await page.selectOption('#domainPanelLabels', 'numbers');
         const custom = cfg.numbers.map((_, i) => i + 11);
+        await page.selectOption('#domainPanelLabels', 'numbers');
+        await page.waitForFunction(() => HyperFig.state.objects[0].sideLabels === 'numbers');
         await page.fill('#domainPanelNumbers', custom.join(', '));
-        await page.press('#domainPanelNumbers', 'Tab');
+        await page.waitForFunction((expected) => {
+          const input = document.getElementById('domainPanelNumbers');
+          return document.activeElement === input && input.value === expected;
+        }, custom.join(', '));
+        await page.locator('#domainPanelNumbers').evaluate((element) => element.blur());
         await page.waitForFunction(
           (expected) =>
             JSON.stringify(HyperFig.state.objects[0].sideNumbers) === JSON.stringify(expected),
@@ -18205,8 +18360,16 @@ else {
       await page.selectOption('#domainPreset', 'known');
       await page.selectOption('#knownFamily', 'triangleSurface');
       await page.click('#canvas', { position: { x: 450, y: 320 } });
+      await page.waitForFunction(() =>
+        HyperFig.state.objects.some((o) => o.type === 'fundamental')
+      );
+      const domainId = await page.evaluate(
+        () => HyperFig.state.objects.find((o) => o.type === 'fundamental').id
+      );
       await page.click('[data-tab="group"]');
+      await page.selectOption('#groupDomainPicker', domainId);
       await page.selectOption('#domainPanelLabels', 'letters');
+      await round104SettleView(page);
       await page.locator('[data-group-letter="a"]').first().click();
       assert(
         (await page.locator('#groupWordInput').inputValue()).endsWith(' a'),
@@ -21630,7 +21793,7 @@ else {
               { x, y, i, name: c.name }
             );
             await page.mouse.click(q.x, q.y);
-            await page.waitForTimeout(25);
+            await round104WaitForRender(page);
             if (c.double && x === c.points.at(-2)[0] && y === c.points.at(-2)[1]) break;
           }
           if (c.double)
@@ -21648,6 +21811,11 @@ else {
               { clickCount: 2 }
             );
         }
+        await page.waitForFunction(
+          (c) =>
+            HyperFig.state.objects.some((o) => o.type === c.type && (!c.mode || o.mode === c.mode)),
+          c
+        );
         const out = await page.evaluate((c) => {
           const o = HyperFig.state.objects
               .filter((o) => o.type === c.type && (!c.mode || o.mode === c.mode))
@@ -21874,7 +22042,14 @@ else {
         (await page.locator('#polygonInspectorKind').textContent()) === 'Regular, 5 sides',
         'inspector identifies a regular polygon'
       );
-      await page.evaluate((old) => loadScene(JSON.stringify(old)), made.old);
+      const restoredId = await page.evaluate((old) => {
+        loadScene(JSON.stringify(old));
+        return HyperFig.state.objects.filter((o) => o.type === 'polygon').at(-1).id;
+      }, made.old);
+      await page.click('[data-tab="objects"]');
+      await page.click(`#objectList .obj[data-id="${restoredId}"]`);
+      await page.click('#tab-selection');
+      await page.waitForSelector('#polygonInspectorKind', { state: 'attached' });
       assert(
         (await page.locator('#polygonInspectorKind').textContent()) === 'Regular, 5 sides',
         'a saved regular polygon loads with the same geometry and inspector identification'

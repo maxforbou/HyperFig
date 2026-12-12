@@ -126,7 +126,10 @@ function isometryInspector(root, o) {
 }
 let lastSelectionForTab = '';
 function updateInspector() {
-  const root = $('inspector');
+  const root = $('inspector'),
+    editor = root.querySelector(':focus');
+  // Do not detach a form control between its selection or edit and its change event.
+  if (editor && /^(INPUT|SELECT|TEXTAREA)$/.test(editor.tagName)) return;
   const targets = editTargets(),
     o = targets[0],
     gtriController = o?.type === 'gtri' ? o : o?.groupId ? objectById(o.groupId) : null,

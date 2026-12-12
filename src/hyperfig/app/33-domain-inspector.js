@@ -331,6 +331,12 @@ function renderGroupPanel() {
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;
+  const editor = root.querySelector(':focus');
+  if (editor && /^(INPUT|SELECT|TEXTAREA)$/.test(editor.tagName)) {
+    // Rebuild after blur: replacing an active editor can lose its change event.
+    groupPanelKey = '';
+    return;
+  }
   groupPanelKey = key;
   root.replaceChildren();
   const lab = document.createElement('label');

@@ -1801,7 +1801,7 @@ function bindUI() {
     true
   );
   window.addEventListener('blur', () => closeContextMenu());
-  window.addEventListener('resize', () => closeContextMenu());
+  window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && movePlaneActive) {
       setMovePlane(false);

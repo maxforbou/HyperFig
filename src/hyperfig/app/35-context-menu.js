@@ -1,7 +1,8 @@
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
-let contextMenu = null;
+let contextMenu = null,
+  contextMenuViewport = null;
 function extendObjectToGeodesic(id) {
   const o = objectById(id);
   if (!o || !['segment', 'ray', 'arc'].includes(o.type)) return null;
@@ -589,6 +590,7 @@ function openContextMenu(x, y, ids) {
   const host = document.getElementById('app') || document.body;
   host.appendChild(menu);
   contextMenu = menu;
+  contextMenuViewport = { width: window.innerWidth, height: window.innerHeight };
   showContextRoot();
   const mw = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(6, Math.min(x, window.innerWidth - mw.width - 6))}px`;
@@ -648,7 +650,17 @@ function closeContextMenu() {
   if (contextMenu) {
     contextMenu.remove();
     contextMenu = null;
+    contextMenuViewport = null;
   }
+}
+// The initial layout can emit a delayed resize after a menu opens. Close for a
+// real viewport change, not an event describing the viewport already in use.
+function closeContextMenuOnResize() {
+  if (
+    contextMenuViewport &&
+    (innerWidth !== contextMenuViewport.width || innerHeight !== contextMenuViewport.height)
+  )
+    closeContextMenu();
 }
 function openCanvasContextMenu(ev) {
   ev.preventDefault();

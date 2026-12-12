@@ -11315,7 +11315,9 @@ function gtriSetStatus(text, kind = '') {
   host.title = text;
   host.className = 'small' + (kind ? ' ' + kind : '');
   host.dataset.status = kind || 'prompt';
-  toolInstruction(text, kind === 'error');
+  // The general GTRI panel has its own status row. Do not overwrite the
+  // current tool's prompt after its controls are no longer active.
+  if (tool === 'generalizedTriangle') toolInstruction(text, kind === 'error');
 }
 function gtriNormalPrompt() {
   gtriSetStatus(GTRI_NORMAL_PROMPT);
@@ -13749,7 +13751,7 @@ function applySavedIsometry(id, ids = [...selected], stay = false) {
 }
 function renderIsometries() {
   const root = $('isometryList');
-  if (!root) return;
+  if (!root || root.querySelector(':focus')?.matches('input,select,textarea')) return;
   for (const o of state.objects)
     if (o.type === 'isometry' && !String(o.label || '').trim())
       o.label = autoIsometryName(o.mode, o.id);
@@ -21889,6 +21891,12 @@ function renderGroupPanel() {
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;
+  const editor = root.querySelector(':focus');
+  if (editor && /^(INPUT|SELECT|TEXTAREA)$/.test(editor.tagName)) {
+    // Rebuild after blur: replacing an active editor can lose its change event.
+    groupPanelKey = '';
+    return;
+  }
   groupPanelKey = key;
   root.replaceChildren();
   const lab = document.createElement('label');
@@ -22431,7 +22439,10 @@ function isometryInspector(root, o) {
 }
 let lastSelectionForTab = '';
 function updateInspector() {
-  const root = $('inspector');
+  const root = $('inspector'),
+    editor = root.querySelector(':focus');
+  // Do not detach a form control between its selection or edit and its change event.
+  if (editor && /^(INPUT|SELECT|TEXTAREA)$/.test(editor.tagName)) return;
   const targets = editTargets(),
     o = targets[0],
     gtriController = o?.type === 'gtri' ? o : o?.groupId ? objectById(o.groupId) : null,
@@ -22803,7 +22814,8 @@ function nudgeKeyEvent(ev) {
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
-let contextMenu = null;
+let contextMenu = null,
+  contextMenuViewport = null;
 function extendObjectToGeodesic(id) {
   const o = objectById(id);
   if (!o || !['segment', 'ray', 'arc'].includes(o.type)) return null;
@@ -23391,6 +23403,7 @@ function openContextMenu(x, y, ids) {
   const host = document.getElementById('app') || document.body;
   host.appendChild(menu);
   contextMenu = menu;
+  contextMenuViewport = { width: window.innerWidth, height: window.innerHeight };
   showContextRoot();
   const mw = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(6, Math.min(x, window.innerWidth - mw.width - 6))}px`;
@@ -23450,7 +23463,17 @@ function closeContextMenu() {
   if (contextMenu) {
     contextMenu.remove();
     contextMenu = null;
+    contextMenuViewport = null;
   }
+}
+// The initial layout can emit a delayed resize after a menu opens. Close for a
+// real viewport change, not an event describing the viewport already in use.
+function closeContextMenuOnResize() {
+  if (
+    contextMenuViewport &&
+    (innerWidth !== contextMenuViewport.width || innerHeight !== contextMenuViewport.height)
+  )
+    closeContextMenu();
 }
 function openCanvasContextMenu(ev) {
   ev.preventDefault();
@@ -26956,7 +26979,7 @@ function bindUI() {
     true
   );
   window.addEventListener('blur', () => closeContextMenu());
-  window.addEventListener('resize', () => closeContextMenu());
+  window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && movePlaneActive) {
       setMovePlane(false);

@@ -64,6 +64,12 @@ must still be changed only through their established generators.
    non-feature change as grounds for a version bump or feature-release note.
 4. Run `node scripts/build-hyperfig.mjs --check`, `node test.mjs`, and
    `node hypertrig.test.mjs`. Preserve asynchronous assertions and await browser tests.
+   Each browser test must own a fresh browser or context and its cleanup, without relying on
+   storage clearing or another test's ordering. Share a browser's tabs and focus only when a
+   test intentionally needs those interactions. Wait for the relevant render schedule, style,
+   DOM state or persisted record instead of assuming a fixed delay; never add a retry to turn
+   an intermittent failure green. Keep geometric assertions independent of formula
+   simplification, but express on-screen behaviour at screen-pixel precision.
    `HF_TEST_CONCURRENCY=2` is the default browser-test limit; on a small machine retain it
    rather than making unrelated timing changes to the tests.
 5. Commit and push the `round-N` branch. Open a pull request into `main` titled

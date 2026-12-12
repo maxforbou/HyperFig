@@ -6,6 +6,11 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+- Context menus now ignore unchanged-viewport resize events and dismiss only on a real viewport change.
+- Group and selection panels now preserve focused form controls until editing finishes instead of discarding their pending change events.
+- The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
+
 ### Added
 - Added File → Save As with JSON and editable-SVG formats, safe scene metadata, format-preserving repeat saves, and opening of editable SVG files.
 - Added Plain, the default style preset for new figures: every style class is black and solid, with a white background and Paper's palette. Legacy scenes with no stylesheet still open as Paper.

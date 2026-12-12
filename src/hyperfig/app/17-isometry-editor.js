@@ -596,7 +596,7 @@ function applySavedIsometry(id, ids = [...selected], stay = false) {
 }
 function renderIsometries() {
   const root = $('isometryList');
-  if (!root) return;
+  if (!root || root.querySelector(':focus')?.matches('input,select,textarea')) return;
   for (const o of state.objects)
     if (o.type === 'isometry' && !String(o.label || '').trim())
       o.label = autoIsometryName(o.mode, o.id);
