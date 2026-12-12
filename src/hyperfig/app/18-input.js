@@ -124,7 +124,7 @@ function rayOrientationFromClick(id,startId,z){const g=resolve(id).geo,a=resolve
 function exactQuantity(fallback){const s=$('quantity').value.trim();if(!s)return{expr:H.Num(Number(fallback)),exact:false};return{expr:['rotate','ray'].includes(tool)?parseAngleExpr(s):H.parseExpr(s),exact:true};}
 function consumeQuantity(){$('quantity').value='';$('quantityInfo').textContent='Used by circle, distance, angle, hypercycle and horocycle tools.';}
 function constructionClick(ev){const objectsBeforeAction=state.objects.length;toolInstruction(nextToolInstruction());interactionMessage=false;if(suppressRecentreClick){suppressRecentreClick=false;return;}const z=fromScreen(pointerPos(ev));if(state.view.model!=='halfplane'&&H.abs(z)>1+12/state.view.scale)return;let o,id,r;
- if(tool==='regularPolygon'){regularPolygonClick(ev,z);return;}
+ if(usingRegularPolygonTool()){regularPolygonClick(ev,z);return;}
  if(shapePlacementEnabled()){makeShapeAtCentre(z,ev);return;}
  try{switch(tool){
  case'point':{const p=ensurePoint(ev,z);selected=new Set([p]);break;}
@@ -132,7 +132,7 @@ function constructionClick(ev){const objectsBeforeAction=state.objects.length;to
  case'ray':{if($('quantity').value.trim()){if(!steps.length){steps.push(ensurePoint(ev,z));message('Choose the geodesic or ray for the counterclockwise base angle.');}else{o=requireType(ev,['geodesic','ray'],true);if(!o)return message('Choose a geodesic or ray for the base angle.',true);const q=exactQuantity(0);addObject('ray',{parents:[steps[0],o.id],mode:'angleFrom',angle:q.expr,direction:o.type==='geodesic'?rayOrientationFromClick(o.id,steps[0],z):1});steps=[];}}else{steps.push(ensurePoint(ev,z));if(steps.length===2){addObject('ray',{parents:[...steps],mode:'through'});steps=[];}}break;}
  case'midpoint':{if(!steps.length){o=requireType(ev,['segment']);if(o){addObject('point',{parents:[o.id],mode:'midpoint',style:'accent'});break;}steps.push(ensurePoint(ev,z));break;}steps.push(ensurePoint(ev,z));const pts=steps.map(id=>resolve(id)?.point);if(pts.some(p=>p&&Math.abs(H.abs(p)-1)<1e-7)){steps=[];message('No hyperbolic midpoint exists when either point is ideal.',true);break;}addObject('point',{parents:[...steps],mode:'midpoint',style:'accent'});steps=[];break;}
  case'angleBisector':{steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('geodesic',{parents:[...steps],mode:'angleBisector'});steps=[];}break;}
- case'perpendicular':{if(!steps.length)steps.push(ensurePoint(ev,z));else{o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);addObject('geodesic',{parents:[steps[0],o.id],mode:'perpendicular',style:'construction'});steps=[];}break;}
+ case'perpendicular':{if(!steps.length)steps.push(ensurePoint(ev,z));else{o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);addObject('geodesic',{parents:[steps[0],o.id],mode:'perpendicular',style:'main'});steps=[];}break;}
  case'atDistance':{if(!steps.length)steps.push(ensurePoint(ev,z));else{o=requireType(ev,['geodesic'],true);if(!o)return message('Choose a geodesic.',true);const q=exactQuantity(1),a=resolve(steps[0]).point,g=resolve(o.id).geo,x=H.canonical(g).phi(a).x;q.sign=window.confirm('Positive direction along the geodesic? OK = positive, Cancel = negative')?1:-1;const d=val(q.expr)*(x<0?-q.sign:q.sign);q.signExpr=d===val(q.expr)?q.expr:H.Op('*',H.R(-1),q.expr);addObject('point',{parents:[steps[0],o.id],mode:'atDistance',distance:q.signExpr,style:'accent'});steps=[];}break;}
  case'circle':{if($('circleMode').value==='three'){steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('circle',{parents:[...steps],mode:'three'});steps=[];}}else{if(!steps.length){steps.push(ensurePoint(ev,z));if($('quantity').value.trim()){const q=exactQuantity(1);addObject('circle',{parents:[steps[0]],mode:'radius',radius:q.expr});steps=[];}}else{const b=ensurePoint(ev,z),center=resolve(steps[0]).point,p=resolve(b).point,q=exactQuantity(H.dist(center,p));addObject('circle',{parents:[steps[0]],mode:'radius',radius:q.expr});steps=[];}}break;}
  case'arc':{if(!steps.length){o=requireType(ev,['geodesic','ray','circle','hypercycle','horocycle']);if(!o)return message('Choose a curve.',true);steps.push(o.id);}else{steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('arc',{parents:[...steps]});steps=[];}}break;}
@@ -187,11 +187,11 @@ function polygonClick(ev){const z=fromScreen(pointerPos(ev));
 // distance: the same tolerance snapping uses).
 function nearFirstVertex(ev,z){const first=objectById(steps[0]),r=first&&resolve(first.id);if(!r||!r.point)return false;
  const tol=12/state.view.scale;return H.dist(r.point,z)<=tol||H.abs(H.sub(r.point,z))<=tol;}
-function finishPolygon(){if(tool!=='polygon')return;
+function finishPolygon(){if(tool!=='polygon'||usingRegularPolygonTool())return;
  const parents=[...steps].filter((id,i,a)=>a.indexOf(id)===i);
  if(parents.length>=3){addObject('polygon',{parents});steps=[];polyCursor=null;message('Polygon created.');}
  else message('A polygon needs at least three vertices.',true);schedule();}
-function cancelPolygon(){if(tool!=='polygon')return;steps=[];polyCursor=null;message('Polygon cancelled.');schedule();}
+function cancelPolygon(){if(tool!=='polygon'||usingRegularPolygonTool())return;steps=[];polyCursor=null;message('Polygon cancelled.');schedule();}
 function startMeasurementLabelDrag(ev,o){if(tool!=='select'||textEditor||ev.button!==0)return;if(layerLocked(o))return message('Layer is locked.',true);ev.preventDefault();ev.stopPropagation();
  drag={kind:'measurementLabel',id:o.id,start:pointerPos(ev),before:snapshot(),moved:false};selected=new Set([o.id]);$('canvas').setPointerCapture(ev.pointerId);}
 function bindMeasurementLabel(div,o){div.addEventListener('pointerdown',ev=>{if(ev.button===0&&ev.detail===2){ev.preventDefault();ev.stopPropagation();resetLabelPositions([o.id]);return;}startMeasurementLabelDrag(ev,o);});
@@ -206,8 +206,13 @@ let planeGestureHintShown=(()=>{try{return localStorage.getItem('hyperfig.planeG
 function perhapsShowPlaneGestureHint(){
  if(planeGestureHintShown)return;planeGestureHintShown=true;try{localStorage.setItem('hyperfig.planeGestureHintSeen','1');}catch(e){}passiveMessage('Alt+drag moves the plane hyperbolically');
 }
+let movePlanePointerId=null;
+function beginPlaneDrag(ev){const p=pointerPos(ev);ev.preventDefault();lastPointer=p;stopCentreAnimation();const baseMotion=sceneMotion();autoFit=false;drag={kind:'recentre',start:p,baseMotion,inverse:ISO.inverse(baseMotion),startRaw:sceneInversePoint(rawFromScreen(p)),before:snapshot(),moved:false,rotate:ev.shiftKey};$('canvas').setPointerCapture(ev.pointerId);syncMovePlaneButton();}
+function movePlaneCaptureDown(ev){if(!movePlaneActive||ev.button!==0||spaceHeld||textEditor)return;ev.preventDefault();ev.stopPropagation();movePlanePointerId=ev.pointerId;beginPlaneDrag(ev);}
+function movePlaneCaptureEnd(ev){if(ev.pointerId!==movePlanePointerId)return;ev.preventDefault();ev.stopPropagation();endDrag(ev);movePlanePointerId=null;syncMovePlaneButton();}
+function movePlaneCaptureDoubleClick(ev){if(movePlaneActive&&$('canvasWrap').contains(ev.target)){ev.preventDefault();ev.stopImmediatePropagation();}}
 function startDrag(ev){if((tool==='text'&&!spaceHeld)||textEditor)return;if(tool==='select')ev.preventDefault();const p=pointerPos(ev),z=fromScreen(p);lastPointer=p;
- if(ev.altKey&&ev.button===0&&!objectAtScreenPoint(p)){ev.preventDefault();stopCentreAnimation();const baseMotion=sceneMotion();autoFit=false;drag={kind:'recentre',start:p,baseMotion,inverse:ISO.inverse(baseMotion),startRaw:sceneInversePoint(rawFromScreen(p)),before:snapshot(),moved:false,rotate:ev.shiftKey};$('canvas').setPointerCapture(ev.pointerId);return;}
+ if(ev.altKey&&ev.button===0&&!objectAtScreenPoint(p)){beginPlaneDrag(ev);return;}
  if(ev.button===1||ev.button===2||spaceHeld){if(spaceHeld)spaceDragged=true;hoverCandidate=null;drag={kind:'pan',start:p,view:{...state.view},moved:false};$('canvas').setPointerCapture(ev.pointerId);return;}
  if(tool!=='select')return;
  const labelHandle=ev.target.closest&&ev.target.closest('[data-label-handle]'),labelId=(labelHandle&&labelHandle.dataset.id)||ev.labelObjectId;let id=labelId||pickAtScreenPoint(p),o=objectById(id);
@@ -231,7 +236,7 @@ function moveDrag(ev){const p=pointerPos(ev);lastPointer=p;const z=fromScreen(p)
  if(drag.id&&drag.movePoints&&drag.movePoints.length){let delta=H.sub(z,drag.last);const clicked=objectById(drag.id);if(clicked&&clicked.type==='point'&&!clicked.parents.length){let q=snapPoint(z,clicked.id).z;if(state.view.model!=='halfplane'&&!clicked.ideal&&H.abs(q)>.999999)q=H.scale(q,.999999/H.abs(q));if(clicked.ideal)q=H.unit(q);delta=H.sub(q,pointValue(clicked));}
   for(const id of drag.movePoints){const point=objectById(id);if(!point)continue;let q=H.add(pointValue(point),delta);if(point.ideal)q=H.unit(q);else if(state.view.model!=='halfplane'&&H.abs(q)>.999999)q=H.scale(q,.999999/H.abs(q));point.x=numberExpr(q.x);point.y=numberExpr(q.y);}drag.last=z;drag.moved=true;refreshMeasurements();schedule();}}
 function endDrag(ev){if(!drag)return;const d=drag;drag=null;
- if(d.kind==='recentre'){moveDrag(ev);if(d.moved){suppressRecentreClick=true;commit(d.before);}schedule();return;}
+ if(d.kind==='recentre'){moveDrag(ev);if(d.moved){suppressRecentreClick=true;commit(d.before);}syncMovePlaneButton();schedule();return;}
  if(d.kind==='marquee'){if(!d.moved)selected=new Set(d.baseSelection);schedule();return;}
  if((d.id||d.kind==='label')&&d.moved)commit(d.before);
  if(d.kind==='select'&&!d.moved){if(d.additive&&d.wasSelected){const next=new Set(selected);for(const id of(d.expandGroups===false?[d.clickId]:selectionUnits([d.clickId])))next.delete(id);selected=next;}else if(!d.additive)selected=new Set(d.initialSelection||(d.expandGroups===false?[d.clickId]:selectionUnits([d.clickId])));}
@@ -252,7 +257,7 @@ function viewScrollLimits(axis){
  if(state.view.model==='halfplane')return[-.35*h/s,.35*h/s];
  return[-Math.PI/2-.35*h/s,Math.PI/2+.35*h/s];
 }
-function syncViewScrollbars(){const vertical=$('viewScrollYInput');if(vertical&&vertical.parentElement)vertical.style.width=Math.max(1,vertical.parentElement.clientHeight)+'px';for(const axis of['x','y']){const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)continue;const[min,max]=viewScrollLimits(axis),value=axis==='x'?state.view.cx:state.view.cy;input.value=String(Math.round(1000*Math.max(0,Math.min(1,(value-min)/Math.max(1e-20,max-min)))));}}
+function syncViewScrollbars(){for(const axis of['x','y']){const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)continue;const[min,max]=viewScrollLimits(axis),value=axis==='x'?state.view.cx:state.view.cy,portion=Math.max(0,Math.min(1,(value-min)/Math.max(1e-20,max-min)));input.value=String(Math.round(1000*portion));if(input.parentElement)input.parentElement.style.setProperty('--thumb-position',portion*100+'%');}}
 function scrollViewFromInput(axis){
  autoFit=false;const input=$('viewScroll'+axis.toUpperCase()+'Input');if(!input)return;const[min,max]=viewScrollLimits(axis),value=min+(max-min)*Number(input.value)/1000;if(axis==='x')state.view.cx=Number(input.value)===500?0:value;else state.view.cy=Number(input.value)===500?0:value;clampPan();syncViewScrollbars();schedule();
 }
