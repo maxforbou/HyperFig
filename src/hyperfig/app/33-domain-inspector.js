@@ -28,6 +28,29 @@ function fundamentalSelectionInspector(root, o) {
   };
   root.appendChild(edit);
 }
+function groupTypeText(o, r) {
+  const generators = r?.generators || [],
+    pairs = r?.pairs || o.sidePairs || [],
+    custom = o.type === 'fundamental' && o.preset === 'custom' && pairs.length;
+  if (!generators.length && !custom) return '';
+  // Custom pairings explicitly store their identification direction. Other generators use
+  // the map's own flag; direct gluings can therefore be described even while validation warns.
+  const reversing = custom
+    ? pairs.some((pair) => pair.reflected)
+    : o.kind === 'saved'
+      ? generators.some((generator) => generator.map?.reflection)
+      : generators.some((generator) => generator.map?.reflection === false);
+  let text = reversing
+    ? 'Contains orientation-reversing elements'
+    : 'Fuchsian (orientation-preserving)';
+  if (custom) {
+    const polygon = r?.domain || (o.parents.length ? resolve(o.parents[0])?.points : null);
+    if (!polygon) return text;
+    text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
+    text += (1 + H.polygonArea(polygon) / (4 * Math.PI)).toFixed(0);
+  }
+  return text;
+}
 function groupDomainInspector(root, o, wordValue = 'a b A B') {
   const r = resolve(o.id),
     report = document.createElement('div');
@@ -35,6 +58,14 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   report.id = 'domainValidity';
   report.textContent = (r && r.validation?.text) || 'Choose a domain and generators.';
   root.appendChild(report);
+  const groupType = groupTypeText(o, r);
+  if (groupType) {
+    const line = document.createElement('p');
+    line.className = 'small';
+    line.id = 'groupTypeInfo';
+    line.textContent = 'Group: ' + groupType + '.';
+    root.appendChild(line);
+  }
   const select = (id, text, value, options, change) => {
     const lab = document.createElement('label');
     lab.className = 'ovrow';
@@ -331,7 +362,14 @@ function renderGroupPanel() {
     key = JSON.stringify([
       activeTab,
       domains.map((o) => [o.id, o.preset, o.kind, o.sideLabels]),
-      targets.map((o) => [o.id, o.type, o.clipId, o.rotation, o.rotationCentre]),
+      targets.map((o) => [
+        o.id,
+        o.type,
+        o.clipId,
+        o.rotation,
+        o.rotationCentre,
+        (o.sidePairs || []).map((pair) => !!pair.reflected),
+      ]),
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;

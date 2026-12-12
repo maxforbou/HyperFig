@@ -104,8 +104,7 @@ const TOOLS = [
   ['newIsometry', 'New isometry', ''],
   ['applyIsometry', 'Apply isometry', 'I'],
   ['measure', 'Measure', 'R'],
-  ['tessellation', '{P,Q} tessellation', ''],
-  ['triangleTiling', '(p,q,r) triangle tiling', ''],
+  ['tiling', 'Tiling', ''],
   ['generalizedTriangle', 'Generalized triangle', ''],
   ['coordinateGrid', 'Coordinate grid', 'N'],
   ['fundamental', 'Group action', ''],
@@ -132,7 +131,6 @@ const GENERATED_ICONS={
  horocycle:"<path class=\"st thin\" d=\"M1.2 13.6H14.8\"/><path class=\"st result\" d=\"M8 13.6A5.9 5.9 0 1 1 8.01 13.6\"/><circle class=\"sf\" cx=\"8\" cy=\"13.6\" r=\"1.2\"/>",
  polygon:"<path class=\"sf result\" d=\"M8 2.7A22.17 22.17 0 0 1 2.39 6.78A22.17 22.17 0 0 1 4.53 13.37A22.17 22.17 0 0 1 11.47 13.37A22.17 22.17 0 0 1 13.61 6.78A22.17 22.17 0 0 1 8 2.7Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 2.7A22.17 22.17 0 0 1 2.39 6.78A22.17 22.17 0 0 1 4.53 13.37A22.17 22.17 0 0 1 11.47 13.37A22.17 22.17 0 0 1 13.61 6.78A22.17 22.17 0 0 1 8 2.7Z\"/><circle class=\"sf\" cx=\"8\" cy=\"2.7\" r=\"1.05\"/><circle class=\"sf\" cx=\"2.39\" cy=\"6.78\" r=\"1.05\"/><circle class=\"sf\" cx=\"4.53\" cy=\"13.37\" r=\"1.05\"/><circle class=\"sf\" cx=\"11.47\" cy=\"13.37\" r=\"1.05\"/><circle class=\"sf\" cx=\"13.61\" cy=\"6.78\" r=\"1.05\"/>",
  tessellation:"<path class=\"st thin\" d=\"M8 1A7 7 0 1 1 7.99 1\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 1 5 7.02A11.87 11.87 0 0 1 6.14 10.56A11.87 11.87 0 0 1 9.86 10.56A11.87 11.87 0 0 1 11 7.02A11.87 11.87 0 0 1 8 4.84Z\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 1 5 7.02A11.87 11.87 0 0 0 3.42 4.67A2.8 2.8 0 0 0 4.36 2.98A2.8 2.8 0 0 0 6.25 2.61A11.87 11.87 0 0 0 8 4.84Z\"/><path class=\"st result\" d=\"M2.33 8A11.87 11.87 0 0 0 5 7.02A11.87 11.87 0 0 1 6.14 10.56A11.87 11.87 0 0 0 3.42 11.33A2.8 2.8 0 0 0 2.1 9.92A2.8 2.8 0 0 0 2.33 8Z\"/><path class=\"st result\" d=\"M8 14.2A2.8 2.8 0 0 0 6.25 13.39A11.87 11.87 0 0 0 6.14 10.56A11.87 11.87 0 0 1 9.86 10.56A11.87 11.87 0 0 0 9.75 13.39A2.8 2.8 0 0 0 8 14.2Z\"/><path class=\"st result\" d=\"M13.67 8A2.8 2.8 0 0 0 13.9 9.92A2.8 2.8 0 0 0 12.58 11.33A11.87 11.87 0 0 0 9.86 10.56A11.87 11.87 0 0 1 11 7.02A11.87 11.87 0 0 0 13.67 8Z\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 0 9.75 2.61A2.8 2.8 0 0 0 11.64 2.98A2.8 2.8 0 0 0 12.58 4.67A11.87 11.87 0 0 0 11 7.02A11.87 11.87 0 0 1 8 4.84Z\"/>",
- triangleTiling:"<path class=\"sf result\" d=\"M8 8L14.37 5.36A6.9 6.9 0 0 1 10.64 1.63L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L14.37 5.36A6.9 6.9 0 0 1 10.64 1.63L8 8Z\"/><path class=\"st result\" d=\"M8 8L10.64 1.63A6.9 6.9 0 0 1 5.36 1.63L8 8Z\"/><path class=\"sf result\" d=\"M8 8L5.36 1.63A6.9 6.9 0 0 1 1.63 5.36L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L5.36 1.63A6.9 6.9 0 0 1 1.63 5.36L8 8Z\"/><path class=\"st result\" d=\"M8 8L1.63 5.36A6.9 6.9 0 0 1 1.63 10.64L8 8Z\"/><path class=\"sf result\" d=\"M8 8L1.63 10.64A6.9 6.9 0 0 1 5.36 14.37L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L1.63 10.64A6.9 6.9 0 0 1 5.36 14.37L8 8Z\"/><path class=\"st result\" d=\"M8 8L5.36 14.37A6.9 6.9 0 0 1 10.64 14.37L8 8Z\"/><path class=\"sf result\" d=\"M8 8L10.64 14.37A6.9 6.9 0 0 1 14.37 10.64L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L10.64 14.37A6.9 6.9 0 0 1 14.37 10.64L8 8Z\"/><path class=\"st result\" d=\"M8 8L14.37 10.64A6.9 6.9 0 0 1 14.37 5.36L8 8Z\"/>",
  generalizedTriangle:"<path class=\"st\" d=\"M10.97 14.12A14.15 14.15 0 0 1 14.78 7.51\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M14.78 7.51A11.97 11.97 0 0 1 11.82 2.37\"/><path class=\"st\" d=\"M11.82 2.37A14.15 14.15 0 0 1 4.18 2.37\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M4.18 2.37A11.97 11.97 0 0 1 1.22 7.51\"/><path class=\"st\" d=\"M1.22 7.51A14.15 14.15 0 0 1 5.03 14.12\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M5.03 14.12A11.97 11.97 0 0 1 10.97 14.12\"/>",
  coordinateGrid:"<path class=\"st result\" d=\"M8 4.6A3.4 3.4 0 1 1 7.99 4.6\"/><path class=\"st result\" d=\"M8 1.4A6.6 6.6 0 1 1 7.99 1.4\"/><path class=\"st thin\" d=\"M8 8L13.72 11.3\"/><path class=\"st thin\" d=\"M8 8L8 14.6\"/><path class=\"st thin\" d=\"M8 8L2.28 11.3\"/><path class=\"st thin\" d=\"M8 8L2.28 4.7\"/><path class=\"st thin\" d=\"M8 8L8 1.4\"/><path class=\"st thin\" d=\"M8 8L13.72 4.7\"/><circle class=\"sf\" cx=\"8\" cy=\"8\" r=\"1.1\"/>",
  fundamental:"<path class=\"sf result\" d=\"M12.28 3.72A11.18 11.18 0 0 1 3.72 3.72A11.18 11.18 0 0 1 3.72 12.28A11.18 11.18 0 0 1 12.28 12.28A11.18 11.18 0 0 1 12.28 3.72Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M12.28 3.72A11.18 11.18 0 0 1 3.72 3.72A11.18 11.18 0 0 1 3.72 12.28A11.18 11.18 0 0 1 12.28 12.28A11.18 11.18 0 0 1 12.28 3.72Z\"/><path class=\"st\" d=\"M6.9 5.83L9 4.57L6.9 3.31\"/><path class=\"st\" d=\"M5.83 10L4.57 7.9L3.31 10\"/><path class=\"st\" d=\"M5.83 8.2L4.57 6.1L3.31 8.2\"/><path class=\"st\" d=\"M6.9 12.69L9 11.43L6.9 10.17\"/><path class=\"st\" d=\"M12.69 10L11.43 7.9L10.17 10\"/><path class=\"st\" d=\"M12.69 8.2L11.43 6.1L10.17 8.2\"/>",
@@ -147,7 +145,7 @@ const GENERATED_ICONS={
  delete:"<path class=\"st\" d=\"M2.6 4H13.4M6 4V2.4H10V4M4 4L4.9 14.2H11.1L12 4M6.6 6.6V11.8M9.4 6.6V11.8\"/>"
 };
 /* END GENERATED HYPERBOLIC ICONS */
-const ICONS = { ...GENERATED_ICONS };
+const ICONS = { ...GENERATED_ICONS, tiling: GENERATED_ICONS.tessellation };
 function updateSnapButton() {
   const b = $('snapToggle');
   if (!b) return;
@@ -295,17 +293,7 @@ const TOOL_GROUPS = [
     ],
   ],
   ['Curves', ['circle', 'hypercycle', 'horocycle']],
-  [
-    'Shapes',
-    [
-      'polygon',
-      'generalizedTriangle',
-      'tessellation',
-      'triangleTiling',
-      'fundamental',
-      'coordinateGrid',
-    ],
-  ],
+  ['Shapes', ['polygon', 'generalizedTriangle', 'tiling', 'fundamental', 'coordinateGrid']],
   ['Transform', ['reflect', 'rotate', 'translate', 'newIsometry', 'applyIsometry']],
   ['Edit', ['text', 'label', 'measure', 'delete']],
 ];
@@ -339,6 +327,7 @@ const HINTS = {
     'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',
   translate: 'Choose an object, then a geodesic; use exact quantity for the translation distance.',
   measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
+  tiling: 'Choose {P,Q} or (p,q,r), then click to create the tiling.',
   tessellation: 'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',
   generalizedTriangle:
     'Enter the pattern and three data, Solve, then click to place the generalized triangle.',
@@ -346,7 +335,7 @@ const HINTS = {
     'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',
   text: 'Click anywhere to place text; $...$ for formulas; Enter to finish.',
   fundamental:
-    'Choose Known surface, Glue my own polygon, Reflection {P,Q} or Reflection (p,q,r). Use the Group tab for layers, systoles, wrapping and orbits.',
+    'Choose Known surface or Glue my own polygon. Use the Group tab for layers, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
   label: 'Choose an object and enter a LaTeX-ish label.',
   delete: 'Choose an object; its dependents are deleted too.',
 };

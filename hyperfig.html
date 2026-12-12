@@ -57,6 +57,8 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolOptionsBody[hidden]{display:none}
 #toolStrip .optgroup{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-width:0}
 #toolStrip .optgroup[hidden]{display:none}
+#toolStrip .tiling-options{display:contents}
+#toolStrip .tiling-options[hidden]{display:none}
 #toolStrip .option-subtitle{flex-basis:100%;margin-top:2px;font-weight:600;color:var(--muted)}
 
 #toolStrip .row{margin:0;gap:4px}
@@ -376,33 +378,21 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <div class="optgroup" data-options-for="measure">
    <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
   </div>
-  <div class="optgroup" data-options-for="tessellation">
-   <label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7">
-   <label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3">
-   <label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3">
-   <span id="tessCount" class="tilecount" role="status"></span>
-  </div>
-  <div class="optgroup" data-options-for="triangleTiling">
-   <label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2">
-   <label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3">
-   <label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7">
-   <label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2">
-   <label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select>
-   <label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select>
-   <label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label>
-   <span id="triCount" class="tilecount" role="status"></span>
+  <div class="optgroup" data-options-for="tiling">
+   <span class="gt-mode-toggle" role="group" aria-label="Tiling construction"><button type="button" id="tilingTessellationMode" aria-pressed="true" data-tiling-mode="tessellation">{P,Q}</button><button type="button" id="tilingTrianglesMode" aria-pressed="false" data-tiling-mode="triangleTiling">(p,q,r)</button></span>
+   <span id="tessellationToolOptions" class="tiling-options"><label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7"><label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3"><label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3"><span id="tessCount" class="tilecount" role="status"></span></span>
+   <span id="triangleTilingOptions" class="tiling-options" hidden><label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2"><label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3"><label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7"><label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2"><label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select><label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select><label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label><span id="triCount" class="tilecount" role="status"></span></span>
   </div>
   <div class="optgroup" data-options-for="fundamental" id="domainToolOptions">
    <div class="domain-options-row">
-    <div class="row"><label for="domainPreset">Source</label><select id="domainPreset"><option value="known">Known surface</option><option value="custom">Glue my own polygon</option><option value="pq">Reflection {P,Q}</option><option value="pqr">Reflection (p,q,r)</option></select></div>
+    <div class="row"><label for="domainPreset">Source</label><select id="domainPreset"><option value="known">Known surface</option><option value="custom">Glue my own polygon</option></select></div>
     <div id="triangleSurfaceFields" class="domain-source-fields">
      <div class="row"><label for="knownFamily">Surface family <select id="knownFamily"><option value="triangleSurface">Triangle surfaces</option><option value="regularPolygon">Regular polygon surfaces</option></select></label></div>
      <div id="triangleChoiceFields"><div class="row"><label for="triangleGenus">Genus <select id="triangleGenus"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label><label for="triangleCentre">Centre <select id="triangleCentre"><option value="r">r</option><option value="p">p</option><option value="q">q</option></select></label></div>
      <div class="row" id="triangleSurfaceChoiceRow"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div></div>
      <div id="regularPolygonFields" class="domain-source-fields" hidden><div class="row"><label for="regularPolygonPreset">Preset <select id="regularPolygonPreset"><option value="standard">Standard 4g-gon</option><option value="wiman1">Wiman type I (genus 8)</option><option value="wiman2">Wiman type II (genus 8)</option></select></label></div><div class="row" id="regularPolygonNote"></div><div class="row" id="domainGenusRow"><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div></div>
     </div>
-    <div class="row" id="domainPqrFields" hidden><label id="domainPLabel" for="domainP">p <input id="domainP" type="number" min="2" value="7"></label><label id="domainQLabel" for="domainQ">q <input id="domainQ" type="number" min="2" value="3"></label><label id="domainRLabel" for="domainR">r <input id="domainR" type="number" min="2" value="7"></label></div>
-    <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
+     <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
     <details id="domainAdvanced"><summary>Advanced</summary><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
    </div>
   </div>
@@ -10146,8 +10136,7 @@ const TOOLS = [
   ['newIsometry', 'New isometry', ''],
   ['applyIsometry', 'Apply isometry', 'I'],
   ['measure', 'Measure', 'R'],
-  ['tessellation', '{P,Q} tessellation', ''],
-  ['triangleTiling', '(p,q,r) triangle tiling', ''],
+  ['tiling', 'Tiling', ''],
   ['generalizedTriangle', 'Generalized triangle', ''],
   ['coordinateGrid', 'Coordinate grid', 'N'],
   ['fundamental', 'Group action', ''],
@@ -10174,7 +10163,6 @@ const GENERATED_ICONS={
  horocycle:"<path class=\"st thin\" d=\"M1.2 13.6H14.8\"/><path class=\"st result\" d=\"M8 13.6A5.9 5.9 0 1 1 8.01 13.6\"/><circle class=\"sf\" cx=\"8\" cy=\"13.6\" r=\"1.2\"/>",
  polygon:"<path class=\"sf result\" d=\"M8 2.7A22.17 22.17 0 0 1 2.39 6.78A22.17 22.17 0 0 1 4.53 13.37A22.17 22.17 0 0 1 11.47 13.37A22.17 22.17 0 0 1 13.61 6.78A22.17 22.17 0 0 1 8 2.7Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 2.7A22.17 22.17 0 0 1 2.39 6.78A22.17 22.17 0 0 1 4.53 13.37A22.17 22.17 0 0 1 11.47 13.37A22.17 22.17 0 0 1 13.61 6.78A22.17 22.17 0 0 1 8 2.7Z\"/><circle class=\"sf\" cx=\"8\" cy=\"2.7\" r=\"1.05\"/><circle class=\"sf\" cx=\"2.39\" cy=\"6.78\" r=\"1.05\"/><circle class=\"sf\" cx=\"4.53\" cy=\"13.37\" r=\"1.05\"/><circle class=\"sf\" cx=\"11.47\" cy=\"13.37\" r=\"1.05\"/><circle class=\"sf\" cx=\"13.61\" cy=\"6.78\" r=\"1.05\"/>",
  tessellation:"<path class=\"st thin\" d=\"M8 1A7 7 0 1 1 7.99 1\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 1 5 7.02A11.87 11.87 0 0 1 6.14 10.56A11.87 11.87 0 0 1 9.86 10.56A11.87 11.87 0 0 1 11 7.02A11.87 11.87 0 0 1 8 4.84Z\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 1 5 7.02A11.87 11.87 0 0 0 3.42 4.67A2.8 2.8 0 0 0 4.36 2.98A2.8 2.8 0 0 0 6.25 2.61A11.87 11.87 0 0 0 8 4.84Z\"/><path class=\"st result\" d=\"M2.33 8A11.87 11.87 0 0 0 5 7.02A11.87 11.87 0 0 1 6.14 10.56A11.87 11.87 0 0 0 3.42 11.33A2.8 2.8 0 0 0 2.1 9.92A2.8 2.8 0 0 0 2.33 8Z\"/><path class=\"st result\" d=\"M8 14.2A2.8 2.8 0 0 0 6.25 13.39A11.87 11.87 0 0 0 6.14 10.56A11.87 11.87 0 0 1 9.86 10.56A11.87 11.87 0 0 0 9.75 13.39A2.8 2.8 0 0 0 8 14.2Z\"/><path class=\"st result\" d=\"M13.67 8A2.8 2.8 0 0 0 13.9 9.92A2.8 2.8 0 0 0 12.58 11.33A11.87 11.87 0 0 0 9.86 10.56A11.87 11.87 0 0 1 11 7.02A11.87 11.87 0 0 0 13.67 8Z\"/><path class=\"st result\" d=\"M8 4.84A11.87 11.87 0 0 0 9.75 2.61A2.8 2.8 0 0 0 11.64 2.98A2.8 2.8 0 0 0 12.58 4.67A11.87 11.87 0 0 0 11 7.02A11.87 11.87 0 0 1 8 4.84Z\"/>",
- triangleTiling:"<path class=\"sf result\" d=\"M8 8L14.37 5.36A6.9 6.9 0 0 1 10.64 1.63L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L14.37 5.36A6.9 6.9 0 0 1 10.64 1.63L8 8Z\"/><path class=\"st result\" d=\"M8 8L10.64 1.63A6.9 6.9 0 0 1 5.36 1.63L8 8Z\"/><path class=\"sf result\" d=\"M8 8L5.36 1.63A6.9 6.9 0 0 1 1.63 5.36L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L5.36 1.63A6.9 6.9 0 0 1 1.63 5.36L8 8Z\"/><path class=\"st result\" d=\"M8 8L1.63 5.36A6.9 6.9 0 0 1 1.63 10.64L8 8Z\"/><path class=\"sf result\" d=\"M8 8L1.63 10.64A6.9 6.9 0 0 1 5.36 14.37L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L1.63 10.64A6.9 6.9 0 0 1 5.36 14.37L8 8Z\"/><path class=\"st result\" d=\"M8 8L5.36 14.37A6.9 6.9 0 0 1 10.64 14.37L8 8Z\"/><path class=\"sf result\" d=\"M8 8L10.64 14.37A6.9 6.9 0 0 1 14.37 10.64L8 8Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M8 8L10.64 14.37A6.9 6.9 0 0 1 14.37 10.64L8 8Z\"/><path class=\"st result\" d=\"M8 8L14.37 10.64A6.9 6.9 0 0 1 14.37 5.36L8 8Z\"/>",
  generalizedTriangle:"<path class=\"st\" d=\"M10.97 14.12A14.15 14.15 0 0 1 14.78 7.51\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M14.78 7.51A11.97 11.97 0 0 1 11.82 2.37\"/><path class=\"st\" d=\"M11.82 2.37A14.15 14.15 0 0 1 4.18 2.37\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M4.18 2.37A11.97 11.97 0 0 1 1.22 7.51\"/><path class=\"st\" d=\"M1.22 7.51A14.15 14.15 0 0 1 5.03 14.12\" style=\"stroke-dasharray:1.9 1.5\"/><path class=\"st result\" d=\"M5.03 14.12A11.97 11.97 0 0 1 10.97 14.12\"/>",
  coordinateGrid:"<path class=\"st result\" d=\"M8 4.6A3.4 3.4 0 1 1 7.99 4.6\"/><path class=\"st result\" d=\"M8 1.4A6.6 6.6 0 1 1 7.99 1.4\"/><path class=\"st thin\" d=\"M8 8L13.72 11.3\"/><path class=\"st thin\" d=\"M8 8L8 14.6\"/><path class=\"st thin\" d=\"M8 8L2.28 11.3\"/><path class=\"st thin\" d=\"M8 8L2.28 4.7\"/><path class=\"st thin\" d=\"M8 8L8 1.4\"/><path class=\"st thin\" d=\"M8 8L13.72 4.7\"/><circle class=\"sf\" cx=\"8\" cy=\"8\" r=\"1.1\"/>",
  fundamental:"<path class=\"sf result\" d=\"M12.28 3.72A11.18 11.18 0 0 1 3.72 3.72A11.18 11.18 0 0 1 3.72 12.28A11.18 11.18 0 0 1 12.28 12.28A11.18 11.18 0 0 1 12.28 3.72Z\" fill-opacity=\".22\"/><path class=\"st result\" d=\"M12.28 3.72A11.18 11.18 0 0 1 3.72 3.72A11.18 11.18 0 0 1 3.72 12.28A11.18 11.18 0 0 1 12.28 12.28A11.18 11.18 0 0 1 12.28 3.72Z\"/><path class=\"st\" d=\"M6.9 5.83L9 4.57L6.9 3.31\"/><path class=\"st\" d=\"M5.83 10L4.57 7.9L3.31 10\"/><path class=\"st\" d=\"M5.83 8.2L4.57 6.1L3.31 8.2\"/><path class=\"st\" d=\"M6.9 12.69L9 11.43L6.9 10.17\"/><path class=\"st\" d=\"M12.69 10L11.43 7.9L10.17 10\"/><path class=\"st\" d=\"M12.69 8.2L11.43 6.1L10.17 8.2\"/>",
@@ -10189,7 +10177,7 @@ const GENERATED_ICONS={
  delete:"<path class=\"st\" d=\"M2.6 4H13.4M6 4V2.4H10V4M4 4L4.9 14.2H11.1L12 4M6.6 6.6V11.8M9.4 6.6V11.8\"/>"
 };
 /* END GENERATED HYPERBOLIC ICONS */
-const ICONS = { ...GENERATED_ICONS };
+const ICONS = { ...GENERATED_ICONS, tiling: GENERATED_ICONS.tessellation };
 function updateSnapButton() {
   const b = $('snapToggle');
   if (!b) return;
@@ -10337,17 +10325,7 @@ const TOOL_GROUPS = [
     ],
   ],
   ['Curves', ['circle', 'hypercycle', 'horocycle']],
-  [
-    'Shapes',
-    [
-      'polygon',
-      'generalizedTriangle',
-      'tessellation',
-      'triangleTiling',
-      'fundamental',
-      'coordinateGrid',
-    ],
-  ],
+  ['Shapes', ['polygon', 'generalizedTriangle', 'tiling', 'fundamental', 'coordinateGrid']],
   ['Transform', ['reflect', 'rotate', 'translate', 'newIsometry', 'applyIsometry']],
   ['Edit', ['text', 'label', 'measure', 'delete']],
 ];
@@ -10381,6 +10359,7 @@ const HINTS = {
     'Choose an object, then the centre point; use exact quantity for the angle in radians, or append deg / °.',
   translate: 'Choose an object, then a geodesic; use exact quantity for the translation distance.',
   measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
+  tiling: 'Choose {P,Q} or (p,q,r), then click to create the tiling.',
   tessellation: 'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',
   generalizedTriangle:
     'Enter the pattern and three data, Solve, then click to place the generalized triangle.',
@@ -10388,7 +10367,7 @@ const HINTS = {
     'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',
   text: 'Click anywhere to place text; $...$ for formulas; Enter to finish.',
   fundamental:
-    'Choose Known surface, Glue my own polygon, Reflection {P,Q} or Reflection (p,q,r). Use the Group tab for layers, systoles, wrapping and orbits.',
+    'Choose Known surface or Glue my own polygon. Use the Group tab for layers, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
   label: 'Choose an object and enter a LaTeX-ish label.',
   delete: 'Choose an object; its dependents are deleted too.',
 };
@@ -14172,7 +14151,7 @@ function domainSourceValue(preset) {
   return ['triangleSurface', 'regularPolygon'].includes(preset) ? 'known' : preset;
 }
 function domainPresetOptions(current) {
-  const out = ['known', 'custom', 'pq', 'pqr'].map((value) => [value, DOMAIN_PRESET_NAMES[value]]);
+  const out = ['known', 'custom'].map((value) => [value, DOMAIN_PRESET_NAMES[value]]);
   if (current && !out.some(([value]) => value === current))
     out.push([current, 'Current: ' + (DOMAIN_PRESET_NAMES[current] || 'legacy domain')]);
   return out;
@@ -18669,32 +18648,80 @@ function cancelRegularPolygon(notify = true) {
   if (notify) message('Regular polygon cancelled.');
   schedule();
 }
+const TILING_MODE_KEY = 'hyperfig.tilingMode';
+let tilingMode = 'tessellation',
+  legacyTilingTool = false;
+try {
+  const stored = localStorage.getItem(TILING_MODE_KEY),
+    legacy = ['hyperfig.tool', 'hyperfig.currentTool']
+      .map((key) => localStorage.getItem(key))
+      .find((value) => ['tessellation', 'triangleTiling'].includes(value)),
+    requested = new URLSearchParams(location.search).get('tool');
+  if (['tessellation', 'triangleTiling'].includes(stored)) tilingMode = stored;
+  if (['tessellation', 'triangleTiling'].includes(legacy)) tilingMode = legacy;
+  if (['tessellation', 'triangleTiling'].includes(requested)) tilingMode = requested;
+  if (location.hash === '#tool=tessellation') tilingMode = 'tessellation';
+  if (location.hash === '#tool=triangleTiling') tilingMode = 'triangleTiling';
+  legacyTilingTool = [legacy, requested, location.hash.replace('#tool=', '')].some((value) =>
+    ['tessellation', 'triangleTiling'].includes(value)
+  );
+} catch (e) {}
+function setTilingMode(mode) {
+  if (!['tessellation', 'triangleTiling'].includes(mode)) return;
+  tilingMode = mode;
+  try {
+    localStorage.setItem(TILING_MODE_KEY, mode);
+  } catch (e) {}
+  syncTilingModeControls();
+  if (tool === 'tiling') toolInstruction(nextToolInstruction());
+  schedule();
+}
+function syncTilingModeControls() {
+  for (const [mode, buttonId, groupId] of [
+    ['tessellation', 'tilingTessellationMode', 'tessellationToolOptions'],
+    ['triangleTiling', 'tilingTrianglesMode', 'triangleTilingOptions'],
+  ]) {
+    const on = tilingMode === mode,
+      b = $(buttonId),
+      group = $(groupId);
+    if (b) {
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    if (group) group.hidden = !on;
+  }
+  syncPlacementControls();
+}
 const PLACE_CENTRE_BUTTONS = {
   polygon: ['polygon', 'regularPolygonPlaceCentre'],
-  tessellation: ['tessellation', 'tessPlaceCentre'],
-  triangleTiling: ['triangleTiling', 'triPlaceCentre'],
+  tessellation: ['tiling', 'tessPlaceCentre'],
+  triangleTiling: ['tiling', 'triPlaceCentre'],
   fundamental: ['fundamental', 'domainPlaceCentre'],
   coordinateGrid: ['coordinateGrid', 'gridPlaceCentre'],
 };
 function shapePlacementEnabled(which = tool) {
   if (which === 'regularPolygon' || (which === 'polygon' && polygonMode === 'regular')) return true;
-  if (which === 'tessellation' || which === 'triangleTiling') return true;
+  if (['tiling', 'tessellation', 'triangleTiling'].includes(which)) return true;
   if (which === 'coordinateGrid') return $('gridMode')?.value === 'polar';
   if (which === 'fundamental') {
     const preset = $('domainPreset')?.value;
-    return ['known', 'triangleSurface', 'pq', 'pqr'].includes(preset);
+    return ['known', 'triangleSurface'].includes(preset);
   }
   return false;
 }
 function syncPlacementControls() {
   for (const [which, id] of Object.values(PLACE_CENTRE_BUTTONS)) {
-    const b = $(id);
-    if (b) b.hidden = !shapePlacementEnabled(which);
+    const b = $(id),
+      tilingButton = id === 'tessPlaceCentre' || id === 'triPlaceCentre',
+      wrongMode =
+        id === 'tessPlaceCentre' ? tilingMode === 'triangleTiling' : tilingMode === 'tessellation';
+    if (b)
+      b.hidden = !shapePlacementEnabled(which) || (tool === 'tiling' && tilingButton && wrongMode);
   }
 }
 function shapeSpec(z, ev) {
   if (usingRegularPolygonTool()) return { special: 'regularPolygon' };
-  if (tool === 'tessellation') {
+  if ((tool === 'tiling' && tilingMode === 'tessellation') || tool === 'tessellation') {
     const p = tilingInputExpr('tessP'),
       q = tilingInputExpr('tessQ'),
       layers = tilingInputExpr('tessLayers');
@@ -18704,7 +18731,7 @@ function shapeSpec(z, ev) {
       message: () => tesselationMessage(p, q, layers),
     };
   }
-  if (tool === 'triangleTiling') {
+  if ((tool === 'tiling' && tilingMode === 'triangleTiling') || tool === 'triangleTiling') {
     const [p, q, r] = [$('triP').value, $('triQ').value, $('triR').value].map((x) =>
         H.parseExpr(x)
       ),
@@ -19064,6 +19091,7 @@ function drawRegularPolygonPointerGhost(host) {
   }
 }
 function nextToolInstruction() {
+  if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {
     case 'point':
@@ -19256,6 +19284,10 @@ function setTool(t) {
     setPolygonMode('regular');
     t = 'polygon';
   }
+  if (t === 'tessellation' || t === 'triangleTiling') {
+    setTilingMode(t);
+    t = 'tiling';
+  }
   if (t === 'fundamental') {
     const current = editTargets().find((o) => o.type === 'fundamental'),
       opts = domainOptionValues();
@@ -19271,6 +19303,7 @@ function setTool(t) {
   tool = t;
   steps = [];
   syncPolygonModeControls();
+  syncTilingModeControls();
   updateToolOptions();
   updateTilingOptions();
   document.querySelectorAll('.tool').forEach((b) => {
@@ -19413,6 +19446,7 @@ function initTools() {
   }
   syncPlacementControls();
   setTool('select');
+  if (legacyTilingTool) setTool('tiling');
 }
 function renderLayers() {
   const root = $('layers');
@@ -21601,6 +21635,29 @@ function fundamentalSelectionInspector(root, o) {
   };
   root.appendChild(edit);
 }
+function groupTypeText(o, r) {
+  const generators = r?.generators || [],
+    pairs = r?.pairs || o.sidePairs || [],
+    custom = o.type === 'fundamental' && o.preset === 'custom' && pairs.length;
+  if (!generators.length && !custom) return '';
+  // Custom pairings explicitly store their identification direction. Other generators use
+  // the map's own flag; direct gluings can therefore be described even while validation warns.
+  const reversing = custom
+    ? pairs.some((pair) => pair.reflected)
+    : o.kind === 'saved'
+      ? generators.some((generator) => generator.map?.reflection)
+      : generators.some((generator) => generator.map?.reflection === false);
+  let text = reversing
+    ? 'Contains orientation-reversing elements'
+    : 'Fuchsian (orientation-preserving)';
+  if (custom) {
+    const polygon = r?.domain || (o.parents.length ? resolve(o.parents[0])?.points : null);
+    if (!polygon) return text;
+    text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
+    text += (1 + H.polygonArea(polygon) / (4 * Math.PI)).toFixed(0);
+  }
+  return text;
+}
 function groupDomainInspector(root, o, wordValue = 'a b A B') {
   const r = resolve(o.id),
     report = document.createElement('div');
@@ -21608,6 +21665,14 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   report.id = 'domainValidity';
   report.textContent = (r && r.validation?.text) || 'Choose a domain and generators.';
   root.appendChild(report);
+  const groupType = groupTypeText(o, r);
+  if (groupType) {
+    const line = document.createElement('p');
+    line.className = 'small';
+    line.id = 'groupTypeInfo';
+    line.textContent = 'Group: ' + groupType + '.';
+    root.appendChild(line);
+  }
   const select = (id, text, value, options, change) => {
     const lab = document.createElement('label');
     lab.className = 'ovrow';
@@ -21904,7 +21969,14 @@ function renderGroupPanel() {
     key = JSON.stringify([
       activeTab,
       domains.map((o) => [o.id, o.preset, o.kind, o.sideLabels]),
-      targets.map((o) => [o.id, o.type, o.clipId, o.rotation, o.rotationCentre]),
+      targets.map((o) => [
+        o.id,
+        o.type,
+        o.clipId,
+        o.rotation,
+        o.rotationCentre,
+        (o.sidePairs || []).map((pair) => !!pair.reflected),
+      ]),
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;
@@ -23853,7 +23925,7 @@ function constructionClick(ev) {
     return;
   }
   try {
-    switch (tool) {
+    switch (tool === 'tiling' ? tilingMode : tool) {
       case 'point': {
         const p = ensurePoint(ev, z);
         selected = new Set([p]);
@@ -26466,6 +26538,8 @@ function bindUI() {
   setSideCollapsed(sideCollapsed);
   $('polygonVerticesMode').onclick = () => setPolygonMode('vertices');
   $('polygonRegularMode').onclick = () => setPolygonMode('regular');
+  $('tilingTessellationMode').onclick = () => setTilingMode('tessellation');
+  $('tilingTrianglesMode').onclick = () => setTilingMode('triangleTiling');
   document.addEventListener(
     'pointerdown',
     (event) => {
@@ -26648,9 +26722,6 @@ function bindUI() {
     'domainLabels',
     'domainArrowClass',
     'domainOrientation',
-    'domainP',
-    'domainQ',
-    'domainR',
     'domainGenus',
     'domainSaved',
     'triangleGenus',

@@ -58,7 +58,7 @@ function domainSourceValue(preset) {
   return ['triangleSurface', 'regularPolygon'].includes(preset) ? 'known' : preset;
 }
 function domainPresetOptions(current) {
-  const out = ['known', 'custom', 'pq', 'pqr'].map((value) => [value, DOMAIN_PRESET_NAMES[value]]);
+  const out = ['known', 'custom'].map((value) => [value, DOMAIN_PRESET_NAMES[value]]);
   if (current && !out.some(([value]) => value === current))
     out.push([current, 'Current: ' + (DOMAIN_PRESET_NAMES[current] || 'legacy domain')]);
   return out;

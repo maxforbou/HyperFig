@@ -1232,6 +1232,8 @@ function bindUI() {
   setSideCollapsed(sideCollapsed);
   $('polygonVerticesMode').onclick = () => setPolygonMode('vertices');
   $('polygonRegularMode').onclick = () => setPolygonMode('regular');
+  $('tilingTessellationMode').onclick = () => setTilingMode('tessellation');
+  $('tilingTrianglesMode').onclick = () => setTilingMode('triangleTiling');
   document.addEventListener(
     'pointerdown',
     (event) => {
@@ -1414,9 +1416,6 @@ function bindUI() {
     'domainLabels',
     'domainArrowClass',
     'domainOrientation',
-    'domainP',
-    'domainQ',
-    'domainR',
     'domainGenus',
     'domainSaved',
     'triangleGenus',

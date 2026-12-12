@@ -18,7 +18,7 @@ function constructionClick(ev) {
     return;
   }
   try {
-    switch (tool) {
+    switch (tool === 'tiling' ? tilingMode : tool) {
       case 'point': {
         const p = ensurePoint(ev, z);
         selected = new Set([p]);

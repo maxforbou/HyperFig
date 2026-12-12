@@ -1625,10 +1625,7 @@ test('tool shortcuts are unique and reserved global keys stay global', () => {
     );
   const byId = Object.fromEntries(tools.map((t) => [t[0], t]));
   assert(
-    byId.measure[2] === 'R' &&
-      byId.text[2] === 'T' &&
-      !byId.tessellation[2] &&
-      !byId.triangleTiling[2],
+    byId.measure[2] === 'R' && byId.text[2] === 'T' && !byId.tiling[2],
     'R=Measure, T=Text, tilings unassigned'
   );
   assert(
@@ -1647,7 +1644,8 @@ test('no two tool icons have identical SVG markup, and every tool has a tooltip 
   for (const [id, title] of meta.TOOLS) {
     const markup = meta.ICONS[id];
     assert(typeof markup === 'string' && markup.trim().length > 0, `missing icon for ${id}`);
-    assert(!seen.has(markup), `${id} and ${seen.get(markup)} have identical SVG markup`);
+    if (id !== 'tiling')
+      assert(!seen.has(markup), `${id} and ${seen.get(markup)} have identical SVG markup`);
     seen.set(markup, id);
     assert(
       typeof meta.HINTS[id] === 'string' && meta.HINTS[id].trim().length > 0,
@@ -4210,11 +4208,11 @@ else {
             'image/svg+xml'
           ).documentElement.innerHTML;
         const mismatches = Object.entries(GENERATED_ICONS)
-          .filter(
-            ([key, body]) =>
-              canonical(document.querySelector(`[data-tool="${key}"] svg`).innerHTML) !==
-              canonical(body)
-          )
+          .filter(([key, body]) => {
+            if (!TOOLS.some(([id]) => id === key)) return false;
+            const icon = document.querySelector(`[data-tool="${key}"] svg`);
+            return !icon || canonical(icon.innerHTML) !== canonical(body);
+          })
           .map(([key]) => key);
         const read = (id) =>
           [...document.querySelectorAll(`#${id} path.st`)].map((e) => e.getAttribute('d'));
@@ -8511,8 +8509,9 @@ else {
           throw Error('prompt() must not be used');
         };
       });
-      await page.click('[data-tool="triangleTiling"]');
+      await page.click('[data-tool="tiling"]');
       await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('#tilingTrianglesMode');
       await page.fill('#triP', '2');
       await page.fill('#triQ', '3');
       await page.fill('#triR', '6');
@@ -8574,7 +8573,8 @@ else {
       await page.fill('#triR', '5');
       await page.fill('#triLayers', '4');
       assert((await page.textContent('#triCount')).includes('40,000'), 'triangle cap shown inline');
-      await page.click('[data-tool="tessellation"]');
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTessellationMode');
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.fill('#tessP', '3');
       await page.fill('#tessQ', '7');
@@ -13189,7 +13189,8 @@ else {
         setToolOptionsOpen(true);
         HyperFig.render();
       });
-      await page.click('[data-tool="tessellation"]');
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTessellationMode');
       await page.fill('#tessP', '7');
       await page.fill('#tessQ', '3');
       await page.fill('#tessLayers', '2');
@@ -13977,7 +13978,11 @@ else {
         let actions = 0;
         const tool = async (id) => {
             actions++;
-            await page.click(`[data-tool="${id}"]`);
+            if (id === 'tessellation') {
+              await page.click('[data-tool="tiling"]');
+              if (await page.evaluate(() => tilingMode !== 'tessellation'))
+                await page.click('#tilingTessellationMode');
+            } else await page.click(`[data-tool="${id}"]`);
           },
           select = async (id, value) => {
             actions++;
@@ -15158,8 +15163,8 @@ else {
       assert(
         JSON.stringify(
           await page.locator('#domainPreset option').evaluateAll((opts) => opts.map((o) => o.value))
-        ) === JSON.stringify(['known', 'custom', 'pq', 'pqr']),
-        'four exclusive Group action sources are offered'
+        ) === JSON.stringify(['known', 'custom']),
+        'two exclusive Group action sources are offered'
       );
       await page.selectOption('#domainPreset', 'known');
       assert(
@@ -15484,13 +15489,25 @@ else {
         '1280x800 tools fit, captions do not clip and Domain uses at most two rows: ' +
           JSON.stringify(compact)
       );
-      await page.selectOption('#domainPreset', 'pq');
+      await page.evaluate(() => {
+        const o = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pq',
+          kind: 'reflection',
+          layers: 1,
+          p: 7,
+          q: 3,
+        });
+        HyperFig.selected = new Set([o.id]);
+        syncDomainOptions(o);
+        HyperFig.render();
+      });
       assert(
         await page.evaluate(
           () =>
             document.getElementById('domainKind').value === 'reflection' &&
             document.getElementById('domainKind').disabled &&
-            document.getElementById('domainRLabel').hidden &&
+            !document.getElementById('domainRLabel') &&
             document.getElementById('domainCustomGuide').hidden
         ),
         'Reflection {P,Q} fixes generators and hides R and side labels'
@@ -15507,12 +15524,25 @@ else {
         syncDomainOptions();
         HyperFig.render();
       });
-      await page.selectOption('#domainPreset', 'pqr');
+      await page.evaluate(() => {
+        const o = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pqr',
+          kind: 'reflection',
+          layers: 1,
+          p: 2,
+          q: 3,
+          r: 7,
+        });
+        HyperFig.selected = new Set([o.id]);
+        syncDomainOptions(o);
+        HyperFig.render();
+      });
       assert(
         await page.evaluate(
           () =>
             document.getElementById('domainKind').value === 'reflection' &&
-            !document.getElementById('domainRLabel').hidden
+            !document.getElementById('domainRLabel')
         ),
         'Reflection (p,q,r) shows r'
       );
@@ -15559,7 +15589,7 @@ else {
           current.panel === preset &&
             current.tool === preset &&
             current.panelText.startsWith('Current:') &&
-            current.panelCount === 5 &&
+            current.panelCount === 3 &&
             current.valid,
           preset + ' legacy value and geometry remain explicit: ' + JSON.stringify(current)
         );
@@ -18354,14 +18384,7 @@ else {
       await page.evaluate(() => setToolOptionsOpen(true));
       let cases = 0;
       for (const model of ['disk', 'klein', 'halfplane', 'band'])
-        for (const kind of [
-          'tessellation',
-          'triangleTiling',
-          'domainSurface',
-          'domainPQ',
-          'domainPQR',
-          'coordinateGrid',
-        ]) {
+        for (const kind of ['tessellation', 'triangleTiling', 'domainSurface', 'coordinateGrid']) {
           await page.evaluate(() => {
             HyperFig.state.objects = [];
             HyperFig.state.nextId = 1;
@@ -18374,18 +18397,18 @@ else {
             HyperFig.render();
           });
           await page.click(`[data-model="${model}"]`);
-          let tool = kind,
-            button;
+          let button;
           if (kind.startsWith('domain')) {
-            tool = 'fundamental';
-            await page.click(`[data-tool="${tool}"]`);
-            await page.selectOption(
-              '#domainPreset',
-              kind === 'domainSurface' ? 'known' : kind === 'domainPQ' ? 'pq' : 'pqr'
-            );
+            await page.click('[data-tool="fundamental"]');
+            await page.selectOption('#domainPreset', 'known');
             button = 'domainPlaceCentre';
           } else {
-            await page.click(`[data-tool="${tool}"]`);
+            if (kind === 'tessellation' || kind === 'triangleTiling') {
+              await page.click('[data-tool="tiling"]');
+              await page.click(
+                kind === 'tessellation' ? '#tilingTessellationMode' : '#tilingTrianglesMode'
+              );
+            } else await page.click(`[data-tool="${kind}"]`);
             button =
               kind === 'tessellation'
                 ? 'tessPlaceCentre'
@@ -18447,14 +18470,14 @@ else {
           );
           cases++;
         }
-      assert(cases === 24, 'six tool workflows in all four models');
+      assert(cases === 16, 'four tool workflows in all four models');
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
     }
   });
 
-  test('Round 95 four sources, Advanced options and style-only Selection are explicit', async () => {
+  test('Round 95 sources, Advanced options and style-only Selection are explicit', async () => {
     const { browser, page, errors } = await launch();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -18462,12 +18485,7 @@ else {
       await page.click('[data-tool="fundamental"]');
       assert(
         JSON.stringify(await page.locator('#domainPreset option').allTextContents()) ===
-          JSON.stringify([
-            'Known surface',
-            'Glue my own polygon',
-            'Reflection {P,Q}',
-            'Reflection (p,q,r)',
-          ])
+          JSON.stringify(['Known surface', 'Glue my own polygon'])
       );
       await page.selectOption('#domainPreset', 'known');
       assert(
@@ -18494,18 +18512,10 @@ else {
               document.querySelector('#domainSavedRow').closest('details').id === 'domainAdvanced'
           ))
       );
-      for (const source of ['pq', 'pqr']) {
-        await page.selectOption('#domainPreset', source);
-        assert(
-          (await page.isVisible('#domainPqrFields')) &&
-            !(await page.isVisible('#triangleSurfaceFields')) &&
-            !(await page.isVisible('#domainCustomGuide'))
-        );
-        assert(
-          (source === 'pq') === (await page.locator('#domainRLabel').evaluate((e) => e.hidden)),
-          'only (p,q,r) shows r'
-        );
-      }
+      assert(
+        (await page.locator('#domainPqrFields, #domainRLabel').count()) === 0,
+        'the removed reflection parameter controls are gone from new scenes'
+      );
       assert(
         await page.evaluate(
           () =>
@@ -18960,7 +18970,7 @@ else {
         await page.waitForTimeout(100);
         await page.click('[data-tool="fundamental"]');
         await page.click('[data-tab="group"]');
-        for (const source of ['known', 'pq', 'pqr', 'custom']) {
+        for (const source of ['known', 'custom']) {
           await page.selectOption('#domainPreset', source);
           await page.waitForTimeout(35);
           const q = await page.evaluate(() => {
@@ -19045,8 +19055,7 @@ else {
     newIsometry: [-0.4, 0],
     applyIsometry: [-0.4, 0],
     measure: [-0.4, 0],
-    tessellation: [0.1, 0.1],
-    triangleTiling: [0.1, 0.1],
+    tiling: [0.1, 0.1],
     generalizedTriangle: [0.1, 0.1],
     coordinateGrid: [0.1, 0.1],
     fundamental: [0.1, 0.1],
@@ -22259,6 +22268,272 @@ else {
       await page.evaluate(() => {
         localStorage.removeItem('hyperfig.currentTool');
       });
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 105 one Tiling button preserves both constructions and all legacy entry paths', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const metadata = await page.evaluate(() => ({
+        count: TOOLS.length,
+        tiling: document.querySelectorAll('[data-tool="tiling"]').length,
+        optionGroups: document.querySelectorAll('[data-options-for="tiling"]').length,
+        old: document.querySelectorAll('[data-tool="tessellation"],[data-tool="triangleTiling"]')
+          .length,
+        sharedIcon: ICONS.tiling === ICONS.tessellation,
+        sources: [...document.getElementById('domainPreset').options].map((o) => o.value),
+      }));
+      assert(
+        metadata.count === 29 &&
+          metadata.tiling === 1 &&
+          metadata.optionGroups === 1 &&
+          metadata.old === 0 &&
+          metadata.sharedIcon &&
+          metadata.sources.join(',') === 'known,custom',
+        'one shared icon/tool, 29 total and only two new Group sources: ' + JSON.stringify(metadata)
+      );
+      await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('[data-tool="tiling"]');
+      for (const [id, value] of [
+        ['tessP', '5'],
+        ['tessQ', '4'],
+        ['tessLayers', '1'],
+      ])
+        await page.fill('#' + id, value);
+      await page.click('#tessPlaceCentre');
+      await page.click('#tilingTrianglesMode');
+      for (const [id, value] of [
+        ['triP', '2'],
+        ['triQ', '4'],
+        ['triR', '5'],
+        ['triLayers', '1'],
+      ])
+        await page.fill('#' + id, value);
+      await page.selectOption('#triDraw', 'both');
+      await page.selectOption('#triColour', 'checkerboard');
+      await page.check('#triSwap');
+      await page.click('#triPlaceCentre');
+      const created = await page.evaluate(() => {
+        const regular = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
+          triangle = HyperFig.state.objects.find((o) => o.type === 'triangleTiling');
+        return {
+          plain: HyperFigApp.getScene(),
+          regular: { p: val(regular.p), q: val(regular.q), layers: val(regular.layers) },
+          triangle: {
+            p: val(triangle.p),
+            q: val(triangle.q),
+            r: val(triangle.r),
+            layers: val(triangle.layers),
+            draw: triangle.draw,
+            colouring: triangle.colouring,
+            shadeABC: triangle.shadeABC,
+            triangles: resolve(triangle.id).tiling.triangles.length,
+            polygons: resolve(triangle.id).tiling.polygons.length,
+          },
+        };
+      });
+      assert(
+        JSON.stringify(created.regular) === JSON.stringify({ p: 5, q: 4, layers: 1 }) &&
+          created.triangle.p === 2 &&
+          created.triangle.q === 4 &&
+          created.triangle.r === 5 &&
+          created.triangle.layers === 1 &&
+          created.triangle.draw === 'both' &&
+          created.triangle.colouring === 'checkerboard' &&
+          created.triangle.shadeABC &&
+          created.triangle.triangles === 10 &&
+          created.triangle.polygons === 1,
+        'both original constructions, colouring, layers and both mode: ' +
+          JSON.stringify(created.triangle)
+      );
+      for (const oldName of ['tessellation', 'triangleTiling']) {
+        const history = await page.evaluate((oldName) => {
+          const data = HyperFigApp.getScene();
+          data.tool = oldName;
+          HyperFigApp.loadScene(JSON.stringify(data));
+          return { tool, mode: tilingMode };
+        }, oldName);
+        assert(
+          history.tool === 'tiling' && history.mode === oldName,
+          'saved tool IDs map to Tiling with unchanged mode: ' + oldName
+        );
+        await page.goto('file://' + path.join(root, 'hyperfig.html') + '?tool=' + oldName);
+        await page.waitForFunction(
+          (oldName) => tool === 'tiling' && tilingMode === oldName,
+          oldName
+        );
+        await page.evaluate(() => setToolOptionsOpen(true));
+        assert(
+          await page
+            .locator(
+              '#tiling' + (oldName === 'tessellation' ? 'TessellationMode' : 'TrianglesMode')
+            )
+            .isVisible(),
+          'old URL tool aliases activate Tiling: ' + oldName
+        );
+        await page.evaluate((oldName) => {
+          localStorage.setItem('hyperfig.currentTool', oldName);
+          location.href = 'hyperfig.html';
+        }, oldName);
+        await page.waitForFunction(
+          (oldName) => tool === 'tiling' && tilingMode === oldName,
+          oldName
+        );
+      }
+      const link = await page.evaluate((data) => {
+        data.tool = 'triangleTiling';
+        HyperFigApp.loadScene(JSON.stringify(data));
+        return shareSceneLink();
+      }, created.plain);
+      await page.evaluate(() => (window.confirm = () => true));
+      await page.goto(link);
+      await page.waitForFunction(() => tool === 'tiling' && tilingMode === 'triangleTiling');
+      assert(
+        await page.evaluate(
+          () =>
+            HyperFig.state.objects.some((o) => o.type === 'tessellation') &&
+            HyperFig.state.objects.some((o) => o.type === 'triangleTiling')
+        ),
+        'compressed legacy scene links keep both objects and their original tool mode'
+      );
+      const legacyReflections = await page.evaluate(() => {
+        for (const o of HyperFig.state.objects) {
+          if (o.type === 'tessellation' || o.type === 'triangleTiling') o.visible = false;
+        }
+        const pq = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pq',
+          kind: 'reflection',
+          p: 5,
+          q: 4,
+          layers: 1,
+        });
+        const pqr = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pqr',
+          kind: 'reflection',
+          p: 2,
+          q: 4,
+          r: 5,
+          layers: 1,
+        });
+        return { pq: resolve(pq.id), pqr: resolve(pqr.id), objects: saveText() };
+      });
+      assert(
+        legacyReflections.pq.kind === 'tessellation' &&
+          legacyReflections.pqr.kind === 'triangleTiling',
+        'removed Group sources still load their saved geometry'
+      );
+      await page.evaluate((scene) => {
+        HyperFigApp.loadScene(scene);
+        const o = HyperFig.state.objects.find((o) => o.preset === 'pq');
+        HyperFig.selected = new Set([o.id]);
+        setTool('fundamental');
+      }, legacyReflections.objects);
+      await round104SettleView(page);
+      assert(
+        (await page.locator('#domainPreset').inputValue()) === 'pq' &&
+          (await page.locator('#domainPreset option[value="pq"]').count()) === 1,
+        'a legacy source remains readable as the current source rather than a new choice'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 105 Group type uses resolved generators and updates custom orientability', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const ids = await page.evaluate(() => {
+        const data = HyperFigApp.getScene();
+        data.objects = [];
+        data.nextId = 1;
+        HyperFigApp.loadScene(JSON.stringify(data));
+        const bolza = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'bolza',
+          kind: 'surface',
+          layers: 1,
+        });
+        HyperFig.selected = new Set([bolza.id]);
+        showTab('group');
+        HyperFig.render();
+        return bolza.id;
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('Fuchsian')
+      );
+      assert(
+        (await page.textContent('#groupTypeInfo')) === 'Group: Fuchsian (orientation-preserving).',
+        'Bolza reads as an orientation-preserving Fuchsian group'
+      );
+      await page.evaluate(() => {
+        const points = HyperDomain.preset('bolza').points,
+          vertices = points.map((z) => HyperFig.constructPoint(z)),
+          polygon = HyperFig.newObject('polygon', {
+            parents: vertices.map((o) => o.id),
+          }),
+          domain = HyperFig.newObject('fundamental', {
+            parents: [polygon.id],
+            preset: 'custom',
+            kind: 'surface',
+            layers: 1,
+            sidePairs: [
+              [0, 4],
+              [1, 5],
+              [2, 6],
+              [3, 7],
+            ].map(([source, target]) => ({ source, target, reflected: false })),
+          });
+        HyperFig.selected = new Set([domain.id]);
+        renderGroupPanel();
+        HyperFig.render();
+        Object.assign(window, { round105Polygon: polygon.id, round105Domain: domain.id });
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('orientable, genus 2')
+      );
+      const preserving = await page.evaluate(() => {
+        const r = resolve(HyperFig.state.objects.find((o) => o.preset === 'custom').id);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          flags: HyperFig.state.objects
+            .find((o) => o.preset === 'custom')
+            .sidePairs.map((pair) => pair.reflected),
+        };
+      });
+      assert(
+        preserving.type === 'Group: Fuchsian (orientation-preserving) · orientable, genus 2.' &&
+          preserving.flags.every((flag) => !flag),
+        'all preserving custom gluings are Fuchsian and orientable'
+      );
+      await page.evaluate(() => {
+        HyperFig.selected = new Set([window.round105Polygon]);
+        setTool('fundamental');
+        HyperFig.render();
+      });
+      await round104SettleView(page);
+      await page.locator('[data-glue-arrow="0"]').first().click();
+      await page.waitForFunction(
+        () => HyperFig.state.objects.find((o) => o.preset === 'custom').sidePairs[0].reflected
+      );
+      await page.evaluate(() => {
+        HyperFig.selected = new Set([window.round105Domain]);
+        showTab('group');
+        renderGroupPanel();
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('non-orientable, genus 2')
+      );
+      assert(
+        (await page.textContent('#groupTypeInfo')) ===
+          'Group: Contains orientation-reversing elements · non-orientable, genus 2.',
+        'flipping one identification updates the group type and orientability at once'
+      );
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
