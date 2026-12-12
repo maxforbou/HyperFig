@@ -28,6 +28,35 @@ function fundamentalSelectionInspector(root, o) {
   };
   root.appendChild(edit);
 }
+function groupTypeText(o, r) {
+  const generators = r?.generators || [],
+    pairs = r?.pairs || o.sidePairs || [],
+    custom = o.type === 'fundamental' && o.preset === 'custom' && pairs.length;
+  if (!generators.length && !custom) return '';
+  const reversing = generators.some((generator) => generator.map?.reflection === true);
+  let text = reversing
+    ? 'Contains orientation-reversing elements'
+    : 'Fuchsian (orientation-preserving)';
+  const cycles = r?.validation?.cycles || [];
+  if (
+    !custom ||
+    !r.domain ||
+    r.validation?.type !== 'closed' ||
+    !r.validation.valid ||
+    !cycles.length ||
+    cycles.some((cycle) => Math.abs(cycle.sum - 2 * Math.PI) > 1e-7)
+  )
+    return text;
+  // χ = −Area/(2π). Gauss–Bonnet distinguishes orientable and non-orientable genus.
+  if (custom) {
+    text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
+    text += (
+      (reversing ? 2 : 1) +
+      H.polygonArea(r.domain) / ((reversing ? 2 : 4) * Math.PI)
+    ).toFixed(0);
+  }
+  return text;
+}
 function groupDomainInspector(root, o, wordValue = 'a b A B') {
   const r = resolve(o.id),
     report = document.createElement('div');
@@ -331,7 +360,14 @@ function renderGroupPanel() {
     key = JSON.stringify([
       activeTab,
       domains.map((o) => [o.id, o.preset, o.kind, o.sideLabels]),
-      targets.map((o) => [o.id, o.type, o.clipId, o.rotation, o.rotationCentre]),
+      targets.map((o) => [
+        o.id,
+        o.type,
+        o.clipId,
+        o.rotation,
+        o.rotationCentre,
+        (o.sidePairs || []).map((pair) => !!pair.reflected),
+      ]),
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;
@@ -363,7 +399,14 @@ function renderGroupPanel() {
   };
   lab.appendChild(picker);
   root.appendChild(lab);
-  const domain = id && objectById(id);
+  const domain = id && objectById(id),
+    groupType = domain && groupTypeText(domain, resolve(domain.id));
+  if (groupType) {
+    const line = document.createElement('p');
+    line.id = 'groupTypeInfo';
+    line.textContent = 'Group: ' + groupType + '.';
+    lab.after(line);
+  }
   if (domain) {
     const workspace = document.createElement('div');
     workspace.id = 'groupDomainWorkspace';

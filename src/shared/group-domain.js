@@ -110,16 +110,11 @@ var HyperDomain = (() => {
       throw Error(
         `Sides have unequal hyperbolic lengths: ${la.toFixed(8)} versus ${lb.toFixed(8)}.`
       );
-    let map = operatorPair(A, B, C, D, reflected),
+    const map = reflected ? operatorPair(A, B, D, C, false) : operatorPair(A, B, C, D, true),
       centre = H.scale(polygon.reduce(H.add, H.C()), 1 / n),
-      image = apply(map, centre),
-      inside = pointsInConvex(image, polygon);
-    if (inside) {
-      map = operatorPair(A, B, D, C, !reflected);
       image = apply(map, centre);
-      if (pointsInConvex(image, polygon))
-        throw Error('Side pairing does not take the domain to the far side.');
-    }
+    if (pointsInConvex(image, polygon))
+      throw Error('Side pairing does not take the domain to the far side.');
     return { source, target, reflected, map, length: la, targetLength: lb };
   }
   function apply(T, z) {
@@ -308,7 +303,9 @@ var HyperDomain = (() => {
     function nextVertex(at) {
       const p = by.get(at);
       if (!p) return (at + 1) % n;
-      const image = apply(p.map, polygon[(at + 1) % n]),
+      // Follow the outgoing corner. Reversed-endpoint holomorphic maps identify its
+      // start; direct anti-holomorphic maps identify its following vertex.
+      const image = apply(p.map, polygon[p.map.reflection ? (at + 1) % n : at]),
         a = polygon[p.target % n],
         b = polygon[(p.target + 1) % n];
       return H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;

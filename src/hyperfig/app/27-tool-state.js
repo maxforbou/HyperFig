@@ -1,4 +1,5 @@
 function nextToolInstruction() {
+  if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {
     case 'point':
@@ -191,6 +192,10 @@ function setTool(t) {
     setPolygonMode('regular');
     t = 'polygon';
   }
+  if (t === 'tessellation' || t === 'triangleTiling') {
+    setTilingMode(t);
+    t = 'tiling';
+  }
   if (t === 'fundamental') {
     const current = editTargets().find((o) => o.type === 'fundamental'),
       opts = domainOptionValues();
@@ -206,6 +211,7 @@ function setTool(t) {
   tool = t;
   steps = [];
   syncPolygonModeControls();
+  syncTilingModeControls();
   updateToolOptions();
   updateTilingOptions();
   document.querySelectorAll('.tool').forEach((b) => {
@@ -348,4 +354,5 @@ function initTools() {
   }
   syncPlacementControls();
   setTool('select');
+  if (legacyTilingTool) setTool('tiling');
 }

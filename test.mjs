@@ -1625,10 +1625,7 @@ test('tool shortcuts are unique and reserved global keys stay global', () => {
     );
   const byId = Object.fromEntries(tools.map((t) => [t[0], t]));
   assert(
-    byId.measure[2] === 'R' &&
-      byId.text[2] === 'T' &&
-      !byId.tessellation[2] &&
-      !byId.triangleTiling[2],
+    byId.measure[2] === 'R' && byId.text[2] === 'T' && !byId.tiling[2],
     'R=Measure, T=Text, tilings unassigned'
   );
   assert(
@@ -1647,7 +1644,8 @@ test('no two tool icons have identical SVG markup, and every tool has a tooltip 
   for (const [id, title] of meta.TOOLS) {
     const markup = meta.ICONS[id];
     assert(typeof markup === 'string' && markup.trim().length > 0, `missing icon for ${id}`);
-    assert(!seen.has(markup), `${id} and ${seen.get(markup)} have identical SVG markup`);
+    if (id !== 'tiling')
+      assert(!seen.has(markup), `${id} and ${seen.get(markup)} have identical SVG markup`);
     seen.set(markup, id);
     assert(
       typeof meta.HINTS[id] === 'string' && meta.HINTS[id].trim().length > 0,
@@ -2251,7 +2249,7 @@ test('standard LaTeX colours parse exactly, preserve SVG hex and define the pape
     eq(got.value, value);
     eq(got.hex, hex);
   }
-  for (const input of ['', 'not-a-colour', 'red!101!black', '#12ab', 'red!70!bogus']) {
+  for (const input of ['', 'not-a-colour', 'red!101!black', '#12ab', 'red!70!correct']) {
     let message = '';
     try {
       parse(input);
@@ -2775,6 +2773,49 @@ test('Round 72 group-domain engine stays in sync and its preset topology and are
     'Klein needs two seven-vertex cycles: ' + JSON.stringify(kv)
   );
   for (const c of kv.cycles) close(c.sum, H.TAU, 3e-9, 'Klein cycle angle sum');
+});
+
+test('Round 105 preset generators are hyperbolic and reverse each paired side’s endpoint order', () => {
+  for (const [key, genus, sides] of [
+    ['bolza', 2, 8],
+    ['g3', 3, 12],
+    ['klein', 3, 14],
+  ]) {
+    const d = DOMAIN.preset(key, genus),
+      generators = [...DOMAIN.augmentPairs(d.points, d.pairs).values()];
+    assert(
+      d.points.length === sides && generators.length === sides,
+      key + ' has one directed generator per side'
+    );
+    for (const generator of generators) {
+      assert(
+        generator.map.reflection === false && ISO.info(generator.map).kind === 'hyperbolic',
+        key + ' generator ' + generator.index + ' must be holomorphic and hyperbolic'
+      );
+    }
+    for (const pair of d.pairs) {
+      const { source: s, target: t, map } = pair,
+        A = d.points[s],
+        B = d.points[(s + 1) % sides],
+        targetStart = d.points[t],
+        targetEnd = d.points[(t + 1) % sides];
+      close(H.dist(ISO.apply(map, A), targetEnd), 0, 1e-11, key + ' A maps to D');
+      close(H.dist(ISO.apply(map, B), targetStart), 0, 1e-11, key + ' B maps to C');
+      for (const [actual, expected] of [
+        [ISO.apply(ISO.inverse(map), targetStart), B],
+        [ISO.apply(ISO.inverse(map), targetEnd), A],
+      ])
+        close(H.dist(actual, expected), 0, 1e-10, key + ' inverse reverses target endpoints');
+      const expected = ISO.pairMap(A, B, targetEnd, targetStart, false),
+        probe = C(0.123, -0.045);
+      close(H.dist(ISO.apply(map, probe), ISO.apply(expected, probe)), 0, 1e-11);
+    }
+    const v = DOMAIN.validateSurface(d.points, d.pairs);
+    assert(
+      v.valid && v.type === 'closed' && v.cycles.every((c) => Math.abs(c.sum - H.TAU) < 1e-7),
+      key + ' holomorphic pairings retain closed 2π cycles'
+    );
+  }
 });
 
 test('Round 72 normal forms preserve random group words through length twelve', () => {
@@ -4210,11 +4251,11 @@ else {
             'image/svg+xml'
           ).documentElement.innerHTML;
         const mismatches = Object.entries(GENERATED_ICONS)
-          .filter(
-            ([key, body]) =>
-              canonical(document.querySelector(`[data-tool="${key}"] svg`).innerHTML) !==
-              canonical(body)
-          )
+          .filter(([key, body]) => {
+            if (!TOOLS.some(([id]) => id === key)) return false;
+            const icon = document.querySelector(`[data-tool="${key}"] svg`);
+            return !icon || canonical(icon.innerHTML) !== canonical(body);
+          })
           .map(([key]) => key);
         const read = (id) =>
           [...document.querySelectorAll(`#${id} path.st`)].map((e) => e.getAttribute('d'));
@@ -8511,8 +8552,9 @@ else {
           throw Error('prompt() must not be used');
         };
       });
-      await page.click('[data-tool="triangleTiling"]');
+      await page.click('[data-tool="tiling"]');
       await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('#tilingTrianglesMode');
       await page.fill('#triP', '2');
       await page.fill('#triQ', '3');
       await page.fill('#triR', '6');
@@ -8574,7 +8616,8 @@ else {
       await page.fill('#triR', '5');
       await page.fill('#triLayers', '4');
       assert((await page.textContent('#triCount')).includes('40,000'), 'triangle cap shown inline');
-      await page.click('[data-tool="tessellation"]');
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTessellationMode');
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.fill('#tessP', '3');
       await page.fill('#tessQ', '7');
@@ -13189,7 +13232,8 @@ else {
         setToolOptionsOpen(true);
         HyperFig.render();
       });
-      await page.click('[data-tool="tessellation"]');
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTessellationMode');
       await page.fill('#tessP', '7');
       await page.fill('#tessQ', '3');
       await page.fill('#tessLayers', '2');
@@ -13977,7 +14021,11 @@ else {
         let actions = 0;
         const tool = async (id) => {
             actions++;
-            await page.click(`[data-tool="${id}"]`);
+            if (id === 'tessellation') {
+              await page.click('[data-tool="tiling"]');
+              if (await page.evaluate(() => tilingMode !== 'tessellation'))
+                await page.click('#tilingTessellationMode');
+            } else await page.click(`[data-tool="${id}"]`);
           },
           select = async (id, value) => {
             actions++;
@@ -14314,6 +14362,7 @@ else {
             const r = fr.resolve(o.id);
             curves.push({
               id: o.id,
+              closed: r.closed,
               pieces: r.pieces.length,
               length: r.length,
               trace: r.traceLength,
@@ -14371,7 +14420,7 @@ else {
           close(x.trace, expected.target, 1e-9, cfg.preset + ' ' + expected.word + ' trace length');
           close(x.error, 0, 1e-9, cfg.preset + ' ' + expected.word + ' agreement');
           assert(
-            x.pieces === expected.pieces && x.fallback === !!expected.fallback,
+            x.closed && x.pieces === expected.pieces && x.fallback === !!expected.fallback,
             `${cfg.preset} ${expected.word} pieces/fallback: ${JSON.stringify(x)}`
           );
           if (expected.sides)
@@ -15158,8 +15207,8 @@ else {
       assert(
         JSON.stringify(
           await page.locator('#domainPreset option').evaluateAll((opts) => opts.map((o) => o.value))
-        ) === JSON.stringify(['known', 'custom', 'pq', 'pqr']),
-        'four exclusive Group action sources are offered'
+        ) === JSON.stringify(['known', 'custom']),
+        'two exclusive Group action sources are offered'
       );
       await page.selectOption('#domainPreset', 'known');
       assert(
@@ -15484,13 +15533,25 @@ else {
         '1280x800 tools fit, captions do not clip and Domain uses at most two rows: ' +
           JSON.stringify(compact)
       );
-      await page.selectOption('#domainPreset', 'pq');
+      await page.evaluate(() => {
+        const o = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pq',
+          kind: 'reflection',
+          layers: 1,
+          p: 7,
+          q: 3,
+        });
+        HyperFig.selected = new Set([o.id]);
+        syncDomainOptions(o);
+        HyperFig.render();
+      });
       assert(
         await page.evaluate(
           () =>
             document.getElementById('domainKind').value === 'reflection' &&
             document.getElementById('domainKind').disabled &&
-            document.getElementById('domainRLabel').hidden &&
+            !document.getElementById('domainRLabel') &&
             document.getElementById('domainCustomGuide').hidden
         ),
         'Reflection {P,Q} fixes generators and hides R and side labels'
@@ -15507,12 +15568,25 @@ else {
         syncDomainOptions();
         HyperFig.render();
       });
-      await page.selectOption('#domainPreset', 'pqr');
+      await page.evaluate(() => {
+        const o = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pqr',
+          kind: 'reflection',
+          layers: 1,
+          p: 2,
+          q: 3,
+          r: 7,
+        });
+        HyperFig.selected = new Set([o.id]);
+        syncDomainOptions(o);
+        HyperFig.render();
+      });
       assert(
         await page.evaluate(
           () =>
             document.getElementById('domainKind').value === 'reflection' &&
-            !document.getElementById('domainRLabel').hidden
+            !document.getElementById('domainRLabel')
         ),
         'Reflection (p,q,r) shows r'
       );
@@ -15559,7 +15633,7 @@ else {
           current.panel === preset &&
             current.tool === preset &&
             current.panelText.startsWith('Current:') &&
-            current.panelCount === 5 &&
+            current.panelCount === 3 &&
             current.valid,
           preset + ' legacy value and geometry remain explicit: ' + JSON.stringify(current)
         );
@@ -17851,6 +17925,7 @@ else {
           cfg.preset + ' paper numbering: ' + JSON.stringify(initial)
         );
         await page.click('[data-tab="group"]');
+        await round104SettleView(page);
         await page.selectOption('#domainPanelLabels', 'letters');
         await page.waitForFunction((expected) => {
           const o = HyperFig.state.objects[0];
@@ -18354,14 +18429,7 @@ else {
       await page.evaluate(() => setToolOptionsOpen(true));
       let cases = 0;
       for (const model of ['disk', 'klein', 'halfplane', 'band'])
-        for (const kind of [
-          'tessellation',
-          'triangleTiling',
-          'domainSurface',
-          'domainPQ',
-          'domainPQR',
-          'coordinateGrid',
-        ]) {
+        for (const kind of ['tessellation', 'triangleTiling', 'domainSurface', 'coordinateGrid']) {
           await page.evaluate(() => {
             HyperFig.state.objects = [];
             HyperFig.state.nextId = 1;
@@ -18374,18 +18442,18 @@ else {
             HyperFig.render();
           });
           await page.click(`[data-model="${model}"]`);
-          let tool = kind,
-            button;
+          let button;
           if (kind.startsWith('domain')) {
-            tool = 'fundamental';
-            await page.click(`[data-tool="${tool}"]`);
-            await page.selectOption(
-              '#domainPreset',
-              kind === 'domainSurface' ? 'known' : kind === 'domainPQ' ? 'pq' : 'pqr'
-            );
+            await page.click('[data-tool="fundamental"]');
+            await page.selectOption('#domainPreset', 'known');
             button = 'domainPlaceCentre';
           } else {
-            await page.click(`[data-tool="${tool}"]`);
+            if (kind === 'tessellation' || kind === 'triangleTiling') {
+              await page.click('[data-tool="tiling"]');
+              await page.click(
+                kind === 'tessellation' ? '#tilingTessellationMode' : '#tilingTrianglesMode'
+              );
+            } else await page.click(`[data-tool="${kind}"]`);
             button =
               kind === 'tessellation'
                 ? 'tessPlaceCentre'
@@ -18447,14 +18515,14 @@ else {
           );
           cases++;
         }
-      assert(cases === 24, 'six tool workflows in all four models');
+      assert(cases === 16, 'four tool workflows in all four models');
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
     }
   });
 
-  test('Round 95 four sources, Advanced options and style-only Selection are explicit', async () => {
+  test('Round 95 sources, Advanced options and style-only Selection are explicit', async () => {
     const { browser, page, errors } = await launch();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -18462,12 +18530,7 @@ else {
       await page.click('[data-tool="fundamental"]');
       assert(
         JSON.stringify(await page.locator('#domainPreset option').allTextContents()) ===
-          JSON.stringify([
-            'Known surface',
-            'Glue my own polygon',
-            'Reflection {P,Q}',
-            'Reflection (p,q,r)',
-          ])
+          JSON.stringify(['Known surface', 'Glue my own polygon'])
       );
       await page.selectOption('#domainPreset', 'known');
       assert(
@@ -18494,18 +18557,10 @@ else {
               document.querySelector('#domainSavedRow').closest('details').id === 'domainAdvanced'
           ))
       );
-      for (const source of ['pq', 'pqr']) {
-        await page.selectOption('#domainPreset', source);
-        assert(
-          (await page.isVisible('#domainPqrFields')) &&
-            !(await page.isVisible('#triangleSurfaceFields')) &&
-            !(await page.isVisible('#domainCustomGuide'))
-        );
-        assert(
-          (source === 'pq') === (await page.locator('#domainRLabel').evaluate((e) => e.hidden)),
-          'only (p,q,r) shows r'
-        );
-      }
+      assert(
+        (await page.locator('#domainPqrFields, #domainRLabel').count()) === 0,
+        'the removed reflection parameter controls are gone from new scenes'
+      );
       assert(
         await page.evaluate(
           () =>
@@ -18960,7 +19015,7 @@ else {
         await page.waitForTimeout(100);
         await page.click('[data-tool="fundamental"]');
         await page.click('[data-tab="group"]');
-        for (const source of ['known', 'pq', 'pqr', 'custom']) {
+        for (const source of ['known', 'custom']) {
           await page.selectOption('#domainPreset', source);
           await page.waitForTimeout(35);
           const q = await page.evaluate(() => {
@@ -19045,8 +19100,7 @@ else {
     newIsometry: [-0.4, 0],
     applyIsometry: [-0.4, 0],
     measure: [-0.4, 0],
-    tessellation: [0.1, 0.1],
-    triangleTiling: [0.1, 0.1],
+    tiling: [0.1, 0.1],
     generalizedTriangle: [0.1, 0.1],
     coordinateGrid: [0.1, 0.1],
     fundamental: [0.1, 0.1],
@@ -22259,6 +22313,406 @@ else {
       await page.evaluate(() => {
         localStorage.removeItem('hyperfig.currentTool');
       });
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 105 one Tiling button preserves both constructions and all legacy entry paths', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const metadata = await page.evaluate(
+        (tessellationIcon) => ({
+          count: TOOLS.length,
+          tiling: document.querySelectorAll('[data-tool="tiling"]').length,
+          optionGroups: document.querySelectorAll('[data-options-for="tiling"]').length,
+          old: document.querySelectorAll('[data-tool="tessellation"],[data-tool="triangleTiling"]')
+            .length,
+          sharedIcon: ICONS.tiling === tessellationIcon,
+          sources: [...document.getElementById('domainPreset').options].map((o) => o.value),
+        }),
+        iconData.icons.tessellation
+      );
+      assert(
+        metadata.count === 29 &&
+          metadata.tiling === 1 &&
+          metadata.optionGroups === 1 &&
+          metadata.old === 0 &&
+          metadata.sharedIcon &&
+          metadata.sources.join(',') === 'known,custom',
+        'one shared icon/tool, 29 total and only two new Group sources: ' + JSON.stringify(metadata)
+      );
+      await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('[data-tool="tiling"]');
+      for (const [id, value] of [
+        ['tessP', '5'],
+        ['tessQ', '4'],
+        ['tessLayers', '1'],
+      ])
+        await page.fill('#' + id, value);
+      await page.click('#tessPlaceCentre');
+      await page.click('#tilingTrianglesMode');
+      for (const [id, value] of [
+        ['triP', '2'],
+        ['triQ', '4'],
+        ['triR', '5'],
+        ['triLayers', '1'],
+      ])
+        await page.fill('#' + id, value);
+      await page.selectOption('#triDraw', 'both');
+      await page.selectOption('#triColour', 'checkerboard');
+      await page.check('#triSwap');
+      await page.click('#triPlaceCentre');
+      const created = await page.evaluate(() => {
+        const regular = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
+          triangle = HyperFig.state.objects.find((o) => o.type === 'triangleTiling');
+        return {
+          plain: HyperFigApp.getScene(),
+          regular: { p: val(regular.p), q: val(regular.q), layers: val(regular.layers) },
+          triangle: {
+            p: val(triangle.p),
+            q: val(triangle.q),
+            r: val(triangle.r),
+            layers: val(triangle.layers),
+            draw: triangle.draw,
+            colouring: triangle.colouring,
+            shadeABC: triangle.shadeABC,
+            triangles: resolve(triangle.id).tiling.triangles.length,
+            polygons: resolve(triangle.id).tiling.polygons.length,
+          },
+        };
+      });
+      assert(
+        JSON.stringify(created.regular) === JSON.stringify({ p: 5, q: 4, layers: 1 }) &&
+          created.triangle.p === 2 &&
+          created.triangle.q === 4 &&
+          created.triangle.r === 5 &&
+          created.triangle.layers === 1 &&
+          created.triangle.draw === 'both' &&
+          created.triangle.colouring === 'checkerboard' &&
+          created.triangle.shadeABC &&
+          created.triangle.triangles === 10 &&
+          created.triangle.polygons === 1,
+        'both original constructions, colouring, layers and both mode: ' +
+          JSON.stringify(created.triangle)
+      );
+      for (const oldName of ['tessellation', 'triangleTiling']) {
+        const history = await page.evaluate((oldName) => {
+          const data = HyperFigApp.getScene();
+          data.tool = oldName;
+          HyperFigApp.loadScene(JSON.stringify(data));
+          return { tool, mode: tilingMode };
+        }, oldName);
+        assert(
+          history.tool === 'tiling' && history.mode === oldName,
+          'saved tool IDs map to Tiling with unchanged mode: ' + oldName
+        );
+        await page.goto('file://' + path.join(root, 'hyperfig.html') + '?tool=' + oldName);
+        await page.waitForFunction(
+          (oldName) => tool === 'tiling' && tilingMode === oldName,
+          oldName
+        );
+        await page.evaluate(() => setToolOptionsOpen(true));
+        assert(
+          await page
+            .locator(
+              '#tiling' + (oldName === 'tessellation' ? 'TessellationMode' : 'TrianglesMode')
+            )
+            .isVisible(),
+          'old URL tool aliases activate Tiling: ' + oldName
+        );
+        await page.evaluate((oldName) => {
+          localStorage.setItem('hyperfig.currentTool', oldName);
+          location.href = 'hyperfig.html';
+        }, oldName);
+        await page.waitForFunction(
+          (oldName) => tool === 'tiling' && tilingMode === oldName,
+          oldName
+        );
+      }
+      const link = await page.evaluate((data) => {
+        data.tool = 'triangleTiling';
+        HyperFigApp.loadScene(JSON.stringify(data));
+        return shareSceneLink();
+      }, created.plain);
+      await page.evaluate(() => (window.confirm = () => true));
+      await page.goto(link);
+      await page.waitForFunction(() => tool === 'tiling' && tilingMode === 'triangleTiling');
+      assert(
+        await page.evaluate(
+          () =>
+            HyperFig.state.objects.some((o) => o.type === 'tessellation') &&
+            HyperFig.state.objects.some((o) => o.type === 'triangleTiling')
+        ),
+        'compressed legacy scene links keep both objects and their original tool mode'
+      );
+      const legacyReflections = await page.evaluate(() => {
+        for (const o of HyperFig.state.objects) {
+          if (o.type === 'tessellation' || o.type === 'triangleTiling') o.visible = false;
+        }
+        const pq = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pq',
+          kind: 'reflection',
+          p: 5,
+          q: 4,
+          layers: 1,
+        });
+        const pqr = HyperFig.newObject('fundamental', {
+          parents: [],
+          preset: 'pqr',
+          kind: 'reflection',
+          p: 2,
+          q: 4,
+          r: 5,
+          layers: 1,
+        });
+        return { pq: resolve(pq.id), pqr: resolve(pqr.id), objects: saveText() };
+      });
+      assert(
+        legacyReflections.pq.kind === 'tessellation' &&
+          legacyReflections.pqr.kind === 'triangleTiling',
+        'removed Group sources still load their saved geometry'
+      );
+      await page.evaluate((scene) => {
+        HyperFigApp.loadScene(scene);
+        const o = HyperFig.state.objects.find((o) => o.preset === 'pq');
+        HyperFig.selected = new Set([o.id]);
+        setTool('fundamental');
+      }, legacyReflections.objects);
+      await round104SettleView(page);
+      assert(
+        (await page.locator('#domainPreset').inputValue()) === 'pq' &&
+          (await page.locator('#domainPreset option[value="pq"]').count()) === 1,
+        'a legacy source remains readable as the current source rather than a new choice'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 105 Group type uses resolved generators and updates custom orientability', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await page.evaluate(() => setToolOptionsOpen(true));
+      await page.click('[data-tool="fundamental"]');
+      await page.selectOption('#domainPreset', 'known');
+      await page.selectOption('#knownFamily', 'triangleSurface');
+      await page.selectOption('#triangleSurface', 'T2.1');
+      await round104SettleView(page);
+      await page.locator('#canvas').click();
+      await page.evaluate(() => {
+        const bolza = HyperFig.state.objects[0];
+        HyperFig.selected = new Set([bolza.id]);
+        showTab('group');
+        HyperFig.render();
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('Fuchsian')
+      );
+      assert(
+        (await page.textContent('#groupTypeInfo')) === 'Group: Fuchsian (orientation-preserving).',
+        'Bolza reads as an orientation-preserving Fuchsian group'
+      );
+      const bolzaMaps = await page.evaluate(() => {
+        const r = resolve(HyperFig.state.objects[0].id);
+        return {
+          generators: r.generators.map((generator) => ({
+            reflected: generator.map.reflection,
+            kind: ISO.info(generator.map).kind,
+          })),
+          pairErrors: r.pairs.map((pair) =>
+            Math.max(
+              H.dist(
+                ISO.apply(pair.map, r.domain[pair.source]),
+                r.domain[(pair.target + 1) % r.domain.length]
+              ),
+              H.dist(
+                ISO.apply(pair.map, r.domain[(pair.source + 1) % r.domain.length]),
+                r.domain[pair.target]
+              )
+            )
+          ),
+        };
+      });
+      assert(
+        bolzaMaps.generators.length === 8 &&
+          bolzaMaps.generators.every((g) => !g.reflected && g.kind === 'hyperbolic') &&
+          bolzaMaps.pairErrors.every((error) => error < 1e-10),
+        'all eight T2.1 generators are holomorphic hyperbolics with reversed endpoint order'
+      );
+      const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
+        parent: element.parentElement.id,
+        visible: element.offsetParent !== null,
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+        afterPicker: element.previousElementSibling.contains(
+          document.getElementById('groupDomainPicker')
+        ),
+      }));
+      assert(
+        bolzaVisible.parent === 'groupPanel' &&
+          bolzaVisible.visible &&
+          bolzaVisible.afterPicker &&
+          bolzaVisible.width > 0 &&
+          bolzaVisible.height > 0,
+        'the group type is visible in the Group tab under Working domain: ' +
+          JSON.stringify(bolzaVisible)
+      );
+      await page.evaluate(() => {
+        const points = HyperDomain.preset('bolza').points,
+          vertices = points.map((z) => HyperFig.constructPoint(z)),
+          polygon = HyperFig.newObject('polygon', {
+            parents: vertices.map((o) => o.id),
+          }),
+          domain = HyperFig.newObject('fundamental', {
+            parents: [polygon.id],
+            preset: 'custom',
+            kind: 'surface',
+            layers: 1,
+            sidePairs: [
+              [0, 4],
+              [1, 5],
+              [2, 6],
+              [3, 7],
+            ].map(([source, target]) => ({ source, target, reflected: true })),
+          });
+        HyperFig.selected = new Set([domain.id]);
+        renderGroupPanel();
+        HyperFig.render();
+        Object.assign(window, { round105Polygon: polygon.id, round105Domain: domain.id });
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('orientable, genus 2')
+      );
+      const preserving = await page.evaluate(() => {
+        const r = resolve(HyperFig.state.objects.find((o) => o.preset === 'custom').id);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          visible: document.getElementById('groupTypeInfo').offsetParent !== null,
+          height: document.getElementById('groupTypeInfo').getBoundingClientRect().height,
+          flags: HyperFig.state.objects
+            .find((o) => o.preset === 'custom')
+            .sidePairs.map((pair) => pair.reflected),
+          generators: r.generators.map((generator) => ({
+            reflected: generator.map.reflection,
+            kind: ISO.info(generator.map).kind,
+          })),
+          validation: r.validation,
+        };
+      });
+      assert(
+        preserving.type === 'Group: Fuchsian (orientation-preserving) · orientable, genus 2.' &&
+          preserving.visible &&
+          preserving.height > 0 &&
+          preserving.flags.every((flag) => flag) &&
+          preserving.generators.every((g) => !g.reflected && g.kind === 'hyperbolic') &&
+          preserving.validation.valid &&
+          preserving.validation.type === 'closed' &&
+          preserving.validation.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
+        'unflipped pairings are validated holomorphic generators of an orientable surface'
+      );
+      await page.evaluate(() => {
+        HyperFig.selected = new Set([window.round105Polygon]);
+        setTool('fundamental');
+      });
+      await page.selectOption('#domainPreset', 'custom');
+      await round104SettleView(page);
+      await page.locator('[data-glue-arrow="0"]').first().click();
+      await page.waitForFunction(
+        () => !HyperFig.state.objects.find((o) => o.preset === 'custom').sidePairs[0].reflected
+      );
+      await page.evaluate(() => {
+        HyperFig.selected = new Set([window.round105Domain]);
+        showTab('group');
+        renderGroupPanel();
+      });
+      await page.waitForFunction(() =>
+        document.getElementById('groupTypeInfo')?.textContent.includes('non-orientable, genus 4')
+      );
+      const flipped = await page.evaluate(() => {
+        const r = resolve(window.round105Domain);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          reflected: r.pairs.map((pair) => pair.map.reflection),
+          kind: ISO.info(r.pairs[0].map).kind,
+          validation: r.validation,
+          area: H.polygonArea(r.domain),
+          start: ISO.apply(r.pairs[0].map, r.domain[0]),
+          end: ISO.apply(r.pairs[0].map, r.domain[1]),
+          expectedStart: r.domain[4],
+          expectedEnd: r.domain[5],
+        };
+      });
+      assert(
+        flipped.type ===
+          'Group: Contains orientation-reversing elements · non-orientable, genus 4.' &&
+          flipped.reflected[0] &&
+          flipped.reflected.slice(1).every((value) => !value) &&
+          flipped.kind === 'glide' &&
+          flipped.validation.valid &&
+          flipped.validation.type === 'closed' &&
+          flipped.validation.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7) &&
+          Math.abs(flipped.area - 4 * Math.PI) < 1e-8 &&
+          H.dist(flipped.start, flipped.expectedStart) < 1e-10 &&
+          H.dist(flipped.end, flipped.expectedEnd) < 1e-10,
+        'a flipped pair is anti-holomorphic A→C, B→D on a validated non-orientable genus-4 surface'
+      );
+      const restoredOrientable = await page.evaluate(() => {
+        const data = HyperFigApp.getScene();
+        data.objects = [];
+        data.nextId = 1;
+        HyperFigApp.loadScene(JSON.stringify(data));
+        const points = HyperDomain.preset('bolza').points,
+          vertices = points.map((z) => HyperFig.constructPoint(z)),
+          polygon = HyperFig.newObject('polygon', {
+            parents: vertices.map((o) => o.id),
+          }),
+          domain = HyperFig.newObject('fundamental', {
+            parents: [polygon.id],
+            preset: 'custom',
+            kind: 'surface',
+            layers: 1,
+            sidePairs: [
+              [0, 4],
+              [1, 5],
+              [2, 6],
+              [3, 7],
+            ].map(([source, target]) => ({ source, target, reflected: true })),
+          });
+        HyperFig.selected = new Set([domain.id]);
+        showTab('group');
+        HyperFig.render();
+        const resolved = resolve(domain.id);
+        return {
+          type: document.getElementById('groupTypeInfo').textContent,
+          cycles: resolved.validation.cycles,
+          area: H.polygonArea(resolved.domain),
+          validation: resolved.validation,
+        };
+      });
+      assert(
+        restoredOrientable.validation.type === 'closed' &&
+          restoredOrientable.validation.valid &&
+          restoredOrientable.cycles.every((cycle) => Math.abs(cycle.sum - 2 * Math.PI) < 1e-7),
+        'the restored octagon is a closed surface with 2π cycles'
+      );
+      assert(
+        Math.abs(restoredOrientable.area - 4 * Math.PI) < 1e-8 &&
+          restoredOrientable.type ===
+            'Group: Fuchsian (orientation-preserving) · orientable, genus 2.',
+        'orientable genus is 1 − χ/2 = 1 + Area/(4π) = 2'
+      );
+      const restoredVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
+        visible: element.offsetParent !== null,
+        height: element.getBoundingClientRect().height,
+      }));
+      assert(
+        restoredVisible.visible && restoredVisible.height > 0,
+        'the restored gluing type and genus remain visible in the Group tab'
+      );
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();

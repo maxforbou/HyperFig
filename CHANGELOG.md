@@ -23,11 +23,14 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
+- Combined regular and triangle tilings into one Tiling button with a remembered {P,Q} | (p,q,r) switch, reducing the toolbar from 30 to 29 tools; old tool names, scenes and links still open their original mode.
+- Group action offers only Known surface and Glue my own polygon for new scenes. Reflection-source scenes still open, and the Group tab reports the computed group type and orientability, including genus for custom gluings whose closed surfaces have valid 2π vertex cycles.
 - Ordinary curve tools now use the main style by default, and Polygon or Regular polygon modes open through the same Y shortcut with remembered mode and legacy tool identifiers supported.
 - Future rounds will use their own `round-N` branch and a pull request reviewed by the outside reviewer or the owner.
 - Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ### Fixed
+- Corrected surface side pairings: the default reversed-endpoint maps are holomorphic and hyperbolic, while a flipped custom pair is anti-holomorphic. Group words, lifts, layers, vertex-cycle validation and type reporting now use those resolved maps.
 - Right-clicking a polygon interior now opens its context menu, and right-clicking with Polygon active no longer creates a point.
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
 - Corrected Drop perpendicular to use the main curve style by default.

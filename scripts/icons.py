@@ -132,6 +132,7 @@ V=[r*cmath.exp(1j*(math.pi/8+2*math.pi*k/8)) for k in range(8)]; s=""
 for k in range(8):
     s+=path(poly([0j,V[k],V[(k+1)%8]],R=6.9/r),"st result",FILL if k%2==0 else "")
 I['triangleTiling']=s
+I['tiling']=I['tessellation']  # one Tiling tool (round 105) keeps the {P,Q} drawing
 # generalized triangle: right-angled hexagon = triangle with three truncated vertices;
 # long sides solid (accent), short truncating sides dashed
 def orth_circle(phi,t):

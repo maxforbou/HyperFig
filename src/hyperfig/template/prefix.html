@@ -57,6 +57,8 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolOptionsBody[hidden]{display:none}
 #toolStrip .optgroup{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-width:0}
 #toolStrip .optgroup[hidden]{display:none}
+#toolStrip .tiling-options{display:contents}
+#toolStrip .tiling-options[hidden]{display:none}
 #toolStrip .option-subtitle{flex-basis:100%;margin-top:2px;font-weight:600;color:var(--muted)}
 
 #toolStrip .row{margin:0;gap:4px}
@@ -376,33 +378,21 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <div class="optgroup" data-options-for="measure">
    <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
   </div>
-  <div class="optgroup" data-options-for="tessellation">
-   <label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7">
-   <label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3">
-   <label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3">
-   <span id="tessCount" class="tilecount" role="status"></span>
-  </div>
-  <div class="optgroup" data-options-for="triangleTiling">
-   <label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2">
-   <label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3">
-   <label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7">
-   <label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2">
-   <label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select>
-   <label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select>
-   <label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label>
-   <span id="triCount" class="tilecount" role="status"></span>
+  <div class="optgroup" data-options-for="tiling">
+   <span class="gt-mode-toggle" role="group" aria-label="Tiling construction"><button type="button" id="tilingTessellationMode" aria-pressed="true" data-tiling-mode="tessellation">{P,Q}</button><button type="button" id="tilingTrianglesMode" aria-pressed="false" data-tiling-mode="triangleTiling">(p,q,r)</button></span>
+   <span id="tessellationToolOptions" class="tiling-options"><label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7"><label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3"><label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3"><span id="tessCount" class="tilecount" role="status"></span></span>
+   <span id="triangleTilingOptions" class="tiling-options" hidden><label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2"><label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3"><label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7"><label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2"><label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select><label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select><label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label><span id="triCount" class="tilecount" role="status"></span></span>
   </div>
   <div class="optgroup" data-options-for="fundamental" id="domainToolOptions">
    <div class="domain-options-row">
-    <div class="row"><label for="domainPreset">Source</label><select id="domainPreset"><option value="known">Known surface</option><option value="custom">Glue my own polygon</option><option value="pq">Reflection {P,Q}</option><option value="pqr">Reflection (p,q,r)</option></select></div>
+    <div class="row"><label for="domainPreset">Source</label><select id="domainPreset"><option value="known">Known surface</option><option value="custom">Glue my own polygon</option></select></div>
     <div id="triangleSurfaceFields" class="domain-source-fields">
      <div class="row"><label for="knownFamily">Surface family <select id="knownFamily"><option value="triangleSurface">Triangle surfaces</option><option value="regularPolygon">Regular polygon surfaces</option></select></label></div>
      <div id="triangleChoiceFields"><div class="row"><label for="triangleGenus">Genus <select id="triangleGenus"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label><label for="triangleCentre">Centre <select id="triangleCentre"><option value="r">r</option><option value="p">p</option><option value="q">q</option></select></label></div>
      <div class="row" id="triangleSurfaceChoiceRow"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div></div>
      <div id="regularPolygonFields" class="domain-source-fields" hidden><div class="row"><label for="regularPolygonPreset">Preset <select id="regularPolygonPreset"><option value="standard">Standard 4g-gon</option><option value="wiman1">Wiman type I (genus 8)</option><option value="wiman2">Wiman type II (genus 8)</option></select></label></div><div class="row" id="regularPolygonNote"></div><div class="row" id="domainGenusRow"><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div></div>
     </div>
-    <div class="row" id="domainPqrFields" hidden><label id="domainPLabel" for="domainP">p <input id="domainP" type="number" min="2" value="7"></label><label id="domainQLabel" for="domainQ">q <input id="domainQ" type="number" min="2" value="3"></label><label id="domainRLabel" for="domainR">r <input id="domainR" type="number" min="2" value="7"></label></div>
-    <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
+     <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
     <details id="domainAdvanced"><summary>Advanced</summary><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
    </div>
   </div>
