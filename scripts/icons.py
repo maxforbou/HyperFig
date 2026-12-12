@@ -119,10 +119,6 @@ I['horocycle']=(path("M1.2 13.6H14.8","st thin")+path("M8 13.6A5.9 5.9 0 1 1 8.0
 pent=regular(5,4,math.pi/2); sc=5.9/abs(pent[0])
 pts=[to_icon(w,8+8.6j,sc) for w in pent]
 I['polygon']=path(poly(pent,O=8+8.6j,R=sc),"st result",FILL)+"".join(dot(p.real,p.imag,1.05) for p in pts)
-# regular polygon: hexagon about a marked centre, radius to the first vertex
-_hx=regular(6,4,math.pi/2); _hs=6.4/abs(_hx[0]); _hp=[to_icon(w,8+8j,_hs) for w in _hx]
-I['regularPolygon']=(path(poly(_hx,O=8+8j,R=_hs),"st result",FILL)+path(f"M8 8L{P(_hp[0])}","st thin",DASH)
-  +dot(8,8,1.25)+dot(_hp[0].real,_hp[0].imag,1.05))
 # tessellation {5,4}: central pentagon + edge neighbours, scaled to fill
 sq=regular(5,4,math.pi/2); nbs=[]
 for i in range(5):
@@ -230,6 +226,16 @@ B['centreSelectionBtn']=(path("M8 1.7A6.3 6.3 0 1 1 7.99 1.7","st thin")+path("M
 # Unsnap: a point that stays off the line it is near (dashed gap to its foot)
 _A,_Bp=2.2+12.8j,13.8+3.2j; _Q=4.2+3.4j; _d=(_Bp-_A)/abs(_Bp-_A); _foot=_A+_d*((_Q-_A)/_d).real
 B['snapToggle']=(path(f"M{P(_A)}L{P(_Bp)}","st")+path(f"M{P(_Q)}L{P(_foot)}","st thin",DASH)+dot(_Q.real,_Q.imag,1.3,True))
+# Move plane: an open hand (fingers as capsules, thumb to the left)
+def _hand():
+    xs=[5.6,7.9,10.2,12.5]; tops=[4.4,2.9,3.3,4.9]; r=1.1; low=[8.6,7.6,7.6,7.6]
+    s=f"M{f(xs[0]-r)} 9.6"
+    for i,(x,top) in enumerate(zip(xs,tops)):
+        s+=f"V{f(top)}A{f(r)} {f(r)} 0 0 1 {f(x+r)} {f(top)}"
+        s+=f"V{f(low[i+1] if i<3 else 9.4)}" if i<3 else "V9.6"
+    s+="C13.6 12.2 12.2 14.6 9.6 14.6H8.1C6.6 14.6 5.6 13.9 4.8 12.8L2.7 10C2.1 9.2 3.1 8.2 3.9 8.8L4.5 9.6"
+    return s
+B['movePlaneBtn']=path(_hand(),"st")+path("M7.9 7.6V9.8M10.2 7.6V9.8","st thin")
 
 data={'icons':I,'models':M,'buttons':B}
 jtext=json.dumps(data,indent=1,ensure_ascii=False)+"\n"
