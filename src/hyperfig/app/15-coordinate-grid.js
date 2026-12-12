@@ -604,17 +604,23 @@ async function exportAnimationFrames(name, count, format) {
           }).tex,
         });
     }
-    if (format === 'tikz')
+    if (format === 'tikz') {
+      const needsCalc = files.some((file) =>
+        /\\hyp(?:Geodesic(?:Ideal)?|Segment|Ray|Circle|Horocycle|Diameter)[\[{]/.test(file.data)
+      );
       files.push({
         name: 'beamer.tex',
         data:
           '\\documentclass{beamer}\n\\usepackage{tikz,amsmath,pgffor}\n' +
           latexExtra(currentLatex(), 'preamble') +
           latexExtra(currentLatex(), 'macros') +
-          '\\begin{document}\n\\foreach \\i in {' +
+          '\\begin{document}\n' +
+          (needsCalc ? '\\usetikzlibrary{calc}\n' : '') +
+          '\\foreach \\i in {' +
           Array.from({ length: count }, (_, i) => String(i).padStart(3, '0')).join(',') +
           '}{\\begin{frame}\\input{frame-\\i.tex}\\end{frame}}\n\\end{document}\n',
       });
+    }
   } finally {
     p.value = original;
     renderCache.clear();

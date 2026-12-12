@@ -7,7 +7,7 @@ function labelItemsFor(o, r, model) {
   return [
     {
       id: o.id + '-label',
-      comment: `${o.label} label (${off.angle.toFixed(4)} rad, ${off.dist.toFixed(2)} px)`,
+      comment: `${o.label} (${o.id})`,
       kind: 'label',
       point:
         model === 'disk'
@@ -110,7 +110,7 @@ function triangleTilingExportItems(o, r, model) {
             : null;
     out.push({
       id: o.id + '-' + kind + '-' + index,
-      comment: o.id + ' ' + kind + ' ' + (index + 1),
+      comment: `${kind} tile ${index + 1} of (${o.p},${o.q},${o.r}) tiling (${o.id})`,
       kind: 'tilePolygon',
       sides,
       clipPoints,

@@ -5,76 +5,592 @@ function latexExtra(latex, key) {
   const value = latex && latex[key];
   return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
 }
-function usesAmssymbForItems(items) {
-  return items.some((it) => typeof it.text === 'string' && it.text.includes('\\Rrightarrow'));
+function tikzNumber(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0';
+  let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
+  if (out === '-0') out = '0';
+  return out;
 }
-function tikzPreamble(preset = 'paper', needsAmssymb = false, latex = {}) {
+function tikzFormula(value) {
+  const text = String(value);
+  if (Number.isFinite(Number(text)) && text.trim()) return tikzNumber(Number(text));
+  return text.replace(/-?\d+\.\d{5,}/g, (number) => tikzNumber(Number(number)));
+}
+function texPointBaseName(label) {
+  const plain = String(label || '')
+    .trim()
+    .replace(/^\$|\$$/g, '')
+    .replace(/[_${}]/g, '');
+  return /^[A-Za-z]+[0-9]*$/.test(plain) ? plain : '';
+}
+function tikzUniqueName(base, used, fallback) {
+  const stem = base || fallback;
+  if (!used.has(stem)) return stem;
+  let i = 2;
+  while (used.has(stem + i)) i++;
+  return stem + i;
+}
+function exportDefinitionFor(o, r, model) {
+  if (!o || !r) return null;
+  const map = (z) =>
+    model === 'klein'
+      ? H.klein(z)
+      : model === 'band'
+        ? H.band(z)
+        : model === 'halfplane'
+          ? H.uhp(z)
+          : z;
+  const ref = (point, object = null) => ({
+    id: object?.id || null,
+    label: object?.label || '',
+    point: map(point),
+  });
+  const own = () => ref(r.point, o),
+    pattern = (kind, points, extend = false) => ({
+      kind,
+      points,
+      extend,
+      atPoint: r.kind === 'point',
+    }),
+    parents = (o.parents || [])
+      .map((id) => objectById(id))
+      .filter((p) => p?.type === 'point' && resolve(p.id)?.point);
+  if (r.kind === 'point') return pattern('point', [own()]);
+  if (model !== 'disk') return null;
+  if (model !== 'disk') return null;
+  if (r.kind === 'ray' && o.mode === 'angleFrom') return null;
+  if ((r.kind === 'geodesic' || r.kind === 'commonPerp') && (o.mode || r.kind === 'commonPerp')) {
+    const geo = r.geo || r.geodesic;
+    return pattern(
+      'geodesic',
+      geo.endpoints.map((z) => ref(z)),
+      false
+    );
+  }
+  if (/^(geodesic|segment|ray|commonPerp)$/.test(r.kind)) {
+    const endpoints = [r.from, r.to],
+      allFinite = endpoints.every(
+        (z) => z && Number.isFinite(z.x) && Number.isFinite(z.y) && H.abs(z) <= 1 + 1e-9
+      );
+    if (allFinite && r.kind !== 'commonPerp')
+      return pattern(
+        r.kind,
+        endpoints.map((z) => {
+          const parent = parents.find((p) => {
+            const q = resolve(p.id).point;
+            return Math.abs(q.x - z.x) + Math.abs(q.y - z.y) < 1e-8;
+          });
+          return ref(z, parent);
+        }),
+        true
+      );
+    if (r.feet?.length === 2)
+      return pattern(
+        'geodesic',
+        r.feet.map((z) => ref(z)),
+        true
+      );
+    const geo = r.geo || r.geodesic;
+    if (geo)
+      return pattern(
+        'geodesic',
+        geo.endpoints.map((z) => ref(z)),
+        false
+      );
+  }
+  if (r.kind === 'circle') {
+    const centre = parents.find((p) => H.dist(resolve(p.id).point, r.center) < 1e-8);
+    return {
+      kind: 'circle',
+      points: [centre ? ref(r.center, centre) : ref(r.center)],
+      atPoint: false,
+    };
+  }
+  if (r.kind === 'polygon')
+    return {
+      kind: 'polygon',
+      points: r.points.map((z, i) =>
+        ref(z, parents.length === r.points.length ? parents[i] : null)
+      ),
+      atPoint: false,
+    };
+  if (r.kind === 'horocycle') {
+    const pts = parents.map((p) => ref(resolve(p.id).point, p));
+    const xiRef = pts.find(
+        (p) =>
+          Math.abs(p.point.x - r.horocycle.xi.x) + Math.abs(p.point.y - r.horocycle.xi.y) < 1e-8
+      ),
+      pRef = pts.find((p) => p !== xiRef);
+    return {
+      kind: 'horocycle',
+      points: [xiRef || ref(r.horocycle.xi), pRef || ref(r.point)],
+      atPoint: false,
+    };
+  }
+  return null;
+}
+function tikzDefinitionForItem(it) {
+  if (it.definition) return it.definition;
+  const ref = (id, point) => ({ id: id || null, label: '', point });
+  if (it.kind === 'point') return { kind: 'point', points: [ref(it.id, it.point)], atPoint: true };
+  if (it.kind === 'geodesic')
+    return {
+      kind: 'geodesic',
+      points: (it.geo || it.geodesic).endpoints.map((p, i) => ref(it.id + '-ideal-' + i, p)),
+      extend: false,
+      atPoint: false,
+    };
+  if (it.kind === 'circle')
+    return { kind: 'circle', points: [ref(it.id + '-centre', it.center)], atPoint: false };
+  if (it.kind === 'horocycle')
+    return {
+      kind: 'horocycle',
+      points: [ref(it.id + '-xi', it.xi), ref(it.id + '-point', it.point)],
+      atPoint: false,
+    };
+  if (it.kind === 'label' && it.id?.endsWith('-label'))
+    return {
+      kind: 'label',
+      points: [ref(it.id.slice(0, -6), it.point)],
+      atPoint: true,
+    };
+  return null;
+}
+function tikzPointRegistry(items) {
+  const names = new Map(),
+    used = new Set(),
+    coords = [];
+  let anonymous = 0;
+  const key = (ref) => ref.id || JSON.stringify([ref.point.x, ref.point.y]);
+  for (const it of items) {
+    const def = tikzDefinitionForItem(it);
+    if (!def?.points?.length) continue;
+    for (const ref of def.points) {
+      if (!ref?.point || !Number.isFinite(ref.point.x) || !Number.isFinite(ref.point.y)) continue;
+      const k = key(ref);
+      if (names.has(k)) continue;
+      const shared = !ref.label
+        ? coords.find(
+            (c) =>
+              Math.abs(c.point.x - ref.point.x) < 1e-12 && Math.abs(c.point.y - ref.point.y) < 1e-12
+          )
+        : null;
+      if (shared) {
+        names.set(k, shared.name);
+        continue;
+      }
+      const fallback = 'p' + ++anonymous,
+        name = tikzUniqueName(texPointBaseName(ref.label), used, fallback);
+      used.add(name);
+      names.set(k, name);
+      coords.push({ name, point: ref.point });
+    }
+  }
+  for (const it of items) {
+    if (it.kind === 'hypercycle')
+      it.circles.forEach((circle, i) => {
+        const id = it.id + '-hypercycle-' + i;
+        if (names.has(id)) return;
+        const name = 'p' + ++anonymous;
+        names.set(id, name);
+        used.add(name);
+        coords.push({ name, point: circle.c });
+      });
+    const geo = it.geo || it.geodesic;
+    if (
+      it.kind === 'geodesic' &&
+      it.definition?.extend &&
+      geo &&
+      (geo.diameter || tikzDiameterLike(it.definition.points.map((p) => p.point)))
+    )
+      geo.endpoints.forEach((point, i) => {
+        const id = it.id + '-ideal-' + i;
+        if (names.has(id)) return;
+        const name = 'p' + ++anonymous;
+        names.set(id, name);
+        used.add(name);
+        coords.push({ name, point });
+      });
+  }
+  return {
+    coords,
+    name(def, index) {
+      const ref = def?.points?.[index];
+      return ref ? names.get(key(ref)) || null : null;
+    },
+    extra(id) {
+      return names.get(id) || null;
+    },
+    at(def) {
+      if (!def?.atPoint) return null;
+      const ref = def.points[0];
+      return ref ? names.get(key(ref)) : null;
+    },
+  };
+}
+function usesAmssymbForItems(items) {
+  return items.some(
+    (it) =>
+      typeof it.text === 'string' && /\\(?:mathbb|Rrightarrow|varnothing|leqslant)/.test(it.text)
+  );
+}
+function usesAmsmathForItems(items) {
+  return items.some(
+    (it) =>
+      typeof it.text === 'string' &&
+      /\\(?:text|operatorname|dfrac|tfrac|binom|substack)|\\begin\{(?:matrix|array|aligned|cases)\}/.test(
+        it.text
+      )
+  );
+}
+function tikzStyleLine(macro, parts) {
+  const options = parts.filter(Boolean).join(',\n    '),
+    line = `\\tikzset{${macro}/.style={${options}}}`;
+  return line.replace('{/', '{\n  /').replace('}}', '\n}}');
+}
+function tikzPreamble(preset = 'paper', needsAmssymb = false, latex = {}, usage = null) {
   const p = presetOf(preset),
-    st = (k) => styleFor(p, k) || {};
-  const colOf = (k) => tikzConcreteColour(styleFor(p, k).color || '#000000', p) || 'black';
-  const styleLine = (macro, key) =>
-    `\\tikzset{${macro}/.style={draw=${colOf(key)},line width=${Number(st(key).width || 0.6).toFixed(2)}pt}}`;
-  const presetLines = [
-    '% Preset ' +
-      p.label +
-      ' (the Styles tab switches it); redefine any key below to restyle a paper.',
-    `\\tikzset{hypPointStyle/.style={fill=${colOf('main')},draw=${colOf('main')}}}`,
-    styleLine('hypGeodesicStyle', 'main'),
-    styleLine('hypCircleStyle', 'main'),
-    styleLine('hypArcStyle', 'main'),
-    styleLine('hypPolygonStyle', 'main'),
-    styleLine('hypHypercycleStyle', 'accent'),
-    styleLine('hypHorocycleStyle', 'accent'),
-    `\\tikzset{hypLabelStyle/.style={text=${colOf('main')}}}`,
-  ].join('\n');
-  const amsLine = needsAmssymb ? String.raw`\usepackage{amssymb}` + '\n' : '';
-  const macros = String.raw`% Point dots are paper marks: their radius is a physical length, not a model distance.
-\newcommand{\hypPoint}[3][]{\node[hypPointStyle,circle,inner sep=0pt,minimum size=3.068pt,anchor=center,#1,draw=none] at (#2,#3) {};}
-\newcommand{\hypGeodesic}[5][]{%
-\pgfmathsetmacro{\hmx}{((#2)+(#4))/2}\pgfmathsetmacro{\hmy}{((#3)+(#5))/2}%
-\pgfmathsetmacro{\hmtwo}{\hmx*\hmx+\hmy*\hmy}%
-\pgfmathsetmacro{\hcx}{\hmx/\hmtwo}\pgfmathsetmacro{\hcy}{\hmy/\hmtwo}%
-\pgfmathsetmacro{\hr}{sqrt(\hcx*\hcx+\hcy*\hcy-1)}%
-\pgfmathsetmacro{\ha}{atan2((#3)-\hcy,(#2)-\hcx)}%
-\pgfmathsetmacro{\hd}{atan2(sin(atan2((#5)-\hcy,(#4)-\hcx)-\ha),cos(atan2((#5)-\hcy,(#4)-\hcx)-\ha))}%
-\draw[hypGeodesicStyle,#1] (#2,#3) arc[radius=\hr,start angle=\ha,delta angle=\hd];}
-\newcommand{\hypDiameter}[5][]{\draw[hypGeodesicStyle,#1] (#2,#3)--(#4,#5);}
-\newcommand{\hypCircle}[4][]{%
-\pgfmathsetmacro{\hrho}{tanh((#4)/2)}\pgfmathsetmacro{\hd}{1-((#2)^2+(#3)^2)*\hrho^2}%
-\pgfmathsetmacro{\hex}{(#2)*(1-\hrho^2)/\hd}\pgfmathsetmacro{\hey}{(#3)*(1-\hrho^2)/\hd}%
-\pgfmathsetmacro{\her}{\hrho*(1-(#2)^2-(#3)^2)/\hd}%
-\draw[hypCircleStyle,#1] (\hex,\hey) circle[radius=\her];}
-% Generic Euclidean arc; used for resolved hypercycles and clipped curve pieces.
-\newcommand{\hypArc}[2][]{\draw[hypArcStyle,#1] plot coordinates {#2};}
-\newcommand{\hypPolygon}[2][]{\draw[hypPolygonStyle,#1] plot coordinates {#2}--cycle;}
-\newcommand{\hypHypercycle}[4][]{\draw[hypHypercycleStyle,#1] (#2,#3) circle[radius=#4];}
-\newcommand{\hypHorocycle}[5][]{%
-\pgfmathsetmacro{\hden}{2*(1-(#2)*(#4)-(#3)*(#5))}%
-\pgfmathsetmacro{\hr}{((#4-(#2))^2+(#5-(#3))^2)/\hden}%
-\pgfmathsetmacro{\hex}{(1-\hr)*(#2)}\pgfmathsetmacro{\hey}{(1-\hr)*(#3)}%
-\draw[hypHorocycleStyle,#1] (\hex,\hey) circle[radius=\hr];}
-% Anchor/direction keys: process east, up, left etc. rotate with a direction key from the app.
-\newcommand{\hypLabelA}[5][]{\node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};}
-\newcommand{\hypLabelD}[7][]{\node[hypLabelStyle,anchor=#4,#1,inner sep=1pt,shift={(#6:{(#7)})}] at (#2,#3) {#5};}
-\newcommand{\hypLabel}[4][]{\node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};}
-`;
+    needed = usage?.macros || new Set(TIKZ_MACRO_ORDER),
+    styles = usage?.styles || new Set(TIKZ_STYLE_KEYS),
+    styleMacros = new Set(usage?.styleMacros || []);
+  for (const name of needed)
+    for (const style of TIKZ_MACROS[name]?.styleMacros || []) styleMacros.add(style);
+  const st = (k) => styleFor(p, k) || {},
+    colOf = (k) => tikzConcreteColour(styleFor(p, k).color || '#000000', p) || 'black',
+    styleLine = (macro, key) =>
+      tikzStyleLine(macro, [
+        'draw=' + colOf(key),
+        'line width=' + tikzNumber(st(key).width || 0.6) + 'pt',
+      ]);
+  const presetLines = ['% Preset ' + p.label + '; redefine these keys to restyle a paper.'];
+  for (const macro of styleMacros) {
+    const kind = macro.endsWith('PointStyle')
+      ? 'point'
+      : macro.endsWith('LabelStyle')
+        ? 'label'
+        : 'draw';
+    const base =
+      macro === 'hypHypercycleStyle' || macro === 'hypHorocycleStyle' ? 'accent' : 'main';
+    presetLines.push(
+      kind === 'point'
+        ? tikzStyleLine(macro, ['fill=' + colOf(base), 'draw=' + colOf(base)])
+        : kind === 'label'
+          ? tikzStyleLine(macro, ['text=' + colOf(base)])
+          : styleLine(macro, base)
+    );
+  }
+  const usedDefinitions = [];
+  for (const name of TIKZ_MACRO_ORDER)
+    if (needed.has(name)) usedDefinitions.push(TIKZ_MACROS[name].text);
   return (
-    String.raw`\documentclass[tikz,border=4pt]{standalone}
-\usepackage{amsmath}
-${amsLine}\usetikzlibrary{arrows.meta}
-% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
-% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.
-` +
-    tikzDefineHypLn((p.styles.main || {}).color) +
+    String.raw`\documentclass[tikz,border=4pt]{standalone}` +
     '\n' +
-    macros +
-    presetLines +
+    (usesAmsmathForUsage(usage) ? String.raw`\usepackage{amsmath}` + '\n' : '') +
+    (needsAmssymb ? String.raw`\usepackage{amssymb}` + '\n' : '') +
+    (usage?.libraries?.size ? '\\usetikzlibrary{' + [...usage.libraries].join(',') + '}\n' : '') +
+    '% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.\n' +
+    usedDefinitions.join('\n') +
     '\n' +
-    tikzStyleDefinitions(preset) +
+    presetLines.join('\n') +
+    '\n' +
+    tikzStyleDefinitions(preset, styles) +
     '\n' +
     latexExtra(latex, 'preamble') +
     latexExtra(latex, 'macros')
   );
+}
+function usesAmsmathForUsage(usage) {
+  return usage?.amsmath ?? true;
+}
+function tikzUsage(items, preset, text = '') {
+  const macros = new Set([...text.matchAll(/\\(hyp[A-Z][A-Za-z]+)(?![A-Za-z])/g)].map((m) => m[1])),
+    styles = new Set(),
+    styleMacros = new Set([...text.matchAll(/(hyp[A-Z][A-Za-z]+Style)/g)].map((m) => m[1]));
+  for (const key of TIKZ_STYLE_KEYS)
+    if (new RegExp('(?:\\[|,)\\s*' + key + '(?:,|\\])').test(text)) styles.add(key);
+  const libraries = new Set();
+  if (
+    macros.has('hypGeodesic') ||
+    macros.has('hypSegment') ||
+    macros.has('hypRay') ||
+    macros.has('hypCircle') ||
+    macros.has('hypHorocycle') ||
+    macros.has('hypGeodesicIdeal') ||
+    macros.has('hypDiameter')
+  )
+    libraries.add('calc');
+  if (usesTikzDecorationsForItems(items, preset)) libraries.add('decorations.markings');
+  if (
+    usesTikzDecorationsForItems(items, preset) ||
+    items.some((it) => decorationValue(it, 'arrows', preset) !== 'none')
+  )
+    libraries.add('arrows.meta');
+  return {
+    macros,
+    styles,
+    styleMacros,
+    libraries,
+    amsmath: usesAmsmathForItems(items),
+  };
+}
+function tikzCalc(names, calculations) {
+  const points = names.map((name, i) => `\\p${i + 1}=(${name})`).join(',\n    ');
+  return (
+    `let \\p0=(1,0),\n    ${points}\n` +
+    `  in \\pgfextra{\n` +
+    calculations.map((s) => `      ${s}`).join('\n') +
+    '\n    }'
+  );
+}
+function tikzArcCalculations() {
+  return [
+    '\\pgfmathsetmacro{\\\haa}{\\nax*\\nax+\\nay*\\nay+1}',
+    '\\pgfmathsetmacro{\\\hbb}{\\nbx*\\nbx+\\nby*\\nby+1}',
+    '\\pgfmathsetmacro{\\\hdet}{\\nax*\\nby-\\nay*\\nbx}',
+    '\\pgfmathsetmacro{\\hcx}{(\\haa*\\nby-\\nay*\\hbb)/(2*\\hdet)}',
+    '\\pgfmathsetmacro{\\hcy}{(\\nax*\\hbb-\\haa*\\nbx)/(2*\\hdet)}',
+    '\\pgfmathsetmacro{\\hr}{sqrt(max(0,\\hcx*\\hcx+\\hcy*\\hcy-1))}',
+    '\\pgfmathsetmacro{\\ha}{atan2(\\nay-\\hcy,\\nax-\\hcx)}',
+    '\\pgfmathsetmacro{\\hd}{atan2(sin(atan2(\\nby-\\hcy,\\nbx-\\hcx)-\\ha),' +
+      '\n        cos(atan2(\\nby-\\hcy,\\nbx-\\hcx)-\\ha))}',
+  ];
+}
+function tikzInitCoordinates() {
+  return [
+    '\\pgfmathsetmacro{\\nax}{\\x1/\\x0}',
+    '\\pgfmathsetmacro{\\nay}{\\y1/\\x0}',
+    '\\pgfmathsetmacro{\\nbx}{\\x2/\\x0}',
+    '\\pgfmathsetmacro{\\nby}{\\y2/\\x0}',
+  ];
+}
+const TIKZ_MACROS = {
+  hypPoint: {
+    styleMacros: ['hypPointStyle'],
+    text: String.raw`\newcommand{\hypPoint}[2][]{%
+  \node[hypPointStyle,circle,inner sep=0pt,minimum size=3.068pt,anchor=center,#1,draw=none]
+    at (#2) {};
+}`,
+  },
+  hypGeodesic: {
+    styleMacros: ['hypGeodesicStyle'],
+    text: String.raw`\newcommand{\hypGeodesic}[3][]{%
+  \draw[hypGeodesicStyle,#1] __CALC__ __ARC__;
+}`,
+  },
+  hypDiameter: {
+    styleMacros: ['hypGeodesicStyle'],
+    text: String.raw`\newcommand{\hypDiameter}[3][]{%
+  \draw[hypGeodesicStyle,#1] (#2)--(#3);
+}`,
+  },
+  hypSegment: {
+    styleMacros: ['hypGeodesicStyle'],
+    text: String.raw`\newcommand{\hypSegment}[3][]{%
+  \draw[hypGeodesicStyle,#1] __CALC__ __ARC__;
+}`,
+  },
+  hypRay: {
+    styleMacros: ['hypGeodesicStyle'],
+    text: String.raw`\newcommand{\hypRay}[3][]{%
+  \draw[hypGeodesicStyle,#1] __CALC__;
+}`,
+  },
+  hypCircle: {
+    styleMacros: ['hypCircleStyle'],
+    text: String.raw`\newcommand{\hypCircle}[3][]{%
+  \draw[hypCircleStyle,#1] __CIRCLE_CALC__ (\hex,\hey) circle[radius=\her];
+}`,
+  },
+  hypPolygon: {
+    styleMacros: ['hypPolygonStyle'],
+    text: String.raw`\newcommand{\hypPolygon}[2][]{%
+  \draw[hypPolygonStyle,#1] plot coordinates {#2}--cycle;
+}`,
+  },
+  hypPolygonSamples: {
+    styleMacros: ['hypPolygonStyle'],
+    text: String.raw`\newcommand{\hypPolygonSamples}[2][]{%
+  \draw[hypPolygonStyle,#1] plot coordinates {#2}--cycle;
+}`,
+  },
+  hypArc: {
+    styleMacros: ['hypArcStyle'],
+    text: String.raw`\newcommand{\hypArc}[2][]{%
+  \draw[hypArcStyle,#1] plot coordinates {#2};
+}`,
+  },
+  hypHypercycle: {
+    styleMacros: ['hypHypercycleStyle'],
+    text: String.raw`\newcommand{\hypHypercycle}[3][]{%
+  \draw[hypHypercycleStyle,#1] (#2) circle[radius=#3];
+}`,
+  },
+  hypHorocycle: {
+    styleMacros: ['hypHorocycleStyle'],
+    text: String.raw`\newcommand{\hypHorocycle}[3][]{%
+  \draw[hypHorocycleStyle,#1] __CIRCLE_CALC__ (\hex,\hey) circle[radius=\hr];
+}`,
+  },
+  hypLabel: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabel}[4][]{%
+  \node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};
+}`,
+  },
+  hypLabelA: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabelA}[5][]{%
+  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+}`,
+  },
+  hypLabelD: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabelD}[7][]{%
+  \node[hypLabelStyle,anchor=#4,#1,inner sep=1pt,shift={(#6:{(#7)})}] at (#2,#3) {#5};
+}`,
+  },
+  hypLabelAt: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabelAt}[3][]{%
+  \node[hypLabelStyle,anchor=west,#1] at (#2) {#3};
+}`,
+  },
+  hypLabelAAt: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabelAAt}[4][]{%
+  \node[hypLabelStyle,anchor=#3,#1] at (#2) {#4};
+}`,
+  },
+  hypLabelDAt: {
+    styleMacros: ['hypLabelStyle'],
+    text: String.raw`\newcommand{\hypLabelDAt}[6][]{%
+  \node[hypLabelStyle,anchor=#3,#1,inner sep=1pt,shift={(#5:{(#6)})}] at (#2) {#4};
+}`,
+  },
+};
+const TIKZ_MACRO_ORDER = Object.keys(TIKZ_MACROS);
+TIKZ_MACROS.hypCircle.text = TIKZ_MACROS.hypCircle.text.replace(
+  '__CIRCLE_CALC__',
+  tikzCalc(
+    ['#2'],
+    [
+      '\\pgfmathsetmacro{\\nax}{\\x1/\\x0}',
+      '\\pgfmathsetmacro{\\nay}{\\y1/\\x0}',
+      '\\pgfmathsetmacro{\\hrho}{tanh((#3)/2)}',
+      '\\pgfmathsetmacro{\\hd}{1-(\\nax*\\nax+\\nay*\\nay)*\\hrho^2}',
+      '\\pgfmathsetmacro{\\hex}{\\nax*(1-\\hrho^2)/\\hd}',
+      '\\pgfmathsetmacro{\\hey}{\\nay*(1-\\hrho^2)/\\hd}',
+      '\\pgfmathsetmacro{\\her}{\\hrho*(1-\\nax*\\nax-\\nay*\\nay)/\\hd}',
+    ]
+  )
+);
+TIKZ_MACROS.hypHorocycle.text = TIKZ_MACROS.hypHorocycle.text.replace(
+  '__CIRCLE_CALC__',
+  tikzCalc(
+    ['#2', '#3'],
+    [
+      ...tikzInitCoordinates(),
+      '\\pgfmathsetmacro{\\hden}{2*(1-\\nax*\\nbx-\\nay*\\nby)}',
+      '\\pgfmathsetmacro{\\hr}{((\\nbx-\\nax)^2+(\\nby-\\nay)^2)/\\hden}',
+      '\\pgfmathsetmacro{\\hex}{(1-\\hr)*\\nax}',
+      '\\pgfmathsetmacro{\\hey}{(1-\\hr)*\\nay}',
+    ]
+  )
+);
+// c/|c|² ± perp(c)r/|c|² are the ideal endpoints used by H.geodesicFromPoints.
+function tikzCentreCalculations() {
+  return tikzArcCalculations().slice(0, 5);
+}
+function tikzIdealEndpointCalculations() {
+  return [
+    '\\pgfmathsetmacro{\\hr}{sqrt(max(0,\\hcx*\\hcx+\\hcy*\\hcy-1))}',
+    '\\pgfmathsetmacro{\\hh}{\\hcx*\\hcx+\\hcy*\\hcy}',
+    '\\pgfmathsetmacro{\\hux}{\\hcx/\\hh}',
+    '\\pgfmathsetmacro{\\huy}{\\hcy/\\hh}',
+    '\\pgfmathsetmacro{\\hvx}{-\\hcy*\\hr/\\hh}',
+    '\\pgfmathsetmacro{\\hvy}{\\hcx*\\hr/\\hh}',
+  ];
+}
+function tikzIdealPointAssignments(nameX, nameY, sign) {
+  const s = sign < 0 ? '-' : '+';
+  return [
+    `\\pgfmathsetmacro{\\${nameX}}{\\hux${s}\\hvx}`,
+    `\\pgfmathsetmacro{\\${nameY}}{\\huy${s}\\hvy}`,
+  ];
+}
+for (const name of ['hypGeodesic', 'hypSegment']) {
+  const calculations = [
+    ...tikzInitCoordinates(),
+    ...(name === 'hypGeodesic'
+      ? [
+          ...tikzCentreCalculations(),
+          ...tikzIdealEndpointCalculations(),
+          ...tikzIdealPointAssignments('nax', 'nay', 1),
+          ...tikzIdealPointAssignments('nbx', 'nby', -1),
+        ]
+      : []),
+    ...tikzArcCalculations(),
+  ];
+  const calc = tikzCalc(['#2', '#3'], calculations);
+  TIKZ_MACROS[name].text = TIKZ_MACROS[name].text
+    .replace('__CALC__', calc)
+    .replace('__ARC__', '(#2) arc[radius=\\hr,start angle=\\ha,delta angle=\\hd]');
+}
+TIKZ_MACROS.hypRay.text = TIKZ_MACROS.hypRay.text.replace(
+  '__CALC__',
+  tikzCalc(
+    ['#2', '#3'],
+    [
+      ...tikzInitCoordinates(),
+      ...tikzCentreCalculations(),
+      ...tikzIdealEndpointCalculations(),
+      ...tikzIdealPointAssignments('hax', 'hay', 1),
+      ...tikzIdealPointAssignments('hbx', 'hby', -1),
+      '\\pgfmathsetmacro{\\hda}{(\\hax-\\nbx)^2+(\\hay-\\nby)^2}',
+      '\\pgfmathsetmacro{\\hdb}{(\\hbx-\\nbx)^2+(\\hby-\\nby)^2}',
+      '\\pgfmathsetmacro{\\hsgn}{(\\hda<\\hdb ? 1 : -1)}',
+      '\\pgfmathsetmacro{\\nendx}{\\hux+\\hsgn*\\hvx}',
+      '\\pgfmathsetmacro{\\nendy}{\\huy+\\hsgn*\\hvy}',
+      ...tikzArcCalculations(),
+    ]
+  ) + '\n  (#2) arc[radius=\\hr,start angle=\\ha,delta angle=\\hd]'
+);
+
+function tikzIdealArcCalculations() {
+  return [
+    '\\pgfmathsetmacro{\\hmx}{(\\nax+\\nbx)/2}',
+    '\\pgfmathsetmacro{\\hmy}{(\\nay+\\nby)/2}',
+    '\\pgfmathsetmacro{\\hmtwo}{\\hmx*\\hmx+\\hmy*\\hmy}',
+    '\\pgfmathsetmacro{\\hcx}{\\hmx/\\hmtwo}',
+    '\\pgfmathsetmacro{\\hcy}{\\hmy/\\hmtwo}',
+    ...tikzArcCalculations().slice(5),
+  ];
+}
+// Use the exact ideal carrier when it is available, rather than a nearby fitted circle.
+TIKZ_MACROS.hypGeodesicIdeal = {
+  styleMacros: ['hypGeodesicStyle'],
+  text: String.raw`\newcommand{\hypGeodesicIdeal}[3][]{%
+  \draw[hypGeodesicStyle,#1] __CALC__ (#2) arc[radius=\hr,start angle=\ha,delta angle=\hd];
+}`,
+};
+TIKZ_MACROS.hypGeodesicIdeal.text = TIKZ_MACROS.hypGeodesicIdeal.text.replace(
+  '__CALC__',
+  tikzCalc(['#2', '#3'], [...tikzInitCoordinates(), ...tikzIdealArcCalculations()])
+);
+TIKZ_MACRO_ORDER.push('hypGeodesicIdeal');
+function tikzIndexLetters(value) {
+  let n = value,
+    name = '';
+  do {
+    name = String.fromCharCode(97 + (n % 26)) + name;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return name;
+}
+function tikzPaperScaledCoordinate(vertex, point) {
+  const a = tikzNumber(vertex);
+  return `${a}+(${tikzNumber(point)}-${a})*3/\\hypWidthScale`;
 }
 function tikzCoordinates(points) {
   return points
@@ -86,233 +602,448 @@ function tikzCoordinates(points) {
         Math.abs(p.x) < 100 &&
         Math.abs(p.y) < 100
     )
-    .map((p) => `(${p.x.toFixed(6)},${p.y.toFixed(6)})`)
+    .map((p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`)
     .join(' ');
 }
 function tikzTilingSide(s, move = true) {
-  const point = (p) => `(${p.x.toFixed(6)},${p.y.toFixed(6)})`;
-  if (s.kind === 'tileSamples')
-    return (move ? `${point(s.points[0])} ` : ``) + s.points.slice(1).map(point).join(' ');
-  if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : ``) + `-- ${point(s.b)}`;
+  const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
+  if (s.kind === 'tileSamples') return `plot coordinates {${s.points.map(point).join(' ')}}`;
+  if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
-    (move ? `${point(s.a)} ` : ``) +
-    `arc[radius=${s.radius.toFixed(6)},start angle=${((s.start * 180) / Math.PI).toFixed(4)},delta angle=${((s.delta * 180) / Math.PI).toFixed(4)}]`
+    (move ? `${point(s.a)} ` : '') +
+    `arc[radius=${tikzNumber(s.radius)},start angle=${tikzNumber((s.start * 180) / Math.PI)},delta angle=${tikzNumber((s.delta * 180) / Math.PI)}]`
   );
+}
+function tikzComment(it) {
+  const raw = String(it.comment || '').trim(),
+    id = /(o\d+(?:-[A-Za-z0-9-]+)?)/.exec(it.id || raw)?.[1] || it.id || '';
+  if (!raw || /^(\s*\/)/.test(raw)) return `${it.kind || 'object'} (${id})`;
+  if (raw.startsWith(it.id + ' regular tile '))
+    return `tile ${raw.slice(raw.lastIndexOf(' ') + 1)} (of tessellation, ${id})`;
+  if (/\s\/\s/.test(raw)) {
+    const parts = raw
+      .split(/\s\/\s/)
+      .filter(Boolean)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length === 1) return parts[0];
+    if (parts.length >= 2) return `${parts.slice(2).join(' ') || parts[0]} (${parts[1]})`;
+  }
+  const owner = /\bo\d+\b/.exec(it.id || raw)?.[0];
+  if (owner && (raw.startsWith(owner + ' ') || raw.includes('(' + owner + ')'))) return raw;
+  return `${raw}${id && !raw.includes(id) ? ' (' + id + ')' : ''}`;
+}
+function tikzPush(lines, indent, text) {
+  lines.push(' '.repeat(indent) + text);
+}
+function tikzCall(lines, indent, macro, style, args) {
+  const lead = '\\' + macro + (style ? '[' + style + ']' : ''),
+    content = args.map((a) => '{' + a + '}').join('');
+  if ((lead + content).length + indent <= 100) return tikzPush(lines, indent, lead + content);
+  const chunks = style ? style.split(',') : [];
+  tikzPush(
+    lines,
+    indent,
+    '\\' + macro + (chunks.length ? '[' + chunks[0] + (chunks.length > 1 ? ',' : ']') : '')
+  );
+  if (chunks.length > 1)
+    chunks
+      .slice(1)
+      .forEach((part, i) =>
+        tikzPush(lines, indent + 2, part + (i + 2 === chunks.length ? ']' : ','))
+      );
+  if (chunks.length === 0 && args.length > 1) tikzPush(lines, indent + 2, '{' + args[0] + '}');
+  for (const arg of args.slice(chunks.length === 0 && args.length > 1 ? 1 : 0))
+    tikzPush(lines, indent + 2, '{' + arg + '}');
+}
+function tikzAppendPath(lines, indent, command, path) {
+  const plot = /^(.*?)plot coordinates \{([^}]*)\}(.*)$/s.exec(path);
+  if (plot) {
+    tikzPush(lines, indent, command + plot[1] + 'plot coordinates {');
+    let points = '';
+    for (const q of plot[2].trim().split(/\s+/)) {
+      if (points && points.length + q.length + 1 > Math.max(24, 84 - indent)) {
+        tikzPush(lines, indent + 2, points);
+        points = '';
+      }
+      points += (points ? ' ' : '') + q;
+    }
+    if (points) tikzPush(lines, indent + 2, points);
+    tikzPush(lines, indent + 2, '}' + plot[3] + ';');
+    return;
+  }
+  const parts = path.split(/\s+(?=arc\[|--(?:\s|$))/);
+  tikzPush(lines, indent, command + parts[0]);
+  for (const part of parts.slice(1, -1)) tikzPush(lines, indent + 2, part);
+  if (parts.length > 1) tikzPush(lines, indent + 2, parts.at(-1) + ';');
+  else lines[lines.length - 1] += ';';
+}
+function tikzDiameterLike(points) {
+  if (!points || points.length < 2) return false;
+  const [a, b] = points,
+    cross = Math.abs(a.x * b.y - a.y * b.x),
+    len = Math.hypot(b.x - a.x, b.y - a.y);
+  return cross < 1e-8 * len || Math.hypot(a.x + b.x, a.y + b.y) > 1e4;
+}
+function tikzCommentedComment(it, comment) {
+  return comment || it.id || 'object';
 }
 function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = false, latex = {}) {
   const insideKlein = model === 'klein',
     klein = (z) => {
       const d = 1 + z.x * z.x + z.y * z.y;
       return { x: (2 * z.x) / d, y: (2 * z.y) / d };
-    };
-  const preamble = usesTikzDecorationsForItems(items, preset)
-    ? tikzPreamble(preset, usesAmssymbForItems(items), latex).replace(
-        '\\usetikzlibrary{arrows.meta}',
-        '\\usetikzlibrary{arrows.meta,decorations.markings}'
-      )
-    : tikzPreamble(preset, usesAmssymbForItems(items), latex);
-  const lines = [
-    preamble,
-    model === 'klein'
-      ? '% Klein model (projective): geodesics are straight chords of the unit disk.'
-      : '% HyperFig coordinates: ' +
-        (model === 'disk'
-          ? 'Poincare disk, unit disk at origin, y-axis up.'
-          : model === 'band'
-            ? 'band model, horizontal strip |Im z|<pi/2.'
-            : 'upper half-plane, Euclidean x,y with y>0.'),
-    String.raw`\begin{document}` +
-      '\n' +
+    },
+    registry = tikzPointRegistry(items),
+    lines = [
+      model === 'klein'
+        ? '% Klein model (projective): geodesics are straight chords of the unit disk.'
+        : '% HyperFig coordinates: ' +
+          (model === 'disk'
+            ? 'Poincare disk, unit disk at origin, y-axis up.'
+            : model === 'band'
+              ? 'band model, horizontal strip |Im z|<pi/2.'
+              : 'upper half-plane, Euclidean x,y with y>0.'),
       String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`,
-  ];
-  let scopeOpen = false;
+    ];
+  for (const coord of registry.coords)
+    tikzPush(
+      lines,
+      2,
+      `\\coordinate (${coord.name}) at (${tikzNumber(coord.point.x)},${tikzNumber(coord.point.y)});`
+    );
+  let scopeOpen = false,
+    nesting = 2;
   const boundaryStyle =
     presetOf(preset).label === 'Plain' ? 'black,line width=.4pt,solid' : 'gray!55,line width=.4pt';
   if (model === 'disk' || model === 'klein') {
-    lines.push(String.raw`\begin{scope}`);
+    tikzPush(lines, 2, String.raw`\begin{scope}`);
     scopeOpen = true;
-    lines.push(
-      `\\draw[${boundaryStyle}] (0,0) circle[radius=1];` +
-        '\n' +
-        String.raw`\clip (0,0) circle[radius=1];`
-    );
-  } else if (model === 'halfplane') lines.push(`\\draw[${boundaryStyle}] (-2,0)--(2,0);`);
-  else {
-    lines.push(String.raw`\begin{scope}`);
+    nesting = 4;
+    tikzPush(lines, nesting, `\\draw[${boundaryStyle}] (0,0) circle[radius=1];`);
+    tikzPush(lines, nesting, String.raw`\clip (0,0) circle[radius=1];`);
+  } else if (model === 'halfplane') {
+    tikzAppendPath(lines, nesting, `\\draw[${boundaryStyle}] `, '(-2,0) -- (2,0)');
+  } else {
+    tikzPush(lines, 2, String.raw`\begin{scope}`);
     scopeOpen = true;
-    lines.push(`\\draw[${boundaryStyle}] (-5,-1.570796)--(5,-1.570796);
-\\draw[${boundaryStyle}] (-5,1.570796)--(5,1.570796);
-\\clip (-5,-1.570796) rectangle (5,1.570796);`);
+    nesting = 4;
+    const lo = tikzNumber(-Math.PI / 2),
+      hi = tikzNumber(Math.PI / 2);
+    tikzAppendPath(lines, nesting, `\\draw[${boundaryStyle}] `, `(-5,${lo}) -- (5,${lo})`);
+    tikzAppendPath(lines, nesting, `\\draw[${boundaryStyle}] `, `(-5,${hi}) -- (5,${hi})`);
+    tikzPush(lines, nesting, `\\clip (-5,${lo}) rectangle (5,${hi});`);
   }
-  /* The whole clipped scene comes first, then every label. Closing at the first object that has
-    a label would put its neighbours and the polygon outside the scope. */
   for (const it of items
     .filter((it) => it.kind !== 'text' && it.kind !== 'label')
     .concat(items.filter((it) => it.kind === 'text' || it.kind === 'label'))) {
     if (scopeOpen && (it.kind === 'text' || it.kind === 'label')) {
-      lines.push(String.raw`\end{scope}`);
+      nesting = 2;
       scopeOpen = false;
+      tikzPush(lines, 2, String.raw`\end{scope}`);
     }
-    const ovNote = styleComment(it.styleName || 'main', it.override);
-    lines.push(
-      `% ${ovNote ? String(it.comment || it.id || 'object').replace(' / ' + ovNote, '') : it.comment || it.id || 'object'}`
-    );
+    tikzPush(lines, nesting, '% ' + tikzComment(it));
     const rawColour =
         it.kind === 'tilePolygon' && it.filled
           ? (it.fillColor ?? effectiveColorOf(it, preset))
           : effectiveColorOf(it, preset),
       usesLn = tikzColour(rawColour, presetOf(preset)) === 'hypLn';
-    if (usesLn) lines.push(tikzDefineHypLn(tikzObjectColour(rawColour, presetOf(preset))));
+    if (usesLn)
+      tikzPush(lines, nesting, tikzDefineHypLn(tikzObjectColour(rawColour, presetOf(preset))));
     const clippedMatter = it.clipPoints && it.clipPoints.length > 2;
-    if (clippedMatter)
-      lines.push(
-        String.raw`\begin{scope}`,
-        String.raw`\clip plot coordinates {${tikzCoordinates(it.clipPoints)}}--cycle;`
+    if (clippedMatter) {
+      tikzPush(lines, nesting, String.raw`\begin{scope}`);
+      nesting += 2;
+      tikzAppendPath(
+        lines,
+        nesting,
+        String.raw`\clip `,
+        `plot coordinates {${tikzCoordinates(it.clipPoints)}}--cycle`
       );
+    }
     const ovs = tikzStyleOptions(it, preset),
       styleRef = tikzStyleKey(it.styleName || (STYLE_KEYS.includes(it.style) ? it.style : null)),
       s = [styleRef, ...ovs].filter(Boolean).join(','),
-      styleList = s;
-    const note = styleComment(styleRef || it.styleName || 'main', it.override);
-    if (note) lines.push(`% ${note}`);
-    if (it.kind === 'tilePolygon' && it.filled) {
-      const path = it.sides.map((s, i) => tikzTilingSide(s, i === 0)).join(' ') + ' -- cycle',
-        raw = it.fillColor ?? effectiveColorOf(it, preset),
-        colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
-      lines.push(
-        `\\fill[${colour},fill opacity=${Math.max(0, Math.min(1, it.fillOpacity ?? 0.16)).toFixed(2)}] ${path};`
-      );
-    } else if (it.kind === 'tilePolygon' && it.outline) {
-      const path = it.sides.map((s, i) => tikzTilingSide(s, i === 0)).join(' ') + ' -- cycle';
-      lines.push(`\\draw[hypArcStyle,${s}] ${path};`);
-    } else if (it.kind === 'tileArc' || it.kind === 'tileLine')
-      lines.push(`\\draw[hypArcStyle,${s}] ${tikzTilingSide(it)};`);
-    else if (it.kind === 'point' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))
-      lines.push(`\\hypPoint[${s}]{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`);
-    else if (it.kind === 'geodesic') {
+      styleList = s,
+      note = styleComment(styleRef || it.styleName || 'main', it.override);
+    if (note) tikzPush(lines, nesting, '% ' + note);
+    const def = tikzDefinitionForItem(it),
+      names = def ? def.points.map((_, i) => registry.name(def, i)) : [],
+      named = names.length && names.every(Boolean),
+      namedType = named && def.kind;
+    if (it.kind === 'point' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
+      if (named) tikzCall(lines, nesting, 'hypPoint', s, [names[0]]);
+      else
+        tikzPush(
+          lines,
+          nesting,
+          `\\node[hypPointStyle,circle,inner sep=0pt,minimum size=3.068pt,anchor=center,${s},draw=none] at (${tikzNumber(it.point.x)},${tikzNumber(it.point.y)}) {};`
+        );
+    } else if (it.kind === 'geodesic') {
       const [a, b] = it.geo.endpoints;
       if (insideKlein) {
         const A = klein(a),
           B = klein(b);
-        lines.push(
-          `\\draw[hypGeodesicStyle,${s}] (${A.x.toFixed(6)},${A.y.toFixed(6)})--(${B.x.toFixed(6)},${B.y.toFixed(6)});`
+        tikzAppendPath(
+          lines,
+          nesting,
+          `\\draw[hypGeodesicStyle,${s}] `,
+          `(${tikzNumber(A.x)},${tikzNumber(A.y)}) -- (${tikzNumber(B.x)},${tikzNumber(B.y)})`
         );
-      } else {
-        const macro =
-          it.geo.diameter || !Number.isFinite(it.geo.r) || Math.abs(it.geo.r) > 50
-            ? 'hypDiameter'
-            : 'hypGeodesic';
-        lines.push(
-          `\\${macro}[${s}]{${a.x.toFixed(6)}}{${a.y.toFixed(6)}}{${b.x.toFixed(6)}}{${b.y.toFixed(6)}}`
-        );
+      } else if (named) {
+        const ideal = [0, 1].map((i) => registry.extra(it.id + '-ideal-' + i));
+        if (
+          it.geo.diameter ||
+          !Number.isFinite(it.geo.r) ||
+          Math.abs(it.geo.r) > 50 ||
+          tikzDiameterLike(def.points.map((p) => p.point))
+        )
+          tikzCall(lines, nesting, 'hypDiameter', s, ideal.every(Boolean) ? ideal : names);
+        else
+          tikzCall(
+            lines,
+            nesting,
+            def.extend === false ? 'hypGeodesicIdeal' : 'hypGeodesic',
+            s,
+            names
+          );
       }
-    } else if (it.kind === 'circle')
-      lines.push(
-        `\\hypCircle[${s}]{${it.center.x.toFixed(6)}}{${it.center.y.toFixed(6)}}{${it.radiusPGF || it.radiusTex}}`
-      );
-    else if (it.kind === 'polygon') {
-      const pts = it.points || [];
-      const closed = [...pts, pts[0]];
+    } else if (['segment', 'ray'].includes(it.kind) && named && !insideKlein && def.extend) {
+      if (tikzDiameterLike(def.points.map((p) => p.point))) {
+        if (it.kind === 'segment') tikzCall(lines, nesting, 'hypDiameter', s, names);
+        else {
+          const a = def.points[0].point,
+            b = def.points[1].point,
+            u = H.unit(H.sub(b, a)),
+            end = H.scale(u, 3),
+            coord = `(${tikzNumber(end.x)},${tikzNumber(end.y)})`;
+          tikzAppendPath(
+            lines,
+            nesting,
+            `\\draw[hypGeodesicStyle,${s}] `,
+            `(${names[0]}) -- ${coord}`
+          );
+        }
+      } else tikzCall(lines, nesting, it.kind === 'segment' ? 'hypSegment' : 'hypRay', s, names);
+    } else if (it.kind === 'circle') {
+      if (named)
+        tikzCall(lines, nesting, 'hypCircle', s, [
+          names[0],
+          tikzFormula(it.radiusPGF || it.radiusTex),
+        ]);
+    } else if (it.kind === 'polygon') {
+      const pts = it.points || [],
+        closed = [...pts, pts[0]];
       if (it.filled) {
         const colour =
           tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
           tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
-        lines.push(
-          `\\fill[${colour},fill opacity=${Math.max(0, Math.min(1, it.fillOpacity ?? 0.09)).toFixed(2)}] ${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle;`
+        tikzAppendPath(
+          lines,
+          nesting,
+          `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
+          `${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle`
         );
       }
-      // an annotation's area outline is a straight polygon in any view; a drawn polygon keeps its curved edges
       if (it.mark)
-        lines.push(
-          `\\draw[hypPolygonStyle,${styleList}] ${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle;`
+        tikzAppendPath(
+          lines,
+          nesting,
+          `\\draw[hypPolygonStyle,${styleList}] `,
+          `${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle`
         );
       else if (it.sides && hasTikzCurveDecorations(it, preset))
         for (const side of it.sides)
-          lines.push(
-            `\\draw[hypPolygonStyle,${s}] plot coordinates {${tikzCoordinates(side.points)}};`
+          tikzAppendPath(
+            lines,
+            nesting,
+            `\\draw[hypPolygonStyle,${s}] `,
+            `plot coordinates {${tikzCoordinates(side.points)}}`
           );
-      else lines.push(`\\hypPolygon[${s}]{${tikzCoordinates(pts)}}`);
+      else if (named)
+        tikzCall(lines, nesting, 'hypPolygon', s, [
+          names.map((name) => '(' + name + ')').join(' '),
+        ]);
+      else tikzCall(lines, nesting, 'hypPolygon', s, [tikzCoordinates(pts)]);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
         if (it.paperFixed && it.vertex && paperScale) {
-          const tag = (n) => {
-              let id = '';
-              do {
-                id = String.fromCharCode(97 + (n % 26)) + id;
-                n = Math.floor(n / 26) - 1;
-              } while (n >= 0);
-              return id;
-            },
-            metrics = [],
-            coords = [];
-          c.forEach((q, i) => {
-            const names = ['hypa' + tag(i) + 'x', 'hypa' + tag(i) + 'y'];
-            metrics.push(
-              `\\pgfmathsetmacro{\\${names[0]}}{${it.vertex.x}+(${q.x}-${it.vertex.x})*3/\\hypWidthScale}`,
-              `\\pgfmathsetmacro{\\${names[1]}}{${it.vertex.y}+(${q.y}-${it.vertex.y})*3/\\hypWidthScale}`
+          const coords = c.map((q, i) => {
+            const x = `\\hypAngleX${tikzIndexLetters(i)}`,
+              y = `\\hypAngleY${tikzIndexLetters(i)}`;
+            tikzPush(
+              lines,
+              nesting,
+              `\\pgfmathsetmacro{${x}}{${tikzPaperScaledCoordinate(it.vertex.x, q.x)}}`
             );
-            coords.push(`(\\${names[0]},\\${names[1]})`);
+            tikzPush(
+              lines,
+              nesting,
+              `\\pgfmathsetmacro{${y}}{${tikzPaperScaledCoordinate(it.vertex.y, q.y)}}`
+            );
+            return `(${x},${y})`;
           });
-          lines.push(metrics.join('\n'));
-          lines.push(
-            `\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${coords.join(' ')}};`
+          tikzAppendPath(
+            lines,
+            nesting,
+            `\\draw[hypArcStyle,${styleList}] `,
+            `plot[smooth] coordinates {${coords.join(' ')}}`
           );
         } else
-          lines.push(
-            `\\draw[hypArcStyle,${styleList}] plot[smooth] coordinates {${tikzCoordinates(c)}};`
+          tikzAppendPath(
+            lines,
+            nesting,
+            `\\draw[hypArcStyle,${styleList}] `,
+            `plot[smooth] coordinates {${tikzCoordinates(c)}}`
           );
       }
-    } else if (it.kind === 'hypercycle')
-      for (const e of it.circles)
-        lines.push(
-          `\\hypHypercycle[${s}]{${e.c.x.toFixed(6)}}{${e.c.y.toFixed(6)}}{${e.r.toFixed(6)}}`
+    } else if (it.kind === 'hypercycle') {
+      for (const [i, e] of it.circles.entries()) {
+        const name = registry.extra(it.id + '-hypercycle-' + i);
+        tikzCall(lines, nesting, 'hypHypercycle', s, [name, tikzNumber(e.r)]);
+      }
+    } else if (it.kind === 'horocycle') {
+      if (named) tikzCall(lines, nesting, 'hypHorocycle', s, names);
+    } else if (it.kind === 'path') {
+      if (!it.mark && it.points.length <= 10)
+        tikzCall(lines, nesting, 'hypArc', s, [tikzCoordinates(it.points)]);
+      else
+        tikzAppendPath(
+          lines,
+          nesting,
+          `\\draw[${it.mark ? 'hypArcStyle,' + styleList : 'hypArcStyle,' + s}] `,
+          `plot coordinates {${tikzCoordinates(it.points)}}`
         );
-    else if (it.kind === 'horocycle')
-      lines.push(
-        `\\hypHorocycle[${s}]{${it.xi.x.toFixed(6)}}{${it.xi.y.toFixed(6)}}{${it.point.x.toFixed(6)}}{${it.point.y.toFixed(6)}}`
-      );
-    else if (it.kind === 'path') {
-      if (it.mark)
-        lines.push(
-          `\\draw[hypArcStyle,${styleList}] plot coordinates {${tikzCoordinates(it.points)}};`
-        );
-      else lines.push(`\\hypArc[${s}]{${tikzCoordinates(it.points)}}`);
     } else if (it.kind === 'label' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
       const hasOffset = it.direction !== undefined && it.shift !== undefined,
-        point =
-          it.paperFixedLabel && it.vertex && paperScale
-            ? (lines.push(
-                `\\pgfmathsetmacro{\\hypLabelX}{${it.vertex.x}+(${it.point.x}-${it.vertex.x})*3/\\hypWidthScale}`,
-                `\\pgfmathsetmacro{\\hypLabelY}{${it.vertex.y}+(${it.point.y}-${it.vertex.y})*3/\\hypWidthScale}`
-              ),
-              { x: '\\hypLabelX', y: '\\hypLabelY' })
-            : it.point;
-      lines.push(
-        hasOffset
-          ? `\\hypLabelD[${s}]{${point.x.toFixed ? point.x.toFixed(6) : point.x}}{${point.y.toFixed ? point.y.toFixed(6) : point.y}}{${it.anchor || 'west'}}{${it.text}}{${it.direction}}{${it.shift}}`
-          : it.anchor
-            ? `\\hypLabelA[${s}]{${point.x.toFixed ? point.x.toFixed(6) : point.x}}{${point.y.toFixed ? point.y.toFixed(6) : point.y}}{${it.anchor}}{${it.text}}`
-            : `\\hypLabel[${s}]{${point.x.toFixed ? point.x.toFixed(6) : point.x}}{${point.y.toFixed ? point.y.toFixed(6) : point.y}}{${it.text}}`
-      );
+        at = registry.at(def);
+      let point = it.point;
+      if (it.paperFixedLabel && it.vertex && paperScale) {
+        for (const [axis, value] of [
+          ['X', it.point.x],
+          ['Y', it.point.y],
+        ])
+          tikzPush(
+            lines,
+            nesting,
+            `\\pgfmathsetmacro{\\hypLabel${axis}}{${tikzPaperScaledCoordinate(it.vertex[axis.toLowerCase()], value)}}`
+          );
+        point = { x: '\\hypLabelX', y: '\\hypLabelY' };
+      }
+      if (at && point === it.point) {
+        if (hasOffset)
+          tikzCall(lines, nesting, 'hypLabelDAt', s, [
+            at,
+            it.anchor || 'west',
+            it.text,
+            it.direction,
+            it.shift,
+          ]);
+        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
+      } else {
+        const x = typeof point.x === 'number' ? tikzNumber(point.x) : point.x,
+          y = typeof point.y === 'number' ? tikzNumber(point.y) : point.y;
+        if (hasOffset)
+          tikzCall(lines, nesting, 'hypLabelD', s, [
+            x,
+            y,
+            it.anchor || 'west',
+            it.text,
+            it.direction,
+            it.shift,
+          ]);
+        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelA', s, [x, y, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabel', s, [x, y, it.text]);
+      }
     } else if (it.kind === 'text' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))
-      lines.push(tikzTextNode(it, s));
-    if (it.measureTex) lines.push(`% measured value: ${it.measureTex}`);
-    if (clippedMatter) lines.push(String.raw`\end{scope}`);
+      tikzPushText(lines, nesting, it, s);
+    if (it.measureTex) tikzPush(lines, nesting, `% measured value: ${it.measureTex}`);
+    if (clippedMatter) {
+      nesting -= 2;
+      tikzPush(lines, nesting, String.raw`\end{scope}`);
+    }
+    if (it.kind === 'tilePolygon' && it.filled)
+      drawTikzTileFill(lines, nesting, it, preset, tikzTilingSide, s);
+    else if (it.kind === 'tilePolygon' && it.outline)
+      tikzAppendPath(
+        lines,
+        nesting,
+        `\\draw[hypArcStyle,${s}] `,
+        it.sides.map((side, i) => tikzTilingSide(side, i === 0)).join(' ') + ' -- cycle'
+      );
+    else if (it.kind === 'tileArc' || it.kind === 'tileLine')
+      tikzAppendPath(lines, nesting, `\\draw[hypArcStyle,${s}] `, tikzTilingSide(it));
   }
-  if (scopeOpen) lines.push(String.raw`\end{scope}`);
-  lines.push(String.raw`\end{tikzpicture}` + '\n' + String.raw`\end{document}` + '\n');
-  return lines.join('\n');
+  if (scopeOpen) tikzPush(lines, 2, String.raw`\end{scope}`);
+  tikzPush(lines, 0, String.raw`\end{tikzpicture}` + '\n' + String.raw`\end{document}`);
+  const body = lines.join('\n'),
+    usage = tikzUsage(items, preset, body);
+  return (
+    '% ' +
+    HYPERFIG_VERSION_LABEL +
+    '\n' +
+    tikzPreamble(preset, usesAmssymbForItems(items), latex, usage) +
+    '\n\\begin{document}\n' +
+    body +
+    '\n'
+  );
 }
-// A text object as a TikZ node. `text` holds the content verbatim (LaTeX text with $...$ maths, or a display formula),
-// so the document's own packages typeset it exactly as the user would; only ~ is escaped, as LaTeX reads it as a
-// non-breaking space. The node's anchor follows the object's alignment, and its colour comes from the style preset.
-function tikzMacroBlock(preset) {
-  const doc = tikzPreamble(preset),
-    colour = doc.indexOf('\\definecolor{hypLn}'),
-    macros = doc.indexOf('\\newcommand{\\hypPoint}');
-  return doc.slice(colour >= 0 ? colour : macros);
+function drawTikzTileFill(lines, indent, it, preset, side) {
+  const path = it.sides.map((s, i) => side(s, i === 0)).join(' ') + ' -- cycle',
+    raw = it.fillColor ?? effectiveColorOf(it, preset),
+    colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
+  tikzAppendPath(
+    lines,
+    indent,
+    `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.16)}] `,
+    path
+  );
 }
+function exportObjectComment(o, r) {
+  const kind = r.kind === 'commonPerp' ? 'common perpendicular geodesic' : r.kind,
+    namedPoints = (o.parents || [])
+      .map((id) => objectById(id)?.label)
+      .filter(Boolean)
+      .map((s) => String(s).replace(/^\$|\$$/g, ''));
+  return `${kind}${namedPoints.length ? ' ' + namedPoints.join('') : ''} (${o.id})`;
+}
+function tikzPushText(lines, indent, it, s) {
+  const align = it.align === 'center' ? 'center' : it.align === 'right' ? 'right' : 'left';
+  const size = it.fs === 'small' ? '\\small' : it.fs === 'large' ? '\\large' : '';
+  const opts = [
+    s,
+    `anchor=${it.anchor || (align === 'center' ? 'base' : align === 'right' ? 'base east' : 'base west')}`,
+    'draw=none',
+    'inner sep=0pt',
+    'outer sep=0pt',
+    it.display ? 'align=center' : 'align=' + align,
+  ].filter(Boolean);
+  const content =
+    size +
+    ' ' +
+    (it.math && it.text.includes('$')
+      ? textTikzContent(it.text, true)
+      : it.math
+        ? '$' + textTikzContent(it.text, true) + '$'
+        : textTikzContent(it.text, false));
+  tikzPush(
+    lines,
+    indent,
+    `\\node[${opts.join(',')}] at (${tikzNumber(it.point.x)},${tikzNumber(it.point.y)}) {${content}};`
+  );
+}
+// Generated package and embedded inline macros share the same reduced usage analysis.
+function tikzMacroBlock(preset, usage = null) {
+  const header = tikzPreamble(preset, false, {}, usage);
+  return (
+    header.split(
+      '% HyperFig semantic Poincare-disk macros. Redefine these to restyle a paper.\n'
+    )[1] || ''
+  ).replaceAll('\\newcommand', '\\providecommand');
+}
+
 // Model-space bounds for width mode. In the browser this includes the rendered labels and text;
 // Node checks without a DOM use the model boundary, which contains their sample labels.
 function tikzExportContentBox(model, boundary) {
@@ -399,10 +1130,10 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
       ''
     );
     const box = tikzExportContentBox(model, false),
-      x0 = box.x0.toFixed(6),
-      y0 = box.y0.toFixed(6),
-      x1 = box.x1.toFixed(6),
-      y1 = box.y1.toFixed(6);
+      x0 = tikzNumber(box.x0),
+      y0 = tikzNumber(box.y0),
+      x1 = tikzNumber(box.x1),
+      y1 = tikzNumber(box.y1);
     picture = picture.replace(
       endMark,
       `\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ([xshift=-${margin},yshift=-${margin}]${x0}*3,${y0}*3) rectangle ([xshift=${margin},yshift=${margin}]${x1}*3,${y1}*3);\n${endMark}`
@@ -412,14 +1143,14 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     const box = tikzExportContentBox(model, boundary),
       span = box.x1 - box.x0;
     if (!(span > 0)) throw Error('The figure needs a nonzero width for width mode.');
-    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${span.toFixed(8)}*1cm)`;
+    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span)}*1cm)`;
     const metrics =
       [
         '\\pgfmathsetmacro{\\hypWidthScale}{' + scale + '}',
-        '\\pgfmathsetmacro{\\hypBoxXa}{(' + box.x0.toFixed(6) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYa}{(' + box.y0.toFixed(6) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxXb}{(' + box.x1.toFixed(6) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYb}{(' + box.y1.toFixed(6) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXa}{(' + tikzNumber(box.x0) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYa}{(' + tikzNumber(box.y0) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXb}{(' + tikzNumber(box.x1) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
     const boxPath = `\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ${boundary ? '(' : `([xshift=-${margin},yshift=-${margin}]`}\\hypBoxXa,\\hypBoxYa${boundary ? ')' : ')'} rectangle ${boundary ? '(' : `([xshift=${margin},yshift=${margin}]`}\\hypBoxXb,\\hypBoxYb${boundary ? ')' : ')'};\n`;
@@ -431,34 +1162,32 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
       );
     picture = picture.replace(endMark, boxPath + endMark);
   }
-  const needsDecorations = usesTikzDecorationsForItems(items, preset),
+  const usage = tikzUsage(items, preset, picture),
+    needsDecorations = usage.libraries.has('decorations.markings'),
     needsAmssymb = usesAmssymbForItems(items),
-    library = needsDecorations ? '\\usetikzlibrary{decorations.markings}\n' : '',
-    macroBlock = tikzMacroBlock(preset),
-    guarded =
-      latexExtra(options.latex, 'macros') +
-      '\\ifdefined\\hypPoint\\else\n' +
+    library = usage.libraries.size
+      ? '\\usetikzlibrary{' + [...usage.libraries].join(',') + '}\n'
+      : '',
+    macroBlock = tikzMacroBlock(preset, usage),
+    guarded = latexExtra(options.latex, 'macros') + library + macroBlock + '\n',
+    sty =
+      '% HyperFig semantic drawing macros\n\\ProvidesPackage{hyperfig}\n\\RequirePackage{tikz}\n' +
+      (usage.amsmath ? '\\RequirePackage{amsmath}\n' : '') +
+      (needsAmssymb ? '\\RequirePackage{amssymb}\n' : '') +
       library +
       macroBlock +
-      '\\fi\n',
-    sty =
-      '% HyperFig semantic drawing macros\n\\ProvidesPackage{hyperfig}\n\\RequirePackage{tikz,amsmath}\n' +
-      (needsAmssymb ? '\\RequirePackage{amssymb}\n' : '') +
-      macroBlock +
-      (needsDecorations ? '\\usetikzlibrary{decorations.markings}\n' : '') +
       latexExtra(options.latex, 'macros');
   let tex;
   if (output === 'standalone') {
     const border = size === 'width' || !boundary ? '0pt' : '4pt';
     tex =
       (size === 'width'
-        ? '\\documentclass[varwidth,border=0pt]{standalone}\n\\usepackage{tikz,amsmath}'
-        : '\\documentclass[tikz,border=' + border + ']{standalone}\n\\usepackage{amsmath}') +
+        ? '\\documentclass[varwidth,border=0pt]{standalone}\n\\usepackage{tikz}'
+        : '\\documentclass[tikz,border=' + border + ']{standalone}\n\\usepackage{tikz}') +
+      (usage.amsmath ? '\n\\usepackage{amsmath}' : '') +
       (needsAmssymb ? '\n\\usepackage{amssymb}' : '') +
       latexExtra(options.latex, 'preamble') +
-      '\n\\usetikzlibrary{arrows.meta' +
-      (needsDecorations ? ',decorations.markings' : '') +
-      '}\n' +
+      (library ? '\n' + library : '\n') +
       (macroMode === 'sty' ? '\\usepackage{hyperfig}\n' : guarded) +
       '\\begin{document}\n' +
       picture +
@@ -535,9 +1264,9 @@ function tikzLabelPlacement(offset, model = 'disk') {
     const gap = Math.max(0, dist - 6) * 0.75;
     return {
       anchor,
-      direction: (-screen).toFixed(2),
-      shift: `${gap.toFixed(2)}pt`,
-      shiftPt: Number(gap.toFixed(2)),
+      direction: tikzNumber(-screen),
+      shift: `${tikzNumber(gap)}pt`,
+      shiftPt: Number(tikzNumber(gap)),
     };
   }
   return { anchor: 'west' };
@@ -1059,7 +1788,7 @@ function tikzStyleOptions(it, preset) {
     it.kind !== 'point' &&
     (effective('width') !== (base.width || 0) || ov.width !== undefined)
   )
-    opts.push(`line width=${Number(effective('width') || 0).toFixed(2)}pt`);
+    opts.push(`line width=${tikzNumber(effective('width') || 0)}pt`);
   if ((effective('dash') || '') !== (base.dash || '') || ov.dash !== undefined) {
     const n = dashOptionName(effective('dash'));
     if (n) opts.push(n);
@@ -1071,7 +1800,7 @@ function tikzStyleOptions(it, preset) {
     const name = String(fill),
       texColour = name === 'light' ? TIKZ_FILL_COLOURS.blue : TIKZ_FILL_COLOURS[name] || name;
     const op = Number(effective('fillOpacity'));
-    opts.push(`fill=${texColour}`, Number.isFinite(op) ? `fill opacity=${op.toFixed(2)}` : null);
+    opts.push(`fill=${texColour}`, Number.isFinite(op) ? `fill opacity=${tikzNumber(op)}` : null);
   }
   return opts.filter(Boolean);
 }
@@ -1168,10 +1897,11 @@ const TIKZ_STYLE_KEYS = [
   'label',
 ];
 // Every named style an item can carry is defined for the preset, so no key is ever unknown to pgfkeys.
-function tikzStyleDefinitions(preset) {
+function tikzStyleDefinitions(preset, needed = null) {
   const p = presetOf(preset),
     out = [];
   for (const key of TIKZ_STYLE_KEYS) {
+    if (needed && !needed.has(key)) continue;
     const s = key === 'label' ? { color: (p.styles.main || {}).color } : baseStyleOf(p, key),
       parts = [];
     const colour = tikzConcreteColour(s.color, p);
@@ -1181,11 +1911,11 @@ function tikzStyleDefinitions(preset) {
       if (colour) parts.push(`text=${colour}`);
     } else {
       if (colour) parts.push(`draw=${colour}`);
-      if (Number(s.width) > 0) parts.push(`line width=${Number(s.width).toFixed(2)}pt`);
+      if (Number(s.width) > 0) parts.push(`line width=${tikzNumber(s.width)}pt`);
       const d = dashOptionName(s.dash);
       if (d) parts.push(d);
     }
-    out.push(`\\tikzset{${key}/.style={${parts.join(',')}}}`);
+    out.push(tikzStyleLine(key, parts));
   }
   return out.join('\n');
 }
