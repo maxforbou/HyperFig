@@ -1,12 +1,12 @@
 function clonePreset(name){const p=STYLE_PRESETS[name]||STYLE_PRESETS.paper;return JSON.parse(JSON.stringify({preset:STYLE_PRESETS[name]?name:'paper',label:p.label,palette:p.palette,styles:p.styles}));}
 const APP_SETTINGS_KEY='hyperfig.settings.v1';
 function defaultAppSettings(){return{model:'disk',theme:'system',angleUnit:'radians',decimals:2,snap:true,autosave:true,showNewMeasurements:true,
- style:{pointSize:2.5,pointShape:'disk',width:.6,labelSize:13,main:'black',accent:'blue',measure:'red!70!black'},
+ style:{pointSize:2.5,pointShape:'disk',width:.6,labelSize:13,main:'black',accent:'black',measure:'black'},
  latex:{preamble:'',macros:''},export:{output:'standalone',macros:'inline',size:'natural',width:'0.6\\textwidth',boundary:true,margin:'2mm',svgMarginPx:96/25.4*2}};}
 function readAppSettings(){const base=defaultAppSettings();try{const saved=JSON.parse(localStorage.getItem(APP_SETTINGS_KEY)||'null');if(saved&&typeof saved==='object')return{...base,...saved,style:{...base.style,...(saved.style||{})},latex:{...base.latex,...(saved.latex||{})},export:{...base.export,...(saved.export||{})}};}catch(e){}return base;}
 let appSettings=readAppSettings();
 function saveAppSettings(){try{localStorage.setItem(APP_SETTINGS_KEY,JSON.stringify(appSettings));return true;}catch(e){message('Could not save settings in this browser.',true);return false;}}
-function stylesForNewFigure(){const out=clonePreset('paper'),s=appSettings.style;for(const key of['main','accent','measure'])Object.assign(out.styles[key],{width:s.width,pointSize:s.pointSize,pointShape:s.pointShape,labelSize:s.labelSize,color:s[key]});return out;}
+function stylesForNewFigure(){const out=clonePreset(DEFAULT_NEW_SCENE_PRESET),s=appSettings.style;for(const key of['main','accent','measure'])Object.assign(out.styles[key],{width:s.width,pointSize:s.pointSize,pointShape:s.pointShape,labelSize:s.labelSize,color:s[key]});return out;}
 function latexKatexMacros(source){const out={},warnings=[];for(const raw of String(source||'').split('\n')){
  const line=raw.trim();if(!line||line.startsWith('%'))continue;let m=/^\\(?:re)?newcommand\{\\([A-Za-z]+)\}(\s*(?:\[\d+\])?(?:\[[^\]]*\]))?\s*\{([\s\S]*)\}$/.exec(line);
  if(m){out['\\'+m[1]]=m[3];continue;}

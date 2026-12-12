@@ -134,6 +134,8 @@ export const appRecords=[
       "<!-- END GENERATED BUTTON ICON fitBtn -->",
       "<!-- GENERATED BUTTON ICON themeBtn -->",
       "<!-- END GENERATED BUTTON ICON themeBtn -->",
+      "<!-- GENERATED BUTTON ICON movePlaneBtn -->",
+      "<!-- END GENERATED BUTTON ICON movePlaneBtn -->",
       "<!-- GENERATED BUTTON ICON centreSelectionBtn -->",
       "<!-- END GENERATED BUTTON ICON centreSelectionBtn -->",
       "<!-- GENERATED BUTTON ICON snapToggle -->",

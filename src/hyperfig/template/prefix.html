@@ -139,13 +139,18 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 #tools{overflow-y:auto;scrollbar-width:thin}
 #canvasViewport{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 14px;grid-template-rows:minmax(0,1fr) 14px;background:var(--panel)}
 #canvasViewport>#canvasWrap{flex:1 1 auto;min-height:0;grid-column:1;grid-row:1;min-width:0}
-.view-scroll{display:flex;align-items:center;justify-content:center;background:var(--panel);border-color:var(--line);border-style:solid;min-height:0;min-width:0}
+.view-scroll{display:flex;align-items:center;justify-content:center;background:var(--line);border-color:var(--line);border-style:solid;min-height:0;min-width:0}
 #viewScrollY{grid-column:2;grid-row:1;border-width:0 0 0 1px;position:relative;overflow:hidden}
 #viewScrollX{grid-column:1;grid-row:2;border-width:1px 0 0}
 .view-scroll input[type=range]{accent-color:var(--muted);margin:0;cursor:pointer}
-#viewScrollYInput{writing-mode:horizontal-tb;direction:ltr;position:absolute;left:50%;top:50%;height:14px;padding:0;transform:translate(-50%,-50%) rotate(-90deg)}
-#viewScrollXInput{width:100%;height:14px;padding:0 3px}
+#viewScrollYInput{writing-mode:vertical-lr;direction:ltr;position:absolute;inset:0;width:100%;height:auto;padding:0;transform:none}
+#viewScrollXInput{width:100%;height:14px;padding:0}
+.view-scroll{position:relative;z-index:31}
 .view-scroll input[type=range]:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}
+.view-scroll::after{content:'';position:absolute;pointer-events:none;box-sizing:border-box;background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
+.view-scroll.horizontal::after{width:54px;height:10px;left:clamp(27px,var(--thumb-position,50%),calc(100% - 27px));top:2px}
+.view-scroll.vertical::after{width:10px;height:54px;top:clamp(27px,var(--thumb-position,50%),calc(100% - 27px));left:2px}
+.view-scroll:has(input:focus-visible)::after{outline:1px solid var(--accent);outline-offset:-2px}
 .view-tools .tool{font-size:19px;line-height:1}
 @media print{#canvasViewport{display:block}#viewScrollX,#viewScrollY{display:none}}
 
@@ -154,11 +159,12 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 #app[data-side-collapsed="true"] #side>.tabstrip,#app[data-side-collapsed="true"] #side>.tabpanels{display:none}
 #sideCollapse{position:absolute;left:-27px;top:10px;z-index:30;width:26px;height:30px;padding:0;border:1px solid var(--line);border-right:0;border-radius:5px 0 0 5px;background:var(--panel);color:var(--muted);box-shadow:-2px 0 4px #0001;font-size:14px;line-height:1}
 #leftHistory{gap:1px;padding:4px 0;border-bottom:1px solid var(--line);flex:none}
-.view-scroll input[type=range]{accent-color:var(--muted)}
-.view-scroll input[type=range]::-webkit-slider-runnable-track{background:var(--line)}
-.view-scroll input[type=range]::-webkit-slider-thumb{background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
-.view-scroll input[type=range]::-moz-range-track{background:var(--line)}
-.view-scroll input[type=range]::-moz-range-thumb{background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
+.view-scroll input[type=range]{appearance:none;-webkit-appearance:none;-moz-appearance:none;accent-color:var(--muted);margin:0;padding:0;width:100%;height:14px;border:0;background:transparent;outline:none;opacity:0;position:absolute;inset:0;z-index:1}
+.view-scroll input[type=range]::-webkit-slider-runnable-track{appearance:none;-webkit-appearance:none;-moz-appearance:none;width:100%;height:14px;border:0;border-radius:0;background:var(--line)}
+.view-scroll input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;-moz-appearance:none;box-sizing:border-box;width:54px;height:10px;margin-top:2px;background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
+.view-scroll input[type=range]::-moz-range-track{appearance:none;-webkit-appearance:none;-moz-appearance:none;width:100%;height:14px;border:0;border-radius:0;background:var(--line)}
+.view-scroll input[type=range]::-moz-range-progress{height:14px;border:0;border-radius:0;background:transparent}
+.view-scroll input[type=range]::-moz-range-thumb{appearance:none;-webkit-appearance:none;-moz-appearance:none;box-sizing:border-box;width:54px;height:10px;margin:0;background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
 #side{grid-area:side;position:relative;z-index:20;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:visible}
 .side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
 .side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
@@ -361,8 +367,9 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <div class="optgroup" data-options-for="circle">
    <div class="row"><label for="circleMode">Circle construction</label><select id="circleMode"><option value="radius">centre + radius</option><option value="three">through 3 points</option></select></div>
   </div>
-  <div class="optgroup" data-options-for="regularPolygon" id="regularPolygonToolOptions">
-   <div class="row"><label for="regularPolygonMode">Construction</label><select id="regularPolygonMode"><option value="vertex">Centre and first vertex</option><option value="angle">Centre and interior angle</option></select><label for="regularPolygonSides">Sides</label><input id="regularPolygonSides" type="number" min="3" step="1" value="5" style="width:48px"><span id="regularPolygonAngleFields" hidden><label for="regularPolygonAngle">Interior angle</label><input id="regularPolygonAngle" value="pi/2" autocomplete="off" spellcheck="false" style="width:76px"></span></div>
+  <div class="optgroup" data-options-for="polygon" id="polygonToolOptions">
+   <span class="gt-mode-toggle" role="group" aria-label="Polygon construction"><button type="button" id="polygonVerticesMode" aria-pressed="true" data-polygon-mode="vertices">Vertices</button><button type="button" id="polygonRegularMode" aria-pressed="false" data-polygon-mode="regular">Regular</button></span>
+   <span id="regularPolygonToolOptions" class="row" hidden><label for="regularPolygonMode">Construction</label><select id="regularPolygonMode"><option value="vertex">Centre and first vertex</option><option value="angle">Centre and interior angle</option></select><label for="regularPolygonSides">Sides</label><input id="regularPolygonSides" type="number" min="3" step="1" value="5" style="width:48px"><span id="regularPolygonAngleFields" hidden><label for="regularPolygonAngle">Interior angle</label><input id="regularPolygonAngle" value="pi/2" autocomplete="off" spellcheck="false" style="width:76px"></span></span>
   </div>
   <div class="optgroup" data-options-for="measure">
    <div class="row"><label for="measureMode">Measurement</label><select id="measureMode"><option value="auto">automatic</option><option value="length">length</option><option value="angle">angle</option><option value="area">area + perimeter</option><option value="pointGeo">point → geodesic</option><option value="geoGeo">geodesic ↔ geodesic</select></div>
@@ -429,7 +436,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  </div>
 </section>
 <div id="canvasViewport" aria-label="Figure viewport">
-  <div id="viewScrollY" class="view-scroll vertical" aria-label="Vertical scroll"><input id="viewScrollYInput" type="range" min="0" max="1000" step="1" value="500" role="scrollbar" aria-label="Scroll view vertically" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="1000" data-tip="Scroll view vertically" data-description="Drag or use arrow keys, Home and End to pan vertically"></div>
+  <div id="viewScrollY" class="view-scroll vertical" aria-label="Vertical scroll"><input id="viewScrollYInput" type="range" orient="vertical" min="0" max="1000" step="1" value="500" role="scrollbar" aria-label="Scroll view vertically" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="1000" data-tip="Scroll view vertically" data-description="Drag or use arrow keys, Home and End to pan vertically"></div>
   <div id="viewScrollX" class="view-scroll horizontal" aria-label="Horizontal scroll"><input id="viewScrollXInput" type="range" min="0" max="1000" step="1" value="500" role="scrollbar" aria-label="Scroll view horizontally" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="1000" data-tip="Scroll view horizontally" data-description="Drag or use arrow keys, Home and End to pan horizontally"></div>
  </div>
 <main id="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperbolic drawing canvas"><defs><clipPath id="modelClip"><circle id="clipCircle" cx="0" cy="0" r="1"/><rect id="clipRect" x="0" y="0" width="1" height="1"/></clipPath></defs><g id="gridLayer"></g><g id="selectionLayer"></g><g id="sceneLayer"></g><g id="overlayLayer"></g></svg><button id="recentreBtn" type="button" hidden aria-label="Recentre the model and zoom to fit">Recentre</button><div id="labelLayer" aria-hidden="true"></div></main></div></div>

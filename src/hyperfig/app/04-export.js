@@ -55,12 +55,13 @@ function tikzDocument(items,model='disk',preset='paper',paperScale=false,latex={
  const lines=[preamble,model==='klein'?'% Klein model (projective): geodesics are straight chords of the unit disk.':'% HyperFig coordinates: '+(model==='disk'?'Poincare disk, unit disk at origin, y-axis up.':model==='band'?'band model, horizontal strip |Im z|<pi/2.':'upper half-plane, Euclidean x,y with y>0.'),
  String.raw`\begin{document}`+"\n"+String.raw`\begin{tikzpicture}[scale=3,line cap=round,line join=round]`];
  let scopeOpen=false;
+ const boundaryStyle=presetOf(preset).label==='Plain'?'black,line width=.4pt,solid':'gray!55,line width=.4pt';
  if(model==='disk'||model==='klein'){lines.push(String.raw`\begin{scope}`);
-  scopeOpen=true;lines.push(String.raw`\draw[gray!55,line width=.4pt] (0,0) circle[radius=1];`+"\n"+String.raw`\clip (0,0) circle[radius=1];`);}
- else if(model==='halfplane')lines.push(String.raw`\draw[gray!55,line width=.4pt] (-2,0)--(2,0);`);
- else{lines.push(String.raw`\begin{scope}`);scopeOpen=true;lines.push(String.raw`\draw[gray!55,line width=.4pt] (-5,-1.570796)--(5,-1.570796);
-\draw[gray!55,line width=.4pt] (-5,1.570796)--(5,1.570796);
-\clip (-5,-1.570796) rectangle (5,1.570796);`);}
+  scopeOpen=true;lines.push(`\\draw[${boundaryStyle}] (0,0) circle[radius=1];`+"\n"+String.raw`\clip (0,0) circle[radius=1];`);}
+ else if(model==='halfplane')lines.push(`\\draw[${boundaryStyle}] (-2,0)--(2,0);`);
+ else{lines.push(String.raw`\begin{scope}`);scopeOpen=true;lines.push(`\\draw[${boundaryStyle}] (-5,-1.570796)--(5,-1.570796);
+\\draw[${boundaryStyle}] (-5,1.570796)--(5,1.570796);
+\\clip (-5,-1.570796) rectangle (5,1.570796);`);}
  /* The whole clipped scene comes first, then every label. Closing at the first object that has
     a label would put its neighbours and the polygon outside the scope. */
  for(const it of items.filter(it=>it.kind!=='text'&&it.kind!=='label').concat(items.filter(it=>it.kind==='text'||it.kind==='label'))){if(scopeOpen&&(it.kind==='text'||it.kind==='label')){lines.push(String.raw`\end{scope}`);scopeOpen=false;}const ovNote=styleComment(it.styleName||'main',it.override);lines.push(`% ${ovNote?String(it.comment||it.id||'object').replace(' / '+ovNote,''):(it.comment||it.id||'object')}`);const rawColour=it.kind==='tilePolygon'&&it.filled?(it.fillColor??effectiveColorOf(it,preset)):effectiveColorOf(it,preset),usesLn=tikzColour(rawColour,presetOf(preset))==='hypLn';if(usesLn)lines.push(tikzDefineHypLn(tikzObjectColour(rawColour,presetOf(preset))));
@@ -118,7 +119,7 @@ function tikzExportSources(items,model='disk',preset='paper',options={}){const o
  const original=tikzDocument(items,model,preset,size==='width',options.latex||{}),start=original.indexOf('\\begin{tikzpicture}'),endMark='\\end{tikzpicture}',end=original.indexOf(endMark,start)+endMark.length;let picture=original.slice(start,end);
  if(!boundary){
   if(!margin)throw Error('Enter a TeX margin, for example 2mm.');
-  picture=picture.replace(/\\draw\[gray!55,line width=\.4pt\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,'');
+  picture=picture.replace(/\\draw\[(?:gray!55|black),line width=\.4pt(?:,solid)?\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,'');
   const box=tikzExportContentBox(model,false),x0=box.x0.toFixed(6),y0=box.y0.toFixed(6),x1=box.x1.toFixed(6),y1=box.y1.toFixed(6);
   picture=picture.replace(endMark,`\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ([xshift=-${margin},yshift=-${margin}]${x0}*3,${y0}*3) rectangle ([xshift=${margin},yshift=${margin}]${x1}*3,${y1}*3);\n${endMark}`);
  }
@@ -177,6 +178,12 @@ function pgfExpression(e,parameters={}){// PGF Math has no inverse hyperbolic fu
 // An object carries a `style` name (which preset entry it takes) and an `override` of individual
 // properties; anything the override leaves out comes from the style.
 const STYLE_PRESETS={
+ plain:{label:'Plain',bg:'#ffffff',palette:['black','red','blue','green!60!black','orange','violet','gray','white'],
+  styles:{main:{color:'black',width:.6,dash:'',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
+   construction:{color:'black',width:.4,dash:'',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
+   accent:{color:'black',width:.8,dash:'',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
+   measure:{color:'black',width:.4,dash:'',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
+   measurement:{color:'black',width:.6,dash:'',fill:'none',fillOpacity:.08,pointSize:2,pointShape:'disk',labelSize:12,labelVisible:true,arcRadius:6}}},
  paper:{label:'Paper',bg:'#ffffff',palette:['black','red','blue','green!60!black','orange','violet','gray','white'],
   styles:{main:{color:'black',width:.6,dash:'',fill:'none',fillOpacity:.12,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true},
    construction:{color:'gray',width:.4,dash:'3 2',fill:'none',fillOpacity:.1,pointSize:2,pointShape:'disk',labelSize:11,labelVisible:true},
@@ -196,6 +203,7 @@ const STYLE_PRESETS={
    measure:{color:'#7b4b94',width:.6,dash:'2 3',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'cross',labelSize:11,labelVisible:true},
    measurement:{color:'#d1495b',width:.9,dash:'',fill:'none',fillOpacity:.1,pointSize:2.5,pointShape:'disk',labelSize:13,labelVisible:true,arcRadius:6}}}};
 const PRESET_NAMES=Object.keys(STYLE_PRESETS);
+const DEFAULT_NEW_SCENE_PRESET='plain';
 const STYLE_KEYS=['main','construction','accent','measure','measurement'];
 const OVERRIDE_KEYS=['color','width','dash','fill','fillColor','fillOpacity','secondFill','secondFillOpacity','pointSize','pointShape','labelVisible','labelSize','arrows','ticks','marks'];
 const ARROW_MODES=['none','end','start','both','middle','middle2'],TICK_COUNTS=[0,1,2,3],ANGLE_MARK_MODES=['arc1','arc2','arc3','tick1','tick2'];
