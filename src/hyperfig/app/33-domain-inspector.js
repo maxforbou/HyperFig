@@ -313,7 +313,11 @@ function createSystoles(domainId, all = false) {
 let groupPanelDomainId = null,
   groupPanelKey = '',
   groupPanelState = null,
-  groupPanelPreferPicker = false;
+  groupPanelPreferPicker = false,
+  groupPanelEditor = panelEditorLifecycle($('groupPanel'), () => {
+    groupPanelKey = '';
+    renderGroupPanel();
+  });
 function renderGroupPanel() {
   const root = $('groupPanel');
   if (!root) return;
@@ -331,12 +335,7 @@ function renderGroupPanel() {
       groupPanelDomainId,
     ]);
   if (key === groupPanelKey && root.childElementCount > 1) return;
-  const editor = root.querySelector(':focus');
-  if (editor && /^(INPUT|SELECT|TEXTAREA)$/.test(editor.tagName)) {
-    // Rebuild after blur: replacing an active editor can lose its change event.
-    groupPanelKey = '';
-    return;
-  }
+  if (groupPanelEditor.defer(key)) return;
   groupPanelKey = key;
   root.replaceChildren();
   const lab = document.createElement('label');

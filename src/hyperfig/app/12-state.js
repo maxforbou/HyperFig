@@ -234,6 +234,7 @@ function commit(before) {
 }
 function restore(s) {
   finishNudgeBurst();
+  blurPanelEditors();
   stopCentreAnimation();
   stopAllParameters();
   const keepName = state.name,
@@ -250,6 +251,7 @@ function restore(s) {
 }
 function undo() {
   finishNudgeBurst();
+  blurPanelEditors();
   if (!history.length) return;
   future.push(snapshot());
   restore(history.pop());
@@ -259,6 +261,7 @@ function undo() {
 }
 function redo() {
   finishNudgeBurst();
+  blurPanelEditors();
   if (!future.length) return;
   history.push(snapshot());
   restore(future.pop());

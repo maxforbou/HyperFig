@@ -12322,12 +12322,21 @@ else {
         }),
         'row Edit preserves ID and changes matrix data'
       );
+      await round104SettleView(page);
+      await page.waitForFunction(() => {
+        const input = document.querySelector('[data-isometry-id="old"] .isometry-name');
+        return (
+          input &&
+          input.value === objectById('old').label &&
+          input.getBoundingClientRect().width > 0
+        );
+      });
       await page.locator('.isometry-row').first().locator('.isometry-name').fill('Renamed');
       await page
         .locator('.isometry-row')
         .first()
         .locator('.isometry-name')
-        .evaluate((element) => element.blur());
+        .evaluate(() => blurPanelEditors());
       assert(await page.evaluate(() => objectById('old').label === 'Renamed'), 'inline name edit');
       await page.locator('.isometry-row').first().locator('[data-iso-action="duplicate"]').click();
       assert(
@@ -16854,6 +16863,166 @@ else {
     }
   });
 
+  const round104FreshEditorScene = async (page, kind) => {
+    const ids = await page.evaluate((kind) => {
+      const data = HyperFigApp.getScene();
+      data.objects = [];
+      data.nextId = 1;
+      data.dirty = false;
+      HyperFigApp.loadScene(JSON.stringify(data));
+      if (kind === 'point') HyperFig.constructPoint(H.C(-0.5, 0));
+      if (kind === 'domain') {
+        const domain = HyperFig.newObject('fundamental', {
+          preset: 'bolza',
+          kind: 'surface',
+          layers: 1,
+          sideLabels: 'numbers',
+          sideNumbers: HyperDomain.preset('bolza').sideNumbers,
+        });
+        HyperFig.selected = new Set([domain.id]);
+      }
+      if (kind === 'isometry') {
+        const iso = HyperFig.newObject('isometry', {
+          mode: 'matrix',
+          label: 'Original map',
+          matrix: [
+            [H.Num(1), H.Num(0)],
+            [H.Num(0), H.Num(1)],
+          ],
+          reflected: false,
+        });
+        HyperFig.selected = new Set([iso.id]);
+      }
+      const B = HyperFig.constructPoint(H.C(0.5, 0));
+      HyperFig.render();
+      return { target: HyperFig.state.objects[0].id, B: B.id };
+    }, kind);
+    await round104SettleView(page);
+    return ids;
+  };
+  const round104ClickCanvasPoint = async (page, id) => {
+    await round104SettleView(page);
+    const point = await page.evaluate((id) => {
+      const box = document.getElementById('canvas').getBoundingClientRect(),
+        q = toScreen(resolve(id).point);
+      return { x: box.left + q.x, y: box.top + q.y };
+    }, id);
+    await page.mouse.click(point.x, point.y);
+    await page.waitForFunction((id) => selected.size === 1 && selected.has(id), id);
+  };
+  const round104WaitForPointInspector = async (page, id) => {
+    await page.waitForFunction((id) => {
+      const input = document.querySelector('#inspector > label:first-child input');
+      return (
+        selected.size === 1 &&
+        selected.has(id) &&
+        input &&
+        input.value === objectById(id).label &&
+        document.activeElement !== input
+      );
+    }, id);
+  };
+  test('Round 104 point-label editors commit before canvas selection and menu undo', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      for (const label of ['A', 'Renamed A']) {
+        const ids = await round104FreshEditorScene(page, 'point');
+        await round104ClickCanvasPoint(page, ids.target);
+        const field = page.locator('#inspector > label:first-child input');
+        await field.waitFor({ state: 'visible' });
+        if (label === 'A') await field.focus();
+        else await field.fill(label);
+        await round104ClickCanvasPoint(page, ids.B);
+        await round104WaitForPointInspector(page, ids.B);
+        assert(
+          await page.evaluate(
+            ([id, expected]) => objectById(id).label === expected,
+            [ids.target, label]
+          ),
+          label === 'A'
+            ? 'an untouched label remains unchanged after selecting another point'
+            : 'a typed label commits to its original point before selecting another'
+        );
+      }
+      const ids = await round104FreshEditorScene(page, 'point');
+      await round104ClickCanvasPoint(page, ids.target);
+      await page.locator('#inspector > label:first-child input').fill('Undo this label');
+      await page.click('#menuBtn-edit');
+      await page.waitForFunction(() => !document.getElementById('menuList-edit').hidden);
+      await page.keyboard.press('Control+z');
+      await page.waitForFunction(
+        ([id]) => objectById(id).label === 'A' && selected.size === 0,
+        [ids.target]
+      );
+      await round104WaitForRender(page);
+      assert(
+        /Nothing selected/.test(await page.textContent('#inspector')) &&
+          !/\$?Undo this label\$?/.test(await page.textContent('#inspector')),
+        'Ctrl+Z after opening Edit restores both the object and the inspector'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+  test('Round 104 side-number editors commit before canvas selection', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const ids = await round104FreshEditorScene(page, 'domain'),
+        initial = DOMAIN.preset('bolza').sideNumbers,
+        custom = initial.map((_, i) => i + 11);
+      for (const expected of [initial, custom]) {
+        await page.evaluate((id) => {
+          HyperFig.selected = new Set([id]);
+          showTab('group');
+          renderGroupPanel();
+          schedule();
+        }, ids.target);
+        const field = page.locator('#domainPanelNumbers');
+        if (expected === initial) await field.focus();
+        else await field.fill(expected.join(', '));
+        await round104ClickCanvasPoint(page, ids.B);
+        await round104WaitForPointInspector(page, ids.B);
+        const edited = await page.evaluate((id) => objectById(id).sideNumbers, ids.target);
+        assert(
+          JSON.stringify(edited) === JSON.stringify(expected),
+          'side-number focus or editing commits to the domain, never to the clicked point'
+        );
+      }
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+  test('Round 104 isometry-name editors commit before canvas selection', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const ids = await round104FreshEditorScene(page, 'isometry');
+      for (const label of ['Original map', 'Renamed map']) {
+        await page.click('[data-tab="isometries"]');
+        await page.locator(`[data-isometry-id="${ids.target}"]`).click();
+        const field = page.locator(`[data-isometry-id="${ids.target}"] .isometry-name`);
+        if (label === 'Original map') await field.focus();
+        else await field.fill(label);
+        await round104ClickCanvasPoint(page, ids.B);
+        await round104WaitForPointInspector(page, ids.B);
+        assert(
+          await page.evaluate(
+            ([id, expected]) => objectById(id).label === expected,
+            [ids.target, label]
+          ),
+          'an untouched or edited isometry name stays with its original isometry'
+        );
+      }
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('Round 104 context menus survive unchanged resize and close on a real viewport change', async () => {
     const { browser, page, errors } = await launch();
     try {
@@ -17708,7 +17877,7 @@ else {
           const input = document.getElementById('domainPanelNumbers');
           return document.activeElement === input && input.value === expected;
         }, custom.join(', '));
-        await page.locator('#domainPanelNumbers').evaluate((element) => element.blur());
+        await page.evaluate(() => blurPanelEditors());
         await page.waitForFunction(
           (expected) =>
             JSON.stringify(HyperFig.state.objects[0].sideNumbers) === JSON.stringify(expected),

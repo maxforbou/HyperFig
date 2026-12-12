@@ -594,9 +594,18 @@ function applySavedIsometry(id, ids = [...selected], stay = false) {
     return [];
   }
 }
+const isometriesEditor = panelEditorLifecycle($('isometryList'), () => schedule());
 function renderIsometries() {
   const root = $('isometryList');
-  if (!root || root.querySelector(':focus')?.matches('input,select,textarea')) return;
+  if (!root) return;
+  const defer = isometriesEditor.defer(
+    JSON.stringify([
+      activeTab,
+      [...selected].sort(),
+      state.objects.filter((o) => o.type === 'isometry').map((o) => o.id),
+    ])
+  );
+  if (defer) return;
   for (const o of state.objects)
     if (o.type === 'isometry' && !String(o.label || '').trim())
       o.label = autoIsometryName(o.mode, o.id);

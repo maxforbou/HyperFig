@@ -252,6 +252,7 @@ function abandonAutosavedScene() {
 }
 function startNewAutosave() {
   finishNudgeBurst();
+  blurPanelEditors();
   stopCentreAnimation();
   hideAutosaveBanner();
   autosaveSuppressed = false;
