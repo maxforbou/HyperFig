@@ -51,6 +51,14 @@ function objectAtScreenPoint(p) {
       }
     if (best) break;
   }
+  // Match left-click selection: a polygon's sampled interior is pickable as well
+  // as its edge. Points and nearby curve edges retain their priority above.
+  for (const id of order) {
+    const o = objectById(id);
+    if (!o || o.type !== 'polygon') continue;
+    const r = resolve(id);
+    if (r?.points && pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+  }
   return best;
 }
 function pointerPos(ev) {

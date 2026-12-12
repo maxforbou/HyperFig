@@ -219,8 +219,8 @@ const tocEntries = [
 ];
 const extraShortcuts = [
   ['Alt+N', 'New', 'New scene, if the unsaved-scene question is accepted.'],
-  ['Ctrl+O', 'Open', 'Restore a JSON scene, preserving exact values.'],
-  ['Ctrl+S', 'Save', 'Download the JSON scene.'],
+  ['Ctrl+O', 'Open', 'Restore a JSON or editable-SVG scene, preserving exact values.'],
+  ['Ctrl+S', 'Save', 'Download in the current JSON or editable-SVG format.'],
   [
     'Ctrl+C',
     'Copy',
@@ -473,9 +473,10 @@ const docsSections = [
 <p><strong>Copy link to this figure</strong> deflates the complete scene JSON, encodes it as base64url in <code>#scene=...</code>, and copies the URL. Opening the link on a fresh page loads the exact scene offline. Replacing a scene that already contains objects requires confirmation. Very long links are still copied but include a warning because hosts may impose URL-length limits.</p>
 <h3 id="export-svg"><a href="#export-svg">SVG and JSON</a></h3>
 <p>SVG writes the drawing and flattened typed text with inline font data. JSON is the complete editable scene: object types, coordinates, parameter formulas, colours, style names, fills, line dashes, layer options, text pins and measurement switches. Standalone exports and picture files input twice into a minimal article are compile-checked with pdflatex, including the 8cm option.</p>
+<p><strong>File → Save As</strong> offers <strong>HyperFig scene (.json)</strong> or <strong>Editable SVG (.svg)</strong>. Editable SVG is the ordinary SVG picture plus the complete scene JSON in a namespaced <code>&lt;hyperfig:scene&gt;</code> element inside <code>&lt;metadata&gt;</code>, preserved in CDATA rather than interpreted as markup. Export → SVG omits this scene metadata and remains the paper-only picture. File → Open accepts JSON and editable SVG; foreign SVG without scene metadata receives a clear message, while malformed scenes and active or HTML content are refused without being rendered. Save or Ctrl/Cmd+S after opening an editable SVG writes editable SVG again.</p>
 <h3 id="autosave"><a href="#autosave">Autosave and keeping figures</a></h3>
-<p>HyperFig autosaves the edited scene in this browser about one second after a change, and again when the page is hidden or closed. It uses IndexedDB when available, with localStorage as a fallback. The record contains the scene JSON, timestamp and opened or saved filename. It belongs only to this browser and this address; clearing site data removes it, and private windows may discard it when they close.</p>
-<p>On reopening, a non-blocking banner offers to restore the previous figure. Abandon, or the × at its top right, discards only the old stored autosave and closes the banner; anything already drawn on the current page is preserved. Empty or unchanged figures are not autosaved and are never offered for restoring. Shared scene links and Open in HyperFig hand-offs take priority over the restore offer. Closing or reloading with modifications not saved to a file asks for confirmation. Autosave is not a download and cannot preserve a figure outside this browser: use <strong>File ▸ Save</strong> to keep a JSON file.</p>`
+<p>HyperFig autosaves the edited scene in this browser about one second after a change, and again when the page is hidden or closed. It uses IndexedDB when available, with localStorage as a fallback. The record contains the scene JSON, timestamp and opened or saved filename and format. It belongs only to this browser and this address; clearing site data removes it, and private windows may discard it when they close.</p>
+<p>On reopening, a non-blocking banner offers to restore the previous figure. Abandon, or the × at its top right, discards only the old stored autosave and closes the banner; anything already drawn on the current page is preserved. Empty or unchanged figures are not autosaved and are never offered for restoring. Shared scene links and Open in HyperFig hand-offs take priority over the restore offer. Closing or reloading with modifications not saved to a file asks for confirmation. Autosave is not a download and cannot preserve a figure outside this browser: use <strong>File ▸ Save As</strong> to keep a JSON or editable-SVG file.</p>`
   ),
   section(
     'grids',
