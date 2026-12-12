@@ -58,6 +58,23 @@ function assertSameLayers(actual,expected,label){assert(actual.length===expected
 function assertVertexTouch(layers,label){for(let n=1;n<layers.length;n++){const vertices=new Set();for(const poly0 of layers[n-1])for(const z of(poly0.points||poly0))vertices.add(Math.round(z.x*1e6)+','+Math.round(z.y*1e6));for(const poly0 of layers[n])assert((poly0.points||poly0).some(z=>vertices.has(Math.round(z.x*1e6)+','+Math.round(z.y*1e6))),`${label}: layer ${n+1} tile does not touch layer ${n}`);}}
 
 
+test('Round 102b formatting is enforced', () => {
+  const npm = fs.existsSync(path.join(root, '.scratch', 'node', 'bin', 'npm'))
+    ? path.join(root, '.scratch', 'node', 'bin', 'npm')
+    : 'npm';
+  const env = {
+    ...process.env,
+    PATH: path.dirname(process.execPath) + path.delimiter + (process.env.PATH || ''),
+  };
+  const result = spawnSync(npm, ['run', 'format:check'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 120000,
+    env,
+  });
+  assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
+});
+
 test('Round 101 source assembly is deterministic, syntax-valid and checked without writes',()=>{
  const checked=spawnSync(process.execPath,['scripts/build-hyperfig.mjs','--check'],{cwd:root,encoding:'utf8',timeout:30000});assert(checked.status===0,checked.stderr||checked.stdout);
  const isolated=spawnSync(process.execPath,['scripts/test-hyperfig-build.mjs'],{cwd:root,encoding:'utf8',timeout:120000});assert(isolated.status===0,isolated.stderr||isolated.stdout);

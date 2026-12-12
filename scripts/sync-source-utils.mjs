@@ -47,4 +47,4 @@ export function syncStandalone(label,relative,begin,end,block,insertAfterEnd=nul
 }
 import {appRecords} from '../src/hyperfig/manifest.mjs';
 const manifestPaths=new Set(appRecords.map(record=>record.path));
-for(const required of['scripts/gtri-engine.js','scripts/gtri-diagram.js','scripts/triangle-surfaces-data.js','scripts/triangle-surfaces-engine.js','scripts/group-domain.js','scripts/group-action.js'])if(!manifestPaths.has(required))throw Error('Canonical source is absent from the HyperFig manifest: '+required);
+for(const required of['src/shared/gtri-engine.js','src/shared/gtri-diagram.js','src/shared/triangle-surfaces-data.js','src/shared/triangle-surfaces-engine.js','src/shared/group-domain.js','src/shared/group-action.js'])if(!manifestPaths.has(required))throw Error('Canonical source is absent from the HyperFig manifest: '+required);

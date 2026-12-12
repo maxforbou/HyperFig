@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install formatter dependencies
+        run: npm ci
+
       - name: Fetch visual-regression baseline
         run: git fetch --no-tags origin 4ed56a167946937f5a04e46b7b1f0650402131ba
 

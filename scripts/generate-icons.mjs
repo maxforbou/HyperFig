@@ -4,7 +4,7 @@
 import {appRecords} from '../src/hyperfig/manifest.mjs';
 import {sourceText,syncHyperFig,replaceMarkedBlock,exactlyOnce,writeAtomic} from './sync-source-utils.mjs';
 
-const toolSource='src/hyperfig/app/10-tools.js',templateSource='src/hyperfig/template/prefix.html';
+const toolSource='src/hyperfig/app/11-tools.js',templateSource='src/hyperfig/template/prefix.html';
 if(!appRecords.some(record=>record.path===toolSource))throw Error('Tool/icon source is absent from the HyperFig manifest');
 const files=[toolSource,templateSource],original=Object.fromEntries(files.map(file=>[file,sourceText(file)])),output={...original};
 const {icons,models,buttons={}}=JSON.parse(sourceText('scripts/icons.json'));

@@ -239,7 +239,7 @@ B['movePlaneBtn']=path(_hand(),"st")+path("M7.9 7.6V9.8M10.2 7.6V9.8","st thin")
 
 data={'icons':I,'models':M,'buttons':B}
 jtext=json.dumps(data,indent=1,ensure_ascii=False)+"\n"
-tool_source='src/hyperfig/app/10-tools.js'
+tool_source='src/hyperfig/app/11-tools.js'
 template_source='src/hyperfig/template/prefix.html'
 source_paths=[tool_source,template_source]
 source={name:open(os.path.join(ROOT,name),encoding='utf8',newline='').read() for name in source_paths}

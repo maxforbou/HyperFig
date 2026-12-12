@@ -33,19 +33,18 @@ export const appRecords=[
   },
   {
     "id": "gtri-engine",
-    "path": "scripts/gtri-engine.js",
+    "path": "src/shared/gtri-engine.js",
     "syntax": "javascript",
     "before": "\n",
     "after": "// ==== GTRI DIAGRAM (shared) ====\n",
     "markers": [
       "// ==== GTRI ENGINE (pure) ====",
-      "// ==== END GTRI ENGINE ====",
-      "// ==== GTRI DIAGRAM (shared) ===="
+      "// ==== END GTRI ENGINE ===="
     ]
   },
   {
     "id": "gtri-diagram",
-    "path": "scripts/gtri-diagram.js",
+    "path": "src/shared/gtri-diagram.js",
     "syntax": "javascript"
   },
   {
@@ -69,54 +68,53 @@ export const appRecords=[
     ]
   },
   {
-    "id": "annotation-isometry",
-    "path": "src/hyperfig/app/05-annotation-isometry.js",
+    "id": "annotation-isometry-annotation-format",
+    "path": "src/hyperfig/app/05-annotation-format.js",
     "syntax": "javascript",
     "markers": [
       "// ==== ANNOTATION GEOMETRY (page only; the pure export block never needs the DOM) ====",
-      "// ==== END ANNOTATION GEOMETRY ====",
+      "// ==== END ANNOTATION GEOMETRY ===="
+    ]
+  },
+  {
+    "id": "annotation-isometry-isometry",
+    "path": "src/hyperfig/app/06-isometry.js",
+    "syntax": "javascript",
+    "markers": [
       "// ==== ISOMETRY (pure, Node-testable) ====",
       "// ==== END ISOMETRY ===="
     ]
   },
   {
     "id": "triangle-data",
-    "path": "scripts/triangle-surfaces-data.js",
+    "path": "src/shared/triangle-surfaces-data.js",
     "syntax": "javascript",
     "before": "// ==== TRIANGLE SURFACES (pure, Node-testable) ====\n",
     "after": "\n",
-    "markers": [
-      "// ==== TRIANGLE SURFACES (pure, Node-testable) ===="
-    ]
+    "markers": []
   },
   {
     "id": "triangle-engine",
-    "path": "scripts/triangle-surfaces-engine.js",
+    "path": "src/shared/triangle-surfaces-engine.js",
     "syntax": "javascript",
     "after": "\n// ==== END TRIANGLE SURFACES ====\n// ==== GROUP DOMAIN (pure, Node-testable) ====\n",
-    "markers": [
-      "// ==== END TRIANGLE SURFACES ====",
-      "// ==== GROUP DOMAIN (pure, Node-testable) ===="
-    ]
+    "markers": []
   },
   {
     "id": "group-domain",
-    "path": "scripts/group-domain.js",
+    "path": "src/shared/group-domain.js",
     "syntax": "javascript",
     "after": "\n// ==== END GROUP DOMAIN ====\n\n// ==== GROUP ACTION (pure, Node-testable) ====\n",
-    "markers": [
-      "// ==== END GROUP DOMAIN ====",
-      "// ==== GROUP ACTION (pure, Node-testable) ===="
-    ]
+    "markers": []
   },
   {
     "id": "group-action",
-    "path": "scripts/group-action.js",
+    "path": "src/shared/group-action.js",
     "syntax": "javascript"
   },
   {
     "id": "tools",
-    "path": "src/hyperfig/app/10-tools.js",
+    "path": "src/hyperfig/app/11-tools.js",
     "syntax": "javascript",
     "markers": [
       "// ==== END GROUP ACTION ====",
@@ -144,25 +142,66 @@ export const appRecords=[
   },
   {
     "id": "state",
-    "path": "src/hyperfig/app/11-state.js",
+    "path": "src/hyperfig/app/12-state.js",
     "syntax": "javascript",
     "markers": [
       "function clonePreset"
     ]
   },
   {
-    "id": "resolution-gtri",
-    "path": "src/hyperfig/app/12-resolution-gtri.js",
+    "id": "resolution-gtri-resolution",
+    "path": "src/hyperfig/app/13-resolution.js",
     "syntax": "javascript"
   },
   {
-    "id": "transform-domain",
-    "path": "src/hyperfig/app/13-transform-domain.js",
+    "id": "resolution-gtri-gtri-placement",
+    "path": "src/hyperfig/app/14-gtri-placement.js",
     "syntax": "javascript"
   },
   {
-    "id": "model-interaction",
-    "path": "src/hyperfig/app/14-model-interaction.js",
+    "id": "resolution-gtri-coordinate-grid",
+    "path": "src/hyperfig/app/15-coordinate-grid.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-transform-helpers",
+    "path": "src/hyperfig/app/16-transform-helpers.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-isometry-editor",
+    "path": "src/hyperfig/app/17-isometry-editor.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-geometry-samples",
+    "path": "src/hyperfig/app/18-geometry-samples.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-domain-options",
+    "path": "src/hyperfig/app/19-domain-options.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-domain-export",
+    "path": "src/hyperfig/app/20-domain-export.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "transform-domain-tiling",
+    "path": "src/hyperfig/app/21-tiling.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "model-interaction-measurement-tools",
+    "path": "src/hyperfig/app/22-measurement-tools.js",
+    "syntax": "javascript",
+    "markers": []
+  },
+  {
+    "id": "model-interaction-platform-shortcuts",
+    "path": "src/hyperfig/app/23-platform-shortcuts.js",
     "syntax": "javascript",
     "markers": [
       "const IS_MAC_PLATFORM=",
@@ -171,33 +210,98 @@ export const appRecords=[
   },
   {
     "id": "rendering",
-    "path": "src/hyperfig/app/15-rendering.js",
+    "path": "src/hyperfig/app/24-rendering.js",
     "syntax": "javascript"
   },
   {
-    "id": "menus-tools",
-    "path": "src/hyperfig/app/16-menus-tools.js",
+    "id": "menus-tools-menus",
+    "path": "src/hyperfig/app/25-menus.js",
     "syntax": "javascript"
   },
   {
-    "id": "inspectors",
-    "path": "src/hyperfig/app/17-inspectors.js",
+    "id": "menus-tools-polygon-tool",
+    "path": "src/hyperfig/app/26-polygon-tool.js",
     "syntax": "javascript"
   },
   {
-    "id": "input",
-    "path": "src/hyperfig/app/18-input.js",
+    "id": "menus-tools-tool-state",
+    "path": "src/hyperfig/app/27-tool-state.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "menus-tools-style-editor",
+    "path": "src/hyperfig/app/28-style-editor.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-measurement-annotations",
+    "path": "src/hyperfig/app/29-measurement-annotations.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-object-and-text-inspector",
+    "path": "src/hyperfig/app/30-object-and-text-inspector.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-selection-clipboard",
+    "path": "src/hyperfig/app/31-selection-clipboard.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-style-overrides",
+    "path": "src/hyperfig/app/32-style-overrides.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-domain-inspector",
+    "path": "src/hyperfig/app/33-domain-inspector.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "inspectors-inspector",
+    "path": "src/hyperfig/app/34-inspector.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-context-menu",
+    "path": "src/hyperfig/app/35-context-menu.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-point-picking",
+    "path": "src/hyperfig/app/36-point-picking.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-construction",
+    "path": "src/hyperfig/app/37-construction.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-view-input",
+    "path": "src/hyperfig/app/38-view-input.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-scroll-view",
+    "path": "src/hyperfig/app/39-scroll-view.js",
+    "syntax": "javascript"
+  },
+  {
+    "id": "input-export-tools",
+    "path": "src/hyperfig/app/40-export-tools.js",
     "syntax": "javascript"
   },
   {
     "id": "io-bootstrap",
-    "path": "src/hyperfig/app/19-io-bootstrap.js",
+    "path": "src/hyperfig/app/41-io-bootstrap.js",
     "syntax": "javascript",
     "markers": [
       "window.HyperFigApp=window.HyperDrawApp="
     ]
   }
-];
+]
 export const requiredSpans=[
   {
     "name": "GEOMETRY",

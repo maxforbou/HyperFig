@@ -1,0 +1,69 @@
+function constructionClick(ev){const objectsBeforeAction=state.objects.length;toolInstruction(nextToolInstruction());interactionMessage=false;if(suppressRecentreClick){suppressRecentreClick=false;return;}const z=fromScreen(pointerPos(ev));if(state.view.model!=='halfplane'&&H.abs(z)>1+12/state.view.scale)return;let o,id,r;
+ if(usingRegularPolygonTool()){regularPolygonClick(ev,z);return;}
+ if(shapePlacementEnabled()){makeShapeAtCentre(z,ev);return;}
+ try{switch(tool){
+ case'point':{const p=ensurePoint(ev,z);selected=new Set([p]);break;}
+ case'geodesic':case'segment':case'bisector':{steps.push(ensurePoint(ev,z));if(steps.length===2){addObject(tool==='segment'?tool:'geodesic',{parents:[...steps],mode:tool==='bisector'?'bisector':'through'});steps=[];}break;}
+ case'ray':{if($('quantity').value.trim()){if(!steps.length){steps.push(ensurePoint(ev,z));message('Choose the geodesic or ray for the counterclockwise base angle.');}else{o=requireType(ev,['geodesic','ray'],true);if(!o)return message('Choose a geodesic or ray for the base angle.',true);const q=exactQuantity(0);addObject('ray',{parents:[steps[0],o.id],mode:'angleFrom',angle:q.expr,direction:o.type==='geodesic'?rayOrientationFromClick(o.id,steps[0],z):1});steps=[];}}else{steps.push(ensurePoint(ev,z));if(steps.length===2){addObject('ray',{parents:[...steps],mode:'through'});steps=[];}}break;}
+ case'midpoint':{if(!steps.length){o=requireType(ev,['segment']);if(o){addObject('point',{parents:[o.id],mode:'midpoint',style:'accent'});break;}steps.push(ensurePoint(ev,z));break;}steps.push(ensurePoint(ev,z));const pts=steps.map(id=>resolve(id)?.point);if(pts.some(p=>p&&Math.abs(H.abs(p)-1)<1e-7)){steps=[];message('No hyperbolic midpoint exists when either point is ideal.',true);break;}addObject('point',{parents:[...steps],mode:'midpoint',style:'accent'});steps=[];break;}
+ case'angleBisector':{steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('geodesic',{parents:[...steps],mode:'angleBisector'});steps=[];}break;}
+ case'perpendicular':{if(!steps.length)steps.push(ensurePoint(ev,z));else{o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);addObject('geodesic',{parents:[steps[0],o.id],mode:'perpendicular',style:'main'});steps=[];}break;}
+ case'atDistance':{if(!steps.length)steps.push(ensurePoint(ev,z));else{o=requireType(ev,['geodesic'],true);if(!o)return message('Choose a geodesic.',true);const q=exactQuantity(1),a=resolve(steps[0]).point,g=resolve(o.id).geo,x=H.canonical(g).phi(a).x;q.sign=window.confirm('Positive direction along the geodesic? OK = positive, Cancel = negative')?1:-1;const d=val(q.expr)*(x<0?-q.sign:q.sign);q.signExpr=d===val(q.expr)?q.expr:H.Op('*',H.R(-1),q.expr);addObject('point',{parents:[steps[0],o.id],mode:'atDistance',distance:q.signExpr,style:'accent'});steps=[];}break;}
+ case'circle':{if($('circleMode').value==='three'){steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('circle',{parents:[...steps],mode:'three'});steps=[];}}else{if(!steps.length){steps.push(ensurePoint(ev,z));if($('quantity').value.trim()){const q=exactQuantity(1);addObject('circle',{parents:[steps[0]],mode:'radius',radius:q.expr});steps=[];}}else{const b=ensurePoint(ev,z),center=resolve(steps[0]).point,p=resolve(b).point,q=exactQuantity(H.dist(center,p));addObject('circle',{parents:[steps[0]],mode:'radius',radius:q.expr});steps=[];}}break;}
+ case'arc':{if(!steps.length){o=requireType(ev,['geodesic','ray','circle','hypercycle','horocycle']);if(!o)return message('Choose a curve.',true);steps.push(o.id);}else{steps.push(ensurePoint(ev,z));if(steps.length===3){addObject('arc',{parents:[...steps]});steps=[];}}break;}
+ case'polygon':{break;} // the polygon tool takes its own clicks (see polygonClick)
+ case'hypercycle':{if(!steps.length){o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);if($('quantity').value.trim()){const q=exactQuantity(1);addObject('hypercycle',{parents:[o.id],distance:q.expr});}else steps.push(o.id);}else{const p=ensurePoint(ev,z);addObject('hypercycle',{parents:[steps[0],p]});steps=[];}break;}
+ case'horocycle':{if(!steps.length){const p=ensurePoint(ev,z),point=resolve(p).point;if(Math.abs(H.abs(point)-1)>1e-5)return message('The first point must be ideal (on the boundary).',true);if($('quantity').value.trim()){const q=exactQuantity(0);addObject('horocycle',{parents:[p],level:q.expr});}else steps.push(p);}else{const p=ensurePoint(ev,z);addObject('horocycle',{parents:[steps[0],p]});steps=[];}break;}
+ case'commonPerp':{o=requireType(ev,['geodesic']);if(!o)return message('Choose two geodesics.',true);steps.push(o.id);if(steps.length===2){const cp=addObject('commonPerp',{parents:[...steps]});steps=[];if(!cp)return;const rr=resolve(cp.id);if(rr.kind==='error')message(rr.error,true);else message(rr.geodesic?'Common perpendicular; distance '+fmt(rr.distance):'Distance 0 — no common perpendicular ('+rr.kind+')');}break;}
+ case'reflect':case'rotate':case'translate':{if(!steps.length){id=targetId(ev);if(!objectById(id))return message('Choose an object.',true);steps.push(id);}else if(tool==='reflect'||tool==='translate'){o=requireType(ev,['geodesic']);if(!o)return message('Choose a geodesic.',true);if(tool==='reflect')addObject('image',{parents:[steps[0],o.id],mode:'reflect'});else{const q=exactQuantity(1);addObject('image',{parents:[steps[0],o.id],mode:'translate',distance:q.expr});}steps=[];}else{const p=ensurePoint(ev,z),q=exactQuantity(Math.PI/3);addObject('image',{parents:[steps[0],p],mode:'rotate',angle:q.expr});steps=[];}break;}
+ case'newIsometry':{isometryCreatorClick(ev);break;}
+ case'applyIsometry':{id=pickAtScreenPoint(pointerPos(ev));if(!objectById(id)||objectById(id).type==='isometry')return message('Choose a drawable object.',true);applySavedIsometry(isoApplyId,[id],true);selected=new Set();renderIsometryApplyChoices();break;}
+ case'measure':{measureClick(ev);break;}
+ case'tessellation':{const p=tilingInputExpr('tessP'),q=tilingInputExpr('tessQ'),layers=tilingInputExpr('tessLayers');try{const t=H.regularTiling(tilingInputNumber('tessP'),tilingInputNumber('tessQ'),tilingInputNumber('tessLayers'));addObject('tessellation',{parents:[],p,q,layers});message(t.polygons.length.toLocaleString()+' polygons in '+tilingInputNumber('tessLayers')+' vertex-corona layers.');}catch(e){message(e.message,true);}break;}
+ case'triangleTiling':{const[p,q,r]=[$('triP').value,$('triQ').value,$('triR').value].map(x=>H.parseExpr(x)),layers=H.parseExpr($('triLayers').value);try{const t=H.triangleTiling(tilingInputNumber('triP'),tilingInputNumber('triQ'),tilingInputNumber('triR'),tilingInputNumber('triLayers'));addObject('triangleTiling',{parents:[],p,q,r,layers,colouring:$('triColour').value,draw:$('triDraw').value,shadeABC:$('triSwap').checked});message(t.triangles.length.toLocaleString()+' triangles · '+t.polygons.length.toLocaleString()+' r-polygons.');}catch(e){message(e.message,true);}break;}
+ case'coordinateGrid':{const mode=$('gridMode').value;if(mode==='polar'){addCoordinateGrid(mode,[ensurePoint(ev,z)]);}else if(mode==='fermi'){o=requireType(ev,['geodesic']);if(o&&steps.length===1&&steps[0]===o.id){addCoordinateGrid(mode,[o.id]);}else{if(!steps.length){if(!o)return message('Fermi grid: choose an axis geodesic first.',true);steps.push(o.id);message('Choose a base point on the axis, or click it again for the foot from the disk centre.');}else{addCoordinateGrid(mode,[steps[0],ensurePoint(ev,z)]);}}}else{if(!steps.length){const p=ensurePoint(ev,z);if(Math.abs(H.abs(resolve(p).point)-1)>1e-5){steps=[];return message('Horocyclic grid: the ideal point must be on the boundary.',true);}steps.push(p);message('Click a point for the base horocycle, or click the ideal point again for the horocycle through the centre.');}else{const base=ensurePoint(ev,z),basePoint=resolve(base).point;if(base!==steps[0]&&Math.abs(H.abs(basePoint)-1)<1e-5){steps=[];message('The base horocycle must pass through a finite point, not another ideal point.',true);break;}addCoordinateGrid(mode,base===steps[0]?[steps[0]]:[steps[0],base]);}}break;}
+ case'generalizedTriangle':{try{const state=gtriToolState();if(!state.pendingPlacement)gtriSolveTool();else gtriPlace({...gtriRead($('gtVariant').value,'gtQ'),solutionIndex:state.solutionIndex},gtriPlacementCursor||z);}catch(e){message(e.message,true);}break;}
+ case'fundamental':{
+  const opts=domainOptionValues();
+  if(opts.preset!=='custom'){
+   const made=addObject('fundamental',{parents:[],preset:opts.preset,kind:opts.kind,layers:opts.layers,sideLabels:opts.labels,sideNumbers:domainSourceSideNumbers(opts),genus:opts.genus,regularPreset:opts.regularPreset,triangleFamily:opts.triangleFamily||null,triangleId:opts.triangleId,triangleCentre:opts.triangleCentre,arrowClass:opts.arrowClass,orientation:opts.orientation,p:opts.p,q:opts.q,r:opts.r,generators:opts.saved,style:'construction'});
+   if(!made)break;const r=resolve(made.id);message(r.validation?.text||'Domain placed.');break;
+  }
+  o=requireType(ev,['polygon'],true);const hit=objectById(targetId(ev));if(!o&&hit?.type==='fundamental'){const parent=objectById(hit.parents[0]);if(parent?.type==='polygon')o=parent;}if(!o)return message('Choose a polygon first, or select a preset in Tool options.',true);
+  if(opts.kind==='saved'){
+   if(!opts.saved.length){message('Choose at least one saved isometry in Tool options.',true);break;}
+   addObject('fundamental',{parents:[o.id],preset:'custom',kind:'saved',layers:opts.layers,sideLabels:opts.labels,arrowClass:opts.arrowClass,generators:opts.saved,style:'construction'});break;
+  }
+  if(opts.kind==='reflection'){
+   addObject('fundamental',{parents:[o.id],preset:'custom',kind:'reflection',layers:opts.layers,depth:opts.layers-1,sideLabels:opts.labels,arrowClass:opts.arrowClass,style:'construction'});break;
+  }
+  const polygon=resolve(o.id),side=domainSideAt(ev,polygon),current=steps.at(-1);
+  if(!current||current.kind!=='side'||current.polygon!==o.id){steps=[{kind:'side',polygon:o.id,side}];message(`Side a = ${side+1}; choose its partner side b.`);break;}
+  if(current.side===side){message('Choose a different second side.',true);break;}
+  const pair=HyperDomain.pairingIsometric(polygon.points,current.side,side,opts.orientation==='reverse'),existing=state.objects.find(x=>x.type==='fundamental'&&x.kind==='surface'&&x.preset==='custom'&&x.parents[0]===o.id),candidate=[...(existing?.sidePairs||[]),pair];
+  HyperDomain.makePairs(polygon.points,candidate.map(p=>[p.source,p.target,p.reflected?'reverse':'direct']));
+  const stored=candidate.map(p=>({source:p.source,target:p.target,reflected:p.reflected}));
+  if(existing){const before=snapshot();existing.sidePairs=stored;existing.layers=opts.layers;existing.sideLabels=opts.labels;existing.arrowClass=opts.arrowClass;commit(before);}else addObject('fundamental',{parents:[o.id],preset:'custom',kind:'surface',layers:opts.layers,sideLabels:opts.labels,arrowClass:opts.arrowClass,sidePairs:stored,style:'construction'});
+  steps=[];message(`${candidate.length} pairs; ${polygon.points.length-2*candidate.length} unpaired sides.`);updateCustomGlueStatus();break;
+ }
+ case'label':{id=targetId(ev);o=objectById(id);if(!o){message('Choose an object to label.',true);return;}const text=prompt('Label (LaTeX-ish):',o.label);if(text!==null){o.label=text;commit();message('Label updated. Choose another object or change tools.');}break;}
+ case'delete':{id=targetId(ev);if(o=objectById(id)){deleteSelection(selectionUnits([id]));message('Deleted. Choose another object or change tools.');}else message('Choose an object to delete.',true);break;}
+ }}catch(e){steps=[];message(e.message,true);schedule();}
+ if(!interactionMessage)toolInstruction(state.objects.length>objectsBeforeAction&&!steps.length?completedToolInstruction():nextToolInstruction());snapPreview=null;snapAttachments=[];hoverCandidate=null;schedule();
+}
+// A click of the polygon tool: the first vertex again closes the polygon (within the snap tolerance, as in ipe);
+// otherwise the vertex is added (a new point, or the existing one the click landed on).
+function polygonClick(ev){const z=fromScreen(pointerPos(ev));
+ if(steps.length>=3&&nearFirstVertex(ev,z)){finishPolygon();return;}
+ const p=ensurePoint(ev,z);if(steps[steps.length-1]!==p)steps.push(p);
+ toolInstruction(nextToolInstruction());
+ schedule();}
+// The first vertex counts as clicked again when the pointer is within the snap tolerance of it (12 px, in disk
+// distance: the same tolerance snapping uses).
+function nearFirstVertex(ev,z){const first=objectById(steps[0]),r=first&&resolve(first.id);if(!r||!r.point)return false;
+ const tol=12/state.view.scale;return H.dist(r.point,z)<=tol||H.abs(H.sub(r.point,z))<=tol;}
+function finishPolygon(){if(tool!=='polygon'||usingRegularPolygonTool())return;
+ const parents=[...steps].filter((id,i,a)=>a.indexOf(id)===i);
+ if(parents.length>=3){addObject('polygon',{parents});steps=[];polyCursor=null;message('Polygon created.');}
+ else message('A polygon needs at least three vertices.',true);schedule();}
+function cancelPolygon(){if(tool!=='polygon'||usingRegularPolygonTool())return;steps=[];polyCursor=null;message('Polygon cancelled.');schedule();}
