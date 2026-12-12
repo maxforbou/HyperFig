@@ -299,11 +299,11 @@ const TOOL_GROUPS = [
     'Shapes',
     [
       'polygon',
+      'generalizedTriangle',
       'tessellation',
       'triangleTiling',
-      'generalizedTriangle',
-      'coordinateGrid',
       'fundamental',
+      'coordinateGrid',
     ],
   ],
   ['Transform', ['reflect', 'rotate', 'translate', 'newIsometry', 'applyIsometry']],
