@@ -45,7 +45,14 @@ function updateObjectList() {
       o.visible = !o.visible;
       commit(before);
     });
-    row.append(name, kind, eye);
+    objectIconButton(eye, o, 'visibility', o.visible);
+    const lock = toggle(o.locked ? '🔒' : '🔓', () => {
+      const before = snapshot();
+      o.locked = !o.locked;
+      commit(before);
+    });
+    objectIconButton(lock, o, 'lock', !!o.locked);
+    row.append(name, kind, eye, lock);
     row.onclick = (ev) => {
       if (ev.target.tagName === 'BUTTON') return;
       selected = new Set(selectionUnits([o.id]));
@@ -84,6 +91,7 @@ function updateObjectList() {
         commit(before);
       })
     );
+    objectIconButton(summary.lastChild, o, 'visibility', o.visible);
     box.appendChild(summary);
     for (const parent of o.parents) {
       const child = objectById(parent);

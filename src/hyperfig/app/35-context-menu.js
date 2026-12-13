@@ -1,6 +1,123 @@
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
+let trimSession = null;
+
+function stopTrimSession() {
+  if (!trimSession) return;
+  const before = trimSession.before;
+  trimSession = null;
+  restore(before);
+  statusHint('Trim cancelled.');
+  schedule();
+}
+function completeTrim(sourceId, ray, pointIds, before) {
+  const source = objectById(sourceId);
+  if (!source || pointIds.length !== 2 || pointIds[0] === pointIds[1]) return null;
+
+  const replacement = newObject(ray ? 'ray' : 'segment', {
+    parents: [...pointIds],
+    mode: 'through',
+    style: source.style,
+    override: source.override ? { ...source.override } : undefined,
+  });
+  const dependents = state.objects.some(
+    (o) =>
+      o.id !== sourceId && (o.parents.includes(sourceId) || (o.components || []).includes(sourceId))
+  );
+  if (dependents) source.visible = false;
+  else state.objects = state.objects.filter((o) => o.id !== sourceId);
+  selected = new Set([replacement.id]);
+  commit(before);
+  message(ray ? 'Trimmed to a ray.' : 'Trimmed to a segment.');
+  return replacement.id;
+}
+function trimPointOnCurve(sourceId, pointId) {
+  const source = objectById(sourceId),
+    r = source && resolve(sourceId),
+    point = pointId && resolve(pointId)?.point;
+  if (!r?.geo || !point) return null;
+  const idealEndpoint = r.geo.endpoints.some((endpoint) => H.abs(H.sub(endpoint, point)) < 1e-7);
+  if (Math.abs(H.abs(point) - 1) < 1e-7) {
+    if (!idealEndpoint) return null;
+  } else {
+    if (!(H.pointToGeodesic(point, r.geo).distance <= 1e-7)) return null;
+    // Check the drawn intervals, not just their sample vertices: defining points and
+    // polygon vertices commonly lie between two samples of an otherwise exact carrier.
+    return resultCurveCarriers(r).some((carrier) => carrierIncludesPoint(carrier, point))
+      ? pointId
+      : null;
+  }
+  const tolerance = 0.1 / state.view.scale;
+  return samplesFor(r)
+    .flat()
+    .some((sample) => H.abs(H.sub(sample, point)) <= tolerance)
+    ? pointId
+    : null;
+}
+function beginTrim(sourceId, makeRay = false, seedPoints = []) {
+  const source = objectById(sourceId);
+  if (!source || !['geodesic', 'ray', 'segment', 'arc'].includes(source.type)) return false;
+  const accepted = seedPoints.filter((id) => trimPointOnCurve(sourceId, id));
+  trimSession = { sourceId, ray: makeRay, points: accepted, before: snapshot() };
+  selected = new Set([sourceId]);
+  statusHint(
+    makeRay
+      ? 'Click an endpoint on the curve, then a point for direction. Escape cancels.'
+      : 'Click two endpoints on the curve, or pick existing points on it. Escape cancels.'
+  );
+  if (accepted.length) beginTrimClickProgress();
+  schedule();
+  return true;
+}
+function beginTrimClickProgress() {
+  if (!trimSession) return;
+  if (trimSession.points.length === 2 && new Set(trimSession.points).size === 2) {
+    const session = trimSession,
+      id = completeTrim(session.sourceId, session.ray, session.points, session.before);
+    if (id) trimSession = null;
+    else {
+      stopTrimSession();
+      message('Choose two distinct points on the curve.', true);
+    }
+  }
+}
+function trimClick(ev, projected) {
+  const session = trimSession;
+  if (!session) return;
+  const pointCandidate = objectById(pickAtScreenPoint(pointerPos(ev))),
+    picked =
+      pointCandidate?.type === 'point' && trimPointOnCurve(session.sourceId, pointCandidate.id);
+  let pointId = picked || null;
+  if (!pointId) {
+    const curveCandidate = pickFromEvent(ev);
+    if (
+      curveCandidate.id !== session.sourceId &&
+      !trimPointOnCurve(session.sourceId, curveCandidate.id)
+    ) {
+      message('Click a point on the selected curve, or press Escape to cancel.', true);
+      return;
+    }
+    const point = newObject('point', {
+      parents: [],
+      x: numberExpr(projected.x),
+      y: numberExpr(projected.y),
+      ideal: Math.abs(H.abs(projected) - 1) < 1e-7,
+    });
+    pointId = point.id;
+  }
+  if (session.points.includes(pointId)) {
+    message('Choose a different point on the curve.', true);
+    return;
+  }
+  session.points.push(pointId);
+  if (!session.ray && session.points.length < 2) {
+    statusHint('Click the second endpoint on the curve. Escape cancels.');
+    schedule();
+    return;
+  }
+}
+
 let contextMenu = null,
   contextMenuViewport = null;
 function extendObjectToGeodesic(id) {
@@ -269,23 +386,69 @@ const CONTEXT_ITEMS = [
       : null;
   },
   () => {
-    const ids = contextIds();
-    if (ids.length !== 2) return null;
-    const geo = ids.find((id) => ['geodesic', 'arc'].includes(objectById(id)?.type)),
-      point = ids.find((id) => objectById(id)?.type === 'point'),
-      choices = geo && point && trimChoices(geo, point);
-    if (!choices?.length) return null;
+    const ids = contextIds(),
+      geo = ids.find((id) => objectById(id)?.type === 'geodesic');
+    if (geo && ids.length >= 1 && ids.length <= 3) {
+      const points = ids.filter(
+        (id) => objectById(id)?.type === 'point' && trimPointOnCurve(geo, id)
+      );
+      if (points.length === 1 && trimChoices(geo, points[0]).length)
+        return {
+          id: 'trim',
+          label: 'Trim to selected point',
+          submenu: () =>
+            trimChoices(geo, points[0]).map((choice) => ({
+              id: 'trim-' + choice.which,
+              label: 'From ' + choice.label + ' to selected point',
+              action: () => trimGeodesicToPoint(geo, points[0], choice.which),
+            })),
+        };
+      if (points.length >= 1 && points.length <= 2)
+        return {
+          id: 'trim',
+          label: 'Trim to segment…',
+          action: () => beginTrim(geo, false, points),
+        };
+    }
+    if (!trimChoices(ids[0], ids[1])?.length) return null;
     return {
       id: 'trim',
       label: 'Trim to selected point',
       submenu: () =>
-        choices.map((choice) => ({
+        trimChoices(ids[0], ids[1]).map((choice) => ({
           id: 'trim-' + choice.which,
           label: 'From ' + choice.label + ' to selected point',
-          action: () => trimGeodesicToPoint(geo, point, choice.which),
+          action: () => trimGeodesicToPoint(ids[0], ids[1], choice.which),
         })),
     };
   },
+  () => {
+    const ids = contextIds();
+    if (ids.length !== 1 || !['geodesic', 'ray', 'segment'].includes(objectById(ids[0])?.type))
+      return null;
+    const id = ids[0];
+    return {
+      id: 'trim-segment',
+      label: 'Trim to segment…',
+      action: () => beginTrim(id),
+    };
+  },
+  () =>
+    contextIds().length === 1 && objectById(contextIds()[0])?.type === 'geodesic'
+      ? {
+          id: 'trim-ray',
+          label: 'Trim to ray…',
+          action: () => beginTrim(contextIds()[0], true),
+        }
+      : null,
+  () =>
+    contextIds().length === 1 && objectById(contextIds()[0])?.type === 'polygon'
+      ? {
+          id: 'polygon-all-angles',
+          label: 'Show all interior angles',
+          action: () => measureAllPolygonAngles(contextIds()[0]),
+        }
+      : null,
   () =>
     contextIds().length === 1 &&
     ['geodesic', 'segment', 'ray'].includes(objectById(contextIds()[0])?.type) &&

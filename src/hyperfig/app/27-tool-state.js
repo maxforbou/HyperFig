@@ -240,6 +240,9 @@ function updateToolOptions() {
   for (const g of strip.querySelectorAll('[data-options-for]')) {
     const on = g.dataset.optionsFor.split(/\s+/).includes(tool);
     g.hidden = !on;
+    g.inert = !on;
+    g.style.display = on ? '' : 'none';
+    g.style.position = on ? '' : 'absolute';
     any = any || on;
   }
   // an empty strip is a blank row, so the canvas does not resize when a tool gains options

@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { appRecords, templateRecords, requiredSpans } from '../src/hyperfig/manifest.mjs';
+import { expandKatex, validateKatex, validateLabels } from './katex-inline.mjs';
 
 const defaultRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outputName = path.join('hyperfig.html');
@@ -118,13 +119,16 @@ export function assembleHyperFig(root = defaultRoot) {
   const apps = appRecords.map((record) => readRecord(root, record, 'app'));
   const templates = templateRecords.map((record) => readRecord(root, record, 'template'));
   const app = Buffer.concat(apps.map((record) => record.expanded));
-  const prefix = templates.find((record) => record.id === 'prefix')?.expanded;
+  const rawPrefix = templates.find((record) => record.id === 'prefix')?.expanded;
+  const prefix = rawPrefix && Buffer.from(expandKatex(utf8(rawPrefix), 'HyperFig prefix'), 'utf8');
   const suffix = templates.find((record) => record.id === 'suffix')?.expanded;
   if (!prefix || !suffix || templates.length !== 2)
     throw Error('Template manifest must own exactly one prefix and one suffix');
   validateApp(utf8(app), apps);
   validateTemplate(prefix, suffix, templates);
   const html = Buffer.concat([prefix, app, suffix]);
+  validateKatex(utf8(html), 'generated HyperFig');
+  validateLabels(utf8(html), 'generated HyperFig');
   return {
     root,
     html,

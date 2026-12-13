@@ -258,6 +258,25 @@ function pickFromEvent(ev) {
   return { id: pickAtScreenPoint(p), p };
 }
 function measureClick(ev) {
+  if (measureAnglePolygonId && measurePlan() === 'angle') {
+    const picked = pickFromEvent(ev),
+      polygon = objectById(measureAnglePolygonId),
+      point = objectById(picked.id);
+    if (!point) {
+      steps = [];
+      stopRepeatedPolygonAngle();
+      return message('Choose a new polygon or a point for a new angle.');
+    }
+    if (point.type !== 'point')
+      return message(
+        'Choose a vertex of this polygon, or click elsewhere to start a new angle.',
+        true
+      );
+    if (addPolygonVertexAngle(polygon.id, picked.id)) {
+      keepPolygonForNextAngle(polygon.id);
+      return;
+    }
+  }
   const picked = pickFromEvent(ev);
   const id = picked.id;
   const o = objectById(id);
@@ -312,19 +331,18 @@ function measureClick(ev) {
       return;
     }
     if (steps.length === 1 && objectById(steps[0])?.type === 'polygon') {
-      if (kind !== 'point')
+      if (kind !== 'point') {
+        steps = [];
+        stopRepeatedPolygonAngle();
         return reset('Choose the polygon vertex whose interior angle you want.');
+      }
       addPolygonVertexAngle(steps[0], id);
       steps = [];
-      statusHint('Angle measured.');
-      schedule();
       return;
     }
     if (kind === 'polygon') {
       addPolygonVertexAngle(id, steps[0]);
       steps = [];
-      statusHint('Angle measured.');
-      schedule();
       return;
     }
     if (kind === 'point') {

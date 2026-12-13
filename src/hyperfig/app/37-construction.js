@@ -17,6 +17,17 @@ function constructionClick(ev) {
     makeShapeAtCentre(z, ev);
     return;
   }
+  if (trimSession) {
+    const carrier = resolve(trimSession.sourceId)?.geo;
+    if (carrier) {
+      const foot = H.pointToGeodesic(z, carrier).foot;
+      if (Number.isFinite(foot.x) && Number.isFinite(foot.y)) trimClick(ev, foot);
+      else message('Choose a point on the selected curve.', true);
+    }
+    beginTrimClickProgress();
+    schedule();
+    return;
+  }
   try {
     switch (tool === 'tiling' ? tilingMode : tool) {
       case 'point': {

@@ -17,14 +17,31 @@ function renderLayers() {
       commit();
       renderLayers();
     });
+    labelIconButton(eye, `${l.visible ? 'Hide' : 'Show'} ${l.name}`, l.visible);
     const lock = toggle(l.locked ? '🔒' : '🔓', () => {
       l.locked = !l.locked;
       commit();
       renderLayers();
     });
+    labelIconButton(lock, `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`, l.locked);
     row.append(choose, eye, lock);
     root.appendChild(row);
   }
+}
+function labelIconButton(button, name, pressed) {
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-pressed', String(!!pressed));
+}
+function objectIconButton(button, object, kind, pressed) {
+  const name = object.label || isoObjectName(object),
+    label =
+      kind === 'visibility'
+        ? `${object.visible ? 'Hide' : 'Show'} ${name}`
+        : `${object.locked ? 'Unlock' : 'Lock'} ${name}`;
+  labelIconButton(button, label, pressed);
+  button.dataset.objectId = object.id;
+  button.dataset.iconAction = kind;
 }
 function toggle(text, fn) {
   const b = document.createElement('button');

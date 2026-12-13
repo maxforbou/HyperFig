@@ -730,7 +730,7 @@ function gtriInitTool() {
       document.createTextNode(i < 3 ? GTRI_VERTEX_NAMES[i] + ' ' : GTRI_SIDE_NAMES[i - 3] + ' ')
     );
     input.id = 'gtQ' + i;
-    input.style.width = '64px';
+    input.style.width = '';
     main.appendChild(input);
     if (i < 3) {
       const modes = document.createElement('span');
@@ -760,6 +760,7 @@ function gtriInitTool() {
     host.appendChild(lab);
   }
   gtriBuildPatterns();
+  $('gtSolveRow').appendChild($('gtCrossedRow'));
   gtriFillForm(gtriToolState());
   gtriNormalPrompt();
   $('gtVariant').onchange = (e) => gtriChooseVariant(e.target.value);

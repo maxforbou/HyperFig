@@ -371,14 +371,28 @@
         out.push(
           `<line class="gtri-side" x1="${fixed(m.a.x)}" y1="${fixed(m.a.y)}" x2="${fixed(m.b.x)}" y2="${fixed(m.b.y)}" stroke="var(--gd-color)" stroke-width="1.2"/>`
         );
+      const source = f.name + (f.infinite ? '∞' : '');
       out.push(
-        `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-family="Georgia,serif" font-size="13" font-weight="600">${f.name}${f.infinite ? '∞' : ''}</text></g>`
+        (root.HyperMathLabels
+          ? root.HyperMathLabels.label({
+              tex: root.HyperMathLabels.texName(source),
+              text: source,
+              x: fixed(f.anchor.x),
+              y: fixed(f.anchor.y),
+              className: 'gtri-feature-label',
+              data: { 'gd-label': f.name },
+              colour: 'var(--gd-color)',
+              background: 'var(--panel)',
+            })
+          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
+          '</g>'
       );
     }
     out.push('</svg>');
     return out.join('');
   }
   function bind(host, fields) {
+    root.HyperMathLabels?.refresh(host);
     const result = new Map(fields.map((f) => [f.dataset.gdFeature, f]));
     const on = (name, active) => {
       host
@@ -391,6 +405,7 @@
         else delete field.dataset.highlighted;
       }
       host.dataset.activeFeature = active ? name : '';
+      root.HyperMathLabels?.refresh(host);
     };
     host.querySelectorAll('[data-gd-feature]').forEach((e) => {
       e.addEventListener('pointerenter', () => on(e.dataset.gdFeature, true));
