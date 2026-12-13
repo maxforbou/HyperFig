@@ -179,6 +179,8 @@ function buildSnapToolControl(grid) {
   updateSnapButton();
 }
 let movePlaneActive = false;
+const MOVE_PLANE_ON_MESSAGE =
+  'Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.';
 function syncMovePlaneButton() {
   const button = $('movePlaneBtn');
   if (button) {
@@ -192,12 +194,12 @@ function syncMovePlaneButton() {
   }
 }
 function setMovePlane(on) {
+  const turningOff = movePlaneActive && !on;
   movePlaneActive = !!on;
   syncMovePlaneButton();
-  if (movePlaneActive)
-    passiveMessage(
-      'Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.'
-    );
+  if (movePlaneActive) passiveMessage(MOVE_PLANE_ON_MESSAGE);
+  else if (turningOff && $('message')?.textContent.startsWith('Move plane is on.'))
+    passiveMessage('Move plane off.');
 }
 function buildViewToolGroup(section, grid) {
   section.id = 'groupView';

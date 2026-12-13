@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
 - Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
 - Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
 - Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.

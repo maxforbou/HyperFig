@@ -128,6 +128,28 @@ async function waitForInteraction(page) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
 }
+async function round104WaitForRender(page) {
+  await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
+}
+async function round104SettleView(page) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await round104WaitForRender(page);
+    const before = await page.evaluate(() => {
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    await round104WaitForRender(page);
+    const after = await page.evaluate(() => {
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
+    });
+    if (before === after) return;
+  }
+  throw Error('view did not settle across animation and ResizeObserver callbacks');
+}
 async function waitForPrompt(page, expected) {
   await page.waitForFunction(
     (text) =>
@@ -3123,28 +3145,6 @@ else {
       { cause: error }
     );
   }
-  async function round104WaitForRender(page) {
-    await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
-  }
-  async function round104SettleView(page) {
-    for (let attempt = 0; attempt < 8; attempt++) {
-      await round104WaitForRender(page);
-      const before = await page.evaluate(() => {
-        const rect = document.getElementById('canvas').getBoundingClientRect();
-        return JSON.stringify([state.view, rect.width, rect.height]);
-      });
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      );
-      await round104WaitForRender(page);
-      const after = await page.evaluate(() => {
-        const rect = document.getElementById('canvas').getBoundingClientRect();
-        return JSON.stringify([state.view, rect.width, rect.height]);
-      });
-      if (before === after) return;
-    }
-    throw Error('view did not settle across animation and ResizeObserver callbacks');
-  }
   const launch = async () => {
     // Each test owns a browser, not just a context: background pages can blur,
     // close menus, throttle rendering and change computed styles in a shared browser.
@@ -6051,8 +6051,9 @@ else {
         window.__round33 = { a: a.id, A: A.id, B: B.id, C: C.id };
         return window.__round33;
       });
-      const capture = () =>
-        page.evaluate(() => {
+      const capture = async () => {
+        await round104SettleView(page);
+        return page.evaluate(() => {
           const fr = window.HyperFig,
             H = window.HyperGeometry,
             ids = window.__round33,
@@ -6102,6 +6103,7 @@ else {
             }).tex,
           };
         });
+      };
       const checkCapture = (s, label) => {
         close(s.point.x, s.expected.x, 1e-9, label + ' TikZ x follows the local frame');
         close(s.point.y, s.expected.y, 1e-9, label + ' TikZ y follows the local frame');
@@ -11445,12 +11447,13 @@ else {
       await waitForInteraction(page);
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await round104SettleView(page);
       const before = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
       }));
       await page.mouse.wheel(0, 100);
-      await waitForInteraction(page);
+      await round104SettleView(page);
       const moved = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
@@ -19642,6 +19645,7 @@ else {
     return { A, B, g, mid, C };
   }
   async function pilot1ScreenPoint(page, id) {
+    await round104SettleView(page);
     return page.evaluate((id) => toScreen(pointValue(objectById(id))), id);
   }
   async function pilot1Select(page, ids) {
@@ -19863,8 +19867,22 @@ else {
         if (control) await page.click(control);
         await page.evaluate(() => document.activeElement?.blur());
         const before = await pilot1ScreenPoint(page, ids.A);
+        const viewBefore = await page.evaluate(() => JSON.stringify(state.view));
         await page.keyboard.press(key);
+        await page.waitForFunction(
+          ({ id, before, view, dx, dy }) => {
+            if (JSON.stringify(state.view) !== view) return false;
+            const p = toScreen(pointValue(objectById(id)));
+            return Math.abs(p.x - before.x - dx) < 1e-7 && Math.abs(p.y - before.y - dy) < 1e-7;
+          },
+          { id: ids.A, before, view: viewBefore, dx, dy }
+        );
         const after = await pilot1ScreenPoint(page, ids.A);
+        const viewAfter = await page.evaluate(() => JSON.stringify(state.view));
+        assert(
+          viewAfter === viewBefore,
+          `${model} ${key} keeps the view unchanged: ${viewBefore} -> ${viewAfter}`
+        );
         close(after.x - before.x, dx, 1e-7, model + ' ' + key + ' x');
         close(after.y - before.y, dy, 1e-7, model + ' ' + key + ' y');
         const linked = await page.evaluate((ids) => {
@@ -19927,7 +19945,7 @@ else {
           window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
         }
       });
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => history.length === 1 && !nudgeBurst);
       assert(
         await page.evaluate(() => history.length === 1),
         'rapid mixed and auto-repeat arrows produce one undo entry'
@@ -19947,7 +19965,7 @@ else {
           window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
         }
       });
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => history.length === 2 && !nudgeBurst);
       assert(
         await page.evaluate(() => history.length === 2),
         'a later quiet-separated burst produces a second undo entry'
@@ -20116,7 +20134,10 @@ else {
             scenes.push({ text: saveText(), history: history.length, pending: !!nudgeBurst });
             await new Promise((r) => setTimeout(r, 100));
           }
-          await new Promise((r) => setTimeout(r, 700));
+          await new Promise((resolve) => {
+            const check = () => (nudgeBurst ? requestAnimationFrame(check) : resolve());
+            requestAnimationFrame(check);
+          });
           clearInterval(poll);
           await reads;
           return {
@@ -24494,8 +24515,12 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
       HyperFig.selected = new Set([id]);
       HyperFig.updateInspector();
     }, ids.first);
+    await round104SettleView(page);
     const label = page.locator('#inspector > label:first-child input');
     await label.fill('Q');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'Q'
+    );
     await label.press('Tab');
     await page.waitForFunction((id) => objectById(id).label === 'Q', ids.first);
     assert((await page.evaluate(() => history.length)) === 3, 'the rename is a committed edit');
@@ -24814,9 +24839,16 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
       HyperFig.updateInspector();
       return p.id;
     });
+    await round104SettleView(page);
     const field = page.locator('#inspector > label:first-child input');
     await field.fill('ab');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'ab'
+    );
     await field.press('Shift+C');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'abC'
+    );
     assert((await field.inputValue()) === 'abC', 'Shift+C in a text field types C');
 
     for (const model of ['halfplane', 'band']) {
@@ -25080,6 +25112,71 @@ test('Round 110 Shift+C preserves Backspace history and view motion', async () =
     assert(
       (await page.evaluate(() => steps.length)) === 1,
       'one pending vertex remains after Backspace'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 Move plane exits replace only their own status message', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const turnOn = async () => {
+      await page.click('#movePlaneBtn');
+      await page.waitForFunction(
+        () =>
+          movePlaneActive &&
+          document.getElementById('message').textContent.startsWith('Move plane is on.')
+      );
+    };
+    const expectOff = async (path) => {
+      await page.waitForFunction(() => !movePlaneActive);
+      assert(
+        !(await page.locator('#message').textContent()).includes('Move plane is on'),
+        path + ' leaves no Move plane is on message'
+      );
+      assert(
+        (await page.locator('#message').textContent()) === 'Move plane off.',
+        path + ' writes a short off message'
+      );
+    };
+    await turnOn();
+    await page.click('#movePlaneBtn');
+    await expectOff('the button');
+    await turnOn();
+    await page.keyboard.press('Escape');
+    await expectOff('Escape');
+    await turnOn();
+    await page.click('[data-tool="point"]');
+    await expectOff('choosing a tool');
+
+    await round110Screen(page, [0.1, 0.1], 'left');
+    await page.waitForFunction(() => history.length > 0);
+    await turnOn();
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(
+      () => document.getElementById('toolInstruction').textContent === 'Undo'
+    );
+    await page.click('#movePlaneBtn');
+    await page.waitForFunction(() => !movePlaneActive);
+    assert(
+      (await page.locator('#message').textContent()) === 'Move plane off.' &&
+        (await page.locator('#toolInstruction').textContent()) === 'Undo',
+      'turning Move plane off preserves the newer Undo message'
+    );
+    await turnOn();
+    await page.click('[data-model="klein"]');
+    const newerFooter = 'Klein (projective) model';
+    await page.waitForFunction(
+      (text) => document.getElementById('message').textContent === text,
+      newerFooter
+    );
+    await page.click('#movePlaneBtn');
+    await page.waitForFunction(() => !movePlaneActive);
+    assert(
+      (await page.locator('#message').textContent()) === newerFooter,
+      'turning Move plane off preserves a newer passive footer message'
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
