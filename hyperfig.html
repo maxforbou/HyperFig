@@ -24229,7 +24229,14 @@ function trimPointOnCurve(sourceId, pointId) {
   const idealEndpoint = r.geo.endpoints.some((endpoint) => H.abs(H.sub(endpoint, point)) < 1e-7);
   if (Math.abs(H.abs(point) - 1) < 1e-7) {
     if (!idealEndpoint) return null;
-  } else if (!(H.pointToGeodesic(point, r.geo).distance <= 1e-7)) return null;
+  } else {
+    if (!(H.pointToGeodesic(point, r.geo).distance <= 1e-7)) return null;
+    // Check the drawn intervals, not just their sample vertices: defining points and
+    // polygon vertices commonly lie between two samples of an otherwise exact carrier.
+    return resultCurveCarriers(r).some((carrier) => carrierIncludesPoint(carrier, point))
+      ? pointId
+      : null;
+  }
   const tolerance = 0.1 / state.view.scale;
   return samplesFor(r)
     .flat()

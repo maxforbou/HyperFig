@@ -23501,6 +23501,130 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
   }
 });
 
+test('Round 107 trim accepts existing points in either order, including polygon vertices', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z) => {
+    const at = await page.evaluate((z) => {
+      const p = toScreen(H.C(...z)),
+        r = document.getElementById('canvas').getBoundingClientRect();
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, z);
+    await page.mouse.click(at.x, at.y);
+  };
+  try {
+    for (const mode of ['segment', 'ray'])
+      for (const variant of ['existing-first', 'curve-first', 'both-existing', 'polygon']) {
+        const ids = await page.evaluate((withPolygon) => {
+          const fr = HyperFig;
+          fr.state.objects = [];
+          fr.state.nextId = 1;
+          fr.state.view.model = 'disk';
+          fr.state.view.motion = null;
+          history = [];
+          future = [];
+          steps = [];
+          trimSession = null;
+          selected = new Set();
+          closeContextMenu();
+          renderCache.clear();
+          const a = fr.constructPoint(H.C(-0.5, 0.1)),
+            b = fr.constructPoint(H.C(0.5, -0.1)),
+            c = fr.constructPoint(H.C(0, 0.5)),
+            middle = fr.constructPoint(H.C(0, 0)),
+            geo = fr.newObject('geodesic', { parents: [a.id, b.id] });
+          if (withPolygon) fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+          selected = new Set([geo.id]);
+          fr.commit();
+          fitView();
+          fr.render();
+          return { a: a.id, b: b.id, middle: middle.id, geo: geo.id };
+        }, variant === 'polygon');
+        const baseline = await page.evaluate(() => ({
+          objects: JSON.stringify(state.objects),
+          history: history.length,
+        }));
+        await page.evaluate((id) => openContextMenu(400, 400, [id]), ids.geo);
+        await page
+          .locator('#contextMenu .ctx-item')
+          .filter({ hasText: `Trim to ${mode}…` })
+          .click();
+        const expected =
+          variant === 'polygon'
+            ? [{ id: ids.a }, { id: ids.b }]
+            : variant === 'both-existing'
+              ? [{ id: ids.a }, { id: ids.middle }]
+              : variant === 'existing-first'
+                ? [{ id: ids.b }, { point: [0.25, -0.05] }]
+                : [{ point: [0.25, -0.05] }, { id: ids.middle }];
+        for (let i = 0; i < 2; i++) {
+          const item = expected[i],
+            z = item.id
+              ? await page.evaluate((id) => {
+                  const p = resolve(id).point;
+                  return [p.x, p.y];
+                }, item.id)
+              : item.point;
+          await clickModel(z);
+          if (i === 0)
+            assert(
+              await page.evaluate(
+                (expectedRay) =>
+                  trimSession && trimSession.points.length === 1 && trimSession.ray === expectedRay,
+                mode === 'ray'
+              ),
+              `${mode}/${variant}: the first click changes the endpoint, not the operation`
+            );
+        }
+        const result = await page.evaluate(
+          ({ type, expected }) => {
+            const trimmed = state.objects.find((o) => o.type === type);
+            return {
+              trimmed: trimmed
+                ? {
+                    parents: trimmed.parents,
+                    points: trimmed.parents.map((id) => resolve(id).point),
+                  }
+                : null,
+              pending: !!trimSession,
+              history: history.length,
+              polygonIntact:
+                !state.objects.some((o) => o.type === 'polygon') ||
+                state.objects.filter((o) => o.type === 'polygon').every((o) => o.visible),
+            };
+          },
+          { type: mode, expected }
+        );
+        assert(result.trimmed && !result.pending, `${mode}/${variant}: trim completes`);
+        assert(
+          result.trimmed.parents.length === 2 &&
+            result.trimmed.points.every((p, i) =>
+              expected[i].id
+                ? result.trimmed.parents[i] === expected[i].id
+                : Math.hypot(p.x - expected[i].point[0], p.y - expected[i].point[1]) < 0.005
+            ),
+          `${mode}/${variant}: existing IDs and projected points are preserved in click order`
+        );
+        assert(result.polygonIntact, `${mode}/${variant}: a shared polygon remains visible`);
+        assert(
+          result.history === baseline.history + 1,
+          `${mode}/${variant}: the two-end trim commits exactly once`
+        );
+        await page.locator('#undoBtn').click();
+        assert(
+          await page.evaluate(
+            (before) =>
+              JSON.stringify(state.objects) === before.objects && history.length === before.history,
+            baseline
+          ),
+          `${mode}/${variant}: one undo restores the complete original scene`
+        );
+      }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 107 repeated and bulk polygon interior angles work with one-step undo', async () => {
   const { browser, page, errors } = await round107Launch();
   const clickVertex = async (index) => {

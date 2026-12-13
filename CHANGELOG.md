@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
 - Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.
 - Context menus now ignore unchanged-viewport resize events and dismiss only on a real viewport change.
 - Group and selection panels now preserve focused form controls until editing finishes instead of discarding their pending change events.
