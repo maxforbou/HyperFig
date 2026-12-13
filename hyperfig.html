@@ -350,6 +350,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <button role="menuitem" id="copyBtn" data-action="copy">Copy<span class="shortcut">Ctrl+C</span></button>
      <button role="menuitem" id="cutBtn" data-action="cut">Cut<span class="shortcut">Ctrl+X</span></button>
      <button role="menuitem" id="pasteBtn" data-action="paste">Paste<span class="shortcut">Ctrl+V</span></button>
+     <button role="menuitem" id="pastePlaceBtn" data-action="paste-place">Paste in place<span class="shortcut">Ctrl+Shift+V</span></button>
      <button role="menuitem" id="duplicateBtn" data-action="duplicate">Duplicate<span class="shortcut">Ctrl+D</span></button>
      <button role="menuitem" id="groupBtn" data-action="group">Group<span class="shortcut">Ctrl+G</span></button>
      <button role="menuitem" id="ungroupBtn" data-action="ungroup">Ungroup<span class="shortcut">Ctrl+Shift+G</span></button>
@@ -11369,6 +11370,8 @@ function buildSnapToolControl(grid) {
   updateSnapButton();
 }
 let movePlaneActive = false;
+const MOVE_PLANE_ON_MESSAGE =
+  'Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.';
 function syncMovePlaneButton() {
   const button = $('movePlaneBtn');
   if (button) {
@@ -11382,12 +11385,12 @@ function syncMovePlaneButton() {
   }
 }
 function setMovePlane(on) {
+  const turningOff = movePlaneActive && !on;
   movePlaneActive = !!on;
   syncMovePlaneButton();
-  if (movePlaneActive)
-    passiveMessage(
-      'Move plane is on. Drag to move the plane; Shift+drag rotates. Click Move plane, press Escape, or choose a tool to leave.'
-    );
+  if (movePlaneActive) passiveMessage(MOVE_PLANE_ON_MESSAGE);
+  else if (turningOff && $('message')?.textContent.startsWith('Move plane is on.'))
+    passiveMessage('Move plane off.');
 }
 function buildViewToolGroup(section, grid) {
   section.id = 'groupView';
@@ -17275,16 +17278,11 @@ function centreTarget(ids) {
   }
   return points.length ? centroid(points) : null;
 }
-function centreOnIds(ids, animate = true) {
-  const raw = centreTarget(ids);
-  if (!raw) {
-    message('Select a point or object to centre on.', true);
-    return false;
-  }
+function centreOnPoint(z, animate = true) {
   stopCentreAnimation();
   const before = snapshot(),
     base = sceneMotion(),
-    target = sceneMotionPoint(raw);
+    target = sceneMotionPoint(z);
   if (H.abs(target) < 1e-10) {
     message('Already centred.');
     return false;
@@ -17327,8 +17325,29 @@ function centreOnIds(ids, animate = true) {
   }, 350);
   return true;
 }
+function centreOnIds(ids, animate = true) {
+  const raw = centreTarget(ids);
+  if (!raw) {
+    message('Select a point or object to centre on.', true);
+    return false;
+  }
+  return centreOnPoint(raw, animate);
+}
 function centreOnSelection() {
   return centreOnIds([...selected]);
+}
+function centreOnCursor() {
+  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const r = $('canvas').getBoundingClientRect();
+  if (lastPointer.x < 0 || lastPointer.y < 0 || lastPointer.x > r.width || lastPointer.y > r.height)
+    return false;
+  const z = fromScreen(lastPointer);
+  if (!Number.isFinite(z.x) || !Number.isFinite(z.y) || H.abs(z) >= 1 - 1e-7) {
+    message('Choose a point inside the boundary to centre on.', true);
+    return false;
+  }
+  centreOnPoint(z);
+  return true;
 }
 function fitView() {
   const { w, h } = size();
@@ -20518,6 +20537,7 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);
   finishNudgeBurst();
   if (
@@ -22391,6 +22411,128 @@ function readClipboard() {
   } catch (e) {
     return null;
   }
+}
+let pastePlacement = null;
+
+function pastePointTransform(o, reference, target) {
+  const t = diskTranslation(reference, target);
+  if (o.staticResult || o.freeGeometry) {
+    const r = resolve(o.id);
+    o.staticResult = r && transformResult(r, (z) => ISO.apply(t, z));
+    return;
+  }
+  if (o.staticGeo) {
+    o.staticGeo = {
+      ...o.staticGeo,
+      endpoints: o.staticGeo.endpoints.map((z) => ISO.apply(t, z)),
+    };
+    return;
+  }
+  if (o.staticPoint) {
+    o.staticPoint = ISO.apply(t, o.staticPoint);
+    return;
+  }
+  if (o.type !== 'point') return;
+  const point = resolve(o.id)?.point;
+  if (!point) return;
+  const q = ISO.apply(t, point);
+  o.x = numberExpr(q.x);
+  o.y = numberExpr(q.y);
+  // A hyperbolic automorphism preserves ideal boundary points. Keep the explicit
+  // source flag exact rather than reclassifying them through floating-point radius tests.
+}
+function movePastePlacement(target = lastPointer) {
+  if (!pastePlacement || !target) return;
+  const point = fromScreen(target);
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  const s = pastePlacement;
+  s.cursor = point;
+  const keep = new Set(s.madeIds);
+  state.objects = state.objects.filter((o) => !keep.has(o.id));
+  for (const clone of s.baseObjects) {
+    const o = JSON.parse(JSON.stringify(clone));
+    pastePointTransform(o, s.reference, s.cursor);
+    state.objects.push(o);
+  }
+  renderCache.clear();
+  schedule();
+}
+function restorePasteSnapshot(s) {
+  restore(s.snapshot, true);
+  selected = new Set(s.selected);
+  history = [...s.history];
+  future = [...s.future];
+  tool = s.tool;
+  renderCache.clear();
+}
+function cancelPastePlacement() {
+  if (!pastePlacement) return false;
+  const s = pastePlacement;
+  pastePlacement = null;
+  restorePasteSnapshot(s);
+  message('Paste cancelled.');
+  schedule();
+  return true;
+}
+function beginPasteAtCursor() {
+  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const bounds = $('canvas').getBoundingClientRect();
+  if (
+    lastPointer.x < 0 ||
+    lastPointer.y < 0 ||
+    lastPointer.x > bounds.width ||
+    lastPointer.y > bounds.height
+  )
+    return false;
+  const packet = readClipboard();
+  if (!packet) {
+    message('Nothing copied to paste.');
+    return false;
+  }
+  if (pastePlacement) cancelPastePlacement();
+  const saved = {
+    snapshot: snapshot(),
+    history: [...history],
+    future: [...future],
+    selected: [...selected],
+    tool,
+  };
+  try {
+    const result = pasteClipboard(packet),
+      reference = centreTarget(result.made.map((o) => o.id));
+    if (!reference) {
+      restorePasteSnapshot(saved);
+      message('Choose a bounded object to paste at the cursor.', true);
+      return false;
+    }
+    pastePlacement = {
+      ...saved,
+      reference,
+      madeIds: result.made.map((o) => o.id),
+      baseObjects: result.made.map((o) => JSON.parse(JSON.stringify(o))),
+    };
+    movePastePlacement();
+    message('Click to paste at the cursor, or press Escape to cancel.');
+    schedule();
+    return true;
+  } catch (e) {
+    if (pastePlacement) cancelPastePlacement();
+    else restorePasteSnapshot(saved);
+    message(e.message, true);
+    return false;
+  }
+}
+function completePastePlacement(ev) {
+  if (!pastePlacement) return false;
+  movePastePlacement(ev ? pointerPos(ev) : lastPointer);
+  const before = pastePlacement.snapshot,
+    selectedIds = [...selected];
+  pastePlacement = null;
+  selected = new Set(selectedIds);
+  commit(before);
+  message('Pasted at the cursor.');
+  schedule();
+  return true;
 }
 function duplicateSelection(ids = editTargets().map((o) => o.id)) {
   const packet = clipboardPacket(ids);
@@ -26156,6 +26298,11 @@ function movePlaneCaptureDoubleClick(ev) {
   }
 }
 function startDrag(ev) {
+  if (pastePlacement && ev.button === 0) {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    return;
+  }
   if ((tool === 'text' && !spaceHeld) || textEditor) return;
   if (tool === 'select') ev.preventDefault();
   const p = pointerPos(ev),
@@ -28103,6 +28250,8 @@ function bindUI() {
     if (tool === 'select' && !textEditor) ev.preventDefault();
   });
   $('canvas').addEventListener('pointermove', (ev) => {
+    lastPointer = pointerPos(ev);
+    if (pastePlacement) movePastePlacement();
     if (tool === 'polygon') {
       polyCursor = fromScreen(pointerPos(ev));
       schedule();
@@ -28110,6 +28259,7 @@ function bindUI() {
   });
   $('canvas').addEventListener('pointermove', moveDrag);
   $('canvas').addEventListener('pointerleave', () => {
+    lastPointer = null;
     hoverCandidate = null;
     schedule();
   });
@@ -28117,6 +28267,12 @@ function bindUI() {
   $('canvas').addEventListener('pointercancel', endDrag);
   $('canvas').addEventListener('wheel', wheel, { passive: false });
   $('canvas').addEventListener('contextmenu', (e) => {
+    if (pastePlacement) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelPastePlacement();
+      return;
+    }
     if (!contextMenu && trimSession && e.button === 2) {
       e.preventDefault();
       stopTrimSession();
@@ -28125,6 +28281,12 @@ function bindUI() {
     if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
+    if (pastePlacement && e.button === 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      completePastePlacement(e);
+      return;
+    }
     if (trimSession && e.button === 0) {
       constructionClick(e);
       e.preventDefault();
@@ -28281,6 +28443,7 @@ function bindUI() {
   $('copyBtn').onclick = () => writeClipboard(contextIds());
   $('cutBtn').onclick = () => writeClipboard(contextIds(), true);
   $('pasteBtn').onclick = pasteStoredClipboard;
+  $('pastePlaceBtn').onclick = pasteStoredClipboard;
   $('duplicateBtn').onclick = () => duplicateSelection();
   $('groupBtn').onclick = () => makeSelectionGroup();
   $('ungroupBtn').onclick = () => ungroupSelection();
@@ -28667,6 +28830,11 @@ function bindUI() {
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pastePlacement) {
+      e.preventDefault();
+      cancelPastePlacement();
+      return;
+    }
     if (e.key === 'Escape' && movePlaneActive) {
       setMovePlane(false);
       e.preventDefault();
@@ -28803,7 +28971,8 @@ function bindUI() {
     }
     if (mod && k === 'v') {
       e.preventDefault();
-      pasteStoredClipboard();
+      if (e.shiftKey) pasteStoredClipboard();
+      else if (!beginPasteAtCursor()) pasteStoredClipboard();
       return;
     }
     if (mod && k === 'd') {
@@ -28879,6 +29048,11 @@ function bindUI() {
               ? 'band'
               : 'disk'
       );
+      return;
+    }
+    if (!mod && e.shiftKey && k === 'c') {
+      e.preventDefault();
+      centreOnCursor();
       return;
     }
     const found = TOOLS.find((t) => t[2] && t[2].toLowerCase() === e.key.toLowerCase());

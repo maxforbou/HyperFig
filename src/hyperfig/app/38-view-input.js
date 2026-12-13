@@ -143,6 +143,11 @@ function movePlaneCaptureDoubleClick(ev) {
   }
 }
 function startDrag(ev) {
+  if (pastePlacement && ev.button === 0) {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    return;
+  }
   if ((tool === 'text' && !spaceHeld) || textEditor) return;
   if (tool === 'select') ev.preventDefault();
   const p = pointerPos(ev),

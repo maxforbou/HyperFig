@@ -208,6 +208,128 @@ function readClipboard() {
     return null;
   }
 }
+let pastePlacement = null;
+
+function pastePointTransform(o, reference, target) {
+  const t = diskTranslation(reference, target);
+  if (o.staticResult || o.freeGeometry) {
+    const r = resolve(o.id);
+    o.staticResult = r && transformResult(r, (z) => ISO.apply(t, z));
+    return;
+  }
+  if (o.staticGeo) {
+    o.staticGeo = {
+      ...o.staticGeo,
+      endpoints: o.staticGeo.endpoints.map((z) => ISO.apply(t, z)),
+    };
+    return;
+  }
+  if (o.staticPoint) {
+    o.staticPoint = ISO.apply(t, o.staticPoint);
+    return;
+  }
+  if (o.type !== 'point') return;
+  const point = resolve(o.id)?.point;
+  if (!point) return;
+  const q = ISO.apply(t, point);
+  o.x = numberExpr(q.x);
+  o.y = numberExpr(q.y);
+  // A hyperbolic automorphism preserves ideal boundary points. Keep the explicit
+  // source flag exact rather than reclassifying them through floating-point radius tests.
+}
+function movePastePlacement(target = lastPointer) {
+  if (!pastePlacement || !target) return;
+  const point = fromScreen(target);
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  const s = pastePlacement;
+  s.cursor = point;
+  const keep = new Set(s.madeIds);
+  state.objects = state.objects.filter((o) => !keep.has(o.id));
+  for (const clone of s.baseObjects) {
+    const o = JSON.parse(JSON.stringify(clone));
+    pastePointTransform(o, s.reference, s.cursor);
+    state.objects.push(o);
+  }
+  renderCache.clear();
+  schedule();
+}
+function restorePasteSnapshot(s) {
+  restore(s.snapshot, true);
+  selected = new Set(s.selected);
+  history = [...s.history];
+  future = [...s.future];
+  tool = s.tool;
+  renderCache.clear();
+}
+function cancelPastePlacement() {
+  if (!pastePlacement) return false;
+  const s = pastePlacement;
+  pastePlacement = null;
+  restorePasteSnapshot(s);
+  message('Paste cancelled.');
+  schedule();
+  return true;
+}
+function beginPasteAtCursor() {
+  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const bounds = $('canvas').getBoundingClientRect();
+  if (
+    lastPointer.x < 0 ||
+    lastPointer.y < 0 ||
+    lastPointer.x > bounds.width ||
+    lastPointer.y > bounds.height
+  )
+    return false;
+  const packet = readClipboard();
+  if (!packet) {
+    message('Nothing copied to paste.');
+    return false;
+  }
+  if (pastePlacement) cancelPastePlacement();
+  const saved = {
+    snapshot: snapshot(),
+    history: [...history],
+    future: [...future],
+    selected: [...selected],
+    tool,
+  };
+  try {
+    const result = pasteClipboard(packet),
+      reference = centreTarget(result.made.map((o) => o.id));
+    if (!reference) {
+      restorePasteSnapshot(saved);
+      message('Choose a bounded object to paste at the cursor.', true);
+      return false;
+    }
+    pastePlacement = {
+      ...saved,
+      reference,
+      madeIds: result.made.map((o) => o.id),
+      baseObjects: result.made.map((o) => JSON.parse(JSON.stringify(o))),
+    };
+    movePastePlacement();
+    message('Click to paste at the cursor, or press Escape to cancel.');
+    schedule();
+    return true;
+  } catch (e) {
+    if (pastePlacement) cancelPastePlacement();
+    else restorePasteSnapshot(saved);
+    message(e.message, true);
+    return false;
+  }
+}
+function completePastePlacement(ev) {
+  if (!pastePlacement) return false;
+  movePastePlacement(ev ? pointerPos(ev) : lastPointer);
+  const before = pastePlacement.snapshot,
+    selectedIds = [...selected];
+  pastePlacement = null;
+  selected = new Set(selectedIds);
+  commit(before);
+  message('Pasted at the cursor.');
+  schedule();
+  return true;
+}
 function duplicateSelection(ids = editTargets().map((o) => o.id)) {
   const packet = clipboardPacket(ids);
   if (!packet.objects.length) {

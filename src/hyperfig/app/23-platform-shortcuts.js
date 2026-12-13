@@ -587,16 +587,11 @@ function centreTarget(ids) {
   }
   return points.length ? centroid(points) : null;
 }
-function centreOnIds(ids, animate = true) {
-  const raw = centreTarget(ids);
-  if (!raw) {
-    message('Select a point or object to centre on.', true);
-    return false;
-  }
+function centreOnPoint(z, animate = true) {
   stopCentreAnimation();
   const before = snapshot(),
     base = sceneMotion(),
-    target = sceneMotionPoint(raw);
+    target = sceneMotionPoint(z);
   if (H.abs(target) < 1e-10) {
     message('Already centred.');
     return false;
@@ -639,8 +634,29 @@ function centreOnIds(ids, animate = true) {
   }, 350);
   return true;
 }
+function centreOnIds(ids, animate = true) {
+  const raw = centreTarget(ids);
+  if (!raw) {
+    message('Select a point or object to centre on.', true);
+    return false;
+  }
+  return centreOnPoint(raw, animate);
+}
 function centreOnSelection() {
   return centreOnIds([...selected]);
+}
+function centreOnCursor() {
+  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const r = $('canvas').getBoundingClientRect();
+  if (lastPointer.x < 0 || lastPointer.y < 0 || lastPointer.x > r.width || lastPointer.y > r.height)
+    return false;
+  const z = fromScreen(lastPointer);
+  if (!Number.isFinite(z.x) || !Number.isFinite(z.y) || H.abs(z) >= 1 - 1e-7) {
+    message('Choose a point inside the boundary to centre on.', true);
+    return false;
+  }
+  centreOnPoint(z);
+  return true;
 }
 function fitView() {
   const { w, h } = size();

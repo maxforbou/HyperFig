@@ -128,6 +128,28 @@ async function waitForInteraction(page) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
 }
+async function round104WaitForRender(page) {
+  await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
+}
+async function round104SettleView(page) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await round104WaitForRender(page);
+    const before = await page.evaluate(() => {
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    await round104WaitForRender(page);
+    const after = await page.evaluate(() => {
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
+    });
+    if (before === after) return;
+  }
+  throw Error('view did not settle across animation and ResizeObserver callbacks');
+}
 async function waitForPrompt(page, expected) {
   await page.waitForFunction(
     (text) =>
@@ -3123,28 +3145,6 @@ else {
       { cause: error }
     );
   }
-  async function round104WaitForRender(page) {
-    await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
-  }
-  async function round104SettleView(page) {
-    for (let attempt = 0; attempt < 8; attempt++) {
-      await round104WaitForRender(page);
-      const before = await page.evaluate(() => {
-        const rect = document.getElementById('canvas').getBoundingClientRect();
-        return JSON.stringify([state.view, rect.width, rect.height]);
-      });
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      );
-      await round104WaitForRender(page);
-      const after = await page.evaluate(() => {
-        const rect = document.getElementById('canvas').getBoundingClientRect();
-        return JSON.stringify([state.view, rect.width, rect.height]);
-      });
-      if (before === after) return;
-    }
-    throw Error('view did not settle across animation and ResizeObserver callbacks');
-  }
   const launch = async () => {
     // Each test owns a browser, not just a context: background pages can blur,
     // close menus, throttle rendering and change computed styles in a shared browser.
@@ -6051,8 +6051,9 @@ else {
         window.__round33 = { a: a.id, A: A.id, B: B.id, C: C.id };
         return window.__round33;
       });
-      const capture = () =>
-        page.evaluate(() => {
+      const capture = async () => {
+        await round104SettleView(page);
+        return page.evaluate(() => {
           const fr = window.HyperFig,
             H = window.HyperGeometry,
             ids = window.__round33,
@@ -6102,6 +6103,7 @@ else {
             }).tex,
           };
         });
+      };
       const checkCapture = (s, label) => {
         close(s.point.x, s.expected.x, 1e-9, label + ' TikZ x follows the local frame');
         close(s.point.y, s.expected.y, 1e-9, label + ' TikZ y follows the local frame');
@@ -11445,12 +11447,13 @@ else {
       await waitForInteraction(page);
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await round104SettleView(page);
       const before = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
       }));
       await page.mouse.wheel(0, 100);
-      await waitForInteraction(page);
+      await round104SettleView(page);
       const moved = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
@@ -19642,6 +19645,7 @@ else {
     return { A, B, g, mid, C };
   }
   async function pilot1ScreenPoint(page, id) {
+    await round104SettleView(page);
     return page.evaluate((id) => toScreen(pointValue(objectById(id))), id);
   }
   async function pilot1Select(page, ids) {
@@ -19863,8 +19867,22 @@ else {
         if (control) await page.click(control);
         await page.evaluate(() => document.activeElement?.blur());
         const before = await pilot1ScreenPoint(page, ids.A);
+        const viewBefore = await page.evaluate(() => JSON.stringify(state.view));
         await page.keyboard.press(key);
+        await page.waitForFunction(
+          ({ id, before, view, dx, dy }) => {
+            if (JSON.stringify(state.view) !== view) return false;
+            const p = toScreen(pointValue(objectById(id)));
+            return Math.abs(p.x - before.x - dx) < 1e-7 && Math.abs(p.y - before.y - dy) < 1e-7;
+          },
+          { id: ids.A, before, view: viewBefore, dx, dy }
+        );
         const after = await pilot1ScreenPoint(page, ids.A);
+        const viewAfter = await page.evaluate(() => JSON.stringify(state.view));
+        assert(
+          viewAfter === viewBefore,
+          `${model} ${key} keeps the view unchanged: ${viewBefore} -> ${viewAfter}`
+        );
         close(after.x - before.x, dx, 1e-7, model + ' ' + key + ' x');
         close(after.y - before.y, dy, 1e-7, model + ' ' + key + ' y');
         const linked = await page.evaluate((ids) => {
@@ -19927,7 +19945,7 @@ else {
           window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
         }
       });
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => history.length === 1 && !nudgeBurst);
       assert(
         await page.evaluate(() => history.length === 1),
         'rapid mixed and auto-repeat arrows produce one undo entry'
@@ -19947,7 +19965,7 @@ else {
           window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
         }
       });
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => history.length === 2 && !nudgeBurst);
       assert(
         await page.evaluate(() => history.length === 2),
         'a later quiet-separated burst produces a second undo entry'
@@ -20116,7 +20134,10 @@ else {
             scenes.push({ text: saveText(), history: history.length, pending: !!nudgeBurst });
             await new Promise((r) => setTimeout(r, 100));
           }
-          await new Promise((r) => setTimeout(r, 700));
+          await new Promise((resolve) => {
+            const check = () => (nudgeBurst ? requestAnimationFrame(check) : resolve());
+            requestAnimationFrame(check);
+          });
           clearInterval(poll);
           await reads;
           return {
@@ -24494,8 +24515,12 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
       HyperFig.selected = new Set([id]);
       HyperFig.updateInspector();
     }, ids.first);
+    await round104SettleView(page);
     const label = page.locator('#inspector > label:first-child input');
     await label.fill('Q');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'Q'
+    );
     await label.press('Tab');
     await page.waitForFunction((id) => objectById(id).label === 'Q', ids.first);
     assert((await page.evaluate(() => history.length)) === 3, 'the rename is a committed edit');
@@ -24633,6 +24658,525 @@ test('Round 109 Backspace keeps edit identity when history is capped', async () 
         ids
       ),
       'undo restores the deleted point and prefix while retaining the rename'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round110Screen(page, z, button = null) {
+  const q = await page.evaluate((z) => {
+    const r = document.getElementById('canvas').getBoundingClientRect(),
+      p = toScreen(H.C(...z));
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, z);
+  await page.mouse.move(q.x, q.y);
+  if (button) {
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  }
+  return q;
+}
+async function round110AtObject(page, id, button = null) {
+  const q = await page.evaluate((id) => {
+    const r = document.getElementById('canvas').getBoundingClientRect(),
+      p = toScreen(worldResult(resolve(id)).point);
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, id);
+  await page.mouse.move(q.x, q.y);
+  if (button) {
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  }
+  return q;
+}
+async function round110Reset(page, model = 'disk') {
+  await page.evaluate((model) => {
+    HyperFig.state.objects = [];
+    HyperFig.state.nextId = 1;
+    HyperFig.state.view.model = model;
+    delete HyperFig.state.view.motion;
+    history = [];
+    future = [];
+    steps = [];
+    selected = new Set();
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
+    pastePlacement = null;
+    trimSession = null;
+    closeContextMenu();
+    renderCache.clear();
+    setTool('select');
+    fitView();
+    HyperFig.render();
+  }, model);
+  await waitForInteraction(page);
+}
+function round110Sources(page) {
+  return page.evaluate(() => {
+    const fr = HyperFig,
+      a = fr.constructPoint(H.C(-0.35, -0.2)),
+      b = fr.constructPoint(H.C(0.4, -0.15)),
+      c = fr.constructPoint(H.C(0.05, 0.35)),
+      p = fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+    fr.selected = new Set([p.id]);
+    fr.render();
+    return {
+      polygon: p.id,
+      points: p.parents,
+      coordinates: p.parents.map((id) => resolve(id).point),
+      snapshot: snapshot(),
+    };
+  });
+}
+async function round110CopyTriangle(page, target) {
+  await page.keyboard.press('Control+c');
+  await round110Screen(page, target);
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(() => !!pastePlacement);
+}
+function round110Lengths(page, ids) {
+  return page.evaluate(
+    (ids) =>
+      ids.map((id, i) => {
+        const a = resolve(id).point,
+          b = resolve(ids[(i + 1) % ids.length]).point;
+        return H.dist(a, b);
+      }),
+    ids
+  );
+}
+function round110MappedPoints(page, coordinates) {
+  return page.evaluate((coordinates) => {
+    const t = diskTranslation(pastePlacement.reference, pastePlacement.cursor);
+    return coordinates.map((z) => ISO.apply(t, z));
+  }, coordinates);
+}
+function round110PointError(page, ids, expected) {
+  return page.evaluate(
+    ({ ids, expected }) =>
+      Math.max(
+        ...ids.map((id, i) => {
+          const p = resolve(id).point;
+          return H.dist(p, expected[i]);
+        })
+      ),
+    { ids, expected }
+  );
+}
+
+test('Round 110 Shift+C recentres at the pointer and keeps construction state', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const point = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.45, 0.1)).id);
+    await round110Screen(page, [-0.45, 0.1]);
+    const before = await page.evaluate(() => JSON.stringify(state.view.motion || null));
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    const centred = await page.evaluate((id) => {
+      const s = toScreen(worldResult(resolve(id)).point),
+        c = toScreen(H.C());
+      return { distance: Math.hypot(s.x - c.x, s.y - c.y), history: history.length };
+    }, point);
+    assert(
+      centred.distance < 1,
+      'Shift+C places the point at the view centre: ' + JSON.stringify(centred)
+    );
+    assert(centred.history > 0, 'centring commits one undoable change');
+    await page.keyboard.press('Control+z');
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion || null))) === before,
+      'one undo restores the previous view motion'
+    );
+
+    await page.evaluate(() => {
+      setPolygonMode('vertices');
+      setTool('polygon');
+    });
+    for (const z of [
+      [-0.45, -0.2],
+      [0.4, -0.2],
+    ])
+      await round110Screen(page, z, 'left');
+    await round110Screen(page, [0.05, -0.3], null);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    assert(
+      (await page.evaluate(() => steps.length)) === 2,
+      'two polygon vertices survive recentring'
+    );
+    await round110Screen(page, [0.05, 0.3], 'left');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    const third = await page.evaluate(() => {
+      const p = state.objects.find((o) => o.type === 'polygon').parents[2];
+      return resolve(p).point;
+    });
+    assert(
+      Math.hypot(third.x - 0.05, third.y - 0.3) < 0.005,
+      'the third vertex lands at the visible clicked spot'
+    );
+
+    await round110Reset(page);
+    await round110Screen(page, [1, 0]);
+    const boundaryBefore = await page.evaluate(() => JSON.stringify(state.view.motion || null));
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() =>
+      document.getElementById('toolInstruction').textContent.includes('inside the boundary')
+    );
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion || null))) === boundaryBefore,
+      'a boundary pointer makes no view motion'
+    );
+    await round110Screen(page, [-0.3, 0]);
+    await page.keyboard.press('c');
+    await page.waitForFunction(() => tool === 'circle', 'plain C still selects Circle');
+    const input = await page.evaluate(() => {
+      const p = HyperFig.constructPoint(H.C(0.2, 0.1));
+      HyperFig.selected = new Set([p.id]);
+      HyperFig.updateInspector();
+      return p.id;
+    });
+    await round104SettleView(page);
+    const field = page.locator('#inspector > label:first-child input');
+    await field.fill('ab');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'ab'
+    );
+    await field.press('Shift+C');
+    await page.waitForFunction(
+      () => document.querySelector('#inspector > label:first-child input')?.value === 'abC'
+    );
+    assert((await field.inputValue()) === 'abC', 'Shift+C in a text field types C');
+
+    for (const model of ['halfplane', 'band']) {
+      await round110Reset(page, model);
+      const id = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.3, 0.2)).id);
+      const base = await page.evaluate(() => sceneMotion());
+      const target = await page.evaluate((id) => sceneMotionPoint(resolve(id).point), id);
+      await round110AtObject(page, id);
+      await page.keyboard.press('Shift+C');
+      await page.waitForFunction(() => !centreAnimation);
+      const expected = await page.evaluate(
+        ({ base, target }) => ({ a: diskTranslation(target, H.C()), base }),
+        { base, target }
+      );
+      const actual = await page.evaluate(() => state.view.motion);
+      const matrixError = Math.max(
+        Math.abs(actual.a.x - expected.a.a.x),
+        Math.abs(actual.a.y - expected.a.a.y),
+        Math.abs(actual.b.x - expected.a.b.x),
+        Math.abs(actual.b.y - expected.a.b.y)
+      );
+      assert(matrixError < 0.001, `${model}: cursor recentring matches the selection centre`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const source = await round110Sources(page);
+    const before = source;
+    await page.keyboard.press('Control+Shift+C');
+    assert(
+      await page.evaluate((id) => readClipboard().selected.includes(id), before.polygon),
+      'Ctrl/Cmd+Shift+C keeps its existing copy behaviour'
+    );
+    const original = await round110Lengths(page, before.points);
+    await page.evaluate(() => setTool('point'));
+    await round110CopyTriangle(page, [0.1, -0.1]);
+    await round110Screen(page, [0.35, -0.25]);
+    assert(
+      (await page.evaluate(() => !!pastePlacement)) &&
+        (await page.evaluate(() =>
+          Math.hypot(pastePlacement.cursor.x - 0.35, pastePlacement.cursor.y + 0.25)
+        )) < 1e-5,
+      'the ghost follows the raw pointer without snapping'
+    );
+    const placedExpected = await round110MappedPoints(page, source.coordinates);
+    await round110Screen(page, [0.35, -0.25], 'left');
+    await page.waitForFunction(
+      (sourceId) =>
+        !pastePlacement && state.objects.some((o) => o.type === 'polygon' && o.id !== sourceId),
+      before.polygon
+    );
+    const pasted = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return {
+        id: p.id,
+        points: p.parents,
+        centre: centreTarget(p.parents),
+        selected: [...selected],
+        history: history.length,
+        tool,
+      };
+    });
+    const lengths = await round110Lengths(page, pasted.points);
+    for (let i = 0; i < original.length; i++)
+      assert(Math.abs(original[i] - lengths[i]) < 1e-9, `triangle side ${i} stays congruent`);
+    assert(
+      (await round110PointError(page, pasted.points, placedExpected)) < 1e-9,
+      'the source reference centroid is carried to the pointer without distorting the copy'
+    );
+    assert(
+      pasted.selected.includes(pasted.id) && pasted.tool === 'point',
+      'the copy is selected and the previous tool is restored'
+    );
+    await page.keyboard.press('Control+z');
+    assert(
+      (await page.evaluate(() => snapshot())) === source.snapshot,
+      'one undo removes the whole paste'
+    );
+
+    await round110CopyTriangle(page, [-0.15, -0.2]);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot());
+        const before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'Escape restores the scene objects and parameters'
+    );
+
+    await round110CopyTriangle(page, [-0.25, -0.2]);
+    await round110Screen(page, [-0.25, -0.2], 'right');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot()),
+          before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'right-click restores the original objects and parameters'
+    );
+    assert(!(await page.locator('#contextMenu').count()), 'right-click cancellation opens no menu');
+
+    const baselineHistory = await page.evaluate(() => ({
+      history: [...history],
+      future: [...future],
+      motion: JSON.stringify(state.view.motion || null),
+    }));
+    await round110CopyTriangle(page, [0.1, 0.1]);
+    await page.click('[data-tool="circle"]');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot()),
+          before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'a tool change restores the original objects and parameters'
+    );
+    const unchangedCancelState = await page.evaluate(() => ({
+      history: [...history],
+      future: [...future],
+      motion: JSON.stringify(state.view.motion || null),
+    }));
+    assert(
+      JSON.stringify(unchangedCancelState) === JSON.stringify(baselineHistory),
+      'tool-change cancellation also preserves history and view motion'
+    );
+
+    await round110Reset(page);
+    const inPlaceSource = await round110Sources(page);
+    await page.keyboard.press('Control+Shift+C');
+    await page.click('#menuBtn-edit');
+    await page.click('#pastePlaceBtn');
+    await page.waitForFunction(
+      () => !pastePlacement && state.objects.filter((o) => o.type === 'polygon').length > 1
+    );
+    const inPlace = await page.evaluate((sourceId) => {
+      const copy = state.objects.filter((o) => o.type === 'polygon' && o.id !== sourceId).at(-1);
+      return { id: copy.id, points: copy.parents };
+    }, inPlaceSource.polygon);
+    assert(
+      JSON.stringify(await round110Lengths(page, inPlace.points)) === JSON.stringify(original),
+      'Paste in place retains the original triangle sides'
+    );
+    await page.click('#menuBtn-edit');
+    await page.locator('#pasteBtn').click();
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'polygon').length > 2);
+    const menuPaste = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return { id: p.id, points: p.parents };
+    });
+    assert(
+      JSON.stringify(await round110Lengths(page, menuPaste.points)) === JSON.stringify(original),
+      'the menu Paste button preserves in-place geometry'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 paste respects view motion and ideal points', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const movedSource = await round110Sources(page);
+    await round110Screen(page, [-0.35, -0.2]);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    await round110CopyTriangle(page, [-0.15, -0.05]);
+    await round110Screen(page, [0.4, 0.2]);
+    const movedExpected = await round110MappedPoints(page, movedSource.coordinates);
+    await round110Screen(page, [0.4, 0.2], 'left');
+    await page.waitForFunction(() => !pastePlacement);
+    const moved = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return {
+        points: p.parents,
+        centre: centreTarget(p.parents),
+        ideal: p.parents.map((id) => objectById(id).ideal),
+      };
+    });
+    assert(
+      (await round110PointError(page, moved.points, movedExpected)) < 1e-9,
+      'the source reference centroid remains under the pointer after view motion'
+    );
+
+    await round110Reset(page);
+    const ideal = await page.evaluate(() => {
+      const fr = HyperFig,
+        a = fr.constructPoint(H.C(-0.4, -0.2)),
+        b = fr.constructPoint(H.C(0.35, -0.25)),
+        c = fr.constructPoint(H.C(0, 1), true),
+        p = fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+      fr.selected = new Set([p.id]);
+      fr.render();
+      return c.id;
+    });
+    await round110CopyTriangle(page, [0.05, -0.15]);
+    await round110Screen(page, [0.05, -0.15], 'left');
+    await page.waitForFunction(() => !pastePlacement);
+    const copiedIdeal = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'point' && o.ideal);
+      return p.map((o) => ({ ideal: o.ideal, radius: H.abs(resolve(o.id).point) }));
+    });
+    assert(
+      copiedIdeal.length > 0 && copiedIdeal.every((p) => p.ideal && Math.abs(p.radius - 1) < 1e-7),
+      'ideal points remain ideal after placement'
+    );
+
+    await round110Reset(page);
+    await round110Screen(page, [-0.4, 0]);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => history.length === 0);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 Shift+C preserves Backspace history and view motion', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    await page.evaluate(() => {
+      setPolygonMode('vertices');
+      setTool('polygon');
+    });
+    for (const z of [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ])
+      await round110Screen(page, z, 'left');
+    await round110Screen(page, [0.0, 0.2]);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    const motion = await page.evaluate(() => JSON.stringify(state.view.motion));
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'point').length === 1 && steps.length === 1
+    );
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion))) === motion,
+      'Backspace removes the last vertex without undoing recentring'
+    );
+    assert(
+      (await page.evaluate(() => steps.length)) === 1,
+      'one pending vertex remains after Backspace'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 Move plane exits replace only their own status message', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const turnOn = async () => {
+      await page.click('#movePlaneBtn');
+      await page.waitForFunction(
+        () =>
+          movePlaneActive &&
+          document.getElementById('message').textContent.startsWith('Move plane is on.')
+      );
+    };
+    const expectOff = async (path) => {
+      await page.waitForFunction(() => !movePlaneActive);
+      assert(
+        !(await page.locator('#message').textContent()).includes('Move plane is on'),
+        path + ' leaves no Move plane is on message'
+      );
+      assert(
+        (await page.locator('#message').textContent()) === 'Move plane off.',
+        path + ' writes a short off message'
+      );
+    };
+    await turnOn();
+    await page.click('#movePlaneBtn');
+    await expectOff('the button');
+    await turnOn();
+    await page.keyboard.press('Escape');
+    await expectOff('Escape');
+    await turnOn();
+    await page.click('[data-tool="point"]');
+    await expectOff('choosing a tool');
+
+    await round110Screen(page, [0.1, 0.1], 'left');
+    await page.waitForFunction(() => history.length > 0);
+    await turnOn();
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(
+      () => document.getElementById('toolInstruction').textContent === 'Undo'
+    );
+    await page.click('#movePlaneBtn');
+    await page.waitForFunction(() => !movePlaneActive);
+    assert(
+      (await page.locator('#message').textContent()) === 'Move plane off.' &&
+        (await page.locator('#toolInstruction').textContent()) === 'Undo',
+      'turning Move plane off preserves the newer Undo message'
+    );
+    await turnOn();
+    await page.click('[data-model="klein"]');
+    const newerFooter = 'Klein (projective) model';
+    await page.waitForFunction(
+      (text) => document.getElementById('message').textContent === text,
+      newerFooter
+    );
+    await page.click('#movePlaneBtn');
+    await page.waitForFunction(() => !movePlaneActive);
+    assert(
+      (await page.locator('#message').textContent()) === newerFooter,
+      'turning Move plane off preserves a newer passive footer message'
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
