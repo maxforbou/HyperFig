@@ -1496,6 +1496,26 @@ test('Round 106 readable paths stay within four decimals and one operation per l
   }
 });
 
+test('Round 106 resolved clipped curves close their scope', () => {
+  const a = { id: 'a', label: 'A', point: C(-0.4, 0.2) },
+    b = { id: 'b', label: 'B', point: C(0.35, -0.25) },
+    tex = context.tikzDocument([
+      {
+        id: 'clipped',
+        kind: 'ray',
+        geo: geo([-0.4, 0.2], [0.35, -0.25]),
+        definition: { kind: 'ray', points: [a, b], extend: true },
+        clipPoints: [C(-0.7, -0.7), C(0.7, -0.7), C(0, 0.8)],
+        styleName: 'main',
+      },
+    ]);
+  assert(
+    (tex.match(/\\begin\{scope\}/g) || []).length === (tex.match(/\\end\{scope\}/g) || []).length,
+    'a resolved path must not skip its clipping scope close'
+  );
+  assert(tex.lastIndexOf('arc[radius=') < tex.lastIndexOf('\\end{scope}'));
+});
+
 // Round 2: labels (naming sequence, offsets, loaded labels preserved).
 test('default point naming is A..Z, then A_1.. and skips names already in use', () => {
   const seq = context.pointLabelNameSequence(29, []);
@@ -3536,8 +3556,13 @@ else {
         'all carrier and perpendicular geodesics retain construction style'
       );
       assert(
-        (setup.tikz.match(/\\hypGeodesic\[construction/g) || []).length === 6,
-        'TikZ keeps all six construction geodesics'
+        (
+          setup.tikz
+            .split('\\begin{document}')
+            .at(-1)
+            .match(/^\s*\\(?:hypGeodesic|draw\[hypGeodesicStyle,)/gm) || []
+        ).length === 6,
+        'TikZ keeps all six construction geodesics, using resolved carriers when fragile'
       );
       assert(
         setup.label === 'α = 0.90' && setup.tex === '$\\alpha = 0.90$',
@@ -6356,11 +6381,16 @@ else {
           const both = await page.evaluate(() =>
             window.HyperFig.exportTikZ()
               .split('\n')
-              .filter((l) => /^\s*\\hyp(Geo|Poly)/.test(l))
+              .filter(
+                (l) =>
+                  /^ {4}\\(?:hyp(?:Geo|Poly|Seg)|draw\[hypGeodesicStyle)/.test(l) &&
+                  l.includes('line width=1.6pt')
+              )
           );
           assert(
-            both.length === 2 && both.every((l) => l.includes('line width=1.6pt')),
-            JSON.stringify(both)
+            both.length === 4 && both.every((l) => l.includes('line width=1.6pt')),
+            'one geodesic and three hyperbolic polygon sides take one override: ' +
+              JSON.stringify(both)
           );
         } else {
           const pt = await page.evaluate(
@@ -8018,12 +8048,18 @@ else {
       const clip = tex.indexOf('\\clip'),
         end = tex.lastIndexOf('\\end{scope}');
       assert(clip >= 0 && end > clip, 'one scope holds all curves, then ends');
-      for (const macro of ['\\hypPoint', '\\hypPolygon', '\\hypGeodesic', '\\fill']) {
-        let i = tex.indexOf(macro, clip);
-        assert(i >= 0, 'a ' + macro + ' is expected in the figure');
+      for (const macros of [
+        ['\\hypPoint'],
+        ['\\hypPolygon'],
+        ['\\hypGeodesic', '\\draw[hypGeodesicStyle'],
+        ['\\fill'],
+      ]) {
+        const locations = macros.map((macro) => tex.indexOf(macro, clip)).filter((i) => i >= 0),
+          i = Math.min(...locations);
+        assert(locations.length, 'a ' + macros.join(' or ') + ' is expected in the figure');
         assert(
           i > clip && i < end,
-          macro +
+          macros.join(' or ') +
             ' must be between \\clip and \\end{scope}, got ' +
             i +
             ' (clip ' +
@@ -10801,6 +10837,7 @@ else {
       assert(
         diameter.r > 50 &&
           diameter.tex.includes(String.fromCharCode(92) + 'hypDiameter[main]') &&
+          /\\hypDiameter\[main\]\{p\d+\}\{p\d+\}/.test(diameter.tex) &&
           !diameter.tex.includes(String.fromCharCode(10, 92) + 'hypGeodesic[main]'),
         'near-diameter uses a stable diameter, not a singular arc macro: ' + diameter.r
       );
@@ -20533,7 +20570,8 @@ else {
         'copy/paste copies the ordinary polygon and its five vertex links'
       );
       assert(
-        copied.svg.includes('data-id="' + made.id + '"') && copied.tikz.includes('\\hypPolygon'),
+        copied.svg.includes('data-id="' + made.id + '"') &&
+          (copied.tikz.includes('\\hypPolygon') || copied.tikz.includes('\\hypSegment')),
         'ordinary SVG and TikZ contain polygon geometry, with no special regular controller'
       );
       // Existing centre and first-vertex objects are reused exactly in an off-centre construction.
@@ -20804,7 +20842,7 @@ else {
       assert(
         !ideal.svg.includes('data-placement-ghost') &&
           !ideal.svg.includes('data-regular-ghost') &&
-          ideal.tex.includes('\\hypPolygon'),
+          (ideal.tex.includes('\\hypPolygon') || ideal.tex.includes('\\hypSegment')),
         'ghosts stay out of SVG while the ordinary polygon reaches SVG and TikZ'
       );
       assert(!errors.length, errors.join(' | '));
@@ -20858,9 +20896,9 @@ else {
         'ordinary polygon JSON starts unchanged'
       );
       assert(
-        /^\s*\\hypPolygon\[main,line width=1\.6pt,dotted\]/m.test(setup.tex) &&
-          !setup.tex.includes('\\fill['),
-        'ordinary unfilled polygon keeps its regular outline and has no authored fill'
+        (setup.tex.match(/^\s*\\hypSegment\[main,line width=1\.6pt,dotted\]/gm) || []).length ===
+          3 && !setup.tex.includes('\\fill['),
+        'ordinary unfilled polygon keeps all three hyperbolic sides and has no authored fill'
       );
       assert(
         setup.svg.includes('class="poly-fill"') && setup.svg.includes('fill="none"'),
@@ -20923,11 +20961,11 @@ else {
         return capture();
       };
       const check = (out, n, colour, hex) => {
-        const outline = out.tex.split('\n').find((l) => l.trim().startsWith('\\hypPolygon[')),
+        const outline = out.tex.split('\n').find((l) => l.trim().startsWith('\\hypSegment[')),
           fill = out.tex.split('\n').find((l) => l.trim().startsWith('\\fill['));
         assert(
           outline &&
-            outline.trim().startsWith(`\\hypPolygon[main,${colour},line width=1.6pt,dotted]`) &&
+            outline.trim().startsWith(`\\hypSegment[main,${colour},line width=1.6pt,dotted]`) &&
             !outline.includes('fill=palette'),
           `Palette ${n} generated outline: ${outline}`
         );
@@ -23208,6 +23246,24 @@ print(len(probes),'bar images passed both endpoint probes')`,
     }
   });
 }
+
+test('rendered TikZ geometry matches main in all four models', () => {
+  const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 180000,
+    env: {
+      ...process.env,
+      HYPERFIG_COMPARE_DIR: path.join(root, '.scratch', 'tikz-geometry'),
+      HYPERFIG_COMPARE_ONLY: '',
+    },
+  });
+  console.log(comparison.stdout.trim());
+  assert(
+    comparison.status === 0,
+    'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
+  );
+});
 
 if (testConcurrency)
   while (pendingTests.length) {

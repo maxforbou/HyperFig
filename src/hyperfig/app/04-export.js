@@ -202,7 +202,9 @@ function tikzPointRegistry(items) {
       it.kind === 'geodesic' &&
       it.definition?.extend &&
       geo &&
-      (geo.diameter || tikzDiameterLike(it.definition.points.map((p) => p.point)))
+      (geo.diameter ||
+        Math.abs(geo.r) > 50 ||
+        tikzDiameterLike(it.definition.points.map((p) => p.point)))
     )
       geo.endpoints.forEach((point, i) => {
         const id = it.id + '-ideal-' + i;
@@ -535,7 +537,7 @@ for (const name of ['hypGeodesic', 'hypSegment']) {
   const calc = tikzCalc(['#2', '#3'], calculations);
   TIKZ_MACROS[name].text = TIKZ_MACROS[name].text
     .replace('__CALC__', calc)
-    .replace('__ARC__', '(#2) arc[radius=\\hr,start angle=\\ha,delta angle=\\hd]');
+    .replace('__ARC__', '(\\nax,\\nay) arc[radius=\\hr,start angle=\\ha,delta angle=\\hd]');
 }
 TIKZ_MACROS.hypRay.text = TIKZ_MACROS.hypRay.text.replace(
   '__CALC__',
@@ -552,10 +554,13 @@ TIKZ_MACROS.hypRay.text = TIKZ_MACROS.hypRay.text.replace(
       '\\pgfmathsetmacro{\\hsgn}{(\\hda<\\hdb ? 1 : -1)}',
       '\\pgfmathsetmacro{\\nendx}{\\hux+\\hsgn*\\hvx}',
       '\\pgfmathsetmacro{\\nendy}{\\huy+\\hsgn*\\hvy}',
+      '\\pgfmathsetmacro{\\nbx}{\\nendx}',
+      '\\pgfmathsetmacro{\\nby}{\\nendy}',
       ...tikzArcCalculations(),
     ]
   ) + '\n  (#2) arc[radius=\\hr,start angle=\\ha,delta angle=\\hd]'
 );
+// \hypRay{B}{C} draws from B through C to that direction's boundary point.
 
 function tikzIdealArcCalculations() {
   return [
@@ -571,7 +576,7 @@ function tikzIdealArcCalculations() {
 TIKZ_MACROS.hypGeodesicIdeal = {
   styleMacros: ['hypGeodesicStyle'],
   text: String.raw`\newcommand{\hypGeodesicIdeal}[3][]{%
-  \draw[hypGeodesicStyle,#1] __CALC__ (#2) arc[radius=\hr,start angle=\ha,delta angle=\hd];
+  \draw[hypGeodesicStyle,#1] __CALC__ (\nax,\nay) arc[radius=\hr,start angle=\ha,delta angle=\hd];
 }`,
 };
 TIKZ_MACROS.hypGeodesicIdeal.text = TIKZ_MACROS.hypGeodesicIdeal.text.replace(
@@ -607,11 +612,17 @@ function tikzCoordinates(points) {
 }
 function tikzTilingSide(s, move = true) {
   const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
-  if (s.kind === 'tileSamples') return `plot coordinates {${s.points.map(point).join(' ')}}`;
+  if (s.kind === 'tileSamples')
+    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' ');
   if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
     (move ? `${point(s.a)} ` : '') +
     `arc[radius=${tikzNumber(s.radius)},start angle=${tikzNumber((s.start * 180) / Math.PI)},delta angle=${tikzNumber((s.delta * 180) / Math.PI)}]`
+  );
+}
+function tikzTilingPath(sides, close = false) {
+  return (
+    sides.map((side, i) => tikzTilingSide(side, i === 0)).join(' ') + (close ? ' -- cycle' : '')
   );
 }
 function tikzComment(it) {
@@ -657,6 +668,29 @@ function tikzCall(lines, indent, macro, style, args) {
     tikzPush(lines, indent + 2, '{' + arg + '}');
 }
 function tikzAppendPath(lines, indent, command, path) {
+  if (/^\s*(?:\([^)]*\)\s*)+(?:-- cycle\s*)?$/.test(path)) {
+    const points = path.match(/\([^)]*\)/g) || [],
+      close = /-- cycle\s*$/.test(path),
+      chunks = [];
+    let row = '';
+    for (const q of points) {
+      if (!row) row = q;
+      else if (row.length + q.length + 1 <= Math.max(24, 84 - indent)) row += ' ' + q;
+      else {
+        chunks.push(row);
+        row = q;
+      }
+    }
+    if (row || !chunks.length) chunks.push(row || '-- cycle');
+    chunks.forEach((chunk, i) =>
+      tikzPush(
+        lines,
+        indent + (i ? 2 : 0),
+        (i ? '' : command) + chunk + (i + 1 === chunks.length ? (close ? ' -- cycle;' : ';') : '')
+      )
+    );
+    return;
+  }
   const plot = /^(.*?)plot coordinates \{([^}]*)\}(.*)$/s.exec(path);
   if (plot) {
     tikzPush(lines, indent, command + plot[1] + 'plot coordinates {');
@@ -677,6 +711,81 @@ function tikzAppendPath(lines, indent, command, path) {
   for (const part of parts.slice(1, -1)) tikzPush(lines, indent + 2, part);
   if (parts.length > 1) tikzPush(lines, indent + 2, parts.at(-1) + ';');
   else lines[lines.length - 1] += ';';
+}
+function tikzPreferResolvedGeometry(it, def) {
+  const H = HyperGeometry;
+  if (!def || !['geodesic', 'segment', 'ray', 'polygon'].includes(def.kind)) return false;
+  if (hasTikzCurveDecorations(it, 'paper') || it.clipPoints?.length > 2) return true;
+  if (def.kind !== 'polygon' && tikzDiameterLike(def.points.map((ref) => ref.point))) return false;
+  const geo = it.geo || it.geodesic;
+  if (def.kind === 'geodesic' && geo && (geo.diameter || Math.abs(geo.r) > 50)) return false;
+  if (geo && !geo.diameter && (!Number.isFinite(geo.r) || Math.abs(geo.r) > 15)) return true;
+  if (def.kind === 'polygon') {
+    for (const side of it.sides || []) {
+      if (!side.a || !side.b) continue;
+      const carrier = H.geodesicFromPoints(side.a, side.b);
+      if (carrier.diameter || !Number.isFinite(carrier.r) || Math.abs(carrier.r) > 15) return true;
+    }
+  }
+  // Explicit ideal endpoints have their own safe carrier calculation below.
+  return (
+    (def.kind !== 'geodesic' || def.extend === true) &&
+    def.points.some((ref) => {
+      const p = ref.point;
+      return p && Math.hypot(p.x, p.y) >= 0.97;
+    })
+  );
+}
+function tikzEmitResolvedCurve(lines, indent, it, style) {
+  const H = HyperGeometry;
+  if (it.kind === 'polygon') {
+    const points = it.points || [];
+    if (it.mark)
+      tikzAppendPath(
+        lines,
+        indent,
+        `\\draw[hypPolygonStyle,${style}] `,
+        `${tikzCoordinates([...points, points[0]]).replace(/ /g, ' -- ')} -- cycle`
+      );
+    else if (it.sides && hasTikzCurveDecorations(it, 'paper'))
+      for (const side of it.sides)
+        tikzAppendPath(
+          lines,
+          indent,
+          `\\draw[hypPolygonStyle,${style}] `,
+          `plot coordinates {${tikzCoordinates(side.points)}}`
+        );
+    else tikzCall(lines, indent, 'hypPolygon', style, [tikzCoordinates(points)]);
+    return true;
+  }
+  let branches = [],
+    r = null;
+  if (it.id && typeof resolve === 'function' && typeof worldResult === 'function')
+    r = worldResult(resolve(it.id));
+  if (r && typeof samplesFor === 'function') branches = samplesFor(r);
+  else if (it.kind === 'geodesic') branches = [it.geo.endpoints];
+  else {
+    const [a, b] = it.definition.points.map((ref) => ref.point),
+      geo = it.geo || it.geodesic,
+      z =
+        it.kind === 'ray'
+          ? it.b ||
+            geo.endpoints.reduce((best, p) =>
+              H.abs2(H.sub(p, b)) < H.abs2(H.sub(best, b)) ? p : best
+            )
+          : b;
+    branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
+  }
+  for (const branch of branches) {
+    const points = branch.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+      side = H.circularArcFromPoints(points),
+      path =
+        side && Number.isFinite(side.radius) && Math.abs(side.radius) < 50
+          ? tikzTilingSide({ ...it, ...side })
+          : `plot coordinates {${tikzCoordinates(points)}}`;
+    tikzAppendPath(lines, indent, `\\draw[hypGeodesicStyle,${style}] `, path);
+  }
+  return true;
 }
 function tikzDiameterLike(points) {
   if (!points || points.length < 2) return false;
@@ -769,8 +878,16 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     if (note) tikzPush(lines, nesting, '% ' + note);
     const def = tikzDefinitionForItem(it),
       names = def ? def.points.map((_, i) => registry.name(def, i)) : [],
-      named = names.length && names.every(Boolean),
-      namedType = named && def.kind;
+      named = names.length && names.every(Boolean);
+    if (model === 'disk' && tikzPreferResolvedGeometry(it, def)) {
+      if (tikzEmitResolvedCurve(lines, nesting, it, s)) {
+        if (clippedMatter) {
+          nesting -= 2;
+          tikzPush(lines, nesting, String.raw`\end{scope}`);
+        }
+        continue;
+      }
+    }
     if (it.kind === 'point' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
       if (named) tikzCall(lines, nesting, 'hypPoint', s, [names[0]]);
       else
@@ -861,9 +978,8 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             `plot coordinates {${tikzCoordinates(side.points)}}`
           );
       else if (named)
-        tikzCall(lines, nesting, 'hypPolygon', s, [
-          names.map((name) => '(' + name + ')').join(' '),
-        ]);
+        for (const [i, name] of names.entries())
+          tikzCall(lines, nesting, 'hypSegment', s, [name, names[(i + 1) % names.length]]);
       else tikzCall(lines, nesting, 'hypPolygon', s, [tikzCoordinates(pts)]);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
@@ -967,12 +1083,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     if (it.kind === 'tilePolygon' && it.filled)
       drawTikzTileFill(lines, nesting, it, preset, tikzTilingSide, s);
     else if (it.kind === 'tilePolygon' && it.outline)
-      tikzAppendPath(
-        lines,
-        nesting,
-        `\\draw[hypArcStyle,${s}] `,
-        it.sides.map((side, i) => tikzTilingSide(side, i === 0)).join(' ') + ' -- cycle'
-      );
+      tikzAppendPath(lines, nesting, `\\draw[hypArcStyle,${s}] `, tikzTilingPath(it.sides, true));
     else if (it.kind === 'tileArc' || it.kind === 'tileLine')
       tikzAppendPath(lines, nesting, `\\draw[hypArcStyle,${s}] `, tikzTilingSide(it));
   }
@@ -991,7 +1102,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
   );
 }
 function drawTikzTileFill(lines, indent, it, preset, side) {
-  const path = it.sides.map((s, i) => side(s, i === 0)).join(' ') + ' -- cycle',
+  const path = tikzTilingPath(it.sides, true),
     raw = it.fillColor ?? effectiveColorOf(it, preset),
     colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
   tikzAppendPath(
@@ -1852,6 +1963,8 @@ function usesTikzDecorationsForItems(items, preset) {
           'tileArc',
           'tileLine',
           'geodesic',
+          'segment',
+          'ray',
           'polygon',
           'circle',
           'hypercycle',
