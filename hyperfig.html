@@ -25918,7 +25918,7 @@ function polygonClick(ev) {
   const p = ensurePoint(ev, z);
   if (steps[steps.length - 1] !== p) {
     steps.push(p);
-    polygonCreatedPoints.push({ id: p, created: !before.has(p) });
+    polygonCreatedPoints.push({ id: p, created: !before.has(p), historyLength: history.length });
   }
   toolInstruction(nextToolInstruction());
   schedule();
@@ -25935,12 +25935,18 @@ function polygonBackspace() {
   // A point created by the click has its own ordinary undo entry. Pop only that entry,
   // rather than making a second history record for deleting the point again here.
   const removable =
-    last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id));
-  if (removable) {
+      last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id)),
+    creationIsCurrent = last.historyLength === history.length && future.length === 0;
+  if (removable && creationIsCurrent) {
     undo();
-    // restore() does not retain construction state; the prefix is still an in-progress polygon.
+    // restore() filters missing point IDs; keep the valid prefix explicitly.
     steps = remaining;
     polygonCreatedPoints = remainingCreated;
+  } else if (removable) {
+    // A later edit or undo/redo owns the current history tail. Remove only this point.
+    const before = snapshot();
+    state.objects = state.objects.filter((o) => o.id !== id);
+    commit(before);
   }
   if (steps.length) toolInstruction(nextToolInstruction());
   else cancelPolygon();

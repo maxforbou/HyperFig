@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Removing a polygon vertex with Backspace no longer undoes unrelated later edits; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
 - Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
 - Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
 - Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.

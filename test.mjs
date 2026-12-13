@@ -24455,6 +24455,97 @@ test('Round 109 Backspace removes a pending vertex without losing polygon histor
   }
 });
 
+test('Round 109 Backspace preserves committed edits after polygon vertices', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z, button = 'left') => {
+    const p = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        s = toScreen(H.C(...z));
+      return { x: r.left + s.x, y: r.top + s.y };
+    }, z);
+    await page.mouse.click(p.x, p.y, { button });
+    await waitForInteraction(page);
+  };
+  try {
+    await page.evaluate(() => {
+      HyperFig.state.objects = [];
+      HyperFig.state.nextId = 1;
+      history = [];
+      future = [];
+      steps = [];
+      polygonCreatedPoints = [];
+      polygonUndoContext = null;
+      setPolygonMode('vertices');
+      setTool('polygon');
+      fitView();
+      HyperFig.render();
+    });
+    await waitForInteraction(page);
+    for (const z of [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ])
+      await clickModel(z);
+    const ids = await page.evaluate(() => ({
+      first: state.objects[0].id,
+      second: state.objects[1].id,
+    }));
+    await page.evaluate((id) => {
+      HyperFig.selected = new Set([id]);
+      HyperFig.updateInspector();
+    }, ids.first);
+    const label = page.locator('#inspector > label:first-child input');
+    await label.fill('Q');
+    await label.press('Tab');
+    await page.waitForFunction((id) => objectById(id).label === 'Q', ids.first);
+    assert((await page.evaluate(() => history.length)) === 3, 'the rename is a committed edit');
+
+    const centreBefore = await page.evaluate(() => history.length);
+    await page.locator('#centreSelectionBtn').click();
+    await page.waitForFunction(
+      (before) => history.length > before && !centreAnimation,
+      centreBefore
+    );
+    assert(
+      await page.evaluate(() => objectById(state.objects[0].id).label === 'Q'),
+      'Centre on selection commits without altering the rename'
+    );
+
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), ids.second);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).label === 'Q' && steps.length === 1 && future.length === 0,
+        ids.first
+      ),
+      'the other edit survives and Backspace deletes the point without leaving an orphan'
+    );
+    const centro = await page.evaluate(() => ({ ...state.view.motion }));
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id) !== null, ids.second);
+    assert(
+      await page.evaluate(
+        ({ first, second, motion }) => {
+          const a = objectById(first);
+          return (
+            a.label === 'Q' &&
+            steps.length === 2 &&
+            steps[0] === first &&
+            steps[1] === second &&
+            state.objects.every((o) => o.type === 'point' || !o.parents.includes(second)) &&
+            JSON.stringify(state.view.motion) === JSON.stringify(motion)
+          );
+        },
+        { first: ids.first, second: ids.second, motion: centro }
+      ),
+      'undo restores the point and pending prefix while retaining the rename and view change'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
