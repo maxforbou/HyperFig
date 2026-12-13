@@ -258,6 +258,7 @@ function pickFromEvent(ev) {
   return { id: pickAtScreenPoint(p), p };
 }
 function measureClick(ev) {
+  reconcileMeasurementPicks();
   if (measureAnglePolygonId && measurePlan() === 'angle') {
     const picked = pickFromEvent(ev),
       polygon = objectById(measureAnglePolygonId),

@@ -257,6 +257,8 @@ function startNewAutosave() {
   hideAutosaveBanner();
   autosaveSuppressed = false;
   stopAllParameters();
+  resetMeasurementPicks();
+  resetMeasurementPicks();
   state = initialState();
   activeFileName = null;
   activeFileFormat = 'json';

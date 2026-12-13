@@ -29,6 +29,17 @@ function keepPolygonForNextAngle(polygonId) {
 function stopRepeatedPolygonAngle() {
   measureAnglePolygonId = null;
 }
+function resetMeasurementPicks() {
+  steps = [];
+  pendingSegment = null;
+  stopRepeatedPolygonAngle();
+}
+function reconcileMeasurementPicks() {
+  if (measureAnglePolygonId && objectById(measureAnglePolygonId)?.type !== 'polygon')
+    stopRepeatedPolygonAngle();
+  if (pendingSegment && !objectById(pendingSegment)) pendingSegment = null;
+  if (steps.some((id) => !objectById(id))) steps = [];
+}
 function addPolygonVertexAngle(polygonId, pointId) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),

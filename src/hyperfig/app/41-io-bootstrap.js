@@ -978,6 +978,7 @@ function loadScene(text) {
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
   const fresh = initialState();
+  resetMeasurementPicks();
   state = {
     ...fresh,
     ...data,
@@ -1583,7 +1584,10 @@ function bindUI() {
     syncPlacementControls();
     toolInstruction(nextToolInstruction());
   });
-  $('measureMode').addEventListener('change', () => toolInstruction(nextToolInstruction()));
+  $('measureMode').addEventListener('change', () => {
+    resetMeasurementPicks();
+    toolInstruction(nextToolInstruction());
+  });
   $('circleMode').addEventListener('change', () => toolInstruction(nextToolInstruction()));
   for (const id of ['regularPolygonSides', 'regularPolygonAngle'])
     $(id).addEventListener('input', regularPolygonOptionsChanged);
