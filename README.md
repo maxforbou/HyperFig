@@ -3,7 +3,11 @@
 HyperFig makes precise figures in the hyperbolic plane and exports them as SVG or TikZ for LaTeX papers and talks.
 It is a single offline HTML file: no installation, no server, no network access.
 
-**Open it:** download the repository and open `hyperfig.html` in a browser, or host the files on any static web page.
+**Try it online:** [HyperFig](https://maxforbou.github.io/HyperFig/hyperfig.html) ·
+[HyperTrig](https://maxforbou.github.io/HyperFig/hypertrig.html) ·
+[Documentation](https://maxforbou.github.io/HyperFig/docs.html)
+
+**Use it offline:** download the repository and open `hyperfig.html` in a browser, or host the files on any static web page.
 
 ## What it draws
 
