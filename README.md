@@ -106,4 +106,4 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 ## Licence
 
 MIT, © 2026 Maxime Fortier Bourque; see [LICENSE](LICENSE).
-HyperFig bundles [KaTeX](https://katex.org) (MIT, © Khan Academy and other contributors) for typesetting labels.
+HyperFig and HyperTrig both bundle [KaTeX](https://katex.org) 0.16.25 (MIT, © Khan Academy and other contributors) for typesetting labels; the shared copy is `src/shared/katex-0.16.25.html`.
