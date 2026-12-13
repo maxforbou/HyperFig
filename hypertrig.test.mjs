@@ -346,6 +346,7 @@ if(pwPath) test('Round 107 compact actions and TikZ weights',async()=>{
   assert(tex.includes('gtri construction/.style={gray,line width=0.4pt}'));
   assert(tex.includes('[gtri boundary] (0,0)'));
   await page.locator('#identityDetails summary').click();
+  await page.waitForFunction(()=>localStorage.getItem('hypertrig.identitiesOpen')==='1');
   await page.reload();await page.waitForFunction(()=>window.GTRIPage);
   assert(await page.locator('#identityDetails').evaluate(e=>e.open),'Identities remember the open state');
   assert(!errors.length,errors.join(' | '));
