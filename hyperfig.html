@@ -854,6 +854,8 @@ function startNewAutosave() {
   hideAutosaveBanner();
   autosaveSuppressed = false;
   stopAllParameters();
+  resetMeasurementPicks();
+  resetMeasurementPicks();
   state = initialState();
   activeFileName = null;
   activeFileFormat = 'json';
@@ -11781,7 +11783,7 @@ function restore(s) {
   state.name = keepName;
   state.dirty = !!oldDirty;
   selected.clear();
-  steps = [];
+  resetMeasurementPicks();
   renderCache.clear();
   saveMeasurementLabelPositions();
   syncUI();
@@ -11870,6 +11872,7 @@ if (typeof window !== 'undefined')
       return state;
     },
     set state(v) {
+      resetMeasurementPicks();
       state = v;
     },
     get selected() {
@@ -16615,6 +16618,17 @@ function keepPolygonForNextAngle(polygonId) {
 function stopRepeatedPolygonAngle() {
   measureAnglePolygonId = null;
 }
+function resetMeasurementPicks() {
+  steps = [];
+  pendingSegment = null;
+  stopRepeatedPolygonAngle();
+}
+function reconcileMeasurementPicks() {
+  if (measureAnglePolygonId && objectById(measureAnglePolygonId)?.type !== 'polygon')
+    stopRepeatedPolygonAngle();
+  if (pendingSegment && !objectById(pendingSegment)) pendingSegment = null;
+  if (steps.some((id) => !objectById(id))) steps = [];
+}
 function addPolygonVertexAngle(polygonId, pointId) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),
@@ -16917,6 +16931,7 @@ function pickFromEvent(ev) {
   return { id: pickAtScreenPoint(p), p };
 }
 function measureClick(ev) {
+  reconcileMeasurementPicks();
   if (measureAnglePolygonId && measurePlan() === 'angle') {
     const picked = pickFromEvent(ev),
       polygon = objectById(measureAnglePolygonId),
@@ -20516,7 +20531,7 @@ function setTool(t) {
   snapMessageBackup = null;
   isoTransformPreviewId = null;
   tool = t;
-  steps = [];
+  resetMeasurementPicks();
   syncPolygonModeControls();
   syncTilingModeControls();
   updateToolOptions();
@@ -27711,6 +27726,7 @@ function loadScene(text) {
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
   const fresh = initialState();
+  resetMeasurementPicks();
   state = {
     ...fresh,
     ...data,
@@ -28316,7 +28332,10 @@ function bindUI() {
     syncPlacementControls();
     toolInstruction(nextToolInstruction());
   });
-  $('measureMode').addEventListener('change', () => toolInstruction(nextToolInstruction()));
+  $('measureMode').addEventListener('change', () => {
+    resetMeasurementPicks();
+    toolInstruction(nextToolInstruction());
+  });
   $('circleMode').addEventListener('change', () => toolInstruction(nextToolInstruction()));
   for (const id of ['regularPolygonSides', 'regularPolygonAngle'])
     $(id).addEventListener('input', regularPolygonOptionsChanged);

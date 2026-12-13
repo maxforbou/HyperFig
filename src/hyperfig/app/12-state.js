@@ -243,7 +243,7 @@ function restore(s) {
   state.name = keepName;
   state.dirty = !!oldDirty;
   selected.clear();
-  steps = [];
+  resetMeasurementPicks();
   renderCache.clear();
   saveMeasurementLabelPositions();
   syncUI();
@@ -332,6 +332,7 @@ if (typeof window !== 'undefined')
       return state;
     },
     set state(v) {
+      resetMeasurementPicks();
       state = v;
     },
     get selected() {

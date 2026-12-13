@@ -209,7 +209,7 @@ function setTool(t) {
   snapMessageBackup = null;
   isoTransformPreviewId = null;
   tool = t;
-  steps = [];
+  resetMeasurementPicks();
   syncPolygonModeControls();
   syncTilingModeControls();
   updateToolOptions();

@@ -110,6 +110,32 @@ function close(actual, expected, eps = 1e-8, msg = '') {
 function assert(v, msg = 'assertion failed') {
   if (!v) throw Error(msg);
 }
+async function throttleBrowserPage(page) {
+  const rate = Math.max(1, Number(process.env.HF_CPU_THROTTLE) || 1);
+  if (rate > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+  }
+}
+async function waitForInteraction(page) {
+  await page.waitForFunction(
+    () =>
+      (typeof renderQueued === 'undefined' || !renderQueued) &&
+      (typeof renderDirty === 'undefined' || !renderDirty) &&
+      (typeof centreAnimation === 'undefined' || !centreAnimation)
+  );
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+}
+async function waitForPrompt(page, expected) {
+  await page.waitForFunction(
+    (text) =>
+      document.getElementById('toolInstruction')?.textContent.includes(text) ||
+      document.getElementById('status')?.textContent.includes(text),
+    expected
+  );
+}
 async function waitAutosave(page, predicate) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const record = await page.evaluate(() => readAutosave());
@@ -3132,6 +3158,7 @@ else {
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
       });
+      await throttleBrowserPage(page);
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
       await page.waitForFunction(() => window.HyperFig && HyperFig.state);
       await page.evaluate(() => HyperFig.syncUI());
@@ -4543,7 +4570,7 @@ else {
         fitView();
       });
       await page.selectOption('#gridMode', 'horocyclic');
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       let pt = await canvasPoint([1, 0]);
       await page.mouse.click(pt.x, pt.y);
       await page.waitForFunction(() => steps.length === 1 && objectById(steps[0])?.ideal);
@@ -4600,7 +4627,7 @@ else {
         setTool('horocycle');
         fitView();
       });
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       pt = await canvasPoint([1, 0], 3);
       await page.mouse.click(pt.x, pt.y);
       await page.waitForFunction(() => steps.length === 1 && objectById(steps[0])?.ideal);
@@ -6640,10 +6667,10 @@ else {
       await page.click('[data-tool="polygon"]');
       for (const [x, y] of sq) {
         await page.mouse.click(x, y);
-        await page.waitForTimeout(60);
+        await waitForInteraction(page);
       }
       await page.mouse.move(360, 300);
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       const band = await page.evaluate(() => ({
         rubber: !!document.querySelector('[data-preview="poly-rubber"]'),
         close: !!document.querySelector('[data-preview="poly-close"]'),
@@ -6689,7 +6716,7 @@ else {
         [400, 350],
       ]) {
         await page.mouse.click(x, y);
-        await page.waitForTimeout(60);
+        await waitForInteraction(page);
       }
       await page.mouse.dblclick(400, 350);
       await page.waitForTimeout(150);
@@ -6711,7 +6738,7 @@ else {
         [410, 370],
       ]) {
         await page.mouse.click(x, y);
-        await page.waitForTimeout(60);
+        await waitForInteraction(page);
       }
       await page.keyboard.press('Enter');
       await page.waitForTimeout(150);
@@ -6732,7 +6759,7 @@ else {
         [460, 270],
       ]) {
         await page.mouse.click(x, y);
-        await page.waitForTimeout(60);
+        await waitForInteraction(page);
       }
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);
@@ -6779,7 +6806,7 @@ else {
       const onPath = async (type, index, f) => ({ curveType: type, index, f });
       const measure = async (clicks) => {
         await page.click('[data-tool="measure"]');
-        await page.waitForTimeout(50);
+        await waitForInteraction(page);
         for (const q of clicks) {
           const at = q.polygonInterior
             ? await page.evaluate(() => {
@@ -6815,7 +6842,7 @@ else {
           await page.mouse.click(at.x, at.y);
           await page.waitForTimeout(110);
         }
-        await page.waitForTimeout(100);
+        await waitForInteraction(page);
       };
       // two points
       await build(() => {
@@ -7024,7 +7051,7 @@ else {
           return { x: vb.left + screen.x, y: vb.top + screen.y };
         }, i);
       await page.click('[data-tool="measure"]');
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       const a = await pnt(0),
         b2 = await pnt(1);
       await page.mouse.click(a.x, a.y);
@@ -7049,7 +7076,7 @@ else {
       assert(made.selected.length === 1, 'and its row (object) is selected');
       // the switch removes it from the figure; turning it back on restores it
       await page.uncheck('.measure-show');
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(() => document.querySelectorAll('[data-annotation="1"]').length === 0),
         'the switch must remove the annotation'
@@ -7389,7 +7416,7 @@ else {
         fr.commit();
         fr.render();
       });
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       // a shown measurement's mark takes no pointer: its own path is transparent to picking
       assert(
         await page.evaluate(() => {
@@ -7438,7 +7465,7 @@ else {
       await page.mouse.move(pos.x, pos.y);
       await page.mouse.down();
       await page.mouse.move(pos.x + 90, pos.y + 50, { steps: 8 });
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       const during = await panelRows();
       assert(
         during !== before2,
@@ -7522,7 +7549,7 @@ else {
         'the Selection inspector has no duplicate default-style selectors'
       );
       await page.click('[data-tab="layers"]');
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       assert(
         (await page.evaluate(
           () => document.querySelector('.tab[aria-selected="true"]').dataset.tab
@@ -7549,7 +7576,7 @@ else {
       await page.locator('#textEditorInput').fill('the geodesic $\\gamma$');
       await page.keyboard.press('Shift+Enter');
       await page.keyboard.type('has length $\\log 2$');
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(150);
       const made = await page.evaluate(() => {
@@ -8734,7 +8761,7 @@ else {
         '(2,3,6) is rejected inline by exact integer validation'
       );
       await page.mouse.click(400, 300);
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(
           () =>
@@ -9624,7 +9651,7 @@ else {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       });
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       const live = await page.evaluate(
         ({ id, other, before }) => {
           const fr = HyperFig,
@@ -10054,6 +10081,14 @@ else {
       );
       assert(globalDecimal === '$1.32$', globalDecimal);
       await page.click('#tab-selection');
+      await waitForInteraction(page);
+      await page.waitForFunction(
+        (id) =>
+          activeTab === 'selection' &&
+          objectById(id)?.valueDisplay === 'decimal' &&
+          document.getElementById('valueDisplay')?.value === 'decimal',
+        setup.id
+      );
       await page.selectOption('#valueDisplay', 'exact');
       await page.waitForFunction((id) => objectById(id).valueDisplay === 'exact', setup.id);
       const specific = await page.evaluate(
@@ -10257,13 +10292,13 @@ else {
         }, scene.B)
       );
       await page.keyboard.up('Shift');
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       let selected = await page.evaluate(() => [...HyperFig.selected]);
       assert(
         selected.length === 2 && selected.includes(scene.A) && selected.includes(scene.B),
         'Shift-click adds rather than replaces: ' + JSON.stringify(selected)
       );
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       const marks = await page.evaluate(
         ({ A, B }) => {
           const q = (id) => ({
@@ -10320,10 +10355,10 @@ else {
       );
       await page.keyboard.press('Escape');
       await page.mouse.move(scene.a.x, scene.a.y);
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       const first = await page.evaluate(() => hoverCandidate);
       await page.keyboard.press('Space');
-      await page.waitForTimeout(40);
+      await waitForInteraction(page);
       const second = await page.evaluate(() => hoverCandidate);
       assert(
         first && second && first !== second,
@@ -10338,7 +10373,7 @@ else {
       await page.mouse.down();
       await page.mouse.move(x1, y1, { steps: 8 });
       await page.mouse.up();
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       selected = await page.evaluate(() => [...HyperFig.selected]);
       assert(
         selected.includes(scene.A) &&
@@ -10407,7 +10442,7 @@ else {
       await page.mouse.move(x, y);
       const before = await page.evaluate(() => ({ ...HyperFig.state.view }));
       await page.mouse.wheel(0, 120);
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       let after = await page.evaluate(() => ({ ...HyperFig.state.view }));
       assert(
         after.scale === before.scale && after.cy !== before.cy,
@@ -10443,7 +10478,7 @@ else {
       await page.keyboard.down('Control');
       await page.mouse.wheel(0, -80);
       await page.keyboard.up('Control');
-      await page.waitForTimeout(40);
+      await waitForInteraction(page);
       after = await page.evaluate(() => ({ ...HyperFig.state.view }));
       assert(
         after.scale > zoomBefore.view.scale && after.scale < zoomBefore.view.scale * 1.1,
@@ -10491,7 +10526,7 @@ else {
         'line-mode wheel events are normalized without a page-scale jump'
       );
       await page.mouse.wheel(0, 1e9);
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       const overlap = await page.evaluate(() => {
         const { w, h } = size(),
           c = toScreen(H.C()),
@@ -10514,7 +10549,7 @@ else {
         'Recentre appears after moving away from fit'
       );
       await page.click('#recentreBtn');
-      await page.waitForTimeout(40);
+      await waitForInteraction(page);
       const fitted = await page.evaluate(() => ({
         view: { ...HyperFig.state.view },
         fit: { ...fittedView },
@@ -10680,7 +10715,7 @@ else {
       await page.mouse.move(scene.mid.x, scene.mid.y + 2);
       await page.keyboard.down('Alt');
       await page.mouse.move(scene.mid.x + 2, scene.mid.y);
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       assert(
         (await page.locator('[data-snap-marker]').count()) === 0,
         'Alt temporarily suppresses the snap marker'
@@ -10699,6 +10734,72 @@ else {
         free.parents.length === 0 && free.mode !== 'onObject' && !free.exported,
         'Alt creates a free point and no snap furniture exports: ' + JSON.stringify(free)
       );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 108 measurement picks reset on tool, mode and scene changes', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      const setup = await page.evaluate(() => {
+        setTool('measure');
+        $('measureMode').value = 'angle';
+        $('measureMode').dispatchEvent(new Event('change', { bubbles: true }));
+        const fr = HyperFig,
+          a = fr.constructPoint(H.C()),
+          b = fr.constructPoint(H.C(0.4, 0)),
+          c = fr.constructPoint(H.C(0, 0.4)),
+          polygon = fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+        keepPolygonForNextAngle(polygon.id);
+        steps = ['removed'];
+        pendingSegment = 'removed';
+        fr.state.objects = [];
+        const nextA = fr.constructPoint(H.C()),
+          nextB = fr.constructPoint(H.C(0.4, 0)),
+          nextC = fr.constructPoint(H.C(0, 0.4));
+        fr.newObject('geodesic', { parents: [nextA.id, nextB.id] });
+        fr.newObject('geodesic', { parents: [nextA.id, nextC.id] });
+        fitView();
+        fr.render();
+        const p = toScreen(nextA.point ? nextA.point : resolve(nextA.id).point),
+          r = document.getElementById('canvas').getBoundingClientRect();
+        return { id: nextA.id, x: r.left + p.x, y: r.top + p.y };
+      });
+      await round104SettleView(page);
+      await page.evaluate((id) => {
+        const r = document.getElementById('canvas').getBoundingClientRect(),
+          p = toScreen(resolve(id).point);
+        measureClick({ clientX: r.left + p.x, clientY: r.top + p.y });
+      }, setup.id);
+      await page.waitForFunction(
+        (id) => steps.length === 1 && steps[0] === id && measureAnglePolygonId === null,
+        setup.id
+      );
+      assert(
+        await page.evaluate(() => pendingSegment === null),
+        'a deleted pending segment is discarded with the other stale picks'
+      );
+      for (const action of ['tool', 'mode', 'scene']) {
+        await page.evaluate((action) => {
+          steps = ['stale'];
+          pendingSegment = 'stale';
+          measureAnglePolygonId = 'stale';
+          if (action === 'tool') setTool('measure');
+          if (action === 'mode') {
+            $('measureMode').value = 'area';
+            $('measureMode').dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (action === 'scene') HyperFigApp.loadScene(saveText());
+        }, action);
+        assert(
+          await page.evaluate(
+            () => steps.length === 0 && pendingSegment === null && measureAnglePolygonId === null
+          ),
+          `${action} change clears all pending measurement state`
+        );
+      }
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
@@ -10775,7 +10876,7 @@ else {
         'Half-plane real-axis click also creates an ideal point'
       );
       await page.click('[data-tool="horocycle"]');
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       q = await at(H.C(0, -1));
       await page.mouse.click(q.x, q.y);
       const zero = await at(H.C());
@@ -10857,11 +10958,12 @@ else {
       await page.click('[data-tool="measure"]');
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.selectOption('#measureMode', 'angle');
-      for (const [kind, id] of [
-        ['point', 'A'],
-        ['geo', 'ab'],
-        ['geo', 'ac'],
+      for (const [kind, id, prompt] of [
+        ['point', 'A', 'Choose the vertex, then'],
+        ['geo', 'ab', 'Choose the second curve through the vertex.'],
+        ['geo', 'ac', 'Angle measured.'],
       ]) {
+        await round104SettleView(page);
         q = await page.evaluate(
           ({ kind, id }) => {
             const R = window.__angleCase,
@@ -10876,7 +10978,7 @@ else {
           { kind, id }
         );
         await page.mouse.click(q.x, q.y);
-        await page.waitForTimeout(45);
+        await waitForPrompt(page, prompt);
       }
       const angle = await page.evaluate(() => {
         const m = HyperFig.state.objects.find((o) => o.type === 'measure');
@@ -11053,7 +11155,7 @@ else {
         steps: 4,
       });
       await page.mouse.up();
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       await page.waitForFunction(
         (id) => objectById(id).labelOffset && Math.abs(objectById(id).labelOffset.dist - 14) > 1,
         ids.A
@@ -11318,7 +11420,7 @@ else {
             ((target.x + target.width / 2 - parent.x - parent.width / 2) * i) / 8,
           parent.y + parent.height / 2 + ((target.y - parent.y - parent.height / 2) * i) / 8
         );
-        await page.waitForTimeout(30);
+        await waitForInteraction(page);
       }
       assert(
         (await page.locator('.ctx-submenu').count()) === 1,
@@ -11340,7 +11442,7 @@ else {
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.evaluate(() => fitView());
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
       const before = await page.evaluate(() => ({
@@ -11348,7 +11450,7 @@ else {
         screenY: toScreen(H.C()).y,
       }));
       await page.mouse.wheel(0, 100);
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       const moved = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
@@ -11363,7 +11465,7 @@ else {
       assert(moved.scale === before.scale, 'wheel still pans rather than zooming');
       const trackBefore = moved.cy;
       await page.mouse.wheel(0, 7);
-      await page.waitForTimeout(35);
+      await waitForInteraction(page);
       close(
         await page.evaluate(() => HyperFig.state.view.cy),
         trackBefore - 7 / before.scale,
@@ -11780,7 +11882,7 @@ else {
           return { x: p.x + cv.left, y: p.y + cv.top };
         }, first.id);
         await page.mouse.click(q.x, q.y);
-        await page.waitForTimeout(50);
+        await waitForInteraction(page);
       }
       const measured = await page.evaluate(() => {
         const m = HyperFig.state.objects.filter((o) => o.type === 'measure').at(-1);
@@ -12138,7 +12240,7 @@ else {
         return { x: p.x + r.left, y: p.y + r.top };
       }, id);
       await page.mouse.click(q.x, q.y);
-      await page.waitForTimeout(35);
+      await waitForInteraction(page);
     };
     const mode = async (name) => {
       if ((await page.getAttribute('#toolStrip', 'data-tool')) !== 'newIsometry')
@@ -12342,7 +12444,7 @@ else {
         return { x: p.x + r.left, y: p.y + r.top };
       }, id);
       await page.mouse.click(q.x, q.y);
-      await page.waitForTimeout(35);
+      await waitForInteraction(page);
     };
     const mode = async (name) => {
       if ((await page.getAttribute('#toolStrip', 'data-tool')) !== 'newIsometry')
@@ -12611,7 +12713,7 @@ else {
     const clickEdit = async (id) => {
       await page.click('#menuBtn-edit');
       await page.click('#' + id);
-      await page.waitForTimeout(40);
+      await waitForInteraction(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -12704,7 +12806,7 @@ else {
         'nesting references the existing group once: ' + JSON.stringify(outer)
       );
       await page.keyboard.press('Control+Shift+g');
-      await page.waitForTimeout(40);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(
           ([outer, inner]) => !objectById(outer) && !!objectById(inner),
@@ -12808,7 +12910,7 @@ else {
       });
       await page.evaluate((scene) => HyperFigApp.loadScene(JSON.stringify(scene)), empty);
       await page.keyboard.press('Control+v');
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       const pasted = await page.evaluate(() => {
         const all = HyperFig.state.objects,
           groups = all.filter((o) => o.type === 'group'),
@@ -12859,7 +12961,7 @@ else {
         'fresh-scene paste selects the two grouped objects, not their external materialized centre'
       );
       await page.keyboard.press('Control+d');
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(
           () => HyperFig.state.objects.filter((o) => o.type === 'group').length === 4
@@ -13481,7 +13583,7 @@ else {
       for (const key of modifiers) await page.keyboard.down(key);
       await page.mouse.click(q.x, q.y);
       for (const key of modifiers.reverse()) await page.keyboard.up(key);
-      await page.waitForTimeout(70);
+      await waitForInteraction(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -13533,7 +13635,7 @@ else {
       );
       await clickMember(ids.seg);
       await page.keyboard.press('Control+d');
-      await page.waitForTimeout(70);
+      await waitForInteraction(page);
       const duplicated = await page.evaluate((original) => {
         const copy = HyperFig.state.objects.find((o) => o.type === 'group' && o.id !== original),
           members = [...groupDescendants(copy.id)].filter((id) => id !== copy.id);
@@ -13568,7 +13670,7 @@ else {
       await page.waitForFunction(
         () => document.getElementById('message').textContent === 'Centred on selection.'
       );
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
     };
     const gesture = async (start, end, shift = false) => {
       await page.keyboard.down('Alt');
@@ -13660,7 +13762,7 @@ else {
         const z = sceneMotionPoint(HyperFig.resolve(id).point);
         return Math.hypot(z.x, z.y) < 1e-12;
       }, ids.B);
-      await page.waitForTimeout(100);
+      await waitForInteraction(page);
       assert(
         await page.evaluate((id) => {
           const p = document.querySelector('.point[data-id="' + id + '"]'),
@@ -16202,7 +16304,7 @@ else {
         pan1.cx > pan0.cx && pan1.scale === pan0.scale,
         'horizontal scrollbar changes pan, not scale'
       );
-      await page.waitForTimeout(30);
+      await waitForInteraction(page);
       const thumb = Number(await page.locator('#viewScrollXInput').inputValue());
       const expectedThumb = await page.evaluate(() => {
         const [min, max] = viewScrollLimits('x');
@@ -16225,7 +16327,7 @@ else {
       await page.keyboard.press('Home');
       await page.waitForFunction(() => document.getElementById('viewScrollYInput').value === '0');
       await page.keyboard.press('End');
-      await page.waitForTimeout(30);
+      await waitForInteraction(page);
       const endThumb = Number(await page.locator('#viewScrollYInput').inputValue());
       const expectedEndThumb = await page.evaluate(() => {
         const [min, max] = viewScrollLimits('y');
@@ -18964,7 +19066,7 @@ else {
   });
 
   const round96At = async (page, z, hover = false) => {
-    await page.waitForTimeout(100);
+    await waitForInteraction(page);
     const at = await page.evaluate((z) => {
       const p = toScreen(z),
         r = document.getElementById('canvas').getBoundingClientRect();
@@ -18972,7 +19074,7 @@ else {
     }, z);
     if (hover) await page.mouse.move(at.x, at.y);
     else await page.mouse.click(at.x, at.y);
-    await page.waitForTimeout(65);
+    await waitForInteraction(page);
   };
 
   test('Round 96 automatic distance waits for Enter/Escape or a third point, with persistent visibility controls', async () => {
@@ -19007,7 +19109,7 @@ else {
         'two points stay an ephemeral pending distance: ' + JSON.stringify(got)
       );
       await page.keyboard.press('Enter');
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       got = await page.evaluate(() => {
         const m = HyperFig.state.objects.at(-1);
         return {
@@ -19030,7 +19132,7 @@ else {
         () => HyperFig.state.objects.filter((o) => o.type === 'measure').length
       );
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(
           (before) =>
@@ -19195,12 +19297,12 @@ else {
         [1920, 1080],
       ]) {
         await page.setViewportSize({ width, height });
-        await page.waitForTimeout(100);
+        await waitForInteraction(page);
         await page.click('[data-tool="fundamental"]');
         await page.click('[data-tab="group"]');
         for (const source of ['known', 'custom']) {
           await page.selectOption('#domainPreset', source);
-          await page.waitForTimeout(35);
+          await waitForInteraction(page);
           const q = await page.evaluate(() => {
             const strip = document.getElementById('toolStrip'),
               footer = document.getElementById('status').getBoundingClientRect();
@@ -19441,7 +19543,7 @@ else {
 
   async function pilot1ClickScreen(page, q) {
     await page.mouse.click(q.x, q.y);
-    await page.waitForTimeout(25);
+    await waitForInteraction(page);
   }
   async function pilot1ClickModel(page, z) {
     const q = await page.evaluate((z) => {
@@ -20130,7 +20232,7 @@ else {
           if (crossed) await page.locator('#gtCrossed').check();
           for (let k = 0; k < 3; k++) await page.locator('#gtQ' + k).fill(String(vertices[k]));
           await page.locator('#gtSolve').click();
-          await page.waitForTimeout(60);
+          await waitForInteraction(page);
           const out = await page.evaluate(() => {
             const t = gtriToolState(),
               s = t.result.solutions[0],
@@ -20322,12 +20424,12 @@ else {
   async function pilot2Click(page, x, y) {
     const q = await pilot2Screen(page, x, y);
     await page.mouse.click(q.x, q.y);
-    await page.waitForTimeout(40);
+    await waitForInteraction(page);
   }
   async function pilot2Move(page, x, y) {
     const q = await pilot2Screen(page, x, y);
     await page.mouse.move(q.x, q.y);
-    await page.waitForTimeout(45);
+    await waitForInteraction(page);
   }
   async function pilot2Reset(page) {
     await page.evaluate(() => {
@@ -20349,7 +20451,7 @@ else {
     await page.click('[data-tool="polygon"]');
     await page.evaluate(() => setToolOptionsOpen(true));
     await page.click('#polygonRegularMode');
-    await page.waitForTimeout(60);
+    await waitForInteraction(page);
   }
 
   test('Pilot 2 tool ordering, accessible name, compact options and invalid input keep ghosts and scenes empty', async () => {
@@ -20442,7 +20544,7 @@ else {
         );
       }
       await page.fill('#regularPolygonAngle', '0');
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       const valid = await page.evaluate(() => ({
         ghost: document.querySelectorAll('[data-placement-ghost="regularPolygon"]').length,
         objects: HyperFig.state.objects.length,
@@ -20754,7 +20856,7 @@ else {
       );
       await pilot2Click(page, 0, 0);
       await page.click('[data-tool="point"]');
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       assert(
         await page.evaluate(
           () =>
@@ -20970,7 +21072,7 @@ else {
             objectById(id).override?.color === `palette:${n - 1}`,
           { id: setup.id, n }
         );
-        await page.waitForTimeout(80);
+        await waitForInteraction(page);
         return capture();
       };
       const check = (out, n, colour, hex) => {
@@ -21488,10 +21590,8 @@ else {
       await page.waitForFunction(
         () => document.querySelector('#gtDiagram').dataset.activeFeature === 'α'
       );
-      assert(
-        await page
-          .locator('#gtDiagram [data-gd-feature="α"] .gtri-feature-label')
-          .evaluate((e) => e.closest('.is-active') !== null)
+      await page.waitForSelector(
+        '#gtDiagram .gtri-diagram-feature.is-active[data-gd-feature="α"] .gtri-feature-label'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -21517,7 +21617,7 @@ else {
           { width: 1440, height: 900 },
         ]) {
           await page.setViewportSize(v);
-          await page.waitForTimeout(100);
+          await waitForInteraction(page);
           const out = await page.evaluate(() => {
             const strip = document.getElementById('toolStrip'),
               leaves = [
@@ -21859,7 +21959,7 @@ else {
       await page.mouse.move(p.x + 23, p.y + 16, { steps: 5 });
       await page.mouse.up();
       for (const key of modifiers.reverse()) await page.keyboard.up(key);
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       return during;
     };
     const reset = async (model) => {
@@ -21878,7 +21978,7 @@ else {
         HyperFig.constructPoint(H.C(-0.4, -0.2));
         HyperFig.render();
       }, model);
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
     };
     const motion = () => page.evaluate(() => JSON.stringify(HyperFig.state.view.motion || null));
     const historyCount = () => page.evaluate(() => history.length);
@@ -21980,7 +22080,7 @@ else {
       );
       const p = await place({ x: 0.16, y: 0.07 });
       await page.mouse.click(p.x, p.y);
-      await page.waitForTimeout(60);
+      await waitForInteraction(page);
       const afterClick = await page.evaluate(() => ({
         objects: HyperFig.state.objects.length,
         selected: [...HyperFig.selected],
@@ -22027,7 +22127,7 @@ else {
       await page.keyboard.down('Control');
       await page.mouse.wheel(0, -100);
       await page.keyboard.up('Control');
-      await page.waitForTimeout(50);
+      await waitForInteraction(page);
       assert(
         (await page.evaluate(() => state.view.scale)) > zoomBefore,
         'wheel zoom still works in move mode'
@@ -22454,7 +22554,7 @@ else {
           { x, y }
         );
         await page.mouse.click(q.x, q.y);
-        await page.waitForTimeout(25);
+        await waitForInteraction(page);
       };
       for (const [x, y] of [
         [-0.3, -0.1],
@@ -22984,7 +23084,7 @@ else {
               await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
               await page.mouse.wheel(0, -80);
               await page.keyboard.up('Control');
-              await page.waitForTimeout(60);
+              await waitForInteraction(page);
             }
             await page.evaluate(() => document.activeElement?.blur());
             for (const axis of ['X', 'Y']) {
@@ -23056,7 +23156,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
           steps: 6,
         });
         await page.mouse.up();
-        await page.waitForTimeout(60);
+        await waitForInteraction(page);
         const result = await page.evaluate(
           (axis) => ({
             model: axis === 'X' ? state.view.cx : state.view.cy,
@@ -23095,7 +23195,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
     await page.click('#regularPolygonPlaceCentre');
     await page.click('#tab-selection');
     await page.selectOption('#ovFill', 'light');
-    await page.waitForTimeout(100);
+    await waitForInteraction(page);
     return page.evaluate(() => HyperFig.state.objects.find((o) => o.type === 'polygon').id);
   };
 
@@ -23120,7 +23220,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
         };
       }, polygon);
       await page.mouse.click(position.interior.x, position.interior.y, { button: 'right' });
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       assert(
         await page.locator('#contextMenu').count(),
         'right-click inside a filled polygon opens its context menu'
@@ -23131,7 +23231,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
       );
       await page.evaluate(() => closeContextMenu());
       await page.mouse.click(position.edge.x, position.edge.y, { button: 'right' });
-      await page.waitForTimeout(80);
+      await waitForInteraction(page);
       assert(await page.locator('#contextMenu').count(), 'the polygon edge keeps its context menu');
       assert(
         (await page.evaluate(() => HyperFig.state.objects.length)) === position.count,
@@ -23158,7 +23258,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
         await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2, {
           button: 'right',
         });
-        await page.waitForTimeout(30);
+        await waitForInteraction(page);
         const after = await page.evaluate(() => ({
           objects: JSON.stringify(HyperFig.state.objects),
           steps: steps.length,
@@ -23320,6 +23420,7 @@ async function round107Launch() {
     page = await browser.newPage({ viewport: { width: 1024, height: 768 } }),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await throttleBrowserPage(page);
   await page.goto('file://' + path.join(root, 'hyperfig.html'));
   await page.waitForFunction(() => window.HyperFig && HyperFig.state);
   await page.evaluate(() => HyperFig.syncUI());

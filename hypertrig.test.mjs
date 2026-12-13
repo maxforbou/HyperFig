@@ -308,6 +308,7 @@ test('test hook and file format: the internal pattern is saved, older files stil
 });
 
 // ---- Round 12 (spec 3e) in the browser: the UI with angle 0 gives the engine's own solution ----
+async function waitForInteraction(page){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));}
 const pwPath=fs.existsSync(new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url))?new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url).href:null;
 async function withPage(fn){
  // The browser path and the platform override must be in place before Playwright is loaded.
@@ -315,7 +316,8 @@ async function withPage(fn){
  if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';
  const {chromium}=await import(pwPath);
  const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:820,height:760}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
- await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForTimeout(500);try{return await fn(page,errors);}finally{await browser.close();}}
+ if(Number(process.env.HF_CPU_THROTTLE||1)>1){const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.HF_CPU_THROTTLE)});}
+ await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));try{return await fn(page,errors);}finally{await browser.close();}}
 if(!pwPath)console.log('ok - spec 3e browser check skipped (no Playwright in .scratch)');
 if(pwPath) test('Round 107 compact actions and TikZ weights',async()=>{
  await withPage(async(page,errors)=>{
@@ -414,10 +416,10 @@ else test('spec 3e: entering a figure through the four-pattern UI with angle 0 g
    {pp:'IUU',ideal:[2],given:[0.9,0.7,null],internal:'IUA'},      // the other permutation
    {pp:'UUU',ideal:[],given:[0.9,0.9,0.9],internal:'UUU'}];       // no ideal pair
   for(const c of cases){
-   await page.click(`.pattern[data-pattern="${c.pp}"]`);await page.waitForTimeout(60);
+   await page.click(`.pattern[data-pattern="${c.pp}"]`);await waitForInteraction(page);
    for(const k of c.ideal)await page.evaluate(k=>window.GTRIPage.setIdeal(k,true),k);
    for(let i=0;i<3;i++)if(!c.ideal.includes(i)&&c.given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,c.given[i]]);
-   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(80);
+   await page.evaluate(()=>window.GTRIPage.solve());await waitForInteraction(page);
    const ui=await page.evaluate(()=>window.GTRIPage.state());
    // the engine, called with the same assumption (an internal pattern and the given data)
    const known=G.patterns.find(p=>p.name===c.internal);const ptn=known||{name:c.internal,types:[...c.internal],ideal:[...c.internal].filter(t=>t==='A').length,dof:3-[...c.internal].filter(t=>t==='A').length,crossable:[...c.internal].includes('U')};
@@ -548,7 +550,7 @@ test('× buttons act as presets of vertex modes and the conditional Crossed chec
   // crossing data entered through a × button gives the engine's crossed solution
   const cases=[['×IIU',[0.6,null,2.8,1.18,null,null],'IIU'],['×IUU',[null,0.4,2.8,1.52,null,null],'IUU'],['×UUU',[null,null,null,0.46,-1.56,2.38],'UUU']];
   for(const [btn,given,name] of cases){
-   await page.click(`.pattern[data-pattern="${btn}"]`);await page.waitForTimeout(80);
+   await page.click(`.pattern[data-pattern="${btn}"]`);await waitForInteraction(page);
    for(let i=0;i<6;i++)if(given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,given[i]]);
    await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
    const ui=await page.evaluate(()=>window.GTRIPage.state());
@@ -559,7 +561,7 @@ test('× buttons act as presets of vertex modes and the conditional Crossed chec
    assert(/crossed/.test(ui.status)||ui.solutions.length>0,`${btn}: ${ui.status}`);
   }
   // a cross-type message still comes from the × button path
-  await page.click('.pattern[data-pattern="×IIU"]');await page.waitForTimeout(80);
+  await page.click('.pattern[data-pattern="×IIU"]');await waitForInteraction(page);
   for(const [i,v] of [[0,'1.0'],[1,'0.8'],[5,'0.5']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
   assert((await page.evaluate(()=>window.GTRIPage.state().status)).length>0,'the × button must report what the engine says');
@@ -573,7 +575,7 @@ test('crossed-only misses offer a working switch with the supplementary angle',a
   await page.evaluate(()=>window.GTRIPage.solve());
   let ui=await page.evaluate(()=>window.GTRIPage.state());assert(ui.status.includes('No convex figure')&&ui.status.includes('×IUU')&&ui.status.includes('1.141593'),ui.status);
   assert.equal(await page.locator('#switchAlternative').textContent(),'Switch to ×IUU');
-  await page.click('#switchAlternative');await page.waitForTimeout(100);ui=await page.evaluate(()=>window.GTRIPage.state());
+  await page.click('#switchAlternative');await waitForInteraction(page);ui=await page.evaluate(()=>window.GTRIPage.state());
   assert(ui.crossed&&ui.solutions.length>0,ui.status);close(Array.from(ui.solutions[0].quantities)[0],Math.PI-2,1e-6);
   close(Number(await page.locator('#q0').inputValue()),Math.PI-2,1e-6);assert(!errors.length,errors.join(' | '));
  });
@@ -614,7 +616,7 @@ test('reduced pi fractions share the main app denominator and TeX rules',()=>{
 });
 test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fractions',async()=>{
  await withPage(async(page,errors)=>{
-  await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));await page.click('.pattern[data-pattern="III"]');await page.waitForSelector('#q0');for(const[i,v]of['pi/2','pi/4','pi/8'].entries())await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await page.waitForTimeout(80);
+  await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));await page.click('.pattern[data-pattern="III"]');await page.waitForSelector('#q0');for(const[i,v]of['pi/2','pi/4','pi/8'].entries())await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
   const out=await page.evaluate(()=>({canvas:document.getElementById('view').textContent,solutions:document.getElementById('solutions').textContent,identities:document.getElementById('identities').textContent,svg:figureSVG(currentFigure,0,true),tex:tikz(currentFigure,0),kleinTex:tikzKlein(currentFigure,0),decimal:GTRI.formatPiFraction(1.2)===null&&fmtAngle(1.2)}));
   for(const wanted of['α=π/2','β=π/4','γ=π/8']){assert(out.canvas.includes(wanted)&&out.svg.includes(wanted),`canvas/SVG missing ${wanted}: ${out.canvas}`);}
   for(const unwanted of['6π/12','3π/12'])for(const[name,text]of Object.entries({canvas:out.canvas,solutions:out.solutions,identities:out.identities,svg:out.svg,tex:out.tex,kleinTex:out.kleinTex}))assert(!text.includes(unwanted),`${name} contains ${unwanted}`);
@@ -632,7 +634,7 @@ test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and inv
  await withPage(async(page,errors)=>{
   assert.equal(await page.locator('.patterns .pattern').count(),7,'seven familiar pattern choices');
   for(const[width,height]of[[1024,768],[1280,800],[1440,900],[1920,1080]]){
-   await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);await page.setViewportSize({width,height});await page.waitForTimeout(60);
+   await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);await page.setViewportSize({width,height});await waitForInteraction(page);
    const gtriDiagramWidth=await page.locator('#gtriPanelDiagram').evaluate(e=>e.getBoundingClientRect().width);assert(gtriDiagramWidth>=140&&gtriDiagramWidth<=160.5,`panel diagram stays compact at ${width}: ${gtriDiagramWidth}`);
    const boxed=await page.evaluate(()=>{const v=document.getElementById('view').getBoundingClientRect(),s=document.querySelector('#view svg').getBoundingClientRect(),c=document.querySelector('#view svg circle').getBoundingClientRect(),caption=document.querySelector('#view .figcaption').getBoundingClientRect();return{v:{x:v.x,y:v.y,r:v.right,b:v.bottom},s:{x:s.x,y:s.y,r:s.right,b:s.bottom},c:{x:c.x,y:c.y,r:c.right,b:c.bottom},caption:{x:caption.x,y:caption.y,r:caption.right,b:caption.bottom},cols:getComputedStyle(document.getElementById('patterns')).gridTemplateColumns.split(' ').length,panel:document.getElementById('panel').getBoundingClientRect().width,exports:[document.getElementById('svgBtn').disabled,document.getElementById('tikzBtn').disabled],body:document.body.scrollHeight===innerHeight};});
    const inside=q=>q.x>=boxed.v.x-.5&&q.r<=boxed.v.r+.5&&q.y>=boxed.v.y-.5&&q.b<=boxed.v.b+.5;assert(inside(boxed.s)&&inside(boxed.c)&&inside(boxed.caption)&&boxed.body,`${width}: SVG, disk and caption stay in the view: ${JSON.stringify(boxed)}`);
@@ -654,7 +656,7 @@ test('Round 97 every canonical pattern is reachable in HyperTrig, derived from t
    if(crossed&&!name.includes('U'))continue;const vertices=crossed?ROUND97_CROSSED[name]:input;
    await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);
    await page.evaluate(()=>{for(let k=0;k<3;k++)GTRIPage.setMode(k,'I');GTRIPage.setCrossed(false);GTRIPage.setIdeal(0,false);GTRIPage.setIdeal(1,false);GTRIPage.setIdeal(2,false);for(let i=0;i<6;i++)GTRIPage.set(i,'');});
-   for(let k=0;k<3;k++)await page.locator(`[data-vertex-mode="${k}"][data-mode="${name[k]==='U'?'U':'I'}"]`).click();if(crossed)await page.locator('#crossed').check();for(let k=0;k<3;k++)await page.locator('#q'+k).fill(String(vertices[k]));await page.locator('#solveBtn').click();await page.waitForTimeout(50);
+   for(let k=0;k<3;k++)await page.locator(`[data-vertex-mode="${k}"][data-mode="${name[k]==='U'?'U':'I'}"]`).click();if(crossed)await page.locator('#crossed').check();for(let k=0;k<3;k++)await page.locator('#q'+k).fill(String(vertices[k]));await page.locator('#solveBtn').click();await waitForInteraction(page);
    const out=await page.evaluate(()=>({pattern:GTRIPage.state().internals,crossed:GTRIPage.state().crossed,diagram:document.getElementById('gtriPanelDiagram').dataset.pattern,solutions:GTRIPage.state().solutions,ideal:GTRIPage.state().ideal,status:GTRIPage.state().status}));
    assert.equal(out.pattern,name,`${crossed?'×':''}${name}: derived internal pattern`);assert.equal(out.crossed,crossed,`${crossed?'×':''}${name}: Crossed state`);assert.equal(out.diagram,(crossed?'×':'')+name,`${crossed?'×':''}${name}: live diagram`);
    const base=name,ide=vertices.flatMap((v,i)=>v===0?[i]:[]),expected=await GTRIPageSolver(base,ide,vertices,crossed);assert(out.solutions.length===expected.solutions.length,`${crossed?'×':''}${name}: solution count ${out.status}`);
