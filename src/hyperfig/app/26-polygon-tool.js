@@ -364,7 +364,7 @@ function tesselationMessage(p, q, layers) {
     t.polygons.length.toLocaleString() +
     ' polygons in ' +
     tilingInputNumber('tessLayers') +
-    ' vertex-corona layers.'
+    ' vertex coronas.'
   );
 }
 function makeShapeAtCentre(z = H.C(), ev = null) {

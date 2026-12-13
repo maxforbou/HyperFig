@@ -13500,7 +13500,7 @@ else {
     }
   });
 
-  test('Round 71 tiling placement reports numeric layers without expression-object text', async () => {
+  test('Round 71 tiling placement reports numeric coronas without expression-object text', async () => {
     const { browser, page, errors } = await launch();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -13532,7 +13532,7 @@ else {
         'status has no [object Object]: ' + result.message
       );
       assert(
-        result.message === '8 polygons in 2 vertex-corona layers.' &&
+        result.message === '8 polygons in 2 vertex coronas.' &&
           result.layers === 2 &&
           result.polygons === 8,
         'exact tiling placement status: ' + result.message
@@ -13979,7 +13979,7 @@ else {
       await page.click('[data-tab="group"]');
       const customLayers = page
         .locator('#groupDomainWorkspace label')
-        .filter({ hasText: 'Layers (vertex coronas)' })
+        .filter({ hasText: 'Coronas' })
         .locator('input');
       await customLayers.fill('2');
       await customLayers.press('Tab');
@@ -14202,7 +14202,7 @@ else {
       );
       const layer = page
         .locator('#groupDomainWorkspace label')
-        .filter({ hasText: 'Layers (vertex coronas)' })
+        .filter({ hasText: 'Coronas' })
         .locator('input');
       await layer.fill('3');
       await layer.press('Tab');
@@ -14387,7 +14387,7 @@ else {
             !manual.fill &&
             JSON.stringify(manual.layers) === JSON.stringify([1, cfg.manual - 1]),
           cfg.preset +
-            ' unchecked Fill domain preserves manual Layers exactly: ' +
+            ' unchecked Fill domain preserves manual Coronas exactly: ' +
             JSON.stringify(manual)
         );
         await page.check('#fillDomain');
@@ -15569,7 +15569,7 @@ else {
       );
       const kernelLayers = page
         .locator('#groupPanel label')
-        .filter({ hasText: 'Layers (nonempty kernel)' })
+        .filter({ hasText: 'Coronas (nonempty kernel)' })
         .locator('input');
       await kernelLayers.fill('2');
       await kernelLayers.press('Tab');
@@ -24778,12 +24778,17 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
     const centred = await page.evaluate((id) => {
       const s = toScreen(worldResult(resolve(id)).point),
         c = toScreen(H.C());
-      return { distance: Math.hypot(s.x - c.x, s.y - c.y), history: history.length };
+      return {
+        distance: Math.hypot(s.x - c.x, s.y - c.y),
+        history: history.length,
+        message: document.getElementById('message').textContent,
+      };
     }, point);
     assert(
       centred.distance < 1,
       'Shift+C places the point at the view centre: ' + JSON.stringify(centred)
     );
+    assert(centred.message === 'Centred on the cursor.', 'Shift+C identifies its cursor target');
     assert(centred.history > 0, 'centring commits one undoable change');
     await page.keyboard.press('Control+z');
     assert(
@@ -25177,6 +25182,649 @@ test('Round 110 Move plane exits replace only their own status message', async (
     assert(
       (await page.locator('#message').textContent()) === newerFooter,
       'turning Move plane off preserves a newer passive footer message'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round111ClickModel(page, z, button = null) {
+  const p = await page.evaluate((z) => {
+    const r = $('canvas').getBoundingClientRect(),
+      s = toScreen(H.C(...z));
+    return { x: s.x + r.left, y: s.y + r.top };
+  }, z);
+  if (button) await page.mouse.click(p.x, p.y, { button });
+  else await page.mouse.move(p.x, p.y);
+  if (button) await waitForInteraction(page);
+  return p;
+}
+async function round111Reset(page, model = 'disk') {
+  await page.evaluate((model) => {
+    closeContextMenu();
+    state.objects = [];
+    state.nextId = 1;
+    state.view.model = model;
+    state.view.motion = null;
+    state.view.cx = state.view.cy = 0;
+    selected = new Set();
+    steps = [];
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
+    setPolygonMode('vertices');
+    setTool('polygon');
+    fitView();
+    renderCache.clear();
+    HyperFig.render();
+  }, model);
+  await round104SettleView(page);
+}
+async function round111PreviewGeometry(page) {
+  return page.evaluate(() => {
+    const kinds = ['poly-side', 'poly-rubber', 'poly-close'],
+      paths = kinds.flatMap((kind) => [...document.querySelectorAll(`[data-preview="${kind}"]`)]),
+      points = steps.map((id) => resolve(id).point),
+      cursor = snapPreview?.point || (lastPointer ? fromScreen(lastPointer) : polyCursor),
+      pairs = [
+        ...points.slice(1).map((p, i) => [points[i], p]),
+        [points.at(-1), cursor],
+        [cursor, points[0]],
+      ];
+    let worst = 0;
+    const errors = [];
+    for (let j = 0; j < paths.length; j++) {
+      const path = paths[j],
+        [a, b] = pairs[j],
+        g = H.geodesicFromPoints(a, b),
+        length = path.getTotalLength();
+      let local = 0;
+      for (let i = 1; i < 40; i++) {
+        const s = path.getPointAtLength((length * i) / 40),
+          error = H.pointToGeodesic(fromScreen(s), g).distance * state.view.scale;
+        local = Math.max(local, error);
+      }
+      worst = Math.max(worst, local);
+      errors.push({ kind: paths[j].dataset.preview, error: local });
+    }
+    return { model: state.view.model, view: state.view, cursor, worst, errors };
+  });
+}
+async function round111RightOnObject(page, id) {
+  const p = await page.evaluate((id) => {
+    const r = resolve(id);
+    let z;
+    if (r.tessellation) z = r.tessellation.polygons[0][0];
+    else if (r.tiling) z = r.tiling.polygons[0].points?.[0] || r.tiling.polygons[0][0];
+    else if (r.point) z = r.point;
+    else {
+      const branch = samplesFor(r)[0];
+      z = branch[Math.floor(branch.length * 0.47)];
+    }
+    const s = toScreen(z),
+      rect = $('canvas').getBoundingClientRect();
+    return { x: s.x + rect.left, y: s.y + rect.top };
+  }, id);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await page.waitForSelector('#contextMenu');
+}
+
+test('Round 111 free polygon previews follow true geodesics and never export', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await round111Reset(page);
+    assert(
+      (await page.locator('[data-preview="poly-side"]').count()) === 0,
+      'no vertices means no construction sides'
+    );
+    for (const z of [
+      [-0.4, -0.2],
+      [0.3, -0.25],
+      [0.05, 0.3],
+    ])
+      await round111ClickModel(page, z, 'left');
+    await round111ClickModel(page, [0.55, 0.15]);
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll('[data-preview="poly-side"]').length === 2 &&
+        document.querySelectorAll('[data-preview="poly-rubber"]').length === 1 &&
+        document.querySelectorAll('[data-preview="poly-close"]').length === 1
+    );
+    const previews = [];
+    for (const kind of ['poly-side', 'poly-rubber', 'poly-close']) {
+      const parts = await page.evaluate(
+        (kind) =>
+          [...document.querySelectorAll(`[data-preview="${kind}"]`)].map((e) => ({
+            kind,
+            tag: e.tagName,
+            dash: e.getAttribute('stroke-dasharray'),
+            width: e.getAttribute('stroke-width'),
+            opacity: Number(e.getAttribute('opacity')),
+            d: e.getAttribute('d'),
+          })),
+        kind
+      );
+      previews.push(...parts);
+    }
+    assert(
+      previews.length === 4 &&
+        previews.every((p) => p.tag === 'path' && p.dash === '5 4' && p.width === '1.4'),
+      'two side previews, one rubber band and one closing preview are dashed SVG paths'
+    );
+    assert(
+      previews.filter((p) => p.kind === 'poly-close').every((p) => p.opacity > 0 && p.opacity < 1),
+      'the closing hint is fainter than the actual sides'
+    );
+    for (const model of ['disk', 'halfplane']) {
+      if (model === 'halfplane') await page.click('[data-model="halfplane"]');
+      const geometry = await round111PreviewGeometry(page);
+      assert(
+        geometry.worst < 0.5,
+        model + ' preview paths follow geodesics: ' + JSON.stringify(geometry)
+      );
+    }
+    const exported = await page.evaluate(() => ({
+      svg: HyperFig.exportSVG(),
+      tex: HyperFig.exportTikZ(),
+      scene: saveText(),
+    }));
+    for (const source of [exported.svg, exported.tex, exported.scene])
+      assert(!/poly-(?:side|rubber|close)/.test(source), 'previews never leave the overlay');
+    await page.screenshot({
+      path: path.join(root, 'results', 'round111-polygon-preview.jpeg'),
+      type: 'jpeg',
+      quality: 88,
+    });
+    await page.click('[data-model="disk"]');
+    const sourceSteps = await page.evaluate(() => [...steps]);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      () =>
+        state.objects.some((o) => o.type === 'polygon') &&
+        !document.querySelector('[data-preview^="poly-"]')
+    );
+    const covered = await page.evaluate((sourceSteps) => {
+      const polygon = state.objects.find((o) => o.type === 'polygon'),
+        outline = document.querySelector(`#sceneLayer path.object[data-id="${polygon.id}"]`),
+        vertices = polygon.parents.map((id) => resolve(id).point),
+        geodesics = vertices.map((a, i) =>
+          H.geodesicFromPoints(a, vertices[(i + 1) % vertices.length])
+        ),
+        total = outline.getTotalLength();
+      let worst = 0;
+      for (let i = 0; i <= 400; i++) {
+        const q = fromScreen(outline.getPointAtLength((total * i) / 400));
+        let error = Infinity;
+        for (const g of geodesics)
+          error = Math.min(error, H.pointToGeodesic(q, g).distance * state.view.scale);
+        worst = Math.max(worst, error);
+      }
+      return {
+        sameVertices: JSON.stringify(polygon.parents) === JSON.stringify(sourceSteps),
+        worst,
+      };
+    }, sourceSteps);
+    assert(
+      covered.sameVertices && covered.worst < 0.5,
+      'closed polygon covers the placed previews: ' + JSON.stringify(covered)
+    );
+
+    await round111Reset(page, 'halfplane');
+    for (const z of [
+      [-0.4, -0.2],
+      [0.3, -0.25],
+      [0.05, 0.3],
+    ])
+      await round111ClickModel(page, z, 'left');
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-preview="poly-side"]').length === 1
+    );
+    assert(
+      (await round111PreviewGeometry(page)).worst < 0.5,
+      'Backspace removes only the last side'
+    );
+    await page.click('#zoomInBtn');
+    await round111ClickModel(page, [0.55, 0.15]);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    const recentred = await round111PreviewGeometry(page);
+    assert(
+      recentred.worst < 0.5,
+      'recentring and zoom update the preview: ' + JSON.stringify(recentred)
+    );
+    const beforePlane = await page.evaluate(() => JSON.stringify(state.view));
+    await page.click('#movePlaneBtn');
+    const start = await round111ClickModel(page, [0.2, 0.1]);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 18, start.y - 12, { steps: 3 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    assert(
+      (await page.evaluate((before) => JSON.stringify(state.view) !== before, beforePlane)) &&
+        (await round111PreviewGeometry(page)).worst < 0.5,
+      'Move plane updates the preview without adding it to the scene'
+    );
+
+    await round111Reset(page);
+    await round111ClickModel(page, [-0.35, -0.15], 'left');
+    await round111ClickModel(page, [1, 0], 'left');
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-preview="poly-side"]').length === 1
+    );
+    const idealDistance = await page.evaluate(() => {
+      const path = document.querySelector('[data-preview="poly-side"]'),
+        end = path.getPointAtLength(path.getTotalLength());
+      return Math.abs(H.abs(fromScreen(end)) - 1) * state.view.scale;
+    });
+    assert(idealDistance < 0.5, 'an ideal vertex side reaches the boundary: ' + idealDistance);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round111ClearState(page) {
+  await page.evaluate(() => {
+    closeContextMenu();
+    state.objects = [];
+    state.nextId = 1;
+    history = [];
+    future = [];
+    steps = [];
+    selected = new Set();
+    setTool('select');
+    fitView();
+    renderCache.clear();
+  });
+}
+async function round111RegularFixture(page, p, q, layers, clip = false) {
+  await round111ClearState(page);
+  return page.evaluate(
+    ({ p, q, layers, clip }) => {
+      let domainId = null;
+      if (clip)
+        domainId = HyperFig.newObject('fundamental', {
+          preset: 'bolza',
+          kind: 'surface',
+          layers: 1,
+        }).id;
+      const o = HyperFig.newObject('tessellation', {
+        parents: [],
+        p: H.Num(p),
+        q: H.Num(q),
+        layers: H.Num(layers),
+        clipId: domainId,
+        fillDomain: !clip,
+        style: 'accent',
+        override: { color: '#ff0000' },
+      });
+      selected = new Set([o.id]);
+      fitView();
+      HyperFig.render();
+      return { id: o.id, domainId, style: o.style, override: o.override, clipId: o.clipId };
+    },
+    { p, q, layers, clip }
+  );
+}
+async function round111PolygonTilingFixture(page, addRegular = false) {
+  await round111ClearState(page);
+  return page.evaluate((addRegular) => {
+    const triangle = HyperFig.newObject('triangleTiling', {
+      parents: [],
+      p: H.Num(2),
+      q: H.Num(3),
+      r: H.Num(7),
+      layers: H.Num(1),
+    });
+    const regular = addRegular
+      ? HyperFig.newObject('tessellation', {
+          parents: [],
+          p: H.Num(7),
+          q: H.Num(3),
+          layers: H.Num(1),
+          style: 'accent',
+        })
+      : null;
+    selected = new Set([triangle.id, regular?.id].filter(Boolean));
+    fitView();
+    HyperFig.render();
+    return { triangle: triangle.id, regular: regular?.id };
+  }, addRegular);
+}
+
+test('Round 111 corona menus add and remove linked tilings in one undo', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const source = await round111RegularFixture(page, 7, 3, 1, true);
+    const before = await page.evaluate(
+      (id) => ({
+        history: history.length,
+        tiles: resolve(id).tessellation.polygons.length,
+      }),
+      source.id
+    );
+    await round111RightOnObject(page, source.id);
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (1 → 2)',
+      'the command describes its current and next corona'
+    );
+    assert(
+      await page.locator('[data-ctx="remove-corona"]').isDisabled(),
+      'Remove corona is disabled at the first corona'
+    );
+    await page.click('[data-ctx="add-corona"]');
+    await page.waitForFunction(
+      (id) => objectById(id).layers.v === 2 && !renderDirty && !renderQueued,
+      source.id
+    );
+    const added = await page.evaluate(
+      (id) => ({
+        id,
+        history: history.length,
+        layers: objectById(id).layers.v,
+        tiles: resolve(id).tessellation.polygons.length,
+        style: objectById(id).style,
+        override: objectById(id).override,
+        clipId: objectById(id).clipId,
+      }),
+      source.id
+    );
+    assert(
+      added.id === source.id &&
+        added.history === before.history + 1 &&
+        added.layers === 2 &&
+        added.tiles > before.tiles &&
+        added.style === source.style &&
+        JSON.stringify(added.override) === JSON.stringify(source.override) &&
+        added.clipId === source.domainId,
+      'adding preserves ID, style and clipping: ' + JSON.stringify({ added, before })
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id).layers.v === 1, source.id);
+    assert(
+      (await page.evaluate(() => history.length)) === before.history &&
+        (await page.evaluate((id) => objectById(id).style, source.id)) === source.style,
+      'one undo restores the source corona and style'
+    );
+
+    const triangle = await round111PolygonTilingFixture(page, true);
+    await round111RightOnObject(page, triangle.regular);
+    await page.click('[data-ctx="add-corona"]');
+    await page.waitForFunction(
+      ({ triangle, regular }) =>
+        objectById(triangle).layers.v === 2 &&
+        objectById(regular).layers.v === 2 &&
+        !renderDirty &&
+        !renderQueued,
+      triangle
+    );
+    assert(
+      (await page.evaluate((id) => resolve(id).tiling.triangles.length, triangle.triangle)) > 14,
+      '(p,q,r) and regular tilings both gain a corona in a multi-selection'
+    );
+
+    const orbit = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const a = HyperFig.constructPoint(H.C(-0.3, -0.2)),
+        b = HyperFig.constructPoint(H.C(0.2, 0.15)),
+        source = HyperFig.newObject('geodesic', {
+          parents: [a.id, b.id],
+          style: 'accent',
+        }),
+        domain = HyperFig.newObject('fundamental', {
+          preset: 'bolza',
+          kind: 'surface',
+          layers: 1,
+        }),
+        controller = createOrbit(source.id, domain.id, {
+          depth: 2,
+          mode: 'corona',
+          clipMode: 'domain',
+        });
+      selected = new Set([controller.id]);
+      fitView();
+      HyperFig.render();
+      return {
+        id: controller.id,
+        source: source.id,
+        domain: domain.id,
+        history: history.length,
+        child: state.objects.find((o) => o.orbitId === controller.id && o.word?.length).id,
+        retained: state.objects.filter((o) => o.orbitId === controller.id).map((o) => o.id),
+      };
+    });
+    const oldSource = await page.evaluate((id) => JSON.stringify(objectById(id)), orbit.source);
+    await round111RightOnObject(page, orbit.child);
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (2 → 3)',
+      'right-clicking an orbit image reaches its corona controller'
+    );
+    await page.click('[data-ctx="add-corona"]');
+    await page.waitForFunction((id) => objectById(id).depth === 3, orbit.id);
+    const orbitAfter = await page.evaluate(
+      ({ id, domain, source }) => ({
+        depth: objectById(id).depth,
+        children: state.objects.filter((o) => o.orbitId === id).map((o) => o.id),
+        clipped: state.objects.filter((o) => o.orbitId === id).every((o) => o.clipId === domain),
+        sourceUnchanged: JSON.stringify(objectById(source)),
+        correctParents: state.objects
+          .filter((o) => o.orbitId === id)
+          .every((o) => o.parents[1] === domain && o.parents.at(-1) === id),
+        history: history.length,
+      }),
+      orbit
+    );
+    assert(
+      orbitAfter.depth === 3 &&
+        orbitAfter.clipped &&
+        orbitAfter.correctParents &&
+        orbitAfter.sourceUnchanged === oldSource &&
+        orbitAfter.history === orbit.history + 1 &&
+        orbit.retained.every((id) => orbitAfter.children.includes(id)),
+      'orbit children are retained, linked and extended with the controller and source unchanged: ' +
+        JSON.stringify(orbitAfter)
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id).depth === 2, orbit.id);
+    assert(
+      (await page.evaluate(() => history.length)) === orbit.history,
+      'the orbit extension is one undo'
+    );
+
+    await page.evaluate(() => {
+      const p = HyperFig.constructPoint(H.C(0.05, 0.1));
+      selected = new Set([p.id]);
+      fitView();
+      HyperFig.render();
+      window.round111OrdinaryPoint = p.id;
+    });
+    await round111RightOnObject(page, await page.evaluate(() => round111OrdinaryPoint));
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').count()) === 0 &&
+        (await page.locator('[data-ctx="remove-corona"]').count()) === 0,
+      'corona controls are hidden for objects without coronas'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 111 corona limits and JSON terminology remain stable', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    for (const fixture of [
+      { p: 3, q: 7, layers: 8, limit: 'More than 20,000 polygons; reduce Coronas.' },
+      { p: 7, q: 3, layers: 7, limit: 'More than 40,000 triangles; reduce Coronas.' },
+    ]) {
+      const source = await round111RegularFixture(page, fixture.p, fixture.q, fixture.layers);
+      const before = await page.evaluate(() => history.length);
+      await round111RightOnObject(page, source.id);
+      const add = page.locator('[data-ctx="add-corona"]');
+      assert(await add.isDisabled(), 'an over-cap corona is disabled: ' + fixture.limit);
+      assert(
+        (await add.getAttribute('title')) === fixture.limit,
+        'its tooltip gives the exact reason'
+      );
+      assert((await page.evaluate(() => history.length)) === before, 'the cap makes no history');
+      await page.keyboard.press('Escape');
+    }
+    const source = await round111RegularFixture(page, 7, 3, 1);
+    const oldScene = await page.evaluate(() => saveText());
+    await page.evaluate((text) => {
+      HyperFigApp.loadScene(text);
+      const o = state.objects.find((o) => o.type === 'tessellation');
+      selected = new Set([o.id]);
+      HyperFig.render();
+    }, oldScene);
+    assert(
+      (await page.evaluate(() =>
+        objectNumber(state.objects.find((o) => o.type === 'tessellation').layers)
+      )) === 1,
+      'the legacy layers property is read without renaming it'
+    );
+    await page.click('#tab-group');
+    await page.waitForFunction(() => $('groupPanel').textContent.includes('Coronas'));
+    assert(
+      (await page.locator('#groupPanel').textContent()).includes('Coronas'),
+      'the old scene displays the new corona label'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 111 corona terminology leaves drawing layers alone', () => {
+  const forbidden = [
+    'Layers (vertex coronas)',
+    'Layers (nonempty kernel)',
+    'vertex-corona layers',
+    'reduce Layers',
+    'Layers a positive integer',
+    'Layers must be a positive integer',
+    'set P, Q and Layers',
+    'plus Layers',
+    'Use the Group tab for layers',
+    'Layer 1 is one polygon',
+    'manual Layers result',
+    'Show lifts in domain layers',
+    'linked copies through layer',
+    'kernel tiling layers',
+  ];
+  for (const file of ['hyperfig.html', 'docs.html']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const phrase of forbidden)
+      assert(!source.includes(phrase), file + ' has legacy corona wording: ' + phrase);
+    const required =
+      file === 'hyperfig.html'
+        ? ['Add layer', 'Layer 1', 'Layers']
+        : ['Layers control visibility', 'stay within each layer'];
+    for (const phrase of required)
+      assert(source.includes(phrase), file + ' keeps its drawing-layer terminology: ' + phrase);
+  }
+});
+
+test('Round 111 context-menu opening never accelerates a right-button pan', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const fire = async (type, x, y, button = 2) =>
+    page.evaluate(
+      ({ type, x, y, button }) => {
+        const canvas = $('canvas'),
+          EventType = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+        canvas.dispatchEvent(
+          new EventType(type, {
+            clientX: x,
+            clientY: y,
+            button,
+            buttons: type === 'mouseup' || type === 'pointerup' ? 0 : 2,
+            bubbles: true,
+            cancelable: true,
+            pointerId: 77,
+          })
+        );
+      },
+      { type, x, y, button }
+    );
+  try {
+    await page.evaluate(() => {
+      selected = new Set();
+      steps = [];
+      setTool('select');
+      HyperFig.constructPoint(H.C(0.08, 0.13));
+      fitView();
+      HyperFig.render();
+      const canvas = $('canvas');
+      window.captured = null;
+      window.released = null;
+      canvas.setPointerCapture = (id) => (window.captured = id);
+      canvas.releasePointerCapture = (id) => {
+        window.released = id;
+        window.captured = null;
+      };
+      canvas.hasPointerCapture = (id) => window.captured === id;
+    });
+    const p = await page.evaluate(() => {
+      const r = $('canvas').getBoundingClientRect(),
+        id = state.objects.find((o) => o.type === 'point').id,
+        s = toScreen(resolve(id).point);
+      return { x: s.x + r.left, y: s.y + r.top };
+    });
+    const before = await page.evaluate(() => JSON.stringify(state.view));
+    await fire('pointerdown', p.x, p.y);
+    await fire('mousedown', p.x, p.y);
+    assert(
+      await page.evaluate(() => drag?.kind === 'pan' && drag.button === 2 && captured === 77),
+      'the original press begins a right pan and takes capture'
+    );
+    await fire('contextmenu', p.x, p.y);
+    await page.waitForSelector('#contextMenu');
+    assert(
+      await page.evaluate(() => drag === null && captured === null && released === 77),
+      'opening the menu cancels the pan and releases capture'
+    );
+    for (let i = 1; i <= 4; i++) await fire('pointermove', p.x + i * 12, p.y + i * 8, -1);
+    await fire('pointerup', p.x + 48, p.y + 32);
+    await fire('mouseup', p.x + 48, p.y + 32);
+    await fire('auxclick', p.x + 48, p.y + 32);
+    assert(
+      (await page.locator('#contextMenu').count()) === 1 &&
+        (await page.evaluate((before) => JSON.stringify(state.view) === before, before)),
+      'the macOS-order menu stays open and its subsequent moves leave the view unchanged'
+    );
+    await page.keyboard.press('Escape');
+
+    const windowsBefore = await page.evaluate(() => JSON.stringify(state.view));
+    await fire('pointerdown', p.x, p.y);
+    await fire('mousedown', p.x, p.y);
+    for (let i = 1; i <= 4; i++) await fire('pointermove', p.x + i * 14, p.y + i * 8, -1);
+    await fire('pointerup', p.x + 56, p.y + 32);
+    await fire('mouseup', p.x + 56, p.y + 32);
+    const panned = await page.evaluate((before) => {
+      const prior = JSON.parse(before);
+      const after = state.view;
+      return {
+        moved: JSON.stringify(after) !== before,
+        correct:
+          Math.abs(after.cx - (prior.cx - 56 / prior.scale)) < 1e-9 &&
+          Math.abs(after.cy - (prior.cy + 32 / prior.scale)) < 1e-9 &&
+          after.scale === prior.scale,
+        drag,
+        menu: !!$('contextMenu'),
+      };
+    }, windowsBefore);
+    assert(
+      panned.moved && panned.correct && !panned.drag && !panned.menu,
+      'a Windows-order right-drag still pans: ' + JSON.stringify(panned)
+    );
+    await fire('contextmenu', p.x + 56, p.y + 32);
+    await page.waitForSelector('#contextMenu');
+    assert(
+      (await page.locator('#contextMenu').count()) === 1,
+      'the existing release-time menu still opens after a Windows right-drag'
     );
     assert(!errors.length, errors.join(' | '));
   } finally {

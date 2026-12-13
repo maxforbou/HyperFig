@@ -587,7 +587,7 @@ function centreTarget(ids) {
   }
   return points.length ? centroid(points) : null;
 }
-function centreOnPoint(z, animate = true) {
+function centreOnPoint(z, animate = true, confirmation = 'Centred on selection.') {
   stopCentreAnimation();
   const before = snapshot(),
     base = sceneMotion(),
@@ -606,7 +606,7 @@ function centreOnPoint(z, animate = true) {
   if (!animate) {
     place(H.C());
     commit(before);
-    passiveMessage('Centred on selection.');
+    passiveMessage(confirmation);
     return true;
   }
   const geo = H.geodesicFromPoints(target, H.C()),
@@ -622,7 +622,7 @@ function centreOnPoint(z, animate = true) {
       centreAnimation = 0;
       place(H.C());
       commit(before);
-      passiveMessage('Centred on selection.');
+      passiveMessage(confirmation);
     } else centreAnimation = requestAnimationFrame(step);
   };
   centreAnimation = requestAnimationFrame(step);
@@ -655,7 +655,7 @@ function centreOnCursor() {
     message('Choose a point inside the boundary to centre on.', true);
     return false;
   }
-  centreOnPoint(z);
+  centreOnPoint(z, true, 'Centred on the cursor.');
   return true;
 }
 function fitView() {

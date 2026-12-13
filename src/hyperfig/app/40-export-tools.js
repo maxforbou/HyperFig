@@ -92,7 +92,9 @@ function createTriangleActionTiling(surfaceId, aliasId) {
     });
   selected = new Set([tiling.id]);
   commit(before);
-  message(`${action.label}: (${p},${q},${r}) kernel tiling layers based at its Dirichlet domain.`);
+  message(
+    `${action.label}: (${p},${q},${r}) nonempty kernel coronas based at its Dirichlet domain.`
+  );
   return tiling;
 }
 function triangleTilingExportItems(o, r, model) {

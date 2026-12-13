@@ -142,12 +142,24 @@ function movePlaneCaptureDoubleClick(ev) {
     ev.stopImmediatePropagation();
   }
 }
+function cancelPanForContextMenu() {
+  if (drag?.kind !== 'pan' || drag.button !== 2) return;
+  const pointerId = drag.pointerId;
+  drag = null;
+  const canvas = $('canvas');
+  try {
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  } catch (e) {
+    // The button may already have been released.
+  }
+}
 function startDrag(ev) {
   if (pastePlacement && ev.button === 0) {
     ev.preventDefault();
     ev.stopImmediatePropagation();
     return;
   }
+  if (ev.button === 2 && contextMenu) return;
   if ((tool === 'text' && !spaceHeld) || textEditor) return;
   if (tool === 'select') ev.preventDefault();
   const p = pointerPos(ev),
@@ -160,7 +172,14 @@ function startDrag(ev) {
   if (ev.button === 1 || ev.button === 2 || spaceHeld) {
     if (spaceHeld) spaceDragged = true;
     hoverCandidate = null;
-    drag = { kind: 'pan', start: p, view: { ...state.view }, moved: false };
+    drag = {
+      kind: 'pan',
+      button: ev.button,
+      pointerId: ev.pointerId,
+      start: p,
+      view: { ...state.view },
+      moved: false,
+    };
     $('canvas').setPointerCapture(ev.pointerId);
     return;
   }

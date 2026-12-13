@@ -113,7 +113,7 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   arrow.closest('label').hidden = o.kind === 'reflection' || o.sideLabels !== 'arrows';
   field(
     root,
-    o.kind === 'reflection' ? 'Layers' : 'Layers (vertex coronas)',
+    o.kind === 'reflection' ? 'Reflection depth' : 'Coronas',
     objectNumber(o.layers) || 1,
     (v) => {
       const b = snapshot();
@@ -433,7 +433,7 @@ function renderGroupPanel() {
     root.appendChild(lr);
     const rr = document.createElement('label');
     rr.className = 'ovrow';
-    rr.textContent = 'Show lifts in domain layers';
+    rr.textContent = 'Show lifts in domain coronas';
     const rc = document.createElement('input');
     rc.type = 'checkbox';
     rc.id = 'wrappedShowLifts';
@@ -461,8 +461,10 @@ function renderGroupPanel() {
       field(
         root,
         o.type === 'triangleTiling' && o.triangleActionId && key === 'layers'
-          ? 'Layers (nonempty kernel)'
-          : key,
+          ? 'Coronas (nonempty kernel)'
+          : key === 'layers'
+            ? 'Coronas'
+            : key,
         o[key],
         (v) => {
           const b = snapshot(),
@@ -716,7 +718,7 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   selected = new Set([controller.id]);
   commit(before);
-  message(`Orbit: ${records.length} linked copies through layer ${depth}.`);
+  message(`Orbit: ${records.length} linked copies through corona ${depth}.`);
   return controller;
 }
 function appendGroupObjectControls(root, targets) {
@@ -764,7 +766,7 @@ function appendGroupObjectControls(root, targets) {
     const mode = document.createElement('select');
     mode.id = 'orbitMode';
     mode.innerHTML =
-      '<option value="corona">vertex-corona layers</option><option value="word">word length</option>';
+      '<option value="corona">vertex coronas</option><option value="word">word length</option>';
     const mr = document.createElement('label');
     mr.className = 'ovrow';
     mr.textContent = 'Depth convention';

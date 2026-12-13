@@ -878,7 +878,7 @@
     if (sort) [P, Q, R] = [P, Q, R].sort((a, b) => a - b);
     layers = Number(layers);
     if (![P, Q, R, layers].every(Number.isInteger) || P < 2 || Q < 2 || R < 2 || layers < 1)
-      throw Error('p, q, r must be integers at least 2, and Layers a positive integer.');
+      throw Error('p, q, r must be integers at least 2, and Coronas a positive integer.');
     if (P * Q + Q * R + R * P >= P * Q * R)
       throw Error('A hyperbolic triangle tiling needs 1/p + 1/q + 1/r < 1.');
     const I = [1, 0, 0, 1],
@@ -1107,7 +1107,7 @@
               }
         }
         if (2 * (total + children.length) > 40000)
-          throw Error('More than 40,000 triangles; reduce Layers.');
+          throw Error('More than 40,000 triangles; reduce Coronas.');
       }
       if (children.some((x) => !x.state))
         throw Error('The triangle automaton reached an unclassified state.');
@@ -1159,7 +1159,7 @@
       triangleLayers = coronaTriangleLayers(requestedLayers, regularFan);
     }
     if (requestedLayers.flat().length * 2 * requestedR > 40000)
-      throw Error('More than 40,000 triangles; reduce Layers.');
+      throw Error('More than 40,000 triangles; reduce Coronas.');
     const triangles = triangleLayers.flat(),
       colours = checkerTriangleColours(triangles);
     if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
@@ -1223,7 +1223,7 @@
           }
         }
       if (out.reduce((n, x) => n + x.length, 0) + next.length > 20000)
-        throw Error('More than 20,000 polygons; reduce Layers.');
+        throw Error('More than 20,000 polygons; reduce Coronas.');
       front = next;
       out.push(front);
     }
@@ -1258,14 +1258,14 @@
     q = Number(q);
     layers = Number(layers);
     if (![p, q, layers].every(Number.isInteger) || p < 3 || q < 3 || layers < 1)
-      throw Error('p and q must be integers at least 3, and Layers a positive integer.');
+      throw Error('p and q must be integers at least 3, and Coronas a positive integer.');
     if ((p - 2) * (q - 2) <= 4) throw Error('A hyperbolic {P,Q} tiling needs (p−2)(q−2)>4.');
     const out =
       q > p
         ? regularCoronaTiling(p, q, layers)
         : triangleTiling(2, q, p, layers).polygonLayers.map((layer) => layer.map((x) => x.points));
     if (out.reduce((n, x) => n + x.length, 0) > 20000)
-      throw Error('More than 20,000 polygons; reduce Layers.');
+      throw Error('More than 20,000 polygons; reduce Coronas.');
     return {
       polygons: out.flat(),
       layers: out,

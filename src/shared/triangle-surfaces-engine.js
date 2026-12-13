@@ -207,7 +207,7 @@ var HyperTriangle = (() => {
   function kernelTiling(actionOrLabel, layers = 1) {
     const action = recordOf(actionOrLabel),
       count = Number(layers);
-    if (!Number.isInteger(count) || count < 1) throw Error('Layers must be a positive integer.');
+    if (!Number.isInteger(count) || count < 1) throw Error('Coronas must be a positive integer.');
     const quotient = toddCoxeter(action.relators);
     if (quotient.order !== action.order)
       throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
@@ -224,7 +224,7 @@ var HyperTriangle = (() => {
       if (found.length >= count) break;
       if (depth === 12)
         throw Error(
-          `${action.label}: only ${found.length} nonempty kernel layers found in 12 automaton layers`
+          `${action.label}: only ${found.length} nonempty kernel coronas found in 12 automaton levels`
         );
     }
     const selected = found.slice(0, count),
@@ -242,7 +242,7 @@ var HyperTriangle = (() => {
       const polygons = raw.polygonLayers[level].filter((poly) => stars.has(poly.starKey));
       if (!triangles.length || !polygons.length)
         throw Error(
-          `${action.label}: could not associate kernel words with automaton geometry in layer ${level + 1}`
+          `${action.label}: could not associate kernel words with automaton geometry in corona ${level + 1}`
         );
       automatonRecords.push(accepted);
       triangleLayers.push(triangles);
