@@ -30,11 +30,12 @@ owner confirms.
    the owner creates them and stores keys in files you read.
 4. **Set up the agents** as in "Setting up → Open Math OS" (or the owner's platform): a private project, training
    off, bound to the repository; one builder chat; the house rules installed; fresh chats for reviews.
-5. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
+5. **Set up a backup reviewer** on a second computer, as in "Setting up → A backup reviewer", and test it once.
+6. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
    end to end before anything large.
-6. **Keep the lessons** ("Lessons" below) as rules from the start, and set up the code-health checks ("Code health
+7. **Keep the lessons** ("Lessons" below) as rules from the start, and set up the code-health checks ("Code health
    from day one") before the first feature. Each one cost us at least a round.
-7. Before the repository goes public, work through "Before making the repository public" with the owner.
+8. Before the repository goes public, work through "Before making the repository public" with the owner.
 
 Never publish, push to a public place, create accounts or spend money without the owner's explicit yes for that action.
 
@@ -84,8 +85,38 @@ re-checked by someone else, and that caught most of the real problems.
    `wake` restarts a sleeping machine.
 3. Let it keep two things: a **decisions file** (every choice the owner made, so it is never asked twice) and a
    **workflow skill** with its scripts (send a brief, queue briefs behind the builder's current turn, read
-   histories). Keep them in a durable folder, not a temporary one.
+   histories). Keep them in a durable folder, not a temporary one, and mirror them as described in the next section.
 4. Serve the app locally (`python -m http.server`) and let the reviewer test it in a real browser.
+
+### A backup reviewer
+The reviewer runs on one machine. If that machine goes offline (a reboot, a forced password reset, travel), the
+work stops and the owner cannot even see where it stood. Plan a second place to resume from on day one.
+1. **Keep the reviewer's state in a folder the owner's devices already sync** (a cloud drive), not only in the
+   assistant's private folders. The folder holds:
+   - a handover note: the state of every round, the builder's status, what comes next, and briefs written but not yet sent;
+   - the briefs themselves;
+   - the decisions file;
+   - the workflow skill with its scripts;
+   - a short resume guide.
+
+   The reviewer updates this copy whenever its notes change.
+2. **No secrets in that folder.** Platform keys and tokens go to the second computer through the owner's password
+   manager. If a key must pass through the synced folder, move it out at once on the other side, then empty the
+   cloud drive's recycle bin: deleted files linger there.
+3. **One-time setup on the second computer:**
+   - install git, the project's runtimes and the reviewer assistant;
+   - clone the repository **outside** the synced folder: sync clients can corrupt a `.git` folder that two machines touch;
+   - set the noreply identity;
+   - install the workflow skill;
+   - put the key file in place.
+
+   A readiness check that prints ok or missing for each piece, and never the key itself, confirms the setup.
+4. **To resume:** open the assistant in that clone and tell it to read the handover note and continue as reviewer.
+   Only one reviewer may be active at a time; when the first machine returns, stop one of them.
+5. **Without any setup:** a cloud coding session on the repository can still review, run the tests, merge and push
+   from any browser. It has no platform key, so it cannot drive the builder.
+
+Rehearse the switch once before you need it.
 
 ## The cycle
 
