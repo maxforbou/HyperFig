@@ -403,7 +403,7 @@ var HyperDomain = (() => {
             point = apply(T, base);
           if (tiny(tile) || !dedup.add(point)) continue;
           if (total + next.length >= 20000)
-            throw Error('More than 20,000 polygons; reduce Layers.');
+            throw Error('More than 20,000 polygons; reduce Coronas.');
           next.push({ T, points: tile, word: [...record.word, gen] });
         }
       if (!next.length) break;
@@ -428,7 +428,7 @@ var HyperDomain = (() => {
           if (seen.has(key)) continue;
           seen.add(key);
           if (total + next.length >= 20000)
-            throw Error('More than 20,000 polygons; reduce Layers.');
+            throw Error('More than 20,000 polygons; reduce Coronas.');
           const T = ISO.compose(gen.map, rec.T);
           next.push({ T, points: tileTransform(polygon, T), word: w });
         }

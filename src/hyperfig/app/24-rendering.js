@@ -914,36 +914,42 @@ function render() {
     }
   }
   drawConstructionGhost(over); // While the polygon tool is drawing: the edge to the cursor and the edge that would close the polygon.
-  if (tool === 'polygon' && steps.length) {
+  if (tool === 'polygon' && steps.length && !usingRegularPolygonTool()) {
     const pts = steps
       .map((id) => {
         const r = resolve(id);
         return r && r.point;
       })
       .filter(Boolean);
-    const band = (a, b, cls) => {
-      if (!a || !b) return;
-      const A = toScreen(a),
-        B = toScreen(b);
-      if (![A.x, A.y, B.x, B.y].every(Number.isFinite)) return;
-      el(
-        'line',
-        {
-          x1: A.x,
-          y1: A.y,
-          x2: B.x,
-          y2: B.y,
-          stroke: 'var(--selection)',
-          'stroke-width': 1.4,
-          'stroke-dasharray': '5 4',
-          class: cls,
-          'data-preview': cls,
-        },
-        over
-      );
+    const band = (a, b, cls, closing = false) => {
+      if (!a || !b || H.abs2(H.sub(a, b)) < 1e-20) return;
+      try {
+        const g = H.geodesicFromPoints(a, b),
+          d =
+            ((state.view.model === 'disk' || state.view.model === 'halfplane') &&
+              exactCircularPathD(H.geodesicSegmentSamples(g, a, b, 2))) ||
+            pathD(H.geodesicSegmentSamples(g, a, b, 48), false, state.view.model === 'klein');
+        if (!d) return;
+        el(
+          'path',
+          {
+            d,
+            fill: 'none',
+            stroke: 'var(--selection)',
+            'stroke-width': 1.4,
+            'stroke-dasharray': '5 4',
+            opacity: closing ? 0.6 : 1,
+            class: cls,
+            'data-preview': cls,
+          },
+          over
+        );
+      } catch (e) {}
     };
-    band(pts[pts.length - 1], polyCursor, 'poly-rubber');
-    if (pts.length >= 2) band(polyCursor || pts[pts.length - 1], pts[0], 'poly-close');
+    for (let i = 1; i < pts.length; i++) band(pts[i - 1], pts[i], 'poly-side');
+    const cursor = snapPreview?.point || (lastPointer ? fromScreen(lastPointer) : polyCursor);
+    band(pts[pts.length - 1], cursor, 'poly-rubber');
+    if (pts.length >= 2) band(cursor || pts[pts.length - 1], pts[0], 'poly-close', true);
     for (const z of pts) {
       const s2 = toScreen(z);
       if (Number.isFinite(s2.x))

@@ -331,7 +331,7 @@ function syncDomainOptions(o) {
     $('domainStatus').textContent = saved
       ? 'Choose saved isometries above, then click the polygon.'
       : reflection
-        ? 'Click the canvas to construct the reflection layers.'
+        ? 'Click the canvas to construct the reflection tiling.'
         : opts.preset === 'custom'
           ? 'Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.'
           : opts.preset === 'triangleSurface'

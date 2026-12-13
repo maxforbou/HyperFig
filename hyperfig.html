@@ -422,8 +422,8 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   </div>
   <div class="optgroup" data-options-for="tiling">
    <span class="gt-mode-toggle" role="group" aria-label="Tiling construction"><button type="button" id="tilingTessellationMode" aria-pressed="true" data-tiling-mode="tessellation">{P,Q}</button><button type="button" id="tilingTrianglesMode" aria-pressed="false" data-tiling-mode="triangleTiling">(p,q,r)</button></span>
-   <span id="tessellationToolOptions" class="tiling-options"><label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7"><label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3"><label for="tessLayers">Layers</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3"><span id="tessCount" class="tilecount" role="status"></span></span>
-   <span id="triangleTilingOptions" class="tiling-options" hidden><label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2"><label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3"><label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7"><label for="triLayers">Layers</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2"><label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select><label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select><label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label><span id="triCount" class="tilecount" role="status"></span></span>
+   <span id="tessellationToolOptions" class="tiling-options"><label for="tessP">P</label><input class="tileparam" id="tessP" type="number" min="3" step="1" value="7"><label for="tessQ">Q</label><input class="tileparam" id="tessQ" type="number" min="3" step="1" value="3"><label for="tessLayers">Coronas</label><input class="tilelayers" id="tessLayers" type="number" min="1" step="1" value="3"><span id="tessCount" class="tilecount" role="status"></span></span>
+   <span id="triangleTilingOptions" class="tiling-options" hidden><label for="triP">p</label><input class="tileparam" id="triP" type="number" min="2" step="1" value="2"><label for="triQ">q</label><input class="tileparam" id="triQ" type="number" min="2" step="1" value="3"><label for="triR">r</label><input class="tileparam" id="triR" type="number" min="2" step="1" value="7"><label for="triLayers">Coronas</label><input class="tilelayers" id="triLayers" type="number" min="1" step="1" value="2"><label for="triColour">Colouring</label><select id="triColour"><option value="checkerboard">checkerboard</option><option value="outline">none</option></select><label for="triDraw">Draw</label><select id="triDraw"><option value="triangles">all triangles</option><option value="polygons">r-polygons only</option><option value="both">both</option></select><label for="triSwap" title="Default shades g(ACD); select to shade g(ABC) instead"><input id="triSwap" type="checkbox"> shade ABC</label><span id="triCount" class="tilecount" role="status"></span></span>
   </div>
   <div class="optgroup" data-options-for="fundamental" id="domainToolOptions">
    <div class="domain-options-row">
@@ -3646,7 +3646,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     if (sort) [P, Q, R] = [P, Q, R].sort((a, b) => a - b);
     layers = Number(layers);
     if (![P, Q, R, layers].every(Number.isInteger) || P < 2 || Q < 2 || R < 2 || layers < 1)
-      throw Error('p, q, r must be integers at least 2, and Layers a positive integer.');
+      throw Error('p, q, r must be integers at least 2, and Coronas a positive integer.');
     if (P * Q + Q * R + R * P >= P * Q * R)
       throw Error('A hyperbolic triangle tiling needs 1/p + 1/q + 1/r < 1.');
     const I = [1, 0, 0, 1],
@@ -3875,7 +3875,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               }
         }
         if (2 * (total + children.length) > 40000)
-          throw Error('More than 40,000 triangles; reduce Layers.');
+          throw Error('More than 40,000 triangles; reduce Coronas.');
       }
       if (children.some((x) => !x.state))
         throw Error('The triangle automaton reached an unclassified state.');
@@ -3927,7 +3927,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       triangleLayers = coronaTriangleLayers(requestedLayers, regularFan);
     }
     if (requestedLayers.flat().length * 2 * requestedR > 40000)
-      throw Error('More than 40,000 triangles; reduce Layers.');
+      throw Error('More than 40,000 triangles; reduce Coronas.');
     const triangles = triangleLayers.flat(),
       colours = checkerTriangleColours(triangles);
     if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
@@ -3991,7 +3991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           }
         }
       if (out.reduce((n, x) => n + x.length, 0) + next.length > 20000)
-        throw Error('More than 20,000 polygons; reduce Layers.');
+        throw Error('More than 20,000 polygons; reduce Coronas.');
       front = next;
       out.push(front);
     }
@@ -4026,14 +4026,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     q = Number(q);
     layers = Number(layers);
     if (![p, q, layers].every(Number.isInteger) || p < 3 || q < 3 || layers < 1)
-      throw Error('p and q must be integers at least 3, and Layers a positive integer.');
+      throw Error('p and q must be integers at least 3, and Coronas a positive integer.');
     if ((p - 2) * (q - 2) <= 4) throw Error('A hyperbolic {P,Q} tiling needs (p−2)(q−2)>4.');
     const out =
       q > p
         ? regularCoronaTiling(p, q, layers)
         : triangleTiling(2, q, p, layers).polygonLayers.map((layer) => layer.map((x) => x.points));
     if (out.reduce((n, x) => n + x.length, 0) > 20000)
-      throw Error('More than 20,000 polygons; reduce Layers.');
+      throw Error('More than 20,000 polygons; reduce Coronas.');
     return {
       polygons: out.flat(),
       layers: out,
@@ -10236,7 +10236,7 @@ var HyperTriangle = (() => {
   function kernelTiling(actionOrLabel, layers = 1) {
     const action = recordOf(actionOrLabel),
       count = Number(layers);
-    if (!Number.isInteger(count) || count < 1) throw Error('Layers must be a positive integer.');
+    if (!Number.isInteger(count) || count < 1) throw Error('Coronas must be a positive integer.');
     const quotient = toddCoxeter(action.relators);
     if (quotient.order !== action.order)
       throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
@@ -10253,7 +10253,7 @@ var HyperTriangle = (() => {
       if (found.length >= count) break;
       if (depth === 12)
         throw Error(
-          `${action.label}: only ${found.length} nonempty kernel layers found in 12 automaton layers`
+          `${action.label}: only ${found.length} nonempty kernel coronas found in 12 automaton levels`
         );
     }
     const selected = found.slice(0, count),
@@ -10271,7 +10271,7 @@ var HyperTriangle = (() => {
       const polygons = raw.polygonLayers[level].filter((poly) => stars.has(poly.starKey));
       if (!triangles.length || !polygons.length)
         throw Error(
-          `${action.label}: could not associate kernel words with automaton geometry in layer ${level + 1}`
+          `${action.label}: could not associate kernel words with automaton geometry in corona ${level + 1}`
         );
       automatonRecords.push(accepted);
       triangleLayers.push(triangles);
@@ -10890,7 +10890,7 @@ var HyperDomain = (() => {
             point = apply(T, base);
           if (tiny(tile) || !dedup.add(point)) continue;
           if (total + next.length >= 20000)
-            throw Error('More than 20,000 polygons; reduce Layers.');
+            throw Error('More than 20,000 polygons; reduce Coronas.');
           next.push({ T, points: tile, word: [...record.word, gen] });
         }
       if (!next.length) break;
@@ -10915,7 +10915,7 @@ var HyperDomain = (() => {
           if (seen.has(key)) continue;
           seen.add(key);
           if (total + next.length >= 20000)
-            throw Error('More than 20,000 polygons; reduce Layers.');
+            throw Error('More than 20,000 polygons; reduce Coronas.');
           const T = ISO.compose(gen.map, rec.T);
           next.push({ T, points: tileTransform(polygon, T), word: w });
         }
@@ -11521,14 +11521,14 @@ const HINTS = {
   translate: 'Choose an object, then a geodesic; use exact quantity for the translation distance.',
   measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
   tiling: 'Choose {P,Q} or (p,q,r), then click to create the tiling.',
-  tessellation: 'Set P, Q and Layers above, then click to create a vertex-corona regular tiling.',
+  tessellation: 'Set P, Q and Coronas above, then click to create a regular tiling.',
   generalizedTriangle:
     'Enter the pattern and three data, Solve, then click to place the generalized triangle.',
   triangleTiling:
-    'Set p, q, r in any order—r selects the polygon family—plus Layers, colouring and Draw, then click to tile.',
+    'Set p, q, r in any order—r selects the polygon family—plus Coronas, colouring and Draw, then click to tile.',
   text: 'Click anywhere to place text; $...$ for formulas; Enter to finish.',
   fundamental:
-    'Choose Known surface or Glue my own polygon. Use the Group tab for layers, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
+    'Choose Known surface or Glue my own polygon. Use the Group tab for coronas, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
   label: 'Choose an object and enter a LaTeX-ish label.',
   delete: 'Choose an object; its dependents are deleted too.',
 };
@@ -15608,7 +15608,7 @@ function syncDomainOptions(o) {
     $('domainStatus').textContent = saved
       ? 'Choose saved isometries above, then click the polygon.'
       : reflection
-        ? 'Click the canvas to construct the reflection layers.'
+        ? 'Click the canvas to construct the reflection tiling.'
         : opts.preset === 'custom'
           ? 'Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.'
           : opts.preset === 'triangleSurface'
@@ -17278,7 +17278,7 @@ function centreTarget(ids) {
   }
   return points.length ? centroid(points) : null;
 }
-function centreOnPoint(z, animate = true) {
+function centreOnPoint(z, animate = true, confirmation = 'Centred on selection.') {
   stopCentreAnimation();
   const before = snapshot(),
     base = sceneMotion(),
@@ -17297,7 +17297,7 @@ function centreOnPoint(z, animate = true) {
   if (!animate) {
     place(H.C());
     commit(before);
-    passiveMessage('Centred on selection.');
+    passiveMessage(confirmation);
     return true;
   }
   const geo = H.geodesicFromPoints(target, H.C()),
@@ -17313,7 +17313,7 @@ function centreOnPoint(z, animate = true) {
       centreAnimation = 0;
       place(H.C());
       commit(before);
-      passiveMessage('Centred on selection.');
+      passiveMessage(confirmation);
     } else centreAnimation = requestAnimationFrame(step);
   };
   centreAnimation = requestAnimationFrame(step);
@@ -17346,7 +17346,7 @@ function centreOnCursor() {
     message('Choose a point inside the boundary to centre on.', true);
     return false;
   }
-  centreOnPoint(z);
+  centreOnPoint(z, true, 'Centred on the cursor.');
   return true;
 }
 function fitView() {
@@ -18403,36 +18403,42 @@ function render() {
     }
   }
   drawConstructionGhost(over); // While the polygon tool is drawing: the edge to the cursor and the edge that would close the polygon.
-  if (tool === 'polygon' && steps.length) {
+  if (tool === 'polygon' && steps.length && !usingRegularPolygonTool()) {
     const pts = steps
       .map((id) => {
         const r = resolve(id);
         return r && r.point;
       })
       .filter(Boolean);
-    const band = (a, b, cls) => {
-      if (!a || !b) return;
-      const A = toScreen(a),
-        B = toScreen(b);
-      if (![A.x, A.y, B.x, B.y].every(Number.isFinite)) return;
-      el(
-        'line',
-        {
-          x1: A.x,
-          y1: A.y,
-          x2: B.x,
-          y2: B.y,
-          stroke: 'var(--selection)',
-          'stroke-width': 1.4,
-          'stroke-dasharray': '5 4',
-          class: cls,
-          'data-preview': cls,
-        },
-        over
-      );
+    const band = (a, b, cls, closing = false) => {
+      if (!a || !b || H.abs2(H.sub(a, b)) < 1e-20) return;
+      try {
+        const g = H.geodesicFromPoints(a, b),
+          d =
+            ((state.view.model === 'disk' || state.view.model === 'halfplane') &&
+              exactCircularPathD(H.geodesicSegmentSamples(g, a, b, 2))) ||
+            pathD(H.geodesicSegmentSamples(g, a, b, 48), false, state.view.model === 'klein');
+        if (!d) return;
+        el(
+          'path',
+          {
+            d,
+            fill: 'none',
+            stroke: 'var(--selection)',
+            'stroke-width': 1.4,
+            'stroke-dasharray': '5 4',
+            opacity: closing ? 0.6 : 1,
+            class: cls,
+            'data-preview': cls,
+          },
+          over
+        );
+      } catch (e) {}
     };
-    band(pts[pts.length - 1], polyCursor, 'poly-rubber');
-    if (pts.length >= 2) band(polyCursor || pts[pts.length - 1], pts[0], 'poly-close');
+    for (let i = 1; i < pts.length; i++) band(pts[i - 1], pts[i], 'poly-side');
+    const cursor = snapPreview?.point || (lastPointer ? fromScreen(lastPointer) : polyCursor);
+    band(pts[pts.length - 1], cursor, 'poly-rubber');
+    if (pts.length >= 2) band(cursor || pts[pts.length - 1], pts[0], 'poly-close', true);
     for (const z of pts) {
       const s2 = toScreen(z);
       if (Number.isFinite(s2.x))
@@ -20068,7 +20074,7 @@ function tesselationMessage(p, q, layers) {
     t.polygons.length.toLocaleString() +
     ' polygons in ' +
     tilingInputNumber('tessLayers') +
-    ' vertex-corona layers.'
+    ' vertex coronas.'
   );
 }
 function makeShapeAtCentre(z = H.C(), ev = null) {
@@ -23137,7 +23143,7 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   arrow.closest('label').hidden = o.kind === 'reflection' || o.sideLabels !== 'arrows';
   field(
     root,
-    o.kind === 'reflection' ? 'Layers' : 'Layers (vertex coronas)',
+    o.kind === 'reflection' ? 'Reflection depth' : 'Coronas',
     objectNumber(o.layers) || 1,
     (v) => {
       const b = snapshot();
@@ -23457,7 +23463,7 @@ function renderGroupPanel() {
     root.appendChild(lr);
     const rr = document.createElement('label');
     rr.className = 'ovrow';
-    rr.textContent = 'Show lifts in domain layers';
+    rr.textContent = 'Show lifts in domain coronas';
     const rc = document.createElement('input');
     rc.type = 'checkbox';
     rc.id = 'wrappedShowLifts';
@@ -23485,8 +23491,10 @@ function renderGroupPanel() {
       field(
         root,
         o.type === 'triangleTiling' && o.triangleActionId && key === 'layers'
-          ? 'Layers (nonempty kernel)'
-          : key,
+          ? 'Coronas (nonempty kernel)'
+          : key === 'layers'
+            ? 'Coronas'
+            : key,
         o[key],
         (v) => {
           const b = snapshot(),
@@ -23740,7 +23748,7 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   selected = new Set([controller.id]);
   commit(before);
-  message(`Orbit: ${records.length} linked copies through layer ${depth}.`);
+  message(`Orbit: ${records.length} linked copies through corona ${depth}.`);
   return controller;
 }
 function appendGroupObjectControls(root, targets) {
@@ -23788,7 +23796,7 @@ function appendGroupObjectControls(root, targets) {
     const mode = document.createElement('select');
     mode.id = 'orbitMode';
     mode.innerHTML =
-      '<option value="corona">vertex-corona layers</option><option value="word">word length</option>';
+      '<option value="corona">vertex coronas</option><option value="word">word length</option>';
     const mr = document.createElement('label');
     mr.className = 'ovrow';
     mr.textContent = 'Depth convention';
@@ -24634,6 +24642,127 @@ function makeContextStyleItems() {
   );
   return style;
 }
+function coronaTargets() {
+  const objects = contextIds().map((id) => {
+    const o = objectById(id);
+    return o?.orbitId ? objectById(o.orbitId) : o;
+  });
+  return [...new Set(objects.filter((o) => o && coronaCount(o) !== null))];
+}
+function coronaCount(o) {
+  if (o.type === 'tessellation' && o.layers !== undefined) return objectNumber(o.layers);
+  if (o.type === 'triangleTiling') return objectNumber(o.layers);
+  if (o.type === 'fundamental' && o.kind !== 'reflection')
+    return o.layers === undefined ? 1 : objectNumber(o.layers);
+  if (o.type === 'groupOrbit' && o.mode === 'corona') return Number(o.depth) || 2;
+  return null;
+}
+function coronaError(message) {
+  return { ok: false, reason: String(message || 'This corona cannot be changed.') };
+}
+function coronaCapacity(o, count) {
+  if (o.type === 'groupOrbit' && count > 4)
+    return coronaError('Orbit controls support at most 4 coronas.');
+  if (o.type === 'fundamental' && count > 8)
+    return coronaError('This domain supports at most 8 coronas.');
+  try {
+    const draft = { ...o };
+    if (o.type === 'groupOrbit') {
+      const domain = resolve(o.parents[1]);
+      if (!domain || domain.kind !== 'domain')
+        return coronaError('Choose a paired fundamental domain.');
+      const records = groupOrbitRecords(domain, count, o.mode);
+      if (records.length > 250)
+        return coronaError(`This orbit would need ${records.length} copies; reduce Coronas.`);
+      return { ok: true, records };
+    }
+    draft.layers = H.Num(count);
+    const result =
+      o.type === 'tessellation'
+        ? regularTilingResult(draft)
+        : o.type === 'triangleTiling'
+          ? triangleTilingResult(draft)
+          : domainResult(draft);
+    return { ok: true, result };
+  } catch (e) {
+    return coronaError(e.message);
+  }
+}
+function coronaAdjustment(delta) {
+  const targets = coronaTargets().map((o) => ({ object: o, count: coronaCount(o) }));
+  if (!targets.length) return { targets, reason: null };
+  for (const target of targets) {
+    if (!Number.isInteger(target.count) || target.count < 1)
+      return { targets, reason: 'Coronas must be a positive integer.' };
+    target.next = target.count + delta;
+    if (target.next < 1) return { targets, reason: 'The first corona is already shown.' };
+  }
+  for (const target of targets) {
+    const capacity = coronaCapacity(target.object, target.next);
+    if (!capacity.ok) return { targets, reason: capacity.reason };
+    target.capacity = capacity;
+  }
+  return { targets, reason: null };
+}
+function coronaMenuLabel(delta) {
+  const targets = coronaTargets(),
+    before = targets.map((o) => coronaCount(o)),
+    after = before.map((n) => n + delta);
+  return `${delta > 0 ? 'Add' : 'Remove'} corona (${before.join(', ')} → ${after.join(', ')})`;
+}
+function updateGroupOrbitCorona(o, records, depth) {
+  const kept = state.objects.filter((child) => child.orbitId === o.id),
+    used = new Set(),
+    remaining = new Set();
+  for (const record of records) {
+    let child = kept.find(
+      (candidate) =>
+        !used.has(candidate.id) &&
+        candidate.orbitLevel === record.level &&
+        JSON.stringify(candidate.word || []) === JSON.stringify(record.signed)
+    );
+    if (!child) {
+      child = newObject('groupImage', {
+        parents: [o.parents[0], o.parents[1], o.id],
+        orbitId: o.id,
+        orbitLevel: record.level,
+      });
+      kept.push(child);
+    }
+    used.add(child.id);
+    child.parents = [o.parents[0], o.parents[1], o.id];
+    child.word = record.signed;
+    const source = objectById(o.parents[0]);
+    child.style = source?.style || 'main';
+    child.override = source?.override ? { ...source.override } : undefined;
+    if (o.clipMode === 'domain') child.clipId = o.parents[1];
+    if (o.clipMode === 'view') child.viewClip = true;
+    remaining.add(child.id);
+  }
+  state.objects = state.objects.filter(
+    (child) => child.orbitId !== o.id || remaining.has(child.id)
+  );
+  o.depth = depth;
+}
+function changeCoronas(delta) {
+  const checked = coronaAdjustment(delta);
+  if (checked.reason) return (message(checked.reason, true), false);
+  const before = snapshot();
+  try {
+    for (const { object: o, next, capacity } of checked.targets) {
+      if (o.type === 'groupOrbit') updateGroupOrbitCorona(o, capacity.records, next);
+      else o.layers = H.Num(next);
+    }
+    selected = new Set([...selected].filter((id) => objectById(id)));
+    commit(before);
+    message(delta > 0 ? 'Added a corona.' : 'Removed a corona.');
+    return true;
+  } catch (e) {
+    restore(before);
+    message(e.message, true);
+    return false;
+  }
+}
 const CONTEXT_ITEMS = [
   {
     id: 'colour',
@@ -24928,6 +25057,22 @@ const CONTEXT_ITEMS = [
       : null,
   { separator: 'Edit' },
   {
+    id: 'add-corona',
+    when: () => coronaTargets().length > 0,
+    label: () => coronaMenuLabel(1),
+    disabled: () => !!coronaAdjustment(1).reason,
+    title: () => coronaAdjustment(1).reason || 'Add one corona to each selected object.',
+    action: () => changeCoronas(1),
+  },
+  {
+    id: 'remove-corona',
+    when: () => coronaTargets().length > 0,
+    label: () => coronaMenuLabel(-1),
+    disabled: () => !!coronaAdjustment(-1).reason,
+    title: () => coronaAdjustment(-1).reason || 'Remove one corona from each selected object.',
+    action: () => changeCoronas(-1),
+  },
+  {
     id: 'hide',
     label: 'Hide',
     action: () => {
@@ -25059,8 +25204,10 @@ function buildContextMenu(items, parent, path) {
       b.appendChild(sw);
     }
     const t = document.createElement('span');
-    t.textContent = item.label;
+    t.textContent = typeof item.label === 'function' ? item.label() : item.label;
     b.appendChild(t);
+    const title = typeof item.title === 'function' ? item.title() : item.title;
+    if (title) b.title = title;
     if (item.submenu) {
       const g = document.createElement('span');
       g.className = 'ctx-more';
@@ -25106,6 +25253,7 @@ function buildContextMenu(items, parent, path) {
 }
 function openContextMenu(x, y, ids) {
   if (!ids || !ids.length) return;
+  cancelPanForContextMenu();
   closeContextMenu();
   const menu = document.createElement('div');
   menu.id = 'contextMenu';
@@ -25786,7 +25934,7 @@ function constructionClick(ev) {
             t.polygons.length.toLocaleString() +
               ' polygons in ' +
               tilingInputNumber('tessLayers') +
-              ' vertex-corona layers.'
+              ' vertex coronas.'
           );
         } catch (e) {
           message(e.message, true);
@@ -26297,12 +26445,24 @@ function movePlaneCaptureDoubleClick(ev) {
     ev.stopImmediatePropagation();
   }
 }
+function cancelPanForContextMenu() {
+  if (drag?.kind !== 'pan' || drag.button !== 2) return;
+  const pointerId = drag.pointerId;
+  drag = null;
+  const canvas = $('canvas');
+  try {
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  } catch (e) {
+    // The button may already have been released.
+  }
+}
 function startDrag(ev) {
   if (pastePlacement && ev.button === 0) {
     ev.preventDefault();
     ev.stopImmediatePropagation();
     return;
   }
+  if (ev.button === 2 && contextMenu) return;
   if ((tool === 'text' && !spaceHeld) || textEditor) return;
   if (tool === 'select') ev.preventDefault();
   const p = pointerPos(ev),
@@ -26315,7 +26475,14 @@ function startDrag(ev) {
   if (ev.button === 1 || ev.button === 2 || spaceHeld) {
     if (spaceHeld) spaceDragged = true;
     hoverCandidate = null;
-    drag = { kind: 'pan', start: p, view: { ...state.view }, moved: false };
+    drag = {
+      kind: 'pan',
+      button: ev.button,
+      pointerId: ev.pointerId,
+      start: p,
+      view: { ...state.view },
+      moved: false,
+    };
     $('canvas').setPointerCapture(ev.pointerId);
     return;
   }
@@ -26842,7 +27009,9 @@ function createTriangleActionTiling(surfaceId, aliasId) {
     });
   selected = new Set([tiling.id]);
   commit(before);
-  message(`${action.label}: (${p},${q},${r}) kernel tiling layers based at its Dirichlet domain.`);
+  message(
+    `${action.label}: (${p},${q},${r}) nonempty kernel coronas based at its Dirichlet domain.`
+  );
   return tiling;
 }
 function triangleTilingExportItems(o, r, model) {
@@ -27424,7 +27593,7 @@ function exportContentBox() {
   const clone = exportSvgSkeleton();
   clone
     .querySelectorAll(
-      'defs,[data-boundary],[data-grid],.hit,.handle,[data-selection-highlight],[data-marquee],#selectionLayer'
+      'defs,[data-preview],[data-boundary],[data-grid],.hit,.handle,[data-selection-highlight],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   clone.setAttribute('width', w);
@@ -27512,7 +27681,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame

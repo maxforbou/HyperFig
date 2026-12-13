@@ -450,7 +450,7 @@ function exportContentBox() {
   const clone = exportSvgSkeleton();
   clone
     .querySelectorAll(
-      'defs,[data-boundary],[data-grid],.hit,.handle,[data-selection-highlight],[data-marquee],#selectionLayer'
+      'defs,[data-preview],[data-boundary],[data-grid],.hit,.handle,[data-selection-highlight],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   clone.setAttribute('width', w);
@@ -538,7 +538,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame

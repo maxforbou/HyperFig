@@ -294,7 +294,7 @@ function constructionClick(ev) {
             t.polygons.length.toLocaleString() +
               ' polygons in ' +
               tilingInputNumber('tessLayers') +
-              ' vertex-corona layers.'
+              ' vertex coronas.'
           );
         } catch (e) {
           message(e.message, true);

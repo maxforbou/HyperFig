@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
+- Centre at cursor reports its target correctly rather than saying Centre on selection.
 - Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
 - Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
 - Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
@@ -17,6 +19,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Free Polygon now previews placed sides, the rubber band and a faint closing side as dashed geodesics in every model, including the snapped cursor and ideal endpoints.
+- Right-clicking a regular tiling, triangle tiling, Group domain or vertex-corona orbit offers guarded Add corona and Remove corona commands, preserving identities, styling and links in one undo step.
 - Shift+C recentres on the pointer while the view is over the canvas, using the same animation and undo entry as Centre on selection. Ctrl/Cmd+V places a ghosted copy at the cursor and commits on click, with Escape/right-click cancellation; Ctrl/Cmd+Shift+V and Paste in place retain the original behaviour.
 - Right-clicking while using free Polygon places the last vertex and closes, with ordinary snapping, duplicate suppression and ideal-point support. Existing points are reused, while too few vertices leave the polygon in progress. Backspace or Delete removes the last pending vertex and removes a newly created point that nothing else uses; removing the only vertex cancels the polygon.
 - Added File → Save As with JSON and editable-SVG formats, safe scene metadata, format-preserving repeat saves, and opening of editable SVG files.
@@ -29,6 +33,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
+- Tiling and orbit counts now use Coronas, distinct from drawing layers; old scenes and internal JSON keys remain unchanged. Legacy reflection tiling retains its Reflection depth label.
 - Typeset HyperTrig's mathematical figure labels and the shared generalized-triangle diagrams in KaTeX, with their side colours, measurement colours and dark-mode halos retained. HyperTrig SVG exports include the fonts and native SVG glyphs needed to display those labels offline.
 - Made TikZ exports hand-readable and easy to edit: named shared coordinates, semantic object macros, compact four-decimal numbers, indented paths, comments identifying each object and its owner, and preambles limited to the macros, styles, libraries and packages the figure uses. Inline macros now survive repeated picture inclusion, while all export dialog options continue to work.
 - Combined regular and triangle tilings into one Tiling button with a remembered {P,Q} | (p,q,r) switch, reducing the toolbar from 30 to 29 tools; old tool names, scenes and links still open their original mode.
@@ -38,7 +43,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ### Fixed
-- Corrected surface side pairings: the default reversed-endpoint maps are holomorphic and hyperbolic, while a flipped custom pair is anti-holomorphic. Group words, lifts, layers, vertex-cycle validation and type reporting now use those resolved maps.
+- Corrected surface side pairings: the default reversed-endpoint maps are holomorphic and hyperbolic, while a flipped custom pair is anti-holomorphic. Group words, lifts, coronas, vertex-cycle validation and type reporting now use those resolved maps.
 - Right-clicking a polygon interior now opens its context menu, and right-clicking with Polygon active no longer creates a point.
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
 - Corrected Drop perpendicular to use the main curve style by default.
@@ -50,7 +55,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added labelled generalized-triangle diagrams, with field/feature highlighting and all plain and crossed variants.
 - Added live ghost previews and Place at centre for every click-to-place construction.
 - Added four Group action sources: known surfaces, custom gluing, Reflection {P,Q}, and Reflection (p,q,r).
-- Moved domain layers, labels, tiling alignment, clipping, wrapped geodesics, axis words, orbits, and systoles to the Group tab.
+- Moved domain coronas, labels, tiling alignment, clipping, wrapped geodesics, axis words, orbits, and systoles to the Group tab.
 - Added generalized-triangle Angle | Distance controls for each vertex, including zero-valued ideal vertices, optional crossed figures, and compatibility with older scenes and links.
 - Added linked kernel-surface tilings and editable wrapped-geodesic objects with optional length annotations.
 - Added a persistent Unsnap control, scrollbars, and a collapsible inspector.
@@ -92,7 +97,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Added
 - Added fundamental-domain creation from custom side pairings and named reflection groups.
-- Added complete vertex-corona layers, tiled-domain clipping, wrapped geodesics, and group orbits.
+- Added complete vertex coronas, tiled-domain clipping, wrapped geodesics, and group orbits.
 - Added editable side numbers, arrows, ticks, and angle marks for paper output.
 - Added segments, nested groups and clipboard copying, midpoints, animated recentring, and text annotations.
 - Added scene export with LaTeX packages and user-defined macros preserved across SVG and TikZ routes.
