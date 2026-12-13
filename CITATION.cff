@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use HyperFig or HyperTrig in your work, please cite it as below."
+type: software
+title: "HyperFig: figures in the hyperbolic plane"
+abstract: >-
+  HyperFig makes precise figures in the hyperbolic plane (Poincaré disk, Klein disk, upper half-plane and band
+  models) and exports them as SVG or TikZ for LaTeX papers and talks. HyperTrig, its companion, solves and draws
+  generalized hyperbolic triangles. Both are single offline HTML files.
+authors:
+  - family-names: "Fortier Bourque"
+    given-names: "Maxime"
+license: MIT
+repository-code: "https://github.com/maxforbou/HyperFig"
+keywords:
+  - hyperbolic geometry
+  - figures
+  - TikZ
+  - SVG
+  - Poincaré disk
+  - hyperbolic trigonometry
