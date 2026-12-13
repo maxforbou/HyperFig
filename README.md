@@ -1,6 +1,6 @@
 # HyperFig
 
-HyperFig makes precise figures in the hyperbolic plane and exports them as TikZ for LaTeX papers and talks, or as SVG.
+HyperFig makes precise figures in the hyperbolic plane and exports them as SVG or TikZ for LaTeX papers and talks.
 It is a single offline HTML file: no installation, no server, no network access.
 
 **Open it:** download the repository and open `hyperfig.html` in a browser, or host the files on any static web page.
