@@ -14000,6 +14000,7 @@ else {
         'appending pairs through actual side clicks: ' + JSON.stringify(made)
       );
       for (const i of [0, 4]) await clickModel(await midpoint(i));
+      await waitForInteraction(page);
       const duplicate = await page.evaluate(() => ({
         pairs: HyperFig.state.objects.find((x) => x.type === 'fundamental').sidePairs.length,
         message: document.getElementById('toolInstruction').textContent,
@@ -17356,18 +17357,22 @@ else {
       const ids = await round104FreshEditorScene(page, 'isometry');
       for (const label of ['Original map', 'Renamed map']) {
         await page.click('[data-tab="isometries"]');
-        await page.locator(`[data-isometry-id="${ids.target}"]`).click();
+        await waitForInteraction(page);
         const field = page.locator(`[data-isometry-id="${ids.target}"] .isometry-name`);
         if (label === 'Original map') await field.focus();
         else await field.fill(label);
+        await page.waitForFunction(
+          ({ id, expected }) => {
+            const input = document.querySelector(`[data-isometry-id="${id}"] .isometry-name`);
+            return input && input.isConnected && input.value === expected;
+          },
+          { id: ids.target, expected: label }
+        );
         await round104ClickCanvasPoint(page, ids.B);
         await round104WaitForPointInspector(page, ids.B);
-        assert(
-          await page.evaluate(
-            ([id, expected]) => objectById(id).label === expected,
-            [ids.target, label]
-          ),
-          'an untouched or edited isometry name stays with its original isometry'
+        await page.waitForFunction(
+          ([id, expected]) => objectById(id).label === expected,
+          [ids.target, label]
         );
       }
       assert(!errors.length, errors.join(' | '));
@@ -22888,6 +22893,15 @@ else {
           bolzaMaps.pairErrors.every((error) => error < 1e-10),
         'all eight T2.1 generators are holomorphic hyperbolics with reversed endpoint order'
       );
+      await page.waitForFunction(() => {
+        const element = document.getElementById('groupTypeInfo');
+        return (
+          element &&
+          element.offsetParent !== null &&
+          element.parentElement.id === 'groupPanel' &&
+          element.previousElementSibling?.contains(document.getElementById('groupDomainPicker'))
+        );
+      });
       const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
         parent: element.parentElement.id,
         visible: element.offsetParent !== null,
@@ -24070,6 +24084,197 @@ test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidel
     });
     await dragAndCheck(-120, 30);
     await dragAndCheck(75, -55);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 right-click places the last free-polygon vertex and closes', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const screen = async (z) =>
+    page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        p = toScreen(H.C(...z));
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, z);
+  const clickModel = async (z, button = 'left') => {
+    const q = await screen(z);
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  };
+  const reset = async ({ existing = null, regular = false } = {}) => {
+    await page.evaluate(
+      ({ existing, regular }) => {
+        const fr = HyperFig;
+        fr.state.objects = [];
+        fr.state.nextId = 1;
+        fr.state.view.model = 'disk';
+        history = [];
+        future = [];
+        steps = [];
+        selected = new Set();
+        polyCursor = null;
+        regularPolygonSession = null;
+        closeContextMenu();
+        renderCache.clear();
+        setMovePlane(false);
+        setPolygonMode(regular ? 'regular' : 'vertices');
+        setTool('polygon');
+        fitView();
+        const point = existing ? fr.constructPoint(H.C(...existing)) : null;
+        fr.render();
+        return point?.id || null;
+      },
+      { existing, regular }
+    );
+    await waitForInteraction(page);
+  };
+  const triangle = [
+    [-0.45, -0.25],
+    [0.2, -0.3],
+    [0.3, 0.25],
+  ];
+  const last = [-0.25, 0.05];
+  const polygon = () =>
+    page.evaluate(() => {
+      const p = state.objects.find((o) => o.type === 'polygon');
+      return p
+        ? {
+            parents: p.parents,
+            points: p.parents.map((id) => ({
+              id,
+              point: resolve(id).point,
+              ideal: !!objectById(id).ideal,
+              abs: H.abs(resolve(id).point),
+            })),
+          }
+        : null;
+    });
+  try {
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    const beforeCloseHistory = await page.evaluate(() => history.length);
+    await clickModel(last, 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    let result = await polygon();
+    assert(result.parents.length === 4, 'right-click creates a four-vertex polygon');
+    const pixelError =
+      Math.hypot(result.points.at(-1).point.x - last[0], result.points.at(-1).point.y - last[1]) *
+      (await page.evaluate(() => state.view.scale));
+    assert(
+      pixelError <= Math.SQRT2,
+      'the last vertex matches the right-click at screen-pixel precision: ' +
+        JSON.stringify({ pixelError, result })
+    );
+    assert(
+      await page.evaluate(
+        () => !document.getElementById('contextMenu') && tool === 'polygon' && steps.length === 0
+      ),
+      'no menu opens and the tool is ready for a new polygon'
+    );
+    assert(
+      (await page.evaluate(() => history.length)) === beforeCloseHistory + 2,
+      'placing the last point and closing make two undo entries, as left-click plus Enter does'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => !state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      (await page.evaluate(() => state.objects.length)) === 4,
+      'one undo removes only the polygon and retains the final point, just like left-click plus Enter'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(
+      (before) =>
+        state.objects.length === 3 &&
+        state.objects.every((o) => o.type === 'point') &&
+        history.length === before,
+      beforeCloseHistory
+    );
+    assert(true, 'the second undo removes the final point and retains the first three');
+
+    const existingId = await page.evaluate(() => {
+      const fr = HyperFig;
+      fr.state.objects = [];
+      fr.state.nextId = 1;
+      steps = [];
+      const p = fr.constructPoint(H.C(0.4, -0.25));
+      fitView();
+      fr.render();
+      return p.id;
+    });
+    await waitForInteraction(page);
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0.4, -0.25], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(result.parents.at(-1) === existingId, 'right-click reuses an existing point');
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'point').length)) === 4,
+      'reusing the point creates no duplicate'
+    );
+
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    const first = await screen(triangle[0]);
+    await page.mouse.click(first.x + 4, first.y + 2, { button: 'right' });
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(result.parents.length === 3, 'near the first vertex only closes: no duplicate');
+
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0, 1], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(
+      result.parents.length === 4 &&
+        result.points.at(-1).ideal &&
+        Math.abs(result.points.at(-1).abs - 1) < 1e-7,
+      'a right-click on the boundary creates an ideal last vertex: ' + JSON.stringify(result)
+    );
+
+    await reset();
+    await clickModel(triangle[0]);
+    await clickModel(triangle[1], 'right');
+    await page.waitForFunction(
+      () =>
+        steps.length === 2 &&
+        !state.objects.some((o) => o.type === 'polygon') &&
+        document
+          .getElementById('toolInstruction')
+          .textContent.includes('A polygon needs at least three vertices')
+    );
+    assert(
+      !(await page.locator('#contextMenu').count()),
+      'insufficient right-click closes neither polygon nor progress, and opens no menu'
+    );
+    await clickModel(triangle[2]);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      (await polygon()).parents.length === 3,
+      'the in-progress two points survive until Enter'
+    );
+
+    await reset({ existing: [0.1, -0.25] });
+    await clickModel([0.1, -0.25], 'right');
+    await page.waitForSelector('#contextMenu');
+    assert(
+      (await page.evaluate(() => steps.length)) === 0,
+      'right-click before any vertex opens the menu'
+    );
+
+    await reset({ regular: true });
+    await clickModel([0, 0]);
+    await clickModel([-0.3, 0.2], 'right');
+    await page.waitForFunction(
+      () => regularPolygonSession && steps.length === 1 && !document.getElementById('contextMenu')
+    );
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
+      'regular-polygon right-click keeps its prior behaviour: no last vertex and no closure'
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

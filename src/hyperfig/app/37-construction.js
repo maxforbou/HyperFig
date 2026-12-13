@@ -578,8 +578,29 @@ function nearFirstVertex(ev, z) {
   const first = objectById(steps[0]),
     r = first && resolve(first.id);
   if (!r || !r.point) return false;
-  const tol = 12 / state.view.scale;
-  return H.dist(r.point, z) <= tol || H.abs(H.sub(r.point, z)) <= tol;
+  if (H.abs(z) > 1) return false;
+  const tol = 12 / state.view.scale,
+    hyperbolicDistance = H.dist(r.point, z);
+  // Pixel projection can put a boundary click infinitesimally outside the disk.
+  // The hyperbolic fallback distance there must not turn every such click into closing.
+  return (
+    (Number.isFinite(hyperbolicDistance) && hyperbolicDistance <= tol) ||
+    H.abs(H.sub(r.point, z)) <= tol
+  );
+}
+function polygonContextClick(ev) {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length) return false;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  closeContextMenu();
+  const z = fromScreen(pointerPos(ev));
+  if (steps.length >= 3 && nearFirstVertex(ev, z)) {
+    finishPolygon();
+  } else {
+    polygonClick(ev);
+    finishPolygon();
+  }
+  return true;
 }
 function finishPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;

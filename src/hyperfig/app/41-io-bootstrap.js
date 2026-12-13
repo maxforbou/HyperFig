@@ -1294,6 +1294,7 @@ function bindUI() {
       stopTrimSession();
       return;
     }
+    if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
     if (trimSession && e.button === 0) {

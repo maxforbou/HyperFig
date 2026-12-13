@@ -84,7 +84,7 @@ function nextToolInstruction() {
             'Now click the second vertex.',
             'Now click the third vertex.',
           ][n] ||
-            'Click the next vertex, or return to the first, double-click or press Enter to finish.';
+            'Click the next vertex; right-click places the last and closes, or use the first vertex, double-click or Enter.';
     case 'hypercycle':
       return n
         ? 'Now click a point to set the hypercycle distance.'

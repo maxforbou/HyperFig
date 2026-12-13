@@ -20406,7 +20406,7 @@ function nextToolInstruction() {
             'Now click the second vertex.',
             'Now click the third vertex.',
           ][n] ||
-            'Click the next vertex, or return to the first, double-click or press Enter to finish.';
+            'Click the next vertex; right-click places the last and closes, or use the first vertex, double-click or Enter.';
     case 'hypercycle':
       return n
         ? 'Now click a point to set the hypercycle distance.'
@@ -25911,8 +25911,29 @@ function nearFirstVertex(ev, z) {
   const first = objectById(steps[0]),
     r = first && resolve(first.id);
   if (!r || !r.point) return false;
-  const tol = 12 / state.view.scale;
-  return H.dist(r.point, z) <= tol || H.abs(H.sub(r.point, z)) <= tol;
+  if (H.abs(z) > 1) return false;
+  const tol = 12 / state.view.scale,
+    hyperbolicDistance = H.dist(r.point, z);
+  // Pixel projection can put a boundary click infinitesimally outside the disk.
+  // The hyperbolic fallback distance there must not turn every such click into closing.
+  return (
+    (Number.isFinite(hyperbolicDistance) && hyperbolicDistance <= tol) ||
+    H.abs(H.sub(r.point, z)) <= tol
+  );
+}
+function polygonContextClick(ev) {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length) return false;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  closeContextMenu();
+  const z = fromScreen(pointerPos(ev));
+  if (steps.length >= 3 && nearFirstVertex(ev, z)) {
+    finishPolygon();
+  } else {
+    polygonClick(ev);
+    finishPolygon();
+  }
+  return true;
 }
 function finishPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;
@@ -28042,6 +28063,7 @@ function bindUI() {
       stopTrimSession();
       return;
     }
+    if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
     if (trimSession && e.button === 0) {
