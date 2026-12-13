@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Generalized-triangle option fields remain hidden when another tool is active instead of overlapping the canvas and Tool options button.
 - Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
 - Centre at cursor reports its target correctly rather than saying Centre on selection.
 - Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
