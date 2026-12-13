@@ -237,6 +237,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ctx-item:hover,.ctx-item:focus-visible{background:var(--sel);color:var(--accent);outline:none}
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
+[hidden]{display:none!important}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 #domainToolOptions{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%}
 #domainToolOptions .domain-options-row,#domainToolOptions .domain-source-fields{display:flex;align-items:center;flex-wrap:nowrap;gap:4px 7px;min-width:0}
@@ -248,7 +249,8 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 /* Round 96: option strips grow instead of scrolling. */
 #toolStrip{overflow:visible}
-#domainToolOptions{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:4px 8px;align-items:start;width:100%;min-width:0}
+#domainToolOptions{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr);gap:3px 7px;align-items:start;width:100%;min-width:0}
+#domainToolOptions>.domain-options-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px}
 #domainToolOptions>.domain-options-row{display:flex;flex-direction:column;gap:3px;min-width:0}
 #domainToolOptions .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;min-width:0}
 #domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{min-width:0;display:grid;gap:3px}
@@ -259,16 +261,24 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainAdvanced{border:0;padding:0;min-width:0}#domainAdvanced>.row{margin:0}#domainCustomGuide{min-width:0}#domainUndoPair{max-width:100%;white-space:normal}
 #panel-group label{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;margin-top:7px}
 #panel-group input,#panel-group select{width:100%;min-width:0;max-width:100%;overflow:visible;text-overflow:clip}
-#panel-group .ovrow{overflow:visible}.surface-alias-details{margin-top:8px}.surface-alias-details>div,.surface-alias-details .small{white-space:normal;overflow-wrap:anywhere}
+#panel-group .ovrow{overflow:visible;display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%}#panel-group .ovrow input,#panel-group .ovrow select,#domainPanelNumbers{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box}#groupDomainWorkspace{width:100%;max-width:100%;min-width:0}#groupDomainWorkspace>.ovrow{overflow:hidden}.surface-alias-details{margin-top:8px}.surface-alias-details>div,.surface-alias-details .small{white-space:normal;overflow-wrap:anywhere}
 #toolStrip [data-options-for=generalizedTriangle]{flex-wrap:wrap;min-width:0;max-width:100%}
 #gtStudy{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;max-width:100%}#gtDiagram{min-width:0}#gtFields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 12px;max-width:100%;min-width:0}
 #gtDiagramPanel{position:absolute;z-index:4;left:8px;top:8px;width:150px;max-width:calc(100% - 36px);display:flex;flex-direction:column;gap:0;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 #gtDiagramPanel[hidden]{display:none!important}#gtDiagramPanel .gtri-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:1px 4px;border-bottom:1px solid var(--line);font-size:10px;color:var(--muted);line-height:1.45}#gtDiagramPanel .gtri-panel-heading button{min-width:22px;padding:0 5px}#gtDiagramPanel #gtDiagram{width:148px;border:0;border-radius:0;background:var(--panel)}#gtDiagramPanel #gtDiagram[hidden]{display:none!important}
 
-#gtFields .gt-unit{display:inline-grid;grid-template-columns:max-content;gap:2px;align-items:end;flex:none}
+#gtFields .gt-unit{display:inline-grid;grid-template-columns:minmax(0,1fr);gap:2px;align-items:end;flex:none}
 #gtFields .gt-unit-main{display:flex;align-items:center;gap:3px;white-space:nowrap;min-width:0}
-.gt-mode-toggle{display:inline-flex;gap:0;align-items:center;font-size:10px;white-space:nowrap}
-.gt-mode-toggle button{flex:0 0 auto;white-space:nowrap;padding:1px 4px;border-radius:0;line-height:1.45;font-size:10px}
+#toolStrip [data-options-for="generalizedTriangle"] > .row:last-child{width:100%;display:grid;grid-template-columns:390px minmax(0,1fr);gap:4px}
+#toolStrip #gtStudy{display:grid;grid-template-columns:1fr!important;width:100%;min-width:0;gap:4px!important}
+#toolStrip #gtFields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px 12px!important;width:100%;min-width:0;max-width:100%}
+#toolStrip #gtFields .gt-unit{width:100%;min-width:0;gap:2px 4px;}
+#toolStrip #gtFields .gt-unit-main{width:100%}
+#toolStrip #gtFields input{flex:1 1 0;width:100%!important;max-width:none!important;min-width:64px}
+#toolStrip #gtFields .gt-mode-toggle{display:flex;justify-content:flex-end}
+#toolStrip [data-options-for="generalizedTriangle"] #gtSolveRow{grid-column:2;justify-self:end;white-space:nowrap}
+.gt-mode-toggle{display:inline-flex;gap:0;align-items:center;font-size:12px;white-space:nowrap}
+.gt-mode-toggle button{flex:0 0 auto;white-space:nowrap;padding:1px 4px;border-radius:0;line-height:1.45;font-size:12px}
 .gt-mode-toggle button:first-child{border-radius:3px 0 0 3px}.gt-mode-toggle button:last-child{border-radius:0 3px 3px 0}
 .gt-mode-toggle button.active{background:var(--sel);border-color:var(--accent);color:var(--accent)}
 #gtCrossedRow{font-size:11px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;margin-left:5px}#gtCrossedRow[hidden]{display:none}
@@ -283,10 +293,41 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #toolInstruction.error{color:var(--style-measure)!important;font-weight:600}
 #toolStrip.empty{visibility:visible}
 #toolStrip.empty #toolOptionsTitle,#toolStrip.empty #toolOptionsBody{display:none}
+[data-options-for][hidden]{display:none!important}
+#toolStrip [data-options-for="generalizedTriangle"]{display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap!important;row-gap:3px;width:100%;max-width:100%}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])){flex-wrap:nowrap;gap:2px;width:100%;overflow:hidden}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle{margin:0;line-height:1}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle button{padding:1px 4px}
+#gtCrossedRow{display:inline-flex;order:-1;margin:0 4px 0 0;font-size:11px}
+#toolStrip #gtFields{position:relative;padding-top:18px}
+#gtFields .gt-unit{position:relative}
+#gtFields .gt-unit>.gt-mode-toggle{position:absolute;top:-18px;left:0}
+#gtFields .gt-unit:nth-child(6n+1)>.gt-mode-toggle{bottom:auto}
+#gtFields .gt-mode-toggle button{padding:0 3px;line-height:1;font-size:12px}
+#toolStrip #gtSolveRow{width:auto;display:flex;align-items:center;justify-content:flex-end}
+#toolStrip #gtSolveRow #gtStatus{max-width:240px}
+#toolStrip [data-options-for="fundamental"]{width:100%;min-width:0}
+@media(max-width:1199px){#domainToolOptions{grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr)}}
 
 /* Round 96: keep measurements and option text complete as the strip grows. */
 #toolStrip #gtStatus{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
-#domainToolOptions #regularPolygonNote{max-width:100%;overflow:visible;text-overflow:clip;white-space:normal}
+#domainToolOptions #regularPolygonNote{max-width:100%;overflow:hidden;text-overflow:clip;max-height:2.6em;white-space:normal}
+#domainToolOptions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 6px;align-items:center}
+#domainToolOptions>.domain-options-row{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start;gap:4px 7px;min-width:0;width:100%}
+#domainToolOptions>.domain-options-row>.row,#domainToolOptions>.domain-options-row select,#domainToolOptions #triangleSurfaceChoiceRow{min-width:0;max-width:100%;width:auto}
+#domainToolOptions>.domain-options-row input{width:auto;max-width:100%}
+#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{display:flex;flex-wrap:wrap;gap:3px 6px}
+#toolStrip [data-options-for=fundamental]{flex:1 1 100%;max-width:100%}
+#domainToolOptions .row{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%;font-size:11px;align-items:center}
+#domainToolOptions .row>label{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+#domainToolOptions #triangleSurfaceFields{display:contents}
+#toolStrip #triangleChoiceFields{display:flex;gap:4px;min-width:0}
+#domainToolOptions #triangleSurfaceChoiceRow{grid-column:1 / -1}
+#toolStrip #domainCustomGuide{grid-column:1 / -1}
+#domainToolOptions #domainAdvanced{grid-column:1 / -1;padding:0}
+#domainToolOptions #domainPreset{max-width:150px}
+#domainToolOptions #triangleSurface{max-width:100%}
+#domainToolOptions input,#domainToolOptions select{padding:3px;max-height:25px}
 </style>
 </head>
 <body>
@@ -392,8 +433,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <div class="row" id="triangleSurfaceChoiceRow"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div></div>
      <div id="regularPolygonFields" class="domain-source-fields" hidden><div class="row"><label for="regularPolygonPreset">Preset <select id="regularPolygonPreset"><option value="standard">Standard 4g-gon</option><option value="wiman1">Wiman type I (genus 8)</option><option value="wiman2">Wiman type II (genus 8)</option></select></label></div><div class="row" id="regularPolygonNote"></div><div class="row" id="domainGenusRow"><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div></div>
     </div>
-     <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
-    <details id="domainAdvanced"><summary>Advanced</summary><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
+         <details id="domainAdvanced"><summary>Advanced</summary><div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
    </div>
   </div>
   <div class="optgroup" data-options-for="generalizedTriangle">

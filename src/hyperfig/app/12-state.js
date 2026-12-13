@@ -274,6 +274,7 @@ function layerOK(o) {
   return l && l.visible;
 }
 function layerLocked(o) {
+  if (o.locked) return true;
   const l = state.layers.find((x) => x.name === o.layer);
   return l && l.locked;
 }

@@ -1287,6 +1287,20 @@ function bindUI() {
   $('canvas').addEventListener('pointerup', endDrag);
   $('canvas').addEventListener('pointercancel', endDrag);
   $('canvas').addEventListener('wheel', wheel, { passive: false });
+  $('canvas').addEventListener('contextmenu', (e) => {
+    if (!contextMenu && trimSession && e.button === 2) {
+      e.preventDefault();
+      stopTrimSession();
+      return;
+    }
+  });
+  $('canvas').addEventListener('pointerup', (e) => {
+    if (trimSession && e.button === 0) {
+      constructionClick(e);
+      e.preventDefault();
+      return;
+    }
+  });
   $('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
   $('canvas').addEventListener('pointerup', (e) => {
     if (e.button !== 0) return;
@@ -1604,7 +1618,7 @@ function bindUI() {
       const el = $(id);
       if (!el) continue;
       if (el.type === 'checkbox') el.checked = !!value;
-      else el.value = String(value);
+      else el.value = id === 'prefSvgMargin' ? Number(value).toFixed(2) : String(value);
     }
     if ($('prefPointShape') && !$('prefPointShape').options.length)
       for (const name of POINT_SHAPES) $('prefPointShape').appendChild(new Option(name, name));
@@ -1984,6 +1998,12 @@ function bindUI() {
       return;
     }
     if (e.key === 'Escape') {
+      if (trimSession) {
+        stopTrimSession();
+        e.preventDefault();
+        return;
+      }
+      stopRepeatedPolygonAngle();
       if (tool === 'generalizedTriangle' && gtriToolState().pendingPlacement) {
         cancelGtriPlacement();
         e.preventDefault();

@@ -14,7 +14,7 @@ test('Round 96 consolidated controls and paper styling remain wired',()=>{
  assert(html.includes('<button id="solveBtn" class="primary">Solve and draw</button>'),'one primary solve-and-draw action');
  assert(!html.includes('id="drawBtn"')&&!pageSourceCheck(), 'no stale Draw handler');
  function pageSourceCheck(){return /\$\('drawBtn'\)/.test(html);}
- assert(html.includes('gtri side/.style={blue!65!black}'),'sides are visibly distinguished in paper output');
+ assert(html.includes('gtri side/.style={blue!65!black,line width=0.6pt}'),'sides are visibly distinguished in paper output');
  assert((html.match(/fill=white,inner sep=1pt/g)||[]).length===2,'Poincare and Klein value nodes have white paper backing');
  assert((html.match(/stroke-width="1.1" paint-order="stroke"/g)||[]).length===2,'screen halos are reduced in both the shared diagram and main figure');
  assert(html.includes('function syncExportAvailability()')&&/currentFigure=null;renderFigure\(\);\$\('status'\)/.test(html),'invalid solves clear the figure and synchronize both export buttons');
@@ -311,6 +311,39 @@ async function withPage(fn){
  const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:820,height:760}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForTimeout(500);try{return await fn(page,errors);}finally{await browser.close();}}
 if(!pwPath)console.log('ok - spec 3e browser check skipped (no Playwright in .scratch)');
+if(pwPath) test('Round 107 compact actions and TikZ weights',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.setViewportSize({width:1024,height:768});
+  await page.waitForFunction(()=>window.GTRIPage);
+  for(const {width,height} of [{width:1024,height:768},{width:1440,height:900}]){
+   for(const theme of ['light','dark']){
+    await page.setViewportSize({width,height});
+    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+    for(const [i,v] of ['0.8','0.6','1.0'].entries())await page.locator('#q'+i).fill(v);
+    await page.locator('#solveBtn').click();await page.waitForSelector('#solutions .solution');
+    const m=await page.evaluate(()=>{
+     const bounds=e=>{const r=e.getBoundingClientRect();return{top:r.top,bottom:r.bottom}};
+     const response=bounds(document.querySelector('#solutions .solution'));
+     return{status:bounds(document.getElementById('status')),action:bounds(document.getElementById('solveBtn')),response,viewport:innerHeight};
+    });
+    for(const id of ['status','action','response'])assert(m[id].top>=0&&m[id].bottom<=m.viewport,`${width}/${theme}/${id}: ${JSON.stringify(m)}`);
+    assert(!(await page.locator('#identityDetails').evaluate(e=>e.open)),'Identities start collapsed');
+    assert(await page.locator('#solutions').evaluate(e=>e.compareDocumentPosition(document.getElementById('patterns'))===Node.DOCUMENT_POSITION_FOLLOWING),'Solutions precede presets');
+    if(width===1024)await page.screenshot({path:new URL(`./.scratch/round107/hypertrig-${theme}-1024.jpg`,import.meta.url).pathname,type:'jpeg',quality:82});
+   }
+  }
+  const tex=await page.evaluate(()=>tikz(currentFigure,0));
+  assert(tex.includes('gtri side/.style={blue!65!black,line width=0.6pt}'));
+  assert(tex.includes('gtri measure/.style={orange!80!black,line width=0.4pt}'));
+  assert(tex.includes('gtri construction/.style={gray,line width=0.4pt}'));
+  assert(tex.includes('[gtri boundary] (0,0)'));
+  await page.locator('#identityDetails summary').click();
+  await page.reload();await page.waitForFunction(()=>window.GTRIPage);
+  assert(await page.locator('#identityDetails').evaluate(e=>e.open),'Identities remember the open state');
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
 else test('spec 3e: entering a figure through the four-pattern UI with angle 0 gives the engine solution',async()=>{
  await withPage(async(page,errors)=>{
   const cases=[

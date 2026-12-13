@@ -237,6 +237,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ctx-item:hover,.ctx-item:focus-visible{background:var(--sel);color:var(--accent);outline:none}
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
+[hidden]{display:none!important}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 #domainToolOptions{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%}
 #domainToolOptions .domain-options-row,#domainToolOptions .domain-source-fields{display:flex;align-items:center;flex-wrap:nowrap;gap:4px 7px;min-width:0}
@@ -248,7 +249,8 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 /* Round 96: option strips grow instead of scrolling. */
 #toolStrip{overflow:visible}
-#domainToolOptions{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:4px 8px;align-items:start;width:100%;min-width:0}
+#domainToolOptions{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr);gap:3px 7px;align-items:start;width:100%;min-width:0}
+#domainToolOptions>.domain-options-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px}
 #domainToolOptions>.domain-options-row{display:flex;flex-direction:column;gap:3px;min-width:0}
 #domainToolOptions .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;min-width:0}
 #domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{min-width:0;display:grid;gap:3px}
@@ -259,16 +261,24 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainAdvanced{border:0;padding:0;min-width:0}#domainAdvanced>.row{margin:0}#domainCustomGuide{min-width:0}#domainUndoPair{max-width:100%;white-space:normal}
 #panel-group label{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;margin-top:7px}
 #panel-group input,#panel-group select{width:100%;min-width:0;max-width:100%;overflow:visible;text-overflow:clip}
-#panel-group .ovrow{overflow:visible}.surface-alias-details{margin-top:8px}.surface-alias-details>div,.surface-alias-details .small{white-space:normal;overflow-wrap:anywhere}
+#panel-group .ovrow{overflow:visible;display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%}#panel-group .ovrow input,#panel-group .ovrow select,#domainPanelNumbers{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box}#groupDomainWorkspace{width:100%;max-width:100%;min-width:0}#groupDomainWorkspace>.ovrow{overflow:hidden}.surface-alias-details{margin-top:8px}.surface-alias-details>div,.surface-alias-details .small{white-space:normal;overflow-wrap:anywhere}
 #toolStrip [data-options-for=generalizedTriangle]{flex-wrap:wrap;min-width:0;max-width:100%}
 #gtStudy{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;max-width:100%}#gtDiagram{min-width:0}#gtFields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 12px;max-width:100%;min-width:0}
 #gtDiagramPanel{position:absolute;z-index:4;left:8px;top:8px;width:150px;max-width:calc(100% - 36px);display:flex;flex-direction:column;gap:0;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 #gtDiagramPanel[hidden]{display:none!important}#gtDiagramPanel .gtri-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:1px 4px;border-bottom:1px solid var(--line);font-size:10px;color:var(--muted);line-height:1.45}#gtDiagramPanel .gtri-panel-heading button{min-width:22px;padding:0 5px}#gtDiagramPanel #gtDiagram{width:148px;border:0;border-radius:0;background:var(--panel)}#gtDiagramPanel #gtDiagram[hidden]{display:none!important}
 
-#gtFields .gt-unit{display:inline-grid;grid-template-columns:max-content;gap:2px;align-items:end;flex:none}
+#gtFields .gt-unit{display:inline-grid;grid-template-columns:minmax(0,1fr);gap:2px;align-items:end;flex:none}
 #gtFields .gt-unit-main{display:flex;align-items:center;gap:3px;white-space:nowrap;min-width:0}
-.gt-mode-toggle{display:inline-flex;gap:0;align-items:center;font-size:10px;white-space:nowrap}
-.gt-mode-toggle button{flex:0 0 auto;white-space:nowrap;padding:1px 4px;border-radius:0;line-height:1.45;font-size:10px}
+#toolStrip [data-options-for="generalizedTriangle"] > .row:last-child{width:100%;display:grid;grid-template-columns:390px minmax(0,1fr);gap:4px}
+#toolStrip #gtStudy{display:grid;grid-template-columns:1fr!important;width:100%;min-width:0;gap:4px!important}
+#toolStrip #gtFields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px 12px!important;width:100%;min-width:0;max-width:100%}
+#toolStrip #gtFields .gt-unit{width:100%;min-width:0;gap:2px 4px;}
+#toolStrip #gtFields .gt-unit-main{width:100%}
+#toolStrip #gtFields input{flex:1 1 0;width:100%!important;max-width:none!important;min-width:64px}
+#toolStrip #gtFields .gt-mode-toggle{display:flex;justify-content:flex-end}
+#toolStrip [data-options-for="generalizedTriangle"] #gtSolveRow{grid-column:2;justify-self:end;white-space:nowrap}
+.gt-mode-toggle{display:inline-flex;gap:0;align-items:center;font-size:12px;white-space:nowrap}
+.gt-mode-toggle button{flex:0 0 auto;white-space:nowrap;padding:1px 4px;border-radius:0;line-height:1.45;font-size:12px}
 .gt-mode-toggle button:first-child{border-radius:3px 0 0 3px}.gt-mode-toggle button:last-child{border-radius:0 3px 3px 0}
 .gt-mode-toggle button.active{background:var(--sel);border-color:var(--accent);color:var(--accent)}
 #gtCrossedRow{font-size:11px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;margin-left:5px}#gtCrossedRow[hidden]{display:none}
@@ -283,10 +293,41 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #toolInstruction.error{color:var(--style-measure)!important;font-weight:600}
 #toolStrip.empty{visibility:visible}
 #toolStrip.empty #toolOptionsTitle,#toolStrip.empty #toolOptionsBody{display:none}
+[data-options-for][hidden]{display:none!important}
+#toolStrip [data-options-for="generalizedTriangle"]{display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap!important;row-gap:3px;width:100%;max-width:100%}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])){flex-wrap:nowrap;gap:2px;width:100%;overflow:hidden}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle{margin:0;line-height:1}
+#toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle button{padding:1px 4px}
+#gtCrossedRow{display:inline-flex;order:-1;margin:0 4px 0 0;font-size:11px}
+#toolStrip #gtFields{position:relative;padding-top:18px}
+#gtFields .gt-unit{position:relative}
+#gtFields .gt-unit>.gt-mode-toggle{position:absolute;top:-18px;left:0}
+#gtFields .gt-unit:nth-child(6n+1)>.gt-mode-toggle{bottom:auto}
+#gtFields .gt-mode-toggle button{padding:0 3px;line-height:1;font-size:12px}
+#toolStrip #gtSolveRow{width:auto;display:flex;align-items:center;justify-content:flex-end}
+#toolStrip #gtSolveRow #gtStatus{max-width:240px}
+#toolStrip [data-options-for="fundamental"]{width:100%;min-width:0}
+@media(max-width:1199px){#domainToolOptions{grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr)}}
 
 /* Round 96: keep measurements and option text complete as the strip grows. */
 #toolStrip #gtStatus{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
-#domainToolOptions #regularPolygonNote{max-width:100%;overflow:visible;text-overflow:clip;white-space:normal}
+#domainToolOptions #regularPolygonNote{max-width:100%;overflow:hidden;text-overflow:clip;max-height:2.6em;white-space:normal}
+#domainToolOptions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 6px;align-items:center}
+#domainToolOptions>.domain-options-row{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start;gap:4px 7px;min-width:0;width:100%}
+#domainToolOptions>.domain-options-row>.row,#domainToolOptions>.domain-options-row select,#domainToolOptions #triangleSurfaceChoiceRow{min-width:0;max-width:100%;width:auto}
+#domainToolOptions>.domain-options-row input{width:auto;max-width:100%}
+#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{display:flex;flex-wrap:wrap;gap:3px 6px}
+#toolStrip [data-options-for=fundamental]{flex:1 1 100%;max-width:100%}
+#domainToolOptions .row{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%;font-size:11px;align-items:center}
+#domainToolOptions .row>label{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+#domainToolOptions #triangleSurfaceFields{display:contents}
+#toolStrip #triangleChoiceFields{display:flex;gap:4px;min-width:0}
+#domainToolOptions #triangleSurfaceChoiceRow{grid-column:1 / -1}
+#toolStrip #domainCustomGuide{grid-column:1 / -1}
+#domainToolOptions #domainAdvanced{grid-column:1 / -1;padding:0}
+#domainToolOptions #domainPreset{max-width:150px}
+#domainToolOptions #triangleSurface{max-width:100%}
+#domainToolOptions input,#domainToolOptions select{padding:3px;max-height:25px}
 </style>
 </head>
 <body>
@@ -392,8 +433,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <div class="row" id="triangleSurfaceChoiceRow"><label for="triangleSurface">Surface <select id="triangleSurface"></select></label></div></div>
      <div id="regularPolygonFields" class="domain-source-fields" hidden><div class="row"><label for="regularPolygonPreset">Preset <select id="regularPolygonPreset"><option value="standard">Standard 4g-gon</option><option value="wiman1">Wiman type I (genus 8)</option><option value="wiman2">Wiman type II (genus 8)</option></select></label></div><div class="row" id="regularPolygonNote"></div><div class="row" id="domainGenusRow"><label for="domainGenus">Genus <input id="domainGenus" type="number" min="2" max="8" step="1" value="2"></label></div></div>
     </div>
-     <div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div>
-    <details id="domainAdvanced"><summary>Advanced</summary><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
+         <details id="domainAdvanced"><summary>Advanced</summary><div id="domainCustomGuide" hidden><span class="small" id="domainStatus" hidden>Choose a polygon, then side a and its partner side b. Click an arrow to change the identification.</span><button id="domainUndoPair" type="button">Undo last pair</button></div><div class="row" id="domainKindRow"><label for="domainKind">Generators</label><select id="domainKind"><option value="surface">Side pairings</option><option value="reflection">Reflections</option><option value="saved">Saved isometries</option></select></div><div class="row" id="domainSavedRow" hidden><label for="domainSaved">Saved isometries</label><select id="domainSaved" multiple size="4" title="Choose generators from the Isometries tab"></select></div><div id="domainMoreBody"><select id="domainOrientation" hidden><option value="reverse">reversing</option><option value="direct">preserving</option></select><input id="domainLayers" type="number" value="1" hidden><select id="domainLabels" hidden><option value="numbers">Numbers</option><option value="letters">Letters with inverses</option><option value="arrows">Paired arrows</option><option value="none">None</option></select><select id="domainArrowClass" hidden><option value="1">single</option><option value="2">double</option><option value="3">triple</option></select></div></details>
    </div>
   </div>
   <div class="optgroup" data-options-for="generalizedTriangle">
@@ -4310,7 +4350,7 @@ const TIKZ_MACROS = {
   hypPolygon: {
     styleMacros: ['hypPolygonStyle'],
     text: String.raw`\newcommand{\hypPolygon}[2][]{%
-  \draw[hypPolygonStyle,#1] plot coordinates {#2}--cycle;
+  \draw[hypPolygonStyle,#1] #2;
 }`,
   },
   hypPolygonSamples: {
@@ -4615,6 +4655,29 @@ function tikzAppendPath(lines, indent, command, path) {
   if (parts.length > 1) tikzPush(lines, indent + 2, parts.at(-1) + ';');
   else lines[lines.length - 1] += ';';
 }
+function tikzPolygonOutline(it) {
+  if (it.sides?.length) {
+    const safe = it.sides.every(
+      (side) =>
+        side.kind === 'tileLine' ||
+        !side.points ||
+        (Number.isFinite(side.radius) && Math.abs(side.radius) <= 15)
+    );
+    if (safe) return tikzTilingPath(it.sides, true);
+  }
+  return `plot coordinates {${tikzCoordinates(it.points || [])}}--cycle`;
+}
+function tikzPolygonCommand(lines, indent, it, style) {
+  const wrapped = [];
+  tikzAppendPath(wrapped, 0, '', tikzPolygonOutline(it));
+  if (!wrapped.length) return;
+  const last = wrapped.at(-1).trimEnd();
+  if (wrapped.length === 1)
+    return tikzPush(lines, indent, `\\hypPolygon[${style}]{${last.slice(0, -1)}};`);
+  tikzPush(lines, indent, `\\hypPolygon[${style}]{${wrapped.shift()}`);
+  while (wrapped.length > 1) tikzPush(lines, indent + 2, wrapped.shift());
+  tikzPush(lines, indent + 2, last.slice(0, -1) + '};');
+}
 function tikzPreferResolvedGeometry(it, def) {
   const H = HyperGeometry;
   if (!def || !['geodesic', 'segment', 'ray', 'polygon'].includes(def.kind)) return false;
@@ -4658,7 +4721,7 @@ function tikzEmitResolvedCurve(lines, indent, it, style) {
           `\\draw[hypPolygonStyle,${style}] `,
           `plot coordinates {${tikzCoordinates(side.points)}}`
         );
-    else tikzCall(lines, indent, 'hypPolygon', style, [tikzCoordinates(points)]);
+    else tikzPolygonCommand(lines, indent, it, style);
     return true;
   }
   let branches = [],
@@ -4862,7 +4925,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           lines,
           nesting,
           `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
-          `${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle`
+          tikzPolygonOutline(it)
         );
       }
       if (it.mark)
@@ -4880,10 +4943,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             `\\draw[hypPolygonStyle,${s}] `,
             `plot coordinates {${tikzCoordinates(side.points)}}`
           );
-      else if (named)
-        for (const [i, name] of names.entries())
-          tikzCall(lines, nesting, 'hypSegment', s, [name, names[(i + 1) % names.length]]);
-      else tikzCall(lines, nesting, 'hypPolygon', s, [tikzCoordinates(pts)]);
+      else tikzPolygonCommand(lines, nesting, it, s);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
@@ -11497,6 +11557,7 @@ function layerOK(o) {
   return l && l.visible;
 }
 function layerLocked(o) {
+  if (o.locked) return true;
   const l = state.layers.find((x) => x.name === o.layer);
   return l && l.locked;
 }
@@ -12721,7 +12782,7 @@ function gtriInitTool() {
       document.createTextNode(i < 3 ? GTRI_VERTEX_NAMES[i] + ' ' : GTRI_SIDE_NAMES[i - 3] + ' ')
     );
     input.id = 'gtQ' + i;
-    input.style.width = '64px';
+    input.style.width = '';
     main.appendChild(input);
     if (i < 3) {
       const modes = document.createElement('span');
@@ -12751,6 +12812,7 @@ function gtriInitTool() {
     host.appendChild(lab);
   }
   gtriBuildPatterns();
+  $('gtSolveRow').appendChild($('gtCrossedRow'));
   gtriFillForm(gtriToolState());
   gtriNormalPrompt();
   $('gtVariant').onchange = (e) => gtriChooseVariant(e.target.value);
@@ -16287,6 +16349,17 @@ function finishPendingDistance() {
   schedule();
   return true;
 }
+let measureAnglePolygonId = null;
+function keepPolygonForNextAngle(polygonId) {
+  measureAnglePolygonId = polygonId;
+  statusHint(
+    'Interior angle measured. Click another vertex, or click elsewhere to start a new angle.'
+  );
+  schedule();
+}
+function stopRepeatedPolygonAngle() {
+  measureAnglePolygonId = null;
+}
 function addPolygonVertexAngle(polygonId, pointId) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),
@@ -16296,8 +16369,35 @@ function addPolygonVertexAngle(polygonId, pointId) {
   const n = r.points.length,
     index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
-  const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]);
-  return addMeasurement(parents, 'angle');
+  const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
+    measurement = addMeasurement(parents, 'angle');
+  if (measurement) keepPolygonForNextAngle(polygonId);
+  return measurement;
+}
+
+function measureAllPolygonAngles(polygonId) {
+  const polygon = objectById(polygonId),
+    r = polygon && resolve(polygonId);
+  if (!polygon || polygon.type !== 'polygon' || !r?.points?.length) return false;
+  const before = snapshot(),
+    made = [],
+    oldSetting = appSettings.showNewMeasurements;
+  appSettings.showNewMeasurements = true;
+  for (let i = 0; i < r.points.length; i++) {
+    const measurement = addPolygonVertexAngle(
+      polygonId,
+      polygon.parents[(i + 1) % r.points.length]
+    );
+    if (measurement) made.push(measurement.id);
+  }
+  appSettings.showNewMeasurements = oldSetting;
+  if (before !== snapshot()) commit(before);
+  if (made.length !== r.points.length) return false;
+  selected = new Set(made);
+  stopRepeatedPolygonAngle();
+  message(`Showing all ${made.length} interior angles.`);
+  schedule();
+  return true;
 }
 
 // The status bar's message is the last thing that happened; a hint about the next pick replaces it (the tool's own
@@ -16562,6 +16662,25 @@ function pickFromEvent(ev) {
   return { id: pickAtScreenPoint(p), p };
 }
 function measureClick(ev) {
+  if (measureAnglePolygonId && measurePlan() === 'angle') {
+    const picked = pickFromEvent(ev),
+      polygon = objectById(measureAnglePolygonId),
+      point = objectById(picked.id);
+    if (!point) {
+      steps = [];
+      stopRepeatedPolygonAngle();
+      return message('Choose a new polygon or a point for a new angle.');
+    }
+    if (point.type !== 'point')
+      return message(
+        'Choose a vertex of this polygon, or click elsewhere to start a new angle.',
+        true
+      );
+    if (addPolygonVertexAngle(polygon.id, picked.id)) {
+      keepPolygonForNextAngle(polygon.id);
+      return;
+    }
+  }
   const picked = pickFromEvent(ev);
   const id = picked.id;
   const o = objectById(id);
@@ -16616,19 +16735,18 @@ function measureClick(ev) {
       return;
     }
     if (steps.length === 1 && objectById(steps[0])?.type === 'polygon') {
-      if (kind !== 'point')
+      if (kind !== 'point') {
+        steps = [];
+        stopRepeatedPolygonAngle();
         return reset('Choose the polygon vertex whose interior angle you want.');
+      }
       addPolygonVertexAngle(steps[0], id);
       steps = [];
-      statusHint('Angle measured.');
-      schedule();
       return;
     }
     if (kind === 'polygon') {
       addPolygonVertexAngle(id, steps[0]);
       steps = [];
-      statusHint('Angle measured.');
-      schedule();
       return;
     }
     if (kind === 'point') {
@@ -20174,6 +20292,9 @@ function updateToolOptions() {
   for (const g of strip.querySelectorAll('[data-options-for]')) {
     const on = g.dataset.optionsFor.split(/\s+/).includes(tool);
     g.hidden = !on;
+    g.inert = !on;
+    g.style.display = on ? '' : 'none';
+    g.style.position = on ? '' : 'absolute';
     any = any || on;
   }
   // an empty strip is a blank row, so the canvas does not resize when a tool gains options
@@ -20309,14 +20430,31 @@ function renderLayers() {
       commit();
       renderLayers();
     });
+    labelIconButton(eye, `${l.visible ? 'Hide' : 'Show'} ${l.name}`, l.visible);
     const lock = toggle(l.locked ? '🔒' : '🔓', () => {
       l.locked = !l.locked;
       commit();
       renderLayers();
     });
+    labelIconButton(lock, `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`, l.locked);
     row.append(choose, eye, lock);
     root.appendChild(row);
   }
+}
+function labelIconButton(button, name, pressed) {
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-pressed', String(!!pressed));
+}
+function objectIconButton(button, object, kind, pressed) {
+  const name = object.label || isoObjectName(object),
+    label =
+      kind === 'visibility'
+        ? `${object.visible ? 'Hide' : 'Show'} ${name}`
+        : `${object.locked ? 'Unlock' : 'Lock'} ${name}`;
+  labelIconButton(button, label, pressed);
+  button.dataset.objectId = object.id;
+  button.dataset.iconAction = kind;
 }
 function toggle(text, fn) {
   const b = document.createElement('button');
@@ -21196,7 +21334,14 @@ function updateObjectList() {
       o.visible = !o.visible;
       commit(before);
     });
-    row.append(name, kind, eye);
+    objectIconButton(eye, o, 'visibility', o.visible);
+    const lock = toggle(o.locked ? '🔒' : '🔓', () => {
+      const before = snapshot();
+      o.locked = !o.locked;
+      commit(before);
+    });
+    objectIconButton(lock, o, 'lock', !!o.locked);
+    row.append(name, kind, eye, lock);
     row.onclick = (ev) => {
       if (ev.target.tagName === 'BUTTON') return;
       selected = new Set(selectionUnits([o.id]));
@@ -21235,6 +21380,7 @@ function updateObjectList() {
         commit(before);
       })
     );
+    objectIconButton(summary.lastChild, o, 'visibility', o.visible);
     box.appendChild(summary);
     for (const parent of o.parents) {
       const child = objectById(parent);
@@ -23789,6 +23935,116 @@ function nudgeKeyEvent(ev) {
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
+let trimSession = null;
+
+function stopTrimSession() {
+  if (!trimSession) return;
+  const before = trimSession.before;
+  trimSession = null;
+  restore(before);
+  statusHint('Trim cancelled.');
+  schedule();
+}
+function completeTrim(sourceId, ray, pointIds, before) {
+  const source = objectById(sourceId);
+  if (!source || pointIds.length !== 2 || pointIds[0] === pointIds[1]) return null;
+
+  const replacement = newObject(ray ? 'ray' : 'segment', {
+    parents: [...pointIds],
+    mode: 'through',
+    style: source.style,
+    override: source.override ? { ...source.override } : undefined,
+  });
+  const dependents = state.objects.some(
+    (o) =>
+      o.id !== sourceId && (o.parents.includes(sourceId) || (o.components || []).includes(sourceId))
+  );
+  if (dependents) source.visible = false;
+  else state.objects = state.objects.filter((o) => o.id !== sourceId);
+  selected = new Set([replacement.id]);
+  commit(before);
+  message(ray ? 'Trimmed to a ray.' : 'Trimmed to a segment.');
+  return replacement.id;
+}
+function trimPointOnCurve(sourceId, pointId) {
+  const source = objectById(sourceId),
+    r = source && resolve(sourceId),
+    point = pointId && resolve(pointId)?.point;
+  if (!r?.geo || !point) return null;
+  const idealEndpoint = r.geo.endpoints.some((endpoint) => H.abs(H.sub(endpoint, point)) < 1e-7);
+  if (Math.abs(H.abs(point) - 1) < 1e-7) {
+    if (!idealEndpoint) return null;
+  } else if (!(H.pointToGeodesic(point, r.geo).distance <= 1e-7)) return null;
+  const tolerance = 0.1 / state.view.scale;
+  return samplesFor(r)
+    .flat()
+    .some((sample) => H.abs(H.sub(sample, point)) <= tolerance)
+    ? pointId
+    : null;
+}
+function beginTrim(sourceId, makeRay = false, seedPoints = []) {
+  const source = objectById(sourceId);
+  if (!source || !['geodesic', 'ray', 'segment', 'arc'].includes(source.type)) return false;
+  const accepted = seedPoints.filter((id) => trimPointOnCurve(sourceId, id));
+  trimSession = { sourceId, ray: makeRay, points: accepted, before: snapshot() };
+  selected = new Set([sourceId]);
+  statusHint(
+    makeRay
+      ? 'Click an endpoint on the curve, then a point for direction. Escape cancels.'
+      : 'Click two endpoints on the curve, or pick existing points on it. Escape cancels.'
+  );
+  if (accepted.length) beginTrimClickProgress();
+  schedule();
+  return true;
+}
+function beginTrimClickProgress() {
+  if (!trimSession) return;
+  if (trimSession.points.length === 2 && new Set(trimSession.points).size === 2) {
+    const session = trimSession,
+      id = completeTrim(session.sourceId, session.ray, session.points, session.before);
+    if (id) trimSession = null;
+    else {
+      stopTrimSession();
+      message('Choose two distinct points on the curve.', true);
+    }
+  }
+}
+function trimClick(ev, projected) {
+  const session = trimSession;
+  if (!session) return;
+  const pointCandidate = objectById(pickAtScreenPoint(pointerPos(ev))),
+    picked =
+      pointCandidate?.type === 'point' && trimPointOnCurve(session.sourceId, pointCandidate.id);
+  let pointId = picked || null;
+  if (!pointId) {
+    const curveCandidate = pickFromEvent(ev);
+    if (
+      curveCandidate.id !== session.sourceId &&
+      !trimPointOnCurve(session.sourceId, curveCandidate.id)
+    ) {
+      message('Click a point on the selected curve, or press Escape to cancel.', true);
+      return;
+    }
+    const point = newObject('point', {
+      parents: [],
+      x: numberExpr(projected.x),
+      y: numberExpr(projected.y),
+      ideal: Math.abs(H.abs(projected) - 1) < 1e-7,
+    });
+    pointId = point.id;
+  }
+  if (session.points.includes(pointId)) {
+    message('Choose a different point on the curve.', true);
+    return;
+  }
+  session.points.push(pointId);
+  if (!session.ray && session.points.length < 2) {
+    statusHint('Click the second endpoint on the curve. Escape cancels.');
+    schedule();
+    return;
+  }
+}
+
 let contextMenu = null,
   contextMenuViewport = null;
 function extendObjectToGeodesic(id) {
@@ -24057,23 +24313,69 @@ const CONTEXT_ITEMS = [
       : null;
   },
   () => {
-    const ids = contextIds();
-    if (ids.length !== 2) return null;
-    const geo = ids.find((id) => ['geodesic', 'arc'].includes(objectById(id)?.type)),
-      point = ids.find((id) => objectById(id)?.type === 'point'),
-      choices = geo && point && trimChoices(geo, point);
-    if (!choices?.length) return null;
+    const ids = contextIds(),
+      geo = ids.find((id) => objectById(id)?.type === 'geodesic');
+    if (geo && ids.length >= 1 && ids.length <= 3) {
+      const points = ids.filter(
+        (id) => objectById(id)?.type === 'point' && trimPointOnCurve(geo, id)
+      );
+      if (points.length === 1 && trimChoices(geo, points[0]).length)
+        return {
+          id: 'trim',
+          label: 'Trim to selected point',
+          submenu: () =>
+            trimChoices(geo, points[0]).map((choice) => ({
+              id: 'trim-' + choice.which,
+              label: 'From ' + choice.label + ' to selected point',
+              action: () => trimGeodesicToPoint(geo, points[0], choice.which),
+            })),
+        };
+      if (points.length >= 1 && points.length <= 2)
+        return {
+          id: 'trim',
+          label: 'Trim to segment…',
+          action: () => beginTrim(geo, false, points),
+        };
+    }
+    if (!trimChoices(ids[0], ids[1])?.length) return null;
     return {
       id: 'trim',
       label: 'Trim to selected point',
       submenu: () =>
-        choices.map((choice) => ({
+        trimChoices(ids[0], ids[1]).map((choice) => ({
           id: 'trim-' + choice.which,
           label: 'From ' + choice.label + ' to selected point',
-          action: () => trimGeodesicToPoint(geo, point, choice.which),
+          action: () => trimGeodesicToPoint(ids[0], ids[1], choice.which),
         })),
     };
   },
+  () => {
+    const ids = contextIds();
+    if (ids.length !== 1 || !['geodesic', 'ray', 'segment'].includes(objectById(ids[0])?.type))
+      return null;
+    const id = ids[0];
+    return {
+      id: 'trim-segment',
+      label: 'Trim to segment…',
+      action: () => beginTrim(id),
+    };
+  },
+  () =>
+    contextIds().length === 1 && objectById(contextIds()[0])?.type === 'geodesic'
+      ? {
+          id: 'trim-ray',
+          label: 'Trim to ray…',
+          action: () => beginTrim(contextIds()[0], true),
+        }
+      : null,
+  () =>
+    contextIds().length === 1 && objectById(contextIds()[0])?.type === 'polygon'
+      ? {
+          id: 'polygon-all-angles',
+          label: 'Show all interior angles',
+          action: () => measureAllPolygonAngles(contextIds()[0]),
+        }
+      : null,
   () =>
     contextIds().length === 1 &&
     ['geodesic', 'segment', 'ray'].includes(objectById(contextIds()[0])?.type) &&
@@ -24769,6 +25071,17 @@ function constructionClick(ev) {
   }
   if (shapePlacementEnabled()) {
     makeShapeAtCentre(z, ev);
+    return;
+  }
+  if (trimSession) {
+    const carrier = resolve(trimSession.sourceId)?.geo;
+    if (carrier) {
+      const foot = H.pointToGeodesic(z, carrier).foot;
+      if (Number.isFinite(foot.x) && Number.isFinite(foot.y)) trimClick(ev, foot);
+      else message('Choose a point on the selected curve.', true);
+    }
+    beginTrimClickProgress();
+    schedule();
     return;
   }
   try {
@@ -27445,6 +27758,20 @@ function bindUI() {
   $('canvas').addEventListener('pointerup', endDrag);
   $('canvas').addEventListener('pointercancel', endDrag);
   $('canvas').addEventListener('wheel', wheel, { passive: false });
+  $('canvas').addEventListener('contextmenu', (e) => {
+    if (!contextMenu && trimSession && e.button === 2) {
+      e.preventDefault();
+      stopTrimSession();
+      return;
+    }
+  });
+  $('canvas').addEventListener('pointerup', (e) => {
+    if (trimSession && e.button === 0) {
+      constructionClick(e);
+      e.preventDefault();
+      return;
+    }
+  });
   $('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
   $('canvas').addEventListener('pointerup', (e) => {
     if (e.button !== 0) return;
@@ -27762,7 +28089,7 @@ function bindUI() {
       const el = $(id);
       if (!el) continue;
       if (el.type === 'checkbox') el.checked = !!value;
-      else el.value = String(value);
+      else el.value = id === 'prefSvgMargin' ? Number(value).toFixed(2) : String(value);
     }
     if ($('prefPointShape') && !$('prefPointShape').options.length)
       for (const name of POINT_SHAPES) $('prefPointShape').appendChild(new Option(name, name));
@@ -28142,6 +28469,12 @@ function bindUI() {
       return;
     }
     if (e.key === 'Escape') {
+      if (trimSession) {
+        stopTrimSession();
+        e.preventDefault();
+        return;
+      }
+      stopRepeatedPolygonAngle();
       if (tool === 'generalizedTriangle' && gtriToolState().pendingPlacement) {
         cancelGtriPlacement();
         e.preventDefault();

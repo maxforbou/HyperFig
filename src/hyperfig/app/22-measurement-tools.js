@@ -18,6 +18,17 @@ function finishPendingDistance() {
   schedule();
   return true;
 }
+let measureAnglePolygonId = null;
+function keepPolygonForNextAngle(polygonId) {
+  measureAnglePolygonId = polygonId;
+  statusHint(
+    'Interior angle measured. Click another vertex, or click elsewhere to start a new angle.'
+  );
+  schedule();
+}
+function stopRepeatedPolygonAngle() {
+  measureAnglePolygonId = null;
+}
 function addPolygonVertexAngle(polygonId, pointId) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),
@@ -27,8 +38,35 @@ function addPolygonVertexAngle(polygonId, pointId) {
   const n = r.points.length,
     index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
-  const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]);
-  return addMeasurement(parents, 'angle');
+  const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
+    measurement = addMeasurement(parents, 'angle');
+  if (measurement) keepPolygonForNextAngle(polygonId);
+  return measurement;
+}
+
+function measureAllPolygonAngles(polygonId) {
+  const polygon = objectById(polygonId),
+    r = polygon && resolve(polygonId);
+  if (!polygon || polygon.type !== 'polygon' || !r?.points?.length) return false;
+  const before = snapshot(),
+    made = [],
+    oldSetting = appSettings.showNewMeasurements;
+  appSettings.showNewMeasurements = true;
+  for (let i = 0; i < r.points.length; i++) {
+    const measurement = addPolygonVertexAngle(
+      polygonId,
+      polygon.parents[(i + 1) % r.points.length]
+    );
+    if (measurement) made.push(measurement.id);
+  }
+  appSettings.showNewMeasurements = oldSetting;
+  if (before !== snapshot()) commit(before);
+  if (made.length !== r.points.length) return false;
+  selected = new Set(made);
+  stopRepeatedPolygonAngle();
+  message(`Showing all ${made.length} interior angles.`);
+  schedule();
+  return true;
 }
 
 // The status bar's message is the last thing that happened; a hint about the next pick replaces it (the tool's own

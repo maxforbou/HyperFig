@@ -407,7 +407,7 @@ const TIKZ_MACROS = {
   hypPolygon: {
     styleMacros: ['hypPolygonStyle'],
     text: String.raw`\newcommand{\hypPolygon}[2][]{%
-  \draw[hypPolygonStyle,#1] plot coordinates {#2}--cycle;
+  \draw[hypPolygonStyle,#1] #2;
 }`,
   },
   hypPolygonSamples: {
@@ -712,6 +712,29 @@ function tikzAppendPath(lines, indent, command, path) {
   if (parts.length > 1) tikzPush(lines, indent + 2, parts.at(-1) + ';');
   else lines[lines.length - 1] += ';';
 }
+function tikzPolygonOutline(it) {
+  if (it.sides?.length) {
+    const safe = it.sides.every(
+      (side) =>
+        side.kind === 'tileLine' ||
+        !side.points ||
+        (Number.isFinite(side.radius) && Math.abs(side.radius) <= 15)
+    );
+    if (safe) return tikzTilingPath(it.sides, true);
+  }
+  return `plot coordinates {${tikzCoordinates(it.points || [])}}--cycle`;
+}
+function tikzPolygonCommand(lines, indent, it, style) {
+  const wrapped = [];
+  tikzAppendPath(wrapped, 0, '', tikzPolygonOutline(it));
+  if (!wrapped.length) return;
+  const last = wrapped.at(-1).trimEnd();
+  if (wrapped.length === 1)
+    return tikzPush(lines, indent, `\\hypPolygon[${style}]{${last.slice(0, -1)}};`);
+  tikzPush(lines, indent, `\\hypPolygon[${style}]{${wrapped.shift()}`);
+  while (wrapped.length > 1) tikzPush(lines, indent + 2, wrapped.shift());
+  tikzPush(lines, indent + 2, last.slice(0, -1) + '};');
+}
 function tikzPreferResolvedGeometry(it, def) {
   const H = HyperGeometry;
   if (!def || !['geodesic', 'segment', 'ray', 'polygon'].includes(def.kind)) return false;
@@ -755,7 +778,7 @@ function tikzEmitResolvedCurve(lines, indent, it, style) {
           `\\draw[hypPolygonStyle,${style}] `,
           `plot coordinates {${tikzCoordinates(side.points)}}`
         );
-    else tikzCall(lines, indent, 'hypPolygon', style, [tikzCoordinates(points)]);
+    else tikzPolygonCommand(lines, indent, it, style);
     return true;
   }
   let branches = [],
@@ -959,7 +982,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           lines,
           nesting,
           `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
-          `${tikzCoordinates(closed).replace(/ /g, ' -- ')} -- cycle`
+          tikzPolygonOutline(it)
         );
       }
       if (it.mark)
@@ -977,10 +1000,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             `\\draw[hypPolygonStyle,${s}] `,
             `plot coordinates {${tikzCoordinates(side.points)}}`
           );
-      else if (named)
-        for (const [i, name] of names.entries())
-          tikzCall(lines, nesting, 'hypSegment', s, [name, names[(i + 1) % names.length]]);
-      else tikzCall(lines, nesting, 'hypPolygon', s, [tikzCoordinates(pts)]);
+      else tikzPolygonCommand(lines, nesting, it, s);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
