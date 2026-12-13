@@ -4097,7 +4097,7 @@ else {
         }
       }
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      const old = spawnSync('git', ['show', '4ed56a1:index.html'], {
+      const old = spawnSync('git', ['show', 'af15b00:index.html'], {
         cwd: root,
         encoding: 'utf8',
         maxBuffer: 2 * 1024 * 1024,

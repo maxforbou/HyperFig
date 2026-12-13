@@ -31,7 +31,7 @@ jobs:
           node-version: 22
 
       - name: Fetch visual-regression baseline
-        run: git fetch --no-tags origin 4ed56a167946937f5a04e46b7b1f0650402131ba
+        run: git fetch --no-tags origin af15b00211294bb1b310d7f042132d43805005e1
 
       - name: Install TeX toolchain
         run: |
