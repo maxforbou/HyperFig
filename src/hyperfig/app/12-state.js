@@ -179,6 +179,8 @@ let state = initialState(),
   viewScreen = { w: 0, h: 0, left: 0, top: 0 };
 let nudgeBurst = null,
   nudgeBurstTimer = 0;
+// Monotonic identity of an actual history change, independent of the 100-entry cap.
+let historyRevision = 0;
 const objectById = (id) => state.objects.find((o) => o.id === id);
 const val = (e) => H.evalExpr(e, parameterValues()),
   numberExpr = (n) => H.Num(Number(n));
@@ -220,6 +222,7 @@ function commit(before) {
   finishNudgeBurst();
   before = before || snapshot();
   if (before === snapshot()) return;
+  historyRevision++;
   history.push(before);
   if (history.length > 100) history.shift();
   future = [];
@@ -232,18 +235,27 @@ function commit(before) {
   schedule();
   scheduleAutosave();
 }
-function restore(s) {
+function restore(s, preservePolygon = false) {
   finishNudgeBurst();
   blurPanelEditors();
   stopCentreAnimation();
   stopAllParameters();
   const keepName = state.name,
-    oldDirty = state.dirty;
+    oldDirty = state.dirty,
+    pending =
+      preservePolygon && tool === 'polygon' && !usingRegularPolygonTool()
+        ? polygonUndoContext || { steps: [...steps], created: [...polygonCreatedPoints] }
+        : null;
   state = JSON.parse(s);
   state.name = keepName;
   state.dirty = !!oldDirty;
   selected.clear();
   resetMeasurementPicks();
+  steps = pending ? pending.steps.filter((id) => objectById(id)?.type === 'point') : [];
+  polygonCreatedPoints = pending
+    ? pending.created.filter((entry) => objectById(entry.id)?.type === 'point')
+    : [];
+  if (!preservePolygon) polygonUndoContext = null;
   renderCache.clear();
   saveMeasurementLabelPositions();
   syncUI();
@@ -254,7 +266,8 @@ function undo() {
   blurPanelEditors();
   if (!history.length) return;
   future.push(snapshot());
-  restore(history.pop());
+  historyRevision++;
+  restore(history.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Undo');
@@ -264,7 +277,8 @@ function redo() {
   blurPanelEditors();
   if (!future.length) return;
   history.push(snapshot());
-  restore(future.pop());
+  historyRevision++;
+  restore(future.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Redo');

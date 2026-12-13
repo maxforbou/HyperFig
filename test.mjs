@@ -14000,6 +14000,7 @@ else {
         'appending pairs through actual side clicks: ' + JSON.stringify(made)
       );
       for (const i of [0, 4]) await clickModel(await midpoint(i));
+      await waitForInteraction(page);
       const duplicate = await page.evaluate(() => ({
         pairs: HyperFig.state.objects.find((x) => x.type === 'fundamental').sidePairs.length,
         message: document.getElementById('toolInstruction').textContent,
@@ -14316,7 +14317,11 @@ else {
           canvas = async () => {
             actions++;
             await page.click('#canvas', { position: { x: 450, y: 320 } });
-            await page.waitForTimeout(180);
+            await page.waitForFunction(() =>
+              HyperFig.state.objects.some(
+                (o) => o.type === 'tessellation' && resolve(o.id)?.tessellation?.polygons?.length
+              )
+            );
           };
         await page.evaluate((cfg) => {
           const o = HyperFig.newObject('fundamental', {
@@ -14331,6 +14336,7 @@ else {
           syncDomainOptions(o);
           HyperFig.render();
         }, cfg);
+        await waitForInteraction(page);
         await tool('tessellation');
         await fill('tessP', cfg.p);
         await fill('tessQ', cfg.q);
@@ -17356,18 +17362,22 @@ else {
       const ids = await round104FreshEditorScene(page, 'isometry');
       for (const label of ['Original map', 'Renamed map']) {
         await page.click('[data-tab="isometries"]');
-        await page.locator(`[data-isometry-id="${ids.target}"]`).click();
+        await waitForInteraction(page);
         const field = page.locator(`[data-isometry-id="${ids.target}"] .isometry-name`);
         if (label === 'Original map') await field.focus();
         else await field.fill(label);
+        await page.waitForFunction(
+          ({ id, expected }) => {
+            const input = document.querySelector(`[data-isometry-id="${id}"] .isometry-name`);
+            return input && input.isConnected && input.value === expected;
+          },
+          { id: ids.target, expected: label }
+        );
         await round104ClickCanvasPoint(page, ids.B);
         await round104WaitForPointInspector(page, ids.B);
-        assert(
-          await page.evaluate(
-            ([id, expected]) => objectById(id).label === expected,
-            [ids.target, label]
-          ),
-          'an untouched or edited isometry name stays with its original isometry'
+        await page.waitForFunction(
+          ([id, expected]) => objectById(id).label === expected,
+          [ids.target, label]
         );
       }
       assert(!errors.length, errors.join(' | '));
@@ -22888,6 +22898,15 @@ else {
           bolzaMaps.pairErrors.every((error) => error < 1e-10),
         'all eight T2.1 generators are holomorphic hyperbolics with reversed endpoint order'
       );
+      await page.waitForFunction(() => {
+        const element = document.getElementById('groupTypeInfo');
+        return (
+          element &&
+          element.offsetParent !== null &&
+          element.parentElement.id === 'groupPanel' &&
+          element.previousElementSibling?.contains(document.getElementById('groupDomainPicker'))
+        );
+      });
       const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
         parent: element.parentElement.id,
         visible: element.offsetParent !== null,
@@ -24070,6 +24089,551 @@ test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidel
     });
     await dragAndCheck(-120, 30);
     await dragAndCheck(75, -55);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 right-click places the last free-polygon vertex and closes', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const screen = async (z) =>
+    page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        p = toScreen(H.C(...z));
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, z);
+  const clickModel = async (z, button = 'left') => {
+    const q = await screen(z);
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  };
+  const reset = async ({ existing = null, regular = false } = {}) => {
+    await page.evaluate(
+      ({ existing, regular }) => {
+        const fr = HyperFig;
+        fr.state.objects = [];
+        fr.state.nextId = 1;
+        fr.state.view.model = 'disk';
+        history = [];
+        future = [];
+        steps = [];
+        selected = new Set();
+        polyCursor = null;
+        regularPolygonSession = null;
+        closeContextMenu();
+        renderCache.clear();
+        setMovePlane(false);
+        setPolygonMode(regular ? 'regular' : 'vertices');
+        setTool('polygon');
+        fitView();
+        const point = existing ? fr.constructPoint(H.C(...existing)) : null;
+        fr.render();
+        return point?.id || null;
+      },
+      { existing, regular }
+    );
+    await waitForInteraction(page);
+  };
+  const triangle = [
+    [-0.45, -0.25],
+    [0.2, -0.3],
+    [0.3, 0.25],
+  ];
+  const last = [-0.25, 0.05];
+  const polygon = () =>
+    page.evaluate(() => {
+      const p = state.objects.find((o) => o.type === 'polygon');
+      return p
+        ? {
+            parents: p.parents,
+            points: p.parents.map((id) => ({
+              id,
+              point: resolve(id).point,
+              ideal: !!objectById(id).ideal,
+              abs: H.abs(resolve(id).point),
+            })),
+          }
+        : null;
+    });
+  try {
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    const beforeCloseHistory = await page.evaluate(() => history.length);
+    await clickModel(last, 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    let result = await polygon();
+    assert(result.parents.length === 4, 'right-click creates a four-vertex polygon');
+    const pixelError =
+      Math.hypot(result.points.at(-1).point.x - last[0], result.points.at(-1).point.y - last[1]) *
+      (await page.evaluate(() => state.view.scale));
+    assert(
+      pixelError <= Math.SQRT2,
+      'the last vertex matches the right-click at screen-pixel precision: ' +
+        JSON.stringify({ pixelError, result })
+    );
+    assert(
+      await page.evaluate(
+        () => !document.getElementById('contextMenu') && tool === 'polygon' && steps.length === 0
+      ),
+      'no menu opens and the tool is ready for a new polygon'
+    );
+    assert(
+      (await page.evaluate(() => history.length)) === beforeCloseHistory + 2,
+      'placing the last point and closing make two undo entries, as left-click plus Enter does'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => !state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      (await page.evaluate(() => state.objects.length)) === 4,
+      'one undo removes only the polygon and retains the final point, just like left-click plus Enter'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(
+      (before) =>
+        state.objects.length === 3 &&
+        state.objects.every((o) => o.type === 'point') &&
+        history.length === before,
+      beforeCloseHistory
+    );
+    assert(true, 'the second undo removes the final point and retains the first three');
+
+    const existingId = await page.evaluate(() => {
+      const fr = HyperFig;
+      fr.state.objects = [];
+      fr.state.nextId = 1;
+      steps = [];
+      const p = fr.constructPoint(H.C(0.4, -0.25));
+      fitView();
+      fr.render();
+      return p.id;
+    });
+    await waitForInteraction(page);
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0.4, -0.25], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(result.parents.at(-1) === existingId, 'right-click reuses an existing point');
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'point').length)) === 4,
+      'reusing the point creates no duplicate'
+    );
+
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    const first = await screen(triangle[0]);
+    await page.mouse.click(first.x + 4, first.y + 2, { button: 'right' });
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(result.parents.length === 3, 'near the first vertex only closes: no duplicate');
+
+    await reset();
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0, 1], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    result = await polygon();
+    assert(
+      result.parents.length === 4 &&
+        result.points.at(-1).ideal &&
+        Math.abs(result.points.at(-1).abs - 1) < 1e-7,
+      'a right-click on the boundary creates an ideal last vertex: ' + JSON.stringify(result)
+    );
+
+    await reset();
+    await clickModel(triangle[0]);
+    await clickModel(triangle[1], 'right');
+    await page.waitForFunction(
+      () =>
+        steps.length === 2 &&
+        !state.objects.some((o) => o.type === 'polygon') &&
+        document
+          .getElementById('toolInstruction')
+          .textContent.includes('A polygon needs at least three vertices')
+    );
+    assert(
+      !(await page.locator('#contextMenu').count()),
+      'insufficient right-click closes neither polygon nor progress, and opens no menu'
+    );
+    await clickModel(triangle[2]);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      (await polygon()).parents.length === 3,
+      'the in-progress two points survive until Enter'
+    );
+
+    await reset({ existing: [0.1, -0.25] });
+    await clickModel([0.1, -0.25], 'right');
+    await page.waitForSelector('#contextMenu');
+    assert(
+      (await page.evaluate(() => steps.length)) === 0,
+      'right-click before any vertex opens the menu'
+    );
+
+    await reset({ regular: true });
+    await clickModel([0, 0]);
+    await clickModel([-0.3, 0.2], 'right');
+    await page.waitForFunction(
+      () => regularPolygonSession && steps.length === 1 && !document.getElementById('contextMenu')
+    );
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
+      'regular-polygon right-click keeps its prior behaviour: no last vertex and no closure'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 Backspace removes a pending vertex without losing polygon history', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const triangle = [
+    [-0.45, -0.25],
+    [0.2, -0.3],
+    [0.3, 0.25],
+  ];
+  const clickModel = async (z, button = 'left') => {
+    const p = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        s = toScreen(H.C(...z));
+      return { x: r.left + s.x, y: r.top + s.y };
+    }, z);
+    await page.mouse.click(p.x, p.y, { button });
+    await waitForInteraction(page);
+  };
+  const reset = async ({ existing = null, reuse = null } = {}) => {
+    const ids = await page.evaluate(
+      ({ existing, reuse }) => {
+        const fr = HyperFig;
+        fr.state.objects = [];
+        fr.state.nextId = 1;
+        fr.state.view.model = 'disk';
+        history = [];
+        future = [];
+        steps = [];
+        polygonCreatedPoints = [];
+        polygonUndoContext = null;
+        selected = new Set();
+        closeContextMenu();
+        renderCache.clear();
+        setPolygonMode('vertices');
+        setTool('polygon');
+        let original = null;
+        if (existing) original = fr.constructPoint(H.C(...existing));
+        const old = reuse ? fr.constructPoint(H.C(...reuse)) : null;
+        if (original) selected = new Set([original.id]);
+        fitView();
+        fr.render();
+        return { original: original?.id || null, old: old?.id || null };
+      },
+      { existing, reuse }
+    );
+    await waitForInteraction(page);
+    return ids;
+  };
+  const pending = () =>
+    page.evaluate(() => ({
+      steps: [...steps],
+      points: state.objects.filter((o) => o.type === 'point').map((o) => o.id),
+      polygons: state.objects.filter((o) => o.type === 'polygon').length,
+      history: history.length,
+      future: future.length,
+      missing: steps.filter((id) => !objectById(id)),
+    }));
+  try {
+    await reset();
+    await clickModel(triangle[0]);
+    await clickModel(triangle[1]);
+    const beforeThird = await page.evaluate(() => snapshot());
+    await clickModel(triangle[2]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 2);
+    assert(
+      (await pending()).points.length === 2 && !(await page.evaluate(() => objectById('o3'))),
+      'Backspace removes the third pending vertex and its newly created point'
+    );
+    assert(
+      (await page.evaluate(() => snapshot())) === beforeThird,
+      'Backspace restores the scene exactly as it was before that click'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'point').length === 1);
+    assert(
+      (await pending()).steps.length === 1,
+      'ordinary undo keeps only the valid first pending vertex'
+    );
+    await page.keyboard.press('Control+Shift+z');
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'point').length === 2);
+    assert(
+      (await pending()).missing.length === 0 && (await pending()).steps.length === 2,
+      'undo and redo retain valid pending IDs without recreating orphan points'
+    );
+    await clickModel(triangle[2], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      await page.evaluate(() => {
+        const polygon = state.objects.find((o) => o.type === 'polygon');
+        return (
+          polygon.parents.length === 3 &&
+          steps.length === 0 &&
+          !document.getElementById('contextMenu')
+        );
+      }),
+      'Backspace followed by right-click completion creates a correct triangle'
+    );
+
+    const reusable = await reset({ reuse: [0.4, -0.25] });
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0.4, -0.25]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 3);
+    assert(
+      await page.evaluate((id) => !!objectById(id), reusable.old),
+      'Backspace preserves a point which existed before the click'
+    );
+
+    await reset();
+    await clickModel(triangle[0]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(
+      () =>
+        steps.length === 0 &&
+        state.objects.length === 0 &&
+        document.getElementById('toolInstruction').textContent.includes('Polygon cancelled')
+    );
+    assert(!errors.length, errors.join(' | '));
+
+    const selectedScene = await reset({ existing: null });
+    await page.evaluate(() => {
+      const fr = HyperFig,
+        a = fr.constructPoint(H.C(-0.6, -0.1)),
+        b = fr.constructPoint(H.C(0.6, -0.1)),
+        geo = fr.newObject('geodesic', { parents: [a.id, b.id] });
+      selected = new Set([geo.id]);
+      fitView();
+      fr.render();
+      window.__protectedObject = geo.id;
+    });
+    for (const z of triangle) await clickModel(z);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 2);
+    assert(
+      await page.evaluate(() => !!objectById(window.__protectedObject)),
+      'Backspace during a polygon does not delete the object selected beforehand'
+    );
+
+    const selectedId = await page.evaluate(() => {
+      setTool('select');
+      const p = HyperFig.constructPoint(H.C(0.1, 0.3));
+      selected = new Set([p.id]);
+      steps = [];
+      HyperFig.render();
+      return p.id;
+    });
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), selectedId);
+    assert(true, 'with no polygon in progress, ordinary selection deletion is unchanged');
+
+    await reset();
+    await clickModel(triangle[0]);
+    const compact = await page.evaluate(() => {
+      const strip = document.getElementById('toolStrip');
+      return {
+        mentionsBackspace: nextToolInstruction().includes('Backspace removes last'),
+        noOverflow: strip.scrollWidth <= strip.clientWidth,
+        viewport: innerWidth,
+      };
+    });
+    assert(
+      compact.mentionsBackspace && compact.noOverflow && compact.viewport === 1024,
+      JSON.stringify(compact)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 Backspace preserves committed edits after polygon vertices', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z, button = 'left') => {
+    const p = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        s = toScreen(H.C(...z));
+      return { x: r.left + s.x, y: r.top + s.y };
+    }, z);
+    await page.mouse.click(p.x, p.y, { button });
+    await waitForInteraction(page);
+  };
+  try {
+    await page.evaluate(() => {
+      HyperFig.state.objects = [];
+      HyperFig.state.nextId = 1;
+      history = [];
+      future = [];
+      steps = [];
+      polygonCreatedPoints = [];
+      polygonUndoContext = null;
+      setPolygonMode('vertices');
+      setTool('polygon');
+      fitView();
+      HyperFig.render();
+    });
+    await waitForInteraction(page);
+    for (const z of [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ])
+      await clickModel(z);
+    const ids = await page.evaluate(() => ({
+      first: state.objects[0].id,
+      second: state.objects[1].id,
+    }));
+    await page.evaluate((id) => {
+      HyperFig.selected = new Set([id]);
+      HyperFig.updateInspector();
+    }, ids.first);
+    const label = page.locator('#inspector > label:first-child input');
+    await label.fill('Q');
+    await label.press('Tab');
+    await page.waitForFunction((id) => objectById(id).label === 'Q', ids.first);
+    assert((await page.evaluate(() => history.length)) === 3, 'the rename is a committed edit');
+
+    const centreBefore = await page.evaluate(() => history.length);
+    await page.locator('#centreSelectionBtn').click();
+    await page.waitForFunction(
+      (before) => history.length > before && !centreAnimation,
+      centreBefore
+    );
+    assert(
+      await page.evaluate(() => objectById(state.objects[0].id).label === 'Q'),
+      'Centre on selection commits without altering the rename'
+    );
+
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), ids.second);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).label === 'Q' && steps.length === 1 && future.length === 0,
+        ids.first
+      ),
+      'the other edit survives and Backspace deletes the point without leaving an orphan'
+    );
+    const centro = await page.evaluate(() => ({ ...state.view.motion }));
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id) !== null, ids.second);
+    assert(
+      await page.evaluate(
+        ({ first, second, motion }) => {
+          const a = objectById(first);
+          return (
+            a.label === 'Q' &&
+            steps.length === 2 &&
+            steps[0] === first &&
+            steps[1] === second &&
+            state.objects.every((o) => o.type === 'point' || !o.parents.includes(second)) &&
+            JSON.stringify(state.view.motion) === JSON.stringify(motion)
+          );
+        },
+        { first: ids.first, second: ids.second, motion: centro }
+      ),
+      'undo restores the point and pending prefix while retaining the rename and view change'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 Backspace keeps edit identity when history is capped', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z) => {
+    const q = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        p = toScreen(H.C(...z));
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, z);
+    await page.mouse.click(q.x, q.y);
+    await waitForInteraction(page);
+  };
+  try {
+    await page.evaluate(() => {
+      HyperFig.state.objects = [];
+      HyperFig.state.nextId = 1;
+      history = [];
+      future = [];
+      steps = [];
+      polygonCreatedPoints = [];
+      polygonUndoContext = null;
+      setTool('point');
+      fitView();
+      HyperFig.render();
+    });
+    await clickModel([-0.45, 0.2]);
+    await page.evaluate(() => {
+      for (let i = 0; i < 110; i++) {
+        const before = snapshot();
+        state.objects[0].label = 'L' + i;
+        commit(before);
+      }
+    });
+    assert(
+      (await page.evaluate(() => history.length)) === 100,
+      'the fixture is at the 100-entry history cap'
+    );
+    await page.click('[data-tool="polygon"]');
+    await waitForInteraction(page);
+    const vertices = [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ];
+    for (const z of vertices) await clickModel(z);
+    const ids = await page.evaluate(() => ({
+      original: state.objects.find((o) => o.label === 'L109').id,
+      first: steps[0],
+      second: steps[1],
+    }));
+    await page.evaluate((id) => {
+      HyperFig.selected = new Set([id]);
+      HyperFig.updateInspector();
+    }, ids.original);
+    const label = page.locator('#inspector > label:first-child input');
+    await label.fill('Q');
+    await label.press('Tab');
+    await page.waitForFunction(
+      (id) => objectById(id).label === 'Q' && history.length === 100,
+      ids.original
+    );
+    await page.locator('#tab-selection').click();
+    await page.waitForFunction(() => !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), ids.second);
+    assert(
+      await page.evaluate(
+        ({ original, first, second }) =>
+          objectById(original).label === 'Q' &&
+          steps.length === 1 &&
+          steps[0] === first &&
+          !objectById(second) &&
+          future.length === 0,
+        ids
+      ),
+      'the cap does not make Backspace undo the rename or leave an orphan point'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id) !== null, ids.second);
+    assert(
+      await page.evaluate(
+        ({ original, first, second }) =>
+          objectById(original).label === 'Q' &&
+          steps.length === 2 &&
+          steps[0] === first &&
+          steps[1] === second,
+        ids
+      ),
+      'undo restores the deleted point and prefix while retaining the rename'
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

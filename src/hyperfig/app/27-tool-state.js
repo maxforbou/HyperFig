@@ -81,10 +81,10 @@ function nextToolInstruction() {
             : 'Click the centre, or use Place at centre.'
         : [
             'Click the first vertex.',
-            'Now click the second vertex.',
-            'Now click the third vertex.',
+            'Now click the second vertex; Backspace removes last.',
+            'Now click the third vertex; Backspace removes last.',
           ][n] ||
-            'Click the next vertex, or return to the first, double-click or press Enter to finish.';
+            'Click the next vertex; right-click closes, Backspace removes last, or use first vertex, double-click or Enter.';
     case 'hypercycle':
       return n
         ? 'Now click a point to set the hypercycle distance.'
@@ -210,6 +210,8 @@ function setTool(t) {
   isoTransformPreviewId = null;
   tool = t;
   resetMeasurementPicks();
+  polygonUndoContext = null;
+  polygonCreatedPoints = [];
   syncPolygonModeControls();
   syncTilingModeControls();
   updateToolOptions();

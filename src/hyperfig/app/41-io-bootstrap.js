@@ -979,6 +979,7 @@ function loadScene(text) {
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
   const fresh = initialState();
   resetMeasurementPicks();
+  historyRevision++;
   state = {
     ...fresh,
     ...data,
@@ -1294,6 +1295,7 @@ function bindUI() {
       stopTrimSession();
       return;
     }
+    if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
     if (trimSession && e.button === 0) {
@@ -2029,10 +2031,16 @@ function bindUI() {
       setTool('select');
       return;
     }
-    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && selected.size && !textEditor) {
-      e.preventDefault();
-      deleteSelection([...selected]);
-      return;
+    if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (steps.length && polygonBackspace()) {
+        e.preventDefault();
+        return;
+      }
+      if (selected.size && !textEditor) {
+        e.preventDefault();
+        deleteSelection([...selected]);
+        return;
+      }
     }
     if (!mod && k === 'm') {
       setModel(

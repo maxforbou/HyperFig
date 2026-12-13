@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
 - Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
 - Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
 - Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.
@@ -15,6 +16,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Right-clicking while using free Polygon places the last vertex and closes, with ordinary snapping, duplicate suppression and ideal-point support. Existing points are reused, while too few vertices leave the polygon in progress. Backspace or Delete removes the last pending vertex and removes a newly created point that nothing else uses; removing the only vertex cancels the polygon.
 - Added File → Save As with JSON and editable-SVG formats, safe scene metadata, format-preserving repeat saves, and opening of editable SVG files.
 - Added Plain, the default style preset for new figures: every style class is black and solid, with a white background and Paper's palette. Legacy scenes with no stylesheet still open as Paper.
 - Added a combined Polygon tool, with a persistent Vertices | Regular switch and the existing live ghost and Place at centre options.

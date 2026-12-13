@@ -561,16 +561,53 @@ function constructionClick(ev) {
 }
 // A click of the polygon tool: the first vertex again closes the polygon (within the snap tolerance, as in ipe);
 // otherwise the vertex is added (a new point, or the existing one the click landed on).
+let polygonCreatedPoints = [],
+  polygonUndoContext = null;
 function polygonClick(ev) {
+  polygonUndoContext = null;
   const z = fromScreen(pointerPos(ev));
   if (steps.length >= 3 && nearFirstVertex(ev, z)) {
     finishPolygon();
     return;
   }
+  const before = new Set(state.objects.map((o) => o.id));
   const p = ensurePoint(ev, z);
-  if (steps[steps.length - 1] !== p) steps.push(p);
+  if (steps[steps.length - 1] !== p) {
+    steps.push(p);
+    polygonCreatedPoints.push({ id: p, created: !before.has(p), historyRevision });
+  }
   toolInstruction(nextToolInstruction());
   schedule();
+}
+function polygonBackspace() {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length || textEditor) return false;
+  polygonUndoContext = { steps: [...steps], created: [...polygonCreatedPoints] };
+  const last = polygonCreatedPoints.at(-1),
+    id = steps.at(-1),
+    remaining = steps.slice(0, -1),
+    remainingCreated = polygonCreatedPoints.slice(0, -1);
+  steps = remaining;
+  polygonCreatedPoints = remainingCreated;
+  // A point created by the click has its own ordinary undo entry. Pop only that entry,
+  // rather than making a second history record for deleting the point again here.
+  const removable =
+      last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id)),
+    creationIsCurrent = last.historyRevision === historyRevision && future.length === 0;
+  if (removable && creationIsCurrent) {
+    undo();
+    // restore() filters missing point IDs; keep the valid prefix explicitly.
+    steps = remaining;
+    polygonCreatedPoints = remainingCreated;
+  } else if (removable) {
+    // A later edit or undo/redo owns the current history tail. Remove only this point.
+    const before = snapshot();
+    state.objects = state.objects.filter((o) => o.id !== id);
+    commit(before);
+  }
+  if (steps.length) toolInstruction(nextToolInstruction());
+  else cancelPolygon();
+  schedule();
+  return true;
 }
 // The first vertex counts as clicked again when the pointer is within the snap tolerance of it (12 px, in disk
 // distance: the same tolerance snapping uses).
@@ -578,8 +615,29 @@ function nearFirstVertex(ev, z) {
   const first = objectById(steps[0]),
     r = first && resolve(first.id);
   if (!r || !r.point) return false;
-  const tol = 12 / state.view.scale;
-  return H.dist(r.point, z) <= tol || H.abs(H.sub(r.point, z)) <= tol;
+  if (H.abs(z) > 1) return false;
+  const tol = 12 / state.view.scale,
+    hyperbolicDistance = H.dist(r.point, z);
+  // Pixel projection can put a boundary click infinitesimally outside the disk.
+  // The hyperbolic fallback distance there must not turn every such click into closing.
+  return (
+    (Number.isFinite(hyperbolicDistance) && hyperbolicDistance <= tol) ||
+    H.abs(H.sub(r.point, z)) <= tol
+  );
+}
+function polygonContextClick(ev) {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length) return false;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  closeContextMenu();
+  const z = fromScreen(pointerPos(ev));
+  if (steps.length >= 3 && nearFirstVertex(ev, z)) {
+    finishPolygon();
+  } else {
+    polygonClick(ev);
+    finishPolygon();
+  }
+  return true;
 }
 function finishPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;
@@ -587,6 +645,8 @@ function finishPolygon() {
   if (parents.length >= 3) {
     addObject('polygon', { parents });
     steps = [];
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
     polyCursor = null;
     message('Polygon created.');
   } else message('A polygon needs at least three vertices.', true);
@@ -595,6 +655,8 @@ function finishPolygon() {
 function cancelPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;
   steps = [];
+  polygonCreatedPoints = [];
+  polygonUndoContext = null;
   polyCursor = null;
   message('Polygon cancelled.');
   schedule();

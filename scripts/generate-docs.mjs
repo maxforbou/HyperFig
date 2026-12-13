@@ -88,7 +88,7 @@ const notes = {
     'Centre then a radius point. Or switch to Through-3 in Tool options and choose three distinct points.',
   arc: 'First a curve, then two points on or near it: the arc along the curve between the two parameters. A geodesic-backed arc can be trimmed the same way: it is replaced by the segment, with the original deleted or kept hidden for dependents.',
   polygon:
-    'Polygon (vertices or regular) is one toolbar button with shortcut Y. Vertices mode clicks vertices in cyclic order; the first vertex closes the polygon too, and double-click or Enter finishes it. Regular mode remembers this selection across reloads and offers the same construction as the former Regular polygon tool. Centre and first vertex asks for a finite centre, then an existing or new first vertex, possibly ideal. Centre and interior angle asks for a finite centre and a direction point, without keeping a direction helper. Sides is an integer n ≥ 3; angle input accepts usual expressions and deg / °, with 0 ≤ θ < (n−2)π/n and θ = 0 representing n ideal vertices. Both regular construction choices have a geodesic live ghost and Place at centre. Centred placement has hyperbolic circumradius 1 and direction 0, except that angle mode uses the current angle. Every result is an ordinary polygon linked to ordinary vertex points, with n-sided regular polygons identified in the inspector. Legacy scenes and links keep their polygon objects; an old regularPolygon tool identifier opens Polygon in Regular mode. Escape and tool switching cancel incomplete construction without partial objects; ghost geometry is omitted from picking and exports.',
+    'Polygon (vertices or regular) is one toolbar button with shortcut Y. Vertices mode clicks vertices in cyclic order; right-click places the last vertex and closes, while the first vertex, double-click or Enter closes without adding a duplicate. Backspace or Delete removes the last pending vertex and removes a newly created point that nothing else uses; removing the only vertex cancels the polygon. Regular mode remembers this selection across reloads and offers the same construction as the former Regular polygon tool. Centre and first vertex asks for a finite centre, then an existing or new first vertex, possibly ideal. Centre and interior angle asks for a finite centre and a direction point, without keeping a direction helper. Sides is an integer n ≥ 3; angle input accepts usual expressions and deg / °, with 0 ≤ θ < (n−2)π/n and θ = 0 representing n ideal vertices. Both regular construction choices have a geodesic live ghost and Place at centre. Centred placement has hyperbolic circumradius 1 and direction 0, except that angle mode uses the current angle. Every result is an ordinary polygon linked to ordinary vertex points, with n-sided regular polygons identified in the inspector. Legacy scenes and links keep their polygon objects; an old regularPolygon tool identifier opens Polygon in Regular mode. Escape and tool switching cancel incomplete construction without partial objects; ghost geometry is omitted from picking and exports.',
   hypercycle:
     'Base geodesic first. Enter an exact distance to finish at once; otherwise choose a point at the desired offset from it.',
   horocycle:
@@ -273,8 +273,16 @@ const extraShortcuts = [
     'Cycle model',
     'Disk → Klein → upper half-plane. One scene is stored once, not three times.',
   ],
-  ['Backspace / Delete', 'Delete', 'Remove selected objects and their dependents.'],
-  ['Enter / double-click', 'Finish', 'Finish the current polygon (first vertex also closes it).'],
+  [
+    'Backspace / Delete',
+    'Delete',
+    'Remove selected objects and their dependents. While using free Polygon, remove the last pending vertex instead.',
+  ],
+  [
+    'Enter / double-click / right-click',
+    'Finish',
+    'Finish the current polygon. Right-click places the last vertex; the first vertex closes without a duplicate.',
+  ],
   ['Escape', 'Cancel', 'Cancel a current construction or the text editor.'],
   [
     'Arrow keys',
@@ -366,7 +374,7 @@ const docsSections = [
     `<ol>
 <li>Choose <strong>Point</strong> (${icon('point')}) and click in the disk. Place two or three points.</li>
 <li>Choose <strong>Geodesic</strong> (${icon('geodesic')}), click the two points (a click on empty space creates a point there), and finish it.</li>
-<li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; double-click or press Enter to finish it.</li>
+<li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; right-click to place the last vertex, or finish with double-click or Enter.</li>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). The figure includes the macros it uses and any maths packages its labels require; compile with pdflatex.</li></ol>
 <p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. View controls beside the model selector offer fit, Move plane, plus/minus zoom, centre on selection and dark mode. Toggle <strong>Move plane</strong> to use left-drag on the canvas, including over objects, without needing a modifier key. The small tab at the right inspector’s top-left edge collapses and expands the panel and remains accessible when collapsed; text, label, measure and delete tools are grouped under Edit. Top menus open only when clicked.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`
