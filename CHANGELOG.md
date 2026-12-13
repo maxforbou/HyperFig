@@ -23,6 +23,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
+- Typeset HyperTrig's mathematical figure labels and the shared generalized-triangle diagrams in KaTeX, with their side colours, measurement colours and dark-mode halos retained. HyperTrig SVG exports include the fonts and native SVG glyphs needed to display those labels offline.
 - Made TikZ exports hand-readable and easy to edit: named shared coordinates, semantic object macros, compact four-decimal numbers, indented paths, comments identifying each object and its owner, and preambles limited to the macros, styles, libraries and packages the figure uses. Inline macros now survive repeated picture inclusion, while all export dialog options continue to work.
 - Combined regular and triangle tilings into one Tiling button with a remembered {P,Q} | (p,q,r) switch, reducing the toolbar from 30 to 29 tools; old tool names, scenes and links still open their original mode.
 - Group action offers only Known surface and Glue my own polygon for new scenes. Reflection-source scenes still open, and the Group tab reports the computed group type and orientability, including genus for custom gluings whose closed surfaces have valid 2π vertex cycles.

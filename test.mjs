@@ -18535,7 +18535,7 @@ else {
             variant: v,
             pattern: document.getElementById('gtDiagram').dataset.pattern,
             labels: [...document.querySelectorAll('#gtDiagram [data-gd-label]')].map(
-              (x) => x.textContent
+              (x) => x.dataset.mathText || x.textContent
             ),
             fields: [...document.querySelectorAll('#gtFields label')]
               .filter((x) => getComputedStyle(x).display !== 'none')
@@ -21442,6 +21442,56 @@ else {
       assert(
         !out.oldTikZ.open && !out.oldTikZ.prevented,
         'replaced Ctrl+Shift+T does not invoke TikZ'
+      );
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Round 107 shared generalized-triangle labels are KaTeX SVG glyphs', async () => {
+    const { browser, page, errors } = await launch();
+    try {
+      await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));
+      await page.reload();
+      await page.click('[data-tool="generalizedTriangle"]');
+      await page.evaluate(() => setToolOptionsOpen(true));
+      await page.waitForFunction(
+        () => document.querySelectorAll('#gtDiagram [data-katex="1"]').length === 6
+      );
+      const labels = await page.evaluate(() =>
+        [...document.querySelectorAll('#gtDiagram [data-gd-label]')].map((label) => ({
+          name: label.dataset.gdLabel,
+          tex: label.dataset.mathSource,
+          glyphs: label.querySelectorAll('text').length,
+          font: label.querySelector('text')?.getAttribute('font-family'),
+          halo: label.getAttribute('stroke-width'),
+          foreign: label.querySelector('foreignObject,math') !== null,
+        }))
+      );
+      assert(
+        JSON.stringify(labels.map((label) => label.name)) ===
+          JSON.stringify(['α', 'β', 'γ', 'a', 'b', 'c'])
+      );
+      assert(
+        JSON.stringify(labels.map((label) => label.tex)) ===
+          JSON.stringify(['\\alpha', '\\beta', '\\gamma', 'a', 'b', 'c'])
+      );
+      for (const label of labels) {
+        assert(
+          label.glyphs === 1 && label.font === 'KaTeX_Math' && label.halo === '1.1',
+          JSON.stringify(label)
+        );
+        assert(!label.foreign);
+      }
+      await page.locator('#gtDiagram [data-gd-label="α"]').hover();
+      await page.waitForFunction(
+        () => document.querySelector('#gtDiagram').dataset.activeFeature === 'α'
+      );
+      assert(
+        await page
+          .locator('#gtDiagram [data-gd-feature="α"] .gtri-feature-label')
+          .evaluate((e) => e.closest('.is-active') !== null)
       );
       assert(!errors.length, errors.join(' | '));
     } finally {

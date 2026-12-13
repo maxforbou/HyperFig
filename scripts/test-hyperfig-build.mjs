@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { appRecords, templateRecords } from '../src/hyperfig/manifest.mjs';
+import { appRecords, templateRecords, katexRecord } from '../src/hyperfig/manifest.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const scratch = path.join(root, '.scratch');
@@ -25,12 +25,15 @@ const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).
 try {
   copy('hyperfig.html');
   copy('scripts/build-hyperfig.mjs');
+  copy('scripts/katex-inline.mjs');
   copy('src/hyperfig/manifest.mjs');
+  copy(katexRecord.path);
   for (const record of [...appRecords, ...templateRecords]) copy(record.path);
   const syntaxTargets = [
     'src/hyperfig/manifest.mjs',
     'scripts/build-hyperfig.mjs',
     'scripts/test-hyperfig-build.mjs',
+    'scripts/katex-inline.mjs',
     ...appRecords.map((record) => record.path),
   ];
   for (const file of syntaxTargets) {

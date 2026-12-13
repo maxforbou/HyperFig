@@ -25,11 +25,22 @@ export const templateRecords=[
     "path": "src/hyperfig/template/suffix.html"
   }
 ];
+export const katexRecord={
+  "id": "katex",
+  "path": "src/shared/katex-0.16.25.html"
+};
 export const appRecords=[
   {
     "id": "prelude",
     "path": "src/hyperfig/app/00-prelude.js",
     "syntax": "javascript"
+  },
+  {
+    "id": "katex-figure-labels",
+    "path": "src/shared/katex-figure-labels.js",
+    "syntax": "javascript",
+    "before": "// ==== KATEX FIGURE LABELS (shared) ====\n",
+    "after": "// ==== END KATEX FIGURE LABELS (shared) ====\n"
   },
   {
     "id": "gtri-engine",
