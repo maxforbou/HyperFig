@@ -25221,6 +25221,14 @@ async function round111Reset(page, model = 'disk') {
   await round104SettleView(page);
 }
 async function round111PreviewGeometry(page) {
+  // setModel schedules a new SVG frame. Do not sample the preceding model's paths.
+  await page.waitForFunction(() => {
+    const path = document.querySelector('[data-preview="poly-side"]');
+    if (!path || !path.getTotalLength()) return false;
+    const rendered = path.getPointAtLength(0),
+      expected = toScreen(resolve(steps[0]).point);
+    return Math.hypot(rendered.x - expected.x, rendered.y - expected.y) < 0.05;
+  });
   return page.evaluate(() => {
     const kinds = ['poly-side', 'poly-rubber', 'poly-close'],
       paths = kinds.flatMap((kind) => [...document.querySelectorAll(`[data-preview="${kind}"]`)]),
@@ -25825,6 +25833,109 @@ test('Round 111 context-menu opening never accelerates a right-button pan', asyn
     assert(
       (await page.locator('#contextMenu').count()) === 1,
       'the existing release-time menu still opens after a Windows right-drag'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 112 only the active tool options render and GT layout is unchanged', async () => {
+  const expected = [
+    {
+      unit: [158, 123.734375, 196, 29.546875],
+      input: [169.578125, 123.734375, 184.421875, 29.546875],
+    },
+    {
+      unit: [366, 123.734375, 196, 29.546875],
+      input: [377.296875, 123.734375, 184.703125, 29.546875],
+    },
+    {
+      unit: [574, 123.734375, 196, 29.546875],
+      input: [584.703125, 123.734375, 185.296875, 29.546875],
+    },
+    { unit: [158, 157.28125, 196, 29.546875], input: [174.96875, 157.28125, 179.03125, 29.546875] },
+    {
+      unit: [366, 157.28125, 196, 29.546875],
+      input: [383.265625, 157.28125, 178.734375, 29.546875],
+    },
+    { unit: [574, 157.28125, 196, 29.546875], input: [590.15625, 157.28125, 179.84375, 29.546875] },
+  ];
+  const { browser, page, errors } = await round107Launch();
+  const openOptions = async (name) => {
+    await page.click(`[data-tool="${name}"]`);
+    await page.waitForFunction((name) => tool === name, name);
+    if ((await page.locator('#toolOptionsFold').getAttribute('aria-expanded')) !== 'true')
+      await page.click('#toolOptionsFold');
+    await round104SettleView(page);
+  };
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const tools = await page
+      .locator('[data-tool]')
+      .evaluateAll((buttons) => [...new Set(buttons.map((button) => button.dataset.tool))]);
+    for (const name of tools) {
+      await openOptions(name);
+      const state = await page.evaluate((name) => {
+        const visible = (element) => {
+          const r = element.getBoundingClientRect();
+          return r.width > 0.5 && r.height > 0.5;
+        };
+        return {
+          name,
+          visible: [...document.querySelectorAll('[data-options-for]')].flatMap((group) => {
+            if (visible(group) || [...group.children].some(visible))
+              return [group.dataset.optionsFor];
+            return [];
+          }),
+          unexpectedGtInputs: [...document.querySelectorAll('[id^="gtQ"]')]
+            .filter(visible)
+            .map((e) => e.id),
+        };
+      }, name);
+      if (name !== 'generalizedTriangle')
+        assert(
+          !state.unexpectedGtInputs.length,
+          name + ' hides every generalized-triangle input: ' + JSON.stringify(state)
+        );
+      const expectedVisible = state.visible.filter((options) =>
+        options.split(/\s+/).includes(name)
+      );
+      assert(
+        JSON.stringify(state.visible) === JSON.stringify(expectedVisible),
+        name + ' displays only its own option groups: ' + JSON.stringify(state.visible)
+      );
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openOptions('tiling');
+    const gtInputsAtLargeViewport = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('[id^="gtQ"]')].filter((input) => {
+          const box = input.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        }).length
+    );
+    assert(!gtInputsAtLargeViewport, 'generalized-triangle inputs are also hidden at 1440x900');
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openOptions('generalizedTriangle');
+    const actual = await page.evaluate(() =>
+      [...document.querySelectorAll('#gtFields .gt-unit')].map((e) => {
+        const rect = (element) => {
+          const r = element.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height];
+        };
+        return { unit: rect(e), input: rect(e.querySelector('input')) };
+      })
+    );
+    assert(
+      actual.length === expected.length &&
+        actual.every((field, i) =>
+          ['unit', 'input'].every((key) =>
+            field[key].every((value, j) => Math.abs(value - expected[i][key][j]) < 0.000001)
+          )
+        ),
+      'active generalized-triangle fields retain their pre-fix geometry at 1024x768: ' +
+        JSON.stringify(actual)
     );
     assert(!errors.length, errors.join(' | '));
   } finally {

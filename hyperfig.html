@@ -269,9 +269,9 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 
 #gtFields .gt-unit{display:inline-grid;grid-template-columns:minmax(0,1fr);gap:2px;align-items:end;flex:none}
 #gtFields .gt-unit-main{display:flex;align-items:center;gap:3px;white-space:nowrap;min-width:0}
-#toolStrip [data-options-for="generalizedTriangle"] > .row:last-child{width:100%;display:grid;grid-template-columns:390px minmax(0,1fr);gap:4px}
-#toolStrip #gtStudy{display:grid;grid-template-columns:1fr!important;width:100%;min-width:0;gap:4px!important}
-#toolStrip #gtFields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px 12px!important;width:100%;min-width:0;max-width:100%}
+#toolStrip [data-options-for="generalizedTriangle"]:not([hidden]) > .row:last-child{width:100%;display:grid;grid-template-columns:390px minmax(0,1fr);gap:4px}
+#toolStrip [data-options-for="generalizedTriangle"]:not([hidden]) #gtStudy{display:grid;grid-template-columns:1fr!important;width:100%;min-width:0;gap:4px!important}
+#toolStrip [data-options-for="generalizedTriangle"]:not([hidden]) #gtFields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px 12px!important;width:100%;min-width:0;max-width:100%}
 #toolStrip #gtFields .gt-unit{width:100%;min-width:0;gap:2px 4px;}
 #toolStrip #gtFields .gt-unit-main{width:100%}
 #toolStrip #gtFields input{flex:1 1 0;width:100%!important;max-width:none!important;min-width:64px}
@@ -294,7 +294,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #toolStrip.empty{visibility:visible}
 #toolStrip.empty #toolOptionsTitle,#toolStrip.empty #toolOptionsBody{display:none}
 [data-options-for][hidden]{display:none!important}
-#toolStrip [data-options-for="generalizedTriangle"]{display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap!important;row-gap:3px;width:100%;max-width:100%}
+#toolStrip [data-options-for="generalizedTriangle"]:not([hidden]){display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap!important;row-gap:3px;width:100%;max-width:100%}
 #toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])){flex-wrap:nowrap;gap:2px;width:100%;overflow:hidden}
 #toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle{margin:0;line-height:1}
 #toolOptionsBody:has(> [data-options-for="generalizedTriangle"]:not([hidden])) #toolOptionsTitle button{padding:1px 4px}
