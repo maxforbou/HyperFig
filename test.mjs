@@ -24640,6 +24640,453 @@ test('Round 109 Backspace keeps edit identity when history is capped', async () 
   }
 });
 
+async function round110Screen(page, z, button = null) {
+  const q = await page.evaluate((z) => {
+    const r = document.getElementById('canvas').getBoundingClientRect(),
+      p = toScreen(H.C(...z));
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, z);
+  await page.mouse.move(q.x, q.y);
+  if (button) {
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  }
+  return q;
+}
+async function round110AtObject(page, id, button = null) {
+  const q = await page.evaluate((id) => {
+    const r = document.getElementById('canvas').getBoundingClientRect(),
+      p = toScreen(worldResult(resolve(id)).point);
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, id);
+  await page.mouse.move(q.x, q.y);
+  if (button) {
+    await page.mouse.click(q.x, q.y, { button });
+    await waitForInteraction(page);
+  }
+  return q;
+}
+async function round110Reset(page, model = 'disk') {
+  await page.evaluate((model) => {
+    HyperFig.state.objects = [];
+    HyperFig.state.nextId = 1;
+    HyperFig.state.view.model = model;
+    delete HyperFig.state.view.motion;
+    history = [];
+    future = [];
+    steps = [];
+    selected = new Set();
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
+    pastePlacement = null;
+    trimSession = null;
+    closeContextMenu();
+    renderCache.clear();
+    setTool('select');
+    fitView();
+    HyperFig.render();
+  }, model);
+  await waitForInteraction(page);
+}
+function round110Sources(page) {
+  return page.evaluate(() => {
+    const fr = HyperFig,
+      a = fr.constructPoint(H.C(-0.35, -0.2)),
+      b = fr.constructPoint(H.C(0.4, -0.15)),
+      c = fr.constructPoint(H.C(0.05, 0.35)),
+      p = fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+    fr.selected = new Set([p.id]);
+    fr.render();
+    return {
+      polygon: p.id,
+      points: p.parents,
+      coordinates: p.parents.map((id) => resolve(id).point),
+      snapshot: snapshot(),
+    };
+  });
+}
+async function round110CopyTriangle(page, target) {
+  await page.keyboard.press('Control+c');
+  await round110Screen(page, target);
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(() => !!pastePlacement);
+}
+function round110Lengths(page, ids) {
+  return page.evaluate(
+    (ids) =>
+      ids.map((id, i) => {
+        const a = resolve(id).point,
+          b = resolve(ids[(i + 1) % ids.length]).point;
+        return H.dist(a, b);
+      }),
+    ids
+  );
+}
+function round110MappedPoints(page, coordinates) {
+  return page.evaluate((coordinates) => {
+    const t = diskTranslation(pastePlacement.reference, pastePlacement.cursor);
+    return coordinates.map((z) => ISO.apply(t, z));
+  }, coordinates);
+}
+function round110PointError(page, ids, expected) {
+  return page.evaluate(
+    ({ ids, expected }) =>
+      Math.max(
+        ...ids.map((id, i) => {
+          const p = resolve(id).point;
+          return H.dist(p, expected[i]);
+        })
+      ),
+    { ids, expected }
+  );
+}
+
+test('Round 110 Shift+C recentres at the pointer and keeps construction state', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const point = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.45, 0.1)).id);
+    await round110Screen(page, [-0.45, 0.1]);
+    const before = await page.evaluate(() => JSON.stringify(state.view.motion || null));
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    const centred = await page.evaluate((id) => {
+      const s = toScreen(worldResult(resolve(id)).point),
+        c = toScreen(H.C());
+      return { distance: Math.hypot(s.x - c.x, s.y - c.y), history: history.length };
+    }, point);
+    assert(
+      centred.distance < 1,
+      'Shift+C places the point at the view centre: ' + JSON.stringify(centred)
+    );
+    assert(centred.history > 0, 'centring commits one undoable change');
+    await page.keyboard.press('Control+z');
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion || null))) === before,
+      'one undo restores the previous view motion'
+    );
+
+    await page.evaluate(() => {
+      setPolygonMode('vertices');
+      setTool('polygon');
+    });
+    for (const z of [
+      [-0.45, -0.2],
+      [0.4, -0.2],
+    ])
+      await round110Screen(page, z, 'left');
+    await round110Screen(page, [0.05, -0.3], null);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    assert(
+      (await page.evaluate(() => steps.length)) === 2,
+      'two polygon vertices survive recentring'
+    );
+    await round110Screen(page, [0.05, 0.3], 'left');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    const third = await page.evaluate(() => {
+      const p = state.objects.find((o) => o.type === 'polygon').parents[2];
+      return resolve(p).point;
+    });
+    assert(
+      Math.hypot(third.x - 0.05, third.y - 0.3) < 0.005,
+      'the third vertex lands at the visible clicked spot'
+    );
+
+    await round110Reset(page);
+    await round110Screen(page, [1, 0]);
+    const boundaryBefore = await page.evaluate(() => JSON.stringify(state.view.motion || null));
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() =>
+      document.getElementById('toolInstruction').textContent.includes('inside the boundary')
+    );
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion || null))) === boundaryBefore,
+      'a boundary pointer makes no view motion'
+    );
+    await round110Screen(page, [-0.3, 0]);
+    await page.keyboard.press('c');
+    await page.waitForFunction(() => tool === 'circle', 'plain C still selects Circle');
+    const input = await page.evaluate(() => {
+      const p = HyperFig.constructPoint(H.C(0.2, 0.1));
+      HyperFig.selected = new Set([p.id]);
+      HyperFig.updateInspector();
+      return p.id;
+    });
+    const field = page.locator('#inspector > label:first-child input');
+    await field.fill('ab');
+    await field.press('Shift+C');
+    assert((await field.inputValue()) === 'abC', 'Shift+C in a text field types C');
+
+    for (const model of ['halfplane', 'band']) {
+      await round110Reset(page, model);
+      const id = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.3, 0.2)).id);
+      const base = await page.evaluate(() => sceneMotion());
+      const target = await page.evaluate((id) => sceneMotionPoint(resolve(id).point), id);
+      await round110AtObject(page, id);
+      await page.keyboard.press('Shift+C');
+      await page.waitForFunction(() => !centreAnimation);
+      const expected = await page.evaluate(
+        ({ base, target }) => ({ a: diskTranslation(target, H.C()), base }),
+        { base, target }
+      );
+      const actual = await page.evaluate(() => state.view.motion);
+      const matrixError = Math.max(
+        Math.abs(actual.a.x - expected.a.a.x),
+        Math.abs(actual.a.y - expected.a.a.y),
+        Math.abs(actual.b.x - expected.a.b.x),
+        Math.abs(actual.b.y - expected.a.b.y)
+      );
+      assert(matrixError < 0.001, `${model}: cursor recentring matches the selection centre`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const source = await round110Sources(page);
+    const before = source;
+    await page.keyboard.press('Control+Shift+C');
+    assert(
+      await page.evaluate((id) => readClipboard().selected.includes(id), before.polygon),
+      'Ctrl/Cmd+Shift+C keeps its existing copy behaviour'
+    );
+    const original = await round110Lengths(page, before.points);
+    await page.evaluate(() => setTool('point'));
+    await round110CopyTriangle(page, [0.1, -0.1]);
+    await round110Screen(page, [0.35, -0.25]);
+    assert(
+      (await page.evaluate(() => !!pastePlacement)) &&
+        (await page.evaluate(() =>
+          Math.hypot(pastePlacement.cursor.x - 0.35, pastePlacement.cursor.y + 0.25)
+        )) < 1e-5,
+      'the ghost follows the raw pointer without snapping'
+    );
+    const placedExpected = await round110MappedPoints(page, source.coordinates);
+    await round110Screen(page, [0.35, -0.25], 'left');
+    await page.waitForFunction(
+      (sourceId) =>
+        !pastePlacement && state.objects.some((o) => o.type === 'polygon' && o.id !== sourceId),
+      before.polygon
+    );
+    const pasted = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return {
+        id: p.id,
+        points: p.parents,
+        centre: centreTarget(p.parents),
+        selected: [...selected],
+        history: history.length,
+        tool,
+      };
+    });
+    const lengths = await round110Lengths(page, pasted.points);
+    for (let i = 0; i < original.length; i++)
+      assert(Math.abs(original[i] - lengths[i]) < 1e-9, `triangle side ${i} stays congruent`);
+    assert(
+      (await round110PointError(page, pasted.points, placedExpected)) < 1e-9,
+      'the source reference centroid is carried to the pointer without distorting the copy'
+    );
+    assert(
+      pasted.selected.includes(pasted.id) && pasted.tool === 'point',
+      'the copy is selected and the previous tool is restored'
+    );
+    await page.keyboard.press('Control+z');
+    assert(
+      (await page.evaluate(() => snapshot())) === source.snapshot,
+      'one undo removes the whole paste'
+    );
+
+    await round110CopyTriangle(page, [-0.15, -0.2]);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot());
+        const before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'Escape restores the scene objects and parameters'
+    );
+
+    await round110CopyTriangle(page, [-0.25, -0.2]);
+    await round110Screen(page, [-0.25, -0.2], 'right');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot()),
+          before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'right-click restores the original objects and parameters'
+    );
+    assert(!(await page.locator('#contextMenu').count()), 'right-click cancellation opens no menu');
+
+    const baselineHistory = await page.evaluate(() => ({
+      history: [...history],
+      future: [...future],
+      motion: JSON.stringify(state.view.motion || null),
+    }));
+    await round110CopyTriangle(page, [0.1, 0.1]);
+    await page.click('[data-tool="circle"]');
+    await page.waitForFunction(() => !pastePlacement);
+    assert(
+      await page.evaluate((baseline) => {
+        const same = JSON.parse(snapshot()),
+          before = JSON.parse(baseline);
+        delete same.view;
+        delete before.view;
+        return JSON.stringify(same) === JSON.stringify(before);
+      }, source.snapshot),
+      'a tool change restores the original objects and parameters'
+    );
+    const unchangedCancelState = await page.evaluate(() => ({
+      history: [...history],
+      future: [...future],
+      motion: JSON.stringify(state.view.motion || null),
+    }));
+    assert(
+      JSON.stringify(unchangedCancelState) === JSON.stringify(baselineHistory),
+      'tool-change cancellation also preserves history and view motion'
+    );
+
+    await round110Reset(page);
+    const inPlaceSource = await round110Sources(page);
+    await page.keyboard.press('Control+Shift+C');
+    await page.click('#menuBtn-edit');
+    await page.click('#pastePlaceBtn');
+    await page.waitForFunction(
+      () => !pastePlacement && state.objects.filter((o) => o.type === 'polygon').length > 1
+    );
+    const inPlace = await page.evaluate((sourceId) => {
+      const copy = state.objects.filter((o) => o.type === 'polygon' && o.id !== sourceId).at(-1);
+      return { id: copy.id, points: copy.parents };
+    }, inPlaceSource.polygon);
+    assert(
+      JSON.stringify(await round110Lengths(page, inPlace.points)) === JSON.stringify(original),
+      'Paste in place retains the original triangle sides'
+    );
+    await page.click('#menuBtn-edit');
+    await page.locator('#pasteBtn').click();
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'polygon').length > 2);
+    const menuPaste = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return { id: p.id, points: p.parents };
+    });
+    assert(
+      JSON.stringify(await round110Lengths(page, menuPaste.points)) === JSON.stringify(original),
+      'the menu Paste button preserves in-place geometry'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 paste respects view motion and ideal points', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    const movedSource = await round110Sources(page);
+    await round110Screen(page, [-0.35, -0.2]);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    await round110CopyTriangle(page, [-0.15, -0.05]);
+    await round110Screen(page, [0.4, 0.2]);
+    const movedExpected = await round110MappedPoints(page, movedSource.coordinates);
+    await round110Screen(page, [0.4, 0.2], 'left');
+    await page.waitForFunction(() => !pastePlacement);
+    const moved = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
+      return {
+        points: p.parents,
+        centre: centreTarget(p.parents),
+        ideal: p.parents.map((id) => objectById(id).ideal),
+      };
+    });
+    assert(
+      (await round110PointError(page, moved.points, movedExpected)) < 1e-9,
+      'the source reference centroid remains under the pointer after view motion'
+    );
+
+    await round110Reset(page);
+    const ideal = await page.evaluate(() => {
+      const fr = HyperFig,
+        a = fr.constructPoint(H.C(-0.4, -0.2)),
+        b = fr.constructPoint(H.C(0.35, -0.25)),
+        c = fr.constructPoint(H.C(0, 1), true),
+        p = fr.newObject('polygon', { parents: [a.id, b.id, c.id] });
+      fr.selected = new Set([p.id]);
+      fr.render();
+      return c.id;
+    });
+    await round110CopyTriangle(page, [0.05, -0.15]);
+    await round110Screen(page, [0.05, -0.15], 'left');
+    await page.waitForFunction(() => !pastePlacement);
+    const copiedIdeal = await page.evaluate(() => {
+      const p = state.objects.filter((o) => o.type === 'point' && o.ideal);
+      return p.map((o) => ({ ideal: o.ideal, radius: H.abs(resolve(o.id).point) }));
+    });
+    assert(
+      copiedIdeal.length > 0 && copiedIdeal.every((p) => p.ideal && Math.abs(p.radius - 1) < 1e-7),
+      'ideal points remain ideal after placement'
+    );
+
+    await round110Reset(page);
+    await round110Screen(page, [-0.4, 0]);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => history.length === 0);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 110 Shift+C preserves Backspace history and view motion', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round110Reset(page);
+    await page.evaluate(() => {
+      setPolygonMode('vertices');
+      setTool('polygon');
+    });
+    for (const z of [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ])
+      await round110Screen(page, z, 'left');
+    await round110Screen(page, [0.0, 0.2]);
+    await page.keyboard.press('Shift+C');
+    await page.waitForFunction(() => !centreAnimation);
+    const motion = await page.evaluate(() => JSON.stringify(state.view.motion));
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'point').length === 1 && steps.length === 1
+    );
+    assert(
+      (await page.evaluate(() => JSON.stringify(state.view.motion))) === motion,
+      'Backspace removes the last vertex without undoing recentring'
+    );
+    assert(
+      (await page.evaluate(() => steps.length)) === 1,
+      'one pending vertex remains after Backspace'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,

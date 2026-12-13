@@ -1276,6 +1276,8 @@ function bindUI() {
     if (tool === 'select' && !textEditor) ev.preventDefault();
   });
   $('canvas').addEventListener('pointermove', (ev) => {
+    lastPointer = pointerPos(ev);
+    if (pastePlacement) movePastePlacement();
     if (tool === 'polygon') {
       polyCursor = fromScreen(pointerPos(ev));
       schedule();
@@ -1283,6 +1285,7 @@ function bindUI() {
   });
   $('canvas').addEventListener('pointermove', moveDrag);
   $('canvas').addEventListener('pointerleave', () => {
+    lastPointer = null;
     hoverCandidate = null;
     schedule();
   });
@@ -1290,6 +1293,12 @@ function bindUI() {
   $('canvas').addEventListener('pointercancel', endDrag);
   $('canvas').addEventListener('wheel', wheel, { passive: false });
   $('canvas').addEventListener('contextmenu', (e) => {
+    if (pastePlacement) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelPastePlacement();
+      return;
+    }
     if (!contextMenu && trimSession && e.button === 2) {
       e.preventDefault();
       stopTrimSession();
@@ -1298,6 +1307,12 @@ function bindUI() {
     if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
+    if (pastePlacement && e.button === 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      completePastePlacement(e);
+      return;
+    }
     if (trimSession && e.button === 0) {
       constructionClick(e);
       e.preventDefault();
@@ -1454,6 +1469,7 @@ function bindUI() {
   $('copyBtn').onclick = () => writeClipboard(contextIds());
   $('cutBtn').onclick = () => writeClipboard(contextIds(), true);
   $('pasteBtn').onclick = pasteStoredClipboard;
+  $('pastePlaceBtn').onclick = pasteStoredClipboard;
   $('duplicateBtn').onclick = () => duplicateSelection();
   $('groupBtn').onclick = () => makeSelectionGroup();
   $('ungroupBtn').onclick = () => ungroupSelection();
@@ -1840,6 +1856,11 @@ function bindUI() {
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pastePlacement) {
+      e.preventDefault();
+      cancelPastePlacement();
+      return;
+    }
     if (e.key === 'Escape' && movePlaneActive) {
       setMovePlane(false);
       e.preventDefault();
@@ -1976,7 +1997,8 @@ function bindUI() {
     }
     if (mod && k === 'v') {
       e.preventDefault();
-      pasteStoredClipboard();
+      if (e.shiftKey) pasteStoredClipboard();
+      else if (!beginPasteAtCursor()) pasteStoredClipboard();
       return;
     }
     if (mod && k === 'd') {
@@ -2052,6 +2074,11 @@ function bindUI() {
               ? 'band'
               : 'disk'
       );
+      return;
+    }
+    if (!mod && e.shiftKey && k === 'c') {
+      e.preventDefault();
+      centreOnCursor();
       return;
     }
     const found = TOOLS.find((t) => t[2] && t[2].toLowerCase() === e.key.toLowerCase());

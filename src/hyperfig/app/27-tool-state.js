@@ -181,6 +181,7 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);
   finishNudgeBurst();
   if (

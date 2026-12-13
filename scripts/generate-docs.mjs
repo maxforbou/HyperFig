@@ -230,7 +230,11 @@ const extraShortcuts = [
     'Copy selected objects and their group structure to HyperFig’s browser-local clipboard.',
   ],
   ['Ctrl+X', 'Cut', 'Copy the selection, then remove it as one undoable action.'],
-  ['Ctrl+V', 'Paste', 'Paste the copied objects on top of their source position with fresh IDs.'],
+  [
+    'Ctrl+V',
+    'Paste at cursor',
+    'Place a raw-cursor ghost with a left click; Escape or right-click cancels. Fresh IDs keep the copy independent of the source.',
+  ],
   [
     'Ctrl+D',
     'Duplicate',
@@ -264,10 +268,20 @@ const extraShortcuts = [
     'Export TikZ',
     'Open the remembered output, macro and width choices, then download or copy the figure.',
   ],
+  [
+    'Ctrl+Shift+V',
+    'Paste in place',
+    'Keep the copied objects’ original position, with fresh IDs and the usual overlapping-object message.',
+  ],
   ['Ctrl+Shift+S', 'Export SVG', 'Download the drawing as a self-contained SVG.'],
   ['Ctrl+Z', 'Undo', 'One action, including construction dragging and deletions.'],
   ['Ctrl+Shift+Z / Ctrl+Y', 'Redo', 'Restore an action just undone.'],
   ['Ctrl+0', 'Fit view', 'Show the disk with the current view transform fitted.'],
+  [
+    'Shift+C',
+    'Centre at cursor',
+    'Recentre on the pointer inside the disk, with the same animation and one undo step as Centre on selection.',
+  ],
   [
     'M',
     'Cycle model',
@@ -377,7 +391,7 @@ const docsSections = [
 <li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; right-click to place the last vertex, or finish with double-click or Enter.</li>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). The figure includes the macros it uses and any maths packages its labels require; compile with pdflatex.</li></ol>
-<p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. View controls beside the model selector offer fit, Move plane, plus/minus zoom, centre on selection and dark mode. Toggle <strong>Move plane</strong> to use left-drag on the canvas, including over objects, without needing a modifier key. The small tab at the right inspector’s top-left edge collapses and expands the panel and remains accessible when collapsed; text, label, measure and delete tools are grouped under Edit. Top menus open only when clicked.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`
+<p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. View controls beside the model selector offer fit, Move plane, plus/minus zoom, centre on selection and dark mode. Toggle <strong>Move plane</strong> to use left-drag on the canvas, including over objects, without needing a modifier key. The small tab at the right inspector’s top-left edge collapses and expands the panel and remains accessible when collapsed; text, label, measure and delete tools are grouped under Edit. Top menus open only when clicked.</p><p>Shift+C recentres on the pointer anywhere within the disk, including during a construction, using the same 300 ms animation and undo entry as centre on selection. A boundary pointer shows a short message instead. The polygon steps and trim picking are retained.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`
   ),
   section(
     'models',
@@ -417,7 +431,7 @@ const docsSections = [
 <p>Presets: <strong>Plain</strong> is the default for new figures, with a white background, Paper's palette, and every style class black and solid; its grids, tilings and Group action domains are therefore black and solid as well. <strong>Paper</strong> preserves the former colours, <strong>Lecture</strong> emphasizes prominence and <strong>Colour</strong> distinguishes roles. Each preset is a full stylesheet, not just a palette. Existing scenes keep their stored preset and overrides; a scene with no stored preset opens as Paper.</p>
 <p><strong>Overrides</strong> change colour, width, dashes, fill or point size on the selected objects without changing other objects. Beside the native colour picker, the text field accepts a six-digit hex code (with or without <code>#</code>) or an xcolor base name or simple mix, such as <code>blue</code>, <code>green!60!black</code>, <code>red!70!black</code> or <code>gray!50</code>. A name without a second colour mixes with white. Invalid input is reported without changing the object. The eight most recently used colours are stored per browser and appear as swatches; expressions and recent swatches preserve their xcolor spelling. Overrides survive a preset change; Reset removes an object's overrides. Saved stylesheets are never migrated to new colours: legacy scenes keep their stored palette and style colours, while clipped scenes with no explicit styles open as Paper. <strong>Arrows</strong> offers none, start, end, both, middle or middle ×2 on every curve, including Ray. Segments, arcs and polygon sides additionally offer 1, 2 or 3 equal-length ticks. These settings are in Selection, the right-click Style submenu and the named style editor. TikZ uses native <code>-{Stealth}</code> arrows and <code>decorations.markings</code>; arrowheads and tick lengths have fixed paper size in every model and export.</p>
 <p>Right-click an object or the canvas for edits from style, override and preset to Label, layers and deletion. Those menus apply to the selected group, not to unrelated objects.</p>
-<p>The <strong>Edit</strong> menu and right-click menu provide Copy, Cut, Paste, Duplicate, Group and Ungroup. Clipboard packets persist in this browser, retain exact expression parameters, remap every internal reference, and materialize unselected defining geometry at its current position so a paste is independent of the old scene. Duplicate and Paste put the selected copy on top of the source; drag it away. Bring to front, Bring forward, Send backward and Send to back are in both Edit and the right-click menu. They preserve multi-selection and group order, stay within each layer, and persist through JSON, autosave, undo/redo, SVG and TikZ. Groups select and move as one unit and may be nested; clicking any member selects its outermost group, and a selection rectangle includes whole groups. Alt+click selects only that member and says so in the status line. Ungroup removes one level only. Group visibility and structure survive JSON save/load.</p>
+<p>The <strong>Edit</strong> menu and right-click menu provide Copy, Cut, Paste, Duplicate, Group and Ungroup. Clipboard packets persist in this browser, retain exact expression parameters, remap every internal reference, and materialize unselected defining geometry at its current position so a paste is independent of the old scene. Duplicate and Paste put the selected copy on top of the source; drag it away. Bring to front, Bring forward, Send backward and Send to back are in both Edit and the right-click menu. They preserve multi-selection and group order, stay within each layer, and persist through JSON, autosave, undo/redo, SVG and TikZ. Groups select and move as one unit and may be nested; clicking any member selects its outermost group, and a selection rectangle includes whole groups. Alt+click selects only that member and says so in the status line. Ungroup removes one level only. Group visibility and structure survive JSON save/load. Ctrl/Cmd+V over the canvas places the copy’s centroid at the cursor by a hyperbolic automorphism without snapping. Move the ghost and left-click to paste as one undo entry; Escape or right-click cancels. The pasted copy is selected, preserving exact parameters, remapped groups and references, materialised definitions and ideal points. Ctrl/Cmd+Shift+V and <strong>Paste in place</strong> paste at the original coordinates with the usual overlapping-object message.</p>
 <h3 id="editing-layers"><a href="#editing-layers">Layers and Objects</a></h3>
 <p>Layers control visibility and lock their contents against editing. The Isometries tab lists saved transformations with editable names, live data summaries and Apply, Edit, Duplicate and Delete actions. The Objects tab lists all scene objects by kind, lets you select or hide each, and is also the reliable way to delete an object and its dependents. Group rows expand to show their members without repeating them elsewhere in the list.</p>
 <p>Undo/restoration is one operation per command (including drag edits). JSON save/load retains object IDs, visibility, layers, labels, group hierarchy, measurement-label positions and overrides.</p>`
