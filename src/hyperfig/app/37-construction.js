@@ -574,7 +574,7 @@ function polygonClick(ev) {
   const p = ensurePoint(ev, z);
   if (steps[steps.length - 1] !== p) {
     steps.push(p);
-    polygonCreatedPoints.push({ id: p, created: !before.has(p), historyLength: history.length });
+    polygonCreatedPoints.push({ id: p, created: !before.has(p), historyRevision });
   }
   toolInstruction(nextToolInstruction());
   schedule();
@@ -592,7 +592,7 @@ function polygonBackspace() {
   // rather than making a second history record for deleting the point again here.
   const removable =
       last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id)),
-    creationIsCurrent = last.historyLength === history.length && future.length === 0;
+    creationIsCurrent = last.historyRevision === historyRevision && future.length === 0;
   if (removable && creationIsCurrent) {
     undo();
     // restore() filters missing point IDs; keep the valid prefix explicitly.

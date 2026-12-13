@@ -979,6 +979,7 @@ function loadScene(text) {
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
   const fresh = initialState();
   resetMeasurementPicks();
+  historyRevision++;
   state = {
     ...fresh,
     ...data,

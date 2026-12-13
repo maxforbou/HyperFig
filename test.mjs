@@ -24546,6 +24546,100 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
   }
 });
 
+test('Round 109 Backspace keeps edit identity when history is capped', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z) => {
+    const q = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        p = toScreen(H.C(...z));
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, z);
+    await page.mouse.click(q.x, q.y);
+    await waitForInteraction(page);
+  };
+  try {
+    await page.evaluate(() => {
+      HyperFig.state.objects = [];
+      HyperFig.state.nextId = 1;
+      history = [];
+      future = [];
+      steps = [];
+      polygonCreatedPoints = [];
+      polygonUndoContext = null;
+      setTool('point');
+      fitView();
+      HyperFig.render();
+    });
+    await clickModel([-0.45, 0.2]);
+    await page.evaluate(() => {
+      for (let i = 0; i < 110; i++) {
+        const before = snapshot();
+        state.objects[0].label = 'L' + i;
+        commit(before);
+      }
+    });
+    assert(
+      (await page.evaluate(() => history.length)) === 100,
+      'the fixture is at the 100-entry history cap'
+    );
+    await page.click('[data-tool="polygon"]');
+    await waitForInteraction(page);
+    const vertices = [
+      [-0.4, -0.2],
+      [0.35, -0.25],
+    ];
+    for (const z of vertices) await clickModel(z);
+    const ids = await page.evaluate(() => ({
+      original: state.objects.find((o) => o.label === 'L109').id,
+      first: steps[0],
+      second: steps[1],
+    }));
+    await page.evaluate((id) => {
+      HyperFig.selected = new Set([id]);
+      HyperFig.updateInspector();
+    }, ids.original);
+    const label = page.locator('#inspector > label:first-child input');
+    await label.fill('Q');
+    await label.press('Tab');
+    await page.waitForFunction(
+      (id) => objectById(id).label === 'Q' && history.length === 100,
+      ids.original
+    );
+    await page.locator('#tab-selection').click();
+    await page.waitForFunction(() => !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), ids.second);
+    assert(
+      await page.evaluate(
+        ({ original, first, second }) =>
+          objectById(original).label === 'Q' &&
+          steps.length === 1 &&
+          steps[0] === first &&
+          !objectById(second) &&
+          future.length === 0,
+        ids
+      ),
+      'the cap does not make Backspace undo the rename or leave an orphan point'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => objectById(id) !== null, ids.second);
+    assert(
+      await page.evaluate(
+        ({ original, first, second }) =>
+          objectById(original).label === 'Q' &&
+          steps.length === 2 &&
+          steps[0] === first &&
+          steps[1] === second,
+        ids
+      ),
+      'undo restores the deleted point and prefix while retaining the rename'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,

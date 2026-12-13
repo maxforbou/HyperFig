@@ -263,6 +263,7 @@ function startNewAutosave() {
   activeFileName = null;
   activeFileFormat = 'json';
   autoFit = true;
+  historyRevision++;
   history = [];
   future = [];
   selected.clear();

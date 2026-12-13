@@ -179,6 +179,8 @@ let state = initialState(),
   viewScreen = { w: 0, h: 0, left: 0, top: 0 };
 let nudgeBurst = null,
   nudgeBurstTimer = 0;
+// Monotonic identity of an actual history change, independent of the 100-entry cap.
+let historyRevision = 0;
 const objectById = (id) => state.objects.find((o) => o.id === id);
 const val = (e) => H.evalExpr(e, parameterValues()),
   numberExpr = (n) => H.Num(Number(n));
@@ -220,6 +222,7 @@ function commit(before) {
   finishNudgeBurst();
   before = before || snapshot();
   if (before === snapshot()) return;
+  historyRevision++;
   history.push(before);
   if (history.length > 100) history.shift();
   future = [];
@@ -263,6 +266,7 @@ function undo() {
   blurPanelEditors();
   if (!history.length) return;
   future.push(snapshot());
+  historyRevision++;
   restore(history.pop(), true);
   state.dirty = true;
   syncHeader();
@@ -273,6 +277,7 @@ function redo() {
   blurPanelEditors();
   if (!future.length) return;
   history.push(snapshot());
+  historyRevision++;
   restore(future.pop(), true);
   state.dirty = true;
   syncHeader();
