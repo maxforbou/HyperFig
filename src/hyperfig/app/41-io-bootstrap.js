@@ -2030,10 +2030,16 @@ function bindUI() {
       setTool('select');
       return;
     }
-    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && selected.size && !textEditor) {
-      e.preventDefault();
-      deleteSelection([...selected]);
-      return;
+    if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (steps.length && polygonBackspace()) {
+        e.preventDefault();
+        return;
+      }
+      if (selected.size && !textEditor) {
+        e.preventDefault();
+        deleteSelection([...selected]);
+        return;
+      }
     }
     if (!mod && k === 'm') {
       setModel(

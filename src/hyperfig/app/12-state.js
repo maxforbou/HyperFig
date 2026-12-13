@@ -232,18 +232,27 @@ function commit(before) {
   schedule();
   scheduleAutosave();
 }
-function restore(s) {
+function restore(s, preservePolygon = false) {
   finishNudgeBurst();
   blurPanelEditors();
   stopCentreAnimation();
   stopAllParameters();
   const keepName = state.name,
-    oldDirty = state.dirty;
+    oldDirty = state.dirty,
+    pending =
+      preservePolygon && tool === 'polygon' && !usingRegularPolygonTool()
+        ? polygonUndoContext || { steps: [...steps], created: [...polygonCreatedPoints] }
+        : null;
   state = JSON.parse(s);
   state.name = keepName;
   state.dirty = !!oldDirty;
   selected.clear();
   resetMeasurementPicks();
+  steps = pending ? pending.steps.filter((id) => objectById(id)?.type === 'point') : [];
+  polygonCreatedPoints = pending
+    ? pending.created.filter((entry) => objectById(entry.id)?.type === 'point')
+    : [];
+  if (!preservePolygon) polygonUndoContext = null;
   renderCache.clear();
   saveMeasurementLabelPositions();
   syncUI();
@@ -254,7 +263,7 @@ function undo() {
   blurPanelEditors();
   if (!history.length) return;
   future.push(snapshot());
-  restore(history.pop());
+  restore(history.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Undo');
@@ -264,7 +273,7 @@ function redo() {
   blurPanelEditors();
   if (!future.length) return;
   history.push(snapshot());
-  restore(future.pop());
+  restore(future.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Redo');

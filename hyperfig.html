@@ -11772,18 +11772,27 @@ function commit(before) {
   schedule();
   scheduleAutosave();
 }
-function restore(s) {
+function restore(s, preservePolygon = false) {
   finishNudgeBurst();
   blurPanelEditors();
   stopCentreAnimation();
   stopAllParameters();
   const keepName = state.name,
-    oldDirty = state.dirty;
+    oldDirty = state.dirty,
+    pending =
+      preservePolygon && tool === 'polygon' && !usingRegularPolygonTool()
+        ? polygonUndoContext || { steps: [...steps], created: [...polygonCreatedPoints] }
+        : null;
   state = JSON.parse(s);
   state.name = keepName;
   state.dirty = !!oldDirty;
   selected.clear();
   resetMeasurementPicks();
+  steps = pending ? pending.steps.filter((id) => objectById(id)?.type === 'point') : [];
+  polygonCreatedPoints = pending
+    ? pending.created.filter((entry) => objectById(entry.id)?.type === 'point')
+    : [];
+  if (!preservePolygon) polygonUndoContext = null;
   renderCache.clear();
   saveMeasurementLabelPositions();
   syncUI();
@@ -11794,7 +11803,7 @@ function undo() {
   blurPanelEditors();
   if (!history.length) return;
   future.push(snapshot());
-  restore(history.pop());
+  restore(history.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Undo');
@@ -11804,7 +11813,7 @@ function redo() {
   blurPanelEditors();
   if (!future.length) return;
   history.push(snapshot());
-  restore(future.pop());
+  restore(future.pop(), true);
   state.dirty = true;
   syncHeader();
   message('Redo');
@@ -20403,10 +20412,10 @@ function nextToolInstruction() {
             : 'Click the centre, or use Place at centre.'
         : [
             'Click the first vertex.',
-            'Now click the second vertex.',
-            'Now click the third vertex.',
+            'Now click the second vertex; Backspace removes last.',
+            'Now click the third vertex; Backspace removes last.',
           ][n] ||
-            'Click the next vertex; right-click places the last and closes, or use the first vertex, double-click or Enter.';
+            'Click the next vertex; right-click closes, Backspace removes last, or use first vertex, double-click or Enter.';
     case 'hypercycle':
       return n
         ? 'Now click a point to set the hypercycle distance.'
@@ -20532,6 +20541,8 @@ function setTool(t) {
   isoTransformPreviewId = null;
   tool = t;
   resetMeasurementPicks();
+  polygonUndoContext = null;
+  polygonCreatedPoints = [];
   syncPolygonModeControls();
   syncTilingModeControls();
   updateToolOptions();
@@ -25894,16 +25905,47 @@ function constructionClick(ev) {
 }
 // A click of the polygon tool: the first vertex again closes the polygon (within the snap tolerance, as in ipe);
 // otherwise the vertex is added (a new point, or the existing one the click landed on).
+let polygonCreatedPoints = [],
+  polygonUndoContext = null;
 function polygonClick(ev) {
+  polygonUndoContext = null;
   const z = fromScreen(pointerPos(ev));
   if (steps.length >= 3 && nearFirstVertex(ev, z)) {
     finishPolygon();
     return;
   }
+  const before = new Set(state.objects.map((o) => o.id));
   const p = ensurePoint(ev, z);
-  if (steps[steps.length - 1] !== p) steps.push(p);
+  if (steps[steps.length - 1] !== p) {
+    steps.push(p);
+    polygonCreatedPoints.push({ id: p, created: !before.has(p) });
+  }
   toolInstruction(nextToolInstruction());
   schedule();
+}
+function polygonBackspace() {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length || textEditor) return false;
+  polygonUndoContext = { steps: [...steps], created: [...polygonCreatedPoints] };
+  const last = polygonCreatedPoints.at(-1),
+    id = steps.at(-1),
+    remaining = steps.slice(0, -1),
+    remainingCreated = polygonCreatedPoints.slice(0, -1);
+  steps = remaining;
+  polygonCreatedPoints = remainingCreated;
+  // A point created by the click has its own ordinary undo entry. Pop only that entry,
+  // rather than making a second history record for deleting the point again here.
+  const removable =
+    last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id));
+  if (removable) {
+    undo();
+    // restore() does not retain construction state; the prefix is still an in-progress polygon.
+    steps = remaining;
+    polygonCreatedPoints = remainingCreated;
+  }
+  if (steps.length) toolInstruction(nextToolInstruction());
+  else cancelPolygon();
+  schedule();
+  return true;
 }
 // The first vertex counts as clicked again when the pointer is within the snap tolerance of it (12 px, in disk
 // distance: the same tolerance snapping uses).
@@ -25941,6 +25983,8 @@ function finishPolygon() {
   if (parents.length >= 3) {
     addObject('polygon', { parents });
     steps = [];
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
     polyCursor = null;
     message('Polygon created.');
   } else message('A polygon needs at least three vertices.', true);
@@ -25949,6 +25993,8 @@ function finishPolygon() {
 function cancelPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;
   steps = [];
+  polygonCreatedPoints = [];
+  polygonUndoContext = null;
   polyCursor = null;
   message('Polygon cancelled.');
   schedule();
@@ -28799,10 +28845,16 @@ function bindUI() {
       setTool('select');
       return;
     }
-    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && selected.size && !textEditor) {
-      e.preventDefault();
-      deleteSelection([...selected]);
-      return;
+    if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (steps.length && polygonBackspace()) {
+        e.preventDefault();
+        return;
+      }
+      if (selected.size && !textEditor) {
+        e.preventDefault();
+        deleteSelection([...selected]);
+        return;
+      }
     }
     if (!mod && k === 'm') {
       setModel(

@@ -14317,7 +14317,11 @@ else {
           canvas = async () => {
             actions++;
             await page.click('#canvas', { position: { x: 450, y: 320 } });
-            await page.waitForTimeout(180);
+            await page.waitForFunction(() =>
+              HyperFig.state.objects.some(
+                (o) => o.type === 'tessellation' && resolve(o.id)?.tessellation?.polygons?.length
+              )
+            );
           };
         await page.evaluate((cfg) => {
           const o = HyperFig.newObject('fundamental', {
@@ -14332,6 +14336,7 @@ else {
           syncDomainOptions(o);
           HyperFig.render();
         }, cfg);
+        await waitForInteraction(page);
         await tool('tessellation');
         await fill('tessP', cfg.p);
         await fill('tessQ', cfg.q);
@@ -24274,6 +24279,175 @@ test('Round 109 right-click places the last free-polygon vertex and closes', asy
     assert(
       (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
       'regular-polygon right-click keeps its prior behaviour: no last vertex and no closure'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 109 Backspace removes a pending vertex without losing polygon history', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const triangle = [
+    [-0.45, -0.25],
+    [0.2, -0.3],
+    [0.3, 0.25],
+  ];
+  const clickModel = async (z, button = 'left') => {
+    const p = await page.evaluate((z) => {
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        s = toScreen(H.C(...z));
+      return { x: r.left + s.x, y: r.top + s.y };
+    }, z);
+    await page.mouse.click(p.x, p.y, { button });
+    await waitForInteraction(page);
+  };
+  const reset = async ({ existing = null, reuse = null } = {}) => {
+    const ids = await page.evaluate(
+      ({ existing, reuse }) => {
+        const fr = HyperFig;
+        fr.state.objects = [];
+        fr.state.nextId = 1;
+        fr.state.view.model = 'disk';
+        history = [];
+        future = [];
+        steps = [];
+        polygonCreatedPoints = [];
+        polygonUndoContext = null;
+        selected = new Set();
+        closeContextMenu();
+        renderCache.clear();
+        setPolygonMode('vertices');
+        setTool('polygon');
+        let original = null;
+        if (existing) original = fr.constructPoint(H.C(...existing));
+        const old = reuse ? fr.constructPoint(H.C(...reuse)) : null;
+        if (original) selected = new Set([original.id]);
+        fitView();
+        fr.render();
+        return { original: original?.id || null, old: old?.id || null };
+      },
+      { existing, reuse }
+    );
+    await waitForInteraction(page);
+    return ids;
+  };
+  const pending = () =>
+    page.evaluate(() => ({
+      steps: [...steps],
+      points: state.objects.filter((o) => o.type === 'point').map((o) => o.id),
+      polygons: state.objects.filter((o) => o.type === 'polygon').length,
+      history: history.length,
+      future: future.length,
+      missing: steps.filter((id) => !objectById(id)),
+    }));
+  try {
+    await reset();
+    await clickModel(triangle[0]);
+    await clickModel(triangle[1]);
+    const beforeThird = await page.evaluate(() => snapshot());
+    await clickModel(triangle[2]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 2);
+    assert(
+      (await pending()).points.length === 2 && !(await page.evaluate(() => objectById('o3'))),
+      'Backspace removes the third pending vertex and its newly created point'
+    );
+    assert(
+      (await page.evaluate(() => snapshot())) === beforeThird,
+      'Backspace restores the scene exactly as it was before that click'
+    );
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'point').length === 1);
+    assert(
+      (await pending()).steps.length === 1,
+      'ordinary undo keeps only the valid first pending vertex'
+    );
+    await page.keyboard.press('Control+Shift+z');
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'point').length === 2);
+    assert(
+      (await pending()).missing.length === 0 && (await pending()).steps.length === 2,
+      'undo and redo retain valid pending IDs without recreating orphan points'
+    );
+    await clickModel(triangle[2], 'right');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+    assert(
+      await page.evaluate(() => {
+        const polygon = state.objects.find((o) => o.type === 'polygon');
+        return (
+          polygon.parents.length === 3 &&
+          steps.length === 0 &&
+          !document.getElementById('contextMenu')
+        );
+      }),
+      'Backspace followed by right-click completion creates a correct triangle'
+    );
+
+    const reusable = await reset({ reuse: [0.4, -0.25] });
+    for (const z of triangle) await clickModel(z);
+    await clickModel([0.4, -0.25]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 3);
+    assert(
+      await page.evaluate((id) => !!objectById(id), reusable.old),
+      'Backspace preserves a point which existed before the click'
+    );
+
+    await reset();
+    await clickModel(triangle[0]);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(
+      () =>
+        steps.length === 0 &&
+        state.objects.length === 0 &&
+        document.getElementById('toolInstruction').textContent.includes('Polygon cancelled')
+    );
+    assert(!errors.length, errors.join(' | '));
+
+    const selectedScene = await reset({ existing: null });
+    await page.evaluate(() => {
+      const fr = HyperFig,
+        a = fr.constructPoint(H.C(-0.6, -0.1)),
+        b = fr.constructPoint(H.C(0.6, -0.1)),
+        geo = fr.newObject('geodesic', { parents: [a.id, b.id] });
+      selected = new Set([geo.id]);
+      fitView();
+      fr.render();
+      window.__protectedObject = geo.id;
+    });
+    for (const z of triangle) await clickModel(z);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => steps.length === 2);
+    assert(
+      await page.evaluate(() => !!objectById(window.__protectedObject)),
+      'Backspace during a polygon does not delete the object selected beforehand'
+    );
+
+    const selectedId = await page.evaluate(() => {
+      setTool('select');
+      const p = HyperFig.constructPoint(H.C(0.1, 0.3));
+      selected = new Set([p.id]);
+      steps = [];
+      HyperFig.render();
+      return p.id;
+    });
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction((id) => !objectById(id), selectedId);
+    assert(true, 'with no polygon in progress, ordinary selection deletion is unchanged');
+
+    await reset();
+    await clickModel(triangle[0]);
+    const compact = await page.evaluate(() => {
+      const strip = document.getElementById('toolStrip');
+      return {
+        mentionsBackspace: nextToolInstruction().includes('Backspace removes last'),
+        noOverflow: strip.scrollWidth <= strip.clientWidth,
+        viewport: innerWidth,
+      };
+    });
+    assert(
+      compact.mentionsBackspace && compact.noOverflow && compact.viewport === 1024,
+      JSON.stringify(compact)
     );
     assert(!errors.length, errors.join(' | '));
   } finally {

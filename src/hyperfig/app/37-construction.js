@@ -561,16 +561,47 @@ function constructionClick(ev) {
 }
 // A click of the polygon tool: the first vertex again closes the polygon (within the snap tolerance, as in ipe);
 // otherwise the vertex is added (a new point, or the existing one the click landed on).
+let polygonCreatedPoints = [],
+  polygonUndoContext = null;
 function polygonClick(ev) {
+  polygonUndoContext = null;
   const z = fromScreen(pointerPos(ev));
   if (steps.length >= 3 && nearFirstVertex(ev, z)) {
     finishPolygon();
     return;
   }
+  const before = new Set(state.objects.map((o) => o.id));
   const p = ensurePoint(ev, z);
-  if (steps[steps.length - 1] !== p) steps.push(p);
+  if (steps[steps.length - 1] !== p) {
+    steps.push(p);
+    polygonCreatedPoints.push({ id: p, created: !before.has(p) });
+  }
   toolInstruction(nextToolInstruction());
   schedule();
+}
+function polygonBackspace() {
+  if (tool !== 'polygon' || usingRegularPolygonTool() || !steps.length || textEditor) return false;
+  polygonUndoContext = { steps: [...steps], created: [...polygonCreatedPoints] };
+  const last = polygonCreatedPoints.at(-1),
+    id = steps.at(-1),
+    remaining = steps.slice(0, -1),
+    remainingCreated = polygonCreatedPoints.slice(0, -1);
+  steps = remaining;
+  polygonCreatedPoints = remainingCreated;
+  // A point created by the click has its own ordinary undo entry. Pop only that entry,
+  // rather than making a second history record for deleting the point again here.
+  const removable =
+    last?.created && objectById(id) && !state.objects.some((o) => o.parents.includes(id));
+  if (removable) {
+    undo();
+    // restore() does not retain construction state; the prefix is still an in-progress polygon.
+    steps = remaining;
+    polygonCreatedPoints = remainingCreated;
+  }
+  if (steps.length) toolInstruction(nextToolInstruction());
+  else cancelPolygon();
+  schedule();
+  return true;
 }
 // The first vertex counts as clicked again when the pointer is within the snap tolerance of it (12 px, in disk
 // distance: the same tolerance snapping uses).
@@ -608,6 +639,8 @@ function finishPolygon() {
   if (parents.length >= 3) {
     addObject('polygon', { parents });
     steps = [];
+    polygonCreatedPoints = [];
+    polygonUndoContext = null;
     polyCursor = null;
     message('Polygon created.');
   } else message('A polygon needs at least three vertices.', true);
@@ -616,6 +649,8 @@ function finishPolygon() {
 function cancelPolygon() {
   if (tool !== 'polygon' || usingRegularPolygonTool()) return;
   steps = [];
+  polygonCreatedPoints = [];
+  polygonUndoContext = null;
   polyCursor = null;
   message('Polygon cancelled.');
   schedule();
