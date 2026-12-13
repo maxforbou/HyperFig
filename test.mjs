@@ -1357,7 +1357,6 @@ test('TikZ export contains preamble and all semantic object macros', () => {
   tex = context.tikzDocument(items);
   for (const macro of [
     'hypPoint',
-    'hypGeodesic',
     'hypCircle',
     'hypPolygon',
     'hypHypercycle',
@@ -1366,10 +1365,157 @@ test('TikZ export contains preamble and all semantic object macros', () => {
     'hypLabel',
   ])
     assert(tex.includes('\\newcommand{\\' + macro + '}'), macro);
-  for (const p of tex.matchAll(/\((-?\d+\.\d{6}),(-?\d+\.\d{6})\)/g)) assert(p[0].length > 8);
+  assert(
+    tex.includes('\\newcommand{\\hypGeodesic}') || tex.includes('\\newcommand{\\hypGeodesicIdeal}'),
+    'geodesic macro'
+  );
+  for (const p of tex.matchAll(/-?\d+\.\d+/g)) assert(p[0].split('.')[1].length <= 4, p[0]);
   fs.mkdirSync(path.join(root, '.scratch'), { recursive: true });
   fs.writeFileSync(path.join(root, '.scratch', 'hyperfig-export.tex'), tex);
 });
+test('Round 106 named coordinates are shared and emitted with semantic macros', () => {
+  const ref = (id, label, x, y) => ({ id, label, point: C(x, y) }),
+    a = ref('o1', 'A', 0.1, 0.1),
+    b = ref('o2', '$P_2$', 0.3, 0.2),
+    geo = geoSegmentForRound106(a.point, b.point),
+    definition = { kind: 'geodesic', points: [a, b], extend: true },
+    items = [
+      {
+        id: a.id,
+        kind: 'point',
+        point: a.point,
+        definition: { kind: 'point', points: [a], atPoint: true },
+        styleName: 'main',
+      },
+      {
+        id: b.id,
+        kind: 'point',
+        point: b.point,
+        definition: { kind: 'point', points: [b], atPoint: true },
+        styleName: 'main',
+      },
+      { id: 'o3', kind: 'geodesic', geo, definition, styleName: 'main' },
+      {
+        id: 'o4',
+        kind: 'circle',
+        center: a.point,
+        radiusPGF: '0.56770551',
+        radiusTex: '0.56770551',
+      },
+      {
+        id: 'o5',
+        kind: 'segment',
+        geo,
+        definition: { ...definition, kind: 'segment' },
+        styleName: 'main',
+      },
+      { id: 'o6', kind: 'ray', geo, definition: { ...definition, kind: 'ray' }, styleName: 'main' },
+      {
+        id: 'o1-label',
+        kind: 'label',
+        point: a.point,
+        text: '$A$',
+        ...context.tikzLabelPlacement({ angle: 0, dist: 8 }),
+      },
+    ],
+    tex = context.tikzDocument(items);
+  function geoSegmentForRound106(a, b) {
+    return H.geodesicFromPoints(a, b);
+  }
+  for (const line of [
+    '\\coordinate (A) at (0.1,0.1);',
+    '\\coordinate (P2) at (0.3,0.2);',
+    '\\hypPoint[main]{A}',
+    '\\hypPoint[main]{P2}',
+    '\\hypGeodesic[main]{A}{P2}',
+    '\\hypSegment[main]{A}{P2}',
+    '\\hypRay[main]{A}{P2}',
+    '\\hypCircle{A}{0.5677}',
+  ])
+    assert(tex.includes(line), line + '\n' + tex);
+  assert(tex.split('\\coordinate (A)').length === 2, 'a shared centre is declared once');
+  assert(
+    tex.includes('\\hypLabelDAt{A}{') && tex.includes('{0}{1.5pt}'),
+    'the point label is named and uses paper units'
+  );
+  assert(!/%\s+\/>/.test(tex) && !tex.includes('/ o1 /'), 'no empty label slots in comments');
+  const unused = context.tikzDocument([
+    { kind: 'circle', center: C(), radiusTex: '0.5', radiusPGF: '0.5' },
+  ]);
+  assert(!unused.includes('\\hypGeodesic['), 'unused geodesic macro is omitted');
+  assert(!unused.includes('hypHypercycleStyle'), 'unused style key is omitted');
+  assert(
+    !unused.includes('amsmath') && !unused.includes('amssymb'),
+    'plain geometry needs no AMS packages'
+  );
+  assert((unused.match(/HyperFig semantic Poincare-disk macros/g) || []).length === 1);
+  const ams = context.tikzDocument([
+    {
+      kind: 'text',
+      point: C(),
+      text: 'values $\\mathbb{R}$ and $\\operatorname{d}(A,B)$',
+      math: true,
+      textAlign: 'left',
+      fs: 'normal',
+    },
+  ]);
+  assert(
+    ams.includes('\\usepackage{amsmath}') && ams.includes('\\usepackage{amssymb}'),
+    'label packages are detected'
+  );
+});
+
+test('Round 106 readable paths stay within four decimals and one operation per line', () => {
+  const tile = {
+      id: 'o12-triangle-0',
+      kind: 'tilePolygon',
+      comment: 'tile 3 of {7,3} tessellation (o12)',
+      filled: true,
+      fillColor: 'black',
+      fillOpacity: 0.16,
+      sides: [
+        { a: C(0.266077, 0), b: C(0, 0), radius: 1.746114, start: -Math.PI, delta: -Math.PI / 42 },
+        { kind: 'tileLine', a: C(0, 0), b: C(0.266077, 0) },
+      ],
+    },
+    tex = context.tikzDocument([tile]),
+    lines = tex.split('\n');
+  for (const number of tex.matchAll(/-?\d+\.\d+/g))
+    assert(number[0].split('.')[1].length <= 4 && !/\.\d*0$/.test(number[0]), number[0]);
+  for (const line of lines) assert(line.length <= 100, line.length + ': ' + line);
+  const fill = lines.findIndex((l) => l.trim().startsWith('\\fill['));
+  assert(/^ {4}\\fill\[black,fill opacity=0.16\] \(0.2661,0\)$/.test(lines[fill]), lines[fill]);
+  assert(/^ {6}arc\[/.test(lines[fill + 1]), lines[fill + 1]);
+  assert(/^ {6}-- \(0\.2661,0\)$/.test(lines[fill + 2]), lines[fill + 2]);
+  assert(/^ {6}-- cycle;$/.test(lines[fill + 3]), lines[fill + 3]);
+  assert(tex.includes('% tile 3 of {7,3} tessellation (o12)'), 'the owner comment stays intact');
+  const presets = ['paper', 'lecture', 'plain', 'colour'];
+  for (const preset of presets) {
+    const doc = PREAMBLE(preset);
+    for (const line of doc.split('\n')) assert(line.length <= 100, preset + ': ' + line);
+  }
+});
+
+test('Round 106 resolved clipped curves close their scope', () => {
+  const a = { id: 'a', label: 'A', point: C(-0.4, 0.2) },
+    b = { id: 'b', label: 'B', point: C(0.35, -0.25) },
+    tex = context.tikzDocument([
+      {
+        id: 'clipped',
+        kind: 'ray',
+        geo: geo([-0.4, 0.2], [0.35, -0.25]),
+        definition: { kind: 'ray', points: [a, b], extend: true },
+        clipPoints: [C(-0.7, -0.7), C(0.7, -0.7), C(0, 0.8)],
+        styleName: 'main',
+      },
+    ]);
+  assert(
+    (tex.match(/\\begin\{scope\}/g) || []).length === (tex.match(/\\end\{scope\}/g) || []).length,
+    'a resolved path must not skip its clipping scope close'
+  );
+  assert(tex.lastIndexOf('arc[radius=') < tex.lastIndexOf('\\end{scope}'));
+});
+
 // Round 2: labels (naming sequence, offsets, loaded labels preserved).
 test('default point naming is A..Z, then A_1.. and skips names already in use', () => {
   const seq = context.pointLabelNameSequence(29, []);
@@ -1383,13 +1529,13 @@ test('default point naming is A..Z, then A_1.. and skips names already in use', 
 test('labels have an offset direction and anchor in TikZ (no bare overlapping node)', () => {
   const p = context.tikzLabelPlacement({ angle: -Math.PI / 4, dist: 14 }, 'disk'); // up-right
   // Offsets are screen pixels; TikZ takes a physical length (1 px at 100% zoom = 0.75 pt, less the anchor radius).
-  if (p.anchor !== 'south west' || p.direction !== '45.00' || p.shift !== '6.00pt')
+  if (p.anchor !== 'south west' || p.direction !== '45' || p.shift !== '6pt')
     throw Error('placement ' + JSON.stringify(p));
   const up = context.tikzLabelPlacement({ angle: -Math.PI / 2, dist: 10 }, 'disk'); // above
   if (up.anchor !== 'south')
     throw Error('label above a point should anchor south: ' + JSON.stringify(up));
   const custom = context.tikzLabelPlacement({ angle: Math.PI / 6, dist: 9 }, 'disk'); // screen down-right -> label above-right
-  if (custom.anchor !== 'north west' || custom.direction !== '-30.00' || custom.shift !== '2.25pt')
+  if (custom.anchor !== 'north west' || custom.direction !== '-30' || custom.shift !== '2.25pt')
     throw Error('stored direction: ' + JSON.stringify(custom));
   if (!/pt$/.test(p.shift) || /,/.test(p.shift))
     throw Error('label shift must be a single TikZ length: ' + p.shift);
@@ -1403,14 +1549,15 @@ test('labels have an offset direction and anchor in TikZ (no bare overlapping no
       ...context.tikzLabelPlacement({ angle: -Math.PI / 4, dist: 14 }, 'disk'),
     },
   ]);
-  if (!doc.includes('\\hypLabelD[]{0.000000}{0.000000}{south west}{$A_1$}{45.00}{6.00pt}'))
+  if (!doc.includes('\\hypLabelDAt{p1}{south west}{$A_1$}{45}{6pt}'))
     throw Error('offset label macro missing:' + doc.slice(doc.indexOf('o1-label')).slice(0, 250));
-  if (doc.includes(' at (0.000000,0.000000) {$A_1$}')) throw Error('label emitted without offset');
-  if (!doc.includes('anchor=#4')) throw Error('label macro lacks an anchor key');
+  if (doc.includes(' at (0,0) {$A_1$}')) throw Error('label emitted without offset');
+  if (!doc.includes('\\hypLabelDAt') || !doc.includes('anchor=#3'))
+    throw Error('label macro lacks an anchor key');
   const plain = context.tikzDocument([
     { id: 'o1-label', kind: 'label', point: C(0, 0), text: '$A_1$', anchor: 'west' },
   ]);
-  if (!plain.includes('\\hypLabelA[]{0.000000}{0.000000}{west}{$A_1$}'))
+  if (!plain.includes('\\hypLabelAAt{p1}{west}{$A_1$}'))
     throw Error('anchored label macro missing');
 });
 test('subscript label A_1 survives JSON with its offset and exports as $A_1$', () => {
@@ -1483,7 +1630,7 @@ test('non-point objects carry an empty default label and no label in TikZ', () =
   const body = doc
     .slice(doc.indexOf('begin{tikzpicture}'))
     .split('\n')
-    .filter((l) => /^\\hypLabel/.test(l));
+    .filter((l) => /^\s*\\hypLabel/.test(l));
   if (body.length !== 1 || !body[0].includes('{$A$}'))
     throw Error('TikZ label calls: ' + JSON.stringify(body));
 });
@@ -1510,7 +1657,7 @@ test('numeric nodes evaluate, print and export as decimals; typed rationals stay
       radiusPGF: context.pgfExpression(q),
     },
   ]);
-  if (!doc.includes('{0.5677055116034047}')) throw Error('decimal circle missing');
+  if (!doc.includes('{0.5677}')) throw Error('decimal circle missing');
   if (!doc.includes('{(3/4)}')) throw Error('exact circle missing');
   if (/\\d{12,}\/\\d{12,}/.test(doc)) throw Error('huge rational leaked into TikZ');
 });
@@ -1760,11 +1907,7 @@ test('Klein TikZ export uses a straight draw and a % Klein model comment', () =>
     'klein'
   );
   if (!doc.includes('% Klein model')) throw Error('no Klein comment');
-  if (
-    !/^\\draw\[hypGeodesicStyle[^\]]*\] \(-?\d+\.\d{6},-?\d+\.\d{6}\)--\(-?\d+\.\d{6},-?\d+\.\d{6}\);$/m.test(
-      doc
-    )
-  )
+  if (!/^\s*-- \(-?\d+(?:\.\d{1,4})?,-?\d+(?:\.\d{1,4})?\);$/m.test(doc))
     throw Error('geodesic is not a straight draw');
   if (doc.includes('\\hypGeodesic[]')) throw Error('arc macro used in Klein');
 });
@@ -1787,7 +1930,7 @@ function compileTikZ(name, tex, allowLabelsOutside = false) {
   });
   assert(fs.existsSync(log), 'no log written: ' + (out.stdout || '') + (out.stderr || ''));
   const text = fs.readFileSync(log, 'utf8'),
-    errors = text.split('\n').filter((l) => l.startsWith('!'));
+    errors = text.split('\n').filter((l) => l.trim().startsWith('!'));
   if (out.status !== 0 || errors.length)
     throw Error(`${name}: pdflatex exit ${out.status}\n${errors.slice(0, 4).join('\n')}`);
   assert(fs.statSync(pdf).size > 1000, `${name}: PDF too small`);
@@ -1869,7 +2012,7 @@ test('all eight TikZ export configurations compile, with hyperfig.sty in a two-f
         if (macros === 'sty') {
           assert(
             result.sty.includes('\\ProvidesPackage{hyperfig}') &&
-              result.sty.includes('\\RequirePackage{tikz,amsmath}'),
+              result.sty.includes('\\RequirePackage{tikz}'),
             'proper package'
           );
           assert(
@@ -2121,7 +2264,7 @@ test('no preset draws a frame around a label: node styles set text=, never draw=
     'colour'
   );
   assertNoNodeFrames(doc);
-  const l = doc.split('\n').find((l) => /^\\hypLabel/.test(l));
+  const l = doc.split('\n').find((l) => /^\s*\\hypLabel/.test(l));
   assert(l && !/draw=/.test(l), 'label item carries a stroke: ' + l);
 });
 test('exact and decimal measurement values include arccosh and respect their display mode', () => {
@@ -2172,20 +2315,20 @@ test('style presets are complete stylesheets and the preset drives the TikZ styl
     assert(p.palette.length >= 4, `${name} palette`);
   }
   const paper = PREAMBLE('paper'),
-    lecture = PREAMBLE('lecture');
+    lecture = PREAMBLE('lecture').replace(/\s+/g, ' ').replace(/, /g, ',').replace(/ }/g, '}');
   assert(paper !== lecture, 'preset must change the preamble');
   assert(
-    /hypGeodesicStyle\/\.style=\{draw=\{rgb,255:red,17;green,17;blue,17\},line width=1\.60pt\}/.test(
+    /hypGeodesicStyle\/\.style=\{draw=\{rgb,255:red,17;green,17;blue,17\},line width=1\.6pt\}/.test(
       lecture
     ),
     lecture.split('\n').find((l) => /hypGeodesicStyle/.test(l))
   );
   assert(
-    /hypHypercycleStyle\/\.style=\{draw=\{rgb,255:red,192;green,16;blue,42\},line width=2\.20pt\}/.test(
+    /hypHypercycleStyle\/\.style=\{draw=\{rgb,255:red,192;green,16;blue,42\},line width=2\.2pt\}/.test(
       lecture
     ),
     'lecture accent colour: ' +
-      lecture.split('\n').filter((l) => l.startsWith('\\tikzset{hypHypercycleStyle'))
+      lecture.split('\n').filter((l) => l.trim().startsWith('\\tikzset{hypHypercycleStyle'))
   );
   assert(paper.includes('% Preset Paper'), 'preset named in the preamble');
   const doc = context.tikzDocument(
@@ -2202,7 +2345,9 @@ test('style presets are complete stylesheets and the preset drives the TikZ styl
     'lecture'
   );
   assert(
-    /^\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc.split('\n').find((l) => /^\\hyp/.test(l))),
+    /^\s*\\hyp(Geodesic|GeodesicIdeal|Diameter)\[main\]\{/.test(
+      doc.split('\n').find((l) => l.trim().startsWith('\\hyp'))
+    ),
     'geodesic keeps its semantic style key when nothing is overridden: ' +
       doc
         .split('\n')
@@ -2210,7 +2355,7 @@ test('style presets are complete stylesheets and the preset drives the TikZ styl
         .join(' | ')
   );
   assert(
-    /\\hyp(Geodesic|Diameter)\[main\]\{/.test(doc),
+    /\\hyp(Geodesic|GeodesicIdeal|Diameter)\[main\]\{/.test(doc),
     'geodesic keeps its semantic style key when nothing is overridden: ' +
       doc
         .split('\n')
@@ -2299,24 +2444,24 @@ test('an override reaches the TikZ options, the SVG paint and the style comment,
     override: { dash: '1.2 2', color: '#c0102a', width: 1.6 },
   };
   const doc = context.tikzDocument([it], 'disk', 'paper');
-  const line = doc.split('\n').find((l) => l.startsWith('\\hypGeodesic['));
+  const line = doc.split('\n').find((l) => l.trim().startsWith('\\hypGeodesicIdeal['));
   assert(line, 'geodesic line');
-  assert(line.startsWith('\\hypGeodesic[main,'), line);
-  for (const opt of ['dotted', 'line width=1.60pt', 'hypLn'])
+  assert(/^\\hyp(?:Geodesic|GeodesicIdeal)\[main,/.test(line.trim()), line);
+  for (const opt of ['dotted', 'line width=1.6pt', 'hypLn'])
     assert(line.includes(opt), `${opt} missing from ${line}`);
-  const defs = doc.split('\n').filter((l) => l.startsWith('\\definecolor'));
+  const defs = doc.split('\n').filter((l) => l.trim().startsWith('\\definecolor'));
   assert(
-    defs.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),
+    defs.some((line) => line.trim() === '\\definecolor{hypLn}{RGB}{192,16,42}'),
     'the override colour must be defined, not emitted as a bare key: ' + defs
   );
   assert(
     !/\[main,[^\]]*(palette:|-?\d\d\d\d)/.test(
-      doc.split('\n').find((l) => l.startsWith('\\hypGeodesic['))
+      doc.split('\n').find((l) => l.trim().startsWith('\\hypGeodesicIdeal['))
     ),
     'a palette slot leaked into the options'
   );
   assert(
-    /^% override: dash=1\.2 2, color=#c0102a, width=1\.6 \(style main\)$/m.test(doc),
+    /^\s*% override: dash=1\.2 2, color=#c0102a, width=1\.6 \(style main\)$/m.test(doc),
     'override comment'
   );
   const paint = PAINT(PRESETS.paper, 'main', it.override);
@@ -2329,8 +2474,8 @@ test('an override reaches the TikZ options, the SVG paint and the style comment,
   const resetDoc = context
     .tikzDocument([{ ...it, override: {} }], 'disk', 'paper')
     .split('\n')
-    .find((l) => l.startsWith('\\hypGeodesic['));
-  assert(/^\\hypGeodesic\[main\]/.test(resetDoc), resetDoc);
+    .find((l) => l.trim().startsWith('\\hypGeodesicIdeal['));
+  assert(/^\s*\\hyp(?:Geodesic|GeodesicIdeal)\[main\]/.test(resetDoc), resetDoc);
 });
 test('override options reset the preset first so a dash override is not shadowed by the style key', () => {
   const style = {
@@ -2371,7 +2516,7 @@ test('override options reset the preset first so a dash override is not shadowed
         { kind: 'polygon', styleName: 'main', override: { fill: 'light', fillOpacity: 0.2 } },
         style
       )
-    ) === JSON.stringify(['fill=blue!12', 'fill opacity=0.20']),
+    ) === JSON.stringify(['fill=blue!12', 'fill opacity=0.2']),
     JSON.stringify(
       OPTIONS(
         { kind: 'polygon', styleName: 'main', override: { fill: 'light', fillOpacity: 0.2 } },
@@ -2409,20 +2554,20 @@ test('Pilot 3 palette-fill markers stay out of TikZ options while resolved paint
       };
     assert(
       JSON.stringify(OPTIONS(item, 'paper')) ===
-        JSON.stringify([colour, 'line width=1.60pt', 'dotted']),
+        JSON.stringify([colour, 'line width=1.6pt', 'dotted']),
       `Palette ${slot + 1} option list: ${JSON.stringify(OPTIONS(item, 'paper'))}`
     );
     const doc = context.tikzDocument([item], 'disk', 'paper'),
-      outline = doc.split('\n').find((l) => l.startsWith('\\hypPolygon[')),
-      fill = doc.split('\n').find((l) => l.startsWith('\\fill['));
+      outline = doc.split('\n').find((l) => l.trim().startsWith('\\hypPolygon[')),
+      fill = doc.split('\n').find((l) => l.trim().startsWith('\\fill['));
     assert(
       outline &&
-        outline.startsWith(`\\hypPolygon[main,${colour},line width=1.60pt,dotted]`) &&
+        outline.trim().startsWith(`\\hypPolygon[main,${colour},line width=1.6pt,dotted]`) &&
         !outline.includes('fill=palette'),
       `Palette ${slot + 1} outline: ${outline}`
     );
     assert(
-      fill && fill.startsWith(`\\fill[${colour},fill opacity=0.35]`),
+      fill && fill.trim().startsWith(`\\fill[${colour},fill opacity=0.35]`),
       `Palette ${slot + 1} resolved fill: ${fill}`
     );
     const paint = PAINT(PRESETS.paper, 'main', override);
@@ -2436,7 +2581,7 @@ test('Pilot 3 palette-fill markers stay out of TikZ options while resolved paint
     'paper'
   );
   assert(
-    JSON.stringify(authored) === JSON.stringify(['fill=red!14', 'fill opacity=0.20']),
+    JSON.stringify(authored) === JSON.stringify(['fill=red!14', 'fill opacity=0.2']),
     'genuine authored fill options are unchanged: ' + JSON.stringify(authored)
   );
 });
@@ -3411,8 +3556,13 @@ else {
         'all carrier and perpendicular geodesics retain construction style'
       );
       assert(
-        (setup.tikz.match(/\\hypGeodesic\[construction/g) || []).length === 6,
-        'TikZ keeps all six construction geodesics'
+        (
+          setup.tikz
+            .split('\\begin{document}')
+            .at(-1)
+            .match(/^\s*\\(?:hypGeodesic|draw\[hypGeodesicStyle,)/gm) || []
+        ).length === 6,
+        'TikZ keeps all six construction geodesics, using resolved carriers when fragile'
       );
       assert(
         setup.label === 'α = 0.90' && setup.tex === '$\\alpha = 0.90$',
@@ -4481,6 +4631,7 @@ else {
       const result = await page.evaluate(() => {
         if (window.HyperDraw !== window.HyperFig || window.HyperDrawApp !== window.HyperFigApp)
           throw Error('legacy JS globals are not aliases');
+        HyperFig.constructPoint({ x: 0, y: 0 }, false, true);
         const legacy = window.HyperFigApp.getScene();
         legacy.format = 'HyperDraw';
         legacy.app = 'HyperDraw';
@@ -4511,7 +4662,9 @@ else {
         'SVG application metadata missing'
       );
       assert(
-        result.tex.includes('% HyperFig') && result.tex.includes('\\newcommand{\\hypPoint}'),
+        result.tex.includes('% HyperFig') &&
+          (result.tex.includes('\\newcommand{\\hypPoint}') ||
+            result.tex.includes('\\providecommand{\\hypPoint}')),
         'HyperFig export keeps hyp macros'
       );
       for (const output of [result.svg, result.tex])
@@ -5072,8 +5225,8 @@ else {
       const lines = tex.split('\n'),
         out = {};
       for (let i = 0; i < lines.length; i++)
-        if (/^% o\d+ measurement label$/.test(lines[i])) {
-          const m = /^% (o\d+) measurement label$/.exec(lines[i]);
+        if (/^\s*% o\d+ measurement label$/.test(lines[i])) {
+          const m = /^\s*% (o\d+) measurement label$/.exec(lines[i]);
           out[m[1]] = lines[i + 1];
         }
       return id ? out[id] : out;
@@ -5163,31 +5316,31 @@ else {
         };
       });
       const lines = out.tex.split('\n'),
-        arcLines = lines.filter((l) => l.startsWith('\\draw[hypArcStyle'));
+        arcLines = lines.filter((l) => l.trim().startsWith('\\draw[hypArcStyle'));
       assert(
         arcLines.length === 2 &&
           arcLines.every(
             (l) =>
-              l.startsWith('\\draw[hypArcStyle,measurement]') &&
+              l.trim().startsWith('\\draw[hypArcStyle,measurement]') &&
               !l.includes('measurement,hypArcStyle')
           ),
         'measurement arcs keep base then named style: ' + arcLines.join(' | ')
       );
       assert(
-        labelColours(out.tex, out.a).startsWith('\\hypLabelA[measurementLabel]') &&
-          labelColours(out.tex, out.d).startsWith('\\hypLabelA[measurementLabel]') &&
+        labelColours(out.tex, out.a).trim().startsWith('\\hypLabelA[measurementLabel]') &&
+          labelColours(out.tex, out.d).trim().startsWith('\\hypLabelA[measurementLabel]') &&
           out.tex.includes('measurementLabel/.style={text=red!70!black'),
         'each default measurement label uses the named red!70!black style: ' +
           JSON.stringify(labelColours(out.tex))
       );
       assert(
-        labelColours(out.customTex, out.a) === '\\definecolor{hypLn}{RGB}{23,105,170}' &&
-          labelColours(out.customTex, out.d).startsWith('\\hypLabelA[measurementLabel]'),
+        labelColours(out.customTex, out.a)?.trim() === '\\definecolor{hypLn}{RGB}{23,105,170}' &&
+          labelColours(out.customTex, out.d).trim().startsWith('\\hypLabelA[measurementLabel]'),
         'per-measurement override colours only its own label: ' +
           JSON.stringify(labelColours(out.customTex))
       );
       assert(
-        lines.some((l) => l.startsWith('\\hypLabelA[measurementLabel]')),
+        lines.some((l) => l.trim().startsWith('\\hypLabelA[measurementLabel]')),
         'measurementLabel follows hypLabelStyle'
       );
       assert(
@@ -5227,7 +5380,7 @@ else {
         'custom point keeps its colour in SVG'
       );
       assert(
-        out.customTex.includes('\\hypDiameter[main,hypLn,line width=1.60pt,dotted]') &&
+        out.customTex.includes('\\hypDiameter[main,hypLn,line width=1.6pt,dotted]') &&
           out.customTex.includes('\\definecolor{hypLn}{RGB}{192,16,42}'),
         'geodesic overrides stay after its named style'
       );
@@ -5242,9 +5395,12 @@ else {
     const { browser, page, errors } = await launch();
     const labelBlock = (tex, id) => {
       const lines = tex.split('\n'),
-        i = lines.indexOf('% ' + id + ' measurement label');
+        i = lines.findIndex((line) => line.trim() === '% ' + id + ' measurement label');
       assert(i >= 0, id + ': label comment missing');
-      return lines.slice(i).join('\n').split(/\n% /)[0];
+      return lines
+        .slice(i)
+        .join('\n')
+        .split(/\n[ \t]*% /)[0];
     };
     const naturalPoint = (tex, id) => {
       const m = /\\hypLabelA\[[^\]]*\]\{(-?[\d.]+)\}\{(-?[\d.]+)\}/.exec(labelBlock(tex, id));
@@ -5431,8 +5587,8 @@ else {
       close(moved.item.y, moved.position.y, 1e-10, 'TikZ y is the transported model position');
       for (const tex of [moved.natural, moved.cropped]) {
         const p = naturalPoint(tex, id);
-        close(p.x, moved.item.x, 1e-6, 'natural/cropped TikZ x');
-        close(p.y, moved.item.y, 1e-6, 'natural/cropped TikZ y');
+        close(p.x, moved.item.x, 5.1e-5, 'natural/cropped TikZ x is within four-decimal rounding');
+        close(p.y, moved.item.y, 5.1e-5, 'natural/cropped TikZ y is within four-decimal rounding');
       }
       for (const tex of [moved.wide, moved.croppedWide]) {
         const block = labelBlock(tex, id);
@@ -6153,12 +6309,12 @@ else {
           );
           await page.waitForTimeout(150);
           const tikz = await page.evaluate(() => window.HyperFig.exportTikZ());
-          const line = tikz.split('\n').find((l) => /^\\hypGeodesic\[/.test(l));
+          const line = tikz.split('\n').find((l) => /^\s*\\hypGeodesic\[/.test(l));
           assert(/dotted/.test(line) && /hypLn/.test(line), line);
           assert(
-            tikz.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),
+            tikz.split('\n').some((line) => line.trim() === '\\definecolor{hypLn}{RGB}{192,16,42}'),
             'object colour not defined: ' +
-              tikz.split('\n').filter((l) => l.startsWith('\\definecolor'))
+              tikz.split('\n').filter((l) => l.trim().startsWith('\\definecolor'))
           );
           const svgPaint = await page.evaluate(
             ({ ids }) => {
@@ -6190,13 +6346,13 @@ else {
               return {
                 tikz: window.HyperFig.exportTikZ()
                   .split('\n')
-                  .find((l) => /^\\hypGeodesic\[/.test(l)),
+                  .find((l) => /^\s*\\hypGeodesic\[/.test(l)),
                 override: o.override || null,
               };
             },
             { ids }
           );
-          assert(/^\\hypGeodesic\[main\]/.test(after.tikz), after.tikz);
+          assert(/^\s*\\hypGeodesic\[main\]/.test(after.tikz), after.tikz);
           assert(after.override === null, 'override still present');
         } else if (/^a selection/.test(name)) {
           await page.evaluate(
@@ -6225,11 +6381,16 @@ else {
           const both = await page.evaluate(() =>
             window.HyperFig.exportTikZ()
               .split('\n')
-              .filter((l) => /^\\hyp(Geo|Poly)/.test(l))
+              .filter(
+                (l) =>
+                  /^ {4}\\(?:hyp(?:Geo|Poly|Seg)|draw\[hypGeodesicStyle)/.test(l) &&
+                  l.includes('line width=1.6pt')
+              )
           );
           assert(
-            both.length === 2 && both.every((l) => l.includes('line width=1.60pt')),
-            JSON.stringify(both)
+            both.length === 4 && both.every((l) => l.includes('line width=1.6pt')),
+            'one geodesic and three hyperbolic polygon sides take one override: ' +
+              JSON.stringify(both)
           );
         } else {
           const pt = await page.evaluate(
@@ -6290,7 +6451,7 @@ else {
                 tikz: fr
                   .exportTikZ()
                   .split('\n')
-                  .find((l) => /^\\hypGeodesic\[/.test(l)),
+                  .find((l) => /^\s*\\hypGeodesic\[/.test(l)),
                 menu: !!document.getElementById('contextMenu'),
               };
             },
@@ -6309,13 +6470,13 @@ else {
                 tikz: fr
                   .exportTikZ()
                   .split('\n')
-                  .find((l) => /^\\hypGeodesic\[/.test(l)),
+                  .find((l) => /^\s*\\hypGeodesic\[/.test(l)),
               };
             },
             { ids }
           );
           assert(
-            undone.o === null && /^\\hypGeodesic\[main\]/.test(undone.tikz),
+            undone.o === null && /^\s*\\hypGeodesic\[main\]/.test(undone.tikz),
             JSON.stringify(undone)
           );
         }
@@ -6331,26 +6492,26 @@ else {
       await buildRound8Scene(page);
       const tex = await page.evaluate(() => window.HyperFig.exportTikZ());
       assert(/\\hypPoint\[main\]/.test(tex), 'points keep the main style key');
-      assert(/\\hypLabelD\[label\]/.test(tex), 'labels keep the label style key');
-      const labels = tex.split('\n').filter((l) => l.startsWith('\\hypLabelD'));
+      assert(/\\hypLabelDAt\[label\]/.test(tex), 'labels keep the label style key');
+      const labels = tex.split('\n').filter((l) => l.trim().startsWith('\\hypLabelDAt'));
       assert(labels.length >= 2, labels.join(' | '));
       assert(
-        labels.every((l) => l.endsWith('pt}') && l.slice(-14).includes('{')),
+        labels.every((l) => l.trim().endsWith('pt}') && l.slice(-14).includes('{')),
         'label shift must be a pt length: ' + labels.join(' | ')
       );
       assert(
-        /\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),
-        'override options missing: ' + tex.split('\n').find((l) => /^\\hypDia/.test(l))
+        /\\hypDiameter\[main,hypLn,line width=1\.6pt,dotted\]/.test(tex),
+        'override options missing: ' + tex.split('\n').find((l) => /^\s*\\hypDia/.test(l))
       );
       assert(
-        /\\hypCircle\[main\]\{-?\d/.test(tex) && tex.includes('log(2)'),
+        /\\hypCircle\[main\]\{[A-Za-z]+\d*\}/.test(tex) && tex.includes('log(2)'),
         'circle with its exact radius'
       );
       assert(
-        tex.split('\n').includes('\\definecolor{hypLn}{RGB}{192,16,42}'),
+        tex.split('\n').some((line) => line.trim() === '\\definecolor{hypLn}{RGB}{192,16,42}'),
         'object colour not defined'
       );
-      for (const key of ['main', 'construction', 'accent', 'measure', 'label'])
+      for (const key of ['main', 'label'])
         assert(
           new RegExp('\\\\tikzset\\{' + key + '/\\.style=').test(tex),
           `style key ${key} not defined`
@@ -6370,7 +6531,7 @@ else {
         'the label style must set the text colour: ' + nodeStyleText(tex, 'label')
       );
       assert(
-        /\\hypDiameter\[main,hypLn,line width=1\.60pt,dotted\]/.test(tex),
+        /\\hypDiameter\[main,hypLn,line width=1\.6pt,dotted\]/.test(tex),
         'the dotted override must survive'
       );
       const size = compileTikZ('hyperfig-scene', tex);
@@ -7045,7 +7206,7 @@ else {
         const texAll = await page.evaluate(() => window.HyperFig.exportTikZ());
         const labels = texAll
           .split('\n')
-          .filter((l) => /^\\hypLabel/.test(l) && /\[measurementLabel\]/.test(l));
+          .filter((l) => /^\s*\\hypLabel/.test(l) && /\[measurementLabel\]/.test(l));
         assert(
           labels.length === 3,
           'three shown measurements, three labels: ' + labels.join(' | ')
@@ -7073,7 +7234,7 @@ else {
       await page.waitForTimeout(150);
       const tex2 = await page.evaluate(() => window.HyperFig.exportTikZ());
       assert(
-        /\\draw\[hypPolygonStyle[^\]]*measurement[^\]]*\][^\n]*-- cycle;/.test(tex2),
+        /\\draw\[hypPolygonStyle[^\]]*measurement[^\]]*\][\s\S]*?-- cycle;/.test(tex2),
         'a shown area must export as a closed outline: ' +
           tex2
             .split('\n')
@@ -7764,7 +7925,7 @@ else {
       }
       const tex = await page.evaluate(() => window.HyperFig.exportTikZ());
       assert(
-        /\\fill\[[^\n]*fill opacity=0\.10\]/.test(tex),
+        /\\fill\[[^\n]*fill opacity=0\.1\]/.test(tex),
         'the exported polygon has an actual filled region'
       );
       assert(!errors.length, errors.join(' | '));
@@ -7887,12 +8048,18 @@ else {
       const clip = tex.indexOf('\\clip'),
         end = tex.lastIndexOf('\\end{scope}');
       assert(clip >= 0 && end > clip, 'one scope holds all curves, then ends');
-      for (const macro of ['\\hypPoint', '\\hypPolygon', '\\hypGeodesic', '\\fill']) {
-        let i = tex.indexOf(macro, clip);
-        assert(i >= 0, 'a ' + macro + ' is expected in the figure');
+      for (const macros of [
+        ['\\hypPoint'],
+        ['\\hypPolygon'],
+        ['\\hypGeodesic', '\\draw[hypGeodesicStyle'],
+        ['\\fill'],
+      ]) {
+        const locations = macros.map((macro) => tex.indexOf(macro, clip)).filter((i) => i >= 0),
+          i = Math.min(...locations);
+        assert(locations.length, 'a ' + macros.join(' or ') + ' is expected in the figure');
         assert(
           i > clip && i < end,
-          macro +
+          macros.join(' or ') +
             ' must be between \\clip and \\end{scope}, got ' +
             i +
             ' (clip ' +
@@ -8121,10 +8288,10 @@ else {
               canvasTriangles: document.querySelectorAll('[data-tile-kind="triangle"]').length,
               canvasPolygons: document.querySelectorAll('[data-tile-kind="polygon"]').length,
               exportedTriangles: items.filter(
-                (x) => x.kind === 'tilePolygon' && x.comment.includes(' triangle ')
+                (x) => x.kind === 'tilePolygon' && x.comment.startsWith('triangle tile ')
               ).length,
               exportedPolygons: items.filter(
-                (x) => x.kind === 'tilePolygon' && x.comment.includes(' polygon ')
+                (x) => x.kind === 'tilePolygon' && x.comment.startsWith('polygon tile ')
               ).length,
               firstPolygonSides: t.polygons[0].points.length,
             };
@@ -8198,16 +8365,19 @@ else {
           ).length === 56,
         'both fill items are exported'
       );
-      const fills = [...out.tex.matchAll(/\\fill\[[^\n]*\] ([^\n]+);/g)];
+      const fills = [...out.tex.matchAll(/\\fill\[[^\n]*\]([\s\S]*?-- cycle;)/g)];
       assert(fills.length === 112, 'one fill command per triangle');
       for (const m of fills) {
-        assert(m[1].endsWith('-- cycle'), 'tile is closed');
-        assert(!m[1].includes(') ('), 'a later side starts a new subpath: ' + m[1]);
+        assert(m[0].trimEnd().endsWith('-- cycle;'), 'tile is closed');
+        assert(
+          (m[0].match(/\\(?:fill|draw)\[/g) || []).length === 1,
+          'each fill is one connected path: ' + m[0]
+        );
       }
       assert(
         (
           out.tex.match(
-            /\\definecolor\{hypLn\}\{RGB\}\{23,105,170\}\n(?:%[^\n]*\n)?\\fill\[hypLn,fill opacity=0\.16\]/g
+            /\\definecolor\{hypLn\}\{RGB\}\{23,105,170\}\n(?:[ \t]*%[^\n]*\n)?[ \t]*\\fill\[hypLn,fill opacity=0\.16\]/g
           ) || []
         ).length === 56,
         'first fill colour is defined immediately before each filled path'
@@ -8215,7 +8385,7 @@ else {
       assert(
         (
           out.tex.match(
-            /\\definecolor\{hypLn\}\{RGB\}\{224,138,30\}\n(?:%[^\n]*\n)?\\fill\[hypLn,fill opacity=0\.24\]/g
+            /\\definecolor\{hypLn\}\{RGB\}\{224,138,30\}\n(?:[ \t]*%[^\n]*\n)?[ \t]*\\fill\[hypLn,fill opacity=0\.24\]/g
           ) || []
         ).length === 56,
         'second fill colour is defined immediately before each filled path'
@@ -8392,7 +8562,7 @@ else {
         'TikZ first fill colour and opacity'
       );
       assert(
-        (custom.tex.match(/\\fill\[blue,fill opacity=0\.40\]/g) || []).length === 55,
+        (custom.tex.match(/\\fill\[blue,fill opacity=0\.4\]/g) || []).length === 55,
         'TikZ second fill colour and opacity'
       );
       assert(
@@ -9144,6 +9314,9 @@ else {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.getElementById('tikzExportDialog').open);
 
+      await page.click('[data-tool="point"]');
+      await page.locator('#canvas').click();
+      await round104SettleView(page);
       await page.keyboard.press('Control+Shift+E');
       await page.waitForFunction(() => document.getElementById('tikzExportDialog').open);
       await page.selectOption('#tikzOutput', 'standalone');
@@ -9156,7 +9329,7 @@ else {
         downloads.length === 3 &&
           downloads[2].name === 'hyperfig-figure.tex' &&
           downloads[2].text.includes('\\documentclass[tikz,border=4pt]{standalone}') &&
-          downloads[2].text.includes('\\ifdefined\\hypPoint'),
+          downloads[2].text.includes('\\providecommand{\\hypPoint}'),
         'Enter downloads inline standalone'
       );
       await page.keyboard.press('Control+Shift+E');
@@ -9711,8 +9884,8 @@ else {
       );
       assert(
         out.tex.includes('band model') &&
-          out.tex.includes('1.570796') &&
-          out.tex.includes('\\clip (-5,-1.570796) rectangle (5,1.570796)'),
+          out.tex.includes('1.5708') &&
+          out.tex.includes('\\clip (-5,-1.5708) rectangle (5,1.5708)'),
         'TikZ band boundaries and clipping'
       );
       assert(!out.nativeCircle, 'band circles use sampled paths, not the Poincaré-circle macro');
@@ -10664,6 +10837,7 @@ else {
       assert(
         diameter.r > 50 &&
           diameter.tex.includes(String.fromCharCode(92) + 'hypDiameter[main]') &&
+          /\\hypDiameter\[main\]\{p\d+\}\{p\d+\}/.test(diameter.tex) &&
           !diameter.tex.includes(String.fromCharCode(10, 92) + 'hypGeodesic[main]'),
         'near-diameter uses a stable diameter, not a singular arc macro: ' + diameter.r
       );
@@ -11643,7 +11817,9 @@ else {
         assert(
           out.model === model &&
             out.items.length &&
-            out.items.every((k) => ['path', 'tileArc', 'tileLine', 'geodesic'].includes(k)),
+            out.items.every((k) =>
+              ['path', 'tileArc', 'tileLine', 'geodesic', 'segment'].includes(k)
+            ),
           model +
             ': linked segment exports through the exact circular or sampled path pipeline: ' +
             JSON.stringify(out.items)
@@ -14446,7 +14622,8 @@ else {
           'save/load preserves all curves'
         );
         assert(
-          out.svg.includes('data-generator="HyperFig 0.9.0"') && out.tex.includes('\\hypArc'),
+          out.svg.includes('data-generator="HyperFig 0.9.0"') &&
+            out.tex.includes('draw[hypArcStyle'),
           'SVG/TikZ contain wrapped paths'
         );
         fs.writeFileSync(path.join(root, '.scratch', 'round76-' + cfg.preset + '.tex'), out.tex);
@@ -15870,7 +16047,7 @@ else {
             !result.svg.includes('domainClip-' + result.t) &&
             !result.tex.includes('\\clip plot coordinates') &&
             result.svg.includes('data-generator="HyperFig 0.9.0"') &&
-            result.tex.includes('\\hypArc'),
+            result.tex.includes('draw[hypArcStyle'),
           alias + ' complete kernel canvas, SVG and TikZ'
         );
         if (latexCheck.status === 0) compileTikZ('round79-' + alias, result.tex, true);
@@ -19460,7 +19637,7 @@ else {
           return {
             svg: order,
             items,
-            texAt: [ids[2], ids[0], ids[1]].map((id) => tex.indexOf('/ ' + id + ' / polygon')),
+            texAt: [ids[2], ids[0], ids[1]].map((id) => tex.indexOf('(' + id + ')')),
           };
         },
         [p1, p2, p3]
@@ -20393,7 +20570,8 @@ else {
         'copy/paste copies the ordinary polygon and its five vertex links'
       );
       assert(
-        copied.svg.includes('data-id="' + made.id + '"') && copied.tikz.includes('\\hypPolygon'),
+        copied.svg.includes('data-id="' + made.id + '"') &&
+          (copied.tikz.includes('\\hypPolygon') || copied.tikz.includes('\\hypSegment')),
         'ordinary SVG and TikZ contain polygon geometry, with no special regular controller'
       );
       // Existing centre and first-vertex objects are reused exactly in an off-centre construction.
@@ -20664,7 +20842,7 @@ else {
       assert(
         !ideal.svg.includes('data-placement-ghost') &&
           !ideal.svg.includes('data-regular-ghost') &&
-          ideal.tex.includes('\\hypPolygon'),
+          (ideal.tex.includes('\\hypPolygon') || ideal.tex.includes('\\hypSegment')),
         'ghosts stay out of SVG while the ordinary polygon reaches SVG and TikZ'
       );
       assert(!errors.length, errors.join(' | '));
@@ -20718,9 +20896,9 @@ else {
         'ordinary polygon JSON starts unchanged'
       );
       assert(
-        /^\\hypPolygon\[main,line width=1\.60pt,dotted\]/m.test(setup.tex) &&
-          !setup.tex.includes('\\fill['),
-        'ordinary unfilled polygon keeps its regular outline and has no authored fill'
+        (setup.tex.match(/^\s*\\hypSegment\[main,line width=1\.6pt,dotted\]/gm) || []).length ===
+          3 && !setup.tex.includes('\\fill['),
+        'ordinary unfilled polygon keeps all three hyperbolic sides and has no authored fill'
       );
       assert(
         setup.svg.includes('class="poly-fill"') && setup.svg.includes('fill="none"'),
@@ -20783,16 +20961,16 @@ else {
         return capture();
       };
       const check = (out, n, colour, hex) => {
-        const outline = out.tex.split('\n').find((l) => l.startsWith('\\hypPolygon[')),
-          fill = out.tex.split('\n').find((l) => l.startsWith('\\fill['));
+        const outline = out.tex.split('\n').find((l) => l.trim().startsWith('\\hypSegment[')),
+          fill = out.tex.split('\n').find((l) => l.trim().startsWith('\\fill['));
         assert(
           outline &&
-            outline.startsWith(`\\hypPolygon[main,${colour},line width=1.60pt,dotted]`) &&
+            outline.trim().startsWith(`\\hypSegment[main,${colour},line width=1.6pt,dotted]`) &&
             !outline.includes('fill=palette'),
           `Palette ${n} generated outline: ${outline}`
         );
         assert(
-          fill && fill.startsWith(`\\fill[${colour},fill opacity=0.35]`),
+          fill && fill.trim().startsWith(`\\fill[${colour},fill opacity=0.35]`),
           `Palette ${n} generated fill: ${fill}`
         );
         assert(
@@ -23068,6 +23246,24 @@ print(len(probes),'bar images passed both endpoint probes')`,
     }
   });
 }
+
+test('rendered TikZ geometry matches main in all four models', () => {
+  const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 180000,
+    env: {
+      ...process.env,
+      HYPERFIG_COMPARE_DIR: path.join(root, '.scratch', 'tikz-geometry'),
+      HYPERFIG_COMPARE_ONLY: '',
+    },
+  });
+  console.log(comparison.stdout.trim());
+  assert(
+    comparison.status === 0,
+    'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
+  );
+});
 
 if (testConcurrency)
   while (pendingTests.length) {

@@ -19,11 +19,8 @@ function exportItems(forSvg = false) {
     if (!r || r.kind === 'error') continue;
     const base = {
         id: o.id,
-        comment:
-          `${o.label} / ${o.id} / ${o.type}` +
-          (styleComment(o.style || 'main', o.override)
-            ? ' / ' + styleComment(o.style || 'main', o.override)
-            : ''),
+        comment: exportObjectComment(o, r),
+        definition: exportDefinitionFor(o, r, state.view.model),
         styleName: o.style || 'main',
         override: o.override ? { ...o.override } : undefined,
         clipPoints: clipDomainFor(o),
@@ -52,7 +49,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: o.id + ' regular tile ' + (i + 1),
+          comment: `tile ${i + 1} of {${o.p},${o.q}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
@@ -119,6 +116,18 @@ function exportItems(forSvg = false) {
         break;
       case 'geodesic':
         items.push({ ...base, kind: 'geodesic', geo: r.geo });
+        break;
+      case 'segment':
+      case 'ray':
+        if (base.definition)
+          items.push({
+            ...base,
+            kind: r.kind,
+            geo: r.geo,
+            ...(r.kind === 'ray' ? { b: r.to } : {}),
+          });
+        else
+          for (const branch of samplesFor(r)) items.push(circularExportItem(base, branch, 'disk'));
         break;
       case 'circle':
         items.push({
@@ -261,7 +270,7 @@ function annotationItems(o, model, tex) {
         ? formattedAngle.body
         : labelDisplay(o) === 'exact'
           ? exactTex(d.value, state.decimals)
-          : Number(d.value).toFixed(state.decimals),
+          : Number(d.value).toFixed(tex ? Math.min(4, state.decimals) : state.decimals),
     name = o.annotateName
       ? (o.gtriName
           ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
