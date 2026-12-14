@@ -486,19 +486,42 @@ function gtriOpenHash() {
     message('Invalid generalized-triangle link: ' + e.message, true);
     return false;
   }
-  const variant = data.variant || (data.crossed ? '×' : '') + (data.pattern || 'UUU');
-  if (!GTRI_VARIANTS.includes(variant)) {
+  const requested = data.variant || (data.crossed ? '×' : '') + (data.pattern || 'UUU'),
+    crossed = String(requested).startsWith('×'),
+    requestedInternal = String(requested).replace('×', ''),
+    ideal = Array.isArray(data.ideal) ? data.ideal : [],
+    canonicalBase = {
+      III: 'III',
+      IIA: 'III',
+      IAA: 'III',
+      AAA: 'III',
+      IIU: 'IIU',
+      IAU: 'IIU',
+      AAU: 'IIU',
+      IUU: 'IUU',
+      AUU: 'IUU',
+      UUU: 'UUU',
+    }[requestedInternal],
+    base = /^[IU]{3}$/.test(requestedInternal)
+      ? requestedInternal
+      : canonicalBase ||
+        (/^[IU]{3}$/.test(data.pattern || '')
+          ? data.pattern
+          : requestedInternal.replace(/A/g, 'I'));
+  if (!/^[IUA]{3}$/.test(requestedInternal) || (crossed && !base.includes('U'))) {
     message('Unknown generalized-triangle pattern.');
     return false;
   }
-  const base = variant.replace('×', ''),
-    ideal = Array.isArray(data.ideal) ? data.ideal : [];
+  const variant = (crossed ? '×' : '') + base,
+    internal = requestedInternal.includes('A')
+      ? requestedInternal
+      : [...base].map((t, i) => (ideal.includes(i) ? 'A' : t)).join('');
   const config = {
     variant,
     base,
-    crossed: variant.startsWith('×'),
+    crossed,
     ideal,
-    internal: [...base].map((t, i) => (ideal.includes(i) ? 'A' : t)).join(''),
+    internal,
     given: Array.from({ length: 6 }, (_, i) =>
       data.given && data.given[i] != null && data.given[i] !== ''
         ? i < 3 && base[i] === 'I'

@@ -51,13 +51,14 @@ function objectAtScreenPoint(p) {
       }
     if (best) break;
   }
-  // Match left-click selection: a polygon's sampled interior is pickable as well
-  // as its edge. Points and nearby curve edges retain their priority above.
+  // Match left-click selection: polygon and tile interiors are pickable as well as their edges.
+  // In particular, a regular tiling has no ordinary parent curve beneath its tiles, so testing only the
+  // nearest sampled edge leaves the centre of every tile without a context-menu target.
   for (const id of order) {
     const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    const r = resolve(id);
-    if (r?.points && pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+    if (!o || !['polygon', 'tessellation', 'triangleTiling'].includes(o.type)) continue;
+    for (const polygon of screenPaths.get(id) || [])
+      if (pointInDrawnPolygon(p, polygon.map(toScreen))) return id;
   }
   return best;
 }

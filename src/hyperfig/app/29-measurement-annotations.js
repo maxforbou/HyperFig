@@ -221,6 +221,11 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
+function measurementCustomLabel(o) {
+  const text = String(o.label || '').trim();
+  if (!text) return null;
+  return { text, tex: /^\$[\s\S]*\$$/.test(text) ? text : '$' + text + '$' };
+}
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
     return `area = ${annotationText(null, 'area', d.value, decimals, null, state.angleUnit, labelDisplay(o)).text} (perimeter ${Number.isFinite(d.perimeter) ? d.perimeter.toFixed(decimals) : '∞'}, ∠sum ${Number.isFinite(d.sum) ? formatAngle(d.sum, decimals, state.angleUnit).text : '∞'})`;
@@ -505,28 +510,29 @@ function drawAnnotation(o, group, d) {
   }
   labelAt(
     measurementLabelPoint(o, d, state.view.model, false, true),
-    o.gtriName
-      ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
-      : {
-          text: annotationText(
-            null,
-            d.kind,
-            d.value,
-            state.decimals,
-            null,
-            state.angleUnit,
-            labelDisplay(o)
-          ).text,
-          tex: annotationText(
-            o,
-            d.kind,
-            d.value,
-            state.decimals,
-            d.labels,
-            state.angleUnit,
-            labelDisplay(o)
-          ).tex,
-        },
+    measurementCustomLabel(o) ||
+      (o.gtriName
+        ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
+        : {
+            text: annotationText(
+              null,
+              d.kind,
+              d.value,
+              state.decimals,
+              null,
+              state.angleUnit,
+              labelDisplay(o)
+            ).text,
+            tex: annotationText(
+              o,
+              d.kind,
+              d.value,
+              state.decimals,
+              d.labels,
+              state.angleUnit,
+              labelDisplay(o)
+            ).tex,
+          }),
     true
   );
 }
@@ -638,18 +644,60 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   if (o.labelOffset || o.labelPosition) return p;
   const scale = tex ? (3 * 96) / 2.54 : state.view.scale,
     scope = state.objects.filter((x) => x.type === 'measure' && x.show && x.visible && layerOK(x)),
-    same = scope.filter(
-      (x) =>
-        x.id !== o.id &&
-        state.objects.indexOf(x) < state.objects.indexOf(o) &&
-        !x.labelOffset &&
-        !x.labelPosition &&
-        measureData(x).kind !== 'unsupported' &&
-        H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
-    );
+    ownBox = estimatedLabelBox(o, d, p, tex),
+    same = scope.filter((x) => {
+      if (
+        x.id === o.id ||
+        state.objects.indexOf(x) >= state.objects.indexOf(o) ||
+        x.labelOffset ||
+        x.labelPosition ||
+        measureData(x).kind === 'unsupported'
+      )
+        return false;
+      const otherData = measureData(x),
+        at = avoidDefaultLabelCollision(
+          x,
+          otherData,
+          defaultMeasurementLabelPoint(x, otherData, tex),
+          tex
+        ),
+        box = estimatedLabelBox(x, otherData, at, tex);
+      // Exact anchor sharing is only one case. Compact triangles also put separate vertices' boxes on
+      // top of one another, so use the estimated painted extents rather than an anchor coincidence test.
+      return !(
+        ownBox.x1 <= box.x0 ||
+        box.x1 <= ownBox.x0 ||
+        ownBox.y1 <= box.y0 ||
+        box.y1 <= ownBox.y0
+      );
+    });
   if (!same.length) return p;
+  const sharedAnchor = same.some(
+    (x) => H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
+  );
+  if (!sharedAnchor) {
+    // Nearby angle labels often have long generated names. A small vertical move separates the beta
+    // triangle's 1.06/0.91 pair without pushing an entire figure hundreds of points sideways.
+    const directions = [1, -1].map((direction) => {
+      const distances = same.map((x) => {
+        const data = measureData(x),
+          at = avoidDefaultLabelCollision(x, data, defaultMeasurementLabelPoint(x, data, tex), tex),
+          box = estimatedLabelBox(x, data, at, tex);
+        return Math.max(0, direction > 0 ? box.y1 - ownBox.y0 : ownBox.y1 - box.y0);
+      });
+      return direction * (Math.max(...distances) + 6 / scale);
+    });
+    const shift = directions.reduce((best, value) =>
+      Math.abs(value) < Math.abs(best) ? value : best
+    );
+    return H.C(p.x, p.y + shift);
+  }
   const width = Math.max(
-    ...[o, ...same].map((x) => estimatedLabelBox(x, x === o ? d : measureData(x), p, tex).x1 - p.x)
+    ...[o, ...same].map((x) => {
+      const data = x === o ? d : measureData(x),
+        at = x === o ? p : defaultMeasurementLabelPoint(x, data, tex);
+      return estimatedLabelBox(x, data, at, tex).x1 - at.x;
+    })
   );
   return H.C(p.x + same.length * (width + 6 / scale), p.y);
 }

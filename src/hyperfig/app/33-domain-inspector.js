@@ -366,6 +366,10 @@ function renderGroupPanel() {
         o.clipId,
         o.rotation,
         o.rotationCentre,
+        o.p,
+        o.q,
+        o.r,
+        o.layers,
         (o.sidePairs || []).map((pair) => !!pair.reflected),
       ]),
       groupPanelDomainId,
@@ -465,7 +469,7 @@ function renderGroupPanel() {
           : key === 'layers'
             ? 'Coronas'
             : key,
-        o[key],
+        objectNumber(o[key]),
         (v) => {
           const b = snapshot(),
             isTiling = o.type === 'triangleTiling',

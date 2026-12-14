@@ -2119,15 +2119,15 @@ const GTRI = (() => {
         }
       );
     }
-    if (p.name === 'AAA')
+    if (p.types.every((t) => t === 'A'))
       add('The ideal triangle is unique up to isometry.', '\\alpha=\\beta=\\gamma=0', () => 0);
-    if (p.name === 'AAU')
+    if (p.types.filter((t) => t === 'A').length === 2 && p.types.includes('U'))
       add(
         'The orthogeodesic length γ is the only invariant; all sides are infinite.',
         '\\gamma>0,\\quad a=b=c=\\infty',
         () => 0
       );
-    if (p.name === 'IAA')
+    if (p.types.filter((t) => t === 'A').length === 2 && !p.types.includes('U'))
       add(
         'One finite angle α; the other two vertices are ideal and every side is infinite.',
         '0<\\alpha<\\pi',
@@ -2145,7 +2145,7 @@ const GTRI = (() => {
       A = (s, k) => s.vertices[k];
     for (const r of right) {
       if (p.types[r] !== 'I') continue;
-      if (p.name === 'III') {
+      if (p.types.every((t) => t === 'I')) {
         const j = (r + 1) % 3,
           k = (r + 2) % 3,
           h = sN(r),
@@ -2194,7 +2194,7 @@ const GTRI = (() => {
           );
         }
       }
-      if (p.name === 'IIA') {
+      if (p.types.filter((t) => t === 'A').length === 1 && !p.types.includes('U')) {
         const q = [0, 1, 2].find((k) => p.types[k] === 'I' && k !== r),
           m0 = [0, 1, 2].find((k) => p.types[k] === 'A');
         add(
@@ -2206,7 +2206,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IIU') {
+      if (p.types.filter((t) => t === 'I').length === 2 && p.types.includes('U')) {
         const q = [0, 1, 2].find((k) => p.types[k] === 'I' && k !== r),
           u = [0, 1, 2].find((k) => p.types[k] === 'U');
         add(
@@ -2224,7 +2224,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IUU') {
+      if (p.types.filter((t) => t === 'U').length === 2 && p.types.includes('I')) {
         const j = (r + 1) % 3,
           k = (r + 2) % 3;
         add(
@@ -2242,7 +2242,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IAU') {
+      if (p.types.includes('A') && p.types.includes('U') && p.types.includes('I')) {
         const u = [0, 1, 2].find((k) => p.types[k] === 'U'),
           f = fin[0];
         add(
@@ -12814,19 +12814,42 @@ function gtriOpenHash() {
     message('Invalid generalized-triangle link: ' + e.message, true);
     return false;
   }
-  const variant = data.variant || (data.crossed ? '×' : '') + (data.pattern || 'UUU');
-  if (!GTRI_VARIANTS.includes(variant)) {
+  const requested = data.variant || (data.crossed ? '×' : '') + (data.pattern || 'UUU'),
+    crossed = String(requested).startsWith('×'),
+    requestedInternal = String(requested).replace('×', ''),
+    ideal = Array.isArray(data.ideal) ? data.ideal : [],
+    canonicalBase = {
+      III: 'III',
+      IIA: 'III',
+      IAA: 'III',
+      AAA: 'III',
+      IIU: 'IIU',
+      IAU: 'IIU',
+      AAU: 'IIU',
+      IUU: 'IUU',
+      AUU: 'IUU',
+      UUU: 'UUU',
+    }[requestedInternal],
+    base = /^[IU]{3}$/.test(requestedInternal)
+      ? requestedInternal
+      : canonicalBase ||
+        (/^[IU]{3}$/.test(data.pattern || '')
+          ? data.pattern
+          : requestedInternal.replace(/A/g, 'I'));
+  if (!/^[IUA]{3}$/.test(requestedInternal) || (crossed && !base.includes('U'))) {
     message('Unknown generalized-triangle pattern.');
     return false;
   }
-  const base = variant.replace('×', ''),
-    ideal = Array.isArray(data.ideal) ? data.ideal : [];
+  const variant = (crossed ? '×' : '') + base,
+    internal = requestedInternal.includes('A')
+      ? requestedInternal
+      : [...base].map((t, i) => (ideal.includes(i) ? 'A' : t)).join('');
   const config = {
     variant,
     base,
-    crossed: variant.startsWith('×'),
+    crossed,
     ideal,
-    internal: [...base].map((t, i) => (ideal.includes(i) ? 'A' : t)).join(''),
+    internal,
     given: Array.from({ length: 6 }, (_, i) =>
       data.given && data.given[i] != null && data.given[i] !== ''
         ? i < 3 && base[i] === 'I'
@@ -21101,6 +21124,11 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
+function measurementCustomLabel(o) {
+  const text = String(o.label || '').trim();
+  if (!text) return null;
+  return { text, tex: /^\$[\s\S]*\$$/.test(text) ? text : '$' + text + '$' };
+}
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
     return `area = ${annotationText(null, 'area', d.value, decimals, null, state.angleUnit, labelDisplay(o)).text} (perimeter ${Number.isFinite(d.perimeter) ? d.perimeter.toFixed(decimals) : '∞'}, ∠sum ${Number.isFinite(d.sum) ? formatAngle(d.sum, decimals, state.angleUnit).text : '∞'})`;
@@ -21385,28 +21413,29 @@ function drawAnnotation(o, group, d) {
   }
   labelAt(
     measurementLabelPoint(o, d, state.view.model, false, true),
-    o.gtriName
-      ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
-      : {
-          text: annotationText(
-            null,
-            d.kind,
-            d.value,
-            state.decimals,
-            null,
-            state.angleUnit,
-            labelDisplay(o)
-          ).text,
-          tex: annotationText(
-            o,
-            d.kind,
-            d.value,
-            state.decimals,
-            d.labels,
-            state.angleUnit,
-            labelDisplay(o)
-          ).tex,
-        },
+    measurementCustomLabel(o) ||
+      (o.gtriName
+        ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
+        : {
+            text: annotationText(
+              null,
+              d.kind,
+              d.value,
+              state.decimals,
+              null,
+              state.angleUnit,
+              labelDisplay(o)
+            ).text,
+            tex: annotationText(
+              o,
+              d.kind,
+              d.value,
+              state.decimals,
+              d.labels,
+              state.angleUnit,
+              labelDisplay(o)
+            ).tex,
+          }),
     true
   );
 }
@@ -21518,18 +21547,60 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   if (o.labelOffset || o.labelPosition) return p;
   const scale = tex ? (3 * 96) / 2.54 : state.view.scale,
     scope = state.objects.filter((x) => x.type === 'measure' && x.show && x.visible && layerOK(x)),
-    same = scope.filter(
-      (x) =>
-        x.id !== o.id &&
-        state.objects.indexOf(x) < state.objects.indexOf(o) &&
-        !x.labelOffset &&
-        !x.labelPosition &&
-        measureData(x).kind !== 'unsupported' &&
-        H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
-    );
+    ownBox = estimatedLabelBox(o, d, p, tex),
+    same = scope.filter((x) => {
+      if (
+        x.id === o.id ||
+        state.objects.indexOf(x) >= state.objects.indexOf(o) ||
+        x.labelOffset ||
+        x.labelPosition ||
+        measureData(x).kind === 'unsupported'
+      )
+        return false;
+      const otherData = measureData(x),
+        at = avoidDefaultLabelCollision(
+          x,
+          otherData,
+          defaultMeasurementLabelPoint(x, otherData, tex),
+          tex
+        ),
+        box = estimatedLabelBox(x, otherData, at, tex);
+      // Exact anchor sharing is only one case. Compact triangles also put separate vertices' boxes on
+      // top of one another, so use the estimated painted extents rather than an anchor coincidence test.
+      return !(
+        ownBox.x1 <= box.x0 ||
+        box.x1 <= ownBox.x0 ||
+        ownBox.y1 <= box.y0 ||
+        box.y1 <= ownBox.y0
+      );
+    });
   if (!same.length) return p;
+  const sharedAnchor = same.some(
+    (x) => H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
+  );
+  if (!sharedAnchor) {
+    // Nearby angle labels often have long generated names. A small vertical move separates the beta
+    // triangle's 1.06/0.91 pair without pushing an entire figure hundreds of points sideways.
+    const directions = [1, -1].map((direction) => {
+      const distances = same.map((x) => {
+        const data = measureData(x),
+          at = avoidDefaultLabelCollision(x, data, defaultMeasurementLabelPoint(x, data, tex), tex),
+          box = estimatedLabelBox(x, data, at, tex);
+        return Math.max(0, direction > 0 ? box.y1 - ownBox.y0 : ownBox.y1 - box.y0);
+      });
+      return direction * (Math.max(...distances) + 6 / scale);
+    });
+    const shift = directions.reduce((best, value) =>
+      Math.abs(value) < Math.abs(best) ? value : best
+    );
+    return H.C(p.x, p.y + shift);
+  }
   const width = Math.max(
-    ...[o, ...same].map((x) => estimatedLabelBox(x, x === o ? d : measureData(x), p, tex).x1 - p.x)
+    ...[o, ...same].map((x) => {
+      const data = x === o ? d : measureData(x),
+        at = x === o ? p : defaultMeasurementLabelPoint(x, data, tex);
+      return estimatedLabelBox(x, data, at, tex).x1 - at.x;
+    })
   );
   return H.C(p.x + same.length * (width + 6 / scale), p.y);
 }
@@ -23396,6 +23467,10 @@ function renderGroupPanel() {
         o.clipId,
         o.rotation,
         o.rotationCentre,
+        o.p,
+        o.q,
+        o.r,
+        o.layers,
         (o.sidePairs || []).map((pair) => !!pair.reflected),
       ]),
       groupPanelDomainId,
@@ -23495,7 +23570,7 @@ function renderGroupPanel() {
           : key === 'layers'
             ? 'Coronas'
             : key,
-        o[key],
+        objectNumber(o[key]),
         (v) => {
           const b = snapshot(),
             isTiling = o.type === 'triangleTiling',
@@ -25406,13 +25481,14 @@ function objectAtScreenPoint(p) {
       }
     if (best) break;
   }
-  // Match left-click selection: a polygon's sampled interior is pickable as well
-  // as its edge. Points and nearby curve edges retain their priority above.
+  // Match left-click selection: polygon and tile interiors are pickable as well as their edges.
+  // In particular, a regular tiling has no ordinary parent curve beneath its tiles, so testing only the
+  // nearest sampled edge leaves the centre of every tile without a context-menu target.
   for (const id of order) {
     const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    const r = resolve(id);
-    if (r?.points && pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+    if (!o || !['polygon', 'tessellation', 'triangleTiling'].includes(o.type)) continue;
+    for (const polygon of screenPaths.get(id) || [])
+      if (pointInDrawnPolygon(p, polygon.map(toScreen))) return id;
   }
   return best;
 }
@@ -26299,6 +26375,9 @@ function cancelPolygon() {
   polygonUndoContext = null;
   polyCursor = null;
   message('Polygon cancelled.');
+  // A mouse-down on the SVG deliberately does not focus it. Restore a reliable keyboard starting point
+  // instead of leaving activeElement on body after Escape cancels a keyboard-started polygon.
+  $('menuBtn-file')?.focus({ preventScroll: true });
   schedule();
 }
 function startMeasurementLabelDrag(ev, o) {
@@ -27419,7 +27498,8 @@ function annotationItems(o, model, tex) {
           ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
           : texMeasurementName(d.kind, d.labels)) + ' = '
       : '';
-  const angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
+  const customLabel = measurementCustomLabel(o),
+    angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
       metadata = custom
@@ -27431,8 +27511,8 @@ function annotationItems(o, model, tex) {
       annotation: true,
       comment: `${o.id} measurement label`,
       point: p,
-      text,
-      screenTex: tex ? undefined : tlabel(name, val),
+      text: customLabel && tex ? customLabel.tex : text,
+      screenTex: tex ? undefined : customLabel?.tex || tlabel(name, val),
       anchor: custom ? 'base west' : 'west',
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
@@ -27510,7 +27590,10 @@ function annotationItems(o, model, tex) {
         : labelDisplay(o) === 'exact'
           ? exactValue(d.value) || Number(d.value).toFixed(state.decimals)
           : Number(d.value).toFixed(state.decimals);
-  label(measurementLabelPoint(o, d, model, tex), tex ? tlabel(name, val) : name + plainAngleValue);
+  label(
+    measurementLabelPoint(o, d, model, tex),
+    customLabel ? customLabel.tex : tex ? tlabel(name, val) : name + plainAngleValue
+  );
   return items;
 }
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
@@ -29043,7 +29126,12 @@ function bindUI() {
       e.preventDefault();
       return;
     }
-    if (!mod && e.key === 'Tab' && lastPointer) {
+    if (
+      !mod &&
+      e.key === 'Tab' &&
+      lastPointer &&
+      (document.activeElement === document.body || document.activeElement === $('canvas'))
+    ) {
       e.preventDefault();
       updatePickerHover(lastPointer, e.shiftKey ? -1 : 1);
       return;

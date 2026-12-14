@@ -988,15 +988,15 @@ const GTRI = (() => {
         }
       );
     }
-    if (p.name === 'AAA')
+    if (p.types.every((t) => t === 'A'))
       add('The ideal triangle is unique up to isometry.', '\\alpha=\\beta=\\gamma=0', () => 0);
-    if (p.name === 'AAU')
+    if (p.types.filter((t) => t === 'A').length === 2 && p.types.includes('U'))
       add(
         'The orthogeodesic length γ is the only invariant; all sides are infinite.',
         '\\gamma>0,\\quad a=b=c=\\infty',
         () => 0
       );
-    if (p.name === 'IAA')
+    if (p.types.filter((t) => t === 'A').length === 2 && !p.types.includes('U'))
       add(
         'One finite angle α; the other two vertices are ideal and every side is infinite.',
         '0<\\alpha<\\pi',
@@ -1014,7 +1014,7 @@ const GTRI = (() => {
       A = (s, k) => s.vertices[k];
     for (const r of right) {
       if (p.types[r] !== 'I') continue;
-      if (p.name === 'III') {
+      if (p.types.every((t) => t === 'I')) {
         const j = (r + 1) % 3,
           k = (r + 2) % 3,
           h = sN(r),
@@ -1063,7 +1063,7 @@ const GTRI = (() => {
           );
         }
       }
-      if (p.name === 'IIA') {
+      if (p.types.filter((t) => t === 'A').length === 1 && !p.types.includes('U')) {
         const q = [0, 1, 2].find((k) => p.types[k] === 'I' && k !== r),
           m0 = [0, 1, 2].find((k) => p.types[k] === 'A');
         add(
@@ -1075,7 +1075,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IIU') {
+      if (p.types.filter((t) => t === 'I').length === 2 && p.types.includes('U')) {
         const q = [0, 1, 2].find((k) => p.types[k] === 'I' && k !== r),
           u = [0, 1, 2].find((k) => p.types[k] === 'U');
         add(
@@ -1093,7 +1093,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IUU') {
+      if (p.types.filter((t) => t === 'U').length === 2 && p.types.includes('I')) {
         const j = (r + 1) % 3,
           k = (r + 2) % 3;
         add(
@@ -1111,7 +1111,7 @@ const GTRI = (() => {
           }
         );
       }
-      if (p.name === 'IAU') {
+      if (p.types.includes('A') && p.types.includes('U') && p.types.includes('I')) {
         const u = [0, 1, 2].find((k) => p.types[k] === 'U'),
           f = fin[0];
         add(

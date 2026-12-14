@@ -7,6 +7,9 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- HyperTrig now preserves noncanonical ideal-vertex positions through solution values, drawing, identities, SVG/TikZ and Open in HyperFig, without replacing finite angles or inventing finite ideal-side lengths. HyperTrig also opens with the Data panel at the top.
+- Tiling interior right-clicks reach Add/Remove corona, Group tiling fields display rational parameter values numerically, and Escape after a pending polygon restores a working Tab path through the menus.
+- Measurement Label now replaces both the visible and exported annotation, and default compact-triangle angle labels avoid overlapping paper-space boxes.
 - Generalized-triangle option fields remain hidden when another tool is active instead of overlapping the canvas and Tool options button.
 - Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
 - Centre at cursor reports its target correctly rather than saying Centre on selection.
