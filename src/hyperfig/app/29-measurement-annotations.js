@@ -2,7 +2,9 @@
 // A measured value and everything needed to annotate it, from the parents' resolutions.
 function measureData(o) {
   if (o.type === 'image' && o.sourceType === 'measure') return resolve(o.id).data;
-  const rs = o.parents.map((id) => resolve(id));
+  const rs = o.parents.map((id, i) =>
+    o.staticPoints?.[i] ? { kind: 'point', point: o.staticPoints[i] } : resolve(id)
+  );
   const kind = measureKind(rs, o.mode || 'auto');
   const labels = o.parents.map((id) => measureLabelOf(id));
   const out = { kind, labels, value: null, detail: null };

@@ -184,6 +184,11 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 .tabpanels{flex:1 1 auto;min-height:120px;display:flex;flex-direction:column}
 .tabpanel{display:none;flex:1 1 auto;min-height:120px;overflow:auto;padding:8px 10px;outline-offset:-2px}
 .tabpanel.active{display:block}
+#panel-objects.active{display:flex;flex-direction:column}
+#panel-objects>h2{flex:none}
+/* A short Objects list stays intrinsic-height; a long one uses the free panel before scrolling. */
+#objectList{flex:0 1 auto;min-height:0;max-height:none;overflow:auto}
+#objectList .obj{padding-top:2px;padding-bottom:2px}
 .tabpanel:focus-visible{outline:2px solid var(--accent)}
 .tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 #status{grid-area:status;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);background:var(--panel);padding:3px 10px;color:var(--muted);white-space:nowrap;overflow:hidden}#message{color:var(--ink);overflow:hidden;text-overflow:ellipsis}.error{color:#b42318!important}
@@ -11557,7 +11562,8 @@ const HINTS = {
   fundamental:
     'Choose Known surface or Glue my own polygon. Use the Group tab for coronas, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
   label: 'Choose an object and enter a LaTeX-ish label.',
-  delete: 'Choose an object; its dependents are deleted too.',
+  delete:
+    'Choose an object; its dependents are deleted too. Right-click a point with dependents for Delete point, keep dependents: the point is removed, while each direct construction keeps that position as fixed data and remains independently editable. One Undo restores the point and every link.',
 };
 HINTS.regularPolygon =
   'Choose centre and first vertex, or centre and interior angle. Set Sides and, in angle mode, an angle from 0 up to the Euclidean bound. Place at centre uses circumradius 1 in first-vertex mode.';
@@ -11977,7 +11983,7 @@ function addObject(type, props = {}) {
   commit(before);
   return o;
 }
-function deleteObject(id) {
+function deleteObject(id, preserveGroups = false) {
   const initial = objectById(id),
     groupId = initial && (initial.type === 'gtri' ? initial.id : initial.groupId),
     gone = new Set(groupId ? [groupId] : [id]);
@@ -11987,7 +11993,7 @@ function deleteObject(id) {
     for (const o of state.objects)
       if (
         ((groupId && o.groupId === groupId) ||
-          o.parents.some((p) => gone.has(p)) ||
+          (o.parents.some((p) => gone.has(p)) && !(preserveGroups && o.type === 'group')) ||
           (o.components || []).some((p) => gone.has(p))) &&
         !gone.has(o.id)
       ) {
@@ -11996,6 +12002,9 @@ function deleteObject(id) {
       }
   }
   state.objects = state.objects.filter((o) => !gone.has(o.id));
+  if (preserveGroups)
+    for (const o of state.objects)
+      if (o.type === 'group') o.parents = o.parents.filter((parent) => !gone.has(parent));
   selected = new Set();
   schedule();
 }
@@ -12035,6 +12044,8 @@ function resolve(id, stack = new Set()) {
   if (stack.has(id)) throw Error('Dependency cycle at ' + id);
   stack.add(id);
   const P = (i) => {
+      const fixed = o.staticPoints?.[i];
+      if (fixed) return fixed;
       const r = resolve(o.parents[i], stack);
       return r && r.point;
     },
@@ -13407,6 +13418,8 @@ function isometryTransform(o, stack) {
       return r.geo;
     },
     point = (id) => {
+      const fixed = o.staticPoints?.[o.parents.indexOf(id)];
+      if (fixed) return fixed;
       const r = resolve(id, stack);
       if (!r || !r.point) throw Error('Choose a point');
       return r.point;
@@ -14241,6 +14254,13 @@ function transformResult(r, tr) {
     };
   }
   if (r.points) return { ...r, points: r.points.map(tr) };
+  if (r.kind === 'circle' && r.center && Number.isFinite(r.radius)) {
+    // Hyperbolic isometries map the hyperbolic centre and preserve every radius.
+    // Avoid reconstructing a circle through three nearby chart-space samples:
+    // even an ordinary quarter-circle can make that fit very ill-conditioned.
+    const center = tr(r.center);
+    return { ...r, center, circle: H.hyperbolicCircle(center, r.radius) };
+  }
   if (r.circle) {
     const e = r.circle,
       a = tr(H.add(e.center, H.C(e.radius, 0))),
@@ -16859,7 +16879,7 @@ function pickAtScreenPoint(p) {
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()
-      .filter((o) => o.visible && layerOK(o) && !layerLocked(o))
+      .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o) && !layerLocked(o))
       .map((o) => o.id);
   let pointId = null,
     pd = tolPoint;
@@ -18162,7 +18182,8 @@ function render() {
   }
   const layerGroup = el('g', { 'clip-path': 'url(#modelClip)' }, scene);
   for (const o of objectsInDrawOrder()) {
-    if (!o.visible || !layerOK(o)) continue;
+    const editHandle = figurePointEditActiveFor(o);
+    if ((!o.visible && !editHandle) || !layerOK(o)) continue;
     const r = resolve(o.id);
     if (!r || r.kind === 'error') {
       if (r) message((o.label || o.id) + ': ' + r.error, true);
@@ -18174,7 +18195,25 @@ function render() {
     if (r.kind === 'point') {
       const p = toScreen(r.point),
         paint = objectPaint(o);
-      if (Number.isFinite(p.x) && Number.isFinite(p.y)) pointMark(o, p, o.ideal ? over : group);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        const handle = pointMark(o, p, o.ideal ? over : group);
+        if (editHandle) {
+          for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
+            node.setAttribute('data-edit-handle', o.id);
+          el(
+            'circle',
+            {
+              cx: p.x,
+              cy: p.y,
+              r: 9,
+              fill: 'transparent',
+              class: 'handle',
+              'data-edit-handle': o.id,
+            },
+            group
+          );
+        }
+      }
       addLabel(o, group, r.point);
     } else if (r.kind === 'measure') {
       if (o.show && r.data) drawAnnotation(o, group, r.data);
@@ -20739,6 +20778,37 @@ const FIGURE_KINDS = [
   ['arrow', 'Arrow'],
 ];
 let figurePlacement = null;
+// This is presentation-only state: stored point visibility never changes, so exports never show handles.
+let figureEditingGroup = null;
+function figurePointEditActiveFor(o) {
+  return !!(
+    figureEditingGroup &&
+    objectById(figureEditingGroup)?.type === 'group' &&
+    groupDescendants(figureEditingGroup).has(o.id) &&
+    o.type === 'point'
+  );
+}
+function figureEditingMember(id) {
+  return figureEditingGroup && groupDescendants(figureEditingGroup).has(id);
+}
+function finishFigurePointEdit() {
+  if (!figureEditingGroup) return false;
+  figureEditingGroup = null;
+  selected.clear();
+  toolInstruction(nextToolInstruction());
+  schedule();
+  return true;
+}
+function beginFigurePointEdit(id) {
+  const root = outermostGroupRoots([id])[0];
+  if (!root) return false;
+  if (figurePlacement) cancelFigurePlacement(true);
+  figureEditingGroup = root;
+  selected.clear();
+  toolInstruction(nextToolInstruction());
+  schedule();
+  return true;
+}
 function figureName(kind) {
   return FIGURE_KINDS.find(([id]) => id === kind)?.[1] || 'Figure';
 }
@@ -21057,6 +21127,8 @@ function figureCanvasMenuItems() {
   ];
 }
 function nextToolInstruction() {
+  if (figureEditingGroup)
+    return `Editing ${groupName(figureEditingGroup)} points: drag a handle or the head, Delete removes a joint, Escape finishes. Handles never appear in exports.`;
   if (figurePlacement)
     return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
   if (tool === 'tiling') return HINTS[tilingMode];
@@ -21246,6 +21318,7 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (figureEditingGroup && t !== tool) finishFigurePointEdit();
   if (figurePlacement) cancelFigurePlacement(true);
   if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);
@@ -21589,7 +21662,9 @@ function setStyleColour(colour) {
 // A measured value and everything needed to annotate it, from the parents' resolutions.
 function measureData(o) {
   if (o.type === 'image' && o.sourceType === 'measure') return resolve(o.id).data;
-  const rs = o.parents.map((id) => resolve(id));
+  const rs = o.parents.map((id, i) =>
+    o.staticPoints?.[i] ? { kind: 'point', point: o.staticPoints[i] } : resolve(id)
+  );
   const kind = measureKind(rs, o.mode || 'auto');
   const labels = o.parents.map((id) => measureLabelOf(id));
   const out = { kind, labels, value: null, detail: null };
@@ -23138,8 +23213,34 @@ function ungroupSelection(ids = editTargets().map((o) => o.id)) {
 }
 function deleteSelection(ids = editTargets().map((o) => o.id)) {
   const before = snapshot();
-  for (const id of selectionWithGroupRoots(ids)) if (objectById(id)) deleteObject(id);
+  for (const id of figureEditingGroup ? ids : selectionWithGroupRoots(ids))
+    if (objectById(id)) deleteObject(id, !!figureEditingGroup);
+  if (figureEditingGroup && !objectById(figureEditingGroup)) figureEditingGroup = null;
   commit(before);
+}
+function keptDependents(id) {
+  return state.objects.filter((o) => o.type !== 'group' && o.parents.includes(id));
+}
+function deletePointKeepDependents(id) {
+  const point = objectById(id),
+    r = point?.type === 'point' && resolve(id);
+  if (!point || point.type !== 'point' || !r?.point || !keptDependents(id).length) return false;
+  const before = snapshot();
+  // Keep the parent slots, so each direct construction remains the same editable type.
+  // Its missing point is resolved from this fixed position rather than cascading the deletion.
+  for (const o of state.objects) {
+    if (o.type === 'group') o.parents = o.parents.filter((parent) => parent !== id);
+    else if (o.parents.includes(id)) {
+      if (!o.staticPoints) o.staticPoints = Array(o.parents.length).fill(null);
+      for (let i = 0; i < o.parents.length; i++)
+        if (o.parents[i] === id) o.staticPoints[i] = { ...r.point };
+    }
+  }
+  state.objects = state.objects.filter((o) => o.id !== id);
+  selected = new Set(keptDependents(id).map((o) => o.id));
+  commit(before);
+  message('Point deleted; each direct dependent retains a fixed copy of its position.');
+  return true;
 }
 function materializedParent(o) {
   const r = resolve(o.id),
@@ -23255,6 +23356,8 @@ let pastePlacement = null,
 
 function pastePointTransform(o, reference, target) {
   const t = diskTranslation(reference, target);
+  if (o.staticPoints)
+    o.staticPoints = o.staticPoints.map((point) => (point ? ISO.apply(t, point) : point));
   if (o.staticResult || o.freeGeometry) {
     const r = resolve(o.id);
     o.staticResult = r && transformResult(r, (z) => ISO.apply(t, z));
@@ -24945,13 +25048,26 @@ function updateInspector() {
     exactField(root, 'x (disk formula)', o.x, (v) => {
       const b = snapshot();
       o.x = v;
+      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
       commit(b);
     });
     exactField(root, 'y (disk formula)', o.y, (v) => {
       const b = snapshot();
       o.y = v;
+      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
       commit(b);
     });
+  }
+  if (o.type === 'circle' && o.mode !== 'three' && o.staticPoints?.[0]) {
+    for (const [axis, label] of [
+      ['x', 'Fixed centre x (disk)'],
+      ['y', 'Fixed centre y (disk)'],
+    ])
+      exactField(root, label, numberExpr(o.staticPoints[0][axis]), (v) => {
+        const b = snapshot();
+        o.staticPoints[0][axis] = val(v);
+        commit(b);
+      });
   }
   if (o.type === 'circle' && o.mode !== 'three')
     exactField(root, 'Exact hyperbolic radius', o.radius, (v) => {
@@ -25334,6 +25450,7 @@ function extendObjectToGeodesic(id) {
     g = newObject('geodesic', {
       parents: o.type === 'arc' ? o.parents.slice(1, 3) : [...o.parents],
       mode: o.mode === 'angleFrom' ? 'angleFrom' : 'through',
+      staticPoints: o.staticPoints?.slice(o.type === 'arc' ? 1 : 0, o.type === 'arc' ? 3 : 2),
       angle: o.angle,
       direction: o.direction,
       style: o.style,
@@ -25941,6 +26058,25 @@ const CONTEXT_ITEMS = [
     ],
   },
   { separator: 'Layer' },
+  () => {
+    const roots = selectionTopUnits(contextIds()).filter((id) => objectById(id)?.type === 'group');
+    if (figureEditingGroup || roots.length !== 1) return null;
+    const group = objectById(roots[0]);
+    return {
+      id: 'edit-figure-points',
+      label: group.figureKind ? 'Edit figure points' : 'Edit group points',
+      action: () => beginFigurePointEdit(roots[0]),
+    };
+  },
+  {
+    id: 'delete-point-keep',
+    when: () =>
+      contextIds().length === 1 &&
+      objectById(contextIds()[0])?.type === 'point' &&
+      keptDependents(contextIds()[0]).length > 0,
+    label: 'Delete point, keep dependents',
+    action: () => deletePointKeepDependents(contextIds()[0]),
+  },
   { id: 'delete', label: 'Delete', action: () => deleteSelection(contextIds()) },
 ];
 function sectionedContextItems() {
@@ -25962,10 +26098,11 @@ function sectionedContextItems() {
           'duplicate-selection',
           'group-selection',
           'ungroup-selection',
+          'edit-figure-points',
         ],
       ],
       ['Layer and visibility', ['layer', 'hide']],
-      ['Delete', ['delete']],
+      ['Delete', ['delete-point-keep', 'delete']],
     ],
     used = new Set(),
     out = [];
@@ -25997,6 +26134,8 @@ function sectionedContextItems() {
           'ungroup-selection',
           'layer',
           'hide',
+          'edit-figure-points',
+          'delete-point-keep',
           'delete',
         ].includes(item.id);
       if (ids ? ids.includes(item.id) : special) {
@@ -26013,7 +26152,9 @@ function sectionedContextItems() {
   return out;
 }
 function contextIds() {
-  return editTargets().map((o) => o.id);
+  return figureEditingGroup
+    ? [...selected].filter((id) => objectById(id))
+    : editTargets().map((o) => o.id);
 }
 function customColour() {
   const o = objectById(contextIds()[0]),
@@ -26269,7 +26410,7 @@ function openCanvasContextMenu(ev) {
   }
   if (!id || contextMenu) return;
   // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
-  const units = selectionUnits([id]);
+  const units = figureEditingMember(id) ? [id] : selectionUnits([id]);
   if (!(units.every((id) => selected.has(id)) && selected.size > 1)) selected = new Set(units);
   const ids = [...selected];
   openContextMenu(ev.clientX, ev.clientY, ids);
@@ -26292,7 +26433,7 @@ function segmentDistance(p, a, b) {
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
   const ids = objectsInDrawOrder()
-    .filter((o) => o.visible && layerOK(o))
+    .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o))
     .map((o) => o.id);
   let pointId = null,
     pd = 14; // a point's own radius beats everything drawn under it: a label sits ~11 px off its anchor, and rarer picks lose to the object they name
@@ -27286,6 +27427,30 @@ function freePointIdsForSelection(id) {
   for (const source of sources) visit(source);
   return [...out];
 }
+function staticPointRefsForSelection(id) {
+  const sources = selected.has(id) ? [...selected] : [id],
+    out = [],
+    seen = new Set();
+  const visit = (oid) => {
+    if (seen.has(oid)) return;
+    seen.add(oid);
+    const o = objectById(oid);
+    if (!o || o.type === 'isometry') return;
+    for (let i = 0; i < (o.staticPoints || []).length; i++)
+      if (o.staticPoints[i]) out.push({ o, index: i });
+    for (const parent of o.parents || []) visit(parent);
+  };
+  for (const source of sources) visit(source);
+  return out;
+}
+function writeFreePoint(point, q) {
+  if (point.ideal) q = H.unit(q);
+  else if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
+    q = H.scale(q, 0.999999 / H.abs(q));
+  point.x = numberExpr(q.x);
+  point.y = numberExpr(q.y);
+  if (point.staticPoint) point.staticPoint = { x: q.x, y: q.y };
+}
 function textTangentAt(o) {
   if (!o || !o.pin || o.pin.kind !== 'curve') return null;
   const r = resolve(o.pin.target),
@@ -27424,6 +27589,7 @@ function startDrag(ev) {
   let id = labelId || pickAtScreenPoint(p),
     o = objectById(id);
   if (!id) {
+    if (figureEditingGroup) finishFigurePointEdit();
     const additive = selectionModifier(ev);
     drag = {
       kind: 'marquee',
@@ -27441,7 +27607,7 @@ function startDrag(ev) {
   }
   if (o && layerLocked(o)) return message('Layer is locked.', true);
   const additive = selectionModifier(ev),
-    wanted = ev.altKey ? [id] : selectionUnits([id]),
+    wanted = ev.altKey || figureEditingMember(id) ? [id] : selectionUnits([id]),
     wasSelected = wanted.length > 0 && wanted.every((id) => selected.has(id));
   if (additive) {
     if (!wasSelected) selected = new Set([...selected, ...wanted]);
@@ -27449,7 +27615,7 @@ function startDrag(ev) {
   hoverCandidate = null;
   if (!outermostGroupRoots([id]).length)
     message('Object selected. Click another object to change the selection, or drag to move it.');
-  const roots = outermostGroupRoots([id]);
+  const roots = figureEditingMember(id) ? [] : outermostGroupRoots([id]);
   if (roots.length)
     message(
       ev.altKey
@@ -27469,7 +27635,7 @@ function startDrag(ev) {
     additive,
     wasSelected,
     initialSelection: wanted,
-    expandGroups: !ev.altKey,
+    expandGroups: !ev.altKey && !figureEditingMember(id),
   };
   if (labelId) {
     drag = { ...base, kind: 'label' };
@@ -27503,7 +27669,11 @@ function startDrag(ev) {
     schedule();
     return;
   }
-  drag = { ...base, movePoints: freePointIdsForSelection(id) };
+  drag = {
+    ...base,
+    movePoints: freePointIdsForSelection(id),
+    moveStaticPoints: staticPointRefsForSelection(id),
+  };
   $('canvas').setPointerCapture(ev.pointerId);
   schedule();
 }
@@ -27625,25 +27795,27 @@ function moveDrag(ev) {
       return;
     }
   }
-  if (drag.id && drag.movePoints && drag.movePoints.length) {
+  if (
+    drag.id &&
+    ((drag.movePoints && drag.movePoints.length) ||
+      (drag.moveStaticPoints && drag.moveStaticPoints.length))
+  ) {
     let delta = H.sub(z, drag.last);
     const clicked = objectById(drag.id);
     if (clicked && clicked.type === 'point' && !clicked.parents.length) {
-      let q = snapPoint(z, clicked.id).z;
-      if (state.view.model !== 'halfplane' && !clicked.ideal && H.abs(q) > 0.999999)
-        q = H.scale(q, 0.999999 / H.abs(q));
-      if (clicked.ideal) q = H.unit(q);
+      const q = snapPoint(z, clicked.id).z;
       delta = H.sub(q, pointValue(clicked));
     }
-    for (const id of drag.movePoints) {
+    for (const id of drag.movePoints || []) {
       const point = objectById(id);
-      if (!point) continue;
-      let q = H.add(pointValue(point), delta);
-      if (point.ideal) q = H.unit(q);
-      else if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
+      if (point) writeFreePoint(point, H.add(pointValue(point), delta));
+    }
+    for (const ref of drag.moveStaticPoints || []) {
+      const previous = ref.o.staticPoints[ref.index];
+      let q = H.add(previous, delta);
+      if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
         q = H.scale(q, 0.999999 / H.abs(q));
-      point.x = numberExpr(q.x);
-      point.y = numberExpr(q.y);
+      ref.o.staticPoints[ref.index] = q;
     }
     drag.last = z;
     drag.moved = true;
@@ -28619,7 +28791,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-edit-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame
@@ -29437,6 +29609,14 @@ function bindUI() {
       finishPolygon();
       return;
     }
+    if (tool === 'select') {
+      const id = pickAtScreenPoint(pointerPos(e));
+      if (id && beginFigurePointEdit(id)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     if (tool === 'select' && !pickAtScreenPoint(pointerPos(e))) {
       e.preventDefault();
       fitView();
@@ -29956,6 +30136,12 @@ function bindUI() {
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && figureEditingGroup) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      finishFigurePointEdit();
+      return;
+    }
     if (e.key === 'Escape' && figurePlacement) {
       e.preventDefault();
       e.stopImmediatePropagation();

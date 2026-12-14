@@ -284,13 +284,26 @@ function updateInspector() {
     exactField(root, 'x (disk formula)', o.x, (v) => {
       const b = snapshot();
       o.x = v;
+      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
       commit(b);
     });
     exactField(root, 'y (disk formula)', o.y, (v) => {
       const b = snapshot();
       o.y = v;
+      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
       commit(b);
     });
+  }
+  if (o.type === 'circle' && o.mode !== 'three' && o.staticPoints?.[0]) {
+    for (const [axis, label] of [
+      ['x', 'Fixed centre x (disk)'],
+      ['y', 'Fixed centre y (disk)'],
+    ])
+      exactField(root, label, numberExpr(o.staticPoints[0][axis]), (v) => {
+        const b = snapshot();
+        o.staticPoints[0][axis] = val(v);
+        commit(b);
+      });
   }
   if (o.type === 'circle' && o.mode !== 'three')
     exactField(root, 'Exact hyperbolic radius', o.radius, (v) => {

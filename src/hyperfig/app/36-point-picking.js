@@ -16,7 +16,7 @@ function segmentDistance(p, a, b) {
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
   const ids = objectsInDrawOrder()
-    .filter((o) => o.visible && layerOK(o))
+    .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o))
     .map((o) => o.id);
   let pointId = null,
     pd = 14; // a point's own radius beats everything drawn under it: a label sits ~11 px off its anchor, and rarer picks lose to the object they name

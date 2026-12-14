@@ -406,7 +406,7 @@ function addObject(type, props = {}) {
   commit(before);
   return o;
 }
-function deleteObject(id) {
+function deleteObject(id, preserveGroups = false) {
   const initial = objectById(id),
     groupId = initial && (initial.type === 'gtri' ? initial.id : initial.groupId),
     gone = new Set(groupId ? [groupId] : [id]);
@@ -416,7 +416,7 @@ function deleteObject(id) {
     for (const o of state.objects)
       if (
         ((groupId && o.groupId === groupId) ||
-          o.parents.some((p) => gone.has(p)) ||
+          (o.parents.some((p) => gone.has(p)) && !(preserveGroups && o.type === 'group')) ||
           (o.components || []).some((p) => gone.has(p))) &&
         !gone.has(o.id)
       ) {
@@ -425,6 +425,9 @@ function deleteObject(id) {
       }
   }
   state.objects = state.objects.filter((o) => !gone.has(o.id));
+  if (preserveGroups)
+    for (const o of state.objects)
+      if (o.type === 'group') o.parents = o.parents.filter((parent) => !gone.has(parent));
   selected = new Set();
   schedule();
 }

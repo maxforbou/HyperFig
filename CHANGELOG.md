@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- The Objects list now uses all free remaining panel height before scrolling, while short lists retain their natural height.
+- Circle images under hyperbolic isometries now preserve the exact transformed hyperbolic centre and radius instead of using an ill-conditioned three-sample chart-space refit.
 - Corrected the inserted stick figure’s neck/head tangency, Size-scaled head radius and arms (now an Egyptian-dance pose: forearms up and down, both hands pointing the same way), and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
 - Header menus remain reachable and correctly positioned when the header scrolls horizontally.
 - Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
@@ -29,6 +31,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Added **Delete point, keep dependents** to point context menus: direct constructions retain fixed positions, circles remain editable by centre and radius, and one Undo restores every removed link.
+- Added in-place point editing for any group: double-click or use Edit figure/group points, drag hidden joints, move the stick figure’s head by its circle, or delete individual joints with ordinary or dependent-preserving deletion. Handles remain hidden in every export.
 - Added **Insert → Figure**: original chiral stick figure, flag, letter F and half-headed arrow drawings for illustrating isometries. They follow the cursor, have a hyperbolic size parameter, arrive as one selected group with hidden construction points, share the Group tab and all ordinary isometries, and survive undo, JSON, editable SVG, TikZ and SVG without a special figure type. Empty-canvas right-click offers the same choices.
 - Added exact, dashed previews while completing Perpendicular, Horocycle, Arc, Common perpendicular, coordinate-grid, midpoint, Point at distance, transformation and isometry constructions; three-point Circle previews now use the actual circumcircle. Temporary previews never create scene objects or history.
 - Edit now shows Undo and Redo at the top, organized clipboard, grouping and stacking sections; File includes Save As with Ctrl/Cmd+Shift+S. Right-click menus group style, label, centring, object actions, stacking, clipboard, visibility and Delete.

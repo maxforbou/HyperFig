@@ -5,6 +5,8 @@ function resolve(id, stack = new Set()) {
   if (stack.has(id)) throw Error('Dependency cycle at ' + id);
   stack.add(id);
   const P = (i) => {
+      const fixed = o.staticPoints?.[i];
+      if (fixed) return fixed;
       const r = resolve(o.parents[i], stack);
       return r && r.point;
     },

@@ -91,6 +91,13 @@ function transformResult(r, tr) {
     };
   }
   if (r.points) return { ...r, points: r.points.map(tr) };
+  if (r.kind === 'circle' && r.center && Number.isFinite(r.radius)) {
+    // Hyperbolic isometries map the hyperbolic centre and preserve every radius.
+    // Avoid reconstructing a circle through three nearby chart-space samples:
+    // even an ordinary quarter-circle can make that fit very ill-conditioned.
+    const center = tr(r.center);
+    return { ...r, center, circle: H.hyperbolicCircle(center, r.radius) };
+  }
   if (r.circle) {
     const e = r.circle,
       a = tr(H.add(e.center, H.C(e.radius, 0))),

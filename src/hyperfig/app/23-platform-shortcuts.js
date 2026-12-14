@@ -117,7 +117,7 @@ function pickAtScreenPoint(p) {
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()
-      .filter((o) => o.visible && layerOK(o) && !layerLocked(o))
+      .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o) && !layerLocked(o))
       .map((o) => o.id);
   let pointId = null,
     pd = tolPoint;
