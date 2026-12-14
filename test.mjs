@@ -28262,7 +28262,9 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       }),
       setup.head
     );
-    p = await round119ObjectPoint(page, setup.head, 4);
+    // Use the head's defining handle, not an arc sample next to the raised arm.
+    const headHandle = await page.evaluate((id) => objectById(id).parents[0], setup.head);
+    p = await round119ObjectPoint(page, headHandle);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
     await page.mouse.move(p.x + 20, p.y - 10, { steps: 8 });
@@ -28294,7 +28296,12 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     p = await round119ObjectPoint(page, setup.fingers);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
-    await page.mouse.move(p.x - 45, p.y + 20, { steps: 8 });
+    // Move the hand outward from the head, rather than into a neighbouring handle.
+    const dx = await page.evaluate(
+      ({ fingers, head }) => (resolve(fingers).point.x >= resolve(head).center.x ? 45 : -45),
+      { fingers: setup.fingers, head: setup.head }
+    );
+    await page.mouse.move(p.x + dx, p.y + 20, { steps: 8 });
     await page.mouse.up();
     await waitForInteraction(page);
     const moved = await page.evaluate(
