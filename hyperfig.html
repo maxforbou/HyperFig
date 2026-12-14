@@ -20775,29 +20775,30 @@ function makeFigureTemplate(kind, radius = 0.5) {
       );
   let orientation;
   if (kind === 'stick') {
-    const neck = P(0, 0.38),
+    const normalizedHeadGap = 0.145,
+      neck = P(0, 0.36),
       hip = P(0, -0.2),
-      raisedHand = P(-0.2, 0.47),
-      shoulder = P(0, 0.26),
+      raisedHand = P(-0.2, 0.68),
+      shoulder = P(0, -0.1),
       rightHand = P(0.25, 0.04),
-      rightShoulder = P(0, 0.24),
       leftKnee = P(-0.2, -0.46),
       leftFoot = P(-0.31, -0.51),
       rightKnee = P(0.22, -0.5),
       sidewaysFoot = P(0.4, -0.43),
-      head = P(0, 0.57);
+      head = P(0, 0.36 + normalizedHeadGap);
     line(neck, hip);
     line(shoulder, raisedHand);
-    line(rightShoulder, rightHand);
+    line(shoulder, rightHand);
     line(hip, leftKnee);
     line(leftKnee, leftFoot);
     line(hip, rightKnee);
     line(rightKnee, sidewaysFoot);
+    // The neck only touches the bottom of the head. Scale its radius with every other point.
     made.push(
       newObject('circle', {
         parents: [head.id],
         mode: 'radius',
-        radius: H.Num(0.16),
+        radius: H.Num(H.dist(neck.staticPoint, head.staticPoint)),
         label: '',
         style: 'main',
       })
@@ -20818,10 +20819,16 @@ function makeFigureTemplate(kind, radius = 0.5) {
     const foot = P(-0.4, -0.57),
       shoulder = P(-0.4, 0.62),
       top = P(0.4, 0.62),
-      crossbar = P(0.23, 0.14);
+      middlePoint = H.geodesicMidpoint(
+        H.geodesicFromPoints(foot.staticPoint, shoulder.staticPoint),
+        foot.staticPoint,
+        shoulder.staticPoint
+      ),
+      middle = point(middlePoint.x, middlePoint.y),
+      crossbar = P(0.23, middlePoint.y);
     line(foot, shoulder);
     line(shoulder, top);
-    line(shoulder, crossbar);
+    line(middle, crossbar);
     orientation = [foot.id, shoulder.id, top.id];
   } else {
     const tail = P(-0.58, -0.25),

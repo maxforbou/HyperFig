@@ -27411,6 +27411,13 @@ test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every
               macros: false,
               boundary: true,
             }).tex,
+            headTangent:
+              kind === 'stick' &&
+              H.dist(
+                resolve(state.objects.find((o) => o.type === 'circle').parents[0]).point,
+                resolve(g.parents.map(objectById).find((o) => o.type === 'segment').parents[0])
+                  .point
+              ),
             fills: state.objects.filter((o) => o.override?.fill === 'light').map((o) => o.type),
             head:
               kind === 'stick' &&
@@ -27432,7 +27439,7 @@ test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every
           (kind === 'flag') === (bundle.fills.length === 1),
         kind + ' uses light fill only for the ordinary flag polygon'
       );
-      if (kind === 'stick') close(bundle.head, 0.16, 1e-12);
+      if (kind === 'stick') close(bundle.head, bundle.headTangent, 1e-12);
       const json = await page.evaluate((json) => {
         HyperFigApp.loadScene(json);
         return {
@@ -27605,6 +27612,149 @@ test('Round 118 grouped reflection reverses orientation while rotation preserves
       }
       assert(data.ghosts === 0, kind + ' copies have no construction ghost');
     }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118b head scales with Size and contacts only the neck endpoint', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const radii = [];
+    for (const size of [0.25, 0.5, 1, 2]) {
+      await page.evaluate(() => {
+        window.confirm = () => true;
+        document.getElementById('newBtn').click();
+      });
+      await round118Begin(page, 'stick');
+      const q = await round118CanvasPoint(page);
+      await page.locator('#figureSize').fill(String(size));
+      await page.waitForFunction(
+        (n) => state.objects.filter((o) => o.figureKind === 'stick').at(-1)?.figureSize === n,
+        size
+      );
+      await waitForInteraction(page);
+      await page.mouse.move(q.x, q.y);
+      await waitForInteraction(page);
+      await page.mouse.click(q.x, q.y);
+      await page.waitForFunction(() => !figurePlacement);
+      await round104SettleView(page);
+      const result = await page.evaluate(() => {
+        const group = state.objects.find((o) => o.figureKind === 'stick'),
+          head = state.objects.find((o) => o.type === 'circle'),
+          centre = resolve(head.parents[0]).point,
+          radius = val(head.radius),
+          parts = group.parents.map(objectById),
+          segments = parts
+            .filter((o) => o.type === 'segment')
+            .map((o) => ({ object: o, result: resolve(o.id) })),
+          distances = segments.map(({ result }) => {
+            const a = result.from,
+              b = result.to,
+              foot = H.pointToGeodesic(centre, H.geodesicFromPoints(a, b)).foot,
+              bounded = Math.abs(H.dist(a, foot) + H.dist(foot, b) - H.dist(a, b)) < 1e-8;
+            return bounded ? H.dist(centre, foot) : Math.min(H.dist(centre, a), H.dist(centre, b));
+          }),
+          contact = distances.filter((d) => d <= radius + 1e-9),
+          contactIndex = distances.findIndex((d) => d <= radius + 1e-9);
+        const shoulder = resolve(segments[1].object.parents[0]).point,
+          hip = resolve(segments[0].object.parents[1]).point;
+        return {
+          radius,
+          tangentDistance: H.dist(centre, resolve(segments[0].object.parents[0]).point),
+          contact: contact.length,
+          contactIndex,
+          distances,
+          sharesShoulder: segments[1].object.parents[0] === segments[2].object.parents[0],
+          shoulderAboveHip: hip.y < shoulder.y,
+          shoulderBelowHead: shoulder.y < centre.y,
+          raisedHandAboveHead: centre.y < segments[1].result.to.y,
+          svg: exportSVG(),
+        };
+      });
+      radii.push(result.radius);
+      close(result.radius, result.tangentDistance, 1e-9);
+      assert(
+        result.contact === 1,
+        1,
+        `${size}: the head must contact exactly one segment endpoint: ${JSON.stringify(result.distances)}`
+      );
+      for (const [i, d] of result.distances.entries())
+        if (i !== result.contactIndex)
+          assert(
+            d > result.radius + 1e-10,
+            `${size}: a segment crosses the head: ${JSON.stringify(result)}`
+          );
+      assert(result.sharesShoulder, `${size}: both arms start from one spine-side shoulder`);
+      assert(
+        result.shoulderAboveHip && result.shoulderBelowHead,
+        `${size}: shoulder is below head and above hip`
+      );
+      assert(result.raisedHandAboveHead, `${size}: the raised hand is higher than the head centre`);
+      assert(
+        result.svg.includes('stroke-dasharray="none"') || result.svg.includes('circle'),
+        `${size}: the ordinary drawing exports normally`
+      );
+    }
+    assert(
+      radii[0] < radii[1] && radii[1] < radii[2] && radii[2] < radii[3],
+      'the head radius scales with the Size field: ' + JSON.stringify(radii)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118b Letter F has a vertical stem and a shorter interior horizontal crossbar', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round118Place(page, 'letterF');
+    const result = await page.evaluate(() => {
+      const g = state.objects.find((o) => o.figureKind === 'letterF'),
+        pairs = g.parents
+          .map(objectById)
+          .filter((o) => o.type === 'segment')
+          .map((o) => ({ from: resolve(o.parents[0]).point, to: resolve(o.parents[1]).point }));
+      const [stem, top, middle] = pairs,
+        onStem =
+          H.dist(stem.from, middle.from) +
+          H.dist(middle.from, stem.to) -
+          H.dist(stem.from, stem.to);
+      return {
+        count: pairs.length,
+        onStem,
+        fromEnd: H.dist(stem.from, middle.from),
+        toEnd: H.dist(middle.from, stem.to),
+        length: H.dist(stem.from, stem.to),
+        middle: H.dist(middle.from, middle.to),
+        top: H.dist(top.from, top.to),
+        topAtStemTop: H.dist(top.from, stem.to),
+        topNearHorizontal:
+          top.to.x > top.from.x &&
+          Math.abs((top.to.y - top.from.y) / (top.to.x - top.from.x)) < 0.2,
+        middleNearHorizontal:
+          middle.to.x > middle.from.x &&
+          Math.abs((middle.to.y - middle.from.y) / (middle.to.x - middle.from.x)) < 0.2,
+      };
+    });
+    close(result.onStem, 0, 1e-10);
+    assert(result.count === 3, 'a stem and two horizontal bars remain ordinary segments');
+    assert(
+      result.fromEnd > 1e-6 &&
+        result.toEnd > 1e-6 &&
+        result.fromEnd + result.toEnd > result.length - 1e-10,
+      'the crossbar starts strictly within the stem'
+    );
+    close(result.topAtStemTop, 0, 1e-12);
+    assert(result.middle < result.top, 'middle bar is shorter than the top bar');
+    assert(
+      result.topNearHorizontal && result.middleNearHorizontal,
+      'both bars project horizontally at the default placement'
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
