@@ -27086,6 +27086,109 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
   }
 });
 
+test('Round 117 Point at distance uses the typed exact distance in its preview', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const ids = await round115PreviewFixture(page);
+    await round104SettleView(page);
+    const before = await page.evaluate(() => ({
+      objects: state.objects.length,
+      history: history.length,
+    }));
+    await page.click('[data-tool="atDistance"]');
+    await page.locator('#quantity').fill('acosh(2)');
+    const origin = await round115Pick(page, ids.point);
+    await page.mouse.click(origin.x, origin.y);
+    await round115Cursor(page, ids.geo);
+    await page.waitForSelector('[data-preview="atDistance"]', { state: 'attached' });
+    const preview = await page.evaluate(({ point, geo }) => {
+      const node = document.querySelector('[data-preview="atDistance"]'),
+        f = H.canonical(resolve(geo).geo),
+        a = f.phi(resolve(point).point),
+        t = Math.tanh(H.artanh(a.x) + Math.acosh(2) / 2),
+        expected = toScreen(f.inv(H.C(t, 0)));
+      return {
+        actual: { x: Number(node.getAttribute('cx')), y: Number(node.getAttribute('cy')) },
+        expected,
+        objects: state.objects.length,
+        history: history.length,
+        steps: steps.length,
+        exported: exportSVG().includes('data-preview="atDistance"'),
+      };
+    }, ids);
+    close(preview.actual.x, preview.expected.x, 1e-9);
+    close(preview.actual.y, preview.expected.y, 1e-9);
+    assert(
+      preview.objects === before.objects && preview.history === before.history,
+      'At-distance preview commits neither an object nor history'
+    );
+    assert(
+      preview.steps === 1 && !preview.exported,
+      'the origin remains pending and SVG excludes the ghost'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a model switch', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [name, mode] of [
+      ['geodesic', 'curve'],
+      ['circle', 'circle'],
+      ['hypercycle', 'hypercycle'],
+      ['horocycle', 'horocycle'],
+    ]) {
+      await page.reload();
+      await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+      const ids = await round115PreviewFixture(page);
+      await round104SettleView(page);
+      const before = await page.evaluate(() => ({
+        objects: state.objects.length,
+        history: history.length,
+      }));
+      await page.click(`[data-tool="${name}"]`);
+      if (name === 'hypercycle' || name === 'horocycle') await page.locator('#quantity').fill('');
+      const first = await round115Pick(
+        page,
+        name === 'hypercycle' ? ids.geo : name === 'horocycle' ? ids.ideal : ids.point
+      );
+      await page.mouse.click(first.x, first.y);
+      await round115Cursor(page, name === 'geodesic' ? ids.nearA : ids.other);
+      await page.waitForSelector(`[data-preview="${mode}"]`, { state: 'attached' });
+      await page.keyboard.press('m');
+      await page.waitForFunction(
+        () => state.view.model === 'klein' && !document.querySelector('[data-preview]')
+      );
+      await waitForInteraction(page);
+      const after = await page.evaluate(() => ({
+        model: state.view.model,
+        ghosts: document.querySelectorAll('[data-preview]').length,
+        objects: state.objects.length,
+        history: history.length,
+        steps: steps.length,
+        exported: exportSVG().includes('data-preview'),
+      }));
+      assert(after.model === 'klein', name + ' switches model');
+      assert(after.ghosts === 0, name + ' has no stale ghost');
+      assert(after.objects === before.objects, name + ' adds no object');
+      assert(after.history === before.history, name + ' adds no history');
+      assert(
+        after.steps === 1,
+        name + ' retains the pending construction, not the old-chart ghost'
+      );
+      assert(!after.exported, name + ' cannot leak a preview into SVG');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
