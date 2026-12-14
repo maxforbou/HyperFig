@@ -7,7 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
-- Corrected the inserted stick figure’s neck/head tangency, arm separation and Size-scaled head radius, and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
+- Corrected the inserted stick figure’s neck/head tangency, upper-spine arm placement and Size-scaled head radius, and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
 - Header menus remain reachable and correctly positioned when the header scrolls horizontally.
 - Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
 - Switching models clears pending construction ghosts without changing the pending steps or scene history.

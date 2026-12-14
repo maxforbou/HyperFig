@@ -27670,6 +27670,9 @@ test('Round 118b head scales with Size and contacts only the neck endpoint', asy
           sharesShoulder: segments[1].object.parents[0] === segments[2].object.parents[0],
           shoulderAboveHip: hip.y < shoulder.y,
           shoulderBelowHead: shoulder.y < centre.y,
+          spineFraction:
+            (resolve(segments[0].object.parents[0]).point.y - shoulder.y) /
+            (resolve(segments[0].object.parents[0]).point.y - hip.y),
           raisedHandAboveHead: centre.y < segments[1].result.to.y,
           svg: exportSVG(),
         };
@@ -27688,8 +27691,9 @@ test('Round 118b head scales with Size and contacts only the neck endpoint', asy
             `${size}: a segment crosses the head: ${JSON.stringify(result)}`
           );
       assert(result.sharesShoulder, `${size}: both arms start from one spine-side shoulder`);
+      close(result.spineFraction, 0.3, 0.01);
       assert(
-        result.shoulderAboveHip && result.shoulderBelowHead,
+        result.shoulderAboveHip && result.shoulderBelowHead && result.spineFraction < 0.5,
         `${size}: shoulder is below head and above hip`
       );
       assert(result.raisedHandAboveHead, `${size}: the raised hand is higher than the head centre`);
