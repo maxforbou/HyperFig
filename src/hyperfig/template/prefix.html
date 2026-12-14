@@ -14,6 +14,7 @@
 header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap;overflow-x:auto;overflow-y:visible;position:relative;z-index:5}.brand{font-size:17px;font-weight:650;letter-spacing:.2px;margin-right:6px}.brand span{color:var(--accent)}.sep{width:1px;height:24px;background:var(--line);margin:0 3px;flex:none}.spacer{flex:1;min-width:8px}.small{font-size:12px;color:var(--muted)}
 :root{--toolbar-w:78px}
 
+.menu-list .menu-sublist{min-width:145px;position:fixed}
 .menubar{display:flex;align-items:center;gap:1px}
 .menu{position:relative}
 .menubtn{border:1px solid transparent;background:transparent;padding:4px 8px;border-radius:4px}
@@ -367,6 +368,20 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
     </div>
    </div>
    <div class="menu">
+    <div class="menu">
+    <button class="menubtn" id="menuBtn-insert" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-insert" data-menu="insert" data-description="Insert original teaching figures">Insert</button>
+    <div class="menu-list" role="menu" id="menuList-insert" aria-labelledby="menuBtn-insert" hidden>
+     <button role="menuitem" id="insertFigureMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="insertFigureSubmenu">Figure<span aria-hidden="true">▸</span></button>
+     <div class="menu-list menu-sublist" role="menu" id="insertFigureSubmenu" aria-labelledby="insertFigureMenu" hidden>
+      <button role="menuitem" data-insert-figure="stick">Stick figure</button>
+      <button role="menuitem" data-insert-figure="flag">Flag</button>
+      <button role="menuitem" data-insert-figure="letterF">Letter F</button>
+      <button role="menuitem" data-insert-figure="arrow">Arrow</button>
+     </div>
+    </div>
+   </div>
+   </div>
+   <div class="menu">
     <button class="menubtn" id="menuBtn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-export" data-menu="export" data-description="Export TikZ, SVG or Print / PDF">Export</button>
     <div class="menu-list" role="menu" id="menuList-export" aria-labelledby="menuBtn-export" hidden>
      <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ<span class="shortcut">Ctrl+Shift+E</span></button>
@@ -411,6 +426,9 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  <div id="toolInstruction" role="status" aria-live="polite">Select a tool to begin.</div>
  <h2 id="toolOptionsTitle" class="fold"><button type="button" id="toolOptionsFold" aria-expanded="true" aria-controls="toolOptionsBody" title="Collapse tool options">▾ Tool options</button></h2>
  <div id="toolOptionsBody">
+  <div class="optgroup" id="figureToolOptions" data-options-for="select" hidden>
+   <div class="row"><label for="figureSize">Size (hyperbolic radius)</label><input id="figureSize" type="number" min="0.01" max="4" step="0.1" value="0.5" title="Default figures fit in a disk of hyperbolic radius 0.5" style="width:62px"></div>
+  </div>
   <div class="optgroup" data-options-for="circle atDistance hypercycle horocycle rotate translate ray">
    <div class="row"><label for="quantity">Exact quantity</label></div>
    <input id="quantity" placeholder="e.g. log(2), pi/3, 3/4" autocomplete="off">

@@ -1285,6 +1285,7 @@ function bindUI() {
     lastPointer = pointerPos(ev);
     pasteViewportAnchor = { ...lastPointer };
     if (pastePlacement) movePastePlacement();
+    if (figurePlacement) moveFigurePlacement();
     if (tool === 'polygon') {
       polyCursor = fromScreen(pointerPos(ev));
       schedule();
@@ -1300,6 +1301,12 @@ function bindUI() {
   $('canvas').addEventListener('pointercancel', endDrag);
   $('canvas').addEventListener('wheel', wheel, { passive: false });
   $('canvas').addEventListener('contextmenu', (e) => {
+    if (figurePlacement) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelFigurePlacement();
+      return;
+    }
     if (pastePlacement) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1314,6 +1321,12 @@ function bindUI() {
     if (polygonContextClick(e)) return;
   });
   $('canvas').addEventListener('pointerup', (e) => {
+    if (figurePlacement && e.button === 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      completeFigurePlacement(e);
+      return;
+    }
     if (pastePlacement && e.button === 0) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1391,6 +1404,7 @@ function bindUI() {
   for (const b of document.querySelectorAll('[data-model]'))
     b.onclick = () => setModel(b.dataset.model);
   initMenus();
+  initFigureMenus();
   initHeaderTools();
   initIsometryDialog();
   $('docsBtn').onclick = () => openDocs();
@@ -1867,6 +1881,12 @@ function bindUI() {
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && figurePlacement) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelFigurePlacement();
+      return;
+    }
     if (e.key === 'Escape' && pastePlacement) {
       e.preventDefault();
       cancelPastePlacement();

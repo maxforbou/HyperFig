@@ -154,6 +154,11 @@ function cancelPanForContextMenu() {
   }
 }
 function startDrag(ev) {
+  if (figurePlacement && ev.button === 0) {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    return;
+  }
   if (pastePlacement && ev.button === 0) {
     ev.preventDefault();
     ev.stopImmediatePropagation();

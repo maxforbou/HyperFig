@@ -378,6 +378,7 @@ function renderGroupPanel() {
   if (groupPanelEditor.defer(key)) return;
   groupPanelKey = key;
   root.replaceChildren();
+  figureGroupPanel(root, targets);
   const lab = document.createElement('label');
   lab.className = 'ovrow';
   lab.textContent = 'Working domain';
