@@ -3198,7 +3198,7 @@ else {
         { width: 620, height: 600 },
       ]) {
         await page.setViewportSize(viewport);
-        for (const name of ['file', 'edit', 'export', 'help']) {
+        for (const name of ['file', 'edit', 'insert', 'export', 'help']) {
           await page.click('#menuBtn-' + name);
           const result = await page.evaluate((name) => {
             const list = document.getElementById('menuList-' + name);
@@ -3206,7 +3206,7 @@ else {
               open: !list.hidden,
               parent: list.parentElement.tagName,
               position: getComputedStyle(list).position,
-              items: [...list.querySelectorAll('[role=menuitem]')].map((item) => {
+              items: [...list.querySelectorAll(':scope > [role=menuitem]')].map((item) => {
                 const r = item.getBoundingClientRect(),
                   hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
                 return {
@@ -6422,20 +6422,21 @@ else {
               JSON.stringify(both)
           );
         } else {
+          await round104SettleView(page);
           const pt = await page.evaluate(
             ({ ids }) => {
               const fr = window.HyperFig,
                 Hh = window.HyperGeometry;
               const r = fr.resolve(ids.geodesic);
-              const svg = document.getElementById('canvas');
-              const vb = svg.getBoundingClientRect();
-              const s = Hh.sampleGeodesic(r.geo);
-              const q = s[Math.floor(s.length * 0.15)];
-              const sc = fr.state.view.scale;
-              return [
-                Math.round(vb.left + svg.clientWidth / 2 + (q.x - fr.state.view.cx) * sc),
-                Math.round(vb.top + svg.clientHeight / 2 - (q.y - fr.state.view.cy) * sc),
-              ];
+              const path = document.querySelector(
+                `#sceneLayer path.hit[data-id="${ids.geodesic}"]`
+              );
+              if (!path || !path.getTotalLength())
+                throw Error('rendered geodesic hit-path is missing');
+              const q = path
+                .getPointAtLength(path.getTotalLength() * 0.15)
+                .matrixTransform(path.getScreenCTM());
+              return [Math.round(q.x), Math.round(q.y)];
             },
             { ids }
           );
@@ -6459,8 +6460,11 @@ else {
             await page.waitForTimeout(200);
           }
           assert(
-            await page.evaluate(() => !!document.getElementById('contextMenu')),
-            'context menu not open'
+            await page.evaluate(
+              (id) => document.getElementById('contextMenu')?.dataset.for === id,
+              ids.geodesic
+            ),
+            'the rendered hit-path selects the intended geodesic, not empty canvas'
           );
           await page.click('#contextMenu .ctx-item:has-text("Dash")');
           await page.waitForTimeout(150);
@@ -24303,7 +24307,10 @@ test('Round 109 right-click places the last free-polygon vertex and closes', asy
     await clickModel([0, 0]);
     await clickModel([-0.3, 0.2], 'right');
     await page.waitForFunction(
-      () => regularPolygonSession && steps.length === 1 && !document.getElementById('contextMenu')
+      () =>
+        regularPolygonSession &&
+        steps.length === 1 &&
+        document.querySelector('#contextMenu [data-ctx="insert-figure"]')
     );
     assert(
       (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
@@ -26070,7 +26077,8 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
       focus.push(await page.evaluate(() => document.activeElement.id));
     }
     assert(
-      JSON.stringify(focus) === JSON.stringify(['menuBtn-edit', 'menuBtn-export', 'menuBtn-help']),
+      JSON.stringify(focus) ===
+        JSON.stringify(['menuBtn-edit', 'menuBtn-insert', 'menuBtn-export']),
       'Tab leaves the cancelled polygon and traverses the menus: ' + focus
     );
     const handoff = { variant: 'AII', ideal: [0], given: ['0', 'pi/2', 'pi/3', null, null, null] };
@@ -27183,6 +27191,574 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
       );
       assert(!after.exported, name + ' cannot leak a preview into SVG');
     }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+const ROUND118_KINDS = ['stick', 'flag', 'letterF', 'arrow'];
+const ROUND118_MODELS = ['disk', 'klein', 'halfplane', 'band'];
+async function round118CanvasPoint(page) {
+  return page.evaluate(() => {
+    const r = document.getElementById('canvas').getBoundingClientRect();
+    return { x: r.left + r.width * 0.45, y: r.top + r.height * 0.48 };
+  });
+}
+async function round118Begin(page, kind) {
+  await page.click('#menuBtn-insert');
+  await page.click('#insertFigureMenu');
+  await page.locator(`[data-insert-figure="${kind}"]`).click();
+  await page.waitForFunction((kind) => figurePlacement?.kind === kind, kind);
+  if ((await page.locator('#figureSize').inputValue()) !== '0.5')
+    await page.locator('#figureSize').fill('0.5');
+  await waitForInteraction(page);
+}
+async function round118Place(page, kind, model = 'disk') {
+  if (await page.evaluate((model) => state.view.model !== model, model)) {
+    await page.click(`[data-model="${model}"]`);
+    await round104SettleView(page);
+  }
+  const before = await page.evaluate(() => ({
+    objects: state.objects.length,
+    history: history.length,
+  }));
+  await round118Begin(page, kind);
+  const q = await round118CanvasPoint(page);
+  q.diskTarget = await page.evaluate((q) => {
+    const r = document.getElementById('canvas').getBoundingClientRect();
+    return fromScreen({ x: q.x - r.left, y: q.y - r.top });
+  }, q);
+  await page.mouse.move(q.x, q.y);
+  await waitForInteraction(page);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForFunction(() => !figurePlacement);
+  await waitForInteraction(page);
+  return { before, q };
+}
+async function round118VerifyPlacement(page, kind, before, q) {
+  const result = await page.evaluate(
+    ({ kind, q }) => {
+      const groups = state.objects.filter((o) => o.figureKind === kind),
+        g = groups[0],
+        parts = g.parents.map(objectById),
+        points = parts.flatMap((o) => o.parents).filter((id) => objectById(id));
+      return {
+        groups: groups.length,
+        label: g.label,
+        model: state.view.model,
+        diskTarget: q.diskTarget,
+        actualCentre: resolve(g.figureCentre).point,
+        top: selectionTopUnits([...selected]),
+        root: g.id,
+        size: g.figureSize,
+        visiblePoints: points.filter((id) => objectById(id).visible).length,
+        pointKinds: [...new Set(points.map((id) => objectById(id).type))],
+        svg: exportSVG(),
+      };
+    },
+    { kind, q }
+  );
+  close(result.actualCentre.x, result.diskTarget.x, 1e-6);
+  close(result.actualCentre.y, result.diskTarget.y, 1e-6);
+  assert(
+    result.groups === 1 && result.top.length === 1 && result.top[0] === result.root,
+    kind + ' is one selected group'
+  );
+  assert(
+    result.visiblePoints === 0 && result.pointKinds.every((type) => type === 'point'),
+    kind + ' intermediate points are hidden: ' + JSON.stringify(result)
+  );
+  return result;
+}
+
+test('Round 118 menus and all four figures place as one hidden-point group in four models', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round104SettleView(page);
+    assert(
+      JSON.stringify(
+        await page.locator('header [data-menu]').evaluateAll((b) => b.map((x) => x.dataset.menu))
+      ) === JSON.stringify(['file', 'edit', 'insert', 'export', 'help']),
+      'Insert has the own stable home between Edit and Export'
+    );
+    const empty = await page.evaluate(() => ({
+      objects: state.objects.length,
+      history: history.length,
+    }));
+    await page.click('#menuBtn-insert');
+    await page.focus('#insertFigureMenu');
+    await page.keyboard.press('ArrowRight');
+    assert(
+      (await page.evaluate(() => document.activeElement.dataset.insertFigure)) === 'stick',
+      'ArrowRight opens the first Figure submenu entry'
+    );
+    await page.keyboard.press('ArrowLeft');
+    assert((await page.evaluate(() => document.activeElement.id)) === 'insertFigureMenu');
+    await page.keyboard.press('ArrowRight');
+    await page.locator('[data-insert-figure="stick"]').click();
+    await page.waitForFunction(() => !!figurePlacement);
+    await page.keyboard.press('Escape');
+    assert(
+      JSON.stringify(
+        await page.evaluate(() => ({
+          objects: state.objects.length,
+          history: history.length,
+          ghost: !!figurePlacement,
+        }))
+      ) === JSON.stringify({ objects: empty.objects, history: empty.history, ghost: false }),
+      'Escape restores both original empty scene and history'
+    );
+    const q = await round118CanvasPoint(page);
+    await page.evaluate(
+      ({ x, y }) =>
+        openCanvasContextMenu({
+          clientX: x,
+          clientY: y,
+          button: 2,
+          preventDefault() {},
+          stopPropagation() {},
+        }),
+      q
+    );
+    await page.click('[data-ctx="insert-figure"]');
+    await page.waitForSelector('.ctx-submenu [data-ctx="insert-flag"]');
+    assert(
+      (await page.locator('#contextMenu').count()) === 1,
+      'empty canvas opens the supplied Insert figure submenu, not an ordinary object menu'
+    );
+    await page.click('.ctx-submenu [data-ctx="insert-flag"]');
+    await page.waitForFunction(() => figurePlacement?.kind === 'flag');
+    await page.evaluate(() => cancelFigurePlacement());
+    for (const kind of ROUND118_KINDS) {
+      if (kind === 'flag') await page.keyboard.press('Escape');
+      let first = true;
+      for (const model of ROUND118_MODELS) {
+        const { before, q } = await round118Place(page, kind, model);
+        const placed = await round118VerifyPlacement(page, kind, before, q);
+        assert(placed.model === model, `${kind}/${model} stays in its selected chart`);
+        assert(placed.size === 0.5, `${kind}/${model} uses the default 0.5 hyperbolic size`);
+        await page.click('#tab-group');
+        assert(
+          (await page.locator(`#figureGroupInfo[data-figure-group="${kind}"]`).count()) === 1,
+          `${kind}/${model} appears in the Group tab`
+        );
+        assert(
+          (await page.locator('#groupDomainPicker').isVisible()) ||
+            (await page.locator('#groupDomainWorkspace').isVisible()),
+          'the Group action work area is retained'
+        );
+        assert(
+          await page.locator('#figureToolOptions').isHidden(),
+          'placement Size hides again afterwards'
+        );
+        if (kind === 'stick' && model === 'disk' && first) {
+          await round118Begin(page, kind);
+          await page.locator('#figureSize').fill('0.75');
+          await page.locator('#figureSize').press('Tab');
+          await page.waitForFunction(
+            () => state.objects.filter((o) => o.figureKind).at(-1)?.figureSize === 0.75
+          );
+          await page.mouse.click(q.x, q.y);
+          assert(
+            (await page.evaluate(
+              () => state.objects.filter((o) => o.figureKind).at(-1).figureSize
+            )) === 0.75,
+            'the Size field rescales the next ordinary group'
+          );
+          await page.keyboard.press('Control+z');
+        }
+        await page.keyboard.press('Control+z');
+        assert(
+          (await page.evaluate(() => state.objects.length)) === before.objects,
+          `${kind}/${model} one-step undo removes the group and defining points`
+        );
+        assert(
+          (await page.evaluate(() => history.length)) === before.history,
+          `${kind}/${model} placement creates one history entry`
+        );
+        first = false;
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every figure', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const kind of ROUND118_KINDS) {
+      await page.evaluate(() => {
+        window.confirm = () => true;
+        document.getElementById('newBtn').click();
+      });
+      const bundle = await (async () => {
+        const placed = await round118Place(page, kind);
+        const before = placed.before;
+        await round118VerifyPlacement(page, kind, before, placed.q);
+        return page.evaluate((kind) => {
+          const g = state.objects.find((o) => o.figureKind === kind);
+          return {
+            saved: JSON.stringify(JSON.parse(saveText()).objects),
+            json: saveText(),
+            svg: exportEditableSVG(),
+            tex: tikzExportSources(exportItems(), state.view.model, 'paper', {
+              output: 'standalone',
+              macros: false,
+              boundary: true,
+            }).tex,
+            headTangent:
+              kind === 'stick' &&
+              H.dist(
+                resolve(state.objects.find((o) => o.type === 'circle').parents[0]).point,
+                resolve(g.parents.map(objectById).find((o) => o.type === 'segment').parents[0])
+                  .point
+              ),
+            fills: state.objects.filter((o) => o.override?.fill === 'light').map((o) => o.type),
+            head:
+              kind === 'stick' &&
+              val(
+                state.objects.find(
+                  (o) => o.type === 'circle' && o.parents.every((id) => g.parents.includes(id))
+                )?.radius
+              ),
+          };
+        }, kind);
+      })();
+      compileTikZ('round118-' + kind, bundle.tex);
+      assert(
+        !bundle.saved.includes('figurePlacement') && !bundle.svg.includes('figurePlacement'),
+        kind + ' contains no placement-session state'
+      );
+      assert(
+        bundle.fills.every((type) => type === 'polygon') &&
+          (kind === 'flag') === (bundle.fills.length === 1),
+        kind + ' uses light fill only for the ordinary flag polygon'
+      );
+      if (kind === 'stick') close(bundle.head, bundle.headTangent, 1e-12);
+      const json = await page.evaluate((json) => {
+        HyperFigApp.loadScene(json);
+        return {
+          objects: JSON.stringify(state.objects),
+          groups: state.objects.filter((o) => o.figureKind).length,
+          ghost: !!figurePlacement,
+        };
+      }, bundle.json);
+      assert(
+        json.objects === bundle.saved && json.groups === 1 && !json.ghost,
+        kind + ' ordinary JSON retains one complete group without a live ghost'
+      );
+      const svg = await page.evaluate((source) => {
+        const doc = new DOMParser().parseFromString(source, 'image/svg+xml'),
+          node = [...doc.querySelector('metadata').children].find((x) => x.localName === 'scene');
+        if (!node) throw Error('No embedded scene metadata');
+        HyperFigApp.loadScene(node.textContent);
+        const g = state.objects.find((o) => o.figureKind);
+        return {
+          objects: JSON.stringify(state.objects),
+          groups: g ? 1 : 0,
+          svg: exportEditableSVG(),
+        };
+      }, bundle.svg);
+      assert(
+        svg.objects === bundle.saved && svg.groups === 1,
+        kind + ' editable SVG rebuilds exactly the same ordinary objects'
+      );
+      await page.keyboard.press('Control+z');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118 grouped reflection reverses orientation while rotation preserves exact congruence', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const kind of ROUND118_KINDS) {
+      await round118Place(page, kind);
+      const data = await page.evaluate((kind) => {
+        const g = state.objects.find((o) => o.figureKind === kind),
+          axisA = HyperFig.constructPoint(H.C(-0.6, 0)),
+          axisB = HyperFig.constructPoint(H.C(0.6, 0)),
+          axis = newObject('geodesic', { parents: [axisA.id, axisB.id], label: '' }),
+          centre = newObject('point', {
+            parents: [],
+            x: H.Num(0),
+            y: H.Num(0),
+            visible: false,
+            label: '',
+          }),
+          reflection = newObject('isometry', { parents: [axis.id], mode: 'reflect', label: 'r' }),
+          rotation = newObject('isometry', {
+            parents: [centre.id],
+            mode: 'rotate',
+            angle: H.Num(0.73),
+            label: 'φ',
+          }),
+          translation =
+            kind === 'arrow' &&
+            newObject('isometry', {
+              parents: [axis.id],
+              mode: 'translate',
+              distance: H.Num(0.2),
+              label: 't',
+            }),
+          originals = [...groupDescendants(g.id)]
+            .map(objectById)
+            .filter((o) => o && o.type === 'point'),
+          original = originals.map((o) => ({ id: o.id, z: resolve(o.id).point })),
+          area = (pts) =>
+            pts[0].x * (pts[1].y - pts[2].y) +
+            pts[1].x * (pts[2].y - pts[0].y) +
+            pts[2].x * (pts[0].y - pts[1].y),
+          before = area(g.figureOrientation.map((id) => resolve(id).point)),
+          reflect = applySelection([g.id], reflection.id, 'copy').map(objectById),
+          rotate = applySelection([g.id], rotation.id, 'copy').map(objectById),
+          translate = translation && applySelection([g.id], translation.id, 'copy').map(objectById);
+        const result = (images, expected) => {
+          const positions = original.map((o) => {
+            const image = images.find((im) => im.parents[0] === o.id);
+            return image && resolve(image.id).point;
+          });
+          if (!positions.every(Boolean))
+            throw Error(kind + ' keeps a linked counterpart for every construction point');
+          const missing = g.figureOrientation.filter(
+            (orientationId) => !images.some((im) => im.parents[0] === orientationId)
+          );
+          if (missing.length)
+            throw Error(
+              JSON.stringify({
+                kind,
+                missing,
+                original: original,
+                orientation: g.figureOrientation,
+                imageParents: images.map((im) => im.parents),
+              })
+            );
+          return {
+            pairs: original.flatMap((a, i) =>
+              original.slice(i + 1).flatMap((b, j) => {
+                const pa = positions[i],
+                  pb = positions[i + j + 1];
+                return [Math.abs(H.dist(a.z, b.z) - H.dist(pa, pb))];
+              })
+            ),
+            orientation:
+              (area(
+                g.figureOrientation.map(
+                  (id) => resolve(images.find((im) => im.parents[0] === id).id).point
+                )
+              ) *
+                Math.sign(before)) /
+              Math.abs(before),
+            expected,
+            matrixErrors: original.map((o, i) => {
+              const image = images.find((im) => im.parents[0] === o.id),
+                matrix = ISO.power(resolve(image.parents[1]).transform, image.power || 1),
+                expected = ISO.apply(matrix, o.z);
+              return Math.hypot(expected.x - positions[i].x, expected.y - positions[i].y);
+            }),
+            triple: g.figureOrientation.map(
+              (id) => resolve(images.find((im) => im.parents[0] === id).id).point
+            ),
+          };
+        };
+        return {
+          kind,
+          before,
+          source: g.figureOrientation.map((id) => resolve(id).point),
+          reflected: result(reflect, -1),
+          rotated: result(rotate, 1),
+          translated: translation && result(translate, 1),
+          tex: tikzExportSources(exportItems(), 'disk', 'paper', {
+            output: 'standalone',
+            macros: false,
+            boundary: true,
+          }).tex,
+          ghosts: document.querySelectorAll('[data-preview]').length,
+        };
+      }, kind);
+      close(data.reflected.orientation, -1, 1e-9);
+      close(data.rotated.orientation, 1, 1e-9);
+      if (data.translated) {
+        assert(data.translated.orientation > 0, 'Arrow/translation preserves handedness');
+        assert(
+          data.translated.pairs.length >= 3 && data.translated.pairs.every((d) => d < 1e-10),
+          'Arrow/translation preserves every defining-point distance along its axis'
+        );
+      }
+      for (const [mode, transformed] of [
+        ['reflected', data.reflected],
+        ['rotated', data.rotated],
+      ]) {
+        assert(
+          transformed.pairs.length >= 3 && transformed.pairs.every((d) => d < 1e-10),
+          `${kind}/${mode} preserves every defining-point distance: ${JSON.stringify(transformed.pairs)}`
+        );
+        assert(
+          transformed.matrixErrors.every((d) => d < 1e-10),
+          `${kind}/${mode} agrees with the exact isometry matrix applied to every defining point: ${JSON.stringify(transformed.matrixErrors)}`
+        );
+      }
+      if (kind === 'stick') {
+        compileTikZ('round118-orientation', data.tex);
+        await page.screenshot({ path: 'results/round118/reflection-rotation-stick.png' });
+      }
+      assert(data.ghosts === 0, kind + ' copies have no construction ghost');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118b head scales with Size and contacts only the neck endpoint', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const radii = [];
+    for (const size of [0.25, 0.5, 1, 2]) {
+      await page.evaluate(() => {
+        window.confirm = () => true;
+        document.getElementById('newBtn').click();
+      });
+      await round118Begin(page, 'stick');
+      const q = await round118CanvasPoint(page);
+      await page.locator('#figureSize').fill(String(size));
+      await page.waitForFunction(
+        (n) => state.objects.filter((o) => o.figureKind === 'stick').at(-1)?.figureSize === n,
+        size
+      );
+      await waitForInteraction(page);
+      await page.mouse.move(q.x, q.y);
+      await waitForInteraction(page);
+      await page.mouse.click(q.x, q.y);
+      await page.waitForFunction(() => !figurePlacement);
+      await round104SettleView(page);
+      const result = await page.evaluate(() => {
+        const group = state.objects.find((o) => o.figureKind === 'stick'),
+          head = state.objects.find((o) => o.type === 'circle'),
+          centre = resolve(head.parents[0]).point,
+          radius = val(head.radius),
+          parts = group.parents.map(objectById),
+          segments = parts
+            .filter((o) => o.type === 'segment')
+            .map((o) => ({ object: o, result: resolve(o.id) })),
+          distances = segments.map(({ result }) => {
+            const a = result.from,
+              b = result.to,
+              foot = H.pointToGeodesic(centre, H.geodesicFromPoints(a, b)).foot,
+              bounded = Math.abs(H.dist(a, foot) + H.dist(foot, b) - H.dist(a, b)) < 1e-8;
+            return bounded ? H.dist(centre, foot) : Math.min(H.dist(centre, a), H.dist(centre, b));
+          }),
+          contact = distances.filter((d) => d <= radius + 1e-9),
+          contactIndex = distances.findIndex((d) => d <= radius + 1e-9);
+        const shoulder = resolve(segments[1].object.parents[0]).point,
+          hip = resolve(segments[0].object.parents[1]).point;
+        return {
+          radius,
+          tangentDistance: H.dist(centre, resolve(segments[0].object.parents[0]).point),
+          contact: contact.length,
+          contactIndex,
+          distances,
+          sharesShoulder: segments[1].object.parents[0] === segments[2].object.parents[0],
+          shoulderAboveHip: hip.y < shoulder.y,
+          shoulderBelowHead: shoulder.y < centre.y,
+          spineFraction:
+            (resolve(segments[0].object.parents[0]).point.y - shoulder.y) /
+            (resolve(segments[0].object.parents[0]).point.y - hip.y),
+          raisedHandAboveHead: centre.y < segments[1].result.to.y,
+          svg: exportSVG(),
+        };
+      });
+      radii.push(result.radius);
+      close(result.radius, result.tangentDistance, 1e-9);
+      assert(
+        result.contact === 1,
+        1,
+        `${size}: the head must contact exactly one segment endpoint: ${JSON.stringify(result.distances)}`
+      );
+      for (const [i, d] of result.distances.entries())
+        if (i !== result.contactIndex)
+          assert(
+            d > result.radius + 1e-10,
+            `${size}: a segment crosses the head: ${JSON.stringify(result)}`
+          );
+      assert(result.sharesShoulder, `${size}: both arms start from one spine-side shoulder`);
+      close(result.spineFraction, 0.3, 0.01);
+      assert(
+        result.shoulderAboveHip && result.shoulderBelowHead && result.spineFraction < 0.5,
+        `${size}: shoulder is below head and above hip`
+      );
+      assert(result.raisedHandAboveHead, `${size}: the raised hand is higher than the head centre`);
+      assert(
+        result.svg.includes('stroke-dasharray="none"') || result.svg.includes('circle'),
+        `${size}: the ordinary drawing exports normally`
+      );
+    }
+    assert(
+      radii[0] < radii[1] && radii[1] < radii[2] && radii[2] < radii[3],
+      'the head radius scales with the Size field: ' + JSON.stringify(radii)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 118b Letter F has a vertical stem and a shorter interior horizontal crossbar', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round118Place(page, 'letterF');
+    const result = await page.evaluate(() => {
+      const g = state.objects.find((o) => o.figureKind === 'letterF'),
+        pairs = g.parents
+          .map(objectById)
+          .filter((o) => o.type === 'segment')
+          .map((o) => ({ from: resolve(o.parents[0]).point, to: resolve(o.parents[1]).point }));
+      const [stem, top, middle] = pairs,
+        onStem =
+          H.dist(stem.from, middle.from) +
+          H.dist(middle.from, stem.to) -
+          H.dist(stem.from, stem.to);
+      return {
+        count: pairs.length,
+        onStem,
+        fromEnd: H.dist(stem.from, middle.from),
+        toEnd: H.dist(middle.from, stem.to),
+        length: H.dist(stem.from, stem.to),
+        middle: H.dist(middle.from, middle.to),
+        top: H.dist(top.from, top.to),
+        topAtStemTop: H.dist(top.from, stem.to),
+        topNearHorizontal:
+          top.to.x > top.from.x &&
+          Math.abs((top.to.y - top.from.y) / (top.to.x - top.from.x)) < 0.2,
+        middleNearHorizontal:
+          middle.to.x > middle.from.x &&
+          Math.abs((middle.to.y - middle.from.y) / (middle.to.x - middle.from.x)) < 0.2,
+      };
+    });
+    close(result.onStem, 0, 1e-10);
+    assert(result.count === 3, 'a stem and two horizontal bars remain ordinary segments');
+    assert(
+      result.fromEnd > 1e-6 &&
+        result.toEnd > 1e-6 &&
+        result.fromEnd + result.toEnd > result.length - 1e-10,
+      'the crossbar starts strictly within the stem'
+    );
+    close(result.topAtStemTop, 0, 1e-12);
+    assert(result.middle < result.top, 'middle bar is shorter than the top bar');
+    assert(
+      result.topNearHorizontal && result.middleNearHorizontal,
+      'both bars project horizontally at the default placement'
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

@@ -1,4 +1,6 @@
 function nextToolInstruction() {
+  if (figurePlacement)
+    return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
   if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {
@@ -186,6 +188,7 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (figurePlacement) cancelFigurePlacement(true);
   if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);
   finishNudgeBurst();
@@ -246,7 +249,10 @@ function updateToolOptions() {
   if (!strip) return;
   let any = false;
   for (const g of strip.querySelectorAll('[data-options-for]')) {
-    const on = g.dataset.optionsFor.split(/\s+/).includes(tool);
+    const on =
+      g.id === 'figureToolOptions'
+        ? !!figurePlacement
+        : g.dataset.optionsFor.split(/\s+/).includes(tool);
     g.hidden = !on;
     g.inert = !on;
     g.style.display = on ? '' : 'none';

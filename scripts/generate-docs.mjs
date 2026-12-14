@@ -423,6 +423,13 @@ const docsSections = [
   ),
   ...GROUPS.map(([group, ids]) => toolsGroup(group, ids)),
   section(
+    'figures',
+    'Figures for isometries',
+    `<p><strong>Insert → Figure</strong> offers original <strong>Stick figure, Flag, Letter F</strong> and <strong>Arrow</strong> drawings. Choose a figure, move its ghost to the wanted centre and click to place it. <strong>Size</strong> in the options strip is a hyperbolic size parameter; the default $0.5$ fits the figure in a disk of about that hyperbolic radius. Right-click empty canvas for the same choices. The ordinary construction points are hidden, the flag has a light fill and the circular head is outlined. No special export object is introduced.</p>
+<p>The figure arrives as a selected <strong>group</strong> and is named in the <strong>Group</strong> tab. One Undo removes the entire insertion. Reflecting or rotating the group works like any other grouped geometry in HyperFig: each construction is transformed exactly in hyperbolic space, longer segments are still hyperbolic geodesics, and its screen size decreases appropriately towards the model boundary. The half-headed arrow is useful for translation along a geodesic because its single barb distinguishes the reflected copy. Each design is ordinary asymmetric geometry, without borrowed motifs or a figure-specific shortcut. Use the menu and its arrow keys.</p>
+<ol><li>Place the <strong>Stick figure</strong> with Insert → Figure. Make a geodesic, choose <strong>Reflect</strong>, click a limb of the stick figure and then the axis.</li><li>Select the original figure again, choose <strong>Rotate</strong> and click the figure followed by the wanted rotation centre.</li><li>Compare the copies. The mirror-reversed raised arm, lowered other arm and sideways foot distinguish reflection from rotation. One raised, one lowered arm makes the figure chiral; rotating never reverses its handedness.</li></ol>`
+  ),
+  section(
     'editing',
     'Selecting and editing',
     `<h3 id="editing-inspector"><a href="#editing-inspector">Selection and styles</a></h3>

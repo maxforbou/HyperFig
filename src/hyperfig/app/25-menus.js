@@ -106,6 +106,9 @@ function openDocs(anchor = '') {
   window.open('docs.html' + (anchor ? '#' + anchor : ''), '_blank', 'noopener');
 }
 function closeMenus(focusButton = false) {
+  const figureSubmenu = $('insertFigureSubmenu');
+  if (figureSubmenu) figureSubmenu.hidden = true;
+  if ($('insertFigureMenu')) $('insertFigureMenu').setAttribute('aria-expanded', 'false');
   for (const btn of document.querySelectorAll('[data-menu]')) {
     const list = document.getElementById('menuList-' + btn.dataset.menu);
     if (!list) continue;
@@ -114,6 +117,13 @@ function closeMenus(focusButton = false) {
     btn.setAttribute('aria-expanded', 'false');
     if (focusButton && wasOpen) btn.focus();
   }
+}
+function positionMenuList(btn, list) {
+  if (!btn || !list) return;
+  const rect = btn.getBoundingClientRect();
+  list.style.left = Math.max(4, Math.min(innerWidth - list.offsetWidth - 4, rect.left)) + 'px';
+  list.style.top =
+    Math.max(4, Math.min(innerHeight - list.offsetHeight - 4, rect.bottom + 3)) + 'px';
 }
 function openMenu(name, focusFirst = true) {
   closeMenus();
@@ -124,17 +134,14 @@ function openMenu(name, focusFirst = true) {
   if (!btn || !list) return;
   list.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
-  const rect = btn.getBoundingClientRect();
-  list.style.left = Math.max(4, Math.min(innerWidth - list.offsetWidth - 4, rect.left)) + 'px';
-  list.style.top =
-    Math.max(4, Math.min(innerHeight - list.offsetHeight - 4, rect.bottom + 3)) + 'px';
+  positionMenuList(btn, list);
   if (focusFirst) {
     const first = menuFocusables(list)[0];
     if (first) first.focus();
   }
 }
 function menuFocusables(list) {
-  return [...list.querySelectorAll('[role=menuitem]')].filter((item) => !item.disabled);
+  return [...list.querySelectorAll(':scope > [role=menuitem]')].filter((item) => !item.disabled);
 }
 function initMenus() {
   let openTimer = 0,
@@ -178,7 +185,7 @@ function initMenus() {
         items.at(-1).focus();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        const names = ['file', 'edit', 'export', 'help'],
+        const names = ['file', 'edit', 'insert', 'export', 'help'],
           n =
             (names.indexOf(btn.dataset.menu) + (e.key === 'ArrowRight' ? 1 : -1) + names.length) %
             names.length;
@@ -186,6 +193,7 @@ function initMenus() {
       }
     });
     list.addEventListener('click', (e) => {
+      if (e.target.closest('[role=menuitem][aria-haspopup="menu"]')) return;
       if (e.target.closest('[role=menuitem]')) setTimeout(() => closeMenus(), 0);
     });
   }
@@ -195,7 +203,13 @@ function initMenus() {
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.menu,[role="menu"]')) closeMenus();
   });
-  document.querySelector('header').addEventListener('scroll', () => closeMenus());
+  document.querySelector('header').addEventListener('scroll', () => {
+    // Horizontal scrolling is a supported way to reach header controls. Keep their menu usable.
+    const openButton = [...document.querySelectorAll('[data-menu]')].find(
+      (btn) => btn.getAttribute('aria-expanded') === 'true'
+    );
+    if (openButton) positionMenuList(openButton, $('menuList-' + openButton.dataset.menu));
+  });
   window.addEventListener('resize', () => closeMenus());
 }
 function tooltipMarkup(name, key, description) {

@@ -235,6 +235,11 @@ export const appRecords=[
     "syntax": "javascript"
   },
   {
+    "id": "menus-tools-figure-bank",
+    "path": "src/hyperfig/app/26-figure-bank.js",
+    "syntax": "javascript"
+  },
+  {
     "id": "menus-tools-tool-state",
     "path": "src/hyperfig/app/27-tool-state.js",
     "syntax": "javascript"

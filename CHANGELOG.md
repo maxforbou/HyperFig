@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Corrected the inserted stick figure’s neck/head tangency, upper-spine arm placement and Size-scaled head radius, and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
+- Header menus remain reachable and correctly positioned when the header scrolls horizontally.
 - Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
 - Switching models clears pending construction ghosts without changing the pending steps or scene history.
 - Reflex angle labels now sit beyond the drawn arc along its bisector and extend away from the vertex on canvas and in TikZ, with quadrant-appropriate anchors. Convex, polygon-interior, legacy and dragged labels retain their earlier placement. Klein geodesic chords now register their paths for measurement picking.
@@ -27,6 +29,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Added **Insert → Figure**: original chiral stick figure, flag, letter F and half-headed arrow drawings for illustrating isometries. They follow the cursor, have a hyperbolic size parameter, arrive as one selected group with hidden construction points, share the Group tab and all ordinary isometries, and survive undo, JSON, editable SVG, TikZ and SVG without a special figure type. Empty-canvas right-click offers the same choices.
 - Added exact, dashed previews while completing Perpendicular, Horocycle, Arc, Common perpendicular, coordinate-grid, midpoint, Point at distance, transformation and isometry constructions; three-point Circle previews now use the actual circumcircle. Temporary previews never create scene objects or history.
 - Edit now shows Undo and Redo at the top, organized clipboard, grouping and stacking sections; File includes Save As with Ctrl/Cmd+Shift+S. Right-click menus group style, label, centring, object actions, stacking, clipboard, visibility and Delete.
 - Side tabs are ordered Select, Group, Measure, Objects, Isometries, Layers, Styles, Settings, with matching keyboard navigation and last-tab restoration.

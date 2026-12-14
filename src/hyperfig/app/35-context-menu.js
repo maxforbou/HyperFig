@@ -2,7 +2,8 @@
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
 let trimSession = null,
-  coronaMenuSnapshot = null;
+  coronaMenuSnapshot = null,
+  customContextItems = null;
 
 function stopTrimSession() {
   if (!trimSession) return;
@@ -958,8 +959,8 @@ function buildContextMenu(items, parent, path) {
     parent.appendChild(b);
   });
 }
-function openContextMenu(x, y, ids) {
-  if (!ids || !ids.length) return;
+function openContextMenu(x, y, ids, customItems = null) {
+  if ((!ids || !ids.length) && !customItems) return;
   cancelPanForContextMenu();
   closeContextMenu();
   const menu = document.createElement('div');
@@ -972,6 +973,7 @@ function openContextMenu(x, y, ids) {
   host.appendChild(menu);
   contextMenu = menu;
   contextMenuViewport = { width: window.innerWidth, height: window.innerHeight };
+  customContextItems = customItems;
   showContextRoot();
   const mw = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(6, Math.min(x, window.innerWidth - mw.width - 6))}px`;
@@ -986,10 +988,13 @@ function showContextRoot() {
   const title = document.createElement('div');
   title.className = 'ctx-title';
   const ids = contextIds();
-  title.textContent =
-    ids.length > 1 ? `${ids.length} objects` : (objectById(ids[0]) || {}).label || 'object';
+  title.textContent = customContextItems
+    ? 'Canvas'
+    : ids.length > 1
+      ? `${ids.length} objects`
+      : (objectById(ids[0]) || {}).label || 'object';
   contextMenu.appendChild(title);
-  buildContextMenu(sectionedContextItems(), contextMenu, '');
+  buildContextMenu(customContextItems || sectionedContextItems(), contextMenu, '');
 }
 function openContextSubmenu(item, key, trigger) {
   if (!contextMenu) return;
@@ -1029,6 +1034,7 @@ function closeContextMenu() {
     contextMenuViewport = null;
     coronaMenuSnapshot = null;
   }
+  customContextItems = null;
 }
 // The initial layout can emit a delayed resize after a menu opens. Close for a
 // real viewport change, not an event describing the viewport already in use.
@@ -1049,6 +1055,13 @@ function openCanvasContextMenu(ev) {
   const rect = $('canvas').getBoundingClientRect(),
     p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
   const id = objectAtScreenPoint(p);
+  if (!id && !contextMenu) {
+    lastPointer = p;
+    pasteViewportAnchor = { ...p };
+    selected = new Set();
+    openContextMenu(ev.clientX, ev.clientY, [], figureCanvasMenuItems());
+    return;
+  }
   if (!id || contextMenu) return;
   // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
   const units = selectionUnits([id]);
