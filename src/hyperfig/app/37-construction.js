@@ -659,5 +659,8 @@ function cancelPolygon() {
   polygonUndoContext = null;
   polyCursor = null;
   message('Polygon cancelled.');
+  // A mouse-down on the SVG deliberately does not focus it. Restore a reliable keyboard starting point
+  // instead of leaving activeElement on body after Escape cancels a keyboard-started polygon.
+  $('menuBtn-file')?.focus({ preventScroll: true });
   schedule();
 }

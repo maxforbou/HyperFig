@@ -276,7 +276,8 @@ function annotationItems(o, model, tex) {
           ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
           : texMeasurementName(d.kind, d.labels)) + ' = '
       : '';
-  const angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
+  const customLabel = measurementCustomLabel(o),
+    angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
       metadata = custom
@@ -288,8 +289,8 @@ function annotationItems(o, model, tex) {
       annotation: true,
       comment: `${o.id} measurement label`,
       point: p,
-      text,
-      screenTex: tex ? undefined : tlabel(name, val),
+      text: customLabel && tex ? customLabel.tex : text,
+      screenTex: tex ? undefined : customLabel?.tex || tlabel(name, val),
       anchor: custom ? 'base west' : 'west',
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
@@ -367,7 +368,10 @@ function annotationItems(o, model, tex) {
         : labelDisplay(o) === 'exact'
           ? exactValue(d.value) || Number(d.value).toFixed(state.decimals)
           : Number(d.value).toFixed(state.decimals);
-  label(measurementLabelPoint(o, d, model, tex), tex ? tlabel(name, val) : name + plainAngleValue);
+  label(
+    measurementLabelPoint(o, d, model, tex),
+    customLabel ? customLabel.tex : tex ? tlabel(name, val) : name + plainAngleValue
+  );
   return items;
 }
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
@@ -1900,7 +1904,12 @@ function bindUI() {
       e.preventDefault();
       return;
     }
-    if (!mod && e.key === 'Tab' && lastPointer) {
+    if (
+      !mod &&
+      e.key === 'Tab' &&
+      lastPointer &&
+      (document.activeElement === document.body || document.activeElement === $('canvas'))
+    ) {
       e.preventDefault();
       updatePickerHover(lastPointer, e.shiftKey ? -1 : 1);
       return;

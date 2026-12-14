@@ -681,5 +681,30 @@ test('Round 97 old HyperTrig scene files map patterns back into vertex toggles',
  });
 });
 
+if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, identities, TikZ and handoff',async()=>{
+ await withPage(async(page,errors)=>{
+  for(const [width,height] of [[1440,900],[1024,768]]){
+   await page.setViewportSize({width,height});await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);
+   assert.equal(await page.locator('#panel').evaluate(e=>e.scrollTop),0,`initial Data stays at the top at ${width}`);
+  }
+  await page.setViewportSize({width:1440,height:900});await page.reload();await page.waitForFunction(()=>window.GTRIPage);
+  await page.click('.pattern[data-pattern="III"]');for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'pi/3']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
+  const first=await page.evaluate(()=>{
+   const sol=solutions[0],f=currentFigure,identities=GTRI.identities(sol.internalPattern,false,{solution:{...sol,pattern:sol.internalPattern},right:[1]});
+   return{ui:GTRIPage.state(),pattern:f.pattern,side:f.sides[0].length,quantities:f.quantities,detG:f.detG,identityText:$('identities').textContent,residuals:identities.map(x=>x.check({...sol,pattern:sol.internalPattern})),tex:tikz(f,0),screen:figureSVG(f,0),klein:kleinFigureSVG(f,0),kleinTex:tikzKlein(f,0)};
+  });
+  assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
+  assert(first.ui.solutions[0].quantities[4]===Infinity&&first.ui.solutions[0].display[4]===Infinity,'infinite ideal sides stay infinite');assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));assert(first.residuals.every(x=>Math.abs(x)<1e-8),'every displayed identity checks on the ordered figure: '+first.residuals);
+  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\frac{\\pi}{3}'),'TikZ keeps the actual γ');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(new URL('./.scratch/round114-ideal-right.tex',import.meta.url),first.tex);
+  const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.some(o=>o.type==='gtri'));
+  const handed=await popup.evaluate(()=>{const o=state.objects.find(o=>o.type==='gtri'),f=GTRI.figure(o.solution);return{internal:o.internal,variant:o.variant,types:o.solution.pattern.types,quantities:o.solution.quantities,side:f.sides[0].length,status:$('gtStatus').textContent};});
+  assert.equal(handed.internal,'AII');assert.equal(handed.variant,'III');assert.equal(handed.types.join(''),'AII');assert(Math.abs(handed.quantities[2]-Math.PI/3)<1e-14&&Math.abs(handed.side-0.5493061443340551)<1e-12);assert(handed.quantities.slice(4).every(x=>x===Infinity),'handoff does not invent finite ideal sides');await popup.close();
+  for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'acosh(2)']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
+  const alternate=await page.evaluate(()=>({count:solutions.length,display:solutions[0].displayQuantities,side:currentFigure.sides[0].length,tex:tikz(currentFigure,0)}));assert.equal(alternate.count,1,'the alternative data have one normalized solution');assert(Math.abs(alternate.side-0.2566091487509464)<1e-12);assert(alternate.display[3]===alternate.side&&alternate.display[4]===Infinity&&alternate.display[5]===Infinity);fs.writeFileSync(new URL('./.scratch/round114-ideal-right-alt.tex',import.meta.url),alternate.tex);
+  await page.click('.pattern[data-pattern="III"]');for(let i=0;i<3;i++)await page.locator('#q'+i).fill('0.9');await page.click('#solveBtn');await page.waitForFunction(()=>document.querySelectorAll('#identities .identity').length===9);assert(!errors.length,errors.join(' | '));
+  for(const name of['round114-ideal-right','round114-ideal-right-alt']){const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' TikZ compiles\n'+latex.stdout+'\n'+latex.stderr);}
+ });
+});
+
 function status0(){return false;}
 await Promise.all(pendingTests);console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;

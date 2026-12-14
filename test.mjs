@@ -25980,6 +25980,233 @@ test('Round 112 only the active tool options render and GT layout is unchanged',
   }
 });
 
+test('Round 114 real tiling clicks, numeric Group fields and keyboard focus survive complete interactions', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tessPlaceCentre');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
+    await round104SettleView(page);
+    const centre = await page.evaluate(() => {
+      const r = document.getElementById('canvas').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.click('[data-tool="select"]');
+    await page.mouse.click(centre.x, centre.y, { button: 'right' });
+    await page.waitForSelector('[data-ctx="add-corona"]');
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (3 → 4)',
+      'a right-click in a tile interior opens its parent tiling menu'
+    );
+    await page.click('[data-ctx="add-corona"]');
+    await page.waitForFunction(() => objectById('o1').layers.v === 4);
+    await page.click('#tab-group');
+    const fields = await page.locator('#groupPanel label').evaluateAll((labels) =>
+      labels
+        .map((label) => ({
+          text: label.firstChild.textContent,
+          value: label.querySelector('input')?.value,
+        }))
+        .filter((x) => ['p', 'q', 'Coronas'].includes(x.text))
+    );
+    assert(
+      JSON.stringify(fields) ===
+        JSON.stringify([
+          { text: 'p', value: '7' },
+          { text: 'q', value: '3' },
+          { text: 'Coronas', value: '4' },
+        ]),
+      'P, Q and Coronas are numbers, including rational expression nodes: ' + JSON.stringify(fields)
+    );
+    await page.mouse.click(centre.x, centre.y, { button: 'right' });
+    await page.click('[data-ctx="remove-corona"]');
+    await page.waitForFunction(() => objectById('o1').layers.v === 3);
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#groupPanel label')].some(
+        (label) =>
+          label.firstChild.textContent === 'Coronas' && label.querySelector('input')?.value === '3'
+      )
+    );
+    const edge = await page
+      .locator('.tiling-tile')
+      .first()
+      .evaluate((path) => {
+        const q = path
+          .getPointAtLength(path.getTotalLength() / 2)
+          .matrixTransform(path.getScreenCTM());
+        return { x: q.x, y: q.y };
+      });
+    await page.mouse.click(edge.x, edge.y, { button: 'right' });
+    await page.waitForSelector('[data-ctx="add-corona"]');
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (3 → 4)',
+      'a rendered tile edge also opens the menu'
+    );
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('y');
+    await page.mouse.click(centre.x - 100, centre.y + 40);
+    await page.mouse.click(centre.x - 70, centre.y + 80);
+    await page.keyboard.press('Escape');
+    assert((await page.evaluate(() => document.activeElement.id)) === 'menuBtn-file');
+    const focus = [];
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Tab');
+      focus.push(await page.evaluate(() => document.activeElement.id));
+    }
+    assert(
+      JSON.stringify(focus) === JSON.stringify(['menuBtn-edit', 'menuBtn-export', 'menuBtn-help']),
+      'Tab leaves the cancelled polygon and traverses the menus: ' + focus
+    );
+    const handoff = { variant: 'AII', ideal: [0], given: ['0', 'pi/2', 'pi/3', null, null, null] };
+    await page.goto(
+      'file://' +
+        path.join(root, 'hyperfig.html') +
+        '#gtri=' +
+        encodeURIComponent(JSON.stringify(handoff))
+    );
+    await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.type === 'gtri'));
+    const opened = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'gtri'),
+        f = GTRI.figure(o.solution);
+      return {
+        internal: o.internal,
+        variant: o.variant,
+        types: o.solution.pattern.types.join(''),
+        side: f.sides[0].length,
+        infinite: f.sides.slice(1).map((s) => s.length),
+      };
+    });
+    assert(
+      opened.internal === 'AII' && opened.variant === 'III' && opened.types === 'AII',
+      'noncanonical ideal permutations are accepted without retyping their ideal vertex: ' +
+        JSON.stringify(opened)
+    );
+    close(opened.side, 0.5493061443340551, 1e-12);
+    assert(
+      opened.infinite.every((x) => x === Infinity),
+      'ideal sides stay infinite in direct links'
+    );
+    const legacy = {
+      variant: '×IIU',
+      pattern: 'III',
+      crossed: true,
+      ideal: [],
+      given: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+    };
+    await page.goto(
+      'file://' +
+        path.join(root, 'hyperfig.html') +
+        '#gtri=' +
+        encodeURIComponent(JSON.stringify(legacy))
+    );
+    await page.reload();
+    await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.type === 'gtri'));
+    const oldLink = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'gtri');
+      return {
+        internal: o.internal,
+        variant: o.variant,
+        crossed: o.crossed,
+        read: gtriRead(o.variant, 'gtQ').internal,
+      };
+    });
+    assert(
+      oldLink.internal === 'IIU' &&
+        oldLink.variant === '×IIU' &&
+        oldLink.crossed &&
+        oldLink.read === 'IIU',
+      'an explicit typed legacy variant wins over its stale page-pattern field: ' +
+        JSON.stringify(oldLink)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 114 edited measurement labels export and compact angle labels keep separate paper boxes', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const fixture = await page.evaluate(() => {
+      const pts = [
+        [-0.38, -0.12],
+        [0.28, -0.05],
+        [0.06, 0.4],
+      ].map(([x, y]) => HyperFig.constructPoint(H.C(x, y)));
+      const gs = [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ].map(([a, b]) => newObject('geodesic', { parents: [pts[a].id, pts[b].id] }));
+      appSettings.showNewMeasurements = true;
+      const ms = gs.map((g, i) => addMeasurement([g.id, gs[(i + 1) % 3].id], 'auto'));
+      HyperFig.render();
+      return {
+        ids: ms.map((o) => o.id),
+        paper: annotationItems(ms[0], 'disk', true).filter((x) => x.kind === 'label').length,
+      };
+    });
+    const paper = await page.evaluate(
+      (ids) =>
+        ids.map((id) => {
+          const o = objectById(id),
+            item = annotationItems(o, 'disk', true).find((x) => x.kind === 'label');
+          return {
+            id,
+            point: item.point,
+            box: estimatedLabelBox(o, measureData(o), item.point, true),
+          };
+        }),
+      fixture.ids
+    );
+    for (let i = 0; i < paper.length; i++)
+      for (let j = i + 1; j < paper.length; j++) {
+        const a = paper[i].box,
+          b = paper[j].box;
+        assert(
+          a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0,
+          'default paper labels do not overprint: ' + JSON.stringify(paper)
+        );
+      }
+    assert(
+      Math.abs(paper[1].point.y - paper[0].point.y) > 0.05,
+      'the reported 0.91/1.06 pair is separated vertically in paper units'
+    );
+    await page.click('[data-tool="select"]');
+    await page.click('#tab-measurements');
+    await page.locator(`[data-measure="${fixture.ids[0]}"] .mrow-main`).click();
+    await page.click('#tab-selection');
+    const label = page
+      .locator('#inspector label')
+      .filter({ hasText: /^Label/ })
+      .locator('input');
+    await label.fill('\\alpha');
+    await label.press('Tab');
+    const exported = await page.evaluate((id) => {
+      const o = objectById(id),
+        shown = annotationItems(o, 'disk', false).find((x) => x.kind === 'label'),
+        paper = annotationItems(o, 'disk', true).find((x) => x.kind === 'label');
+      return { shown: shown.text, screen: shown.screenTex, paper: paper.text, tikz: exportTikZ() };
+    }, fixture.ids[0]);
+    assert(
+      exported.shown === '$\\alpha$' &&
+        exported.screen === '$\\alpha$' &&
+        exported.paper === '$\\alpha$',
+      'the inspector Label replaces both annotation paths: ' +
+        JSON.stringify({ ...exported, tikz: undefined })
+    );
+    assert(
+      exported.tikz.includes('$\\alpha$') && !exported.tikz.includes('\\angle(g1,g3) = 1.058994'),
+      'TikZ uses the entered label instead of the generated angle name'
+    );
+    compileTikZ('round114-custom-measurement-label', exported.tikz, true);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
