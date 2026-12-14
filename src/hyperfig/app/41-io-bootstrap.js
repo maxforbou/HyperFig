@@ -544,7 +544,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-edit-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-edit-handle],[data-helper-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame
@@ -1653,6 +1653,7 @@ function bindUI() {
       prefSnap: appSettings.snap,
       prefAutosave: appSettings.autosave,
       prefShowNewMeasurements: appSettings.showNewMeasurements,
+      prefHelperPoints: appSettings.helperPoints,
       prefPointSize: appSettings.style.pointSize,
       prefPointShape: appSettings.style.pointShape,
       prefWidth: appSettings.style.width,
@@ -1692,6 +1693,7 @@ function bindUI() {
     appSettings.snap = $('prefSnap').checked;
     appSettings.autosave = $('prefAutosave').checked;
     appSettings.showNewMeasurements = $('prefShowNewMeasurements').checked;
+    appSettings.helperPoints = $('prefHelperPoints').value === 'shown' ? 'shown' : 'hidden';
     appSettings.style = {
       ...appSettings.style,
       pointSize: Math.max(0.5, Number($('prefPointSize').value) || 2.5),
@@ -1723,6 +1725,7 @@ function bindUI() {
     'prefAngleUnit',
     'prefDecimals',
     'prefSnap',
+    'prefHelperPoints',
     'prefAutosave',
     'prefShowNewMeasurements',
     'prefPointSize',

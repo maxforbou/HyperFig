@@ -98,6 +98,7 @@ function regularPolygonObject(points, firstId = null) {
             y: numberExpr(z.y),
             ideal: Math.abs(H.abs(z) - 1) < 1e-7,
             parents: [],
+            ...helperPointProps(),
           }).id
     ),
     polygon = newObject('polygon', { parents, regular: true, n: points.length }),
@@ -114,7 +115,12 @@ function placeRegularPolygonAtCentre(z = H.C()) {
   const spec = regularPolygonSpec(),
     before = snapshot();
   try {
-    newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y), parents: [] });
+    newObject('point', {
+      x: numberExpr(z.x),
+      y: numberExpr(z.y),
+      parents: [],
+      ...helperPointProps(),
+    });
     const polygon = regularPolygonObject(regularPolygonPointsAtCentre(spec, z));
     selected = new Set([polygon.id]);
     steps = [];
@@ -322,7 +328,7 @@ function shapeSpec(z, ev) {
   if (tool === 'coordinateGrid') {
     const parent = ev
       ? ensurePoint(ev, z)
-      : newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y) }).id;
+      : newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y), ...helperPointProps() }).id;
     return { special: 'coordinateGrid', parent };
   }
   if (tool === 'fundamental') {

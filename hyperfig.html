@@ -537,6 +537,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <h4>Defaults for new figures</h4><div class="row"><label for="prefModel">Model</label><select id="prefModel"><option value="disk">Poincaré disk</option><option value="klein">Klein disk</option><option value="halfplane">Upper half-plane</option><option value="band">Band</option></select></div><div class="row"><label for="prefTheme">Theme</label><select id="prefTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="row"><label for="prefAngleUnit">Angle units</label><select id="prefAngleUnit"><option value="radians">Radians</option><option value="degrees">Degrees</option><option value="pi">Multiples of π</option></select></div><div class="row"><label for="prefDecimals">Readout decimals</label><input id="prefDecimals" type="number" min="0" max="12" value="2"></div>
    <div class="row"><label for="prefSnap"><input id="prefSnap" type="checkbox"> Snapping enabled</label><label for="prefShowNewMeasurements"><input id="prefShowNewMeasurements" type="checkbox" checked> Show new measurements on the figure</label><label for="prefAutosave"><input id="prefAutosave" type="checkbox"> Autosave enabled</label></div>
+   <div class="row"><label for="prefHelperPoints">New helper points</label><select id="prefHelperPoints"><option value="hidden">hidden (default)</option><option value="shown">shown</option></select></div>
    <h4>Default styles</h4><div class="row"><label for="prefPointSize">Point size</label><input id="prefPointSize" type="number" min="0.5" max="20" step="0.5"></div><div class="row"><label for="prefPointShape">Point shape</label><select id="prefPointShape"></select></div><div class="row"><label for="prefWidth">Line width (pt)</label><input id="prefWidth" type="number" min="0.2" max="8" step="0.1"></div><div class="row"><label for="prefLabelSize">Label size (px)</label><input id="prefLabelSize" type="number" min="6" max="50" step="1"></div>
    <div class="row"><label for="prefMainColour">Main colour</label><input id="prefMainColour" value="black" spellcheck="false"></div><div class="row"><label for="prefAccentColour">Accent colour</label><input id="prefAccentColour" value="blue" spellcheck="false"></div><div class="row"><label for="prefMeasureColour">Measurement colour</label><input id="prefMeasureColour" value="red!70!black" spellcheck="false"></div>
    <h4>Export defaults</h4><div class="row"><label for="prefExportOutput">Format</label><select id="prefExportOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></div><div class="row"><label for="prefExportMacros">Macros</label><select id="prefExportMacros"><option value="inline">inline</option><option value="sty">separate hyperfig.sty</option></select></div><div class="row"><label for="prefExportSize">Size</label><select id="prefExportSize"><option value="natural">natural</option><option value="width">fixed width</option></select></div><div class="row"><label for="prefExportWidth">Width</label><input id="prefExportWidth" value="0.6\textwidth" spellcheck="false"></div>
@@ -11596,6 +11597,7 @@ function defaultAppSettings() {
     snap: true,
     autosave: true,
     showNewMeasurements: true,
+    helperPoints: 'hidden',
     style: {
       pointSize: 2.5,
       pointShape: 'disk',
@@ -16879,7 +16881,12 @@ function pickAtScreenPoint(p) {
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()
-      .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o) && !layerLocked(o))
+      .filter(
+        (o) =>
+          (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) &&
+          layerOK(o) &&
+          !layerLocked(o)
+      )
       .map((o) => o.id);
   let pointId = null,
     pd = tolPoint;
@@ -16969,7 +16976,12 @@ function pickCandidatesAtScreenPoint(p) {
     rank = [],
     drawOrder = objectsInDrawOrder();
   for (const o of drawOrder) {
-    if (!o.visible || !layerOK(o) || layerLocked(o)) continue;
+    if (
+      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
+      !layerOK(o) ||
+      layerLocked(o)
+    )
+      continue;
     const r = resolve(o.id);
     if (!r) continue;
     let priority = 3,
@@ -17852,6 +17864,34 @@ let hoverCandidate = null,
   snapPreview = null,
   snapAttachments = [],
   snapMessageBackup = null;
+function renderHelperPointHandles() {
+  const host = $('overlayLayer');
+  if (!host) return;
+  for (const id of helperHandleIds()) {
+    const o = objectById(id),
+      r = o && resolve(id);
+    if (!o || !r?.point || layerLocked(o) || figurePointEditActiveFor(o)) continue;
+    const p = toScreen(r.point);
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    el(
+      'circle',
+      {
+        cx: p.x,
+        cy: p.y,
+        r: 4.5,
+        fill: 'var(--canvas)',
+        'fill-opacity': 0.4,
+        stroke: 'var(--selection-secondary)',
+        'stroke-width': 1.2,
+        'pointer-events': 'none',
+        'data-id': id,
+        'data-helper-handle': id,
+        class: 'helper-point-handle handle',
+      },
+      host
+    );
+  }
+}
 function renderSelectionHighlights() {
   const host = $('selectionLayer');
   if (!host) return;
@@ -18134,6 +18174,7 @@ function unicodeLabel(s) {
 }
 let preserveRenderCache = false;
 function render() {
+  clearHelperHandleCache();
   if (preserveRenderCache) preserveRenderCache = false;
   else renderCache.clear();
   const svg = $('canvas'),
@@ -18593,6 +18634,7 @@ function render() {
       );
   }
   renderIsometries();
+  renderHelperPointHandles();
   finishTextBoxes(layerGroup);
   refreshScreenTextBoxes();
   renderSelectionHighlights();
@@ -19972,6 +20014,7 @@ function regularPolygonObject(points, firstId = null) {
             y: numberExpr(z.y),
             ideal: Math.abs(H.abs(z) - 1) < 1e-7,
             parents: [],
+            ...helperPointProps(),
           }).id
     ),
     polygon = newObject('polygon', { parents, regular: true, n: points.length }),
@@ -19988,7 +20031,12 @@ function placeRegularPolygonAtCentre(z = H.C()) {
   const spec = regularPolygonSpec(),
     before = snapshot();
   try {
-    newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y), parents: [] });
+    newObject('point', {
+      x: numberExpr(z.x),
+      y: numberExpr(z.y),
+      parents: [],
+      ...helperPointProps(),
+    });
     const polygon = regularPolygonObject(regularPolygonPointsAtCentre(spec, z));
     selected = new Set([polygon.id]);
     steps = [];
@@ -20196,7 +20244,7 @@ function shapeSpec(z, ev) {
   if (tool === 'coordinateGrid') {
     const parent = ev
       ? ensurePoint(ev, z)
-      : newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y) }).id;
+      : newObject('point', { x: numberExpr(z.x), y: numberExpr(z.y), ...helperPointProps() }).id;
     return { special: 'coordinateGrid', parent };
   }
   if (tool === 'fundamental') {
@@ -20826,6 +20874,7 @@ function makeFigureTemplate(kind, radius = 0.5) {
         x: H.Num(x),
         y: H.Num(y),
         staticPoint: H.C(x, y),
+        helperPoint: true,
         visible: false,
         label: '',
         style: 'main',
@@ -22548,10 +22597,17 @@ function updateObjectList() {
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent =
-      o.type === 'isometry' ? ISOMETRY_TYPES[o.mode] : regularPolygonDescription(o) || o.type;
+      o.type === 'isometry'
+        ? ISOMETRY_TYPES[o.mode]
+        : o.helperPoint
+          ? o.visible
+            ? 'helper point'
+            : 'helper, hidden'
+          : regularPolygonDescription(o) || o.type;
     const eye = toggle(o.visible ? '◉' : '○', () => {
+      if (!o.visible) return showPointAndName(o.id);
       const before = snapshot();
-      o.visible = !o.visible;
+      o.visible = false;
       commit(before);
     });
     objectIconButton(eye, o, 'visibility', o.visible);
@@ -22595,6 +22651,7 @@ function updateObjectList() {
         o.visible = !o.visible;
         for (const id of groupDescendants(o.id)) {
           const part = objectById(id);
+          if (part?.type === 'point' && !part.visible && o.visible) showPointAndName(id, false);
           if (part) part.visible = o.visible;
         }
         commit(before);
@@ -25426,6 +25483,7 @@ function trimClick(ev, projected) {
       x: numberExpr(projected.x),
       y: numberExpr(projected.y),
       ideal: Math.abs(H.abs(projected) - 1) < 1e-7,
+      ...helperPointProps(),
     });
     pointId = point.id;
   }
@@ -25925,6 +25983,15 @@ const CONTEXT_ITEMS = [
   { separator: 'View' },
   { id: 'label', label: 'Label', action: () => setLabelDialog() },
   {
+    id: 'show-point',
+    when: () =>
+      contextIds().length === 1 &&
+      objectById(contextIds()[0])?.type === 'point' &&
+      !objectById(contextIds()[0]).visible,
+    label: 'Show point',
+    action: () => showPointAndName(contextIds()[0]),
+  },
+  {
     id: 'reset-label-position',
     when: () =>
       contextIds().some((id) => {
@@ -26085,7 +26152,7 @@ function sectionedContextItems() {
       .filter((entry) => entry && !entry.separator),
     groups = [
       ['Style', ['colour', 'thickness', 'dash', 'fill', 'points', 'style']],
-      ['Labels', ['label', 'reset-label-position']],
+      ['Labels', ['label', 'show-point', 'reset-label-position']],
       ['Centring', ['centre-here', 'centre-selection']],
       ['Actions', null],
       ['Stacking', ['bring-front', 'bring-forward', 'send-backward', 'send-back']],
@@ -26119,6 +26186,7 @@ function sectionedContextItems() {
           'points',
           'style',
           'label',
+          'show-point',
           'reset-label-position',
           'centre-here',
           'centre-selection',
@@ -26152,9 +26220,10 @@ function sectionedContextItems() {
   return out;
 }
 function contextIds() {
-  return figureEditingGroup
-    ? [...selected].filter((id) => objectById(id))
-    : editTargets().map((o) => o.id);
+  const ids = [...selected].filter((id) => objectById(id));
+  if (figureEditingGroup) return ids;
+  if (ids.length === 1 && helperPointHandleActiveFor(objectById(ids[0]))) return ids;
+  return editTargets().map((o) => o.id);
 }
 function customColour() {
   const o = objectById(contextIds()[0]),
@@ -26410,7 +26479,10 @@ function openCanvasContextMenu(ev) {
   }
   if (!id || contextMenu) return;
   // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
-  const units = figureEditingMember(id) ? [id] : selectionUnits([id]);
+  const units =
+    figureEditingMember(id) || (objectById(id) && helperPointHandleActiveFor(objectById(id)))
+      ? [id]
+      : selectionUnits([id]);
   if (!(units.every((id) => selected.has(id)) && selected.size > 1)) selected = new Set(units);
   const ids = [...selected];
   openContextMenu(ev.clientX, ev.clientY, ids);
@@ -26433,7 +26505,10 @@ function segmentDistance(p, a, b) {
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
   const ids = objectsInDrawOrder()
-    .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o))
+    .filter(
+      (o) =>
+        (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) && layerOK(o)
+    )
     .map((o) => o.id);
   let pointId = null,
     pd = 14; // a point's own radius beats everything drawn under it: a label sits ~11 px off its anchor, and rarer picks lose to the object they name
@@ -26494,7 +26569,12 @@ function snapPoint(z, exclude = null, disable = false) {
     bd = 12 / state.view.scale,
     on = null;
   for (const o of state.objects) {
-    if (!o.visible || !layerOK(o) || o.id === exclude) continue;
+    if (
+      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
+      !layerOK(o) ||
+      o.id === exclude
+    )
+      continue;
     const r = resolve(o.id);
     if (r && r.point) {
       const d = H.abs(H.sub(r.point, z));
@@ -26605,6 +26685,44 @@ function createPointAt(z, ideal = false) {
     parents: [],
   });
 }
+function helperPointProps() {
+  // Only creations through this helper are affected by the setting. Saved scenes
+  // and directly constructed point results keep their own visibility and labels.
+  return {
+    helperPoint: true,
+    ...(appSettings.helperPoints === 'shown' ? {} : { visible: false, label: '' }),
+  };
+}
+let helperHandleCache = null;
+function helperHandleIds() {
+  if (helperHandleCache) return helperHandleCache;
+  const ids = new Set(),
+    seen = new Set();
+  const visit = (id) => {
+    if (typeof id !== 'string' || seen.has(id)) return;
+    seen.add(id);
+    const o = objectById(id);
+    if (!o) return;
+    if (o.type === 'point') {
+      ids.add(id);
+      return;
+    }
+    for (const parent of o.parents || []) visit(parent);
+  };
+  for (const id of selected) visit(id);
+  // Inputs already committed to a pending construction are active helpers too.
+  for (const id of steps) visit(id);
+  if (hoverCandidate) visit(hoverCandidate);
+  if (drag?.helperRoots) for (const id of drag.helperRoots) visit(id);
+  helperHandleCache = ids;
+  return ids;
+}
+function helperPointHandleActiveFor(o) {
+  return o.type === 'point' && helperHandleIds().has(o.id);
+}
+function clearHelperHandleCache() {
+  helperHandleCache = null;
+}
 function ensurePoint(ev, z, commitNow = true) {
   const disabled = ev && (ev.altKey || ev.shiftKey),
     id = disabled ? null : targetId(ev) || pickAtScreenPoint(pointerPos(ev)),
@@ -26623,6 +26741,7 @@ function ensurePoint(ev, z, commitNow = true) {
           y: numberExpr(q.y),
           parents: snapped.on.ids,
           mode: 'intersection',
+          ...(tool === 'point' ? {} : helperPointProps()),
         });
       if (commitNow) commit(before);
       return p.id;
@@ -26637,6 +26756,7 @@ function ensurePoint(ev, z, commitNow = true) {
           y: numberExpr(q.y),
           parents: [so.id],
           mode: 'onObject',
+          ...(tool === 'point' ? {} : helperPointProps()),
         });
       if (commitNow) commit(before);
       return p.id;
@@ -26644,8 +26764,8 @@ function ensurePoint(ev, z, commitNow = true) {
   }
   const q = snapped.z;
   if (Math.abs(H.abs(q) - 1) < 12 / state.view.scale)
-    return constructPoint(H.unit(q), true, commitNow).id;
-  return constructPoint(q, false, commitNow).id;
+    return constructPoint(H.unit(q), true, commitNow, tool !== 'point').id;
+  return constructPoint(q, false, commitNow, tool !== 'point').id;
 }
 function isPlaceholderLabel(o) {
   return !!o.label && new RegExp('^' + o.type[0].toUpperCase() + '\\d+$').test(o.label);
@@ -26656,7 +26776,7 @@ function uniquePlaceholder(prefix) {
   while (state.objects.some((x) => x.label === name)) name = prefix + i++;
   return name;
 }
-function constructPoint(z, ideal = false, commitNow = true) {
+function constructPoint(z, ideal = false, commitNow = true, helper = false) {
   const before = snapshot();
   const others = state.objects
     .filter((x) => !isPlaceholderLabel(x))
@@ -26667,10 +26787,22 @@ function constructPoint(z, ideal = false, commitNow = true) {
     y: numberExpr(z.y),
     ideal: ideal || Math.abs(H.abs(z) - 1) < 1e-6,
     parents: [],
+    ...(helper ? helperPointProps() : {}),
   });
-  o.label = pointLabelNameSequence(1, others)[0];
+  o.label =
+    helper && appSettings.helperPoints !== 'shown' ? '' : pointLabelNameSequence(1, others)[0];
   if (commitNow) commit(before);
   return o;
+}
+function showPointAndName(id, commitNow = true) {
+  const o = objectById(id);
+  if (!o || o.type !== 'point') return false;
+  const before = snapshot(),
+    wasHidden = !o.visible;
+  o.visible = true;
+  if (wasHidden && !String(o.label || '').trim()) o.label = pointLabelName();
+  if (commitNow) commit(before);
+  return true;
 }
 function requireType(ev, kinds, near = false) {
   const direct = objectById(targetId(ev));
@@ -27607,7 +27739,10 @@ function startDrag(ev) {
   }
   if (o && layerLocked(o)) return message('Layer is locked.', true);
   const additive = selectionModifier(ev),
-    wanted = ev.altKey || figureEditingMember(id) ? [id] : selectionUnits([id]),
+    wanted =
+      ev.altKey || figureEditingMember(id) || (o && helperPointHandleActiveFor(o))
+        ? [id]
+        : selectionUnits([id]),
     wasSelected = wanted.length > 0 && wanted.every((id) => selected.has(id));
   if (additive) {
     if (!wasSelected) selected = new Set([...selected, ...wanted]);
@@ -27615,7 +27750,10 @@ function startDrag(ev) {
   hoverCandidate = null;
   if (!outermostGroupRoots([id]).length)
     message('Object selected. Click another object to change the selection, or drag to move it.');
-  const roots = figureEditingMember(id) ? [] : outermostGroupRoots([id]);
+  const roots =
+    figureEditingMember(id) || (o && helperPointHandleActiveFor(o))
+      ? []
+      : outermostGroupRoots([id]);
   if (roots.length)
     message(
       ev.altKey
@@ -27635,7 +27773,8 @@ function startDrag(ev) {
     additive,
     wasSelected,
     initialSelection: wanted,
-    expandGroups: !ev.altKey && !figureEditingMember(id),
+    helperRoots: [...helperHandleIds()],
+    expandGroups: !ev.altKey && !figureEditingMember(id) && !(o && helperPointHandleActiveFor(o)),
   };
   if (labelId) {
     drag = { ...base, kind: 'label' };
@@ -28791,7 +28930,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-edit-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-edit-handle],[data-helper-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame
@@ -29900,6 +30039,7 @@ function bindUI() {
       prefSnap: appSettings.snap,
       prefAutosave: appSettings.autosave,
       prefShowNewMeasurements: appSettings.showNewMeasurements,
+      prefHelperPoints: appSettings.helperPoints,
       prefPointSize: appSettings.style.pointSize,
       prefPointShape: appSettings.style.pointShape,
       prefWidth: appSettings.style.width,
@@ -29939,6 +30079,7 @@ function bindUI() {
     appSettings.snap = $('prefSnap').checked;
     appSettings.autosave = $('prefAutosave').checked;
     appSettings.showNewMeasurements = $('prefShowNewMeasurements').checked;
+    appSettings.helperPoints = $('prefHelperPoints').value === 'shown' ? 'shown' : 'hidden';
     appSettings.style = {
       ...appSettings.style,
       pointSize: Math.max(0.5, Number($('prefPointSize').value) || 2.5),
@@ -29970,6 +30111,7 @@ function bindUI() {
     'prefAngleUnit',
     'prefDecimals',
     'prefSnap',
+    'prefHelperPoints',
     'prefAutosave',
     'prefShowNewMeasurements',
     'prefPointSize',

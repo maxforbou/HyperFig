@@ -16,7 +16,10 @@ function segmentDistance(p, a, b) {
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
   const ids = objectsInDrawOrder()
-    .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o))
+    .filter(
+      (o) =>
+        (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) && layerOK(o)
+    )
     .map((o) => o.id);
   let pointId = null,
     pd = 14; // a point's own radius beats everything drawn under it: a label sits ~11 px off its anchor, and rarer picks lose to the object they name
@@ -77,7 +80,12 @@ function snapPoint(z, exclude = null, disable = false) {
     bd = 12 / state.view.scale,
     on = null;
   for (const o of state.objects) {
-    if (!o.visible || !layerOK(o) || o.id === exclude) continue;
+    if (
+      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
+      !layerOK(o) ||
+      o.id === exclude
+    )
+      continue;
     const r = resolve(o.id);
     if (r && r.point) {
       const d = H.abs(H.sub(r.point, z));
@@ -188,6 +196,44 @@ function createPointAt(z, ideal = false) {
     parents: [],
   });
 }
+function helperPointProps() {
+  // Only creations through this helper are affected by the setting. Saved scenes
+  // and directly constructed point results keep their own visibility and labels.
+  return {
+    helperPoint: true,
+    ...(appSettings.helperPoints === 'shown' ? {} : { visible: false, label: '' }),
+  };
+}
+let helperHandleCache = null;
+function helperHandleIds() {
+  if (helperHandleCache) return helperHandleCache;
+  const ids = new Set(),
+    seen = new Set();
+  const visit = (id) => {
+    if (typeof id !== 'string' || seen.has(id)) return;
+    seen.add(id);
+    const o = objectById(id);
+    if (!o) return;
+    if (o.type === 'point') {
+      ids.add(id);
+      return;
+    }
+    for (const parent of o.parents || []) visit(parent);
+  };
+  for (const id of selected) visit(id);
+  // Inputs already committed to a pending construction are active helpers too.
+  for (const id of steps) visit(id);
+  if (hoverCandidate) visit(hoverCandidate);
+  if (drag?.helperRoots) for (const id of drag.helperRoots) visit(id);
+  helperHandleCache = ids;
+  return ids;
+}
+function helperPointHandleActiveFor(o) {
+  return o.type === 'point' && helperHandleIds().has(o.id);
+}
+function clearHelperHandleCache() {
+  helperHandleCache = null;
+}
 function ensurePoint(ev, z, commitNow = true) {
   const disabled = ev && (ev.altKey || ev.shiftKey),
     id = disabled ? null : targetId(ev) || pickAtScreenPoint(pointerPos(ev)),
@@ -206,6 +252,7 @@ function ensurePoint(ev, z, commitNow = true) {
           y: numberExpr(q.y),
           parents: snapped.on.ids,
           mode: 'intersection',
+          ...(tool === 'point' ? {} : helperPointProps()),
         });
       if (commitNow) commit(before);
       return p.id;
@@ -220,6 +267,7 @@ function ensurePoint(ev, z, commitNow = true) {
           y: numberExpr(q.y),
           parents: [so.id],
           mode: 'onObject',
+          ...(tool === 'point' ? {} : helperPointProps()),
         });
       if (commitNow) commit(before);
       return p.id;
@@ -227,8 +275,8 @@ function ensurePoint(ev, z, commitNow = true) {
   }
   const q = snapped.z;
   if (Math.abs(H.abs(q) - 1) < 12 / state.view.scale)
-    return constructPoint(H.unit(q), true, commitNow).id;
-  return constructPoint(q, false, commitNow).id;
+    return constructPoint(H.unit(q), true, commitNow, tool !== 'point').id;
+  return constructPoint(q, false, commitNow, tool !== 'point').id;
 }
 function isPlaceholderLabel(o) {
   return !!o.label && new RegExp('^' + o.type[0].toUpperCase() + '\\d+$').test(o.label);
@@ -239,7 +287,7 @@ function uniquePlaceholder(prefix) {
   while (state.objects.some((x) => x.label === name)) name = prefix + i++;
   return name;
 }
-function constructPoint(z, ideal = false, commitNow = true) {
+function constructPoint(z, ideal = false, commitNow = true, helper = false) {
   const before = snapshot();
   const others = state.objects
     .filter((x) => !isPlaceholderLabel(x))
@@ -250,10 +298,22 @@ function constructPoint(z, ideal = false, commitNow = true) {
     y: numberExpr(z.y),
     ideal: ideal || Math.abs(H.abs(z) - 1) < 1e-6,
     parents: [],
+    ...(helper ? helperPointProps() : {}),
   });
-  o.label = pointLabelNameSequence(1, others)[0];
+  o.label =
+    helper && appSettings.helperPoints !== 'shown' ? '' : pointLabelNameSequence(1, others)[0];
   if (commitNow) commit(before);
   return o;
+}
+function showPointAndName(id, commitNow = true) {
+  const o = objectById(id);
+  if (!o || o.type !== 'point') return false;
+  const before = snapshot(),
+    wasHidden = !o.visible;
+  o.visible = true;
+  if (wasHidden && !String(o.label || '').trim()) o.label = pointLabelName();
+  if (commitNow) commit(before);
+  return true;
 }
 function requireType(ev, kinds, near = false) {
   const direct = objectById(targetId(ev));

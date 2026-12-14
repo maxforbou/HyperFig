@@ -263,6 +263,34 @@ let hoverCandidate = null,
   snapPreview = null,
   snapAttachments = [],
   snapMessageBackup = null;
+function renderHelperPointHandles() {
+  const host = $('overlayLayer');
+  if (!host) return;
+  for (const id of helperHandleIds()) {
+    const o = objectById(id),
+      r = o && resolve(id);
+    if (!o || !r?.point || layerLocked(o) || figurePointEditActiveFor(o)) continue;
+    const p = toScreen(r.point);
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    el(
+      'circle',
+      {
+        cx: p.x,
+        cy: p.y,
+        r: 4.5,
+        fill: 'var(--canvas)',
+        'fill-opacity': 0.4,
+        stroke: 'var(--selection-secondary)',
+        'stroke-width': 1.2,
+        'pointer-events': 'none',
+        'data-id': id,
+        'data-helper-handle': id,
+        class: 'helper-point-handle handle',
+      },
+      host
+    );
+  }
+}
 function renderSelectionHighlights() {
   const host = $('selectionLayer');
   if (!host) return;
@@ -545,6 +573,7 @@ function unicodeLabel(s) {
 }
 let preserveRenderCache = false;
 function render() {
+  clearHelperHandleCache();
   if (preserveRenderCache) preserveRenderCache = false;
   else renderCache.clear();
   const svg = $('canvas'),
@@ -1004,6 +1033,7 @@ function render() {
       );
   }
   renderIsometries();
+  renderHelperPointHandles();
   finishTextBoxes(layerGroup);
   refreshScreenTextBoxes();
   renderSelectionHighlights();

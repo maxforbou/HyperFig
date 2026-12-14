@@ -55,6 +55,7 @@ function makeFigureTemplate(kind, radius = 0.5) {
         x: H.Num(x),
         y: H.Num(y),
         staticPoint: H.C(x, y),
+        helperPoint: true,
         visible: false,
         label: '',
         style: 'main',

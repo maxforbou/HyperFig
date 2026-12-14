@@ -3163,6 +3163,15 @@ else {
       await page.waitForFunction(() => window.HyperFig && HyperFig.state);
       await page.evaluate(() => HyperFig.syncUI());
       await page.evaluate(() => document.fonts.ready);
+      // Earlier browser tests assert pre-Round-120 visibility and labels. Opt those fixtures
+      // into Shown; tests for the new default start with hidden helpers explicitly.
+      await page.evaluate(
+        (mode) => {
+          appSettings.helperPoints = mode;
+          HyperFig.syncUI();
+        },
+        String(testContext.getStore() || '').startsWith('Round 120') ? 'hidden' : 'shown'
+      );
       await round104SettleView(page);
       if (process.env.HF_TEST_DIAGNOSTICS === '1') {
         const close = browser.close.bind(browser),
@@ -23472,6 +23481,14 @@ async function round107Launch() {
   await page.waitForFunction(() => window.HyperFig && HyperFig.state);
   await page.evaluate(() => HyperFig.syncUI());
   await page.evaluate(() => document.fonts.ready);
+  // Keep pre-Round-120 fixtures on the old shown behaviour, without changing fresh defaults.
+  await page.evaluate(
+    (mode) => {
+      appSettings.helperPoints = mode;
+      HyperFig.syncUI();
+    },
+    String(testContext.getStore() || '').startsWith('Round 120') ? 'hidden' : 'shown'
+  );
   return { browser, page, errors };
 }
 
@@ -28423,6 +28440,375 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       reflected.pairs.length && reflected.pairs.every((p) => p.error !== null && p.error < 1e-10),
       'every edited defining point matches its exact reflected counterpart: ' +
         JSON.stringify(reflected.pairs)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round120Launch() {
+  const result = await round107Launch();
+  const helperSetting = await result.page.evaluate(() => appSettings.helperPoints);
+  assert(
+    helperSetting === 'hidden',
+    'fresh scenes default to hidden helpers, got ' + helperSetting
+  );
+  return result;
+}
+async function round120NewScene(page) {
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.click('#menuBtn-file');
+  await page.click('#newBtn');
+  await waitForInteraction(page);
+}
+async function round120CanvasPoint(page, z) {
+  return page.evaluate((z) => {
+    const p = toScreen(z),
+      r = document.getElementById('canvas').getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, z);
+}
+async function round120ClickModel(page, z) {
+  const p = await round120CanvasPoint(page, z);
+  await page.mouse.click(p.x, p.y);
+  await waitForInteraction(page);
+}
+async function round120ObjectPoint(page, id, index = 24) {
+  return page.evaluate(
+    ({ id, index }) => {
+      const r = resolve(id),
+        z = r.point || samplesFor(r)[0][index],
+        p = toScreen(z),
+        rect = document.getElementById('canvas').getBoundingClientRect();
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    },
+    { id, index }
+  );
+}
+async function round120Shot(page, name, target = '#canvasWrap') {
+  fs.mkdirSync(path.join(root, 'results', 'round120'), { recursive: true });
+  await page.locator(target).screenshot({
+    path: path.join(root, 'results', 'round120', name + '.jpg'),
+    type: 'jpeg',
+    quality: 80,
+  });
+}
+test('Round 120 helper geodesics select, hover, drag, reveal and respect shown', async () => {
+  const { browser, page, errors } = await round120Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round104SettleView(page);
+    await page.click('button.tool[data-tool="point"]');
+    const A = H.C(-0.72, 0.45),
+      B = H.C(-0.5, 0.45);
+    await round120ClickModel(page, A);
+    await round120ClickModel(page, B);
+    const explicit = await page.evaluate(() =>
+      state.objects.map((o) => ({ id: o.id, label: o.label, visible: o.visible }))
+    );
+    assert(
+      JSON.stringify(explicit.map((o) => o.label)) === JSON.stringify(['A', 'B']),
+      'the intentional points use A and B: ' + JSON.stringify(explicit)
+    );
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round120ClickModel(page, A);
+    await round120ClickModel(page, B);
+    const reused = await page.evaluate(() => {
+      const g = state.objects.find((o) => o.type === 'geodesic');
+      return {
+        parents: g.parents,
+        points: g.parents.map(objectById).map((o) => ({ label: o.label, visible: o.visible })),
+      };
+    });
+    assert(
+      reused.points.every((o) => o.visible),
+      'clicked intentional points remain visible'
+    );
+    assert(
+      JSON.stringify(reused.points.map((o) => o.label)) === JSON.stringify(['A', 'B']),
+      'clicked points keep their names'
+    );
+    const reusedIds = reused.parents;
+    await round120ClickModel(page, H.C(0.08, -0.4));
+    assert(
+      await page.evaluate(
+        () =>
+          steps.length === 1 &&
+          document.querySelector(`[data-helper-handle="${steps[0]}"]`)?.dataset.helperHandle ===
+            steps[0]
+      ),
+      'a pending construction helper remains visible as a faint handle'
+    );
+    await round120ClickModel(page, H.C(0.4, -0.2));
+    const setup = await page.evaluate((reusedIds) => {
+      const g = state.objects.filter((o) => o.type === 'geodesic').at(-1);
+      selected = new Set([g.id]);
+      render();
+      return {
+        id: g.id,
+        reused: g.parents.every((id, i) => id === reusedIds[i]),
+        helpers: g.parents.map((id) => ({
+          id,
+          ...(() => {
+            const o = objectById(id);
+            return { label: o.label, visible: o.visible, helper: !!o.helperPoint };
+          })(),
+        })),
+        handles: document.querySelectorAll('[data-helper-handle]').length,
+        labels: document.querySelectorAll('#labelLayer .tex-object-label').length,
+      };
+    }, reusedIds);
+    assert(!setup.reused, 'empty clicks create a new geodesic rather than reusing its parallels');
+    assert(
+      setup.helpers.length === 2 && setup.helpers.every((o) => o.helper && !o.visible && !o.label),
+      'empty-click endpoints are hidden unlabelled helpers: ' + JSON.stringify(setup.helpers)
+    );
+    assert(setup.handles === 2, 'selected geodesic shows its two defining handles');
+    assert(
+      await page
+        .locator('[data-helper-handle]')
+        .evaluateAll((els) => els.every((el) => getComputedStyle(el).pointerEvents === 'none')),
+      'temporary handles augment geometry rather than masking existing SVG hit targets'
+    );
+    const exports = await page.evaluate(
+      (ids) => ({
+        svg: exportSVG(),
+        editable: exportEditableSVG(),
+        items: exportItems().filter((item) => ids.includes(item.id)),
+        helpersInExports: document.querySelectorAll('[data-helper-handle]').length,
+      }),
+      setup.helpers.map((o) => o.id)
+    );
+    assert(exports.items.length === 0, 'hidden helper objects do not become exported point items');
+    assert(
+      !exports.svg.includes('data-helper-handle') &&
+        !exports.editable.includes('data-helper-handle'),
+      'SVG and editable SVG contain no transient handles'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    const empty = await page.locator('#canvas').boundingBox();
+    await page.mouse.click(empty.x + empty.width * 0.9, empty.y + empty.height * 0.84);
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('[data-helper-handle]').count()) === 0,
+      'deselecting the line hides temporary handles'
+    );
+    await round120Shot(page, 'geodesic-unselected');
+    let p = await round120ObjectPoint(page, setup.id, 24);
+    await page.mouse.move(p.x, p.y);
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('[data-helper-handle]').count()) === 2,
+      'hovering a line also reveals its helper handles'
+    );
+    await page.mouse.click(p.x, p.y);
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('[data-helper-handle]').count()) === 2,
+      'clicking the line reselects both helpers'
+    );
+    const beforeDrag = await page.evaluate(
+      (id) => ({ point: { ...resolve(id).point }, history: history.length }),
+      setup.helpers[0].id
+    );
+    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 24, p.y - 12, { steps: 7 });
+    const duringDragHandles = await page.locator('[data-helper-handle]').count();
+    await page.mouse.up();
+    await waitForInteraction(page);
+    const afterDrag = await page.evaluate(
+      ({ geo, point }) => ({
+        point: { ...resolve(point).point },
+        history: history.length,
+      }),
+      { geo: setup.id, point: setup.helpers[0].id }
+    );
+    assert(
+      H.abs(H.sub(afterDrag.point, beforeDrag.point)) > 0.03,
+      'a real helper drag changes the defining point'
+    );
+    assert(
+      duringDragHandles === 2,
+      'both helper handles remain available during the defining-point drag, got ' +
+        duringDragHandles
+    );
+    assert(afterDrag.history === beforeDrag.history + 1, 'the helper drag is one undo step');
+    await round120Shot(page, 'geodesic-selected');
+    await page.click('button.tool[data-tool="segment"]');
+    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    await page.mouse.click(p.x, p.y);
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate((helper) => steps.includes(helper), setup.helpers[0].id),
+      'another tool reuses the active hidden helper'
+    );
+    await round120ClickModel(page, H.C(0.15, 0.25));
+    const extraPoints = await page.evaluate(
+      () => state.objects.filter((o) => o.type === 'point').length
+    );
+    assert(
+      extraPoints === 5,
+      'reusing a hidden helper does not create an additional point; only the second endpoint is new'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await page.locator('[data-ctx="show-point"]').click();
+    await waitForInteraction(page);
+    const shown = await page.evaluate((id) => {
+      const o = objectById(id);
+      return { label: o.label, visible: o.visible, history: history.length };
+    }, setup.helpers[0].id);
+    assert(
+      shown.label === 'C' && shown.visible,
+      'Show point gives the next free letter after A and B: ' + JSON.stringify(shown)
+    );
+    await page.keyboard.press('Control+z');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        (id) => !objectById(id).visible && objectById(id).label === '',
+        setup.helpers[0].id
+      ),
+      'Undo restores the helper hidden and unlabelled'
+    );
+    await page.keyboard.press('Control+Shift+z');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).visible && objectById(id).label === 'C',
+        setup.helpers[0].id
+      ),
+      'Redo restores the revealed point and C'
+    );
+    await page.click('button.tool[data-tool="point"]');
+    await round120ClickModel(page, H.C(-0.65, -0.15));
+    assert(
+      await page.evaluate(
+        () => state.objects.filter((o) => o.type === 'point').at(-1).label === 'D'
+      ),
+      'the next intentional point is D'
+    );
+    await page.click('#tab-settings');
+    await page.locator('#prefHelperPoints').selectOption('shown');
+    assert(
+      await page.evaluate(() => appSettings.helperPoints === 'shown'),
+      'Settings changes the default for new helpers'
+    );
+    await round120Shot(page, 'helper-setting', '#panel-settings');
+    await round120NewScene(page);
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round120ClickModel(page, H.C(-0.2, -0.1));
+    await round120ClickModel(page, H.C(0.3, 0.2));
+    const oldBehaviour = await page.evaluate(() => {
+      const g = state.objects.find((o) => o.type === 'geodesic');
+      return g.parents.map(objectById).map((o) => ({ label: o.label, visible: o.visible }));
+    });
+    assert(
+      JSON.stringify(oldBehaviour) ===
+        JSON.stringify([
+          { label: 'A', visible: true },
+          { label: 'B', visible: true },
+        ]),
+      'shown reproduces the previous visible labels: ' + JSON.stringify(oldBehaviour)
+    );
+    const file = await page.evaluate(() => {
+      const data = JSON.parse(saveText());
+      data.objects = data.objects.filter((o) => o.type === 'point');
+      data.objects.push({ ...data.objects[1], id: 'o3', label: 'C', visible: false });
+      data.nextId = 4;
+      return {
+        json: JSON.stringify(data),
+        points: data.objects.map((o) => ({ id: o.id, label: o.label, visible: o.visible })),
+      };
+    });
+    const loaded = await page.evaluate((json) => {
+      loadScene(json);
+      return state.objects.map((o) => ({ id: o.id, label: o.label, visible: o.visible }));
+    }, file.json);
+    assert(
+      JSON.stringify(loaded) === JSON.stringify(file.points),
+      'an older file keeps all visibility and labels byte-equivalently'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 120 circle helpers are hidden until selection and export cleanly', async () => {
+  const { browser, page, errors } = await round120Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round104SettleView(page);
+    await page.click('button.tool[data-tool="circle"]');
+    await round120ClickModel(page, H.C(-0.08, 0.1));
+    await round120ClickModel(page, H.C(0.25, 0.1));
+    const data = await page.evaluate(() => {
+      const c = state.objects.find((o) => o.type === 'circle');
+      return {
+        id: c.id,
+        centre: c.parents[0],
+        points: state.objects
+          .filter((o) => o.type === 'point')
+          .map((o) => ({ id: o.id, label: o.label, visible: o.visible, helper: !!o.helperPoint })),
+        handles: [...document.querySelectorAll('[data-helper-handle]')].map(
+          (e) => e.dataset.helperHandle
+        ),
+      };
+    });
+    assert(
+      data.points.length === 2 && data.points.every((o) => o.helper && !o.visible && !o.label),
+      'both circle input clicks create hidden helpers: ' + JSON.stringify(data.points)
+    );
+    assert(
+      JSON.stringify(data.handles) === JSON.stringify([data.centre]),
+      'the selected circle exposes its centre handle only'
+    );
+    await round120Shot(page, 'circle-selected');
+    const exported = await page.evaluate(
+      (ids) => {
+        const saved = saveText();
+        const svg = exportSVG();
+        return {
+          pointItems: exportItems().filter((item) => ids.includes(item.id)),
+          svg,
+          handleFree: !svg.includes('data-helper-handle'),
+          saved,
+        };
+      },
+      data.points.map((o) => o.id)
+    );
+    assert(
+      exported.pointItems.length === 0 && exported.handleFree,
+      'circle export includes neither helpers nor selected handles'
+    );
+    await page.click('#tab-objects');
+    const objectKinds = await page.locator('#objectList .kind').allTextContents();
+    assert(
+      objectKinds.filter((text) => text.includes('helper, hidden')).length === 2,
+      'Objects marks both hidden helpers explicitly: ' + JSON.stringify(objectKinds)
+    );
+    await page.click('button.tool[data-tool="select"]');
+    const empty = await page.locator('#canvas').boundingBox();
+    await page.mouse.click(empty.x + empty.width * 0.9, empty.y + empty.height * 0.84);
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('[data-helper-handle]').count()) === 0,
+      'an unselected circle has no visible helper handles'
+    );
+    await round120Shot(page, 'circle-unselected');
+    await page.locator(`[data-object-id="${data.centre}"][data-icon-action="visibility"]`).click();
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).visible && objectById(id).label === 'A',
+        data.centre
+      ),
+      'the Objects eye reveals the centre as a normal labelled point'
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
