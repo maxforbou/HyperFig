@@ -25220,6 +25220,23 @@ async function round111Reset(page, model = 'disk') {
   }, model);
   await round104SettleView(page);
 }
+// Compare in the SVG's current screen plane, not hyperbolic distance multiplied by view.scale.
+function round111GeodesicPixelDistance(point, g, a, b) {
+  const samples = H.geodesicSegmentSamples(g, a, b, 512).map(toScreen);
+  let best = Infinity;
+  for (let i = 1; i < samples.length; i++) {
+    const start = samples[i - 1],
+      end = samples[i],
+      dx = end.x - start.x,
+      dy = end.y - start.y,
+      length2 = dx * dx + dy * dy,
+      t = length2
+        ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / length2))
+        : 0;
+    best = Math.min(best, Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy));
+  }
+  return best;
+}
 async function round111PreviewGeometry(page) {
   // setModel schedules a new SVG frame. Do not sample the preceding model's paths.
   await page.waitForFunction(() => {
@@ -25249,7 +25266,7 @@ async function round111PreviewGeometry(page) {
       let local = 0;
       for (let i = 1; i < 40; i++) {
         const s = path.getPointAtLength((length * i) / 40),
-          error = H.pointToGeodesic(fromScreen(s), g).distance * state.view.scale;
+          error = round111GeodesicPixelDistance(s, g, a, b);
         local = Math.max(local, error);
       }
       worst = Math.max(worst, local);
@@ -25280,6 +25297,8 @@ async function round111RightOnObject(page, id) {
 test('Round 111 free polygon previews follow true geodesics and never export', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
+    // This pure measurement helper belongs to the page, not the Node-side test harness.
+    await page.addScriptTag({ content: round111GeodesicPixelDistance.toString() });
     await page.setViewportSize({ width: 1024, height: 768 });
     await round111Reset(page);
     assert(
@@ -25352,6 +25371,16 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
         state.objects.some((o) => o.type === 'polygon') &&
         !document.querySelector('[data-preview^="poly-"]')
     );
+    await round104SettleView(page);
+    await page.waitForFunction(() => {
+      const polygon = state.objects.find((o) => o.type === 'polygon'),
+        outline =
+          polygon && document.querySelector(`#sceneLayer path.object[data-id="${polygon.id}"]`);
+      if (!outline || !outline.getTotalLength()) return false;
+      const start = outline.getPointAtLength(0),
+        expected = toScreen(resolve(polygon.parents[0]).point);
+      return Math.hypot(start.x - expected.x, start.y - expected.y) < 0.05;
+    });
     const covered = await page.evaluate((sourceSteps) => {
       const polygon = state.objects.find((o) => o.type === 'polygon'),
         outline = document.querySelector(`#sceneLayer path.object[data-id="${polygon.id}"]`),
@@ -25362,10 +25391,18 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
         total = outline.getTotalLength();
       let worst = 0;
       for (let i = 0; i <= 400; i++) {
-        const q = fromScreen(outline.getPointAtLength((total * i) / 400));
+        const q = outline.getPointAtLength((total * i) / 400);
         let error = Infinity;
-        for (const g of geodesics)
-          error = Math.min(error, H.pointToGeodesic(q, g).distance * state.view.scale);
+        for (let j = 0; j < geodesics.length; j++)
+          error = Math.min(
+            error,
+            round111GeodesicPixelDistance(
+              q,
+              geodesics[j],
+              vertices[j],
+              vertices[(j + 1) % vertices.length]
+            )
+          );
         worst = Math.max(worst, error);
       }
       return {
