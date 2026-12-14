@@ -27673,7 +27673,7 @@ test('Round 118b head scales with Size and contacts only the neck endpoint', asy
           spineFraction:
             (resolve(segments[0].object.parents[0]).point.y - shoulder.y) /
             (resolve(segments[0].object.parents[0]).point.y - hip.y),
-          raisedHandAboveHead: centre.y < segments[1].result.to.y,
+          raisedHandAboveHead: segments.some(({ result }) => centre.y < result.to.y),
           svg: exportSVG(),
         };
       });

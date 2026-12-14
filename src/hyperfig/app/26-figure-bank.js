@@ -46,21 +46,31 @@ function makeFigureTemplate(kind, radius = 0.5) {
     const normalizedHeadGap = 0.145,
       neck = P(0, 0.36),
       hip = P(0, -0.2),
-      raisedHand = P(-0.35, 0.62),
+      // Egyptian-dance arms: upper arms level with the shoulder, one forearm up, one down,
+      // and both flat hands pointing the same way (left), so a reflection is easy to spot.
       shoulder = P(0, 0.192),
-      rightHand = P(0.25, 0.04),
+      raisedElbow = P(-0.24, 0.192),
+      raisedWrist = P(-0.24, 0.54),
+      raisedFingers = P(-0.37, 0.54),
+      loweredElbow = P(0.24, 0.192),
+      loweredWrist = P(0.24, -0.12),
+      loweredFingers = P(0.11, -0.12),
       leftKnee = P(-0.2, -0.46),
       leftFoot = P(-0.31, -0.51),
       rightKnee = P(0.22, -0.5),
       sidewaysFoot = P(0.4, -0.43),
       head = P(0, 0.36 + normalizedHeadGap);
     line(neck, hip);
-    line(shoulder, raisedHand);
-    line(shoulder, rightHand);
+    line(shoulder, raisedElbow);
+    line(shoulder, loweredElbow);
     line(hip, leftKnee);
     line(leftKnee, leftFoot);
     line(hip, rightKnee);
     line(rightKnee, sidewaysFoot);
+    line(raisedElbow, raisedWrist);
+    line(raisedWrist, raisedFingers);
+    line(loweredElbow, loweredWrist);
+    line(loweredWrist, loweredFingers);
     // The neck only touches the bottom of the head. Scale its radius with every other point.
     made.push(
       newObject('circle', {
@@ -71,7 +81,7 @@ function makeFigureTemplate(kind, radius = 0.5) {
         style: 'main',
       })
     );
-    orientation = [raisedHand.id, leftKnee.id, leftFoot.id];
+    orientation = [raisedFingers.id, leftKnee.id, leftFoot.id];
   } else if (kind === 'flag') {
     const base = P(-0.48, -0.58),
       top = P(-0.48, 0.65),
