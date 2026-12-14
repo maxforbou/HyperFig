@@ -43,6 +43,16 @@ test('Round 94 all ten patterns and their six crossed variants have true engine 
  }
 });
 
+test('Round 117 every plain and crossed vertex-mode permutation has an engine-valid labelled diagram',()=>{
+ const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);const D=dc.GTRIDiagram;
+ for(const a of['I','U','A'])for(const b of['I','U','A'])for(const c of['I','U','A'])for(const crossed of[false,true]){
+  const name=a+b+c;if(crossed&&!name.includes('U'))continue;const d=D.data(name,crossed);
+  assert.equal(d.pattern,name);assert.equal(d.crossed,crossed);assert.equal(d.types.join(''),name);assert.equal(d.f.pattern,name);assert(d.f.detG<0,`${crossed?'×':''}${name} has negative det G`);
+  if(crossed)assert(d.f.crossings.some(Boolean),`${name}: the picture really crosses`);assert.deepEqual(d.features.map(x=>x.name),D.NAMES);assert(D.svg(name,crossed).includes(`data-gtri-diagram="${crossed?'×':''}${name}"`));
+ }
+ const p={name:'AII',types:['A','I','I'],ideal:1,dof:2,crossable:false},solved=dc.GTRI.solve(p,false,[0,.8,.8]),f=dc.GTRI.figure({...solved.solutions[0],pattern:p});assert.equal(f.pattern,'AII','exact fallback solutions retain the arbitrary permutation, not a pattern-name lookup');
+});
+
 test('the offline KaTeX bundle and native-SVG label helper have one canonical source',()=>{
  const katex=fs.readFileSync(new URL('./src/shared/katex-0.16.25.html',import.meta.url),'utf8').trim(),labels=fs.readFileSync(new URL('./src/shared/katex-figure-labels.js',import.meta.url),'utf8').trim(),markers=/\/\/ ==== KATEX FIGURE LABELS \(shared\) ====\n([\s\S]*?)\n\/\/ ==== END KATEX FIGURE LABELS \(shared\) ====/;
  assert.equal((katex.match(/data:font\/woff2/g)||[]).length,20,'all 20 embedded WOFF2 fonts remain canonical');assert(katex.includes('KaTeX 0.16.25')&&katex.includes('The MIT License (MIT)'),'version/public licence retained');
@@ -693,10 +703,11 @@ if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, 
    const sol=solutions[0],f=currentFigure,identities=GTRI.identities(sol.internalPattern,false,{solution:{...sol,pattern:sol.internalPattern},right:[1]});
    return{ui:GTRIPage.state(),pattern:f.pattern,side:f.sides[0].length,quantities:f.quantities,detG:f.detG,identityText:$('identities').textContent,residuals:identities.map(x=>x.check({...sol,pattern:sol.internalPattern})),tex:tikz(f,0),screen:figureSVG(f,0),klein:kleinFigureSVG(f,0),kleinTex:tikzKlein(f,0)};
   });
-  assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
+  assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(await page.locator('#gtriPanelDiagram svg').count(),'the live ideal/right diagram is not an error message');assert((await page.locator('#solutions tr').allTextContents()).some(text=>text.startsWith('γ')),'the third angle is labelled γ, not the fixed ideal zero');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
   assert(first.ui.solutions[0].quantities[4]===Infinity&&first.ui.solutions[0].display[4]===Infinity,'infinite ideal sides stay infinite');assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));assert(first.residuals.every(x=>Math.abs(x)<1e-8),'every displayed identity checks on the ordered figure: '+first.residuals);
   assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\frac{\\pi}{3}'),'TikZ keeps the actual γ');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(new URL('./.scratch/round114-ideal-right.tex',import.meta.url),first.tex);
   const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.some(o=>o.type==='gtri'));
+  await popup.locator('button[data-tool="generalizedTriangle"]').click();assert(await popup.locator('#gtDiagram svg').count(),'the HyperFig handoff renders the same ideal/right panel diagram');assert(!(await popup.locator('#gtStatus').textContent()).includes('Diagram −'),'the handoff has no diagram exception');
   const handed=await popup.evaluate(()=>{const o=state.objects.find(o=>o.type==='gtri'),f=GTRI.figure(o.solution);return{internal:o.internal,variant:o.variant,types:o.solution.pattern.types,quantities:o.solution.quantities,side:f.sides[0].length,status:$('gtStatus').textContent};});
   assert.equal(handed.internal,'AII');assert.equal(handed.variant,'III');assert.equal(handed.types.join(''),'AII');assert(Math.abs(handed.quantities[2]-Math.PI/3)<1e-14&&Math.abs(handed.side-0.5493061443340551)<1e-12);assert(handed.quantities.slice(4).every(x=>x===Infinity),'handoff does not invent finite ideal sides');await popup.close();
   for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'acosh(2)']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);

@@ -496,6 +496,7 @@ function drawConstructionGhost(over) {
       'bisector',
       'angleBisector',
       'perpendicular',
+      'atDistance',
       'midpoint',
       'arc',
       'commonPerp',
@@ -664,6 +665,19 @@ function drawConstructionGhost(over) {
         break;
       case 'horocycle':
         preview({ type: 'horocycle', parents: [steps[0], '@cursor'] });
+        break;
+      case 'atDistance':
+        if (hoverCandidate)
+          preview(
+            {
+              type: 'point',
+              mode: 'atDistance',
+              parents: [steps[0], hoverCandidate],
+              distance: exactQuantity(1).expr,
+            },
+            tool,
+            false
+          );
         break;
       case 'midpoint':
         preview({ type: 'point', mode: 'midpoint', parents: [steps[0], '@cursor'] });

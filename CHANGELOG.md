@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
+- Switching models clears pending construction ghosts without changing the pending steps or scene history.
 - Reflex angle labels now sit beyond the drawn arc along its bisector and extend away from the vertex on canvas and in TikZ, with quadrant-appropriate anchors. Convex, polygon-interior, legacy and dragged labels retain their earlier placement. Klein geodesic chords now register their paths for measurement picking.
 - Construction clicks now commit the actual pointer position used by previews, instead of relying on a potentially stale hover cursor. The preview regression checks wait for app rendering rather than imposing a two-second wall-clock timeout.
 - HyperTrig now preserves noncanonical ideal-vertex positions through solution values, drawing, identities, SVG/TikZ and Open in HyperFig, without replacing finite angles or inventing finite ideal-side lengths. HyperTrig also opens with the Data panel at the top.
@@ -25,7 +27,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
-- Added exact, dashed previews while completing Perpendicular, Horocycle, Arc, Common perpendicular, coordinate-grid, midpoint, transformation and isometry constructions; three-point Circle previews now use the actual circumcircle. Temporary previews never create scene objects or history.
+- Added exact, dashed previews while completing Perpendicular, Horocycle, Arc, Common perpendicular, coordinate-grid, midpoint, Point at distance, transformation and isometry constructions; three-point Circle previews now use the actual circumcircle. Temporary previews never create scene objects or history.
 - Edit now shows Undo and Redo at the top, organized clipboard, grouping and stacking sections; File includes Save As with Ctrl/Cmd+Shift+S. Right-click menus group style, label, centring, object actions, stacking, clipboard, visibility and Delete.
 - Side tabs are ordered Select, Group, Measure, Objects, Isometries, Layers, Styles, Settings, with matching keyboard navigation and last-tab restoration.
 - Free Polygon now previews placed sides, the rubber band and a faint closing side as dashed geodesics in every model, including the snapped cursor and ideal endpoints.

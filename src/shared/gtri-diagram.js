@@ -48,7 +48,10 @@
   }
   function candidates(name, crossed) {
     if ((crossed ? CROSSED : PLAIN)[name]) return [(crossed ? CROSSED : PLAIN)[name]];
-    return [...name].map((_, i) => [0.7, 0.95, 1.15, 0.08, 3.02, 3, 0.08].map((v) => [i, v]));
+    const values = [0.7, 0.95, 1.15, 0.08, 3.02, 3, 0.08];
+    return Array.from({ length: 7 ** name.length }, (_, n) =>
+      [...name].map((type, i) => (type === 'A' ? 0 : values[Math.floor(n / 7 ** i) % 7]))
+    );
   }
   function figure(name, crossed) {
     if (typeof name !== 'string' || !/^[IUA]{3}$/.test(name))
@@ -80,7 +83,7 @@
     const v = [...name].map((t) => (t === 'A' ? 0 : t === 'I' ? 0.8 : 0.9)),
       solved = engine().solve(pattern, !!crossed, v);
     if (solved.ok) {
-      const f = engine().figure(solved.solutions[0]);
+      const f = engine().figure({ ...solved.solutions[0], pattern });
       if (!crossed || f.crossings.some(Boolean)) return f;
     }
     // Arbitrary permutations of I/U/A need a wider representative search too.
