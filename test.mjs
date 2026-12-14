@@ -26689,8 +26689,11 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     };
     const preview = async (name, id) => {
       await round115Cursor(page, id);
-      await page.waitForSelector(`[data-preview="${name}"]`, { state: 'attached', timeout: 2000 });
-      assert(await page.locator(`[data-preview="${name}"]`).count(), name + ' has a live preview');
+      // round115Cursor waits for the app's render, then the next animation frame; do not impose a shorter wall-clock timeout.
+      assert(
+        await page.locator(`[data-preview="${name}"]`).count(),
+        name + ' has a live preview after the render'
+      );
       assert(
         (await page.evaluate(() => state.objects.length)) === before,
         name + ' does not add scene objects'
@@ -26723,10 +26726,10 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     await page.mouse.click(source.x, source.y);
     await first('newIsometry', ids.a);
     await round115Cursor(page, ids.b);
-    await page.waitForSelector('[data-preview="isometry-axis"]', {
-      state: 'attached',
-      timeout: 2000,
-    });
+    assert(
+      (await page.locator('[data-preview="isometry-axis"]').count()) > 0,
+      'isometry preview appears on the first rendered frame after the pointer move'
+    );
     assert(
       (await page.evaluate(() => state.objects.length)) === before,
       'isometry preview adds no objects'
@@ -26801,6 +26804,282 @@ test('Round 115 Reflect preview uses the hovered mirror with no committed image'
       (await page.evaluate(() => steps.length)) === 1,
       'mirror remains a pending second choice'
     );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ anchors', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const paper = (id, model) =>
+    page.evaluate(
+      ({ id, model }) => {
+        const o = objectById(id),
+          d = measureData(o),
+          label = annotationItems(o, model, true).find((x) => x.kind === 'label');
+        const arc = annotationItems(o, model, true).find((x) => x.kind === 'angleArc');
+        const mid = arc.points[Math.floor(arc.points.length / 2)],
+          tex = exportTikZ();
+        return {
+          point: label.point,
+          at: label.vertex,
+          anchor: label.anchor,
+          value: d.value,
+          radius: Math.hypot(mid.x - label.vertex.x, mid.y - label.vertex.y),
+          bisector: { x: mid.x - label.vertex.x, y: mid.y - label.vertex.y },
+          tex,
+          order: o.angleOrder,
+        };
+      },
+      { id, model }
+    );
+  const canvas = (id) =>
+    page.evaluate((id) => {
+      const o = objectById(id),
+        d = measureData(o),
+        localAt = toScreen(d.at);
+      const localMid = toScreen(d.arc[0][Math.floor(d.arc[0].length / 2)]),
+        rect = document.getElementById('canvas').getBoundingClientRect();
+      const label = document.querySelector(`#labelLayer [data-measure-label="${id}"]`),
+        vertexLabel = document.querySelector(
+          `#labelLayer .tex-object-label[data-id="${o.parents[1]}"]`
+        ),
+        point = document.querySelector(`.point[data-id="${o.parents[1]}"]`);
+      return {
+        at: { x: rect.left + localAt.x, y: rect.top + localAt.y },
+        arcRadius: Math.hypot(localMid.x - localAt.x, localMid.y - localAt.y),
+        box: label.getBoundingClientRect().toJSON(),
+        anchor: label.dataset.labelAnchor,
+        vertexLabel: vertexLabel?.getBoundingClientRect().toJSON(),
+        point: point?.getBoundingClientRect().toJSON(),
+      };
+    }, id);
+  const disjoint = (a, b) =>
+    a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+  const projectedAnchor = (dx, dy) => {
+    const norm = Math.hypot(dx, dy),
+      vertical = Math.abs(dy) > norm * 0.35 ? (dy < 0 ? 'north' : 'south') : '',
+      horizontal = Math.abs(dx) > norm * 0.35 ? (dx < 0 ? 'east' : 'west') : '';
+    return vertical && horizontal ? vertical + ' ' + horizontal : vertical || horizontal;
+  };
+  const checkReflex = async (id, model, name) => {
+    const p = await paper(id, model),
+      normBisector = Math.hypot(p.bisector.x, p.bisector.y),
+      expectedScreenDirection = [p.bisector.x / normBisector, -p.bisector.y / normBisector],
+      expectedAnchor = projectedAnchor(p.bisector.x, p.bisector.y);
+    assert(p.order === 'ccw', name + ' uses a new ordered measurement');
+    assert(p.anchor === expectedAnchor, `${name}: expected ${expectedAnchor}, got ${p.anchor}`);
+    assert(
+      Math.hypot(p.point.x - p.at.x, p.point.y - p.at.y) > p.radius,
+      name + ' outside the arc radius'
+    );
+    const radial = { x: p.point.x - p.at.x, y: p.at.y - p.point.y },
+      norm = Math.hypot(radial.x, radial.y);
+    // Arc-to-label projection is exact in the disk; the other charts warp long offsets slightly.
+    const angularTolerance = model === 'disk' ? 1e-10 : 0.2;
+    assert(
+      Math.abs(radial.x / norm - expectedScreenDirection[0]) < angularTolerance,
+      name + ' bisector x'
+    );
+    assert(
+      Math.abs(radial.y / norm - expectedScreenDirection[1]) < angularTolerance,
+      name + ' bisector y'
+    );
+    assert(p.tex.includes(`{${expectedAnchor}}{`), `${name}: the anchor reaches TikZ source`);
+    compileTikZ(`round116-${name}`, p.tex, true);
+
+    await page.evaluate(() => HyperFig.render());
+    await waitForInteraction(page);
+    const c = await canvas(id);
+    assert(c.anchor === expectedAnchor, `${name}: canvas anchor is ${c.anchor}`);
+    const corners = [
+      [c.box.left, c.box.top],
+      [c.box.left, c.box.bottom],
+      [c.box.right, c.box.top],
+      [c.box.right, c.box.bottom],
+    ];
+    assert(
+      corners.every(([x, y]) => Math.hypot(x - c.at.x, y - c.at.y) > c.arcRadius),
+      `${name}: canvas box outside arc radius`
+    );
+    const [vx, vy] = expectedScreenDirection;
+    if (vx < 0) assert(c.box.right <= c.at.x, `${name}: text extends left from the vertex`);
+    if (vx > 0) assert(c.box.left >= c.at.x, `${name}: text extends right from the vertex`);
+    if (vy < 0) assert(c.box.bottom <= c.at.y, `${name}: text extends up from the vertex`);
+    if (vy > 0) assert(c.box.top >= c.at.y, `${name}: text extends down from the vertex`);
+    assert(
+      !c.vertexLabel || disjoint(c.box, c.vertexLabel),
+      `${name}: vertex label does not overlap`
+    );
+    assert(!c.point || disjoint(c.box, c.point), `${name}: vertex mark does not overlap`);
+    return p;
+  };
+  const fixture = async (model) => {
+    await page.goto('file://' + path.join(root, 'hyperfig.html'));
+    await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+    if (model !== 'disk') await page.evaluate((m) => setModel(m), model);
+    await page.evaluate(() => document.fonts.ready);
+    await round104SettleView(page);
+    return page.evaluate(() => {
+      const A = HyperFig.constructPoint(H.C(0.4, 0)),
+        B = HyperFig.constructPoint(H.C(0, 0)),
+        C = HyperFig.constructPoint(H.C(0, 0.4));
+      const BA = newObject('geodesic', { parents: [B.id, A.id] }),
+        BC = newObject('geodesic', { parents: [B.id, C.id] });
+      HyperFig.render();
+      return { A: A.id, B: B.id, C: C.id, BA: BA.id, BC: BC.id };
+    });
+  };
+  const measureVertexCurves = async (ids) => {
+    await page.click('[data-tool="measure"]');
+    await page.selectOption('#measureMode', 'angle');
+    // Test the two-curve construction itself, separately from model-specific picking at endpoint intersections.
+    return page.evaluate(({ B, BC, BA }) => {
+      const o = addMeasurement([B, BC, BA], 'angle');
+      render();
+      return { id: o.id, parents: o.parents };
+    }, ids);
+  };
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      let ids = await fixture(model);
+      const three = await round115Measure(page, [ids.C, ids.B, ids.A]);
+      assert(
+        JSON.stringify(three.parents) === JSON.stringify([ids.C, ids.B, ids.A]),
+        model + ' real three-point selection order'
+      );
+      const example = await checkReflex(three.id, model, model + '-three-point');
+      if (model === 'disk') {
+        assert(example.anchor === 'north east', 'disk example has the requested northeast anchor');
+        assert(
+          example.point.x < example.at.x && example.point.y < example.at.y,
+          'disk example lies southwest of the vertex'
+        );
+      }
+
+      await page.evaluate((id) => {
+        objectById(id).show = false;
+      }, three.id);
+      const convexMeasurement = await round115Measure(page, [ids.A, ids.B, ids.C]);
+      const convex = await paper(convexMeasurement.id, model);
+      close(convex.value, Math.PI / 2, 1e-10, model + ' convex value');
+      assert(convex.anchor === 'west', model + ' convex anchor unchanged');
+      if (model === 'disk') {
+        assert(
+          Math.sign(convex.point.x - convex.at.x) > 0 &&
+            Math.sign(convex.point.y - convex.at.y) > 0,
+          'convex direction unchanged'
+        );
+        close(convex.point.x, 0.21625682391288584, 1e-12, 'convex x point unchanged');
+        close(convex.point.y, 0.21625682391288578, 1e-12, 'convex y point unchanged');
+      }
+
+      const custom = await page.evaluate((id) => {
+        const o = objectById(id);
+        o.show = true;
+        o.labelPosition = { x: -0.137, y: 0.163 };
+        const located = annotationItems(o, 'disk', true).find((x) => x.kind === 'label'),
+          expectedLocated = modelPoint(o.labelPosition);
+        const committedPosition = measurementLabelPoint(o, measureData(o), 'disk', true);
+        delete o.labelPosition;
+        o.labelOffset = { x: 0.11, y: -0.14 };
+        const offset = annotationItems(o, 'disk', true).find((x) => x.kind === 'label');
+        render();
+        return {
+          located,
+          expectedLocated,
+          committedPosition,
+          offset,
+          transform: document.querySelector(`#labelLayer [data-measure-label="${id}"]`).style
+            .transform,
+        };
+      }, three.id);
+      assert(
+        custom.located.anchor === 'base west' &&
+          custom.located.point.x === custom.expectedLocated.x &&
+          custom.located.point.y === custom.expectedLocated.y,
+        model + ' dragged absolute position unchanged'
+      );
+      assert(
+        custom.committedPosition.x === custom.expectedLocated.x &&
+          custom.committedPosition.y === custom.expectedLocated.y,
+        model + ' saved labelPosition maps exactly'
+      );
+      assert(
+        custom.offset.anchor === 'base west' && custom.transform === 'translate(0px, -100%)',
+        model + ' dragged offset and alignment unchanged'
+      );
+
+      const compat = await page.evaluate(({ A, B, C }) => {
+        const m = addMeasurement([C, B, A], 'angle');
+        delete m.angleOrder;
+        const legacy = annotationItems(m, 'disk', true).find((x) => x.kind === 'label');
+        const value = measureData(m).value;
+        const polygon = newObject('polygon', { parents: [A, B, C] }),
+          inner = addPolygonVertexAngle(polygon.id, B);
+        return {
+          value,
+          legacy,
+          inner: annotationItems(inner, 'disk', true).find((x) => x.kind === 'label'),
+          order: inner.angleOrder,
+        };
+      }, ids);
+      close(compat.value, Math.PI / 2, 1e-10, model + ' legacy value');
+      assert(
+        compat.legacy.anchor === 'west' &&
+          compat.inner.anchor === 'west' &&
+          compat.order === 'interior',
+        model + ' legacy and polygon placements unchanged'
+      );
+
+      ids = await fixture(model);
+      if (model === 'klein') {
+        const picked = await page.evaluate((id) => {
+          const [a, b] = resolve(id).geo.endpoints,
+            branch = screenPaths.get(id);
+          return { count: branch?.length, id: pickAtScreenPoint(toScreen(H.lerp(a, b, 0.75))) };
+        }, ids.BA);
+        assert(
+          picked.count === 1 && picked.id === ids.BA,
+          'visible Klein chord is registered for measurement picking'
+        );
+      }
+      const curves = await measureVertexCurves(ids);
+      assert(
+        JSON.stringify(curves.parents) === JSON.stringify([ids.B, ids.BC, ids.BA]),
+        model + ' real vertex-plus-curves selection order'
+      );
+      await checkReflex(curves.id, model, model + '-two-curves');
+    }
+
+    for (const [bisector, caseName] of [
+      [Math.PI / 4, 'northeast'],
+      [(3 * Math.PI) / 4, 'northwest'],
+      [(-3 * Math.PI) / 4, 'southwest'],
+      [-Math.PI / 4, 'southeast'],
+    ]) {
+      await page.goto('file://' + path.join(root, 'hyperfig.html'));
+      await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+      const id = await page.evaluate((bisector) => {
+        const v = HyperFig.constructPoint(H.C()),
+          c = HyperFig.constructPoint(
+            H.C(
+              0.4 * Math.cos(bisector - (3 * Math.PI) / 4),
+              0.4 * Math.sin(bisector - (3 * Math.PI) / 4)
+            )
+          ),
+          a = HyperFig.constructPoint(
+            H.C(
+              0.4 * Math.cos(bisector + (3 * Math.PI) / 4),
+              0.4 * Math.sin(bisector + (3 * Math.PI) / 4)
+            )
+          );
+        return addMeasurement([c.id, v.id, a.id], 'angle').id;
+      }, bisector);
+      await checkReflex(id, 'disk', caseName);
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

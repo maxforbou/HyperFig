@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Reflex angle labels now sit beyond the drawn arc along its bisector and extend away from the vertex on canvas and in TikZ, with quadrant-appropriate anchors. Convex, polygon-interior, legacy and dragged labels retain their earlier placement. Klein geodesic chords now register their paths for measurement picking.
+- Construction clicks now commit the actual pointer position used by previews, instead of relying on a potentially stale hover cursor. The preview regression checks wait for app rendering rather than imposing a two-second wall-clock timeout.
 - HyperTrig now preserves noncanonical ideal-vertex positions through solution values, drawing, identities, SVG/TikZ and Open in HyperFig, without replacing finite angles or inventing finite ideal-side lengths. HyperTrig also opens with the Data panel at the top.
 - Tiling interior right-clicks reach Add/Remove corona, Group tiling fields display rational parameter values numerically, and Escape after a pending polygon restores a working Tab path through the menus.
 - Measurement Label now replaces both the visible and exported annotation, and default compact-triangle angle labels avoid overlapping paper-space boxes.

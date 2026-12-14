@@ -450,11 +450,23 @@ function drawAnnotation(o, group, d) {
   // sees is its typesetting, placed over the canvas at the same point
   const labelAt = (s, txt, isTex) => {
     if (!Number.isFinite(s.x)) return;
+    const placement =
+        d.at &&
+        automaticReflexAngleLabelPlacement(
+          o,
+          d,
+          measurementLabelPoint(o, d, state.view.model, true),
+          modelPoint(d.at)
+        ),
+      x = s.x + (placement?.gapX ?? 6),
+      y = s.y + (placement?.gapY ?? -6);
     const t = el(
       'text',
       {
-        x: s.x + 6,
-        y: s.y - 6,
+        x,
+        y,
+        'text-anchor': placement?.textAnchor,
+        'dominant-baseline': placement?.baseline,
         fill: ink,
         'font-size': paint.labelSize || 12,
         class: 'label annotation-label measure-label',
@@ -474,8 +486,13 @@ function drawAnnotation(o, group, d) {
       div.dataset.measure = '1';
       div.dataset.measureLabel = o.id;
       div.dataset.annotation = '1';
-      div.dataset.sx = String(s.x + 6);
-      div.dataset.sy = String(s.y - 6);
+      div.dataset.sx = String(x);
+      div.dataset.sy = String(y);
+      if (placement) {
+        div.dataset.labelAnchor = placement.anchor;
+        div.dataset.labelTranslateX = placement.translateX;
+        div.dataset.labelTranslateY = placement.translateY;
+      }
       div.style.fontSize = (paint.labelSize || 12) + 'px';
       div.style.color = ink;
       div.title = 'Drag to move the value; double-click to reset its position';
@@ -608,8 +625,48 @@ function angleLabelPoint(d, ratio = 1) {
     mid = branch[Math.floor(branch.length / 2)];
   if (!mid) return d.anchor;
   const radial = H.unit(H.sub(mid, d.at)),
-    base = ((d.arcRadius || 0.2) + (9 * 2.54) / 72 / 3) * ratio;
+    gap = ((9 * 2.54) / 72 / 3) * ratio,
+    outside = d.angleOrder === 'ccw' && d.value > Math.PI && d.value <= 2 * Math.PI,
+    base = (d.arcRadius || 0.2) * (outside ? 1 : ratio) + gap;
   return H.add(d.at, H.scale(radial, base));
+}
+// A reflex label follows the bisector of its drawn sector, and its box extends away from the vertex. Only new
+// counterclockwise reflex angles use this: all other measurements keep the historical west anchor and alignment.
+function automaticReflexAngleLabelAnchor(o, d, point, vertex) {
+  if (
+    !vertex ||
+    o.angleOrder !== 'ccw' ||
+    o.labelOffset ||
+    o.labelPosition ||
+    !(d.kind === 'angle' && d.value > Math.PI && d.value <= 2 * Math.PI)
+  )
+    return null;
+  const horizontal = point.x - vertex.x,
+    vertical = point.y - vertex.y,
+    norm = Math.hypot(horizontal, vertical);
+  if (!Number.isFinite(norm) || !(norm > 0)) return null;
+  const horizontalAnchor =
+    horizontal > norm * 0.38 ? 'west' : horizontal < -norm * 0.38 ? 'east' : '';
+  const verticalAnchor = vertical > norm * 0.38 ? 'south' : vertical < -norm * 0.38 ? 'north' : '';
+  if (verticalAnchor && horizontalAnchor) return verticalAnchor + ' ' + horizontalAnchor;
+  return verticalAnchor || horizontalAnchor || null;
+}
+function automaticReflexAngleLabelPlacement(o, d, point, vertex) {
+  const anchor = automaticReflexAngleLabelAnchor(o, d, point, vertex);
+  if (!anchor) return null;
+  const right = anchor.includes('west'),
+    left = anchor.includes('east'),
+    down = anchor.startsWith('north'),
+    up = anchor.startsWith('south');
+  return {
+    anchor,
+    gapX: right ? 6 : left ? -6 : 0,
+    gapY: down ? 6 : up ? -6 : 0,
+    textAnchor: left ? 'end' : right ? 'start' : 'middle',
+    baseline: down ? 'hanging' : up ? 'auto' : 'middle',
+    translateX: left ? '-100%' : right ? '0' : '-50%',
+    translateY: down ? '0' : up ? '-100%' : '-50%',
+  };
 }
 // Default labels keep their paper size. Dragged labels carry {x,y} in the measurement's current Euclidean disk
 // frame. The angle bisector turns with either arm; lengths use their segment; areas use their centroid's axes.
