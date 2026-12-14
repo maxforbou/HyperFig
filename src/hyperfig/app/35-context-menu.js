@@ -129,6 +129,7 @@ function extendObjectToGeodesic(id) {
     g = newObject('geodesic', {
       parents: o.type === 'arc' ? o.parents.slice(1, 3) : [...o.parents],
       mode: o.mode === 'angleFrom' ? 'angleFrom' : 'through',
+      staticPoints: o.staticPoints?.slice(o.type === 'arc' ? 1 : 0, o.type === 'arc' ? 3 : 2),
       angle: o.angle,
       direction: o.direction,
       style: o.style,
@@ -736,6 +737,25 @@ const CONTEXT_ITEMS = [
     ],
   },
   { separator: 'Layer' },
+  () => {
+    const roots = selectionTopUnits(contextIds()).filter((id) => objectById(id)?.type === 'group');
+    if (figureEditingGroup || roots.length !== 1) return null;
+    const group = objectById(roots[0]);
+    return {
+      id: 'edit-figure-points',
+      label: group.figureKind ? 'Edit figure points' : 'Edit group points',
+      action: () => beginFigurePointEdit(roots[0]),
+    };
+  },
+  {
+    id: 'delete-point-keep',
+    when: () =>
+      contextIds().length === 1 &&
+      objectById(contextIds()[0])?.type === 'point' &&
+      keptDependents(contextIds()[0]).length > 0,
+    label: 'Delete point, keep dependents',
+    action: () => deletePointKeepDependents(contextIds()[0]),
+  },
   { id: 'delete', label: 'Delete', action: () => deleteSelection(contextIds()) },
 ];
 function sectionedContextItems() {
@@ -757,10 +777,11 @@ function sectionedContextItems() {
           'duplicate-selection',
           'group-selection',
           'ungroup-selection',
+          'edit-figure-points',
         ],
       ],
       ['Layer and visibility', ['layer', 'hide']],
-      ['Delete', ['delete']],
+      ['Delete', ['delete-point-keep', 'delete']],
     ],
     used = new Set(),
     out = [];
@@ -792,6 +813,8 @@ function sectionedContextItems() {
           'ungroup-selection',
           'layer',
           'hide',
+          'edit-figure-points',
+          'delete-point-keep',
           'delete',
         ].includes(item.id);
       if (ids ? ids.includes(item.id) : special) {
@@ -808,7 +831,9 @@ function sectionedContextItems() {
   return out;
 }
 function contextIds() {
-  return editTargets().map((o) => o.id);
+  return figureEditingGroup
+    ? [...selected].filter((id) => objectById(id))
+    : editTargets().map((o) => o.id);
 }
 function customColour() {
   const o = objectById(contextIds()[0]),
@@ -1064,7 +1089,7 @@ function openCanvasContextMenu(ev) {
   }
   if (!id || contextMenu) return;
   // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
-  const units = selectionUnits([id]);
+  const units = figureEditingMember(id) ? [id] : selectionUnits([id]);
   if (!(units.every((id) => selected.has(id)) && selected.size > 1)) selected = new Set(units);
   const ids = [...selected];
   openContextMenu(ev.clientX, ev.clientY, ids);

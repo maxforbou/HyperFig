@@ -1052,6 +1052,8 @@ function isometryTransform(o, stack) {
       return r.geo;
     },
     point = (id) => {
+      const fixed = o.staticPoints?.[o.parents.indexOf(id)];
+      if (fixed) return fixed;
       const r = resolve(id, stack);
       if (!r || !r.point) throw Error('Choose a point');
       return r.point;

@@ -7,6 +7,37 @@ const FIGURE_KINDS = [
   ['arrow', 'Arrow'],
 ];
 let figurePlacement = null;
+// This is presentation-only state: stored point visibility never changes, so exports never show handles.
+let figureEditingGroup = null;
+function figurePointEditActiveFor(o) {
+  return !!(
+    figureEditingGroup &&
+    objectById(figureEditingGroup)?.type === 'group' &&
+    groupDescendants(figureEditingGroup).has(o.id) &&
+    o.type === 'point'
+  );
+}
+function figureEditingMember(id) {
+  return figureEditingGroup && groupDescendants(figureEditingGroup).has(id);
+}
+function finishFigurePointEdit() {
+  if (!figureEditingGroup) return false;
+  figureEditingGroup = null;
+  selected.clear();
+  toolInstruction(nextToolInstruction());
+  schedule();
+  return true;
+}
+function beginFigurePointEdit(id) {
+  const root = outermostGroupRoots([id])[0];
+  if (!root) return false;
+  if (figurePlacement) cancelFigurePlacement(true);
+  figureEditingGroup = root;
+  selected.clear();
+  toolInstruction(nextToolInstruction());
+  schedule();
+  return true;
+}
 function figureName(kind) {
   return FIGURE_KINDS.find(([id]) => id === kind)?.[1] || 'Figure';
 }

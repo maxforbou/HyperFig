@@ -544,7 +544,7 @@ function exportSVG() {
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(
-      '.hit,.handle,[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
+      '.hit,.handle,[data-edit-handle],[data-preview],[data-selection-highlight],[data-gtri-ghost],[data-marquee],#selectionLayer'
     )
     .forEach((e) => e.remove());
   // the model boundary's clip keeps labels inside the disk; the export has no such frame
@@ -1362,6 +1362,14 @@ function bindUI() {
       finishPolygon();
       return;
     }
+    if (tool === 'select') {
+      const id = pickAtScreenPoint(pointerPos(e));
+      if (id && beginFigurePointEdit(id)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     if (tool === 'select' && !pickAtScreenPoint(pointerPos(e))) {
       e.preventDefault();
       fitView();
@@ -1881,6 +1889,12 @@ function bindUI() {
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && figureEditingGroup) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      finishFigurePointEdit();
+      return;
+    }
     if (e.key === 'Escape' && figurePlacement) {
       e.preventDefault();
       e.stopImmediatePropagation();

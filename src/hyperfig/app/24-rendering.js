@@ -593,7 +593,8 @@ function render() {
   }
   const layerGroup = el('g', { 'clip-path': 'url(#modelClip)' }, scene);
   for (const o of objectsInDrawOrder()) {
-    if (!o.visible || !layerOK(o)) continue;
+    const editHandle = figurePointEditActiveFor(o);
+    if ((!o.visible && !editHandle) || !layerOK(o)) continue;
     const r = resolve(o.id);
     if (!r || r.kind === 'error') {
       if (r) message((o.label || o.id) + ': ' + r.error, true);
@@ -605,7 +606,25 @@ function render() {
     if (r.kind === 'point') {
       const p = toScreen(r.point),
         paint = objectPaint(o);
-      if (Number.isFinite(p.x) && Number.isFinite(p.y)) pointMark(o, p, o.ideal ? over : group);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        const handle = pointMark(o, p, o.ideal ? over : group);
+        if (editHandle) {
+          for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
+            node.setAttribute('data-edit-handle', o.id);
+          el(
+            'circle',
+            {
+              cx: p.x,
+              cy: p.y,
+              r: 9,
+              fill: 'transparent',
+              class: 'handle',
+              'data-edit-handle': o.id,
+            },
+            group
+          );
+        }
+      }
       addLabel(o, group, r.point);
     } else if (r.kind === 'measure') {
       if (o.show && r.data) drawAnnotation(o, group, r.data);

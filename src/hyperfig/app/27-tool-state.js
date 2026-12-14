@@ -1,4 +1,6 @@
 function nextToolInstruction() {
+  if (figureEditingGroup)
+    return `Editing ${groupName(figureEditingGroup)} points: drag a handle or the head, Delete removes a joint, Escape finishes. Handles never appear in exports.`;
   if (figurePlacement)
     return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
   if (tool === 'tiling') return HINTS[tilingMode];
@@ -188,6 +190,7 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (figureEditingGroup && t !== tool) finishFigurePointEdit();
   if (figurePlacement) cancelFigurePlacement(true);
   if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);

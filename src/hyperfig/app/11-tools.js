@@ -339,7 +339,8 @@ const HINTS = {
   fundamental:
     'Choose Known surface or Glue my own polygon. Use the Group tab for coronas, systoles, wrapping and orbits. Reflection tilings are in Tiling.',
   label: 'Choose an object and enter a LaTeX-ish label.',
-  delete: 'Choose an object; its dependents are deleted too.',
+  delete:
+    'Choose an object; its dependents are deleted too. Right-click a point with dependents for Delete point, keep dependents: the point is removed, while each direct construction keeps that position as fixed data and remains independently editable. One Undo restores the point and every link.',
 };
 HINTS.regularPolygon =
   'Choose centre and first vertex, or centre and interior angle. Set Sides and, in angle mode, an angle from 0 up to the Euclidean bound. Place at centre uses circumradius 1 in first-vertex mode.';

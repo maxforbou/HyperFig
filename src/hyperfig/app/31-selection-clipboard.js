@@ -96,8 +96,34 @@ function ungroupSelection(ids = editTargets().map((o) => o.id)) {
 }
 function deleteSelection(ids = editTargets().map((o) => o.id)) {
   const before = snapshot();
-  for (const id of selectionWithGroupRoots(ids)) if (objectById(id)) deleteObject(id);
+  for (const id of figureEditingGroup ? ids : selectionWithGroupRoots(ids))
+    if (objectById(id)) deleteObject(id, !!figureEditingGroup);
+  if (figureEditingGroup && !objectById(figureEditingGroup)) figureEditingGroup = null;
   commit(before);
+}
+function keptDependents(id) {
+  return state.objects.filter((o) => o.type !== 'group' && o.parents.includes(id));
+}
+function deletePointKeepDependents(id) {
+  const point = objectById(id),
+    r = point?.type === 'point' && resolve(id);
+  if (!point || point.type !== 'point' || !r?.point || !keptDependents(id).length) return false;
+  const before = snapshot();
+  // Keep the parent slots, so each direct construction remains the same editable type.
+  // Its missing point is resolved from this fixed position rather than cascading the deletion.
+  for (const o of state.objects) {
+    if (o.type === 'group') o.parents = o.parents.filter((parent) => parent !== id);
+    else if (o.parents.includes(id)) {
+      if (!o.staticPoints) o.staticPoints = Array(o.parents.length).fill(null);
+      for (let i = 0; i < o.parents.length; i++)
+        if (o.parents[i] === id) o.staticPoints[i] = { ...r.point };
+    }
+  }
+  state.objects = state.objects.filter((o) => o.id !== id);
+  selected = new Set(keptDependents(id).map((o) => o.id));
+  commit(before);
+  message('Point deleted; each direct dependent retains a fixed copy of its position.');
+  return true;
 }
 function materializedParent(o) {
   const r = resolve(o.id),
@@ -213,6 +239,8 @@ let pastePlacement = null,
 
 function pastePointTransform(o, reference, target) {
   const t = diskTranslation(reference, target);
+  if (o.staticPoints)
+    o.staticPoints = o.staticPoints.map((point) => (point ? ISO.apply(t, point) : point));
   if (o.staticResult || o.freeGeometry) {
     const r = resolve(o.id);
     o.staticResult = r && transformResult(r, (z) => ISO.apply(t, z));

@@ -56,6 +56,30 @@ function freePointIdsForSelection(id) {
   for (const source of sources) visit(source);
   return [...out];
 }
+function staticPointRefsForSelection(id) {
+  const sources = selected.has(id) ? [...selected] : [id],
+    out = [],
+    seen = new Set();
+  const visit = (oid) => {
+    if (seen.has(oid)) return;
+    seen.add(oid);
+    const o = objectById(oid);
+    if (!o || o.type === 'isometry') return;
+    for (let i = 0; i < (o.staticPoints || []).length; i++)
+      if (o.staticPoints[i]) out.push({ o, index: i });
+    for (const parent of o.parents || []) visit(parent);
+  };
+  for (const source of sources) visit(source);
+  return out;
+}
+function writeFreePoint(point, q) {
+  if (point.ideal) q = H.unit(q);
+  else if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
+    q = H.scale(q, 0.999999 / H.abs(q));
+  point.x = numberExpr(q.x);
+  point.y = numberExpr(q.y);
+  if (point.staticPoint) point.staticPoint = { x: q.x, y: q.y };
+}
 function textTangentAt(o) {
   if (!o || !o.pin || o.pin.kind !== 'curve') return null;
   const r = resolve(o.pin.target),
@@ -194,6 +218,7 @@ function startDrag(ev) {
   let id = labelId || pickAtScreenPoint(p),
     o = objectById(id);
   if (!id) {
+    if (figureEditingGroup) finishFigurePointEdit();
     const additive = selectionModifier(ev);
     drag = {
       kind: 'marquee',
@@ -211,7 +236,7 @@ function startDrag(ev) {
   }
   if (o && layerLocked(o)) return message('Layer is locked.', true);
   const additive = selectionModifier(ev),
-    wanted = ev.altKey ? [id] : selectionUnits([id]),
+    wanted = ev.altKey || figureEditingMember(id) ? [id] : selectionUnits([id]),
     wasSelected = wanted.length > 0 && wanted.every((id) => selected.has(id));
   if (additive) {
     if (!wasSelected) selected = new Set([...selected, ...wanted]);
@@ -219,7 +244,7 @@ function startDrag(ev) {
   hoverCandidate = null;
   if (!outermostGroupRoots([id]).length)
     message('Object selected. Click another object to change the selection, or drag to move it.');
-  const roots = outermostGroupRoots([id]);
+  const roots = figureEditingMember(id) ? [] : outermostGroupRoots([id]);
   if (roots.length)
     message(
       ev.altKey
@@ -239,7 +264,7 @@ function startDrag(ev) {
     additive,
     wasSelected,
     initialSelection: wanted,
-    expandGroups: !ev.altKey,
+    expandGroups: !ev.altKey && !figureEditingMember(id),
   };
   if (labelId) {
     drag = { ...base, kind: 'label' };
@@ -273,7 +298,11 @@ function startDrag(ev) {
     schedule();
     return;
   }
-  drag = { ...base, movePoints: freePointIdsForSelection(id) };
+  drag = {
+    ...base,
+    movePoints: freePointIdsForSelection(id),
+    moveStaticPoints: staticPointRefsForSelection(id),
+  };
   $('canvas').setPointerCapture(ev.pointerId);
   schedule();
 }
@@ -395,25 +424,27 @@ function moveDrag(ev) {
       return;
     }
   }
-  if (drag.id && drag.movePoints && drag.movePoints.length) {
+  if (
+    drag.id &&
+    ((drag.movePoints && drag.movePoints.length) ||
+      (drag.moveStaticPoints && drag.moveStaticPoints.length))
+  ) {
     let delta = H.sub(z, drag.last);
     const clicked = objectById(drag.id);
     if (clicked && clicked.type === 'point' && !clicked.parents.length) {
-      let q = snapPoint(z, clicked.id).z;
-      if (state.view.model !== 'halfplane' && !clicked.ideal && H.abs(q) > 0.999999)
-        q = H.scale(q, 0.999999 / H.abs(q));
-      if (clicked.ideal) q = H.unit(q);
+      const q = snapPoint(z, clicked.id).z;
       delta = H.sub(q, pointValue(clicked));
     }
-    for (const id of drag.movePoints) {
+    for (const id of drag.movePoints || []) {
       const point = objectById(id);
-      if (!point) continue;
-      let q = H.add(pointValue(point), delta);
-      if (point.ideal) q = H.unit(q);
-      else if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
+      if (point) writeFreePoint(point, H.add(pointValue(point), delta));
+    }
+    for (const ref of drag.moveStaticPoints || []) {
+      const previous = ref.o.staticPoints[ref.index];
+      let q = H.add(previous, delta);
+      if (state.view.model !== 'halfplane' && H.abs(q) > 0.999999)
         q = H.scale(q, 0.999999 / H.abs(q));
-      point.x = numberExpr(q.x);
-      point.y = numberExpr(q.y);
+      ref.o.staticPoints[ref.index] = q;
     }
     drag.last = z;
     drag.moved = true;
