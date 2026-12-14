@@ -107,6 +107,19 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 
 `python3 scripts/check-lmfdb.py ACTIONS.json LMFDB.csv --gap /path/to/gap --output .scratch/lmfdb-report.json` compares the genuine triangle-group kernels rather than just group identifiers. The LMFDB CSV export needs `gen_vectors`; downloads and generated GAP inputs belong in `.scratch` and are not versioned. Further scope and interpretation caveats are in the References section of the documentation.
 
+## Other software for hyperbolic geometry
+
+HyperFig is for precise figures in papers and talks. These programs explore hyperbolic geometry in other ways.
+
+- [Cinderella](https://cinderella.de): interactive geometry software with built-in hyperbolic geometry (Windows, macOS, Linux; on the web through CindyJS).
+- [Basic hyperbolic tools](https://www.geogebra.org/m/ta6nsfcd) for GeoGebra: lines, segments, circles and distances in the Poincaré disk, from [Malin Christersson's pages on non-Euclidean geometry](https://www.malinc.se/noneuclidean/en/), which explain the disk and half-plane models.
+- [KaleidoTile](https://www.geometrygames.org/KaleidoTile/) by Jeff Weeks: tilings of the sphere, the Euclidean plane and the hyperbolic plane. His [Geometry Games](https://www.geometrygames.org) also include Hyperbolic Games.
+- [Tegula](https://github.com/husonlab/tegula): explores periodic 2D tilings from Delaney–Dress symbols, with databases of spherical, Euclidean and hyperbolic tilings.
+- [MagicTile](https://roice3.org/magictile) by Roice Nelson: permutation puzzles on hyperbolic tilings; his site also visualizes [hyperbolic honeycombs](https://hyperbolichoneycombs.org).
+- [HyperRogue](https://roguetemple.com/z/hyper/): a game played on the hyperbolic plane, and an engine for many non-Euclidean geometries.
+- [hypertiling](https://git.physik.uni-wuerzburg.de/hypertiling/hypertiling): a Python library that generates and plots hyperbolic tilings (archived).
+- [SnapPy](https://snappy.computop.org): hyperbolic structures on 3-manifolds.
+
 ## Licence
 
 MIT, © 2026 Maxime Fortier Bourque; see [LICENSE](LICENSE).
