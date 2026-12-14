@@ -1,5 +1,7 @@
 function constructionClick(ev) {
   const objectsBeforeAction = state.objects.length;
+  // Do not base a pending preview on a stale hover position (or on a missing synthetic move event).
+  lastPointer = pointerPos(ev);
   toolInstruction(nextToolInstruction());
   interactionMessage = false;
   if (suppressRecentreClick) {

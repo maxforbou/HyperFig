@@ -1111,6 +1111,7 @@ function drawKleinChord(o, parent, a, b) {
   const d = `M${sa.x.toFixed(2)} ${sa.y.toFixed(2)} L${sb.x.toFixed(2)} ${sb.y.toFixed(2)}`;
   el('path', { d, ...svgStyle(o), class: 'object', 'data-id': o.id }, parent);
   el('path', { d, class: 'hit', 'data-id': o.id }, parent);
+  screenPaths.set(o.id, [[a, b]]);
 }
 function polyKleinPath(vertices) {
   const pieces = [];
@@ -1513,7 +1514,9 @@ function layoutLabelLayer() {
       div.style.display = '';
       div.style.left = x + 'px';
       div.style.top = y + 'px';
-      div.style.transform = 'translate(0,-100%)';
+      div.style.transform = div.dataset.labelAnchor
+        ? `translate(${div.dataset.labelTranslateX},${div.dataset.labelTranslateY})`
+        : 'translate(0,-100%)';
       continue;
     }
     if (div.dataset.fs !== undefined) {

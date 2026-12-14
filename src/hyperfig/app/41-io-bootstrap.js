@@ -291,7 +291,9 @@ function annotationItems(o, model, tex) {
       point: p,
       text: customLabel && tex ? customLabel.tex : text,
       screenTex: tex ? undefined : customLabel?.tex || tlabel(name, val),
-      anchor: custom ? 'base west' : 'west',
+      anchor: custom
+        ? 'base west'
+        : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
       paint: annotationPaint(o),
