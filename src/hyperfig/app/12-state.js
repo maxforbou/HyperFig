@@ -19,6 +19,7 @@ function defaultAppSettings() {
     snap: true,
     autosave: true,
     showNewMeasurements: true,
+    helperPoints: 'hidden',
     style: {
       pointSize: 2.5,
       pointShape: 'disk',

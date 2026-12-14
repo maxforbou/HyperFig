@@ -236,7 +236,10 @@ function startDrag(ev) {
   }
   if (o && layerLocked(o)) return message('Layer is locked.', true);
   const additive = selectionModifier(ev),
-    wanted = ev.altKey || figureEditingMember(id) ? [id] : selectionUnits([id]),
+    wanted =
+      ev.altKey || figureEditingMember(id) || (o && helperPointHandleActiveFor(o))
+        ? [id]
+        : selectionUnits([id]),
     wasSelected = wanted.length > 0 && wanted.every((id) => selected.has(id));
   if (additive) {
     if (!wasSelected) selected = new Set([...selected, ...wanted]);
@@ -244,7 +247,10 @@ function startDrag(ev) {
   hoverCandidate = null;
   if (!outermostGroupRoots([id]).length)
     message('Object selected. Click another object to change the selection, or drag to move it.');
-  const roots = figureEditingMember(id) ? [] : outermostGroupRoots([id]);
+  const roots =
+    figureEditingMember(id) || (o && helperPointHandleActiveFor(o))
+      ? []
+      : outermostGroupRoots([id]);
   if (roots.length)
     message(
       ev.altKey
@@ -264,7 +270,8 @@ function startDrag(ev) {
     additive,
     wasSelected,
     initialSelection: wanted,
-    expandGroups: !ev.altKey && !figureEditingMember(id),
+    helperRoots: [...helperHandleIds()],
+    expandGroups: !ev.altKey && !figureEditingMember(id) && !(o && helperPointHandleActiveFor(o)),
   };
   if (labelId) {
     drag = { ...base, kind: 'label' };

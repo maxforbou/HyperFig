@@ -117,7 +117,12 @@ function pickAtScreenPoint(p) {
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()
-      .filter((o) => (o.visible || figurePointEditActiveFor(o)) && layerOK(o) && !layerLocked(o))
+      .filter(
+        (o) =>
+          (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) &&
+          layerOK(o) &&
+          !layerLocked(o)
+      )
       .map((o) => o.id);
   let pointId = null,
     pd = tolPoint;
@@ -207,7 +212,12 @@ function pickCandidatesAtScreenPoint(p) {
     rank = [],
     drawOrder = objectsInDrawOrder();
   for (const o of drawOrder) {
-    if (!o.visible || !layerOK(o) || layerLocked(o)) continue;
+    if (
+      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
+      !layerOK(o) ||
+      layerLocked(o)
+    )
+      continue;
     const r = resolve(o.id);
     if (!r) continue;
     let priority = 3,

@@ -31,6 +31,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Added hidden, unlabelled helper points by default for construction clicks on empty space, faint selected/hovered defining-point handles for editing, Show point with consecutive naming, and a persistent **New helper points: hidden (default) / shown** setting. Intentional points and saved-scene visibility and labels remain unchanged, and helpers never export.
 - Added **Delete point, keep dependents** to point context menus: direct constructions retain fixed positions, circles remain editable by centre and radius, and one Undo restores every removed link.
 - Added in-place point editing for any group: double-click or use Edit figure/group points, drag hidden joints, move the stick figure’s head by its circle, or delete individual joints with ordinary or dependent-preserving deletion. Handles remain hidden in every export.
 - Added **Insert → Figure**: original chiral stick figure, flag, letter F and half-headed arrow drawings for illustrating isometries. They follow the cursor, have a hyperbolic size parameter, arrive as one selected group with hidden construction points, share the Group tab and all ordinary isometries, and survive undo, JSON, editable SVG, TikZ and SVG without a special figure type. Empty-canvas right-click offers the same choices.

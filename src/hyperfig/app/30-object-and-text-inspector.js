@@ -39,10 +39,17 @@ function updateObjectList() {
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent =
-      o.type === 'isometry' ? ISOMETRY_TYPES[o.mode] : regularPolygonDescription(o) || o.type;
+      o.type === 'isometry'
+        ? ISOMETRY_TYPES[o.mode]
+        : o.helperPoint
+          ? o.visible
+            ? 'helper point'
+            : 'helper, hidden'
+          : regularPolygonDescription(o) || o.type;
     const eye = toggle(o.visible ? '◉' : '○', () => {
+      if (!o.visible) return showPointAndName(o.id);
       const before = snapshot();
-      o.visible = !o.visible;
+      o.visible = false;
       commit(before);
     });
     objectIconButton(eye, o, 'visibility', o.visible);
@@ -86,6 +93,7 @@ function updateObjectList() {
         o.visible = !o.visible;
         for (const id of groupDescendants(o.id)) {
           const part = objectById(id);
+          if (part?.type === 'point' && !part.visible && o.visible) showPointAndName(id, false);
           if (part) part.visible = o.visible;
         }
         commit(before);

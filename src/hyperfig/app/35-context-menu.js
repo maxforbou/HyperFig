@@ -105,6 +105,7 @@ function trimClick(ev, projected) {
       x: numberExpr(projected.x),
       y: numberExpr(projected.y),
       ideal: Math.abs(H.abs(projected) - 1) < 1e-7,
+      ...helperPointProps(),
     });
     pointId = point.id;
   }
@@ -604,6 +605,15 @@ const CONTEXT_ITEMS = [
   { separator: 'View' },
   { id: 'label', label: 'Label', action: () => setLabelDialog() },
   {
+    id: 'show-point',
+    when: () =>
+      contextIds().length === 1 &&
+      objectById(contextIds()[0])?.type === 'point' &&
+      !objectById(contextIds()[0]).visible,
+    label: 'Show point',
+    action: () => showPointAndName(contextIds()[0]),
+  },
+  {
     id: 'reset-label-position',
     when: () =>
       contextIds().some((id) => {
@@ -764,7 +774,7 @@ function sectionedContextItems() {
       .filter((entry) => entry && !entry.separator),
     groups = [
       ['Style', ['colour', 'thickness', 'dash', 'fill', 'points', 'style']],
-      ['Labels', ['label', 'reset-label-position']],
+      ['Labels', ['label', 'show-point', 'reset-label-position']],
       ['Centring', ['centre-here', 'centre-selection']],
       ['Actions', null],
       ['Stacking', ['bring-front', 'bring-forward', 'send-backward', 'send-back']],
@@ -798,6 +808,7 @@ function sectionedContextItems() {
           'points',
           'style',
           'label',
+          'show-point',
           'reset-label-position',
           'centre-here',
           'centre-selection',
@@ -831,9 +842,10 @@ function sectionedContextItems() {
   return out;
 }
 function contextIds() {
-  return figureEditingGroup
-    ? [...selected].filter((id) => objectById(id))
-    : editTargets().map((o) => o.id);
+  const ids = [...selected].filter((id) => objectById(id));
+  if (figureEditingGroup) return ids;
+  if (ids.length === 1 && helperPointHandleActiveFor(objectById(ids[0]))) return ids;
+  return editTargets().map((o) => o.id);
 }
 function customColour() {
   const o = objectById(contextIds()[0]),
@@ -1089,7 +1101,10 @@ function openCanvasContextMenu(ev) {
   }
   if (!id || contextMenu) return;
   // Selection first, then the menu: the menu's target list is passed in, so no re-render happens under it.
-  const units = figureEditingMember(id) ? [id] : selectionUnits([id]);
+  const units =
+    figureEditingMember(id) || (objectById(id) && helperPointHandleActiveFor(objectById(id)))
+      ? [id]
+      : selectionUnits([id]);
   if (!(units.every((id) => selected.has(id)) && selected.size > 1)) selected = new Set(units);
   const ids = [...selected];
   openContextMenu(ev.clientX, ev.clientY, ids);
