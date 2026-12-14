@@ -79,26 +79,31 @@ function makeFigureTemplate(kind, radius = 0.5) {
       neck = P(0, 0.36),
       hip = P(0, -0.2),
       // Egyptian-dance arms: upper arms level with the shoulder, one forearm up, one down,
-      // and both flat hands pointing the same way (left), so a reflection is easy to spot.
+      // and both flat hands pointing outward. Symmetric legs whose feet both point
+      // toward the raised hand (right), so a reflection is easy to spot.
       shoulder = P(0, 0.192),
-      raisedElbow = P(-0.24, 0.192),
-      raisedWrist = P(-0.24, 0.54),
-      raisedFingers = P(-0.37, 0.54),
-      loweredElbow = P(0.24, 0.192),
-      loweredWrist = P(0.24, -0.12),
-      loweredFingers = P(0.11, -0.12),
-      leftKnee = P(-0.2, -0.46),
-      leftFoot = P(-0.31, -0.51),
-      rightKnee = P(0.22, -0.5),
-      sidewaysFoot = P(0.4, -0.43),
+      raisedElbow = P(0.24, 0.192),
+      raisedWrist = P(0.24, 0.54),
+      raisedFingers = P(0.37, 0.54),
+      loweredElbow = P(-0.24, 0.192),
+      loweredWrist = P(-0.24, -0.12),
+      loweredFingers = P(-0.37, -0.12),
+      leftKnee = P(-0.14, -0.42),
+      leftAnkle = P(-0.2, -0.62),
+      leftToe = P(-0.07, -0.62),
+      rightKnee = P(0.14, -0.42),
+      rightAnkle = P(0.2, -0.62),
+      rightToe = P(0.33, -0.62),
       head = P(0, 0.36 + normalizedHeadGap);
     line(neck, hip);
     line(shoulder, raisedElbow);
     line(shoulder, loweredElbow);
     line(hip, leftKnee);
-    line(leftKnee, leftFoot);
+    line(leftKnee, leftAnkle);
+    line(leftAnkle, leftToe);
     line(hip, rightKnee);
-    line(rightKnee, sidewaysFoot);
+    line(rightKnee, rightAnkle);
+    line(rightAnkle, rightToe);
     line(raisedElbow, raisedWrist);
     line(raisedWrist, raisedFingers);
     line(loweredElbow, loweredWrist);
@@ -113,7 +118,7 @@ function makeFigureTemplate(kind, radius = 0.5) {
         style: 'main',
       })
     );
-    orientation = [raisedFingers.id, leftKnee.id, leftFoot.id];
+    orientation = [raisedFingers.id, leftKnee.id, leftToe.id];
   } else if (kind === 'flag') {
     const base = P(-0.48, -0.58),
       top = P(-0.48, 0.65),

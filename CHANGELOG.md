@@ -9,7 +9,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ### Fixed
 - The Objects list now uses all free remaining panel height before scrolling, while short lists retain their natural height.
 - Circle images under hyperbolic isometries now preserve the exact transformed hyperbolic centre and radius instead of using an ill-conditioned three-sample chart-space refit.
-- Corrected the inserted stick figure’s neck/head tangency, Size-scaled head radius and arms (now an Egyptian-dance pose: forearms up and down, both hands pointing the same way), and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
+- Corrected the inserted stick figure’s neck/head tangency, Size-scaled head radius and arms (now an Egyptian-dance pose facing right: forearms up and down, hands pointing outward, symmetric legs with both feet pointing toward the raised hand), and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
 - Header menus remain reachable and correctly positioned when the header scrolls horizontally.
 - Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
 - Switching models clears pending construction ghosts without changing the pending steps or scene history.
