@@ -78,14 +78,22 @@ function statusHint(t) {
 }
 // New measurements follow the persistent figure-visibility default. They are selected in the Measurements tab.
 // The name is shown with the measurement annotation; the name toggle clears it.
-function addMeasurement(parents, mode) {
+function addMeasurement(parents, mode, options = {}) {
   const before = snapshot(),
+    ordered =
+      parents.length >= 3 &&
+      measureKind(
+        parents.map((id) => resolve(id)),
+        mode
+      ) === 'angle',
     o = newObject('measure', {
       parents,
       mode,
       show: appSettings.showNewMeasurements,
       annotateName: true,
       style: 'measurement',
+      ...(ordered ? { angleOrder: 'ccw' } : {}),
+      ...options,
     }),
     d = measureData(o);
   if (d.kind === 'unsupported') {
@@ -257,11 +265,26 @@ function pickFromEvent(ev) {
     p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
   return { id: pickAtScreenPoint(p), p };
 }
+function polygonVertexAtEvent(polygon, ev) {
+  const rect = $('canvas').getBoundingClientRect(),
+    p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  return pickCandidatesAtScreenPoint(p).find(
+    (id) => polygon?.parents.includes(id) && objectById(id)?.type === 'point'
+  );
+}
 function measureClick(ev) {
   reconcileMeasurementPicks();
   if (measureAnglePolygonId && measurePlan() === 'angle') {
+    const polygon = objectById(measureAnglePolygonId),
+      // The polygon's broad SVG hit path covers its vertices, so use the geometric point priority instead.
+      vertexId = polygonVertexAtEvent(polygon, ev);
+    if (vertexId) {
+      if (addPolygonVertexAngle(polygon.id, vertexId)) {
+        keepPolygonForNextAngle(polygon.id);
+        return;
+      }
+    }
     const picked = pickFromEvent(ev),
-      polygon = objectById(measureAnglePolygonId),
       point = objectById(picked.id);
     if (!point) {
       steps = [];
@@ -328,7 +351,9 @@ function measureClick(ev) {
           'Angle: choose a point on one ray, the vertex, then a point on the other ray. Or choose a polygon.'
         );
       steps.push(id);
-      statusHint('Choose the vertex, then a point on the other ray, two curves, or a polygon.');
+      statusHint(
+        'Choose the vertex, then a point on the other ray or two curves, counterclockwise from the first choice.'
+      );
       return;
     }
     if (steps.length === 1 && objectById(steps[0])?.type === 'polygon') {
@@ -349,7 +374,9 @@ function measureClick(ev) {
     if (kind === 'point') {
       steps.push(id);
       if (steps.length === 2 && steps.every((id) => resolve(id).kind === 'point')) {
-        statusHint('Choose a point on the other ray to complete the three-point angle.');
+        statusHint(
+          'Choose a point on the other ray to complete the angle counterclockwise from the first choice.'
+        );
         return;
       }
       addMeasurement([...steps], 'angle');
@@ -364,7 +391,9 @@ function measureClick(ev) {
       return reset('Choose a point on the other ray, not a curve.');
     if (steps.length === 1 && objectById(steps[0])?.type === 'point') {
       steps.push(id);
-      statusHint('Choose the second curve through the vertex.');
+      statusHint(
+        'Choose the second curve through the vertex, counterclockwise from the first choice.'
+      );
       schedule();
       return;
     }

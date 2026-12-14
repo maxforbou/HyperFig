@@ -23,6 +23,9 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- Added exact, dashed previews while completing Perpendicular, Horocycle, Arc, Common perpendicular, coordinate-grid, midpoint, transformation and isometry constructions; three-point Circle previews now use the actual circumcircle. Temporary previews never create scene objects or history.
+- Edit now shows Undo and Redo at the top, organized clipboard, grouping and stacking sections; File includes Save As with Ctrl/Cmd+Shift+S. Right-click menus group style, label, centring, object actions, stacking, clipboard, visibility and Delete.
+- Side tabs are ordered Select, Group, Measure, Objects, Isometries, Layers, Styles, Settings, with matching keyboard navigation and last-tab restoration.
 - Free Polygon now previews placed sides, the rubber band and a faint closing side as dashed geodesics in every model, including the snapped cursor and ideal endpoints.
 - Right-clicking a regular tiling, triangle tiling, Group domain or vertex-corona orbit offers guarded Add corona and Remove corona commands, preserving identities, styling and links in one undo step.
 - Shift+C recentres on the pointer while the view is over the canvas, using the same animation and undo entry as Centre on selection. Ctrl/Cmd+V places a ghosted copy at the cursor and commits on click, with Escape/right-click cancellation; Ctrl/Cmd+Shift+V and Paste in place retain the original behaviour.
@@ -37,6 +40,9 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
+- Ordered angle measurements sweep counterclockwise from the first choice around the vertex, including three-point and vertex-plus-curves routes. The same sector drives canvas and TikZ arcs; new scenes store `angleOrder: "ccw"`, while old scenes without it keep their previous sector. Automatic two-curve and bulk polygon-interior measurements retain their interior angles.
+- Renamed Paste to `Paste at cursor` throughout the UI and docs. Its Edit and context actions begin ghost placement at the last canvas anchor instead of silently pasting at the copied coordinates. Paste in place remains distinct.
+- Custom measurement Labels follow the name/value toggle: `α = value` when enabled, and `α` alone when disabled, while preserving decimal or exact formatting on screen and in TikZ. Choosing a HyperTrig preset keeps the first Data field visible.
 - Tiling and orbit counts now use Coronas, distinct from drawing layers; old scenes and internal JSON keys remain unchanged. Legacy reflection tiling retains its Reflection depth label.
 - Typeset HyperTrig's mathematical figure labels and the shared generalized-triangle diagrams in KaTeX, with their side colours, measurement colours and dark-mode halos retained. HyperTrig SVG exports include the fonts and native SVG glyphs needed to display those labels offline.
 - Made TikZ exports hand-readable and easy to edit: named shared coordinates, semantic object macros, compact four-decimal numbers, indented paths, comments identifying each object and its owner, and preambles limited to the macros, styles, libraries and packages the figure uses. Inline macros now survive repeated picture inclusion, while all export dialog options continue to work.

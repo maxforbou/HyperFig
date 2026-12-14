@@ -24,6 +24,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .menu-list button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;text-align:left;border:0;background:transparent;padding:5px 7px;border-radius:4px}
 .menu-list button:hover,.menu-list button:focus-visible{background:var(--sel);color:var(--accent);outline:none}
 .menu-list .shortcut{color:var(--muted);font:10px ui-monospace,monospace}
+.menu-list .menu-separator{border-top:1px solid var(--line);margin:3px 4px;flex:none}
 .segmented{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--button);flex:none}
 .segmented button{display:flex;align-items:center;gap:4px;border:0;border-radius:0;padding:3px 7px;background:transparent;color:var(--muted);font-size:12px}
 .segmented button+button{border-left:1px solid var(--line)}
@@ -341,19 +342,24 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <button role="menuitem" id="newBtn" data-action="new">New<span class="shortcut">Alt+N</span></button>
      <button role="menuitem" id="openBtn" data-action="open">Open<span class="shortcut">Ctrl+O</span></button>
      <button role="menuitem" id="saveBtn" data-action="save">Save<span class="shortcut">Ctrl+S</span></button>
-     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As</button>
+     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As<span class="shortcut">Ctrl+Shift+S</span></button>
     </div>
    </div>
    <div class="menu">
     <button class="menubtn" id="menuBtn-edit" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-edit" data-menu="edit" data-description="Copy, paste and organize selections">Edit</button>
     <div class="menu-list" role="menu" id="menuList-edit" aria-labelledby="menuBtn-edit" hidden>
+     <button role="menuitem" id="menuUndoBtn" data-action="undo">Undo<span class="shortcut">Ctrl+Z</span></button>
+     <button role="menuitem" id="menuRedoBtn" data-action="redo">Redo<span class="shortcut">Ctrl+Shift+Z</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="copyBtn" data-action="copy">Copy<span class="shortcut">Ctrl+C</span></button>
      <button role="menuitem" id="cutBtn" data-action="cut">Cut<span class="shortcut">Ctrl+X</span></button>
-     <button role="menuitem" id="pasteBtn" data-action="paste">Paste<span class="shortcut">Ctrl+V</span></button>
+     <button role="menuitem" id="pasteBtn" data-action="paste">Paste at cursor<span class="shortcut">Ctrl+V</span></button>
      <button role="menuitem" id="pastePlaceBtn" data-action="paste-place">Paste in place<span class="shortcut">Ctrl+Shift+V</span></button>
      <button role="menuitem" id="duplicateBtn" data-action="duplicate">Duplicate<span class="shortcut">Ctrl+D</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="groupBtn" data-action="group">Group<span class="shortcut">Ctrl+G</span></button>
      <button role="menuitem" id="ungroupBtn" data-action="ungroup">Ungroup<span class="shortcut">Ctrl+Shift+G</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="bringFrontBtn" data-action="bring-front">Bring to front<span class="shortcut">Ctrl+Shift+]</span></button>
      <button role="menuitem" id="bringForwardBtn" data-action="bring-forward">Bring forward<span class="shortcut">Ctrl+]</span></button>
      <button role="menuitem" id="sendBackwardBtn" data-action="send-backward">Send backward<span class="shortcut">Ctrl+[</span></button>
@@ -364,7 +370,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
     <button class="menubtn" id="menuBtn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-export" data-menu="export" data-description="Export TikZ, SVG or Print / PDF">Export</button>
     <div class="menu-list" role="menu" id="menuList-export" aria-labelledby="menuBtn-export" hidden>
      <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ<span class="shortcut">Ctrl+Shift+E</span></button>
-     <button role="menuitem" id="svgBtn" data-action="svg">SVG<span class="shortcut">Ctrl+Shift+S</span></button>
+     <button role="menuitem" id="svgBtn" data-action="svg">SVG</button>
      <button role="menuitem" id="pngBtn" data-action="png">PNG</button>
      <button role="menuitem" id="copyTikZBtn" data-action="copy-tikz">Copy TikZ</button>
      <button role="menuitem" id="copySvgBtn" data-action="copy-svg">Copy SVG</button>
@@ -478,11 +484,11 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
   <button class="tab" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="false" tabindex="-1" data-tab="selection" title="Selection">Select</button>
   <button class="tab" role="tab" id="tab-group" aria-controls="panel-group" aria-selected="false" tabindex="-1" data-tab="group" title="Group actions and quotient figures">Group</button>
-  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers" title="Layers">Layers</button>
   <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tab="measurements" title="Measurements">Measure</button>
-  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles" title="Styles">Styles</button>
-  <button class="tab" role="tab" id="tab-isometries" aria-controls="panel-isometries" aria-selected="false" tabindex="-1" data-tab="isometries" title="Isometries">Isometries</button>
   <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tab="objects" title="Objects">Objects</button>
+  <button class="tab" role="tab" id="tab-isometries" aria-controls="panel-isometries" aria-selected="false" tabindex="-1" data-tab="isometries" title="Isometries">Isometries</button>
+  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers" title="Layers">Layers</button>
+  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles" title="Styles">Styles</button>
   <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings" title="Settings">Settings</button>
  </div>
  <div class="tabpanels">
@@ -16670,7 +16676,7 @@ function reconcileMeasurementPicks() {
   if (pendingSegment && !objectById(pendingSegment)) pendingSegment = null;
   if (steps.some((id) => !objectById(id))) steps = [];
 }
-function addPolygonVertexAngle(polygonId, pointId) {
+function addPolygonVertexAngle(polygonId, pointId, options = {}) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),
     point = pointId && resolve(pointId)?.point;
@@ -16680,7 +16686,7 @@ function addPolygonVertexAngle(polygonId, pointId) {
     index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
-    measurement = addMeasurement(parents, 'angle');
+    measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
   if (measurement) keepPolygonForNextAngle(polygonId);
   return measurement;
 }
@@ -16696,7 +16702,8 @@ function measureAllPolygonAngles(polygonId) {
   for (let i = 0; i < r.points.length; i++) {
     const measurement = addPolygonVertexAngle(
       polygonId,
-      polygon.parents[(i + 1) % r.points.length]
+      polygon.parents[(i + 1) % r.points.length],
+      { angleOrder: 'interior' }
     );
     if (measurement) made.push(measurement.id);
   }
@@ -16792,14 +16799,22 @@ function statusHint(t) {
 }
 // New measurements follow the persistent figure-visibility default. They are selected in the Measurements tab.
 // The name is shown with the measurement annotation; the name toggle clears it.
-function addMeasurement(parents, mode) {
+function addMeasurement(parents, mode, options = {}) {
   const before = snapshot(),
+    ordered =
+      parents.length >= 3 &&
+      measureKind(
+        parents.map((id) => resolve(id)),
+        mode
+      ) === 'angle',
     o = newObject('measure', {
       parents,
       mode,
       show: appSettings.showNewMeasurements,
       annotateName: true,
       style: 'measurement',
+      ...(ordered ? { angleOrder: 'ccw' } : {}),
+      ...options,
     }),
     d = measureData(o);
   if (d.kind === 'unsupported') {
@@ -16971,11 +16986,26 @@ function pickFromEvent(ev) {
     p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
   return { id: pickAtScreenPoint(p), p };
 }
+function polygonVertexAtEvent(polygon, ev) {
+  const rect = $('canvas').getBoundingClientRect(),
+    p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  return pickCandidatesAtScreenPoint(p).find(
+    (id) => polygon?.parents.includes(id) && objectById(id)?.type === 'point'
+  );
+}
 function measureClick(ev) {
   reconcileMeasurementPicks();
   if (measureAnglePolygonId && measurePlan() === 'angle') {
+    const polygon = objectById(measureAnglePolygonId),
+      // The polygon's broad SVG hit path covers its vertices, so use the geometric point priority instead.
+      vertexId = polygonVertexAtEvent(polygon, ev);
+    if (vertexId) {
+      if (addPolygonVertexAngle(polygon.id, vertexId)) {
+        keepPolygonForNextAngle(polygon.id);
+        return;
+      }
+    }
     const picked = pickFromEvent(ev),
-      polygon = objectById(measureAnglePolygonId),
       point = objectById(picked.id);
     if (!point) {
       steps = [];
@@ -17042,7 +17072,9 @@ function measureClick(ev) {
           'Angle: choose a point on one ray, the vertex, then a point on the other ray. Or choose a polygon.'
         );
       steps.push(id);
-      statusHint('Choose the vertex, then a point on the other ray, two curves, or a polygon.');
+      statusHint(
+        'Choose the vertex, then a point on the other ray or two curves, counterclockwise from the first choice.'
+      );
       return;
     }
     if (steps.length === 1 && objectById(steps[0])?.type === 'polygon') {
@@ -17063,7 +17095,9 @@ function measureClick(ev) {
     if (kind === 'point') {
       steps.push(id);
       if (steps.length === 2 && steps.every((id) => resolve(id).kind === 'point')) {
-        statusHint('Choose a point on the other ray to complete the three-point angle.');
+        statusHint(
+          'Choose a point on the other ray to complete the angle counterclockwise from the first choice.'
+        );
         return;
       }
       addMeasurement([...steps], 'angle');
@@ -17078,7 +17112,9 @@ function measureClick(ev) {
       return reset('Choose a point on the other ray, not a curve.');
     if (steps.length === 1 && objectById(steps[0])?.type === 'point') {
       steps.push(id);
-      statusHint('Choose the second curve through the vertex.');
+      statusHint(
+        'Choose the second curve through the vertex, counterclockwise from the first choice.'
+      );
       schedule();
       return;
     }
@@ -19460,16 +19496,19 @@ function syncUI() {
 const TAB_IDS = [
   'selection',
   'group',
-  'layers',
   'measurements',
-  'styles',
-  'isometries',
   'objects',
+  'isometries',
+  'layers',
+  'styles',
   'settings',
 ];
 function showTab(name, focus = false) {
   if (!TAB_IDS.includes(name)) name = 'layers';
   activeTab = name;
+  try {
+    localStorage.setItem('hyperfig.activeTab', activeTab);
+  } catch (e) {}
   for (const t of document.querySelectorAll('[data-tab]')) {
     const on = t.dataset.tab === name;
     t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -19484,6 +19523,10 @@ function showTab(name, focus = false) {
   schedule();
 }
 function initTabs() {
+  try {
+    const saved = localStorage.getItem('hyperfig.activeTab');
+    if (TAB_IDS.includes(saved)) activeTab = saved;
+  } catch (e) {}
   const strip = document.querySelector('[data-tabstrip]');
   strip.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-tab]');
@@ -19519,6 +19562,18 @@ function setModel(model) {
           : 'Upper half-plane'
   );
 }
+function syncEditMenuAvailability() {
+  const ids = contextIds(),
+    selectedUnits = selectionUnits(ids),
+    hasGroup = selectionTopUnits(ids).some((id) => objectById(id)?.type === 'group'),
+    hasClipboard = !!readClipboard()?.objects?.length;
+  if ($('menuUndoBtn')) $('menuUndoBtn').disabled = !history.length && !nudgeBurst;
+  if ($('menuRedoBtn')) $('menuRedoBtn').disabled = !future.length;
+  for (const id of ['copyBtn', 'cutBtn', 'duplicateBtn']) $(id).disabled = !ids.length;
+  for (const id of ['pasteBtn', 'pastePlaceBtn']) $(id).disabled = !hasClipboard;
+  $('groupBtn').disabled = selectedUnits.length < 2;
+  $('ungroupBtn').disabled = !hasGroup;
+}
 function syncHeader() {
   const ml = $('modelLabel');
   if (ml)
@@ -19543,6 +19598,8 @@ function syncHeader() {
     b.setAttribute('aria-pressed', b.dataset.model === state.view.model ? 'true' : 'false');
   if ($('undoBtn')) $('undoBtn').disabled = !history.length && !nudgeBurst;
   if ($('redoBtn')) $('redoBtn').disabled = !future.length;
+  syncStackingControls();
+  syncEditMenuAvailability();
 }
 function openDocs(anchor = '') {
   window.open('docs.html' + (anchor ? '#' + anchor : ''), '_blank', 'noopener');
@@ -19560,6 +19617,7 @@ function closeMenus(focusButton = false) {
 function openMenu(name, focusFirst = true) {
   closeMenus();
   syncStackingControls();
+  syncEditMenuAvailability();
   const btn = document.getElementById('menuBtn-' + name),
     list = document.getElementById('menuList-' + name);
   if (!btn || !list) return;
@@ -20182,13 +20240,63 @@ function previewShapeAtCentre() {
     renderCache = previousCache;
   }
 }
+function withConstructionPreview(spec, cursor, draw) {
+  const savedState = state,
+    previousCache = renderCache;
+  try {
+    state = { ...savedState, objects: [...savedState.objects] };
+    const cursorId = '__construction_cursor__',
+      id = '__construction_preview__';
+    // Factory specs may create linked geometry while being evaluated, so the cursor must already exist.
+    if (typeof spec === 'function' || spec.parents.includes('@cursor'))
+      state.objects.push({
+        id: cursorId,
+        type: 'point',
+        staticPoint: cursor,
+        parents: [],
+        label: '',
+        visible: false,
+        style: 'main',
+      });
+    const definition = typeof spec === 'function' ? spec() : spec,
+      parents = definition.parents.map((parent) => (parent === '@cursor' ? cursorId : parent)),
+      object = { ...definition, id, parents, label: '', visible: true };
+    state.objects.push(object);
+    const result = resolve(id);
+    if (!result || result.kind === 'error') return false;
+    draw(result, object);
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    state = savedState;
+    renderCache = previousCache;
+  }
+}
 function drawConstructionGhost(over) {
   if (
     !lastPointer ||
-    !steps.length ||
-    !['geodesic', 'segment', 'ray', 'circle', 'hypercycle', 'bisector', 'angleBisector'].includes(
-      tool
-    )
+    (!steps.length && !isoCreator?.refs.length) ||
+    ![
+      'geodesic',
+      'segment',
+      'ray',
+      'circle',
+      'hypercycle',
+      'horocycle',
+      'bisector',
+      'angleBisector',
+      'perpendicular',
+      'midpoint',
+      'arc',
+      'commonPerp',
+      'coordinateGrid',
+      'reflect',
+      'rotate',
+      'translate',
+      'measure',
+      'newIsometry',
+    ].includes(tool)
   )
     return;
   const z = snapPreview?.point || fromScreen(lastPointer),
@@ -20203,18 +20311,76 @@ function drawConstructionGhost(over) {
             d,
             fill: 'none',
             stroke: 'var(--selection)',
+            'pointer-events': 'none',
             'stroke-width': 1.6,
             'stroke-dasharray': '5 4',
             'data-preview': name,
           },
           over
         );
-    };
+    },
+    ghostPoint = (point, name) => {
+      if (!point) return;
+      const p = toScreen(point);
+      if (!Number.isFinite(p.x)) return;
+      el(
+        'circle',
+        {
+          cx: p.x,
+          cy: p.y,
+          r: 4,
+          fill: 'var(--canvas)',
+          stroke: 'var(--selection)',
+          'pointer-events': 'none',
+          'stroke-width': 1.6,
+          'data-preview': name,
+        },
+        over
+      );
+    },
+    resolved = (r, name) => {
+      if (r.data) {
+        if (r.data.path) ghost(r.data.path, name);
+        if (r.data.perp) ghost(r.data.perp, name);
+        if (r.data.segment) ghost(r.data.segment, name);
+        for (const branch of r.data.segments || []) ghost(branch, name);
+        for (const branch of r.data.arc || []) ghost(branch, name);
+        if (r.data.at) ghostPoint(r.data.at, name);
+        return;
+      }
+      if (r.point) ghostPoint(r.point, name);
+      if (r.geodesic && r.feet) {
+        ghost(H.sampleGeodesic(r.geodesic), name);
+        ghost(H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24), name);
+        ghostPoint(r.feet[0], name);
+        ghostPoint(r.feet[1], name);
+        return;
+      }
+      for (const branch of samplesFor(r)) ghost(branch, name);
+    },
+    preview = (spec, name = tool, move = true) =>
+      withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
   try {
     switch (tool) {
       case 'geodesic':
       case 'segment':
       case 'ray': {
+        if ($('quantity').value.trim() && hoverCandidate) {
+          const base = objectById(hoverCandidate);
+          preview(
+            {
+              type: 'ray',
+              mode: 'angleFrom',
+              parents: [steps[0], hoverCandidate],
+              angle: exactQuantity(0).expr,
+              direction:
+                base?.type === 'ray' ? 1 : rayOrientationFromClick(hoverCandidate, steps[0], z),
+            },
+            'ray',
+            false
+          );
+          break;
+        }
         const first = resolve(steps[0]).point,
           g = H.geodesicFromPoints(first, z);
         ghost(
@@ -20259,15 +20425,138 @@ function drawConstructionGhost(over) {
         break;
       }
       case 'circle': {
-        const first = resolve(steps[0]).point,
-          circle = H.hyperbolicCircle(first, H.dist(first, z));
-        ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+        if ($('circleMode').value === 'three') {
+          if (steps.length >= 2) {
+            const first = resolve(steps[0]).point,
+              second = resolve(steps[1]).point,
+              circle = H.circleThroughThree(first, second, z);
+            ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+          }
+        } else {
+          const first = resolve(steps[0]).point,
+            circle = H.hyperbolicCircle(first, H.dist(first, z));
+          ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+        }
         break;
       }
       case 'hypercycle': {
         const geo = resolve(steps[0]).geo,
           cycle = H.hypercycle(geo, H.pointToGeodesic(z, geo).distance);
         for (const branch of H.sampleHypercycle(cycle)) ghost(branch, 'hypercycle');
+        break;
+      }
+      case 'perpendicular':
+        if (hoverCandidate)
+          preview(
+            { type: 'geodesic', mode: 'perpendicular', parents: [steps[0], hoverCandidate] },
+            tool,
+            false
+          );
+        break;
+      case 'horocycle':
+        preview({ type: 'horocycle', parents: [steps[0], '@cursor'] });
+        break;
+      case 'midpoint':
+        preview({ type: 'point', mode: 'midpoint', parents: [steps[0], '@cursor'] });
+        break;
+      case 'arc':
+        if (steps.length >= 2) preview({ type: 'arc', parents: [steps[0], steps[1], '@cursor'] });
+        break;
+      case 'commonPerp':
+        if (hoverCandidate)
+          preview({ type: 'commonPerp', parents: [steps[0], hoverCandidate] }, tool, false);
+        break;
+      case 'coordinateGrid': {
+        const mode = $('gridMode').value;
+        if (mode !== 'polar')
+          preview({
+            type: 'coordinateGrid',
+            mode,
+            parents: [steps[0], '@cursor'],
+            ...gridOptions(mode),
+          });
+        break;
+      }
+      case 'reflect':
+        if (hoverCandidate)
+          preview(
+            { type: 'image', mode: 'reflect', parents: [steps[0], hoverCandidate] },
+            tool,
+            false
+          );
+        break;
+      case 'rotate':
+        preview({
+          type: 'image',
+          mode: 'rotate',
+          parents: [steps[0], '@cursor'],
+          angle: parseAngleExpr($('quantity').value.trim() || 'pi/3'),
+        });
+        break;
+      case 'translate':
+        if (hoverCandidate)
+          preview(
+            {
+              type: 'image',
+              mode: 'translate',
+              parents: [steps[0], hoverCandidate],
+              distance: H.parseExpr($('quantity').value.trim() || '1'),
+            },
+            tool,
+            false
+          );
+        break;
+      case 'newIsometry': {
+        const creator = isoCreator;
+        if (!creator || !creator.refs.length) break;
+        const reference = creator.refs[0],
+          first = objectById(reference);
+        if (['reflect', 'translate', 'glide'].includes(creator.mode)) {
+          const geo =
+            first?.type === 'geodesic'
+              ? resolve(reference).geo
+              : H.geodesicFromPoints(first?.type === 'point' ? resolve(reference).point : null, z);
+          ghost(H.sampleGeodesic(geo), 'isometry-axis');
+        } else if (creator.mode === 'rotate') {
+          const centre = resolve(reference).point,
+            guide = creator.refs.length >= 2 ? resolve(creator.refs[1]).point : z;
+          ghostPoint(centre, 'isometry-axis');
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(centre, guide)), 'isometry-axis');
+        } else if (creator.mode === 'parabolic') {
+          const xi = resolve(reference).point,
+            cycle = H.horocycle(xi, z);
+          ghost(H.sampleCircle(cycle.center, cycle.radius), 'isometry-axis');
+        } else if (creator.mode === 'pair' && creator.refs.length >= 3) {
+          const target = resolve(creator.refs[2]).point;
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(target, z)), 'isometry-pair');
+        }
+        break;
+      }
+      case 'measure': {
+        const mode = measurePlan(),
+          rs = steps.map((id) => resolve(id));
+        if (mode === 'angle' && rs.length === 2 && rs.every((r) => r?.point))
+          preview(
+            { type: 'measure', mode: 'angle', parents: [...steps, '@cursor'], angleOrder: 'ccw' },
+            'measure-guided'
+          );
+        else if (mode === 'angle' && steps.length && hoverCandidate)
+          preview(
+            {
+              type: 'measure',
+              mode: 'angle',
+              parents: [...steps, hoverCandidate],
+              angleOrder: 'ccw',
+            },
+            'measure-guided',
+            false
+          );
+        else if (steps.length && hoverCandidate)
+          preview(
+            { type: 'measure', mode, parents: [...steps, hoverCandidate] },
+            'measure-guided',
+            false
+          );
         break;
       }
     }
@@ -20550,13 +20839,18 @@ function measureHintInstruction() {
   if (mode === 'geoGeo')
     return n ? 'Now click the second geodesic or curve.' : 'Click the first geodesic or curve.';
   if (mode === 'angle') {
+    // constructionClick refreshes this hint before reading the event; do not reflow the canvas under a repeated pick.
+    if (measureAnglePolygonId)
+      return 'Interior angle measured. Click another vertex, or click elsewhere to start a new angle.';
     if (objectById(steps[0])?.type === 'polygon')
       return 'Now click the polygon vertex whose interior angle you want.';
     if (n === 2 && steps.every((id) => resolve(id)?.kind === 'point'))
       return 'Click a third point for the angle at the second.';
-    if (n === 1) return 'Now choose a second point or one of two curves through the vertex.';
-    if (n === 2) return 'Now choose the second curve through the vertex.';
-    return 'Click a point on one ray, the vertex, then the other ray; or click a polygon.';
+    if (n === 1)
+      return 'Now choose a second point or one of two curves through the vertex, counterclockwise from the first choice.';
+    if (n === 2)
+      return 'Now choose the second curve through the vertex, counterclockwise from the first choice.';
+    return 'Click a point on one ray, the vertex, then the other ray counterclockwise from the first choice; or click a polygon.';
   }
   if (!n) return 'Click the first point, segment, curve or polygon to measure.';
   if (steps.every((id) => resolve(id)?.kind === 'point'))
@@ -21008,9 +21302,15 @@ function measureData(o) {
           });
       out.tangents = directedAngleTangents(o, at, out.tangents);
       out.tangents = gtriAngleTangents(o, at, out.tangents);
+      if (o.angleOrder === 'ccw') {
+        const [t0, t1] = out.tangents,
+          rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
+        out.value = rotation < 0 ? rotation + 2 * Math.PI : rotation;
+      }
+      out.angleOrder = o.angleOrder || null;
       out.arcRadiusMm = angleArcRadiusMm(o);
       out.arcRadius = out.arcRadiusMm / 30;
-      out.arc = angleArc(at, out.tangents, out.arcRadius);
+      out.arc = angleArc(at, out.tangents, out.arcRadius, out.angleOrder);
     }
   } else if (kind === 'area') {
     const v = rs[0].points;
@@ -21124,10 +21424,21 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
-function measurementCustomLabel(o) {
+function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
-  return { text, tex: /^\$[\s\S]*\$$/.test(text) ? text : '$' + text + '$' };
+  const math = text.replace(/^\$([\s\S]*)\$$/, '$1');
+  if (!o.annotateName) return { text, tex: '$' + math + '$' };
+  const value = annotationText(
+    null,
+    d.kind,
+    d.value,
+    state.decimals,
+    null,
+    state.angleUnit,
+    labelDisplay(o)
+  );
+  return { text: text + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
 }
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
@@ -21413,7 +21724,7 @@ function drawAnnotation(o, group, d) {
   }
   labelAt(
     measurementLabelPoint(o, d, state.view.model, false, true),
-    measurementCustomLabel(o) ||
+    measurementCustomLabel(o, d) ||
       (o.gtriName
         ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
         : {
@@ -21447,14 +21758,17 @@ function angleArcRadiusMm(o) {
     n = typeof raw === 'number' ? raw : val(raw);
   return Number.isFinite(n) ? Math.max(2, Math.min(30, n)) : DEFAULT_ANGLE_ARC_MM;
 }
-function angleArc(at, tangents, radius = 0.2) {
+function angleArc(at, tangents, radius = 0.2, order = null) {
   if (!at || !tangents || tangents.length < 2) return [];
   const u = H.unit(tangents[0]),
     v = H.unit(tangents[1]);
   const a0 = Math.atan2(u.y, u.x);
   let delta = Math.atan2(v.y, v.x) - a0;
-  delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-  const n = 24,
+  delta =
+    order === 'ccw'
+      ? ((delta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+      : Math.atan2(Math.sin(delta), Math.cos(delta));
+  const n = Math.max(24, Math.ceil((Math.abs(delta) * 12) / Math.PI)),
     scale = radius;
   return [
     Array.from({ length: n + 1 }, (_, i) => {
@@ -22489,7 +22803,8 @@ function readClipboard() {
     return null;
   }
 }
-let pastePlacement = null;
+let pastePlacement = null,
+  pasteViewportAnchor = null;
 
 function pastePointTransform(o, reference, target) {
   const t = diskTranslation(reference, target);
@@ -22552,14 +22867,10 @@ function cancelPastePlacement() {
   return true;
 }
 function beginPasteAtCursor() {
-  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const anchor = lastPointer || pasteViewportAnchor;
+  if (!anchor || textEditor || document.querySelector('dialog[open]')) return false;
   const bounds = $('canvas').getBoundingClientRect();
-  if (
-    lastPointer.x < 0 ||
-    lastPointer.y < 0 ||
-    lastPointer.x > bounds.width ||
-    lastPointer.y > bounds.height
-  )
+  if (anchor.x < 0 || anchor.y < 0 || anchor.x > bounds.width || anchor.y > bounds.height)
     return false;
   const packet = readClipboard();
   if (!packet) {
@@ -22588,7 +22899,7 @@ function beginPasteAtCursor() {
       madeIds: result.made.map((o) => o.id),
       baseObjects: result.made.map((o) => JSON.parse(JSON.stringify(o))),
     };
-    movePastePlacement();
+    movePastePlacement(anchor);
     message('Click to paste at the cursor, or press Escape to cancel.');
     schedule();
     return true;
@@ -24447,7 +24758,8 @@ function nudgeKeyEvent(ev) {
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
-let trimSession = null;
+let trimSession = null,
+  coronaMenuSnapshot = null;
 
 function stopTrimSession() {
   if (!trimSession) return;
@@ -24736,6 +25048,9 @@ function coronaError(message) {
   return { ok: false, reason: String(message || 'This corona cannot be changed.') };
 }
 function coronaCapacity(o, count) {
+  // Validated lower coronas are already contained in the current construction. Do not rebuild them just to
+  // report that their Remove command is available; only growth needs a fresh realizability check.
+  if (count < coronaCount(o)) return { ok: true };
   if (o.type === 'groupOrbit' && count > 4)
     return coronaError('Orbit controls support at most 4 coronas.');
   if (o.type === 'fundamental' && count > 8)
@@ -24818,6 +25133,9 @@ function updateGroupOrbitCorona(o, records, depth) {
     (child) => child.orbitId !== o.id || remaining.has(child.id)
   );
   o.depth = depth;
+}
+function coronaMenuEvaluation(delta) {
+  return coronaMenuSnapshot?.[delta] || coronaAdjustment(delta);
 }
 function changeCoronas(delta) {
   const checked = coronaAdjustment(delta);
@@ -25102,8 +25420,10 @@ const CONTEXT_ITEMS = [
   {
     id: 'paste-selection',
     when: () => !!readClipboard()?.objects?.length,
-    label: 'Paste',
-    action: () => pasteStoredClipboard(),
+    label: 'Paste at cursor',
+    action: () => {
+      if (!beginPasteAtCursor()) pasteStoredClipboard();
+    },
   },
   { id: 'duplicate-selection', label: 'Duplicate', action: () => duplicateSelection(contextIds()) },
   {
@@ -25135,16 +25455,16 @@ const CONTEXT_ITEMS = [
     id: 'add-corona',
     when: () => coronaTargets().length > 0,
     label: () => coronaMenuLabel(1),
-    disabled: () => !!coronaAdjustment(1).reason,
-    title: () => coronaAdjustment(1).reason || 'Add one corona to each selected object.',
+    disabled: () => !!coronaMenuEvaluation(1).reason,
+    title: () => coronaMenuEvaluation(1).reason || 'Add one corona to each selected object.',
     action: () => changeCoronas(1),
   },
   {
     id: 'remove-corona',
     when: () => coronaTargets().length > 0,
     label: () => coronaMenuLabel(-1),
-    disabled: () => !!coronaAdjustment(-1).reason,
-    title: () => coronaAdjustment(-1).reason || 'Remove one corona from each selected object.',
+    disabled: () => !!coronaMenuEvaluation(-1).reason,
+    title: () => coronaMenuEvaluation(-1).reason || 'Remove one corona from each selected object.',
     action: () => changeCoronas(-1),
   },
   {
@@ -25174,6 +25494,75 @@ const CONTEXT_ITEMS = [
   { separator: 'Layer' },
   { id: 'delete', label: 'Delete', action: () => deleteSelection(contextIds()) },
 ];
+function sectionedContextItems() {
+  const items = CONTEXT_ITEMS.filter((item) => !item.when || item.when())
+      .map((entry) => (typeof entry === 'function' ? entry() : entry))
+      .filter((entry) => entry && !entry.separator),
+    groups = [
+      ['Style', ['colour', 'thickness', 'dash', 'fill', 'points', 'style']],
+      ['Labels', ['label', 'reset-label-position']],
+      ['Centring', ['centre-here', 'centre-selection']],
+      ['Actions', null],
+      ['Stacking', ['bring-front', 'bring-forward', 'send-backward', 'send-back']],
+      [
+        'Clipboard',
+        [
+          'copy-selection',
+          'cut-selection',
+          'paste-selection',
+          'duplicate-selection',
+          'group-selection',
+          'ungroup-selection',
+        ],
+      ],
+      ['Layer and visibility', ['layer', 'hide']],
+      ['Delete', ['delete']],
+    ],
+    used = new Set(),
+    out = [];
+  for (const [name, ids] of groups) {
+    const section = items.filter((item) => {
+      if (used.has(item)) return false;
+      const special =
+        !ids &&
+        ![
+          'colour',
+          'thickness',
+          'dash',
+          'fill',
+          'points',
+          'style',
+          'label',
+          'reset-label-position',
+          'centre-here',
+          'centre-selection',
+          'bring-front',
+          'bring-forward',
+          'send-backward',
+          'send-back',
+          'copy-selection',
+          'cut-selection',
+          'paste-selection',
+          'duplicate-selection',
+          'group-selection',
+          'ungroup-selection',
+          'layer',
+          'hide',
+          'delete',
+        ].includes(item.id);
+      if (ids ? ids.includes(item.id) : special) {
+        used.add(item);
+        return true;
+      }
+      return false;
+    });
+    if (!section.length) continue;
+    if (ids) section.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    if (out.length) out.push({ separator: name });
+    out.push(...section);
+  }
+  return out;
+}
 function contextIds() {
   return editTargets().map((o) => o.id);
 }
@@ -25349,6 +25738,7 @@ function openContextMenu(x, y, ids) {
 function showContextRoot() {
   if (!contextMenu) return;
   closeContextSubmenu(false);
+  coronaMenuSnapshot = { 1: coronaAdjustment(1), '-1': coronaAdjustment(-1) };
   contextMenu.replaceChildren();
   const title = document.createElement('div');
   title.className = 'ctx-title';
@@ -25356,13 +25746,7 @@ function showContextRoot() {
   title.textContent =
     ids.length > 1 ? `${ids.length} objects` : (objectById(ids[0]) || {}).label || 'object';
   contextMenu.appendChild(title);
-  buildContextMenu(
-    CONTEXT_ITEMS.filter((item) => !item.when || item.when())
-      .map((entry) => (typeof entry === 'function' ? entry() : entry))
-      .filter(Boolean),
-    contextMenu,
-    ''
-  );
+  buildContextMenu(sectionedContextItems(), contextMenu, '');
 }
 function openContextSubmenu(item, key, trigger) {
   if (!contextMenu) return;
@@ -25400,6 +25784,7 @@ function closeContextMenu() {
     contextMenu.remove();
     contextMenu = null;
     contextMenuViewport = null;
+    coronaMenuSnapshot = null;
   }
 }
 // The initial layout can emit a delayed resize after a menu opens. Close for a
@@ -27498,7 +27883,7 @@ function annotationItems(o, model, tex) {
           ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
           : texMeasurementName(d.kind, d.labels)) + ' = '
       : '';
-  const customLabel = measurementCustomLabel(o),
+  const customLabel = measurementCustomLabel(o, d),
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
@@ -28503,6 +28888,7 @@ function bindUI() {
   });
   $('canvas').addEventListener('pointermove', (ev) => {
     lastPointer = pointerPos(ev);
+    pasteViewportAnchor = { ...lastPointer };
     if (pastePlacement) movePastePlacement();
     if (tool === 'polygon') {
       polyCursor = fromScreen(pointerPos(ev));
@@ -28692,9 +29078,13 @@ function bindUI() {
     $(id).onchange = domainOptionChanged;
   syncDomainOptions();
   $('domainUndoPair').onclick = undoLastGluePair;
+  $('menuUndoBtn').onclick = undo;
+  $('menuRedoBtn').onclick = redo;
   $('copyBtn').onclick = () => writeClipboard(contextIds());
   $('cutBtn').onclick = () => writeClipboard(contextIds(), true);
-  $('pasteBtn').onclick = pasteStoredClipboard;
+  $('pasteBtn').onclick = () => {
+    if (!beginPasteAtCursor()) pasteStoredClipboard();
+  };
   $('pastePlaceBtn').onclick = pasteStoredClipboard;
   $('duplicateBtn').onclick = () => duplicateSelection();
   $('groupBtn').onclick = () => makeSelectionGroup();
@@ -29178,7 +29568,7 @@ function bindUI() {
     }
     if (mod && k === 's' && e.shiftKey) {
       e.preventDefault();
-      $('svgBtn').click();
+      $('saveAsBtn').click();
       return;
     }
     if (mod && k === 's') {

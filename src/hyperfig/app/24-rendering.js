@@ -1948,10 +1948,10 @@ function syncUI() {
 const TAB_IDS = [
   'selection',
   'group',
-  'layers',
   'measurements',
-  'styles',
-  'isometries',
   'objects',
+  'isometries',
+  'layers',
+  'styles',
   'settings',
 ];
