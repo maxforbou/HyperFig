@@ -40,7 +40,7 @@ function reconcileMeasurementPicks() {
   if (pendingSegment && !objectById(pendingSegment)) pendingSegment = null;
   if (steps.some((id) => !objectById(id))) steps = [];
 }
-function addPolygonVertexAngle(polygonId, pointId) {
+function addPolygonVertexAngle(polygonId, pointId, options = {}) {
   const polygon = objectById(polygonId),
     r = polygon && resolve(polygonId),
     point = pointId && resolve(pointId)?.point;
@@ -50,7 +50,7 @@ function addPolygonVertexAngle(polygonId, pointId) {
     index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
-    measurement = addMeasurement(parents, 'angle');
+    measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
   if (measurement) keepPolygonForNextAngle(polygonId);
   return measurement;
 }
@@ -66,7 +66,8 @@ function measureAllPolygonAngles(polygonId) {
   for (let i = 0; i < r.points.length; i++) {
     const measurement = addPolygonVertexAngle(
       polygonId,
-      polygon.parents[(i + 1) % r.points.length]
+      polygon.parents[(i + 1) % r.points.length],
+      { angleOrder: 'interior' }
     );
     if (measurement) made.push(measurement.id);
   }

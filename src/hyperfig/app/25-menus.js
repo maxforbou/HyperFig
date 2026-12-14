@@ -1,6 +1,9 @@
 function showTab(name, focus = false) {
   if (!TAB_IDS.includes(name)) name = 'layers';
   activeTab = name;
+  try {
+    localStorage.setItem('hyperfig.activeTab', activeTab);
+  } catch (e) {}
   for (const t of document.querySelectorAll('[data-tab]')) {
     const on = t.dataset.tab === name;
     t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -15,6 +18,10 @@ function showTab(name, focus = false) {
   schedule();
 }
 function initTabs() {
+  try {
+    const saved = localStorage.getItem('hyperfig.activeTab');
+    if (TAB_IDS.includes(saved)) activeTab = saved;
+  } catch (e) {}
   const strip = document.querySelector('[data-tabstrip]');
   strip.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-tab]');
@@ -50,6 +57,18 @@ function setModel(model) {
           : 'Upper half-plane'
   );
 }
+function syncEditMenuAvailability() {
+  const ids = contextIds(),
+    selectedUnits = selectionUnits(ids),
+    hasGroup = selectionTopUnits(ids).some((id) => objectById(id)?.type === 'group'),
+    hasClipboard = !!readClipboard()?.objects?.length;
+  if ($('menuUndoBtn')) $('menuUndoBtn').disabled = !history.length && !nudgeBurst;
+  if ($('menuRedoBtn')) $('menuRedoBtn').disabled = !future.length;
+  for (const id of ['copyBtn', 'cutBtn', 'duplicateBtn']) $(id).disabled = !ids.length;
+  for (const id of ['pasteBtn', 'pastePlaceBtn']) $(id).disabled = !hasClipboard;
+  $('groupBtn').disabled = selectedUnits.length < 2;
+  $('ungroupBtn').disabled = !hasGroup;
+}
 function syncHeader() {
   const ml = $('modelLabel');
   if (ml)
@@ -74,6 +93,8 @@ function syncHeader() {
     b.setAttribute('aria-pressed', b.dataset.model === state.view.model ? 'true' : 'false');
   if ($('undoBtn')) $('undoBtn').disabled = !history.length && !nudgeBurst;
   if ($('redoBtn')) $('redoBtn').disabled = !future.length;
+  syncStackingControls();
+  syncEditMenuAvailability();
 }
 function openDocs(anchor = '') {
   window.open('docs.html' + (anchor ? '#' + anchor : ''), '_blank', 'noopener');
@@ -91,6 +112,7 @@ function closeMenus(focusButton = false) {
 function openMenu(name, focusFirst = true) {
   closeMenus();
   syncStackingControls();
+  syncEditMenuAvailability();
   const btn = document.getElementById('menuBtn-' + name),
     list = document.getElementById('menuList-' + name);
   if (!btn || !list) return;

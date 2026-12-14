@@ -276,7 +276,7 @@ function annotationItems(o, model, tex) {
           ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
           : texMeasurementName(d.kind, d.labels)) + ' = '
       : '';
-  const customLabel = measurementCustomLabel(o),
+  const customLabel = measurementCustomLabel(o, d),
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
@@ -1281,6 +1281,7 @@ function bindUI() {
   });
   $('canvas').addEventListener('pointermove', (ev) => {
     lastPointer = pointerPos(ev);
+    pasteViewportAnchor = { ...lastPointer };
     if (pastePlacement) movePastePlacement();
     if (tool === 'polygon') {
       polyCursor = fromScreen(pointerPos(ev));
@@ -1470,9 +1471,13 @@ function bindUI() {
     $(id).onchange = domainOptionChanged;
   syncDomainOptions();
   $('domainUndoPair').onclick = undoLastGluePair;
+  $('menuUndoBtn').onclick = undo;
+  $('menuRedoBtn').onclick = redo;
   $('copyBtn').onclick = () => writeClipboard(contextIds());
   $('cutBtn').onclick = () => writeClipboard(contextIds(), true);
-  $('pasteBtn').onclick = pasteStoredClipboard;
+  $('pasteBtn').onclick = () => {
+    if (!beginPasteAtCursor()) pasteStoredClipboard();
+  };
   $('pastePlaceBtn').onclick = pasteStoredClipboard;
   $('duplicateBtn').onclick = () => duplicateSelection();
   $('groupBtn').onclick = () => makeSelectionGroup();
@@ -1956,7 +1961,7 @@ function bindUI() {
     }
     if (mod && k === 's' && e.shiftKey) {
       e.preventDefault();
-      $('svgBtn').click();
+      $('saveAsBtn').click();
       return;
     }
     if (mod && k === 's') {

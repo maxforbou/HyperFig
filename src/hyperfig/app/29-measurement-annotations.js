@@ -105,9 +105,15 @@ function measureData(o) {
           });
       out.tangents = directedAngleTangents(o, at, out.tangents);
       out.tangents = gtriAngleTangents(o, at, out.tangents);
+      if (o.angleOrder === 'ccw') {
+        const [t0, t1] = out.tangents,
+          rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
+        out.value = rotation < 0 ? rotation + 2 * Math.PI : rotation;
+      }
+      out.angleOrder = o.angleOrder || null;
       out.arcRadiusMm = angleArcRadiusMm(o);
       out.arcRadius = out.arcRadiusMm / 30;
-      out.arc = angleArc(at, out.tangents, out.arcRadius);
+      out.arc = angleArc(at, out.tangents, out.arcRadius, out.angleOrder);
     }
   } else if (kind === 'area') {
     const v = rs[0].points;
@@ -221,10 +227,21 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
-function measurementCustomLabel(o) {
+function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
-  return { text, tex: /^\$[\s\S]*\$$/.test(text) ? text : '$' + text + '$' };
+  const math = text.replace(/^\$([\s\S]*)\$$/, '$1');
+  if (!o.annotateName) return { text, tex: '$' + math + '$' };
+  const value = annotationText(
+    null,
+    d.kind,
+    d.value,
+    state.decimals,
+    null,
+    state.angleUnit,
+    labelDisplay(o)
+  );
+  return { text: text + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
 }
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
@@ -510,7 +527,7 @@ function drawAnnotation(o, group, d) {
   }
   labelAt(
     measurementLabelPoint(o, d, state.view.model, false, true),
-    measurementCustomLabel(o) ||
+    measurementCustomLabel(o, d) ||
       (o.gtriName
         ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
         : {
@@ -544,14 +561,17 @@ function angleArcRadiusMm(o) {
     n = typeof raw === 'number' ? raw : val(raw);
   return Number.isFinite(n) ? Math.max(2, Math.min(30, n)) : DEFAULT_ANGLE_ARC_MM;
 }
-function angleArc(at, tangents, radius = 0.2) {
+function angleArc(at, tangents, radius = 0.2, order = null) {
   if (!at || !tangents || tangents.length < 2) return [];
   const u = H.unit(tangents[0]),
     v = H.unit(tangents[1]);
   const a0 = Math.atan2(u.y, u.x);
   let delta = Math.atan2(v.y, v.x) - a0;
-  delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-  const n = 24,
+  delta =
+    order === 'ccw'
+      ? ((delta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+      : Math.atan2(Math.sin(delta), Math.cos(delta));
+  const n = Math.max(24, Math.ceil((Math.abs(delta) * 12) / Math.PI)),
     scale = radius;
   return [
     Array.from({ length: n + 1 }, (_, i) => {

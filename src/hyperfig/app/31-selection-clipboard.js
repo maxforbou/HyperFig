@@ -208,7 +208,8 @@ function readClipboard() {
     return null;
   }
 }
-let pastePlacement = null;
+let pastePlacement = null,
+  pasteViewportAnchor = null;
 
 function pastePointTransform(o, reference, target) {
   const t = diskTranslation(reference, target);
@@ -271,14 +272,10 @@ function cancelPastePlacement() {
   return true;
 }
 function beginPasteAtCursor() {
-  if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  const anchor = lastPointer || pasteViewportAnchor;
+  if (!anchor || textEditor || document.querySelector('dialog[open]')) return false;
   const bounds = $('canvas').getBoundingClientRect();
-  if (
-    lastPointer.x < 0 ||
-    lastPointer.y < 0 ||
-    lastPointer.x > bounds.width ||
-    lastPointer.y > bounds.height
-  )
+  if (anchor.x < 0 || anchor.y < 0 || anchor.x > bounds.width || anchor.y > bounds.height)
     return false;
   const packet = readClipboard();
   if (!packet) {
@@ -307,7 +304,7 @@ function beginPasteAtCursor() {
       madeIds: result.made.map((o) => o.id),
       baseObjects: result.made.map((o) => JSON.parse(JSON.stringify(o))),
     };
-    movePastePlacement();
+    movePastePlacement(anchor);
     message('Click to paste at the cursor, or press Escape to cancel.');
     schedule();
     return true;

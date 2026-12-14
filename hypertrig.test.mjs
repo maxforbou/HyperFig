@@ -706,5 +706,21 @@ if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, 
  });
 });
 
+if(pwPath) test('Round 115 every HyperTrig preset leaves the first Data field visible',async()=>{
+ await withPage(async(page,errors)=>{
+  const names=await page.locator('.pattern').evaluateAll(buttons=>buttons.map(b=>b.dataset.pattern));
+  for(const [width,height] of [[1440,900],[1024,768]]){
+   await page.setViewportSize({width,height});
+   for(const name of names){
+    await page.locator(`.pattern[data-pattern="${name}"]`).click();await waitForInteraction(page);
+    assert.equal(await page.locator('#panel').evaluate(e=>e.scrollTop),0,`${width}/${name}: preset does not move Data above its top`);
+    const visible=await page.evaluate(()=>{const p=$('panel').getBoundingClientRect(),q=$('q0').getBoundingClientRect();return p.top<=q.top&&q.bottom<=p.bottom;});
+    assert(visible,`${width}/${name}: q0 must be visible after choosing the preset`);
+   }
+  }
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
 function status0(){return false;}
 await Promise.all(pendingTests);console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;

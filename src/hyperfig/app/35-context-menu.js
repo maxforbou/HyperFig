@@ -1,7 +1,8 @@
 // ---- Context menu (right click on the canvas) ----
 // Menus are plain buttons in one floating panel; submenus swap the panel's content. Keyboard: arrows move,
 // Enter activates, Escape or a click outside closes.
-let trimSession = null;
+let trimSession = null,
+  coronaMenuSnapshot = null;
 
 function stopTrimSession() {
   if (!trimSession) return;
@@ -290,6 +291,9 @@ function coronaError(message) {
   return { ok: false, reason: String(message || 'This corona cannot be changed.') };
 }
 function coronaCapacity(o, count) {
+  // Validated lower coronas are already contained in the current construction. Do not rebuild them just to
+  // report that their Remove command is available; only growth needs a fresh realizability check.
+  if (count < coronaCount(o)) return { ok: true };
   if (o.type === 'groupOrbit' && count > 4)
     return coronaError('Orbit controls support at most 4 coronas.');
   if (o.type === 'fundamental' && count > 8)
@@ -372,6 +376,9 @@ function updateGroupOrbitCorona(o, records, depth) {
     (child) => child.orbitId !== o.id || remaining.has(child.id)
   );
   o.depth = depth;
+}
+function coronaMenuEvaluation(delta) {
+  return coronaMenuSnapshot?.[delta] || coronaAdjustment(delta);
 }
 function changeCoronas(delta) {
   const checked = coronaAdjustment(delta);
@@ -656,8 +663,10 @@ const CONTEXT_ITEMS = [
   {
     id: 'paste-selection',
     when: () => !!readClipboard()?.objects?.length,
-    label: 'Paste',
-    action: () => pasteStoredClipboard(),
+    label: 'Paste at cursor',
+    action: () => {
+      if (!beginPasteAtCursor()) pasteStoredClipboard();
+    },
   },
   { id: 'duplicate-selection', label: 'Duplicate', action: () => duplicateSelection(contextIds()) },
   {
@@ -689,16 +698,16 @@ const CONTEXT_ITEMS = [
     id: 'add-corona',
     when: () => coronaTargets().length > 0,
     label: () => coronaMenuLabel(1),
-    disabled: () => !!coronaAdjustment(1).reason,
-    title: () => coronaAdjustment(1).reason || 'Add one corona to each selected object.',
+    disabled: () => !!coronaMenuEvaluation(1).reason,
+    title: () => coronaMenuEvaluation(1).reason || 'Add one corona to each selected object.',
     action: () => changeCoronas(1),
   },
   {
     id: 'remove-corona',
     when: () => coronaTargets().length > 0,
     label: () => coronaMenuLabel(-1),
-    disabled: () => !!coronaAdjustment(-1).reason,
-    title: () => coronaAdjustment(-1).reason || 'Remove one corona from each selected object.',
+    disabled: () => !!coronaMenuEvaluation(-1).reason,
+    title: () => coronaMenuEvaluation(-1).reason || 'Remove one corona from each selected object.',
     action: () => changeCoronas(-1),
   },
   {
@@ -728,6 +737,75 @@ const CONTEXT_ITEMS = [
   { separator: 'Layer' },
   { id: 'delete', label: 'Delete', action: () => deleteSelection(contextIds()) },
 ];
+function sectionedContextItems() {
+  const items = CONTEXT_ITEMS.filter((item) => !item.when || item.when())
+      .map((entry) => (typeof entry === 'function' ? entry() : entry))
+      .filter((entry) => entry && !entry.separator),
+    groups = [
+      ['Style', ['colour', 'thickness', 'dash', 'fill', 'points', 'style']],
+      ['Labels', ['label', 'reset-label-position']],
+      ['Centring', ['centre-here', 'centre-selection']],
+      ['Actions', null],
+      ['Stacking', ['bring-front', 'bring-forward', 'send-backward', 'send-back']],
+      [
+        'Clipboard',
+        [
+          'copy-selection',
+          'cut-selection',
+          'paste-selection',
+          'duplicate-selection',
+          'group-selection',
+          'ungroup-selection',
+        ],
+      ],
+      ['Layer and visibility', ['layer', 'hide']],
+      ['Delete', ['delete']],
+    ],
+    used = new Set(),
+    out = [];
+  for (const [name, ids] of groups) {
+    const section = items.filter((item) => {
+      if (used.has(item)) return false;
+      const special =
+        !ids &&
+        ![
+          'colour',
+          'thickness',
+          'dash',
+          'fill',
+          'points',
+          'style',
+          'label',
+          'reset-label-position',
+          'centre-here',
+          'centre-selection',
+          'bring-front',
+          'bring-forward',
+          'send-backward',
+          'send-back',
+          'copy-selection',
+          'cut-selection',
+          'paste-selection',
+          'duplicate-selection',
+          'group-selection',
+          'ungroup-selection',
+          'layer',
+          'hide',
+          'delete',
+        ].includes(item.id);
+      if (ids ? ids.includes(item.id) : special) {
+        used.add(item);
+        return true;
+      }
+      return false;
+    });
+    if (!section.length) continue;
+    if (ids) section.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    if (out.length) out.push({ separator: name });
+    out.push(...section);
+  }
+  return out;
+}
 function contextIds() {
   return editTargets().map((o) => o.id);
 }
@@ -903,6 +981,7 @@ function openContextMenu(x, y, ids) {
 function showContextRoot() {
   if (!contextMenu) return;
   closeContextSubmenu(false);
+  coronaMenuSnapshot = { 1: coronaAdjustment(1), '-1': coronaAdjustment(-1) };
   contextMenu.replaceChildren();
   const title = document.createElement('div');
   title.className = 'ctx-title';
@@ -910,13 +989,7 @@ function showContextRoot() {
   title.textContent =
     ids.length > 1 ? `${ids.length} objects` : (objectById(ids[0]) || {}).label || 'object';
   contextMenu.appendChild(title);
-  buildContextMenu(
-    CONTEXT_ITEMS.filter((item) => !item.when || item.when())
-      .map((entry) => (typeof entry === 'function' ? entry() : entry))
-      .filter(Boolean),
-    contextMenu,
-    ''
-  );
+  buildContextMenu(sectionedContextItems(), contextMenu, '');
 }
 function openContextSubmenu(item, key, trigger) {
   if (!contextMenu) return;
@@ -954,6 +1027,7 @@ function closeContextMenu() {
     contextMenu.remove();
     contextMenu = null;
     contextMenuViewport = null;
+    coronaMenuSnapshot = null;
   }
 }
 // The initial layout can emit a delayed resize after a menu opens. Close for a

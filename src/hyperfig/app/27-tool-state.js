@@ -165,13 +165,18 @@ function measureHintInstruction() {
   if (mode === 'geoGeo')
     return n ? 'Now click the second geodesic or curve.' : 'Click the first geodesic or curve.';
   if (mode === 'angle') {
+    // constructionClick refreshes this hint before reading the event; do not reflow the canvas under a repeated pick.
+    if (measureAnglePolygonId)
+      return 'Interior angle measured. Click another vertex, or click elsewhere to start a new angle.';
     if (objectById(steps[0])?.type === 'polygon')
       return 'Now click the polygon vertex whose interior angle you want.';
     if (n === 2 && steps.every((id) => resolve(id)?.kind === 'point'))
       return 'Click a third point for the angle at the second.';
-    if (n === 1) return 'Now choose a second point or one of two curves through the vertex.';
-    if (n === 2) return 'Now choose the second curve through the vertex.';
-    return 'Click a point on one ray, the vertex, then the other ray; or click a polygon.';
+    if (n === 1)
+      return 'Now choose a second point or one of two curves through the vertex, counterclockwise from the first choice.';
+    if (n === 2)
+      return 'Now choose the second curve through the vertex, counterclockwise from the first choice.';
+    return 'Click a point on one ray, the vertex, then the other ray counterclockwise from the first choice; or click a polygon.';
   }
   if (!n) return 'Click the first point, segment, curve or polygon to measure.';
   if (steps.every((id) => resolve(id)?.kind === 'point'))

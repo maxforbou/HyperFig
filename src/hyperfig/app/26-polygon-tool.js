@@ -449,13 +449,63 @@ function previewShapeAtCentre() {
     renderCache = previousCache;
   }
 }
+function withConstructionPreview(spec, cursor, draw) {
+  const savedState = state,
+    previousCache = renderCache;
+  try {
+    state = { ...savedState, objects: [...savedState.objects] };
+    const cursorId = '__construction_cursor__',
+      id = '__construction_preview__';
+    // Factory specs may create linked geometry while being evaluated, so the cursor must already exist.
+    if (typeof spec === 'function' || spec.parents.includes('@cursor'))
+      state.objects.push({
+        id: cursorId,
+        type: 'point',
+        staticPoint: cursor,
+        parents: [],
+        label: '',
+        visible: false,
+        style: 'main',
+      });
+    const definition = typeof spec === 'function' ? spec() : spec,
+      parents = definition.parents.map((parent) => (parent === '@cursor' ? cursorId : parent)),
+      object = { ...definition, id, parents, label: '', visible: true };
+    state.objects.push(object);
+    const result = resolve(id);
+    if (!result || result.kind === 'error') return false;
+    draw(result, object);
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    state = savedState;
+    renderCache = previousCache;
+  }
+}
 function drawConstructionGhost(over) {
   if (
     !lastPointer ||
-    !steps.length ||
-    !['geodesic', 'segment', 'ray', 'circle', 'hypercycle', 'bisector', 'angleBisector'].includes(
-      tool
-    )
+    (!steps.length && !isoCreator?.refs.length) ||
+    ![
+      'geodesic',
+      'segment',
+      'ray',
+      'circle',
+      'hypercycle',
+      'horocycle',
+      'bisector',
+      'angleBisector',
+      'perpendicular',
+      'midpoint',
+      'arc',
+      'commonPerp',
+      'coordinateGrid',
+      'reflect',
+      'rotate',
+      'translate',
+      'measure',
+      'newIsometry',
+    ].includes(tool)
   )
     return;
   const z = snapPreview?.point || fromScreen(lastPointer),
@@ -470,18 +520,76 @@ function drawConstructionGhost(over) {
             d,
             fill: 'none',
             stroke: 'var(--selection)',
+            'pointer-events': 'none',
             'stroke-width': 1.6,
             'stroke-dasharray': '5 4',
             'data-preview': name,
           },
           over
         );
-    };
+    },
+    ghostPoint = (point, name) => {
+      if (!point) return;
+      const p = toScreen(point);
+      if (!Number.isFinite(p.x)) return;
+      el(
+        'circle',
+        {
+          cx: p.x,
+          cy: p.y,
+          r: 4,
+          fill: 'var(--canvas)',
+          stroke: 'var(--selection)',
+          'pointer-events': 'none',
+          'stroke-width': 1.6,
+          'data-preview': name,
+        },
+        over
+      );
+    },
+    resolved = (r, name) => {
+      if (r.data) {
+        if (r.data.path) ghost(r.data.path, name);
+        if (r.data.perp) ghost(r.data.perp, name);
+        if (r.data.segment) ghost(r.data.segment, name);
+        for (const branch of r.data.segments || []) ghost(branch, name);
+        for (const branch of r.data.arc || []) ghost(branch, name);
+        if (r.data.at) ghostPoint(r.data.at, name);
+        return;
+      }
+      if (r.point) ghostPoint(r.point, name);
+      if (r.geodesic && r.feet) {
+        ghost(H.sampleGeodesic(r.geodesic), name);
+        ghost(H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24), name);
+        ghostPoint(r.feet[0], name);
+        ghostPoint(r.feet[1], name);
+        return;
+      }
+      for (const branch of samplesFor(r)) ghost(branch, name);
+    },
+    preview = (spec, name = tool, move = true) =>
+      withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
   try {
     switch (tool) {
       case 'geodesic':
       case 'segment':
       case 'ray': {
+        if ($('quantity').value.trim() && hoverCandidate) {
+          const base = objectById(hoverCandidate);
+          preview(
+            {
+              type: 'ray',
+              mode: 'angleFrom',
+              parents: [steps[0], hoverCandidate],
+              angle: exactQuantity(0).expr,
+              direction:
+                base?.type === 'ray' ? 1 : rayOrientationFromClick(hoverCandidate, steps[0], z),
+            },
+            'ray',
+            false
+          );
+          break;
+        }
         const first = resolve(steps[0]).point,
           g = H.geodesicFromPoints(first, z);
         ghost(
@@ -526,15 +634,138 @@ function drawConstructionGhost(over) {
         break;
       }
       case 'circle': {
-        const first = resolve(steps[0]).point,
-          circle = H.hyperbolicCircle(first, H.dist(first, z));
-        ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+        if ($('circleMode').value === 'three') {
+          if (steps.length >= 2) {
+            const first = resolve(steps[0]).point,
+              second = resolve(steps[1]).point,
+              circle = H.circleThroughThree(first, second, z);
+            ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+          }
+        } else {
+          const first = resolve(steps[0]).point,
+            circle = H.hyperbolicCircle(first, H.dist(first, z));
+          ghost(H.sampleCircle(circle.center, circle.radius), 'circle');
+        }
         break;
       }
       case 'hypercycle': {
         const geo = resolve(steps[0]).geo,
           cycle = H.hypercycle(geo, H.pointToGeodesic(z, geo).distance);
         for (const branch of H.sampleHypercycle(cycle)) ghost(branch, 'hypercycle');
+        break;
+      }
+      case 'perpendicular':
+        if (hoverCandidate)
+          preview(
+            { type: 'geodesic', mode: 'perpendicular', parents: [steps[0], hoverCandidate] },
+            tool,
+            false
+          );
+        break;
+      case 'horocycle':
+        preview({ type: 'horocycle', parents: [steps[0], '@cursor'] });
+        break;
+      case 'midpoint':
+        preview({ type: 'point', mode: 'midpoint', parents: [steps[0], '@cursor'] });
+        break;
+      case 'arc':
+        if (steps.length >= 2) preview({ type: 'arc', parents: [steps[0], steps[1], '@cursor'] });
+        break;
+      case 'commonPerp':
+        if (hoverCandidate)
+          preview({ type: 'commonPerp', parents: [steps[0], hoverCandidate] }, tool, false);
+        break;
+      case 'coordinateGrid': {
+        const mode = $('gridMode').value;
+        if (mode !== 'polar')
+          preview({
+            type: 'coordinateGrid',
+            mode,
+            parents: [steps[0], '@cursor'],
+            ...gridOptions(mode),
+          });
+        break;
+      }
+      case 'reflect':
+        if (hoverCandidate)
+          preview(
+            { type: 'image', mode: 'reflect', parents: [steps[0], hoverCandidate] },
+            tool,
+            false
+          );
+        break;
+      case 'rotate':
+        preview({
+          type: 'image',
+          mode: 'rotate',
+          parents: [steps[0], '@cursor'],
+          angle: parseAngleExpr($('quantity').value.trim() || 'pi/3'),
+        });
+        break;
+      case 'translate':
+        if (hoverCandidate)
+          preview(
+            {
+              type: 'image',
+              mode: 'translate',
+              parents: [steps[0], hoverCandidate],
+              distance: H.parseExpr($('quantity').value.trim() || '1'),
+            },
+            tool,
+            false
+          );
+        break;
+      case 'newIsometry': {
+        const creator = isoCreator;
+        if (!creator || !creator.refs.length) break;
+        const reference = creator.refs[0],
+          first = objectById(reference);
+        if (['reflect', 'translate', 'glide'].includes(creator.mode)) {
+          const geo =
+            first?.type === 'geodesic'
+              ? resolve(reference).geo
+              : H.geodesicFromPoints(first?.type === 'point' ? resolve(reference).point : null, z);
+          ghost(H.sampleGeodesic(geo), 'isometry-axis');
+        } else if (creator.mode === 'rotate') {
+          const centre = resolve(reference).point,
+            guide = creator.refs.length >= 2 ? resolve(creator.refs[1]).point : z;
+          ghostPoint(centre, 'isometry-axis');
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(centre, guide)), 'isometry-axis');
+        } else if (creator.mode === 'parabolic') {
+          const xi = resolve(reference).point,
+            cycle = H.horocycle(xi, z);
+          ghost(H.sampleCircle(cycle.center, cycle.radius), 'isometry-axis');
+        } else if (creator.mode === 'pair' && creator.refs.length >= 3) {
+          const target = resolve(creator.refs[2]).point;
+          ghost(H.sampleGeodesic(H.geodesicFromPoints(target, z)), 'isometry-pair');
+        }
+        break;
+      }
+      case 'measure': {
+        const mode = measurePlan(),
+          rs = steps.map((id) => resolve(id));
+        if (mode === 'angle' && rs.length === 2 && rs.every((r) => r?.point))
+          preview(
+            { type: 'measure', mode: 'angle', parents: [...steps, '@cursor'], angleOrder: 'ccw' },
+            'measure-guided'
+          );
+        else if (mode === 'angle' && steps.length && hoverCandidate)
+          preview(
+            {
+              type: 'measure',
+              mode: 'angle',
+              parents: [...steps, hoverCandidate],
+              angleOrder: 'ccw',
+            },
+            'measure-guided',
+            false
+          );
+        else if (steps.length && hoverCandidate)
+          preview(
+            { type: 'measure', mode, parents: [...steps, hoverCandidate] },
+            'measure-guided',
+            false
+          );
         break;
       }
     }

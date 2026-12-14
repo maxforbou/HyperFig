@@ -24,6 +24,7 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .menu-list button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;text-align:left;border:0;background:transparent;padding:5px 7px;border-radius:4px}
 .menu-list button:hover,.menu-list button:focus-visible{background:var(--sel);color:var(--accent);outline:none}
 .menu-list .shortcut{color:var(--muted);font:10px ui-monospace,monospace}
+.menu-list .menu-separator{border-top:1px solid var(--line);margin:3px 4px;flex:none}
 .segmented{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--button);flex:none}
 .segmented button{display:flex;align-items:center;gap:4px;border:0;border-radius:0;padding:3px 7px;background:transparent;color:var(--muted);font-size:12px}
 .segmented button+button{border-left:1px solid var(--line)}
@@ -341,19 +342,24 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
      <button role="menuitem" id="newBtn" data-action="new">New<span class="shortcut">Alt+N</span></button>
      <button role="menuitem" id="openBtn" data-action="open">Open<span class="shortcut">Ctrl+O</span></button>
      <button role="menuitem" id="saveBtn" data-action="save">Save<span class="shortcut">Ctrl+S</span></button>
-     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As</button>
+     <button role="menuitem" id="saveAsBtn" data-action="save-as">Save As<span class="shortcut">Ctrl+Shift+S</span></button>
     </div>
    </div>
    <div class="menu">
     <button class="menubtn" id="menuBtn-edit" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-edit" data-menu="edit" data-description="Copy, paste and organize selections">Edit</button>
     <div class="menu-list" role="menu" id="menuList-edit" aria-labelledby="menuBtn-edit" hidden>
+     <button role="menuitem" id="menuUndoBtn" data-action="undo">Undo<span class="shortcut">Ctrl+Z</span></button>
+     <button role="menuitem" id="menuRedoBtn" data-action="redo">Redo<span class="shortcut">Ctrl+Shift+Z</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="copyBtn" data-action="copy">Copy<span class="shortcut">Ctrl+C</span></button>
      <button role="menuitem" id="cutBtn" data-action="cut">Cut<span class="shortcut">Ctrl+X</span></button>
-     <button role="menuitem" id="pasteBtn" data-action="paste">Paste<span class="shortcut">Ctrl+V</span></button>
+     <button role="menuitem" id="pasteBtn" data-action="paste">Paste at cursor<span class="shortcut">Ctrl+V</span></button>
      <button role="menuitem" id="pastePlaceBtn" data-action="paste-place">Paste in place<span class="shortcut">Ctrl+Shift+V</span></button>
      <button role="menuitem" id="duplicateBtn" data-action="duplicate">Duplicate<span class="shortcut">Ctrl+D</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="groupBtn" data-action="group">Group<span class="shortcut">Ctrl+G</span></button>
      <button role="menuitem" id="ungroupBtn" data-action="ungroup">Ungroup<span class="shortcut">Ctrl+Shift+G</span></button>
+     <div class="menu-separator" role="separator"></div>
      <button role="menuitem" id="bringFrontBtn" data-action="bring-front">Bring to front<span class="shortcut">Ctrl+Shift+]</span></button>
      <button role="menuitem" id="bringForwardBtn" data-action="bring-forward">Bring forward<span class="shortcut">Ctrl+]</span></button>
      <button role="menuitem" id="sendBackwardBtn" data-action="send-backward">Send backward<span class="shortcut">Ctrl+[</span></button>
@@ -364,7 +370,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
     <button class="menubtn" id="menuBtn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="menuList-export" data-menu="export" data-description="Export TikZ, SVG or Print / PDF">Export</button>
     <div class="menu-list" role="menu" id="menuList-export" aria-labelledby="menuBtn-export" hidden>
      <button role="menuitem" id="tikzBtn" data-action="tikz">TikZ<span class="shortcut">Ctrl+Shift+E</span></button>
-     <button role="menuitem" id="svgBtn" data-action="svg">SVG<span class="shortcut">Ctrl+Shift+S</span></button>
+     <button role="menuitem" id="svgBtn" data-action="svg">SVG</button>
      <button role="menuitem" id="pngBtn" data-action="png">PNG</button>
      <button role="menuitem" id="copyTikZBtn" data-action="copy-tikz">Copy TikZ</button>
      <button role="menuitem" id="copySvgBtn" data-action="copy-svg">Copy SVG</button>
@@ -478,11 +484,11 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
  <div class="tabstrip" role="tablist" aria-label="Panel tabs" data-tabstrip>
   <button class="tab" role="tab" id="tab-selection" aria-controls="panel-selection" aria-selected="false" tabindex="-1" data-tab="selection" title="Selection">Select</button>
   <button class="tab" role="tab" id="tab-group" aria-controls="panel-group" aria-selected="false" tabindex="-1" data-tab="group" title="Group actions and quotient figures">Group</button>
-  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers" title="Layers">Layers</button>
   <button class="tab" role="tab" id="tab-measurements" aria-controls="panel-measurements" aria-selected="false" tabindex="-1" data-tab="measurements" title="Measurements">Measure</button>
-  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles" title="Styles">Styles</button>
-  <button class="tab" role="tab" id="tab-isometries" aria-controls="panel-isometries" aria-selected="false" tabindex="-1" data-tab="isometries" title="Isometries">Isometries</button>
   <button class="tab" role="tab" id="tab-objects" aria-controls="panel-objects" aria-selected="false" tabindex="-1" data-tab="objects" title="Objects">Objects</button>
+  <button class="tab" role="tab" id="tab-isometries" aria-controls="panel-isometries" aria-selected="false" tabindex="-1" data-tab="isometries" title="Isometries">Isometries</button>
+  <button class="tab" role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="true" data-tab="layers" title="Layers">Layers</button>
+  <button class="tab" role="tab" id="tab-styles" aria-controls="panel-styles" aria-selected="false" tabindex="-1" data-tab="styles" title="Styles">Styles</button>
   <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings" title="Settings">Settings</button>
  </div>
  <div class="tabpanels">
