@@ -22,7 +22,9 @@ const playwright = path.join(root, '.scratch/browser/node_modules/playwright/ind
 const { chromium } = await import(playwright);
 fs.mkdirSync(out, { recursive: true });
 let baselineText;
-const baselineRefs = [process.env.HYPERFIG_BASELINE_REF, 'main', 'omm/main'].filter(Boolean);
+const baselineRefs = [process.env.HYPERFIG_BASELINE_REF, 'main', 'origin/main', 'omm/main'].filter(
+  Boolean
+);
 for (const ref of baselineRefs) {
   baselineText = spawnSync('git', ['show', `${ref}:hyperfig.html`], {
     cwd: root,

@@ -27643,7 +27643,7 @@ test('Round 118 grouped reflection reverses orientation while rotation preserves
       }
       if (kind === 'stick') {
         compileTikZ('round118-orientation', data.tex);
-        await page.screenshot({ path: 'results/round118/reflection-rotation-stick.png' });
+        await page.screenshot({ path: testFile('round118/reflection-rotation-stick.png') });
       }
       assert(data.ghosts === 0, kind + ' copies have no construction ghost');
     }
@@ -29116,9 +29116,7 @@ async function round122TransformAndCheck(page, fixture, mode) {
   ) {
     fs.mkdirSync(testDirectory('round122-print'), { recursive: true });
     await page.locator('#canvasWrap').screenshot({
-      path: path.join(
-        root,
-        'results',
+      path: testFile(
         'round122',
         (mode === 'reflect' ? 'reflected' : 'rotated') + '-stick-figure.jpeg'
       ),
