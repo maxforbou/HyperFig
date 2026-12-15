@@ -1551,7 +1551,9 @@ test('Round 106 readable paths stay within four decimals and one operation per l
     },
     tex = context.tikzDocument([tile]),
     lines = tex.split('\n');
-  for (const number of tex.matchAll(/-?\d+\.\d+/g))
+  // Coordinates only: comment lines carry the application version (e.g. HyperFig 1.0.0).
+  const code = lines.filter((line) => !line.trimStart().startsWith('%')).join('\n');
+  for (const number of code.matchAll(/-?\d+\.\d+/g))
     assert(number[0].split('.')[1].length <= 4 && !/\.\d*0$/.test(number[0]), number[0]);
   for (const line of lines) assert(line.length <= 100, line.length + ': ' + line);
   const fill = lines.findIndex((l) => l.trim().startsWith('\\fill['));
@@ -29541,6 +29543,8 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
     await round118Place(page, 'stick');
     await page.keyboard.press('Control+p');
     const frame = await page.waitForSelector('iframe', { state: 'attached', timeout: 3000 });
+    // The iframe is attached before its srcdoc has loaded; wait for the figure inside it.
+    await (await frame.contentFrame()).waitForSelector('svg', { state: 'attached', timeout: 3000 });
     const report = await frame.evaluate((node) => ({
       calls: window.__nativePrintCalls,
       frameCalls: node.contentWindow.__nativePrintCalls,
