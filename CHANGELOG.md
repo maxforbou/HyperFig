@@ -6,43 +6,12 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
-### Fixed
-- Copy names in Objects and Group tabs now use readable fallbacks such as “a point”, “a geodesic” and “saved isometry” for unnamed references, never internal object identifiers, including unnamed single images.
-- Documentation generation and all browser/export test artefacts now use only committed inputs and installed workflow dependencies. Test-generated files live in a temporary OS directory instead of relying on local cache or results folders.
-- Objects and Group tabs now distinguish transformed copies by their mirror, centre, angle, translation distance, or saved isometry and power. These live panel descriptions follow reference renames and scene restoration, are included in row-button accessible names, and never change drawing labels or SVG, editable SVG, PNG and TikZ exports.
-- Bulk polygon interior-angle rows now identify the correct vertices in order for ideal, mixed ideal/finite and ordinary polygons, with names unchanged by row reordering or deleting another measurement.
-- Circle radii must be positive and finite, with invalid field edits restoring the last valid value. Exact distances, levels, grid counts and isometry matrix entries reject non-finite expressions, and SVG, editable SVG, PNG and TikZ exports reject invalid legacy geometry rather than silently substituting zero or emitting division by zero.
-- Regular-tiling fills now honour Fill and Selection colours and opacities on canvas and in SVG, editable SVG, PNG and TikZ while retaining every tile outline.
-- Autosave no longer offers to restore a scene containing only hidden, unfinished-construction helpers.
-- Documentation quick start includes showing all polygon interior angles, and generation rejects missing-text placeholders without treating bibliography values such as `full_auto=null` as errors.
-- Repeated measurement-label collision checks are now memoized within each placement, keeping generalized-triangle scenes with many prior labels responsive under throttled CPU conditions. Label placement still follows current geometry and edits.
-- Reflecting, rotating, translating and applying a saved isometry to a whole group now produces one grouped image containing every member, follows later transforms and scene saves, and is fully removed by one Undo. Member-local transformations in point-edit mode still affect only the chosen member.
-- Midpoint, Reflect, Rotate, Translate and Point at distance now show every requested construction preview after their first choice, including all members of a grouped figure. Each grouped member has its own preview identity, avoiding a shared cached point in place of the complete figure. Escape, tool changes, Undo and model changes clear the ghosts without adding scene objects or history.
-- Ctrl+G disclosures in Objects now toggle by click, Enter or Space, stay in their chosen state while the current scene is displayed, and start expanded in a newly loaded scene.
-- Bulk polygon angles identify their defining polygon vertex in the Measurements rows instead of repeatedly naming every helper point P. Unnamed helpers now show a bare value on canvas, SVG, editable SVG and TikZ in exact and decimal displays, with no dangling equals sign. A custom label remains alone or changes to “label = value” according to the name switch. Ordinary labelled-point names are preserved, and selecting an angle row highlights its vertex.
-- Ctrl/Cmd+P and Export → Print / PDF now print only the cropped exported figure on one A4 landscape page, excluding editor controls, selection highlights, construction ghosts and helper handles.
-- The Objects list now uses all free remaining panel height before scrolling, while short lists retain their natural height.
-- Circle images under hyperbolic isometries now preserve the exact transformed hyperbolic centre and radius instead of using an ill-conditioned three-sample chart-space refit.
-- Corrected the inserted stick figure’s neck/head tangency, Size-scaled head radius and arms (now an Egyptian-dance pose facing right: forearms up and down, hands pointing outward, symmetric legs with both feet pointing toward the raised hand), and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
-- Header menus remain reachable and correctly positioned when the header scrolls horizontally.
-- Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
-- Switching models clears pending construction ghosts without changing the pending steps or scene history.
-- Reflex angle labels now sit beyond the drawn arc along its bisector and extend away from the vertex on canvas and in TikZ, with quadrant-appropriate anchors. Convex, polygon-interior, legacy and dragged labels retain their earlier placement. Klein geodesic chords now register their paths for measurement picking.
-- Construction clicks now commit the actual pointer position used by previews, instead of relying on a potentially stale hover cursor. The preview regression checks wait for app rendering rather than imposing a two-second wall-clock timeout.
-- HyperTrig now preserves noncanonical ideal-vertex positions through solution values, drawing, identities, SVG/TikZ and Open in HyperFig, without replacing finite angles or inventing finite ideal-side lengths. HyperTrig also opens with the Data panel at the top.
-- Tiling interior right-clicks reach Add/Remove corona, Group tiling fields display rational parameter values numerically, and Escape after a pending polygon restores a working Tab path through the menus.
-- Measurement Label now replaces both the visible and exported annotation, and default compact-triangle angle labels avoid overlapping paper-space boxes.
-- Generalized-triangle option fields remain hidden when another tool is active instead of overlapping the canvas and Tool options button.
-- Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
-- Centre at cursor reports its target correctly rather than saying Centre on selection.
-- Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
-- Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
-- Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
-- Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
-- Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.
-- Context menus now ignore unchanged-viewport resize events and dismiss only on a real viewport change.
-- Group and selection panels now preserve focused form controls until editing finishes instead of discarding their pending change events.
-- The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
+## [1.0.0] - 2026-12-15
+
+First stable release. HyperFig adds a figure bank for illustrating isometries, hidden helper points with in-place
+editing of figures and groups, construction previews for every tool, Save As with editable SVG, readable TikZ,
+and counterclockwise angle measurement; HyperTrig typesets its figures in KaTeX. Two public beta passes and a full
+review preceded it.
 
 ### Added
 - HyperFig's test runner now emits one GitHub Actions error annotation with an escaped, bounded message per failing test and a final pass/fail notice. CI-sensitive reflection and domain-filling checks now wait for their actual object and render states.
@@ -85,6 +54,42 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
 - Corrected Drop perpendicular to use the main curve style by default.
 - Fixed missing LaTeX commands, control characters, and formula rendering in the offline documentation, and corrected the verification terminology.
+- Copy names in Objects and Group tabs now use readable fallbacks such as “a point”, “a geodesic” and “saved isometry” for unnamed references, never internal object identifiers, including unnamed single images.
+- Documentation generation and all browser/export test artefacts now use only committed inputs and installed workflow dependencies. Test-generated files live in a temporary OS directory instead of relying on local cache or results folders.
+- Objects and Group tabs now distinguish transformed copies by their mirror, centre, angle, translation distance, or saved isometry and power. These live panel descriptions follow reference renames and scene restoration, are included in row-button accessible names, and never change drawing labels or SVG, editable SVG, PNG and TikZ exports.
+- Bulk polygon interior-angle rows now identify the correct vertices in order for ideal, mixed ideal/finite and ordinary polygons, with names unchanged by row reordering or deleting another measurement.
+- Circle radii must be positive and finite, with invalid field edits restoring the last valid value. Exact distances, levels, grid counts and isometry matrix entries reject non-finite expressions, and SVG, editable SVG, PNG and TikZ exports reject invalid legacy geometry rather than silently substituting zero or emitting division by zero.
+- Regular-tiling fills now honour Fill and Selection colours and opacities on canvas and in SVG, editable SVG, PNG and TikZ while retaining every tile outline.
+- Autosave no longer offers to restore a scene containing only hidden, unfinished-construction helpers.
+- Documentation quick start includes showing all polygon interior angles, and generation rejects missing-text placeholders without treating bibliography values such as `full_auto=null` as errors.
+- Repeated measurement-label collision checks are now memoized within each placement, keeping generalized-triangle scenes with many prior labels responsive under throttled CPU conditions. Label placement still follows current geometry and edits.
+- Reflecting, rotating, translating and applying a saved isometry to a whole group now produces one grouped image containing every member, follows later transforms and scene saves, and is fully removed by one Undo. Member-local transformations in point-edit mode still affect only the chosen member.
+- Midpoint, Reflect, Rotate, Translate and Point at distance now show every requested construction preview after their first choice, including all members of a grouped figure. Each grouped member has its own preview identity, avoiding a shared cached point in place of the complete figure. Escape, tool changes, Undo and model changes clear the ghosts without adding scene objects or history.
+- Ctrl+G disclosures in Objects now toggle by click, Enter or Space, stay in their chosen state while the current scene is displayed, and start expanded in a newly loaded scene.
+- Bulk polygon angles identify their defining polygon vertex in the Measurements rows instead of repeatedly naming every helper point P. Unnamed helpers now show a bare value on canvas, SVG, editable SVG and TikZ in exact and decimal displays, with no dangling equals sign. A custom label remains alone or changes to “label = value” according to the name switch. Ordinary labelled-point names are preserved, and selecting an angle row highlights its vertex.
+- Ctrl/Cmd+P and Export → Print / PDF now print only the cropped exported figure on one A4 landscape page, excluding editor controls, selection highlights, construction ghosts and helper handles.
+- The Objects list now uses all free remaining panel height before scrolling, while short lists retain their natural height.
+- Circle images under hyperbolic isometries now preserve the exact transformed hyperbolic centre and radius instead of using an ill-conditioned three-sample chart-space refit.
+- Corrected the inserted stick figure’s neck/head tangency, Size-scaled head radius and arms (now an Egyptian-dance pose facing right: forearms up and down, hands pointing outward, symmetric legs with both feet pointing toward the raised hand), and gave Letter F a shorter horizontal crossbar from the geometric midpoint of its stem.
+- Header menus remain reachable and correctly positioned when the header scrolls horizontally.
+- Generalized-triangle panel diagrams now support every permutation of ideal, intersecting and ultraparallel vertices, including ideal/right-angle data opened from HyperTrig, and retain the α, β, γ labels of ideal vertices.
+- Switching models clears pending construction ghosts without changing the pending steps or scene history.
+- Reflex angle labels now sit beyond the drawn arc along its bisector and extend away from the vertex on canvas and in TikZ, with quadrant-appropriate anchors. Convex, polygon-interior, legacy and dragged labels retain their earlier placement. Klein geodesic chords now register their paths for measurement picking.
+- Construction clicks now commit the actual pointer position used by previews, instead of relying on a potentially stale hover cursor. The preview regression checks wait for app rendering rather than imposing a two-second wall-clock timeout.
+- HyperTrig now preserves noncanonical ideal-vertex positions through solution values, drawing, identities, SVG/TikZ and Open in HyperFig, without replacing finite angles or inventing finite ideal-side lengths. HyperTrig also opens with the Data panel at the top.
+- Tiling interior right-clicks reach Add/Remove corona, Group tiling fields display rational parameter values numerically, and Escape after a pending polygon restores a working Tab path through the menus.
+- Measurement Label now replaces both the visible and exported annotation, and default compact-triangle angle labels avoid overlapping paper-space boxes.
+- Generalized-triangle option fields remain hidden when another tool is active instead of overlapping the canvas and Tool options button.
+- Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
+- Centre at cursor reports its target correctly rather than saying Centre on selection.
+- Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
+- Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
+- Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
+- Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
+- Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.
+- Context menus now ignore unchanged-viewport resize events and dismiss only on a real viewport change.
+- Group and selection panels now preserve focused form controls until editing finishes instead of discarding their pending change events.
+- The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ## [0.9.0] - 2026-12-11
 
@@ -243,5 +248,6 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Added hyperbolic distance, angle, and area measurements linked to original objects.
 - Made the app run without a server or network access and included a geometry test suite.
 
-[Unreleased]: https://github.com/maxforbou/HyperFig/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/maxforbou/HyperFig/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/maxforbou/HyperFig/releases/tag/v1.0.0
 [0.9.0]: https://github.com/maxforbou/HyperFig/releases/tag/v0.9.0

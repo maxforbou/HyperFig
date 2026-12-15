@@ -10,6 +10,8 @@ authors:
   - family-names: "Fortier Bourque"
     given-names: "Maxime"
 license: MIT
+version: "1.0.0"
+date-released: "2026-12-15"
 repository-code: "https://github.com/maxforbou/HyperFig"
 keywords:
   - hyperbolic geometry
