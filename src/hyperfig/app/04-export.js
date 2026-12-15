@@ -2362,7 +2362,7 @@ function annotationText(
   const texName = labels && labels.length ? texMeasName(kind, labels).join('') : '';
   return {
     text:
-      o && o.annotateName
+      o && o.annotateName && labels?.length
         ? `${measurementName(kind, labels)} = ${exact || (Number.isFinite(value) ? Number(value).toFixed(decimals) : value === Infinity ? '∞' : String(value))}`
         : exact ||
           (Number.isFinite(value)
@@ -2370,7 +2370,7 @@ function annotationText(
             : value === Infinity
               ? '∞'
               : String(value)),
-    tex: o && o.annotateName ? texName + ' = ' + tex : tex,
+    tex: o && o.annotateName && labels?.length ? texName + ' = ' + tex : tex,
     body: tex.startsWith('$') ? tex.slice(1, -1) : tex,
   };
 }

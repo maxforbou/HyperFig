@@ -455,6 +455,7 @@ function previewShapeAtCentre() {
     renderCache = previousCache;
   }
 }
+let constructionPreviewSerial = 0;
 function withConstructionPreview(spec, cursor, draw) {
   if (cursor === null && lastPointer) cursor = fromScreen(lastPointer);
   const savedState = state,
@@ -462,7 +463,7 @@ function withConstructionPreview(spec, cursor, draw) {
   try {
     state = { ...savedState, objects: [...savedState.objects] };
     const cursorId = '__construction_cursor__',
-      id = '__construction_preview__';
+      id = '__construction_preview_' + constructionPreviewSerial++;
     // Factory specs may create linked geometry while being evaluated, so the cursor must already exist.
     if (typeof spec === 'function' || spec.parents.includes('@cursor')) {
       if (!cursor) return false;

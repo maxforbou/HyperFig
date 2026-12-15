@@ -2224,7 +2224,8 @@ test('measurements: names and exact values as the panel and the annotation show 
   eq(annText(null, 'length', 1.234567, 3), '1.235');
   eq(annText(null, 'angle', Math.PI / 3, 6), 'π/3');
   eq(annText({ annotateName: true }, 'distance', Math.PI / 2, 6, ['A', 'B']), 'd(A,B) = π/2'); // names come from the caller's labels, never from a lookup
-  eq(annText({ annotateName: true }, 'distance', Math.PI / 2, 6, undefined), 'd(#1,#2) = π/2');
+  eq(annText({ annotateName: true }, 'distance', Math.PI / 2, 6, undefined), 'π/2');
+  eq(annTex({ annotateName: true }, 'distance', Math.PI / 2, 6, undefined), '$\\frac{\\pi}{2}$');
   // the LaTeX form: the name is maths, the value is maths when it is exact
   eq(
     annTex({ annotateName: true }, 'distance', Math.PI / 2, 6, ['A', 'B']),
@@ -29615,6 +29616,288 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
       !/HyperFig|Select|Objects|Isometries|Export/.test(appText),
       'the print stylesheet hides every editor control: ' + appText
     );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 122b grouped Reflect Rotate and Translate previews draw every member on one mouse move', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+    });
+    await round104SettleView(page);
+    await page.click('#menuBtn-insert');
+    await page.click('#insertFigureMenu');
+    await page.locator('[data-insert-figure="stick"]').click();
+    await page.locator('#figureSize').fill('1');
+    await page.locator('#figureSize').press('Tab');
+    await round122ClickModel(page, H.C(-0.3, 0));
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round122ClickModel(page, H.C(0.35, -0.65));
+    await round122ClickModel(page, H.C(0.35, 0.65));
+    const setup = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+        axis: state.objects.find((o) => o.type === 'geodesic').id,
+        saved: saveText(),
+        paths: group.parents.filter((id) => objectById(id).visible).length,
+        pointGhosts: group.parents.filter((id) => !objectById(id).visible).length,
+      };
+    });
+    assert(setup.paths === 14, 'the fixture has 14 drawable limbs and head paths');
+    fs.mkdirSync(path.join(root, 'results', 'round122b'), { recursive: true });
+    for (const [mode, quantity] of [
+      ['reflect', ''],
+      ['rotate', 'pi/3'],
+      ['translate', '0.4'],
+    ]) {
+      await page.evaluate((saved) => loadScene(saved), setup.saved);
+      await waitForInteraction(page);
+      const before = await page.evaluate(() => ({
+        objects: state.objects.length,
+        history: history.length,
+      }));
+      await page.click(`button.tool[data-tool="${mode}"]`);
+      if (quantity) {
+        await page.fill('#quantity', quantity);
+        await page.locator('#quantity').press('Tab');
+      }
+      await round122ClickObject(page, setup.member, 20);
+      const target =
+        mode === 'rotate'
+          ? await round119CanvasPoint(page, H.C(0, 0))
+          : await page.evaluate((id) => {
+              const z = samplesFor(resolve(id))[0][20],
+                p = toScreen(z),
+                r = document.getElementById('canvas').getBoundingClientRect();
+              return { x: r.left + p.x, y: r.top + p.y };
+            }, setup.axis);
+      // Exactly one real mouse move onto the final target, with no wiggle or forced hover.
+      await page.mouse.move(target.x, target.y);
+      await waitForInteraction(page);
+      const paths = page.locator(`[data-preview="${mode}"]`);
+      const pathData = await paths.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          tag: node.tagName.toLowerCase(),
+          dash: node.getAttribute('stroke-dasharray'),
+          d: node.getAttribute('d'),
+        }))
+      );
+      assert(
+        (await page.evaluate(() => steps.length)) === 1,
+        mode + ' is still waiting for its final click'
+      );
+      assert(
+        pathData.length === setup.paths + setup.pointGhosts,
+        mode + ' resolves each group member separately: ' + JSON.stringify(pathData)
+      );
+      const limbs = pathData.filter((p) => p.tag === 'path');
+      assert(
+        limbs.length === setup.paths &&
+          limbs.every((p) => p.d && p.d.length > 100 && p.dash === '5 4'),
+        mode +
+          ' previews all 14 real dashed limbs and the head: ' +
+          JSON.stringify({ limbs: limbs.length, pointGhosts: setup.pointGhosts })
+      );
+      const after = await page.evaluate(() => ({
+        objects: state.objects.length,
+        history: history.length,
+      }));
+      assert(
+        after.objects === before.objects && after.history === before.history,
+        mode + ' leaves scene and history unchanged'
+      );
+      await page.locator('#canvasWrap').screenshot({
+        path: path.join(root, 'results', 'round122b', mode + '-preview.jpeg'),
+        type: 'jpeg',
+        quality: 85,
+      });
+      await page.keyboard.press('Escape');
+      await round122NoPreview(page);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round122bAngleFixture(page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    appSettings.helperPoints = 'hidden';
+    HyperFig.syncUI();
+    window.confirm = () => true;
+  });
+  await round104SettleView(page);
+  await page.click('button.tool[data-tool="polygon"]');
+  for (const z of [
+    [0.1, -0.2],
+    [0.65, -0.25],
+    [0.4, 0.25],
+  ])
+    await round122ClickModel(page, H.C(...z));
+  await page.keyboard.press('Enter');
+  const inside = await round119CanvasPoint(page, H.C(0.35, -0.1));
+  const polygon = await page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
+  await page.evaluate(({ inside, polygon }) => openContextMenu(inside.x, inside.y, [polygon]), {
+    inside,
+    polygon,
+  });
+  await page.locator('[data-ctx="polygon-all-angles"]').click();
+  await page.click('button.tool[data-tool="geodesic"]');
+  await round122ClickModel(page, H.C(-0.55, 0.1));
+  await round122ClickModel(page, H.C(-0.05, 0.1));
+  await page.click('button.tool[data-tool="measure"]');
+  await round122ClickModel(page, H.C(-0.55, 0.1));
+  await round122ClickModel(page, H.C(-0.05, 0.1));
+  await page.keyboard.press('Enter');
+  await page.selectOption('#measureMode', 'area');
+  await round122ClickObject(page, polygon, 20);
+  await page.click('#tab-measurements');
+  if (await page.locator('.measure-name:not(:checked)').count())
+    await page.locator('.measure-name:not(:checked)').first().check();
+  await waitForInteraction(page);
+  const firstAngle = await page.evaluate(
+    () => state.objects.find((o) => o.type === 'measure' && measureData(o).kind === 'angle')?.id
+  );
+  assert(firstAngle, 'bulk polygon angles created a real measurement');
+  await page.waitForSelector(`[data-measure="${firstAngle}"]`, { state: 'attached' });
+  await page.locator(`[data-measure="${firstAngle}"]`).click({ position: { x: 8, y: 8 } });
+  await page.evaluate(() => {
+    window.prompt = () => '\\alpha';
+    setLabelDialog();
+  });
+  await page.click('#tab-measurements');
+  assert(
+    (await page.evaluate(() => state.objects.filter((o) => o.show).length)) === 5,
+    'three angles, one distance and one area measurement are shown'
+  );
+}
+
+test('Round 122b unnamed annotation values never acquire a dangling equals in any export', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await round122bAngleFixture(page);
+    for (const display of ['exact', 'decimal']) {
+      for (const nameOn of [true, false]) {
+        await page.click('#tab-settings');
+        await page.selectOption('#valueLabels', display);
+        await page.click('#tab-measurements');
+        for (const checkbox of await page.locator('.measure-name').all())
+          if ((await checkbox.isChecked()) !== nameOn) await checkbox.setChecked(nameOn);
+        await waitForInteraction(page);
+        const reports = await page.evaluate(() => {
+          const measurements = state.objects.filter((o) => o.type === 'measure'),
+            out = [];
+          for (const target of measurements) {
+            for (const o of measurements) o.show = o === target;
+            commit();
+            render();
+            const d = measureData(target),
+              label = annotationItems(target, 'disk', true).find((item) => item.kind === 'label'),
+              svgLabel = annotationItems(target, 'disk', false).find(
+                (item) => item.kind === 'label'
+              );
+            out.push({
+              id: target.id,
+              kind: d.kind,
+              named: !!target.label,
+              annotateName: target.annotateName,
+              bare:
+                !target.label &&
+                target.parents.some(
+                  (id) => objectById(id)?.type === 'point' && !objectById(id).label
+                ),
+              custom: measurementCustomLabel(target, d),
+              label: label.text,
+              screenTex: svgLabel.screenTex,
+              result: measureResult(target),
+              canvas: document.querySelector(`[data-measure-label="${target.id}"]`)?.textContent,
+              svg: exportSVG(),
+              editable: exportEditableSVG(),
+              tex: exportTikZ(),
+            });
+          }
+          for (const o of measurements) o.show = true;
+          commit();
+          return out;
+        });
+        for (const m of reports) {
+          const context = JSON.stringify({
+            display,
+            nameOn,
+            kind: m.kind,
+            named: m.named,
+            annotateName: m.annotateName,
+            label: m.label,
+            canvas: m.canvas,
+          });
+          const texts = [m.canvas, m.label, m.screenTex, m.svg, m.editable, m.tex];
+          if (m.bare) {
+            for (const text of texts)
+              assert(
+                text && !/(?:^|\s)=\s*-?(?:\d|\.\d|\\(?:frac|pi|infty))/.test(text),
+                'unnamed helper is a bare value everywhere: ' + context
+              );
+            for (const text of [m.canvas, m.label, m.screenTex, m.result.tex])
+              assert(
+                text && !text.includes('='),
+                'unnamed helper has no name/value presentation: ' + context
+              );
+          } else if (m.named && m.custom) {
+            for (const text of [m.canvas, m.label, m.screenTex, m.svg, m.editable, m.tex]) {
+              const alpha = text.includes('\\alpha') || text.includes('α'),
+                exported = [m.svg, m.editable, m.tex].includes(text);
+              assert(
+                nameOn
+                  ? alpha && text.includes('=')
+                  : alpha &&
+                      (!exported || !/(?:^|\s)=\s*-?(?:\d|\.\d|\\(?:frac|pi|infty))/.test(text)),
+                'custom label follows the name switch in every output: ' + context
+              );
+            }
+          }
+          for (const text of [m.canvas, m.label, m.screenTex, m.svg, m.editable, m.tex])
+            assert(!/^\s*=\s*/.test(text), 'no dangling equals starts the annotation: ' + context);
+          if (
+            (display === 'exact' && nameOn && m.kind === 'angle' && m.named) ||
+            (display === 'decimal' && !nameOn && m.kind === 'distance' && m.bare)
+          ) {
+            const folder = path.join(root, '.scratch', 'round122b', 'logs');
+            fs.mkdirSync(folder, { recursive: true });
+            const source = path.join(
+              folder,
+              'annotation-' + display + '-' + nameOn + '-' + m.kind + '.tex'
+            );
+            fs.writeFileSync(source, m.tex);
+            const compiled = spawnSync(
+              'pdflatex',
+              ['-interaction=nonstopmode', '-halt-on-error', '-output-directory', folder, source],
+              { encoding: 'utf8' }
+            );
+            assert(
+              compiled.status === 0,
+              'TikZ annotation export compiles: ' + compiled.stdout.slice(-6000)
+            );
+          }
+        }
+        console.log(
+          'annotation-label matrix ' +
+            display +
+            ' / name=' +
+            nameOn +
+            ': ' +
+            reports.length +
+            ' measurements x 3 export formats'
+        );
+      }
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
