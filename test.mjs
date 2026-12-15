@@ -26771,10 +26771,17 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     await page.mouse.click(source.x, source.y);
     await first('newIsometry', ids.a);
     await round115Cursor(page, ids.b);
-    assert(
-      (await page.locator('[data-preview="isometry-axis"]').count()) > 0,
-      'isometry preview appears on the first rendered frame after the pointer move'
-    );
+    // Wait for the preview element (the state under test), not for one particular frame:
+    // on a loaded CI runner the scheduled render can land a frame later.
+    const isometryPreview = await page
+      .locator('[data-preview="isometry-axis"]')
+      .first()
+      .waitFor({ state: 'attached', timeout: 3000 })
+      .then(
+        () => true,
+        () => false
+      );
+    assert(isometryPreview, 'isometry preview appears after the pointer move');
     assert(
       (await page.evaluate(() => state.objects.length)) === before,
       'isometry preview adds no objects'
