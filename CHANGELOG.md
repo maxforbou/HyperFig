@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Repeated measurement-label collision checks are now memoized within each placement, keeping generalized-triangle scenes with many prior labels responsive under throttled CPU conditions. Label placement still follows current geometry and edits.
 - Reflecting, rotating, translating and applying a saved isometry to a whole group now produces one grouped image containing every member, follows later transforms and scene saves, and is fully removed by one Undo. Member-local transformations in point-edit mode still affect only the chosen member.
 - Midpoint, Reflect, Rotate, Translate and Point at distance now show every requested construction preview after their first choice, including all members of a grouped figure. Each grouped member has its own preview identity, avoiding a shared cached point in place of the complete figure. Escape, tool changes, Undo and model changes clear the ghosts without adding scene objects or history.
 - Ctrl+G disclosures in Objects now toggle by click, Enter or Space, stay in their chosen state while the current scene is displayed, and start expanded in a newly loaded scene.
