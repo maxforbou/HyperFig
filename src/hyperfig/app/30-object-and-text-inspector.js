@@ -26,6 +26,14 @@ function regularPolygonDescription(o) {
       angles.every((angle) => Math.abs(angle - angles[0]) < 2e-8);
   return regular ? `Regular, ${n} sides` : null;
 }
+let objectGroupExpansion = new Map();
+function toggleObjectGroupDisclosure(event, box, o) {
+  if (event.target.closest('button')) return;
+  event.preventDefault();
+  const open = !box.open;
+  box.open = open;
+  objectGroupExpansion.set(o.id, open);
+}
 function updateObjectList() {
   const root = $('objectList');
   root.replaceChildren();
@@ -72,7 +80,7 @@ function updateObjectList() {
     if (o.type !== 'group') return add(o);
     const box = document.createElement('details');
     box.className = 'obj-group';
-    box.open = true;
+    box.open = objectGroupExpansion.get(o.id) ?? true;
     box.dataset.groupId = o.id;
     const summary = document.createElement('summary');
     summary.className =
@@ -82,10 +90,14 @@ function updateObjectList() {
         `${groupName(o.id)} (${o.parents.length} member${o.parents.length === 1 ? '' : 's'})`
       )
     );
-    summary.onclick = (ev) => {
-      if (ev.target.tagName === 'BUTTON') return;
-      selected = new Set(selectionUnits([o.id]));
-      schedule();
+    summary.onclick = (ev) => toggleObjectGroupDisclosure(ev, box, o);
+    summary.onkeydown = (ev) => {
+      if (ev.target !== summary) return;
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleObjectGroupDisclosure(ev, box, o);
+      }
     };
     summary.appendChild(
       toggle(o.visible ? '◉' : '○', () => {

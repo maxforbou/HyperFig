@@ -2143,6 +2143,7 @@ function measurementName(kind, labels) {
   const nm = (i) => L[i] || '#' + (i + 1);
   if (kind === 'distance') return `d(${nm(0)},${nm(1)})`;
   if (kind === 'length' || kind === 'segment') return `s(${nm(0)})`;
+  if (kind === 'angle' && /^vertex \d+ of /.test(L[1] || '')) return `∠ ${L[1]}`;
   if (kind === 'angle')
     return L.length >= 3 ? `∠(${nm(1)};${nm(0)},${nm(2)})` : `∠(${nm(0)},${nm(1)})`;
   if (kind === 'area') return L.length > 1 ? `area(${L[1]})` : `area(${nm(0)})`; // [kind placeholder, polygon]

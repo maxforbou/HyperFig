@@ -246,7 +246,8 @@ function exportItems(forSvg = false) {
 function annotationItems(o, model, tex) {
   const d = measureData(o);
   if (d.kind === 'unsupported') return [];
-  const items = [];
+  const annotationLabels = annotationLabelsForMeasurement(o),
+    items = [];
   const M = modelPoint;
   const formattedAngle =
     d.kind === 'angle'
@@ -271,11 +272,12 @@ function annotationItems(o, model, tex) {
         : labelDisplay(o) === 'exact'
           ? exactTex(d.value, state.decimals)
           : Number(d.value).toFixed(tex ? Math.min(4, state.decimals) : state.decimals),
-    name = o.annotateName
-      ? (o.gtriName
-          ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
-          : texMeasurementName(d.kind, d.labels)) + ' = '
-      : '';
+    name =
+      o.annotateName && annotationLabels
+        ? (o.gtriName
+            ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
+            : texMeasurementName(d.kind, annotationLabels)) + ' = '
+        : '';
   const customLabel = measurementCustomLabel(o, d),
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
@@ -936,7 +938,7 @@ async function copyTikZ() {
 function printFigure() {
   const frame = document.createElement('iframe');
   frame.style.cssText =
-    'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';
+    'position:fixed;left:-100000px;top:0;width:273mm;height:186mm;border:0;visibility:hidden';
   frame.onload = () => {
     try {
       frame.contentWindow.focus();
@@ -947,7 +949,7 @@ function printFigure() {
   };
   document.body.appendChild(frame);
   frame.srcdoc =
-    '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>' +
+    '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}svg{display:block;width:auto;height:auto;max-width:100%;max-height:186mm;break-inside:avoid;page-break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style>' +
     exportSVG();
 }
 function sceneFileName(format = activeFileFormat) {
@@ -992,6 +994,7 @@ function loadScene(text) {
     styles: data.styles || clonePreset('paper'),
     view: { ...fresh.view, ...(data.view || {}) },
   };
+  objectGroupExpansion = new Map();
   if (data.tool) setTool(data.tool);
   if (!Number.isInteger(state.decimals) || state.decimals < 0 || state.decimals > 12)
     state.decimals = 2;

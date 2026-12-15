@@ -243,23 +243,22 @@ function constructionClick(ev) {
       case 'rotate':
       case 'translate': {
         if (!steps.length) {
-          id = targetId(ev);
+          id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
           if (!objectById(id)) return message('Choose an object.', true);
-          steps.push(id);
+          steps.push(transformationTarget(id));
         } else if (tool === 'reflect' || tool === 'translate') {
           o = requireType(ev, ['geodesic']);
           if (!o) return message('Choose a geodesic.', true);
-          if (tool === 'reflect')
-            addObject('image', { parents: [steps[0], o.id], mode: 'reflect' });
+          if (tool === 'reflect') applyDirectSelection(steps, 'reflect', o.id);
           else {
             const q = exactQuantity(1);
-            addObject('image', { parents: [steps[0], o.id], mode: 'translate', distance: q.expr });
+            applyDirectSelection(steps, 'translate', o.id, { distance: q.expr });
           }
           steps = [];
         } else {
           const p = ensurePoint(ev, z),
             q = exactQuantity(Math.PI / 3);
-          addObject('image', { parents: [steps[0], p], mode: 'rotate', angle: q.expr });
+          applyDirectSelection(steps, 'rotate', p, { angle: q.expr });
           steps = [];
         }
         break;
@@ -272,7 +271,7 @@ function constructionClick(ev) {
         id = pickAtScreenPoint(pointerPos(ev));
         if (!objectById(id) || objectById(id).type === 'isometry')
           return message('Choose a drawable object.', true);
-        applySavedIsometry(isoApplyId, [id], true);
+        applySavedIsometry(isoApplyId, [transformationTarget(id)], true);
         selected = new Set();
         renderIsometryApplyChoices();
         break;

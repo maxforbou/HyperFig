@@ -245,7 +245,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 [hidden]{display:none!important}
-@media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status#canvasWrap{position:static;width:100%;height:170mm;background:#fff}#canvas{width:100%;height:100%;max-height:170mm}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
+@media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status,#toolStrip,#recentreBtn,.view-scroll,#overlayLayer,#selectionLayer{display:none!important}#canvasColumn,#canvasViewport,#canvasWrap{display:block;position:static;width:100%;height:170mm;min-height:0;overflow:hidden;background:#fff}#canvas{display:block;width:100%;height:100%;max-height:170mm;background:#fff}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
 #domainToolOptions{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%}
 #domainToolOptions .domain-options-row,#domainToolOptions .domain-source-fields{display:flex;align-items:center;flex-wrap:nowrap;gap:4px 7px;min-width:0}
 #domainToolOptions .domain-options-row{max-width:100%}
@@ -654,7 +654,7 @@ const io = (() => {
       input.click();
     },
     print() {
-      window.print();
+      printFigure();
     },
   };
   return window.HyperFigIO || window.HyperDrawIO || browser;
@@ -6378,6 +6378,7 @@ function measurementName(kind, labels) {
   const nm = (i) => L[i] || '#' + (i + 1);
   if (kind === 'distance') return `d(${nm(0)},${nm(1)})`;
   if (kind === 'length' || kind === 'segment') return `s(${nm(0)})`;
+  if (kind === 'angle' && /^vertex \d+ of /.test(L[1] || '')) return `∠ ${L[1]}`;
   if (kind === 'angle')
     return L.length >= 3 ? `∠(${nm(1)};${nm(0)},${nm(2)})` : `∠(${nm(0)},${nm(1)})`;
   if (kind === 'area') return L.length > 1 ? `area(${L[1]})` : `area(${nm(0)})`; // [kind placeholder, polygon]
@@ -14297,9 +14298,17 @@ function linkedImage(src, isoId, n) {
     gtriValue: src.gtriValue,
   });
 }
+function transformationTarget(id) {
+  const object = objectById(id);
+  if (!object || (figureEditingGroup && figureEditingMember(id))) return id;
+  return outermostGroupRoots([id])[0] || id;
+}
 function applySourceIds(ids) {
-  const out = [];
-  for (const id of selectionUnits(ids)) {
+  const out = [],
+    units = figureEditingGroup
+      ? ids.flatMap((id) => (figureEditingMember(id) ? [id] : selectionUnits([id])))
+      : selectionUnits(ids);
+  for (const id of units) {
     const o = objectById(id);
     if (!o || o.type === 'isometry') continue;
     if (o.type === 'gtri') {
@@ -14308,15 +14317,82 @@ function applySourceIds(ids) {
   }
   return [...new Set(out)];
 }
+function copyTransformedSources(sources, groupRoots, makeImage, groupMetadata = {}) {
+  const made = [],
+    imageIdBySource = new Map(),
+    childrenByGroup = new Map(groupRoots.map((g) => [g.id, []]));
+  for (const src of sources) {
+    const image = makeImage(src);
+    made.push(image.id);
+    imageIdBySource.set(src.id, image.id);
+    const root = groupRoots.find((g) => groupDescendants(g.id).has(src.id));
+    if (root) childrenByGroup.get(root.id).push(image.id);
+  }
+  for (const root of groupRoots) {
+    const children = childrenByGroup.get(root.id);
+    if (!children.length) continue;
+    const imageGroup = newObject('group', {
+      parents: children,
+      label: primeLabel(root.label, groupMetadata.power || 1),
+      style: root.style,
+      visible: root.visible,
+      layer: root.layer,
+      figureKind: root.figureKind,
+      figureSize: root.figureSize,
+      figureCentre: imageIdBySource.get(root.figureCentre),
+      figureOrientation: root.figureOrientation
+        ?.map((id) => imageIdBySource.get(id))
+        .filter(Boolean),
+      sourceGroup: root.id,
+      ...groupMetadata,
+    });
+    made.push(imageGroup.id);
+  }
+  return made;
+}
+function applyDirectSelection(ids, mode, referenceId, properties = {}) {
+  ids = ids.map(transformationTarget);
+  const before = snapshot(),
+    sources = applySourceIds(ids).map(objectById).filter(Boolean),
+    groupRoots = selectionTopUnits(ids)
+      .map(objectById)
+      .filter((o) => o?.type === 'group' && !(figureEditingGroup && figureEditingMember(o.id)));
+  const made = copyTransformedSources(
+    sources,
+    groupRoots,
+    (src) => {
+      const image = linkedImage(src, null, 1);
+      image.parents = [src.id, referenceId];
+      image.mode = mode;
+      delete image.isometryId;
+      delete image.power;
+      Object.assign(image, properties);
+      return image;
+    },
+    {}
+  );
+  selected = new Set(made);
+  commit(before);
+  return objectById(made.at(-1));
+}
 function applySelection(ids, isoId, action = 'copy', copies = 1, before = snapshot()) {
   copies = Math.max(1, Math.floor(Number(copies) || 1));
   if (action !== 'move') action = 'copy';
+  ids = ids.map(transformationTarget);
   const sources = applySourceIds(ids).map(objectById).filter(Boolean);
   if (!sources.length) throw Error('Select at least one drawable object');
-  const made = [];
+  const made = [],
+    groupRoots = selectionTopUnits(ids)
+      .map(objectById)
+      .filter((o) => o?.type === 'group' && !(figureEditingGroup && figureEditingMember(o.id)));
   if (action === 'copy')
     for (let n = 1; n <= copies; n++)
-      for (const src of sources) made.push(linkedImage(src, isoId, n).id);
+      made.push(
+        ...copyTransformedSources(sources, groupRoots, (src) => linkedImage(src, isoId, n), {
+          isometryId: isoId,
+          power: n,
+        })
+      );
   else {
     const constrained = [];
     for (let i = 0; i < sources.length; i++) {
@@ -17336,7 +17412,7 @@ function measureResult(o) {
       d.kind,
       d.value,
       state.decimals,
-      d.labels,
+      annotationLabelsForMeasurement(o),
       state.angleUnit,
       labelDisplay(o)
     ).tex,
@@ -17897,8 +17973,14 @@ function renderSelectionHighlights() {
   if (!host) return;
   host.replaceChildren();
   const primary = [...selected].at(-1);
-  for (const id of selected)
+  for (const id of selected) {
     drawObjectHighlight(id, id === primary ? 'primary' : 'secondary', host);
+    const measurement = objectById(id);
+    if (measurement?.type !== 'measure') continue;
+    const match = polygonVertexForMeasurement(measurement);
+    if (match && !selected.has(match.polygon.parents[match.index]))
+      drawObjectHighlight(match.polygon.parents[match.index], 'secondary', host);
+  }
   for (const id of steps)
     if (!selected.has(id) && objectById(id)) drawObjectHighlight(id, 'primary', host);
   const hoverIds = new Set(snapAttachments);
@@ -18060,9 +18142,7 @@ function toolNeedsPointInput() {
   )
     return true;
   if (['perpendicular', 'atDistance', 'hypercycle', 'rotate'].includes(tool))
-    return ['perpendicular', 'atDistance', 'hypercycle'].includes(tool)
-      ? !steps.length
-      : steps.length === 1;
+    return ['perpendicular', 'atDistance'].includes(tool) ? true : steps.length === 1;
   if (tool === 'arc') return steps.length > 0;
   if (tool === 'coordinateGrid') {
     const mode = $('gridMode').value;
@@ -20372,6 +20452,7 @@ function previewShapeAtCentre() {
   }
 }
 function withConstructionPreview(spec, cursor, draw) {
+  if (cursor === null && lastPointer) cursor = fromScreen(lastPointer);
   const savedState = state,
     previousCache = renderCache;
   try {
@@ -20379,7 +20460,8 @@ function withConstructionPreview(spec, cursor, draw) {
     const cursorId = '__construction_cursor__',
       id = '__construction_preview__';
     // Factory specs may create linked geometry while being evaluated, so the cursor must already exist.
-    if (typeof spec === 'function' || spec.parents.includes('@cursor'))
+    if (typeof spec === 'function' || spec.parents.includes('@cursor')) {
+      if (!cursor) return false;
       state.objects.push({
         id: cursorId,
         type: 'point',
@@ -20389,6 +20471,7 @@ function withConstructionPreview(spec, cursor, draw) {
         visible: false,
         style: 'main',
       });
+    }
     const definition = typeof spec === 'function' ? spec() : spec,
       parents = definition.parents.map((parent) => (parent === '@cursor' ? cursorId : parent)),
       object = { ...definition, id, parents, label: '', visible: true };
@@ -20490,8 +20573,15 @@ function drawConstructionGhost(over) {
       }
       for (const branch of samplesFor(r)) ghost(branch, name);
     },
-    preview = (spec, name = tool, move = true) =>
-      withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
+    preview = (spec, name = tool, move = true) => {
+      if (spec.type === 'image' && objectById(spec.parents[0])?.type === 'group') {
+        let any = false;
+        for (const id of selectionUnits([spec.parents[0]]))
+          any = preview({ ...spec, parents: [id, ...spec.parents.slice(1)] }, name, move) || any;
+        return any;
+      }
+      return withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
+    };
   try {
     switch (tool) {
       case 'geodesic':
@@ -21372,7 +21462,12 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
-  if (figureEditingGroup && t !== tool) finishFigurePointEdit();
+  if (
+    figureEditingGroup &&
+    t !== tool &&
+    !['reflect', 'rotate', 'translate', 'applyIsometry'].includes(t)
+  )
+    finishFigurePointEdit();
   if (figurePlacement) cancelFigurePlacement(true);
   if (pastePlacement) cancelPastePlacement();
   setMovePlane(false);
@@ -21720,7 +21815,7 @@ function measureData(o) {
     o.staticPoints?.[i] ? { kind: 'point', point: o.staticPoints[i] } : resolve(id)
   );
   const kind = measureKind(rs, o.mode || 'auto');
-  const labels = o.parents.map((id) => measureLabelOf(id));
+  const labels = o.parents.map((id, index) => measureLabelOf(id, o, index));
   const out = { kind, labels, value: null, detail: null };
   if (kind === 'distance' || kind === 'pointGeo') {
     const p = rs.find((r) => r.point),
@@ -21974,20 +22069,51 @@ function texExact(v, decimals = state.decimals) {
   return exactValue(v) ? (t === 'π' ? '$\\pi$' : '$' + t + '$') : t;
 }
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
-// the scene's non-point objects, in creation order.
-function measureLabelOf(id) {
+// the scene's non-point objects, in creation order. Hidden helpers describe the defining object instead.
+function polygonVertexForMeasurement(measurement) {
+  for (const polygon of state.objects.filter((o) => o.type === 'polygon'))
+    for (let i = 0; i < polygon.parents.length; i++)
+      if (
+        polygon.parents[(i + polygon.parents.length - 1) % polygon.parents.length] ===
+          measurement.parents[0] &&
+        polygon.parents[i] === measurement.parents[1] &&
+        polygon.parents[(i + 1) % polygon.parents.length] === measurement.parents[2]
+      )
+        return { polygon, index: i };
+  return null;
+}
+function measurementObjectName(o) {
+  return o?.label || (o ? isoObjectName(o) : '?');
+}
+function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
   if (!x) return '?';
-  if (x.type === 'point') return x.label || 'P';
+  if (x.type === 'point') {
+    if (x.label) return x.label;
+    const vertex = measurement && polygonVertexForMeasurement(measurement);
+    if (vertex && x.id === vertex.polygon.parents[vertex.index])
+      return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
+    const related =
+      measurement?.parents.map(objectById).find((o) => o?.type !== 'point') ||
+      state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
+    return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
+  }
   const same = state.objects.filter((o) => o.type === x.type);
-  const n = same.indexOf(x) + 1;
-  return x.type === 'geodesic'
-    ? `g${n}`
-    : x.type === 'polygon'
-      ? `P${n}`
-      : x.type === 'circle'
-        ? `c${n}`
-        : x.label || x.type[0].toUpperCase() + n;
+  if (x.type === 'geodesic') return `g${same.indexOf(x) + 1}`;
+  if (x.type === 'polygon') return `P${same.indexOf(x) + 1}`;
+  if (x.type === 'circle') return `c${same.indexOf(x) + 1}`;
+  return x.label || x.type[0].toUpperCase() + same.indexOf(x) + 1;
+}
+function annotationLabelsForMeasurement(o) {
+  if (
+    !String(o.label || '').trim() &&
+    o.parents.some((id) => {
+      const point = objectById(id);
+      return point?.type === 'point' && !String(point.label || '').trim();
+    })
+  )
+    return null;
+  return measureData(o).labels;
 }
 function measurementObjects() {
   return state.objects.filter((o) => o.type === 'measure' || o.sourceType === 'measure');
@@ -22278,7 +22404,7 @@ function drawAnnotation(o, group, d) {
               d.kind,
               d.value,
               state.decimals,
-              d.labels,
+              annotationLabelsForMeasurement(o),
               state.angleUnit,
               labelDisplay(o)
             ).tex,
@@ -22589,6 +22715,14 @@ function regularPolygonDescription(o) {
       angles.every((angle) => Math.abs(angle - angles[0]) < 2e-8);
   return regular ? `Regular, ${n} sides` : null;
 }
+let objectGroupExpansion = new Map();
+function toggleObjectGroupDisclosure(event, box, o) {
+  if (event.target.closest('button')) return;
+  event.preventDefault();
+  const open = !box.open;
+  box.open = open;
+  objectGroupExpansion.set(o.id, open);
+}
 function updateObjectList() {
   const root = $('objectList');
   root.replaceChildren();
@@ -22635,7 +22769,7 @@ function updateObjectList() {
     if (o.type !== 'group') return add(o);
     const box = document.createElement('details');
     box.className = 'obj-group';
-    box.open = true;
+    box.open = objectGroupExpansion.get(o.id) ?? true;
     box.dataset.groupId = o.id;
     const summary = document.createElement('summary');
     summary.className =
@@ -22645,10 +22779,14 @@ function updateObjectList() {
         `${groupName(o.id)} (${o.parents.length} member${o.parents.length === 1 ? '' : 's'})`
       )
     );
-    summary.onclick = (ev) => {
-      if (ev.target.tagName === 'BUTTON') return;
-      selected = new Set(selectionUnits([o.id]));
-      schedule();
+    summary.onclick = (ev) => toggleObjectGroupDisclosure(ev, box, o);
+    summary.onkeydown = (ev) => {
+      if (ev.target !== summary) return;
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleObjectGroupDisclosure(ev, box, o);
+      }
     };
     summary.appendChild(
       toggle(o.visible ? '◉' : '○', () => {
@@ -27083,23 +27221,22 @@ function constructionClick(ev) {
       case 'rotate':
       case 'translate': {
         if (!steps.length) {
-          id = targetId(ev);
+          id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
           if (!objectById(id)) return message('Choose an object.', true);
-          steps.push(id);
+          steps.push(transformationTarget(id));
         } else if (tool === 'reflect' || tool === 'translate') {
           o = requireType(ev, ['geodesic']);
           if (!o) return message('Choose a geodesic.', true);
-          if (tool === 'reflect')
-            addObject('image', { parents: [steps[0], o.id], mode: 'reflect' });
+          if (tool === 'reflect') applyDirectSelection(steps, 'reflect', o.id);
           else {
             const q = exactQuantity(1);
-            addObject('image', { parents: [steps[0], o.id], mode: 'translate', distance: q.expr });
+            applyDirectSelection(steps, 'translate', o.id, { distance: q.expr });
           }
           steps = [];
         } else {
           const p = ensurePoint(ev, z),
             q = exactQuantity(Math.PI / 3);
-          addObject('image', { parents: [steps[0], p], mode: 'rotate', angle: q.expr });
+          applyDirectSelection(steps, 'rotate', p, { angle: q.expr });
           steps = [];
         }
         break;
@@ -27112,7 +27249,7 @@ function constructionClick(ev) {
         id = pickAtScreenPoint(pointerPos(ev));
         if (!objectById(id) || objectById(id).type === 'isometry')
           return message('Choose a drawable object.', true);
-        applySavedIsometry(isoApplyId, [id], true);
+        applySavedIsometry(isoApplyId, [transformationTarget(id)], true);
         selected = new Set();
         renderIsometryApplyChoices();
         break;
@@ -28637,7 +28774,8 @@ function exportItems(forSvg = false) {
 function annotationItems(o, model, tex) {
   const d = measureData(o);
   if (d.kind === 'unsupported') return [];
-  const items = [];
+  const annotationLabels = annotationLabelsForMeasurement(o),
+    items = [];
   const M = modelPoint;
   const formattedAngle =
     d.kind === 'angle'
@@ -28662,11 +28800,12 @@ function annotationItems(o, model, tex) {
         : labelDisplay(o) === 'exact'
           ? exactTex(d.value, state.decimals)
           : Number(d.value).toFixed(tex ? Math.min(4, state.decimals) : state.decimals),
-    name = o.annotateName
-      ? (o.gtriName
-          ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
-          : texMeasurementName(d.kind, d.labels)) + ' = '
-      : '';
+    name =
+      o.annotateName && annotationLabels
+        ? (o.gtriName
+            ? gtriTexMeasurement(o, d).slice(1, -1).split(' = ')[0]
+            : texMeasurementName(d.kind, annotationLabels)) + ' = '
+        : '';
   const customLabel = measurementCustomLabel(o, d),
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
@@ -29327,7 +29466,7 @@ async function copyTikZ() {
 function printFigure() {
   const frame = document.createElement('iframe');
   frame.style.cssText =
-    'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden';
+    'position:fixed;left:-100000px;top:0;width:273mm;height:186mm;border:0;visibility:hidden';
   frame.onload = () => {
     try {
       frame.contentWindow.focus();
@@ -29338,7 +29477,7 @@ function printFigure() {
   };
   document.body.appendChild(frame);
   frame.srcdoc =
-    '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}svg{display:block;max-width:100%;height:auto}</style>' +
+    '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}svg{display:block;width:auto;height:auto;max-width:100%;max-height:186mm;break-inside:avoid;page-break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style>' +
     exportSVG();
 }
 function sceneFileName(format = activeFileFormat) {
@@ -29383,6 +29522,7 @@ function loadScene(text) {
     styles: data.styles || clonePreset('paper'),
     view: { ...fresh.view, ...(data.view || {}) },
   };
+  objectGroupExpansion = new Map();
   if (data.tool) setTool(data.tool);
   if (!Number.isInteger(state.decimals) || state.decimals < 0 || state.decimals > 12)
     state.decimals = 2;
