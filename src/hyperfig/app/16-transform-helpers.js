@@ -115,14 +115,35 @@ function primeLabel(label, n = 1) {
   const marks = ['', '′', '″', '‴'];
   return label + (n <= 3 ? marks[n] : '_' + n);
 }
+function transformedObjectNoun(type) {
+  return (
+    {
+      gtri: 'generalized triangle',
+      group: 'group',
+      isometry: 'saved isometry',
+      measure: 'measurement',
+      tessellation: 'regular tiling',
+      triangleTiling: 'triangle tiling',
+      wrappedGeodesic: 'wrapped geodesic',
+    }[type] ||
+    type ||
+    'object'
+  );
+}
 function transformedDisplayName(object) {
-  const base = object.label || isoObjectName(object),
-    image =
+  const image =
       object.type === 'image'
         ? object
         : object.type === 'group' && object.sourceGroup
           ? object.parents.map(objectById).find((o) => o?.type === 'image')
-          : null;
+          : null,
+    base =
+      object.label ||
+      (object.figureKind
+        ? figureName(object.figureKind)
+        : image
+          ? transformedObjectNoun(image.sourceType)
+          : isoObjectName(object));
   if (!image) return base;
   const power = Math.max(1, Math.floor(Number(image.power) || 1)),
     isoId =
@@ -130,21 +151,20 @@ function transformedDisplayName(object) {
   if (isoId) {
     const iso = objectById(isoId),
       superscript = String(power).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
-    return `${base} — ${iso?.label || isoObjectName(iso)}${power === 1 ? '' : superscript}`;
+    return `${base} — ${iso?.label || 'saved isometry'}${power === 1 ? '' : superscript}`;
   }
   const reference = objectById(image.parents[1]),
-    referenceName =
-      reference?.label ||
-      (reference?.type === 'geodesic' ? 'the geodesic' : reference && isoObjectName(reference)),
+    article = reference?.type === 'point' ? 'a point' : 'a geodesic',
     quantity = (expr) => String(val(expr));
-  if (image.mode === 'reflect') return `${base} — reflection in ${referenceName || 'the geodesic'}`;
+  if (image.mode === 'reflect')
+    return `${base} — reflection in ${reference?.label || 'the geodesic'}`;
   if (image.mode === 'rotate') {
     const angle = val(image.angle),
       unit = state.angleUnit === 'radians' && exactPiFraction(angle) ? 'pi' : state.angleUnit;
-    return `${base} — rotation about ${referenceName || 'the centre'} by ${formatAngle(angle, state.decimals, unit).text}`;
+    return `${base} — rotation about ${reference?.label || article} by ${formatAngle(angle, state.decimals, unit).text}`;
   }
   if (image.mode === 'translate')
-    return `${base} — translation along ${referenceName || 'the geodesic'} by ${quantity(image.distance)}`;
+    return `${base} — translation along ${reference?.label || article} by ${quantity(image.distance)}`;
   return base;
 }
 function linkedImage(src, isoId, n) {

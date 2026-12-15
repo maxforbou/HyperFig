@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const testArtifactRoot=fs.mkdtempSync(path.join(os.tmpdir(),'hypertrig-tests-'));
+function testDirectory(){fs.mkdirSync(testArtifactRoot,{recursive:true});return testArtifactRoot;}
+function testFile(name){const target=path.join(testArtifactRoot,name);fs.mkdirSync(path.dirname(target),{recursive:true});return target;}
+process.on('exit',()=>fs.rmSync(testArtifactRoot,{recursive:true,force:true}));
 const html=fs.readFileSync(new URL('./hypertrig.html',import.meta.url),'utf8');
 const source=html.match(/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/);
 assert(source,'engine block markers');
@@ -347,7 +354,7 @@ if(pwPath) test('Round 107 compact actions and TikZ weights',async()=>{
     for(const id of ['status','action','response'])assert(m[id].top>=0&&m[id].bottom<=m.viewport,`${width}/${theme}/${id}: ${JSON.stringify(m)}`);
     assert(!(await page.locator('#identityDetails').evaluate(e=>e.open)),'Identities start collapsed');
     assert(await page.locator('#solutions').evaluate(e=>e.compareDocumentPosition(document.getElementById('patterns'))===Node.DOCUMENT_POSITION_FOLLOWING),'Solutions precede presets');
-    if(width===1024){await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});await page.screenshot({path:new URL(`./.scratch/round107/hypertrig-${theme}-1024.jpg`,import.meta.url).pathname,type:'jpeg',quality:82});}
+    if(width===1024){await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});await page.screenshot({path:testFile(`round107/hypertrig-${theme}-1024.jpg`),type:'jpeg',quality:82});}
    }
   }
   const tex=await page.evaluate(()=>tikz(currentFigure,0));
@@ -402,7 +409,7 @@ if(pwPath) test('Round 107 standalone KaTeX SVG exports are HTML-free and work o
   const outputs=[];for(const theme of ['light','dark']){
    if(theme==='dark')await page.click('#themeBtn');
    await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});
-   const svg=await page.evaluate(()=>exportFigureSVG(currentFigure,0));outputs.push({theme,svg});fs.writeFileSync(new URL(`./.scratch/round107/katex-${theme}.svg`,import.meta.url),svg);
+   const svg=await page.evaluate(()=>exportFigureSVG(currentFigure,0));outputs.push({theme,svg});fs.writeFileSync(testFile(`round107/katex-${theme}.svg`),svg);
    const labels=await page.evaluate(svg=>{const doc=new DOMParser().parseFromString(svg,'image/svg+xml');if(doc.querySelector('parsererror,foreignObject,script,math'))throw Error('SVG has a parsing error, HTML container, script or MathML');return [...doc.querySelectorAll('[data-katex="1"]')].map(label=>({font:label.querySelector('text')?.getAttribute('font-family'),halo:label.getAttribute('stroke-width'),stroke:label.getAttribute('stroke')}));},svg);
    assert(!svg.includes('http://www.w3.org/1999/xhtml'),theme+' has no XHTML namespace');assert.equal((svg.match(/@font-face/g)||[]).length,20,theme+' embeds all KaTeX fonts');assert(!/href="https?:|src="https?:/.test(svg),theme+' has no external assets');
    assert(labels.length>=6,theme+' exports mathematical glyphs');for(const label of labels){assert(/KaTeX_/.test(label.font));assert.equal(label.halo,'1.1');assert.equal(label.stroke,theme==='dark'?'#171a1f':'#ffffff');}
@@ -410,7 +417,7 @@ if(pwPath) test('Round 107 standalone KaTeX SVG exports are HTML-free and work o
   }
   const ideal=await page.evaluate(()=>{const f=GTRI.figure({pattern:'AAA',crossed:false,vertices:[0,0,0]});return exportFigureSVG(f,0,'poincare');});assert(ideal.includes('\\infty')&&ideal.includes('∞'),'ideal side values use infinity in KaTeX and fallback source');
   await page.context().setOffline(true);
-  for(const {theme} of outputs){await page.goto(new URL(`./.scratch/round107/katex-${theme}.svg`,import.meta.url).href);await page.evaluate(()=>document.fonts.ready);const loaded=await page.evaluate(()=>({ns:document.documentElement.namespaceURI,glyphs:[...document.querySelectorAll('[data-katex="1"] text')].map(e=>({font:getComputedStyle(e).fontFamily,width:e.getBBox().width})),fonts:document.fonts.check('13px KaTeX_Math')}));assert.equal(loaded.ns,'http://www.w3.org/2000/svg');assert(loaded.fonts,theme+' KaTeX font is available offline');assert(loaded.glyphs.length>0&&loaded.glyphs.every(x=>/KaTeX_/.test(x.font)&&x.width>0),theme+' actual visible glyphs loaded');}
+  for(const {theme} of outputs){await page.goto(pathToFileURL(testFile(`round107/katex-${theme}.svg`)).href);await page.evaluate(()=>document.fonts.ready);const loaded=await page.evaluate(()=>({ns:document.documentElement.namespaceURI,glyphs:[...document.querySelectorAll('[data-katex="1"] text')].map(e=>({font:getComputedStyle(e).fontFamily,width:e.getBBox().width})),fonts:document.fonts.check('13px KaTeX_Math')}));assert.equal(loaded.ns,'http://www.w3.org/2000/svg');assert(loaded.fonts,theme+' KaTeX font is available offline');assert(loaded.glyphs.length>0&&loaded.glyphs.every(x=>/KaTeX_/.test(x.font)&&x.width>0),theme+' actual visible glyphs loaded');}
   assert(!errors.length,errors.join(' | '));
  });
 });
@@ -596,11 +603,11 @@ test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the tr
   const out=await page.evaluate(()=>{const f=GTRI.figure({pattern:'IIU',crossed:false,vertices:[1,.9,.5]}),poincare=tikz(f,0),klein=tikzKlein(f,0),svg=kleinFigureSVG(f,0,true),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),marker=doc.querySelector('rect[stroke]'),x=Number(marker.getAttribute('x'))+3,y=Number(marker.getAttribute('y'))+3;return{poincare,klein,svg,marker:{x:(x-320)/280,y:(320-y)/280},box:doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),h:{x:f.dual[2][0]/f.dual[2][2],y:f.dual[2][1]/f.dual[2][2]}};});
   for(const[name,tex]of[['poincare',out.poincare],['klein',out.klein]]){
    for(const want of['$a$','$\\gamma = 0.500000$','$a = 1.831292$','$\\alpha = 1.000000$'])assert(tex.includes(want),`${name}: missing ${want}`);
-   assert(!tex.includes('\\ln'),name+': use log notation, not ln');fs.writeFileSync(new URL(`./.scratch/hypertrig-r42-${name}.tex`,import.meta.url),tex);
-   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',`hypertrig-r42-${name}.tex`],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});
+   assert(!tex.includes('\\ln'),name+': use log notation, not ln');fs.writeFileSync(testFile(`hypertrig-r42-${name}.tex`),tex);
+   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',`hypertrig-r42-${name}.tex`],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
    if(latex.error&&latex.error.code==='ENOENT')continue;
    assert.equal(latex.status,0,`${name}: pdflatex failed\n${latex.stdout}\n${latex.stderr}`);
-   assert(fs.existsSync(new URL(`./.scratch/hypertrig-r42-${name}.pdf`,import.meta.url)),name+': PDF not written');
+   assert(fs.existsSync(testFile(`hypertrig-r42-${name}.pdf`)),name+': PDF not written');
   }
   close(out.marker.x,out.h.x,2e-5);close(out.marker.y,out.h.y,2e-5);
   const[x,y,w,h]=out.box,px=320+280*out.h.x,py=320-280*out.h.y;assert(px>=x&&px<=x+w&&py>=y&&py<=y+h,'true pole must be inside the enlarged SVG viewBox');
@@ -634,8 +641,8 @@ test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fraction
   assert(out.solutions.includes('π/2')&&out.solutions.includes('π/4')&&out.solutions.includes('π/8'),'solution list also reduces angle fractions: '+out.solutions);assert(!out.identities.includes('6π/12'),'identities contain an unreduced fraction');
   for(const wanted of['\\frac{\\pi}{2}','\\frac{\\pi}{4}','\\frac{\\pi}{8}'])assert(out.tex.includes(wanted)&&out.kleinTex.includes(wanted),`TikZ/Klein TikZ missing ${wanted}`);
   assert(out.decimal==='1.200000','non-fraction angle remains decimal: '+out.decimal);
-  fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.tex',import.meta.url),out.tex);fs.writeFileSync(new URL('./.scratch/hypertrig-r66-fractions.svg',import.meta.url),out.svg);
-  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
+  fs.writeFileSync(testFile(`hypertrig-r66-fractions.tex`),out.tex);fs.writeFileSync(testFile(`hypertrig-r66-fractions.svg`),out.svg);
+  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
   assert(!errors.length,errors.join(' | '));
  });
 });
@@ -705,15 +712,15 @@ if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, 
   });
   assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(await page.locator('#gtriPanelDiagram svg').count(),'the live ideal/right diagram is not an error message');assert((await page.locator('#solutions tr').allTextContents()).some(text=>text.startsWith('γ')),'the third angle is labelled γ, not the fixed ideal zero');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
   assert(first.ui.solutions[0].quantities[4]===Infinity&&first.ui.solutions[0].display[4]===Infinity,'infinite ideal sides stay infinite');assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));assert(first.residuals.every(x=>Math.abs(x)<1e-8),'every displayed identity checks on the ordered figure: '+first.residuals);
-  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\frac{\\pi}{3}'),'TikZ keeps the actual γ');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(new URL('./.scratch/round114-ideal-right.tex',import.meta.url),first.tex);
+  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\frac{\\pi}{3}'),'TikZ keeps the actual γ');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(testFile(`round114-ideal-right.tex`),first.tex);
   const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.some(o=>o.type==='gtri'));
   await popup.locator('button[data-tool="generalizedTriangle"]').click();assert(await popup.locator('#gtDiagram svg').count(),'the HyperFig handoff renders the same ideal/right panel diagram');assert(!(await popup.locator('#gtStatus').textContent()).includes('Diagram −'),'the handoff has no diagram exception');
   const handed=await popup.evaluate(()=>{const o=state.objects.find(o=>o.type==='gtri'),f=GTRI.figure(o.solution);return{internal:o.internal,variant:o.variant,types:o.solution.pattern.types,quantities:o.solution.quantities,side:f.sides[0].length,status:$('gtStatus').textContent};});
   assert.equal(handed.internal,'AII');assert.equal(handed.variant,'III');assert.equal(handed.types.join(''),'AII');assert(Math.abs(handed.quantities[2]-Math.PI/3)<1e-14&&Math.abs(handed.side-0.5493061443340551)<1e-12);assert(handed.quantities.slice(4).every(x=>x===Infinity),'handoff does not invent finite ideal sides');await popup.close();
   for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'acosh(2)']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
-  const alternate=await page.evaluate(()=>({count:solutions.length,display:solutions[0].displayQuantities,side:currentFigure.sides[0].length,tex:tikz(currentFigure,0)}));assert.equal(alternate.count,1,'the alternative data have one normalized solution');assert(Math.abs(alternate.side-0.2566091487509464)<1e-12);assert(alternate.display[3]===alternate.side&&alternate.display[4]===Infinity&&alternate.display[5]===Infinity);fs.writeFileSync(new URL('./.scratch/round114-ideal-right-alt.tex',import.meta.url),alternate.tex);
+  const alternate=await page.evaluate(()=>({count:solutions.length,display:solutions[0].displayQuantities,side:currentFigure.sides[0].length,tex:tikz(currentFigure,0)}));assert.equal(alternate.count,1,'the alternative data have one normalized solution');assert(Math.abs(alternate.side-0.2566091487509464)<1e-12);assert(alternate.display[3]===alternate.side&&alternate.display[4]===Infinity&&alternate.display[5]===Infinity);fs.writeFileSync(testFile(`round114-ideal-right-alt.tex`),alternate.tex);
   await page.click('.pattern[data-pattern="III"]');for(let i=0;i<3;i++)await page.locator('#q'+i).fill('0.9');await page.click('#solveBtn');await page.waitForFunction(()=>document.querySelectorAll('#identities .identity').length===9);assert(!errors.length,errors.join(' | '));
-  for(const name of['round114-ideal-right','round114-ideal-right-alt']){const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:new URL('./.scratch/',import.meta.url),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' TikZ compiles\n'+latex.stdout+'\n'+latex.stderr);}
+  for(const name of['round114-ideal-right','round114-ideal-right-alt']){const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' TikZ compiles\n'+latex.stdout+'\n'+latex.stderr);}
  });
 });
 

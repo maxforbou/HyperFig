@@ -7,6 +7,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Copy names in Objects and Group tabs now use readable fallbacks such as “a point”, “a geodesic” and “saved isometry” for unnamed references, never internal object identifiers, including unnamed single images.
+- Documentation generation and all browser/export test artefacts now use only committed inputs and installed workflow dependencies. Test-generated files live in a temporary OS directory instead of relying on local cache or results folders.
 - Objects and Group tabs now distinguish transformed copies by their mirror, centre, angle, translation distance, or saved isometry and power. These live panel descriptions follow reference renames and scene restoration, are included in row-button accessible names, and never change drawing labels or SVG, editable SVG, PNG and TikZ exports.
 - Bulk polygon interior-angle rows now identify the correct vertices in order for ideal, mixed ideal/finite and ordinary polygons, with names unchanged by row reordering or deleting another measurement.
 - Circle radii must be positive and finite, with invalid field edits restoring the last valid value. Exact distances, levels, grid counts and isometry matrix entries reject non-finite expressions, and SVG, editable SVG, PNG and TikZ exports reject invalid legacy geometry rather than silently substituting zero or emitting division by zero.
