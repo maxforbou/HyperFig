@@ -14295,6 +14295,38 @@ function primeLabel(label, n = 1) {
   const marks = ['', '′', '″', '‴'];
   return label + (n <= 3 ? marks[n] : '_' + n);
 }
+function transformedDisplayName(object) {
+  const base = object.label || isoObjectName(object),
+    image =
+      object.type === 'image'
+        ? object
+        : object.type === 'group' && object.sourceGroup
+          ? object.parents.map(objectById).find((o) => o?.type === 'image')
+          : null;
+  if (!image) return base;
+  const power = Math.max(1, Math.floor(Number(image.power) || 1)),
+    isoId =
+      image.isometryId || (objectById(image.parents[1])?.type === 'isometry' && image.parents[1]);
+  if (isoId) {
+    const iso = objectById(isoId),
+      superscript = String(power).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
+    return `${base} — ${iso?.label || isoObjectName(iso)}${power === 1 ? '' : superscript}`;
+  }
+  const reference = objectById(image.parents[1]),
+    referenceName =
+      reference?.label ||
+      (reference?.type === 'geodesic' ? 'the geodesic' : reference && isoObjectName(reference)),
+    quantity = (expr) => String(val(expr));
+  if (image.mode === 'reflect') return `${base} — reflection in ${referenceName || 'the geodesic'}`;
+  if (image.mode === 'rotate') {
+    const angle = val(image.angle),
+      unit = state.angleUnit === 'radians' && exactPiFraction(angle) ? 'pi' : state.angleUnit;
+    return `${base} — rotation about ${referenceName || 'the centre'} by ${formatAngle(angle, state.decimals, unit).text}`;
+  }
+  if (image.mode === 'translate')
+    return `${base} — translation along ${referenceName || 'the geodesic'} by ${quantity(image.distance)}`;
+  return base;
+}
 function linkedImage(src, isoId, n) {
   return newObject('image', {
     parents: [src.id, isoId],
@@ -21206,7 +21238,7 @@ function figureGroupPanel(root, targets) {
     card.id = 'figureGroupInfo';
     card.dataset.figureGroup = group.figureKind;
     const title = document.createElement('h3');
-    title.textContent = group.label;
+    title.textContent = transformedDisplayName(group);
     const detail = document.createElement('p');
     detail.className = 'small';
     detail.textContent = `${group.parents.length} drawing members; selected and transformed as one group.`;
@@ -21736,7 +21768,7 @@ function labelIconButton(button, name, pressed) {
   button.setAttribute('aria-pressed', String(!!pressed));
 }
 function objectIconButton(button, object, kind, pressed) {
-  const name = object.label || isoObjectName(object),
+  const name = transformedDisplayName(object),
     label =
       kind === 'visibility'
         ? `${object.visible ? 'Hide' : 'Show'} ${name}`
@@ -22791,7 +22823,7 @@ function updateObjectList() {
     row.dataset.id = o.id;
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = o.label || isoObjectName(o);
+    name.textContent = transformedDisplayName(o);
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent =
@@ -23431,7 +23463,8 @@ function selectionWithGroupRoots(ids) {
   return out;
 }
 function groupName(id) {
-  return (objectById(id) || {}).label || id;
+  const object = objectById(id);
+  return object ? transformedDisplayName(object) : id;
 }
 function groupAncestry(id) {
   const out = [];
@@ -24592,6 +24625,7 @@ function renderGroupPanel() {
         o.r,
         o.layers,
         (o.sidePairs || []).map((pair) => !!pair.reflected),
+        transformedDisplayName(o),
       ]),
       groupPanelDomainId,
     ]);

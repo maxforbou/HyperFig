@@ -76,6 +76,14 @@ async function pageFailureDetails(page) {
     }))
     .catch(() => null);
 }
+function githubTestAnnotation(kind, title, message) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const escape = (value) =>
+    String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  const line = `::${kind} title=${escape(title)}::${escape(message)}`;
+  if (kind === 'error') console.error(line);
+  else console.log(line);
+}
 function test(name, fn) {
   const run = () =>
     (async () => {
@@ -92,6 +100,7 @@ function test(name, fn) {
       } catch (e) {
         failed++;
         console.error(`not ok - ${name}\\n  ${e.stack || e}`);
+        githubTestAnnotation('error', name, String(e.stack || e).slice(0, 800));
         const details = await pageFailureDetails(testPages.get(name));
         if (details) console.error('   failure state: ' + JSON.stringify(details));
       } finally {
@@ -14326,10 +14335,12 @@ else {
           select = async (id, value) => {
             actions++;
             await page.selectOption('#' + id, value);
+            await waitForInteraction(page);
           },
           fill = async (id, value) => {
             actions++;
             await page.fill('#' + id, value);
+            await waitForInteraction(page);
           },
           canvas = async () => {
             actions++;
@@ -14363,6 +14374,14 @@ else {
           () => HyperFig.state.objects.find((o) => o.type === 'fundamental').id
         );
         await page.click('[data-tab="group"]');
+        await page.waitForFunction(
+          (id) =>
+            [...(document.getElementById('clipToDomain')?.options || [])].some(
+              (option) => option.value === id
+            ),
+          domain
+        );
+        await waitForInteraction(page);
         await select('clipToDomain', domain);
         await page.waitForFunction(
           (expected) =>
@@ -29320,12 +29339,12 @@ test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', a
     await page.mouse.click(629, 483.36);
     await saved(1);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await page.locator(`#sceneLayer path.hit[data-id="${geo}"]`).first().click({ force: true });
+    await round122ClickObject(page, geo, 48);
     await saved(2);
     await page.click('button.tool[data-tool="select"]');
     await round122ClickObject(page, geo, 32);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await page.locator(`#sceneLayer path.hit[data-id="${geo}"]`).first().click({ force: true });
+    await round122ClickObject(page, geo, 48);
     await saved(3);
     await page.click('button.tool[data-tool="point"]');
     await round122ClickModel(page, H.C(-0.25, -0.25));
@@ -30535,6 +30554,252 @@ test('Round 124 HyperTrig direct Gram construction supplies identities', async (
     await browser.close();
   }
 });
+test('Round 124 transformed-copy names are live panel-only descriptions', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+      window.confirm = () => true;
+    });
+    await round104SettleView(page);
+    await round118Place(page, 'stick');
+    const setup = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        source: group.id,
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+      };
+    });
+    const setLabel = async (id, text) => {
+      await page.click('button.tool[data-tool="select"]');
+      await round122ClickObject(page, id, 32);
+      const input = page
+        .locator('#inspector label')
+        .filter({ hasText: 'Label' })
+        .locator('input')
+        .first();
+      assert(await input.isVisible(), 'the target has a visible Label editor');
+      await input.fill(text);
+      await input.press('Tab');
+      await waitForInteraction(page);
+    };
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round122ClickModel(page, H.C(-0.65, 0));
+    await round122ClickModel(page, H.C(0.65, 0));
+    const mirror = await page.evaluate(
+      () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
+    );
+    await setLabel(mirror, 'g');
+    await page.click('button.tool[data-tool="reflect"]');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (source) => state.objects.filter((o) => o.sourceGroup === source).length === 1,
+      setup.source
+    );
+    await page.click('button.tool[data-tool="point"]');
+    await round122ClickModel(page, H.C(0.55, 0.45));
+    const centre = await page.evaluate(
+      () =>
+        state.objects.filter((o) => o.type === 'point' && o.visible && !o.parents.length).at(-1).id
+    );
+    await setLabel(centre, 'C');
+    await page.click('button.tool[data-tool="rotate"]');
+    await page.fill('#quantity', 'pi/5');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, centre);
+    await page.waitForFunction(
+      (source) => state.objects.filter((o) => o.sourceGroup === source).length === 2,
+      setup.source
+    );
+    const copies = await page.evaluate((source) => {
+      const groups = state.objects.filter((o) => o.sourceGroup === source);
+      return Object.fromEntries(
+        groups.map((group) => {
+          const image = group.parents.map(objectById).find((o) => o.type === 'image');
+          return [image.mode, { group: group.id, member: image.id, label: group.label }];
+        })
+      );
+    }, setup.source);
+    assert(
+      copies.reflect?.label === 'Stick figure′' && copies.rotate?.label === 'Stick figure′',
+      'the drawing labels retain their original prime-only names'
+    );
+    await page.click('#tab-objects');
+    const objectRows = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of [
+      'Stick figure′ — reflection in g',
+      'Stick figure′ — rotation about C by π/5',
+    ])
+      assert(
+        objectRows.some((text) => text.includes(expected)),
+        'Objects distinguishes the two copies: ' + JSON.stringify(objectRows)
+      );
+    for (const [mode, expected] of [
+      ['reflect', 'Stick figure′ — reflection in g'],
+      ['rotate', 'Stick figure′ — rotation about C by π/5'],
+    ]) {
+      const button = page.locator(
+        `#objectList [data-object-id="${copies[mode].group}"][data-icon-action="visibility"]`
+      );
+      assert(
+        (await button.getAttribute('aria-label')).includes(expected),
+        mode + ' row-button accessible name includes the transformation'
+      );
+    }
+    for (const [mode, expected] of [
+      ['reflect', 'Stick figure′ — reflection in g'],
+      ['rotate', 'Stick figure′ — rotation about C by π/5'],
+    ]) {
+      await page.locator(`#objectList .obj[data-id="${copies[mode].member}"]`).click();
+      await page.click('#tab-group');
+      assert(
+        (await page.locator('#figureGroupInfo h3').textContent()) === expected,
+        'Group tab shows the same transformation-aware name'
+      );
+      await page.click('#tab-objects');
+    }
+    await setLabel(mirror, 'h');
+    await setLabel(centre, 'B');
+    await page.click('#tab-objects');
+    const renamed = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of [
+      'Stick figure′ — reflection in h',
+      'Stick figure′ — rotation about B by π/5',
+    ])
+      assert(
+        renamed.some((text) => text.includes(expected)),
+        'reference renames update the panel without changing geometry labels: ' +
+          JSON.stringify(renamed)
+      );
+    const exported = await page.evaluate(() => ({
+      json: saveText(),
+      svg: exportEditableSVG(),
+      tex: exportTikZ(),
+      canvas: document.getElementById('canvas').outerHTML,
+    }));
+    for (const [kind, text] of Object.entries(exported))
+      assert(
+        !text.includes('Stick figure′ —') && !text.includes('reflection in h'),
+        kind + ' contains drawing data and labels, not panel-only descriptions'
+      );
+    await page.evaluate((json) => loadScene(json), exported.json);
+    await page.click('#tab-objects');
+    let rows = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      rows.some((text) => text.includes('reflection in h')) &&
+        rows.some((text) => text.includes('rotation about B by π/5')),
+      'JSON restoration recomputes the descriptions from linked scene data'
+    );
+    await page.evaluate((svg) => openSceneText(svg, 'copies.svg'), exported.svg);
+    await page.click('#tab-objects');
+    rows = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      rows.some((text) => text.includes('reflection in h')) &&
+        rows.some((text) => text.includes('rotation about B by π/5')),
+      'editable-SVG restoration also recomputes the descriptions'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, centre);
+    await page.click('button.tool[data-tool="reflect"]');
+    await round122ClickObject(page, centre);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (id) =>
+        objectById(id)?.type === 'point' &&
+        state.objects.some(
+          (o) => o.sourceType === 'point' && o.mode === 'reflect' && o.parents[0] === id
+        ),
+      centre
+    );
+    const singleReflection = await page.evaluate(
+      (id) =>
+        state.objects.find(
+          (o) => o.sourceType === 'point' && o.mode === 'reflect' && o.parents[0] === id
+        ).id,
+      centre
+    );
+    await page.click('#tab-objects');
+    assert(
+      (await page
+        .locator(`#objectList .obj[data-id="${singleReflection}"] .name`)
+        .textContent()) === 'B′ — reflection in h',
+      'a single transformed object carries the description in Objects'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, centre);
+    await page.click('button.tool[data-tool="translate"]');
+    await page.fill('#quantity', '0.8');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, centre);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (id) =>
+        state.objects.some(
+          (o) => o.sourceType === 'point' && o.mode === 'translate' && o.parents[0] === id
+        ),
+      centre
+    );
+    const singleTranslation = await page.evaluate(
+      (id) =>
+        state.objects.find(
+          (o) => o.sourceType === 'point' && o.mode === 'translate' && o.parents[0] === id
+        ).id,
+      centre
+    );
+    await page.click('#tab-objects');
+    assert(
+      (await page
+        .locator(`#objectList .obj[data-id="${singleTranslation}"] .name`)
+        .textContent()) === 'B′ — translation along h by 0.8',
+      'the translation uses the mirror label and ordinary numeric display'
+    );
+    await page.click('button.tool[data-tool="newIsometry"]');
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'isometry').length === 1
+    );
+    const isometry = await page.evaluate(() => state.objects.find((o) => o.type === 'isometry').id);
+    await page.click('#tab-isometries');
+    const isoName = page.locator(`.isometry-row[data-isometry-id="${isometry}"] .isometry-name`);
+    await isoName.fill('T');
+    await isoName.press('Tab');
+    await waitForInteraction(page);
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, setup.member, 20);
+    await page.click('button.tool[data-tool="applyIsometry"]');
+    await page.fill('#isoApplyCopies', '2');
+    await page.click('#isoApplyNow');
+    await page.waitForFunction(
+      (source) => state.objects.some((o) => o.sourceGroup === source && o.power === 2),
+      setup.source
+    );
+    await page.click('#tab-objects');
+    const savedCopies = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of ['Stick figure′ — T', 'Stick figure″ — T²'])
+      assert(
+        savedCopies.some((text) => text.includes(expected)),
+        'saved-isometry names and powers distinguish its copies: ' + JSON.stringify(savedCopies)
+      );
+    await page.click('#tab-isometries');
+    await isoName.fill('U');
+    await isoName.press('Tab');
+    await waitForInteraction(page);
+    await page.click('#tab-objects');
+    const renamedIso = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      renamedIso.some((text) => text.includes('Stick figure″ — U²')),
+      'renaming a saved isometry updates its powered-copy descriptions'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
@@ -30560,4 +30825,5 @@ if (testConcurrency)
   }
 await Promise.all(pendingTests);
 console.log(`\n${passed} checks passed; ${failed} failed.`);
+githubTestAnnotation('notice', 'HyperFig tests', `${passed} passed; ${failed} failed.`);
 process.exitCode = failed ? 1 : 0;

@@ -115,6 +115,38 @@ function primeLabel(label, n = 1) {
   const marks = ['', '′', '″', '‴'];
   return label + (n <= 3 ? marks[n] : '_' + n);
 }
+function transformedDisplayName(object) {
+  const base = object.label || isoObjectName(object),
+    image =
+      object.type === 'image'
+        ? object
+        : object.type === 'group' && object.sourceGroup
+          ? object.parents.map(objectById).find((o) => o?.type === 'image')
+          : null;
+  if (!image) return base;
+  const power = Math.max(1, Math.floor(Number(image.power) || 1)),
+    isoId =
+      image.isometryId || (objectById(image.parents[1])?.type === 'isometry' && image.parents[1]);
+  if (isoId) {
+    const iso = objectById(isoId),
+      superscript = String(power).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
+    return `${base} — ${iso?.label || isoObjectName(iso)}${power === 1 ? '' : superscript}`;
+  }
+  const reference = objectById(image.parents[1]),
+    referenceName =
+      reference?.label ||
+      (reference?.type === 'geodesic' ? 'the geodesic' : reference && isoObjectName(reference)),
+    quantity = (expr) => String(val(expr));
+  if (image.mode === 'reflect') return `${base} — reflection in ${referenceName || 'the geodesic'}`;
+  if (image.mode === 'rotate') {
+    const angle = val(image.angle),
+      unit = state.angleUnit === 'radians' && exactPiFraction(angle) ? 'pi' : state.angleUnit;
+    return `${base} — rotation about ${referenceName || 'the centre'} by ${formatAngle(angle, state.decimals, unit).text}`;
+  }
+  if (image.mode === 'translate')
+    return `${base} — translation along ${referenceName || 'the geodesic'} by ${quantity(image.distance)}`;
+  return base;
+}
 function linkedImage(src, isoId, n) {
   return newObject('image', {
     parents: [src.id, isoId],

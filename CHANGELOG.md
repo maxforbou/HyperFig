@@ -7,6 +7,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Objects and Group tabs now distinguish transformed copies by their mirror, centre, angle, translation distance, or saved isometry and power. These live panel descriptions follow reference renames and scene restoration, are included in row-button accessible names, and never change drawing labels or SVG, editable SVG, PNG and TikZ exports.
 - Bulk polygon interior-angle rows now identify the correct vertices in order for ideal, mixed ideal/finite and ordinary polygons, with names unchanged by row reordering or deleting another measurement.
 - Circle radii must be positive and finite, with invalid field edits restoring the last valid value. Exact distances, levels, grid counts and isometry matrix entries reject non-finite expressions, and SVG, editable SVG, PNG and TikZ exports reject invalid legacy geometry rather than silently substituting zero or emitting division by zero.
 - Regular-tiling fills now honour Fill and Selection colours and opacities on canvas and in SVG, editable SVG, PNG and TikZ while retaining every tile outline.
@@ -42,6 +43,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - The startup generalized-triangle prompt no longer overwrites the status and errors of other tools.
 
 ### Added
+- HyperFig's test runner now emits one GitHub Actions error annotation with an escaped, bounded message per failing test and a final pass/fail notice. CI-sensitive reflection and domain-filling checks now wait for their actual object and render states.
 - Added hidden, unlabelled helper points by default for construction clicks on empty space, faint selected/hovered defining-point handles for editing, Show point with consecutive naming, and a persistent **New helper points: hidden (default) / shown** setting. Intentional points and saved-scene visibility and labels remain unchanged, and helpers never export.
 - Added **Delete point, keep dependents** to point context menus: direct constructions retain fixed positions, circles remain editable by centre and radius, and one Undo restores every removed link.
 - Added in-place point editing for any group: double-click or use Edit figure/group points, drag hidden joints, move the stick figure’s head by its circle, or delete individual joints with ordinary or dependent-preserving deletion. Handles remain hidden in every export.

@@ -250,7 +250,7 @@ function figureGroupPanel(root, targets) {
     card.id = 'figureGroupInfo';
     card.dataset.figureGroup = group.figureKind;
     const title = document.createElement('h3');
-    title.textContent = group.label;
+    title.textContent = transformedDisplayName(group);
     const detail = document.createElement('p');
     detail.className = 'small';
     detail.textContent = `${group.parents.length} drawing members; selected and transformed as one group.`;

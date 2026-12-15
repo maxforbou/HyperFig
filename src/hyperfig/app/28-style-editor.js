@@ -34,7 +34,7 @@ function labelIconButton(button, name, pressed) {
   button.setAttribute('aria-pressed', String(!!pressed));
 }
 function objectIconButton(button, object, kind, pressed) {
-  const name = object.label || isoObjectName(object),
+  const name = transformedDisplayName(object),
     label =
       kind === 'visibility'
         ? `${object.visible ? 'Hide' : 'Show'} ${name}`
