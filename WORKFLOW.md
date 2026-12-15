@@ -135,6 +135,22 @@ Rehearse the switch once before you need it.
 
 Rounds queue: the reviewer sends the next brief when the builder's current turn has ended, so the builder is never interrupted mid-task.
 
+## Releases
+
+Releases are milestones, not rounds: the reviewer prepares one when the owner asks, never the builder.
+1. **Start from green.** All planned rounds and beta findings are merged, and CI on `main` passes.
+2. **Bump the version in one place.** `HYPERFIG_VERSION` (`src/hyperfig/app/04-export.js`) feeds the built app,
+   the documentation footer and the SVG and TikZ headers. Update with it: the version test in `test.mjs`,
+   `CITATION.cff` (`version`, `date-released`), and `CHANGELOG.md`, whose **Unreleased** entries become the dated
+   release (one Added, Changed and Fixed section, with a two-line summary) under an empty Unreleased. Rebuild,
+   regenerate the docs, run the formatter and static checks.
+3. **Push, then wait for CI.** The bump is a code change like any other and can break tests.
+4. **Tag the commit CI tested:** an annotated tag `vX.Y.Z` with message `HyperFig X.Y.Z`, then push the tag.
+   Never tag before CI is green; a failure means a fix commit and a new run, and the tag goes on the green one.
+5. **The owner publishes** the GitHub release from the tag, titled `HyperFig X.Y.Z`, with the changelog section as
+   its notes (the reviewer extracts it into a file). If the repository is linked to Zenodo, publishing the release
+   is what archives it and mints a DOI.
+
 ## Variant: everything on one agent platform
 
 We kept the reviewer outside the agent platform, but it may also work entirely inside it. We have not tried this yet. A sketch:
@@ -173,6 +189,12 @@ A good test is one real feature run fully this way, checked by an outside review
   until the builder is idle, then tell it to reset to the remote.
 - **Background loops survive their parent.** Stopping a shell task did not kill the script it was running; old
   senders went on sending. Check the process list after stopping one.
+- **A release bump goes through CI too.** The 1.0.0 bump failed a test that checks TikZ numbers for trailing
+  zeros: it read "1.0" in the new version comment. Tag only the commit CI passed.
+- **Tests must run from a clean clone.** Tests that wrote to or read from the builder's local scratch folder
+  passed on its machine and failed on CI. Builders now prove a round from a fresh clone in an empty folder.
+- **Make CI failures readable without a login.** Job logs needed the owner's login; the test runner now prints
+  one GitHub annotation per failing test, which the public API returns, so the reviewer can name the failure.
 - **One tool per repository.** A few fixes made with another assistant used the owner's personal email and a side
   branch; they had to be rewritten and merged.
 

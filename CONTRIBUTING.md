@@ -87,8 +87,9 @@ must still be changed only through their established generators.
 
 ## Releases
 
-Releases are prepared by the owner or the outside reviewer after merging to `main`.
-Use an annotated tag such as `v0.9.0` with message `HyperFig 0.9.0`.
+Releases are prepared by the owner or the outside reviewer after merging to `main`; the
+steps are in [WORKFLOW.md](WORKFLOW.md#releases). Use an annotated tag such as `v1.0.0` with
+message `HyperFig 1.0.0`, on a commit whose CI passed.
 Do not create a GitHub release from the builder chat.
 
 Follow the standing design, verification, icon, and privacy requirements in
