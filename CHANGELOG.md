@@ -7,6 +7,11 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ## [Unreleased]
 
 ### Fixed
+- Bulk polygon interior-angle rows now identify the correct vertices in order for ideal, mixed ideal/finite and ordinary polygons, with names unchanged by row reordering or deleting another measurement.
+- Circle radii must be positive and finite, with invalid field edits restoring the last valid value. Exact distances, levels, grid counts and isometry matrix entries reject non-finite expressions, and SVG, editable SVG, PNG and TikZ exports reject invalid legacy geometry rather than silently substituting zero or emitting division by zero.
+- Regular-tiling fills now honour Fill and Selection colours and opacities on canvas and in SVG, editable SVG, PNG and TikZ while retaining every tile outline.
+- Autosave no longer offers to restore a scene containing only hidden, unfinished-construction helpers.
+- Documentation quick start includes showing all polygon interior angles, and generation rejects missing-text placeholders without treating bibliography values such as `full_auto=null` as errors.
 - Repeated measurement-label collision checks are now memoized within each placement, keeping generalized-triangle scenes with many prior labels responsive under throttled CPU conditions. Label placement still follows current geometry and edits.
 - Reflecting, rotating, translating and applying a saved isometry to a whole group now produces one grouped image containing every member, follows later transforms and scene saves, and is fully removed by one Undo. Member-local transformations in point-edit mode still affect only the chosen member.
 - Midpoint, Reflect, Rotate, Translate and Point at distance now show every requested construction preview after their first choice, including all members of a grouped figure. Each grouped member has its own preview identity, avoiding a shared cached point in place of the complete figure. Escape, tool changes, Undo and model changes clear the ghosts without adding scene objects or history.

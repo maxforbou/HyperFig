@@ -146,7 +146,8 @@ for (const id of [
   'coordinateGrid',
   'measure',
 ])
-  notes[id] +=
+  notes[id] =
+    (notes[id] || '') +
     ' Points that the tool creates as side effects are unlabelled hidden helpers by default. Selecting or hovering an object shows faint draggable defining-point handles. Use Show point on a helper to reveal it and assign the next free letter, or change Settings → New helper points to shown.';
 for (const id of ['midpoint', 'atDistance'])
   notes[id] +=
@@ -418,6 +419,7 @@ const docsSections = [
 <li>Choose <strong>Point</strong> (${icon('point')}) and click in the disk. Place two or three points.</li>
 <li>Choose <strong>Geodesic</strong> (${icon('geodesic')}), click the two points (a click on empty space creates an unlabelled hidden helper point there by default), and finish it.</li>
 <li>Choose <strong>Polygon</strong> (${icon('polygon')}) to enclose the triangle; right-click to place the last vertex, or finish with double-click or Enter.</li>
+<li>Right-click the polygon and choose <strong>Show all interior angles</strong>. Each row identifies its vertex and shows the measured angle.</li>
 <li>Choose <strong>Measure</strong> (${icon('measure')}). Click A then B for distance, or inside the polygon for its area, perimeter and angle sum.</li>
 <li>Use <strong>Export → TikZ</strong> (or SVG). The figure includes the macros it uses and any maths packages its labels require; compile with pdflatex.</li></ol>
 <p><strong>Hidden helper points:</strong> points placed directly with Point, or produced as the result of Midpoint, Point at distance or an intersection chosen with Point, remain visible and labelled. A point another tool creates as a side effect on empty space is instead an unlabelled hidden helper by default. Selecting or hovering its object reveals faint handles that you can drag, and other tools can still pick and snap to those helpers. Right-click a helper and choose <strong>Show point</strong> to reveal it with the next free letter, or use its Objects-tab visibility toggle. In Settings, <strong>New helper points: hidden (default) / shown</strong> controls only subsequently created helpers; <strong>shown</strong> preserves the previous behaviour. Saved scenes always reopen with their stored point visibility and labels unchanged, and Undo and Redo preserve them.</p><p>Every object can be dragged or edited later: construction is not a one-way snapshot. Objects already chosen in a construction stay selection-highlighted until it finishes. View controls beside the model selector offer fit, Move plane, plus/minus zoom, centre on selection and dark mode. Toggle <strong>Move plane</strong> to use left-drag on the canvas, including over objects, without needing a modifier key. The small tab at the right inspector’s top-left edge collapses and expands the panel and remains accessible when collapsed; text, label, measure and delete tools are grouped under Edit. The side tabs are, in order: <strong>Select, Group, Measure, Objects, Isometries, Layers, Styles, Settings</strong>. Arrow keys follow this order too, and the last selected tab is restored on reopening. Top menus open only when clicked.</p><p>Shift+C recentres on the pointer anywhere within the disk, including during a construction, using the same 300 ms animation and undo entry as centre on selection. A boundary pointer shows a short message instead. The polygon steps and trim picking are retained.</p><p>While a free polygon is being traced, dashed geodesic previews show its placed sides, the rubber band to the snapped cursor and a faint closing side. They follow the cursor, Backspace, recentring, zoom and plane motion, and never enter a saved scene or export.</p><p>Regular and triangle tilings, Group domains and vertex-corona orbits offer <strong>Add corona</strong> and <strong>Remove corona</strong> by right-click, with the current and next counts shown. The commands apply to every selected tiling, use one undo step and keep object identities, styles, clipping and links. Actions that exceed the geometry or orbit limits are disabled with an explanation. Drawing layers retain their separate name and controls.</p><p class="hint">Right-click objects for their style and label, and use the Objects tab to hide or remove them.</p>`
@@ -689,6 +691,15 @@ ${docsSections.join('\n')}
 const invalidMath = findInvalidInlineMath(html);
 if (invalidMath.length)
   throw Error('Invalid literal TeX in generated documentation: ' + JSON.stringify(invalidMath));
+const generatedText = html
+  .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+  .replace(/<[^>]+>/g, ' ');
+const placeholder = /(?<![A-Za-z0-9_=])(?:undefined|null|NaN)\b/i.exec(generatedText);
+if (placeholder)
+  throw Error(
+    'Generated documentation contains placeholder text: ' + JSON.stringify(placeholder[0])
+  );
 fs.writeFileSync(outPath, html, 'utf8');
 console.log(
   JSON.stringify({

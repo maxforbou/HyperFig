@@ -268,7 +268,7 @@ function overrideControls(host, o, targets) {
     ['polygon', 'tessellation', 'triangleTiling'].includes(o.type)
   );
   if (allowFill) {
-    const tiling = targets.every((x) => x.type === 'triangleTiling'),
+    const tiling = targets.every((x) => ['triangleTiling', 'tessellation'].includes(x.type)),
       first = tiling ? tilingFirstFill(o) : null,
       ov = o.override || {};
     const fill = document.createElement('select');

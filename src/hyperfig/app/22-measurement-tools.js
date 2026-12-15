@@ -47,7 +47,14 @@ function addPolygonVertexAngle(polygonId, pointId, options = {}) {
   if (!polygon || polygon.type !== 'polygon' || !r?.points?.length || !point)
     throw Error('Choose a polygon and one of its vertices.');
   const n = r.points.length,
-    index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
+    explicitIndex = polygon.parents.indexOf(pointId),
+    index =
+      explicitIndex >= 0
+        ? explicitIndex
+        : r.points.findIndex((v) => {
+            const distance = H.dist(v, point);
+            return Number.isFinite(distance) && distance < 1e-7;
+          });
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
     measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
@@ -64,11 +71,9 @@ function measureAllPolygonAngles(polygonId) {
     oldSetting = appSettings.showNewMeasurements;
   appSettings.showNewMeasurements = true;
   for (let i = 0; i < r.points.length; i++) {
-    const measurement = addPolygonVertexAngle(
-      polygonId,
-      polygon.parents[(i + 1) % r.points.length],
-      { angleOrder: 'interior' }
-    );
+    const measurement = addPolygonVertexAngle(polygonId, polygon.parents[i], {
+      angleOrder: 'interior',
+    });
     if (measurement) made.push(measurement.id);
   }
   appSettings.showNewMeasurements = oldSetting;

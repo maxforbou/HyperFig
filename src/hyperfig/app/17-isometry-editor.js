@@ -180,9 +180,21 @@ function isometryCreatorProps(validate = true) {
     props.parents = [...c.refs];
   } else if (c.mode === 'matrix') {
     props.matrixChart = c.chart;
-    props.matrix = c.matrix.map((row) => row.map((x) => H.parseExpr(x)));
+    props.matrix = c.matrix.map((row) =>
+      row.map((x) => {
+        const expr = H.parseExpr(x);
+        finiteExpression(expr, 'Matrix entries');
+        return expr;
+      })
+    );
     if (c.chart === 'disk')
-      props.matrixImag = c.matrixImag.map((row) => row.map((x) => H.parseExpr(x)));
+      props.matrixImag = c.matrixImag.map((row) =>
+        row.map((x) => {
+          const expr = H.parseExpr(x);
+          finiteExpression(expr, 'Matrix entries');
+          return expr;
+        })
+      );
   }
   if (validate) isometryTransform(props, new Set());
   return props;
