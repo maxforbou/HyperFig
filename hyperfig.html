@@ -22562,64 +22562,76 @@ function estimatedLabelBox(o, d, p, tex, extra = 0) {
 }
 function avoidDefaultLabelCollision(o, d, p, tex) {
   if (o.labelOffset || o.labelPosition) return p;
-  const scale = tex ? (3 * 96) / 2.54 : state.view.scale,
-    scope = state.objects.filter((x) => x.type === 'measure' && x.show && x.visible && layerOK(x)),
-    ownBox = estimatedLabelBox(o, d, p, tex),
-    same = scope.filter((x) => {
-      if (
-        x.id === o.id ||
-        state.objects.indexOf(x) >= state.objects.indexOf(o) ||
-        x.labelOffset ||
-        x.labelPosition ||
-        measureData(x).kind === 'unsupported'
-      )
-        return false;
-      const otherData = measureData(x),
-        at = avoidDefaultLabelCollision(
-          x,
-          otherData,
-          defaultMeasurementLabelPoint(x, otherData, tex),
-          tex
-        ),
-        box = estimatedLabelBox(x, otherData, at, tex);
-      // Exact anchor sharing is only one case. Compact triangles also put separate vertices' boxes on
-      // top of one another, so use the estimated painted extents rather than an anchor coincidence test.
-      return !(
-        ownBox.x1 <= box.x0 ||
-        box.x1 <= ownBox.x0 ||
-        ownBox.y1 <= box.y0 ||
-        box.y1 <= ownBox.y0
-      );
-    });
-  if (!same.length) return p;
-  const sharedAnchor = same.some(
-    (x) => H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
-  );
-  if (!sharedAnchor) {
-    // Nearby angle labels often have long generated names. A small vertical move separates the beta
-    // triangle's 1.06/0.91 pair without pushing an entire figure hundreds of points sideways.
-    const directions = [1, -1].map((direction) => {
-      const distances = same.map((x) => {
-        const data = measureData(x),
-          at = avoidDefaultLabelCollision(x, data, defaultMeasurementLabelPoint(x, data, tex), tex),
-          box = estimatedLabelBox(x, data, at, tex);
-        return Math.max(0, direction > 0 ? box.y1 - ownBox.y0 : ownBox.y1 - box.y0);
+  // Rechecking the same earlier measurement multiplies exponentially with the number of labels.
+  // Memoize only inside this top-level placement so scene edits and later renders start fresh.
+  const collisionCache = new Map();
+  const placeLabel = (o, d, p, tex) => {
+    const key = o.id + ':' + tex + ':' + p.x + ',' + p.y;
+    if (collisionCache.has(key)) return collisionCache.get(key);
+    const scale = tex ? (3 * 96) / 2.54 : state.view.scale,
+      scope = state.objects.filter(
+        (x) => x.type === 'measure' && x.show && x.visible && layerOK(x)
+      ),
+      ownBox = estimatedLabelBox(o, d, p, tex),
+      same = scope.filter((x) => {
+        if (
+          x.id === o.id ||
+          state.objects.indexOf(x) >= state.objects.indexOf(o) ||
+          x.labelOffset ||
+          x.labelPosition ||
+          measureData(x).kind === 'unsupported'
+        )
+          return false;
+        const otherData = measureData(x),
+          at = placeLabel(x, otherData, defaultMeasurementLabelPoint(x, otherData, tex), tex),
+          box = estimatedLabelBox(x, otherData, at, tex);
+        // Exact anchor sharing is only one case. Compact triangles also put separate vertices' boxes on
+        // top of one another, so use the estimated painted extents rather than an anchor coincidence test.
+        return !(
+          ownBox.x1 <= box.x0 ||
+          box.x1 <= ownBox.x0 ||
+          ownBox.y1 <= box.y0 ||
+          box.y1 <= ownBox.y0
+        );
       });
-      return direction * (Math.max(...distances) + 6 / scale);
-    });
-    const shift = directions.reduce((best, value) =>
-      Math.abs(value) < Math.abs(best) ? value : best
+    if (!same.length) {
+      collisionCache.set(key, p);
+      return p;
+    }
+    const sharedAnchor = same.some(
+      (x) => H.abs(H.sub(defaultMeasurementLabelPoint(x, measureData(x), tex), p)) < 1e-8
     );
-    return H.C(p.x, p.y + shift);
-  }
-  const width = Math.max(
-    ...[o, ...same].map((x) => {
-      const data = x === o ? d : measureData(x),
-        at = x === o ? p : defaultMeasurementLabelPoint(x, data, tex);
-      return estimatedLabelBox(x, data, at, tex).x1 - at.x;
-    })
-  );
-  return H.C(p.x + same.length * (width + 6 / scale), p.y);
+    if (!sharedAnchor) {
+      // Nearby angle labels often have long generated names. A small vertical move separates the beta
+      // triangle's 1.06/0.91 pair without pushing an entire figure hundreds of points sideways.
+      const directions = [1, -1].map((direction) => {
+        const distances = same.map((x) => {
+          const data = measureData(x),
+            at = placeLabel(x, data, defaultMeasurementLabelPoint(x, data, tex), tex),
+            box = estimatedLabelBox(x, data, at, tex);
+          return Math.max(0, direction > 0 ? box.y1 - ownBox.y0 : ownBox.y1 - box.y0);
+        });
+        return direction * (Math.max(...distances) + 6 / scale);
+      });
+      const shift = directions.reduce((best, value) =>
+        Math.abs(value) < Math.abs(best) ? value : best
+      );
+      const result = H.C(p.x, p.y + shift);
+      collisionCache.set(key, result);
+      return result;
+    }
+    const width = Math.max(
+      ...[o, ...same].map((x) => {
+        const data = x === o ? d : measureData(x),
+          at = x === o ? p : defaultMeasurementLabelPoint(x, data, tex);
+        return estimatedLabelBox(x, data, at, tex).x1 - at.x;
+      })
+    );
+    const result = H.C(p.x + same.length * (width + 6 / scale), p.y);
+    collisionCache.set(key, result);
+    return result;
+  };
+  return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
   let p = avoidDefaultLabelCollision(o, d, defaultMeasurementLabelPoint(o, d, tex), tex);
