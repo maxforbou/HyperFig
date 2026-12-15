@@ -1,12 +1,26 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { findInvalidInlineMath } from './scripts/docs-math.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperfig-tests-'));
+function testDirectory(...parts) {
+  const target = path.join(testArtifactRoot, ...parts);
+  fs.mkdirSync(target, { recursive: true });
+  return target;
+}
+function testFile(...parts) {
+  const target = path.join(testArtifactRoot, ...parts);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  return target;
+}
+process.on('exit', () => fs.rmSync(testArtifactRoot, { recursive: true, force: true }));
 const html = fs.readFileSync(path.join(root, 'hyperfig.html'), 'utf8');
 function extract(begin, end) {
   if (!html.includes(begin) || !html.includes(end)) throw Error(`Missing block ${begin}`);
@@ -378,8 +392,8 @@ function assertVertexTouch(layers, label) {
 }
 
 test('Round 102b formatting is enforced', () => {
-  const npm = fs.existsSync(path.join(root, '.scratch', 'node', 'bin', 'npm'))
-    ? path.join(root, '.scratch', 'node', 'bin', 'npm')
+  const npm = fs.existsSync(testFile('node', 'bin', 'npm'))
+    ? testFile('node', 'bin', 'npm')
     : 'npm';
   const env = {
     ...process.env,
@@ -1427,8 +1441,8 @@ test('TikZ export contains preamble and all semantic object macros', () => {
     'geodesic macro'
   );
   for (const p of tex.matchAll(/-?\d+\.\d+/g)) assert(p[0].split('.')[1].length <= 4, p[0]);
-  fs.mkdirSync(path.join(root, '.scratch'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.scratch', 'hyperfig-export.tex'), tex);
+  fs.mkdirSync(testDirectory(), { recursive: true });
+  fs.writeFileSync(testFile('hyperfig-export.tex'), tex);
 });
 test('Round 106 named coordinates are shared and emitted with semantic macros', () => {
   const ref = (id, label, x, y) => ({ id, label, point: C(x, y) }),
@@ -1974,7 +1988,7 @@ const latexCheck = spawnSync('sh', ['-c', 'command -v pdflatex'], { encoding: 'u
 // Compiles one exported document and checks it really built: exit 0, no "!" errors in the log, and a page
 // the size of the picture (not an overfull page from a unit mistake).
 function compileTikZ(name, tex, allowLabelsOutside = false) {
-  const dir = path.join(root, '.scratch');
+  const dir = testDirectory();
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name + '.tex'), tex);
   const pdf = path.join(dir, name + '.pdf'),
@@ -2039,7 +2053,7 @@ test('all eight TikZ export configurations compile, with hyperfig.sty in a two-f
           !/HyperDraw|hyperdraw/i.test(result.tex + (result.sty || '')),
           'old application name in export: ' + key
         );
-        if (result.sty) fs.writeFileSync(path.join(root, '.scratch', 'hyperfig.sty'), result.sty);
+        if (result.sty) fs.writeFileSync(testFile('hyperfig.sty'), result.sty);
         if (output === 'standalone') {
           if (latexCheck.status === 0) {
             const info = compileTikZ('hyperfig-' + key, result.tex, size === 'width');
@@ -2054,7 +2068,7 @@ test('all eight TikZ export configurations compile, with hyperfig.sty in a two-f
           if (latexCheck.status === 0) {
             const base = `hyperfig-paper-${key}`,
               figure = `${base}-figure`;
-            fs.writeFileSync(path.join(root, '.scratch', figure + '.tex'), result.tex);
+            fs.writeFileSync(testFile(figure + '.tex'), result.tex);
             const paper =
               '\\documentclass{article}\\usepackage{tikz,amsmath}' +
               (macros === 'sty' ? '\\usepackage{hyperfig}' : '') +
@@ -2106,7 +2120,7 @@ test('width mode computes a TikZ scale and keeps label glyphs at natural size', 
     b = compileTikZ('hyperfig-width-computed', wide, true);
   assert(Math.abs(b.w - (8 * 72) / 2.54) / b.w < 0.01, `8cm target: got ${b.w}pt`);
   const words = (name) => {
-    const xml = spawnSync('pdftotext', ['-bbox', path.join(root, '.scratch', name + '.pdf'), '-'], {
+    const xml = spawnSync('pdftotext', ['-bbox', testFile(name + '.pdf'), '-'], {
       encoding: 'utf8',
     }).stdout;
     return Object.fromEntries(
@@ -2163,8 +2177,8 @@ test('point dot diameter is constant between natural mode and computed-scale 8cm
   compileTikZ('hyperfig-point-natural', natural, true);
   compileTikZ('hyperfig-point-width', wide, true);
   const diameter = (name) => {
-    const pdf = path.join(root, '.scratch', name + '.pdf'),
-      svgPath = path.join(root, '.scratch', name + '.svg'),
+    const pdf = testFile(name + '.pdf'),
+      svgPath = testFile(name + '.svg'),
       result = spawnSync('pdftocairo', ['-svg', pdf, svgPath], { encoding: 'utf8' });
     assert(result.status === 0, result.stderr);
     const svg = fs.readFileSync(svgPath, 'utf8'),
@@ -4149,8 +4163,8 @@ else {
         maxBuffer: 2 * 1024 * 1024,
       });
       assert(old.status === 0, old.stderr);
-      fs.mkdirSync(path.join(root, '.scratch'), { recursive: true });
-      const baseline = path.join(root, '.scratch', 'round48-before-hyperfig.html');
+      fs.mkdirSync(testDirectory(), { recursive: true });
+      const baseline = testFile('round48-before-hyperfig.html');
       fs.writeFileSync(baseline, old.stdout);
       const draw = async (file) => {
         await page.goto('file://' + file);
@@ -4870,8 +4884,8 @@ else {
           compileTikZ('hyperfig-angle-' + size + '-width', src.wide, true);
         }
         const radius = (name) => {
-          const pdf = path.join(root, '.scratch', name + '.pdf'),
-            svgPath = path.join(root, '.scratch', name + '.svg'),
+          const pdf = testFile(name + '.pdf'),
+            svgPath = testFile(name + '.svg'),
             r = spawnSync('pdftocairo', ['-svg', pdf, svgPath], { encoding: 'utf8' });
           assert(r.status === 0, r.stderr);
           const svg = fs.readFileSync(svgPath, 'utf8'),
@@ -5796,11 +5810,9 @@ else {
   test('dragged angle labels keep canvas-relative positions in natural and cropped 8cm PDFs', async () => {
     const { browser, page, errors } = await launch();
     const words = (name) => {
-      const xml = spawnSync(
-        'pdftotext',
-        ['-bbox', path.join(root, '.scratch', name + '.pdf'), '-'],
-        { encoding: 'utf8' }
-      ).stdout;
+      const xml = spawnSync('pdftotext', ['-bbox', testFile(name + '.pdf'), '-'], {
+        encoding: 'utf8',
+      }).stdout;
       return [
         ...xml.matchAll(
           /<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]+)<\/word>/g
@@ -5808,8 +5820,8 @@ else {
       ].map((m) => ({ x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], text: m[5] }));
     };
     const diskCentre = (name) => {
-      const svgPath = path.join(root, '.scratch', name + '.svg'),
-        r = spawnSync('pdftocairo', ['-svg', path.join(root, '.scratch', name + '.pdf'), svgPath], {
+      const svgPath = testFile(name + '.svg'),
+        r = spawnSync('pdftocairo', ['-svg', testFile(name + '.pdf'), svgPath], {
           encoding: 'utf8',
         });
       assert(r.status === 0, r.stderr);
@@ -5996,11 +6008,9 @@ else {
   test('dragged angle labels follow the vertex and arc bisector after figure edits', async () => {
     const { browser, page, errors } = await launch();
     const words = (name) => {
-      const xml = spawnSync(
-        'pdftotext',
-        ['-bbox', path.join(root, '.scratch', name + '.pdf'), '-'],
-        { encoding: 'utf8' }
-      ).stdout;
+      const xml = spawnSync('pdftotext', ['-bbox', testFile(name + '.pdf'), '-'], {
+        encoding: 'utf8',
+      }).stdout;
       return [
         ...xml.matchAll(
           /<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]+)<\/word>/g
@@ -8462,14 +8472,14 @@ else {
             'hyperfig-r43-two-fills.pdf',
             'hyperfig-r43-two-fills',
           ],
-          { cwd: path.join(root, '.scratch'), encoding: 'utf8' }
+          { cwd: testDirectory(), encoding: 'utf8' }
         );
         assert(raster.status === 0, 'render filled PDF to PNG: ' + raster.stderr);
         const sampled = spawnSync(
           'python3',
           [
             '-c',
-            `from PIL import Image\nfrom collections import Counter\nimport json\nim=Image.open('.scratch/hyperfig-r43-two-fills.png').convert('RGB');h=Counter(im.getdata());print(json.dumps({'blue':h[(218,231,241)],'orange':h[(248,227,201)],'stroke':h[(18,52,86)]}))`,
+            `from PIL import Image\nfrom collections import Counter\nimport json\nim=Image.open(${JSON.stringify(testFile('hyperfig-r43-two-fills.png'))}).convert('RGB');h=Counter(im.getdata());print(json.dumps({'blue':h[(218,231,241)],'orange':h[(248,227,201)],'stroke':h[(18,52,86)]}))`,
           ],
           { cwd: root, encoding: 'utf8' }
         );
@@ -9110,7 +9120,7 @@ else {
           const pdf = compileTikZ('hyperfig-crop-placement-' + model, result.tex, true).pdf || null;
           const text = spawnSync(
             'pdftotext',
-            [path.join(root, '.scratch', 'hyperfig-crop-placement-' + model + '.pdf'), '-'],
+            [testFile('hyperfig-crop-placement-' + model + '.pdf'), '-'],
             { encoding: 'utf8' }
           ).stdout;
           for (const label of ['A', 'B', 'C'])
@@ -9797,7 +9807,7 @@ else {
           frames.svgFiles.every((n, i) => n === `frame-00${i}.svg`),
         'four SVG frames: ' + frames.svgFiles
       );
-      const frameDir = path.join(root, '.scratch', 'round50-frame-check');
+      const frameDir = testFile('round50-frame-check');
       fs.mkdirSync(frameDir, { recursive: true });
       for (const file of frames.tikFiles)
         fs.writeFileSync(path.join(frameDir, file.name), file.data);
@@ -9821,7 +9831,7 @@ else {
         ['tikz', frames.tikzZip],
       ]) {
         const bytes = Buffer.from(values),
-          file = path.join(root, '.scratch', 'round67-frames-' + format + '.zip');
+          file = testFile('round67-frames-' + format + '.zip');
         fs.writeFileSync(file, bytes);
         const eocd = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
         assert(eocd >= 0, format + ': end record exists');
@@ -13509,11 +13519,9 @@ else {
         const result = compileTikZ('round70-marks-' + name, tex, true);
         assert(result.w > 0 && result.h > 0, name + ' decorated TikZ compiles');
         assert(
-          spawnSync(
-            'pdftotext',
-            [path.join(root, '.scratch', 'round70-marks-' + name + '.pdf'), '-'],
-            { encoding: 'utf8' }
-          ).status === 0,
+          spawnSync('pdftotext', [testFile('round70-marks-' + name + '.pdf'), '-'], {
+            encoding: 'utf8',
+          }).status === 0,
           name + ' PDF is readable'
         );
       }
@@ -14551,12 +14559,9 @@ else {
             out.tex.includes('\\clip plot coordinates'),
           cfg.preset + ' TikZ exact arcs and clip'
         );
-        fs.writeFileSync(
-          path.join(root, '.scratch', 'hyperfig-r75-' + cfg.preset + '.svg'),
-          out.svg
-        );
+        fs.writeFileSync(testFile('hyperfig-r75-' + cfg.preset + '.svg'), out.svg);
         await page.screenshot({
-          path: path.join(root, '.scratch', 'hyperfig-r75-' + cfg.preset + '.png'),
+          path: testFile('hyperfig-r75-' + cfg.preset + '.png'),
         });
         if (latexCheck.status === 0) compileTikZ('hyperfig-r75-' + cfg.preset, out.tex, true);
       }
@@ -14770,10 +14775,10 @@ else {
             out.tex.includes('draw[hypArcStyle'),
           'SVG/TikZ contain wrapped paths'
         );
-        fs.writeFileSync(path.join(root, '.scratch', 'round76-' + cfg.preset + '.tex'), out.tex);
-        fs.writeFileSync(path.join(root, '.scratch', 'round76-' + cfg.preset + '.svg'), out.svg);
+        fs.writeFileSync(testFile('round76-' + cfg.preset + '.tex'), out.tex);
+        fs.writeFileSync(testFile('round76-' + cfg.preset + '.svg'), out.svg);
         await page.screenshot({
-          path: path.join(root, '.scratch', 'round76-' + cfg.preset + '.png'),
+          path: testFile('round76-' + cfg.preset + '.png'),
         });
         if (latexCheck.status === 0) compileTikZ('round76-' + cfg.preset, out.tex, true);
       }
@@ -15696,11 +15701,8 @@ else {
           return { label: action.label, ms: performance.now() - start };
         });
       });
-      fs.mkdirSync(path.join(root, '.scratch', 'triangle'), { recursive: true });
-      fs.writeFileSync(
-        path.join(root, '.scratch', 'triangle', 'browser-times.json'),
-        JSON.stringify(times, null, 1)
-      );
+      fs.mkdirSync(testFile('triangle'), { recursive: true });
+      fs.writeFileSync(testFile('triangle', 'browser-times.json'), JSON.stringify(times, null, 1));
       const slow = times.reduce((a, b) => (a.ms > b.ms ? a : b));
       console.log(`   Round 78 slowest browser domain: ${slow.label} ${slow.ms.toFixed(1)} ms`);
       assert(
@@ -15967,21 +15969,21 @@ else {
         HyperFig.render();
       });
       await page.selectOption('#domainPreset', 'known');
-      fs.mkdirSync(path.join(root, '.scratch', 'round91'), { recursive: true });
+      fs.mkdirSync(testFile('round91'), { recursive: true });
       await page.screenshot({
-        path: path.join(root, '.scratch', 'round91', 'options-1440-light.png'),
+        path: testFile('round91', 'options-1440-light.png'),
       });
       await page.click('#themeBtn');
       await page.screenshot({
-        path: path.join(root, '.scratch', 'round91', 'options-1440-dark.png'),
+        path: testFile('round91', 'options-1440-dark.png'),
       });
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.screenshot({
-        path: path.join(root, '.scratch', 'round91', 'options-1024-dark.png'),
+        path: testFile('round91', 'options-1024-dark.png'),
       });
       await page.click('#themeBtn');
       await page.screenshot({
-        path: path.join(root, '.scratch', 'round91', 'options-1024-light.png'),
+        path: testFile('round91', 'options-1024-light.png'),
       });
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -16098,7 +16100,7 @@ else {
           (await page.locator('#domainGenus').inputValue()) === '8',
         'Selection shows the bounded Wiman preset explicitly'
       );
-      await page.screenshot({ path: path.join(root, '.scratch', 'round93-polygon-preset.png') });
+      await page.screenshot({ path: testFile('round93-polygon-preset.png') });
       assert(!errors.length, errors.join(' | '));
     } finally {
       await browser.close();
@@ -18383,11 +18385,9 @@ else {
     );
     if (latexCheck.status === 0) {
       compileTikZ('round93-custom-latex', tex, true);
-      const text = spawnSync(
-        'pdftotext',
-        [path.join(root, '.scratch', 'round93-custom-latex.pdf'), '-'],
-        { encoding: 'utf8' }
-      );
+      const text = spawnSync('pdftotext', [testFile('round93-custom-latex.pdf'), '-'], {
+        encoding: 'utf8',
+      });
       assert(
         text.status === 0 && /Lsys|L\s*sys/.test(text.stdout),
         'compiled PDF contains the expanded macro value: ' + text.stdout
@@ -18496,7 +18496,7 @@ else {
         page.waitForEvent('download'),
         page.click('#exportAppSettings'),
       ]);
-      const exported = path.join(root, '.scratch', 'round93-settings-export.json');
+      const exported = testFile('round93-settings-export.json');
       await download.saveAs(exported);
       const fromFile = JSON.parse(fs.readFileSync(exported, 'utf8'));
       assert(
@@ -23144,7 +23144,7 @@ else {
     const { browser, page, errors } = await launch(),
       probes = [];
     try {
-      await fs.promises.mkdir(path.join(root, '.scratch', 'round102'), { recursive: true });
+      await fs.promises.mkdir(testFile('round102'), { recursive: true });
       for (const size of [
         { width: 800, height: 600 },
         { width: 1440, height: 900 },
@@ -23176,9 +23176,7 @@ else {
                 computed.appearance === 'none' && computed.webkit === 'none',
                 id + ' computes native appearance:none: ' + JSON.stringify(computed)
               );
-              const file = path.join(
-                root,
-                '.scratch',
+              const file = testFile(
                 'round102',
                 'scroll-' + size.width + '-' + theme + (zoomed ? '-zoom' : '') + '-' + axis + '.png'
               );
@@ -23187,7 +23185,7 @@ else {
             }
           }
       await fs.promises.writeFile(
-        path.join(root, '.scratch', 'round102', 'scrollbar-probes.json'),
+        testFile('round102', 'scrollbar-probes.json'),
         JSON.stringify(probes, null, 2)
       );
       const pixel = spawnSync(
@@ -23197,7 +23195,7 @@ else {
           `import json,re
 from pathlib import Path
 from PIL import Image
-probes=json.loads(Path('.scratch/round102/scrollbar-probes.json').read_text())
+probes=json.loads(Path(${JSON.stringify(testFile('round102', 'scrollbar-probes.json'))}).read_text())
 for p in probes:
  value=p['track'].strip()
  match=re.fullmatch(r'#([0-9a-fA-F]{6})',value) or re.fullmatch(r'rgba?\\\\(([^)]+)\\\\)',value)
@@ -23674,9 +23672,9 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
         shortcut.points.some((x) => Math.abs(x - (shortcut.pending ? 0 : -0.5)) < 5e-3),
       'selected-point trim: ' + JSON.stringify(shortcut)
     );
-    fs.mkdirSync(path.join(root, '.scratch', 'round107'), { recursive: true });
+    fs.mkdirSync(testFile('round107'), { recursive: true });
     await page.screenshot({
-      path: path.join(root, '.scratch', 'round107', 'trim-1024.jpg'),
+      path: testFile('round107', 'trim-1024.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -23882,7 +23880,7 @@ test('Round 107 repeated and bulk polygon interior angles work with one-step und
       'bulk command adds one shown measurement at every vertex'
     );
     await page.screenshot({
-      path: path.join(root, '.scratch', 'round107', 'polygon-angles-1024.jpg'),
+      path: testFile('round107', 'polygon-angles-1024.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -23932,7 +23930,7 @@ test('Round 107 compact strips, SVG margin precision and list-icon accessibility
     );
     assert(compact.modes === 3, 'per-vertex mode choices stay linked to the three quantities');
     await page.screenshot({
-      path: path.join(root, '.scratch', 'round107', 'group-triangle-1024.jpg'),
+      path: testFile('round107', 'group-triangle-1024.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -25418,7 +25416,7 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
     for (const source of [exported.svg, exported.tex, exported.scene])
       assert(!/poly-(?:side|rubber|close)/.test(source), 'previews never leave the overlay');
     await page.screenshot({
-      path: path.join(root, 'results', 'round111-polygon-preview.jpeg'),
+      path: testFile('round111-polygon-preview.jpeg'),
       type: 'jpeg',
       quality: 88,
     });
@@ -27868,9 +27866,9 @@ test('Round 119 Objects uses remaining panel height with 30 objects', async () =
       layout.scroll <= layout.client + 1,
       '30 rows need no inner scrollbar: ' + JSON.stringify(layout)
     );
-    fs.mkdirSync(path.join(root, 'results', 'round119'), { recursive: true });
+    fs.mkdirSync(testFile('round119'), { recursive: true });
     await page.locator('#side').screenshot({
-      path: path.join(root, 'results', 'round119', 'objects-full-height.jpg'),
+      path: testFile('round119', 'objects-full-height.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -27947,9 +27945,9 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
       ),
       'Redo restores frozen geometry'
     );
-    fs.mkdirSync(path.join(root, 'results', 'round119'), { recursive: true });
+    fs.mkdirSync(testFile('round119'), { recursive: true });
     await page.screenshot({
-      path: path.join(root, 'results', 'round119', 'circle-centre-deleted.jpg'),
+      path: testFile('round119', 'circle-centre-deleted.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -28268,9 +28266,9 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       !activeExport.svg.includes('data-edit-handle') && !activeExport.tex.includes('edit-handle'),
       'exports omit handles even while point-edit mode is active'
     );
-    fs.mkdirSync(path.join(root, 'results', 'round119'), { recursive: true });
+    fs.mkdirSync(testFile('round119'), { recursive: true });
     await page.screenshot({
-      path: path.join(root, 'results', 'round119', 'stick-edit-mode.jpg'),
+      path: testFile('round119', 'stick-edit-mode.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -28399,7 +28397,7 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       )
     );
     await page.screenshot({
-      path: path.join(root, 'results', 'round119', 'stick-after-edit.jpg'),
+      path: testFile('round119', 'stick-after-edit.jpg'),
       type: 'jpeg',
       quality: 82,
     });
@@ -28514,9 +28512,9 @@ async function round120ObjectPoint(page, id, index = 24) {
   );
 }
 async function round120Shot(page, name, target = '#canvasWrap') {
-  fs.mkdirSync(path.join(root, 'results', 'round120'), { recursive: true });
+  fs.mkdirSync(testFile('round120'), { recursive: true });
   await page.locator(target).screenshot({
-    path: path.join(root, 'results', 'round120', name + '.jpg'),
+    path: testFile('round120', name + '.jpg'),
     type: 'jpeg',
     quality: 80,
   });
@@ -29116,7 +29114,7 @@ async function round122TransformAndCheck(page, fixture, mode) {
     report.model === 'disk' &&
     ['reflect', 'rotate'].includes(mode)
   ) {
-    fs.mkdirSync(path.join(root, 'results', 'round122'), { recursive: true });
+    fs.mkdirSync(testDirectory('round122-print'), { recursive: true });
     await page.locator('#canvasWrap').screenshot({
       path: path.join(
         root,
@@ -29514,11 +29512,11 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
       !paper.includes('P;P,P') && !paper.includes('vertex 1 of'),
       'TikZ likewise omits fake repeated names and unreadable generated object names'
     );
-    fs.mkdirSync(path.join(root, 'results', 'round122'), { recursive: true });
+    fs.mkdirSync(testDirectory('round122-print'), { recursive: true });
     await page.click('#tab-measurements');
     await waitForInteraction(page);
     await page.locator('#panel-measurements').screenshot({
-      path: path.join(root, 'results', 'round122', 'polygon-angle-rows.jpeg'),
+      path: testFile('round122', 'polygon-angle-rows.jpeg'),
       type: 'jpeg',
       quality: 85,
     });
@@ -29576,7 +29574,7 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
     );
     const preview = await browser.newPage();
     await preview.setContent(report.srcdoc, { waitUntil: 'load' });
-    const folder = path.join(root, '.scratch', 'round122', 'logs');
+    const folder = testFile('round122', 'logs');
     fs.mkdirSync(folder, { recursive: true });
     const pdf = path.join(folder, 'print-after.pdf');
     await preview.pdf({
@@ -29601,7 +29599,7 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
       { encoding: 'utf8' }
     );
     assert(raster.status === 0, raster.stderr);
-    fs.mkdirSync(path.join(root, 'results', 'round122'), { recursive: true });
+    fs.mkdirSync(testDirectory('round122-print'), { recursive: true });
     const jpeg = await import('node:child_process').then(({ spawnSync }) =>
       spawnSync(
         'python3',
@@ -29609,7 +29607,7 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
           '-c',
           "from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert('RGB'); im.save(sys.argv[2], quality=85)",
           png,
-          path.join(root, 'results', 'round122', 'print-preview-page.jpeg'),
+          testFile('round122', 'print-preview-page.jpeg'),
         ],
         { encoding: 'utf8' }
       )
@@ -29670,7 +29668,7 @@ test('Round 122b grouped Reflect Rotate and Translate previews draw every member
       };
     });
     assert(setup.paths === 14, 'the fixture has 14 drawable limbs and head paths');
-    fs.mkdirSync(path.join(root, 'results', 'round122b'), { recursive: true });
+    fs.mkdirSync(testFile('round122b'), { recursive: true });
     for (const [mode, quantity] of [
       ['reflect', ''],
       ['rotate', 'pi/3'],
@@ -29733,7 +29731,7 @@ test('Round 122b grouped Reflect Rotate and Translate previews draw every member
         mode + ' leaves scene and history unchanged'
       );
       await page.locator('#canvasWrap').screenshot({
-        path: path.join(root, 'results', 'round122b', mode + '-preview.jpeg'),
+        path: testFile('round122b', mode + '-preview.jpeg'),
         type: 'jpeg',
         quality: 85,
       });
@@ -29888,7 +29886,7 @@ test('Round 122b unnamed annotation values never acquire a dangling equals in an
             (display === 'exact' && nameOn && m.kind === 'angle' && m.named) ||
             (display === 'decimal' && !nameOn && m.kind === 'distance' && m.bare)
           ) {
-            const folder = path.join(root, '.scratch', 'round122b', 'logs');
+            const folder = testFile('round122b', 'logs');
             fs.mkdirSync(folder, { recursive: true });
             const source = path.join(
               folder,
@@ -29965,7 +29963,7 @@ async function round124PixelFile(page, name, scale = 2) {
       Array.from(new Uint8Array(await (await exportPNG(scale, 'white')).blob.arrayBuffer())),
     scale
   );
-  const target = path.join(root, '.scratch', 'round124', name + '.png');
+  const target = testFile('round124', name + '.png');
   fs.writeFileSync(target, Buffer.from(bytes));
   return target;
 }
@@ -30291,7 +30289,7 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
         'TikZ fills and outlines every tile with palette 3: ' +
           JSON.stringify({ fills: tileFills.length, outlines: tileOutlines.length, expectedTiles })
       );
-      const texFile = path.join(root, '.scratch', 'round124', 'tiling-' + layers + '.tex');
+      const texFile = testFile('round124', 'tiling-' + layers + '.tex');
       fs.writeFileSync(texFile, exports.tex);
       const compile = spawnSync(
         'pdflatex',
@@ -30451,28 +30449,41 @@ test('Round 124 helper-only autosave does not offer empty restoration', async ()
 });
 
 test('Round 124 generated documentation has no placeholders and rejects injected ones', async () => {
-  const normal = spawnSync(process.execPath, ['scripts/generate-docs.mjs'], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  assert(normal.status === 0, normal.stderr || normal.stdout);
-  const docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8');
-  const readable = docs
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<[^>]+>/g, ' ');
+  const committed = fs.readFileSync(path.join(root, 'docs.html'), 'utf8'),
+    readable = committed
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<[^>]+>/g, ' ');
   assert(
     !/(?<![A-Za-z0-9_=])(?:undefined|null|NaN)\b/i.test(readable),
-    'no generated placeholder literals'
+    'committed documentation has no placeholder literals'
   );
   assert(
     readable.includes('Show all interior angles'),
     'Quick start names the polygon angle action'
   );
-  const folder = path.join(root, '.scratch', 'round124');
-  const source = fs
-    .readFileSync(path.join(root, 'scripts', 'generate-docs.mjs'), 'utf8')
-    .replace("from './docs-math.mjs'", "from '../../scripts/docs-math.mjs'");
+  const folder = testDirectory('round124-docs'),
+    generated = path.join(folder, 'docs.html'),
+    generatorPath = path.join(root, 'scripts', 'generate-docs.mjs'),
+    appPath = path.join(root, 'hyperfig.html'),
+    normal = spawnSync(process.execPath, [generatorPath, appPath, generated], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  assert(
+    normal.status === 0,
+    'documentation builds without a local package cache: ' + normal.stderr
+  );
+  assert(
+    fs.readFileSync(generated, 'utf8') === committed,
+    'generator output is deterministic with the committed offline KaTeX bundle'
+  );
+  let source = fs.readFileSync(generatorPath, 'utf8');
+  for (const module of ['docs-math.mjs', 'docs-katex.mjs'])
+    source = source.replace(
+      `from './${module}'`,
+      `from ${JSON.stringify(pathToFileURL(path.join(root, 'scripts', module)).href)}`
+    );
   assert(
     source.includes('Generated documentation contains placeholder text'),
     'the generator has the guard'
@@ -30486,8 +30497,11 @@ test('Round 124 generated documentation has no placeholders and rejects injected
   fs.writeFileSync(script, injected);
   const failed = spawnSync(
     process.execPath,
-    [script, path.join(root, 'hyperfig.html'), path.join(folder, 'invalid-docs.html')],
-    { cwd: root, encoding: 'utf8' }
+    [script, appPath, path.join(folder, 'invalid-docs.html')],
+    {
+      cwd: root,
+      encoding: 'utf8',
+    }
   );
   assert(
     failed.status !== 0 && failed.stderr.includes('placeholder text'),
@@ -30800,6 +30814,124 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
   }
 });
 
+test('Round 125 copy-name fallbacks never show internal identifiers', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+      window.confirm = () => true;
+    });
+    await round104SettleView(page);
+    await round118Place(page, 'stick');
+    const setup = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        group: group.id,
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+      };
+    });
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round122ClickModel(page, H.C(-0.65, 0));
+    await round122ClickModel(page, H.C(0.65, 0));
+    const axis = await page.evaluate(
+      () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
+    );
+    await page.click('button.tool[data-tool="reflect"]');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, axis, 48);
+    await page.click('button.tool[data-tool="rotate"]');
+    await page.fill('#quantity', 'pi/5');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, setup.member, 20);
+    // Deliberately leave the centre helper unnamed and hidden.
+    await round122ClickModel(page, H.C(0.55, 0.45));
+    await page.click('button.tool[data-tool="translate"]');
+    await page.fill('#quantity', '0.8');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, axis, 48);
+    await page.waitForFunction(
+      (source) =>
+        ['reflect', 'rotate', 'translate'].every((mode) =>
+          state.objects.some(
+            (o) =>
+              o.sourceGroup === source && o.parents.map(objectById).some((x) => x.mode === mode)
+          )
+        ),
+      setup.group
+    );
+    await page.click('#tab-objects');
+    const rows = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of [
+      'Stick figure′ — reflection in the geodesic',
+      'Stick figure′ — rotation about a point by π/5',
+      'Stick figure′ — translation along a geodesic by 0.8',
+    ])
+      assert(
+        rows.some((text) => text.includes(expected)),
+        expected + ': ' + JSON.stringify(rows)
+      );
+    const singleNames = await page.locator('#objectList .obj[data-id] .name').allTextContents();
+    assert(
+      singleNames.filter((text) => /reflection in the geodesic/.test(text)).length > 0 &&
+        singleNames.filter((text) => text.includes(' — ')).every((text) => !/\bo\d+\b/.test(text)),
+      'unnamed single images also avoid internal IDs: ' + JSON.stringify(singleNames)
+    );
+    await page.click('#tab-group');
+    assert(
+      (await page.locator('#figureGroupInfo h3').textContent()) ===
+        'Stick figure′ — translation along a geodesic by 0.8',
+      'the Group tab uses the same unnamed-axis fallback'
+    );
+    await page.click('button.tool[data-tool="newIsometry"]');
+    await round122ClickObject(page, axis, 48);
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'isometry').length === 1
+    );
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, setup.member, 20);
+    await page.click('button.tool[data-tool="applyIsometry"]');
+    await page.click('#isoApplyNow');
+    await page.waitForFunction(
+      (source) => state.objects.some((o) => o.sourceGroup === source && o.isometryId),
+      setup.group
+    );
+    // loadScene supplies its normal automatic name even to an unnamed legacy isometry.
+    await page.evaluate(() => {
+      const scene = JSON.parse(saveText());
+      scene.objects.find((o) => o.type === 'isometry').label = '';
+      loadScene(JSON.stringify(scene));
+    });
+    await page.click('#tab-objects');
+    const display = await page.evaluate(() => {
+      const iso = state.objects.find((o) => o.type === 'isometry'),
+        normalized = iso.label;
+      try {
+        iso.label = '';
+        const group = state.objects.find((o) => o.sourceGroup && o.isometryId === iso.id);
+        return { normalized, fallback: transformedDisplayName(group) };
+      } finally {
+        iso.label = normalized;
+      }
+    });
+    assert(display.normalized && !/\bo\d+\b/.test(display.normalized), display.normalized);
+    assert(
+      display.fallback === 'Stick figure′ — saved isometry' && !/\bo\d+\b/.test(display.fallback),
+      'the computed unnamed-isometry fallback is also readable: ' + JSON.stringify(display)
+    );
+    const legacyNames = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      !legacyNames.some((text) => /\bo\d+\b/.test(text)),
+      'normalized and fallback names contain no internal IDs: ' + JSON.stringify(legacyNames)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
@@ -30807,7 +30939,7 @@ test('rendered TikZ geometry matches main in all four models', () => {
     timeout: 180000,
     env: {
       ...process.env,
-      HYPERFIG_COMPARE_DIR: path.join(root, '.scratch', 'tikz-geometry'),
+      HYPERFIG_COMPARE_DIR: testFile('tikz-geometry'),
       HYPERFIG_COMPARE_ONLY: '',
     },
   });

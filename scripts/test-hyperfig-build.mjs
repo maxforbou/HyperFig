@@ -2,15 +2,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { appRecords, templateRecords, katexRecord } from '../src/hyperfig/manifest.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const scratch = path.join(root, '.scratch');
-fs.mkdirSync(scratch, { recursive: true });
-const fixture = fs.mkdtempSync(path.join(scratch, 'hyperfig-build-test-'));
+const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperfig-build-test-'));
 const copy = (file) => {
   const target = path.join(fixture, file);
   fs.mkdirSync(path.dirname(target), { recursive: true });

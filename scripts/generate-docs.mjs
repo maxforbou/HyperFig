@@ -3,9 +3,8 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { documentationKaTeX } from './docs-katex.mjs';
 import { renderDocumentationMath, findInvalidInlineMath } from './docs-math.mjs';
-const require = createRequire(import.meta.url);
 const appPath = process.argv[2] || 'hyperfig.html',
   outPath = process.argv[3] || 'docs.html';
 const app = fs.readFileSync(appPath, 'utf8');
@@ -37,16 +36,9 @@ vm.runInNewContext(
   sandbox
 );
 const HG = sandbox.HyperGeometry;
-const katexPackage = path.join('.scratch', 'katex', 'package', 'dist');
-const katex = require(path.resolve(katexPackage, 'katex.min.js'));
-const cssFile = path.join(katexPackage, 'katex.min.css');
-let katexCss = fs.readFileSync(cssFile, 'utf8');
-katexCss = katexCss.replace(
-  /src:url\(fonts\/([A-Za-z0-9_-]+)\.woff2\) format\("woff2"\),url\(fonts\/[A-Za-z0-9_-]+\.woff\) format\("woff"\),url\(fonts\/[A-Za-z0-9_-]+\.ttf\) format\("truetype"\)/g,
-  (_, name) =>
-    `src:url(data:font/woff2;base64,${fs.readFileSync(path.join(katexPackage, 'fonts', name + '.woff2')).toString('base64')}) format("woff2")`
-);
-if (/url\(fonts\//.test(katexCss)) throw Error('a KaTeX font is not inlined');
+const { katex, katexCss, licence: lic } = documentationKaTeX();
+if ((katexCss.match(/data:font\/woff2/g) || []).length !== 20)
+  throw Error('all 20 KaTeX fonts must be inlined in the committed bundle');
 const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -675,7 +667,6 @@ document.getElementById('docSearch').addEventListener('input',event=>{
  document.getElementById('empty').hidden=shown>0;
  let activeSet=false;for(const a of document.querySelectorAll('.toc a')){const href=a.getAttribute('href');const dest=href&&document.querySelector(href),on=!!dest&&!dest.hidden&&!activeSet;if(on)activeSet=true;a.classList.toggle('active',on);}
 });`;
-const lic = fs.readFileSync(path.join(katexPackage, '..', 'LICENSE'), 'utf8');
 const html =
   '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HyperFig documentation</title>\n<style id="katex-style">' +
   katexCss +
