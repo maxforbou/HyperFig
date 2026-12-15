@@ -43,7 +43,7 @@ function updateObjectList() {
     row.dataset.id = o.id;
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = o.label || isoObjectName(o);
+    name.textContent = transformedDisplayName(o);
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent =

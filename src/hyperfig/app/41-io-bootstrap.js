@@ -1,4 +1,52 @@
+const EXPORT_QUANTITY_KEYS = [
+  'x',
+  'y',
+  'radius',
+  'distance',
+  'level',
+  'angle',
+  'space',
+  'second',
+  'start',
+  'p',
+  'q',
+  'r',
+  'layers',
+  'depth',
+  'n',
+  'k',
+  't',
+  'figureSize',
+];
+function validateSceneForExport() {
+  if (state.gridStep !== undefined && state.gridStep !== null)
+    validateScalarInput(state.gridStep, 'Grid spacing');
+  for (const o of state.objects) {
+    for (const key of EXPORT_QUANTITY_KEYS)
+      if (o[key] !== undefined && o[key] !== null) validateScalarInput(o[key], isoObjectName(o));
+    if (o.type === 'circle' && o.radius !== undefined && !(val(o.radius) > 0))
+      throw Error('Circle radius must be positive and finite.');
+    for (const matrix of [o.matrix, o.matrixImag]) if (matrix) validateMatrixInput(matrix);
+  }
+}
+function validateScalarInput(expr, label, options = {}) {
+  const value = finiteExpression(expr, label);
+  if (options.positive && !(value > 0)) throw Error(label + ' must be positive and finite.');
+  return value;
+}
+function validateMatrixInput(matrix) {
+  const entries = Array.isArray(matrix)
+    ? matrix.flatMap((row) => (Array.isArray(row) ? row : [row]))
+    : ['a', 'b', 'c', 'd'].flatMap((key) =>
+        matrix[key]
+          ? ['x', 'y'].map((part) => matrix[key][part]).filter((value) => value !== undefined)
+          : []
+      );
+  if (!entries.length) throw Error('Matrix entries must be finite.');
+  for (const entry of entries) validateScalarInput(entry, 'Matrix entry');
+}
 function exportItems(forSvg = false) {
+  validateSceneForExport();
   const items = [];
   for (const o of objectsInDrawOrder()) {
     if (!o.visible || !layerOK(o) || o.type === 'gtri' || o.type === 'isometry') continue;
@@ -53,7 +101,9 @@ function exportItems(forSvg = false) {
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
-          filled: false,
+          filled: !!tilingFirstFill(o, 'light', 'main'),
+          fillColor: tilingFirstFill(o, 'light', 'main')?.color,
+          fillOpacity: tilingFirstFill(o, 'light', 'main')?.opacity,
           outline: true,
         });
       }
@@ -1210,6 +1260,7 @@ function createInlineIsometry() {
       ['isoM00', 'isoM01'],
       ['isoM10', 'isoM11'],
     ].map((row) => row.map((id) => H.parseExpr($(id).value)));
+  if (mode === 'matrix') isometryTransform(props, new Set());
   return newObject('isometry', props).id;
 }
 function initIsometryDialog() {
@@ -1618,14 +1669,27 @@ function bindUI() {
     updateInspector();
     schedule();
   };
-  $('quantity').onchange = () => {
+  let lastValidQuantity = $('quantity').value;
+  $('quantity').onchange = (event) => {
+    const input = event.target;
     try {
-      const e = ['rotate', 'ray'].includes(tool)
-        ? parseAngleExpr($('quantity').value)
-        : H.parseExpr($('quantity').value);
-      $('quantityInfo').textContent = H.pretty(e) + ' = ' + fmt(val(e));
-    } catch (err) {
-      $('quantityInfo').textContent = err.message;
+      if (!input.value.trim()) {
+        lastValidQuantity = '';
+        $('quantityInfo').textContent =
+          'Used by circle, distance, angle, hypercycle and horocycle tools.';
+        return;
+      }
+      const expr = ['rotate', 'ray'].includes(tool)
+          ? parseAngleExpr(input.value)
+          : H.parseExpr(input.value),
+        value = tool === 'circle' ? val(expr) : finiteExpression(expr);
+      if (tool === 'circle' && !(Number.isFinite(value) && value > 0))
+        throw Error('Circle radius must be positive and finite.');
+      lastValidQuantity = input.value;
+      $('quantityInfo').textContent = H.pretty(expr) + ' = ' + fmt(value);
+    } catch (error) {
+      input.value = lastValidQuantity;
+      message(error.message, true);
     }
   };
   for (const id of ['tessP', 'tessQ', 'tessLayers', 'triP', 'triQ', 'triR', 'triLayers'])

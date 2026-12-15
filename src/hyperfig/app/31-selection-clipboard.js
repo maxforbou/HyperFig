@@ -55,7 +55,8 @@ function selectionWithGroupRoots(ids) {
   return out;
 }
 function groupName(id) {
-  return (objectById(id) || {}).label || id;
+  const object = objectById(id);
+  return object ? transformedDisplayName(object) : id;
 }
 function groupAncestry(id) {
   const out = [];

@@ -7,7 +7,7 @@ function latexExtra(latex, key) {
 }
 function tikzNumber(value) {
   const n = Number(value);
-  if (!Number.isFinite(n)) return '0';
+  if (!Number.isFinite(n)) throw Error('Cannot export a non-finite numeric value.');
   let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
   if (out === '-0') out = '0';
   return out;
@@ -1121,7 +1121,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     '\n'
   );
 }
-function drawTikzTileFill(lines, indent, it, preset, side) {
+function drawTikzTileFill(lines, indent, it, preset, side, style) {
   const path = tikzTilingPath(it.sides, true),
     raw = it.fillColor ?? effectiveColorOf(it, preset),
     colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
@@ -1131,6 +1131,7 @@ function drawTikzTileFill(lines, indent, it, preset, side) {
     `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.16)}] `,
     path
   );
+  if (it.outline) tikzAppendPath(lines, indent, `\\draw[hypArcStyle,${style}] `, path);
 }
 function exportObjectComment(o, r) {
   const kind = r.kind === 'commonPerp' ? 'common perpendicular geodesic' : r.kind,
@@ -1417,6 +1418,8 @@ function hasLogFunction(e) {
   );
 }
 function pgfExpression(e, parameters = {}) {
+  if (!Number.isFinite(globalThis.HyperGeometry.evalExpr(e, parameters)))
+    throw Error('Cannot export a non-finite numeric expression.');
   // PGF Math has no inverse hyperbolic functions; log output stays numeric for compatibility.
   // Rewrite inverse hyperbolic functions through log2, so parameters are substituted consistently in animated frames.
   if (hasLogFunction(e)) return String(globalThis.HyperGeometry.evalExpr(e, parameters));

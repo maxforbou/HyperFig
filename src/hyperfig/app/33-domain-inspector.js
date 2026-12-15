@@ -371,6 +371,7 @@ function renderGroupPanel() {
         o.r,
         o.layers,
         (o.sidePairs || []).map((pair) => !!pair.reflected),
+        transformedDisplayName(o),
       ]),
       groupPanelDomainId,
     ]);

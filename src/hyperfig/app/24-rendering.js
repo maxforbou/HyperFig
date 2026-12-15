@@ -688,6 +688,21 @@ function render() {
       for (const [n, poly] of displayed.entries()) {
         const d = tilingPathD(tilingSides(poly, state.view.model), true);
         if (!d) continue;
+        const fill = tilingFirstFill(o, state.theme, o.style || 'main');
+        if (fill)
+          el(
+            'path',
+            {
+              d,
+              stroke: 'none',
+              fill: fill.color,
+              'fill-opacity': fill.opacity,
+              class: 'object tiling-tile',
+              'data-id': o.id,
+              'data-tiling-fill': 'first',
+            },
+            group
+          );
         el(
           'path',
           {

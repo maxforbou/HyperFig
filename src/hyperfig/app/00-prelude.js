@@ -189,6 +189,11 @@ function autosaveSceneIsMeaningful(record) {
   try {
     const data = JSON.parse(record.scene);
     if (!Array.isArray(data.objects)) return false;
+    // A construction helper is not a finished figure: do not offer to restore a blank canvas.
+    if (!data.objects.some((o) => o && o.visible && o.type !== 'group' && o.type !== 'isometry')) {
+      clearAutosave();
+      return false;
+    }
     if (
       data.objects.length ||
       (data.parameters && data.parameters.length) ||

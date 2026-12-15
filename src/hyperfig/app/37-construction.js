@@ -124,7 +124,7 @@ function constructionClick(ev) {
         else {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
-          const q = exactQuantity(1),
+          const q = exactQuantity(1, { positive: true, label: 'Distance' }),
             a = resolve(steps[0]).point,
             g = resolve(o.id).geo,
             x = H.canonical(g).phi(a).x;
@@ -156,7 +156,7 @@ function constructionClick(ev) {
           if (!steps.length) {
             steps.push(ensurePoint(ev, z));
             if ($('quantity').value.trim()) {
-              const q = exactQuantity(1);
+              const q = exactQuantity(1, { positive: true, label: 'Circle radius' });
               addObject('circle', { parents: [steps[0]], mode: 'radius', radius: q.expr });
               steps = [];
             }
@@ -164,7 +164,10 @@ function constructionClick(ev) {
             const b = ensurePoint(ev, z),
               center = resolve(steps[0]).point,
               p = resolve(b).point,
-              q = exactQuantity(H.dist(center, p));
+              q = exactQuantity(H.dist(center, p), {
+                positive: true,
+                label: 'Circle radius',
+              });
             addObject('circle', { parents: [steps[0]], mode: 'radius', radius: q.expr });
             steps = [];
           }
@@ -193,7 +196,7 @@ function constructionClick(ev) {
           o = requireType(ev, ['geodesic']);
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
-            const q = exactQuantity(1);
+            const q = exactQuantity(1, { label: 'Hypercycle distance' });
             addObject('hypercycle', { parents: [o.id], distance: q.expr });
           } else steps.push(o.id);
         } else {
@@ -210,7 +213,7 @@ function constructionClick(ev) {
           if (Math.abs(H.abs(point) - 1) > 1e-5)
             return message('The first point must be ideal (on the boundary).', true);
           if ($('quantity').value.trim()) {
-            const q = exactQuantity(0);
+            const q = exactQuantity(0, { label: 'Busemann level' });
             addObject('horocycle', { parents: [p], level: q.expr });
           } else steps.push(p);
         } else {

@@ -817,6 +817,11 @@ function autosaveSceneIsMeaningful(record) {
   try {
     const data = JSON.parse(record.scene);
     if (!Array.isArray(data.objects)) return false;
+    // A construction helper is not a finished figure: do not offer to restore a blank canvas.
+    if (!data.objects.some((o) => o && o.visible && o.type !== 'group' && o.type !== 'isometry')) {
+      clearAutosave();
+      return false;
+    }
     if (
       data.objects.length ||
       (data.parameters && data.parameters.length) ||
@@ -4242,7 +4247,7 @@ function latexExtra(latex, key) {
 }
 function tikzNumber(value) {
   const n = Number(value);
-  if (!Number.isFinite(n)) return '0';
+  if (!Number.isFinite(n)) throw Error('Cannot export a non-finite numeric value.');
   let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
   if (out === '-0') out = '0';
   return out;
@@ -5356,7 +5361,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     '\n'
   );
 }
-function drawTikzTileFill(lines, indent, it, preset, side) {
+function drawTikzTileFill(lines, indent, it, preset, side, style) {
   const path = tikzTilingPath(it.sides, true),
     raw = it.fillColor ?? effectiveColorOf(it, preset),
     colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
@@ -5366,6 +5371,7 @@ function drawTikzTileFill(lines, indent, it, preset, side) {
     `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.16)}] `,
     path
   );
+  if (it.outline) tikzAppendPath(lines, indent, `\\draw[hypArcStyle,${style}] `, path);
 }
 function exportObjectComment(o, r) {
   const kind = r.kind === 'commonPerp' ? 'common perpendicular geodesic' : r.kind,
@@ -5652,6 +5658,8 @@ function hasLogFunction(e) {
   );
 }
 function pgfExpression(e, parameters = {}) {
+  if (!Number.isFinite(globalThis.HyperGeometry.evalExpr(e, parameters)))
+    throw Error('Cannot export a non-finite numeric expression.');
   // PGF Math has no inverse hyperbolic functions; log output stays numeric for compatibility.
   // Rewrite inverse hyperbolic functions through log2, so parameters are substituted consistently in animated frames.
   if (hasLogFunction(e)) return String(globalThis.HyperGeometry.evalExpr(e, parameters));
@@ -13516,6 +13524,12 @@ function gridItemSamples(item, n = 64) {
   if (item.kind === 'hypercycle') return H.sampleCircle(item.circle.c, item.circle.r, n);
   return H.sampleCircle(item.horocycle.center, item.horocycle.radius, n);
 }
+function finiteNonnegativeInteger(text, label) {
+  const expr = H.parseExpr(text),
+    value = finiteExpression(expr, label);
+  if (!Number.isInteger(value) || value < 0) throw Error(label + ' must be a non-negative integer');
+  return expr;
+}
 function gridOptions(mode) {
   const positive = (text, name) => {
       const e = H.parseExpr(text),
@@ -13523,8 +13537,8 @@ function gridOptions(mode) {
       if (!(v > 0 && Number.isFinite(v))) throw Error(name + ' must be positive');
       return e;
     },
-    n = H.parseExpr($('gridN').value),
-    k = H.parseExpr($('gridK').value);
+    n = finiteNonnegativeInteger($('gridN').value, 'Count'),
+    k = finiteNonnegativeInteger($('gridK').value, 'Second count');
   return {
     space: positive($('gridSpace').value, 'Spacing'),
     second: positive($('gridSecond').value, 'Second spacing'),
@@ -14281,6 +14295,38 @@ function primeLabel(label, n = 1) {
   const marks = ['', '′', '″', '‴'];
   return label + (n <= 3 ? marks[n] : '_' + n);
 }
+function transformedDisplayName(object) {
+  const base = object.label || isoObjectName(object),
+    image =
+      object.type === 'image'
+        ? object
+        : object.type === 'group' && object.sourceGroup
+          ? object.parents.map(objectById).find((o) => o?.type === 'image')
+          : null;
+  if (!image) return base;
+  const power = Math.max(1, Math.floor(Number(image.power) || 1)),
+    isoId =
+      image.isometryId || (objectById(image.parents[1])?.type === 'isometry' && image.parents[1]);
+  if (isoId) {
+    const iso = objectById(isoId),
+      superscript = String(power).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
+    return `${base} — ${iso?.label || isoObjectName(iso)}${power === 1 ? '' : superscript}`;
+  }
+  const reference = objectById(image.parents[1]),
+    referenceName =
+      reference?.label ||
+      (reference?.type === 'geodesic' ? 'the geodesic' : reference && isoObjectName(reference)),
+    quantity = (expr) => String(val(expr));
+  if (image.mode === 'reflect') return `${base} — reflection in ${referenceName || 'the geodesic'}`;
+  if (image.mode === 'rotate') {
+    const angle = val(image.angle),
+      unit = state.angleUnit === 'radians' && exactPiFraction(angle) ? 'pi' : state.angleUnit;
+    return `${base} — rotation about ${referenceName || 'the centre'} by ${formatAngle(angle, state.decimals, unit).text}`;
+  }
+  if (image.mode === 'translate')
+    return `${base} — translation along ${referenceName || 'the geodesic'} by ${quantity(image.distance)}`;
+  return base;
+}
 function linkedImage(src, isoId, n) {
   return newObject('image', {
     parents: [src.id, isoId],
@@ -14650,9 +14696,21 @@ function isometryCreatorProps(validate = true) {
     props.parents = [...c.refs];
   } else if (c.mode === 'matrix') {
     props.matrixChart = c.chart;
-    props.matrix = c.matrix.map((row) => row.map((x) => H.parseExpr(x)));
+    props.matrix = c.matrix.map((row) =>
+      row.map((x) => {
+        const expr = H.parseExpr(x);
+        finiteExpression(expr, 'Matrix entries');
+        return expr;
+      })
+    );
     if (c.chart === 'disk')
-      props.matrixImag = c.matrixImag.map((row) => row.map((x) => H.parseExpr(x)));
+      props.matrixImag = c.matrixImag.map((row) =>
+        row.map((x) => {
+          const expr = H.parseExpr(x);
+          finiteExpression(expr, 'Matrix entries');
+          return expr;
+        })
+      );
   }
   if (validate) isometryTransform(props, new Set());
   return props;
@@ -16802,7 +16860,14 @@ function addPolygonVertexAngle(polygonId, pointId, options = {}) {
   if (!polygon || polygon.type !== 'polygon' || !r?.points?.length || !point)
     throw Error('Choose a polygon and one of its vertices.');
   const n = r.points.length,
-    index = r.points.findIndex((v) => H.dist(v, point) < 1e-7);
+    explicitIndex = polygon.parents.indexOf(pointId),
+    index =
+      explicitIndex >= 0
+        ? explicitIndex
+        : r.points.findIndex((v) => {
+            const distance = H.dist(v, point);
+            return Number.isFinite(distance) && distance < 1e-7;
+          });
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
     measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
@@ -16819,11 +16884,9 @@ function measureAllPolygonAngles(polygonId) {
     oldSetting = appSettings.showNewMeasurements;
   appSettings.showNewMeasurements = true;
   for (let i = 0; i < r.points.length; i++) {
-    const measurement = addPolygonVertexAngle(
-      polygonId,
-      polygon.parents[(i + 1) % r.points.length],
-      { angleOrder: 'interior' }
-    );
+    const measurement = addPolygonVertexAngle(polygonId, polygon.parents[i], {
+      angleOrder: 'interior',
+    });
     if (measurement) made.push(measurement.id);
   }
   appSettings.showNewMeasurements = oldSetting;
@@ -18365,6 +18428,21 @@ function render() {
       for (const [n, poly] of displayed.entries()) {
         const d = tilingPathD(tilingSides(poly, state.view.model), true);
         if (!d) continue;
+        const fill = tilingFirstFill(o, state.theme, o.style || 'main');
+        if (fill)
+          el(
+            'path',
+            {
+              d,
+              stroke: 'none',
+              fill: fill.color,
+              'fill-opacity': fill.opacity,
+              class: 'object tiling-tile',
+              'data-id': o.id,
+              'data-tiling-fill': 'first',
+            },
+            group
+          );
         el(
           'path',
           {
@@ -21160,7 +21238,7 @@ function figureGroupPanel(root, targets) {
     card.id = 'figureGroupInfo';
     card.dataset.figureGroup = group.figureKind;
     const title = document.createElement('h3');
-    title.textContent = group.label;
+    title.textContent = transformedDisplayName(group);
     const detail = document.createElement('p');
     detail.className = 'small';
     detail.textContent = `${group.parents.length} drawing members; selected and transformed as one group.`;
@@ -21690,7 +21768,7 @@ function labelIconButton(button, name, pressed) {
   button.setAttribute('aria-pressed', String(!!pressed));
 }
 function objectIconButton(button, object, kind, pressed) {
-  const name = object.label || isoObjectName(object),
+  const name = transformedDisplayName(object),
     label =
       kind === 'visibility'
         ? `${object.visible ? 'Hide' : 'Show'} ${name}`
@@ -22745,7 +22823,7 @@ function updateObjectList() {
     row.dataset.id = o.id;
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = o.label || isoObjectName(o);
+    name.textContent = transformedDisplayName(o);
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent =
@@ -23385,7 +23463,8 @@ function selectionWithGroupRoots(ids) {
   return out;
 }
 function groupName(id) {
-  return (objectById(id) || {}).label || id;
+  const object = objectById(id);
+  return object ? transformedDisplayName(object) : id;
 }
 function groupAncestry(id) {
   const out = [];
@@ -23990,7 +24069,7 @@ function overrideControls(host, o, targets) {
     ['polygon', 'tessellation', 'triangleTiling'].includes(o.type)
   );
   if (allowFill) {
-    const tiling = targets.every((x) => x.type === 'triangleTiling'),
+    const tiling = targets.every((x) => ['triangleTiling', 'tessellation'].includes(x.type)),
       first = tiling ? tilingFirstFill(o) : null,
       ov = o.override || {};
     const fill = document.createElement('select');
@@ -24546,6 +24625,7 @@ function renderGroupPanel() {
         o.r,
         o.layers,
         (o.sidePairs || []).map((pair) => !!pair.reflected),
+        transformedDisplayName(o),
       ]),
       groupPanelDomainId,
     ]);
@@ -26976,13 +27056,25 @@ function rayOrientationFromClick(id, startId, z) {
     foot = H.pointToGeodesic(a, g).foot;
   return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
 }
-function exactQuantity(fallback) {
+function finiteExpression(expr, label = 'Quantity') {
+  const value = typeof expr === 'number' ? expr : val(expr);
+  if (!Number.isFinite(value)) throw Error(`${label} must be finite.`);
+  return value;
+}
+function exactQuantity(fallback, requirements = {}) {
   const s = $('quantity').value.trim();
   if (!s) return { expr: H.Num(Number(fallback)), exact: false };
-  return {
-    expr: ['rotate', 'ray'].includes(tool) ? parseAngleExpr(s) : H.parseExpr(s),
-    exact: true,
-  };
+  const expr = ['rotate', 'ray'].includes(tool) ? parseAngleExpr(s) : H.parseExpr(s),
+    value = requirements.positive
+      ? val(expr)
+      : finiteExpression(expr, requirements.label || 'Quantity');
+  if (requirements.positive && !(Number.isFinite(value) && value > 0))
+    throw Error((requirements.label || 'Quantity') + ' must be positive and finite.');
+  if (requirements.nonNegative && value < 0)
+    throw Error((requirements.label || 'Quantity') + ' must be non-negative and finite.');
+  if (requirements.integer && !Number.isInteger(value))
+    throw Error((requirements.label || 'Quantity') + ' must be an integer.');
+  return { expr, exact: true, value };
 }
 function consumeQuantity() {
   $('quantity').value = '';
@@ -27115,7 +27207,7 @@ function constructionClick(ev) {
         else {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
-          const q = exactQuantity(1),
+          const q = exactQuantity(1, { positive: true, label: 'Distance' }),
             a = resolve(steps[0]).point,
             g = resolve(o.id).geo,
             x = H.canonical(g).phi(a).x;
@@ -27147,7 +27239,7 @@ function constructionClick(ev) {
           if (!steps.length) {
             steps.push(ensurePoint(ev, z));
             if ($('quantity').value.trim()) {
-              const q = exactQuantity(1);
+              const q = exactQuantity(1, { positive: true, label: 'Circle radius' });
               addObject('circle', { parents: [steps[0]], mode: 'radius', radius: q.expr });
               steps = [];
             }
@@ -27155,7 +27247,10 @@ function constructionClick(ev) {
             const b = ensurePoint(ev, z),
               center = resolve(steps[0]).point,
               p = resolve(b).point,
-              q = exactQuantity(H.dist(center, p));
+              q = exactQuantity(H.dist(center, p), {
+                positive: true,
+                label: 'Circle radius',
+              });
             addObject('circle', { parents: [steps[0]], mode: 'radius', radius: q.expr });
             steps = [];
           }
@@ -27184,7 +27279,7 @@ function constructionClick(ev) {
           o = requireType(ev, ['geodesic']);
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
-            const q = exactQuantity(1);
+            const q = exactQuantity(1, { label: 'Hypercycle distance' });
             addObject('hypercycle', { parents: [o.id], distance: q.expr });
           } else steps.push(o.id);
         } else {
@@ -27201,7 +27296,7 @@ function constructionClick(ev) {
           if (Math.abs(H.abs(point) - 1) > 1e-5)
             return message('The first point must be ideal (on the boundary).', true);
           if ($('quantity').value.trim()) {
-            const q = exactQuantity(0);
+            const q = exactQuantity(0, { label: 'Busemann level' });
             addObject('horocycle', { parents: [p], level: q.expr });
           } else steps.push(p);
         } else {
@@ -28539,7 +28634,55 @@ function coordinateGridExportItems(o, r, model) {
   }
   return out;
 }
+const EXPORT_QUANTITY_KEYS = [
+  'x',
+  'y',
+  'radius',
+  'distance',
+  'level',
+  'angle',
+  'space',
+  'second',
+  'start',
+  'p',
+  'q',
+  'r',
+  'layers',
+  'depth',
+  'n',
+  'k',
+  't',
+  'figureSize',
+];
+function validateSceneForExport() {
+  if (state.gridStep !== undefined && state.gridStep !== null)
+    validateScalarInput(state.gridStep, 'Grid spacing');
+  for (const o of state.objects) {
+    for (const key of EXPORT_QUANTITY_KEYS)
+      if (o[key] !== undefined && o[key] !== null) validateScalarInput(o[key], isoObjectName(o));
+    if (o.type === 'circle' && o.radius !== undefined && !(val(o.radius) > 0))
+      throw Error('Circle radius must be positive and finite.');
+    for (const matrix of [o.matrix, o.matrixImag]) if (matrix) validateMatrixInput(matrix);
+  }
+}
+function validateScalarInput(expr, label, options = {}) {
+  const value = finiteExpression(expr, label);
+  if (options.positive && !(value > 0)) throw Error(label + ' must be positive and finite.');
+  return value;
+}
+function validateMatrixInput(matrix) {
+  const entries = Array.isArray(matrix)
+    ? matrix.flatMap((row) => (Array.isArray(row) ? row : [row]))
+    : ['a', 'b', 'c', 'd'].flatMap((key) =>
+        matrix[key]
+          ? ['x', 'y'].map((part) => matrix[key][part]).filter((value) => value !== undefined)
+          : []
+      );
+  if (!entries.length) throw Error('Matrix entries must be finite.');
+  for (const entry of entries) validateScalarInput(entry, 'Matrix entry');
+}
 function exportItems(forSvg = false) {
+  validateSceneForExport();
   const items = [];
   for (const o of objectsInDrawOrder()) {
     if (!o.visible || !layerOK(o) || o.type === 'gtri' || o.type === 'isometry') continue;
@@ -28594,7 +28737,9 @@ function exportItems(forSvg = false) {
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
-          filled: false,
+          filled: !!tilingFirstFill(o, 'light', 'main'),
+          fillColor: tilingFirstFill(o, 'light', 'main')?.color,
+          fillOpacity: tilingFirstFill(o, 'light', 'main')?.opacity,
           outline: true,
         });
       }
@@ -29751,6 +29896,7 @@ function createInlineIsometry() {
       ['isoM00', 'isoM01'],
       ['isoM10', 'isoM11'],
     ].map((row) => row.map((id) => H.parseExpr($(id).value)));
+  if (mode === 'matrix') isometryTransform(props, new Set());
   return newObject('isometry', props).id;
 }
 function initIsometryDialog() {
@@ -30159,14 +30305,27 @@ function bindUI() {
     updateInspector();
     schedule();
   };
-  $('quantity').onchange = () => {
+  let lastValidQuantity = $('quantity').value;
+  $('quantity').onchange = (event) => {
+    const input = event.target;
     try {
-      const e = ['rotate', 'ray'].includes(tool)
-        ? parseAngleExpr($('quantity').value)
-        : H.parseExpr($('quantity').value);
-      $('quantityInfo').textContent = H.pretty(e) + ' = ' + fmt(val(e));
-    } catch (err) {
-      $('quantityInfo').textContent = err.message;
+      if (!input.value.trim()) {
+        lastValidQuantity = '';
+        $('quantityInfo').textContent =
+          'Used by circle, distance, angle, hypercycle and horocycle tools.';
+        return;
+      }
+      const expr = ['rotate', 'ray'].includes(tool)
+          ? parseAngleExpr(input.value)
+          : H.parseExpr(input.value),
+        value = tool === 'circle' ? val(expr) : finiteExpression(expr);
+      if (tool === 'circle' && !(Number.isFinite(value) && value > 0))
+        throw Error('Circle radius must be positive and finite.');
+      lastValidQuantity = input.value;
+      $('quantityInfo').textContent = H.pretty(expr) + ' = ' + fmt(value);
+    } catch (error) {
+      input.value = lastValidQuantity;
+      message(error.message, true);
     }
   };
   for (const id of ['tessP', 'tessQ', 'tessLayers', 'triP', 'triQ', 'triR', 'triLayers'])

@@ -1147,6 +1147,12 @@ function gridItemSamples(item, n = 64) {
   if (item.kind === 'hypercycle') return H.sampleCircle(item.circle.c, item.circle.r, n);
   return H.sampleCircle(item.horocycle.center, item.horocycle.radius, n);
 }
+function finiteNonnegativeInteger(text, label) {
+  const expr = H.parseExpr(text),
+    value = finiteExpression(expr, label);
+  if (!Number.isInteger(value) || value < 0) throw Error(label + ' must be a non-negative integer');
+  return expr;
+}
 function gridOptions(mode) {
   const positive = (text, name) => {
       const e = H.parseExpr(text),
@@ -1154,8 +1160,8 @@ function gridOptions(mode) {
       if (!(v > 0 && Number.isFinite(v))) throw Error(name + ' must be positive');
       return e;
     },
-    n = H.parseExpr($('gridN').value),
-    k = H.parseExpr($('gridK').value);
+    n = finiteNonnegativeInteger($('gridN').value, 'Count'),
+    k = finiteNonnegativeInteger($('gridK').value, 'Second count');
   return {
     space: positive($('gridSpace').value, 'Spacing'),
     second: positive($('gridSecond').value, 'Second spacing'),

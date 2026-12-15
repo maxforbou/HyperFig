@@ -76,6 +76,14 @@ async function pageFailureDetails(page) {
     }))
     .catch(() => null);
 }
+function githubTestAnnotation(kind, title, message) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const escape = (value) =>
+    String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  const line = `::${kind} title=${escape(title)}::${escape(message)}`;
+  if (kind === 'error') console.error(line);
+  else console.log(line);
+}
 function test(name, fn) {
   const run = () =>
     (async () => {
@@ -92,6 +100,7 @@ function test(name, fn) {
       } catch (e) {
         failed++;
         console.error(`not ok - ${name}\\n  ${e.stack || e}`);
+        githubTestAnnotation('error', name, String(e.stack || e).slice(0, 800));
         const details = await pageFailureDetails(testPages.get(name));
         if (details) console.error('   failure state: ' + JSON.stringify(details));
       } finally {
@@ -14326,10 +14335,12 @@ else {
           select = async (id, value) => {
             actions++;
             await page.selectOption('#' + id, value);
+            await waitForInteraction(page);
           },
           fill = async (id, value) => {
             actions++;
             await page.fill('#' + id, value);
+            await waitForInteraction(page);
           },
           canvas = async () => {
             actions++;
@@ -14363,6 +14374,14 @@ else {
           () => HyperFig.state.objects.find((o) => o.type === 'fundamental').id
         );
         await page.click('[data-tab="group"]');
+        await page.waitForFunction(
+          (id) =>
+            [...(document.getElementById('clipToDomain')?.options || [])].some(
+              (option) => option.value === id
+            ),
+          domain
+        );
+        await waitForInteraction(page);
         await select('clipToDomain', domain);
         await page.waitForFunction(
           (expected) =>
@@ -29320,12 +29339,12 @@ test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', a
     await page.mouse.click(629, 483.36);
     await saved(1);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await page.locator(`#sceneLayer path.hit[data-id="${geo}"]`).first().click({ force: true });
+    await round122ClickObject(page, geo, 48);
     await saved(2);
     await page.click('button.tool[data-tool="select"]');
     await round122ClickObject(page, geo, 32);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await page.locator(`#sceneLayer path.hit[data-id="${geo}"]`).first().click({ force: true });
+    await round122ClickObject(page, geo, 48);
     await saved(3);
     await page.click('button.tool[data-tool="point"]');
     await round122ClickModel(page, H.C(-0.25, -0.25));
@@ -29903,6 +29922,884 @@ test('Round 122b unnamed annotation values never acquire a dangling equals in an
     await browser.close();
   }
 });
+async function round124Settle(page) {
+  await round104SettleView(page);
+}
+async function round124Click(page, z) {
+  const p = await round119CanvasPoint(page, z);
+  await page.mouse.click(p.x, p.y);
+  await waitForInteraction(page);
+}
+async function round124ObjectClick(page, id, index = 20) {
+  return round122ClickObject(page, id, index);
+}
+async function round124TilingContext(page, id) {
+  await page.evaluate((id) => {
+    selected = new Set([id]);
+    openContextMenu(700, 390, [id]);
+  }, id);
+  await page.waitForFunction(
+    (id) => document.getElementById('contextMenu')?.dataset.for === id,
+    id
+  );
+}
+async function round124ContextAction(page, parent, child) {
+  await page.locator('.ctx-item', { hasText: parent }).first().click();
+  if (child) await page.locator('.ctx-submenu .ctx-item', { hasText: child }).first().click();
+  await waitForInteraction(page);
+}
+async function round124Tiling(page, layers = 2) {
+  await page.click('button.tool[data-tool="tiling"]');
+  await page.click('#tilingTessellationMode');
+  await page.fill('#tessP', '7');
+  await page.fill('#tessQ', '3');
+  await page.fill('#tessLayers', String(layers));
+  await round124Click(page, H.C(0.1, 0.02));
+  const id = await page.evaluate(() => state.objects.find((o) => o.type === 'tessellation').id);
+  await round124TilingContext(page, id);
+  return id;
+}
+async function round124PixelFile(page, name, scale = 2) {
+  const bytes = await page.evaluate(
+    async (scale) =>
+      Array.from(new Uint8Array(await (await exportPNG(scale, 'white')).blob.arrayBuffer())),
+    scale
+  );
+  const target = path.join(root, '.scratch', 'round124', name + '.png');
+  fs.writeFileSync(target, Buffer.from(bytes));
+  return target;
+}
+function round124ColourPixels(file) {
+  const stats = spawnSync(
+    'python3',
+    [
+      '-c',
+      "from PIL import Image;import json,sys;im=Image.open(sys.argv[1]).convert('RGB');n=im.width*im.height;g=sum(b>r+30 for r,g,b in im.getdata());r=sum(r>b+30 for r,g,b in im.getdata());print(json.dumps({'blue':g,'red':r,'n':n}))",
+      file,
+    ],
+    { encoding: 'utf8' }
+  );
+  assert(stats.status === 0, stats.stderr);
+  return JSON.parse(stats.stdout);
+}
+test('Round 124 circle radius and formula validation protects inputs and every exporter', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+      window.confirm = () => true;
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round124Settle(page);
+    await page.click('button.tool[data-tool="circle"]');
+    await page.fill('#quantity', '0.5');
+    await page.locator('#quantity').press('Tab');
+    await round124Click(page, H.C(0, 0));
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'circle').length)) === 1
+    );
+    for (const bad of ['0', '-1', 'pi/0']) {
+      await page.fill('#quantity', bad);
+      await page.locator('#quantity').evaluate((input) => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await page.locator('#quantity').press('Tab');
+      const state = await page.evaluate(() => ({
+        field: document.getElementById('quantity').value,
+        hint: document.getElementById('toolInstruction').textContent,
+        circles: state.objects.filter((o) => o.type === 'circle').length,
+      }));
+      assert(
+        state.field === '0.5' && /positive and finite/.test(state.hint) && state.circles === 1,
+        'invalid radius preserves the last valid value and circle: ' +
+          JSON.stringify({ bad, state })
+      );
+      const rejection = await page.evaluate((bad) => {
+        const input = document.getElementById('quantity'),
+          saved = input.value;
+        input.value = bad;
+        try {
+          exactQuantity(1, { positive: true, label: 'Circle radius' });
+          return '';
+        } catch (error) {
+          return error.message;
+        } finally {
+          input.value = saved;
+        }
+      }, bad);
+      assert(/positive and finite/.test(rejection), 'construction also rejects ' + bad);
+      await round124Click(page, H.C(0.1, 0));
+      const circles = await page.evaluate(() =>
+        state.objects.filter((o) => o.type === 'circle').map((o) => val(o.radius))
+      );
+      assert(
+        circles.length === 2 && circles.every((r) => Number.isFinite(r) && r > 0),
+        bad + ' leaves the restored valid radius usable: ' + JSON.stringify(circles)
+      );
+      await page.keyboard.press('Control+z');
+      assert(
+        (await page.evaluate(() => state.objects.filter((o) => o.type === 'circle').length)) === 1,
+        'the valid test circle is undone before the next invalid input'
+      );
+    }
+    for (const [tool, quantity, expect] of [
+      ['atDistance', 'pi/0', 'Distance'],
+      ['atDistance', '-1', 'Distance'],
+      ['translate', 'pi/0', 'Quantity'],
+      ['rotate', 'pi/0', 'Quantity'],
+    ]) {
+      await page.click(`button.tool[data-tool="${tool}"]`);
+      const before = await page.evaluate(() => state.objects.length),
+        rejection = await page.evaluate(
+          ({ quantity, positive, label }) => {
+            const input = document.getElementById('quantity'),
+              saved = input.value;
+            input.value = quantity;
+            try {
+              exactQuantity(1, { positive, label });
+              return '';
+            } catch (error) {
+              return error.message;
+            } finally {
+              input.value = saved;
+            }
+          },
+          { quantity, positive: tool === 'atDistance', label: expect }
+        );
+      assert(
+        rejection.includes(expect) && /finite|positive/.test(rejection),
+        tool + ' construction rejects ' + quantity + ': ' + rejection
+      );
+      if (quantity.includes('/0')) {
+        await page.fill('#quantity', quantity);
+        await page.locator('#quantity').evaluate((input) => {
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        assert(
+          /finite/.test(await page.locator('#toolInstruction').textContent()),
+          tool + ' field change reports its non-finite value'
+        );
+      }
+      assert(
+        (await page.evaluate(() => state.objects.length)) === before,
+        tool + ' commits nothing while rejecting ' + quantity
+      );
+    }
+    await page.click('button.tool[data-tool="newIsometry"]');
+    await page.locator('[data-iso-mode="matrix"]').click();
+    await page.fill('#isoCreatorM0', 'pi/0');
+    await page.click('#isoCreatorSave');
+    await waitForInteraction(page);
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'isometry').length)) === 0,
+      'non-finite matrix entry never saves a matrix isometry'
+    );
+    assert(
+      (await page.locator('#isoCreatorError').textContent()).includes('finite'),
+      'matrix error is visible and identifies a finite-value requirement'
+    );
+    const persistedMatrices = await page.evaluate(() => {
+      const good = { a: { x: 1, y: 0 }, b: { x: 0, y: 0 }, c: { x: 0, y: 0 }, d: { x: 1, y: 0 } },
+        bad = { ...good, a: { x: H.parseExpr('pi/0'), y: 0 } },
+        check = (matrix) => {
+          try {
+            validateMatrixInput(matrix);
+            return '';
+          } catch (error) {
+            return error.message;
+          }
+        };
+      return {
+        nested: check([
+          [H.Num(1), H.Num(0)],
+          [H.Num(0), H.Num(1)],
+        ]),
+        wrapped: check(good),
+        nonfinite: check(bad),
+      };
+    });
+    assert(
+      !persistedMatrices.nested &&
+        !persistedMatrices.wrapped &&
+        /finite/.test(persistedMatrices.nonfinite),
+      'export validation accepts both saved matrix shapes but rejects non-finite entries: ' +
+        JSON.stringify(persistedMatrices)
+    );
+    await page.click('button.tool[data-tool="coordinateGrid"]');
+    await page.fill('#gridN', '-1');
+    await page.fill('#gridK', '2.5');
+    await round124Click(page, H.C(0, 0));
+    assert(
+      (await page.evaluate(
+        () => state.objects.filter((o) => o.type === 'coordinateGrid').length
+      )) === 0,
+      'negative or non-integer grid counts are rejected'
+    );
+    const gridFormulaError = await page.evaluate(() => {
+      try {
+        finiteNonnegativeInteger('pi/0', 'Count');
+        return '';
+      } catch (error) {
+        return error.message;
+      }
+    });
+    assert(/finite/.test(gridFormulaError), 'non-finite grid expressions are rejected');
+    await page.click('button.tool[data-tool="polygon"]');
+    await page.click('#polygonRegularMode');
+    await page.fill('#regularPolygonSides', '3.5');
+    const regularError = await page.locator('#toolInstruction').textContent();
+    assert(
+      regularError.includes('integer'),
+      'regular polygon side count is an integer, not a rounded number'
+    );
+    await page.selectOption('#regularPolygonMode', 'angle');
+    await page.fill('#regularPolygonAngle', 'pi/0');
+    await round124Click(page, H.C(0, 0));
+    assert(
+      (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
+      'non-finite regular polygon angle cannot produce geometry'
+    );
+    const legacy = await page.evaluate(() => {
+      const point = constructPoint(H.C(0.1, 0.1)),
+        circle = newObject('circle', { parents: [point.id], radius: H.parseExpr('pi/0') });
+      HyperFig.commit();
+      const result = {};
+      for (const fn of ['exportSVG', 'exportEditableSVG', 'exportTikZ']) {
+        try {
+          window[fn]();
+          result[fn] = 'emitted';
+        } catch (error) {
+          result[fn] = error.message;
+        }
+      }
+      return result;
+    });
+    for (const value of Object.values(legacy)) {
+      assert(
+        value !== 'emitted',
+        'legacy non-finite values are not replaced by zero: ' + JSON.stringify(legacy)
+      );
+      assert(/finite|positive/.test(value), 'exporter explains the invalid value: ' + value);
+    }
+    const pngError = await page.evaluate(async () => {
+      try {
+        await exportPNG(1, 'white');
+        return 'emitted';
+      } catch (e) {
+        return e.message;
+      }
+    });
+    assert(/finite|positive/.test(pngError), 'PNG path has the same rejection: ' + pngError);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and TikZ', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const layers of [1, 2]) {
+      const id = await round124Tiling(page, layers);
+      const before = round124ColourPixels(await round124PixelFile(page, 'tiling-before-' + layers));
+      await round124ContextAction(page, 'Fill', 'Palette 3');
+      const after = round124ColourPixels(await round124PixelFile(page, 'tiling-palette-' + layers));
+      assert(
+        after.blue > before.blue,
+        'Palette 3 visibly changes tile pixels: ' + JSON.stringify({ before, after })
+      );
+      await round124TilingContext(page, id);
+      await round124ContextAction(page, 'Fill', 'light');
+      const palette = await page.evaluate((id) => {
+        const o = objectById(id),
+          spec = tilingFirstFill(o);
+        return { color: spec.color, opacity: spec.opacity, override: o.override };
+      }, id);
+      assert(
+        palette.override.fill === 'light' &&
+          palette.color === '#0000ff' &&
+          Math.abs(palette.opacity - 0.16) < 1e-12,
+        'Fill > light retains the chosen palette colour and opacity: ' + JSON.stringify(palette)
+      );
+      await round124TilingContext(page, id);
+      await round124ContextAction(page, 'Fill', 'Palette 3');
+      const exports = await page.evaluate((id) => {
+        const o = objectById(id),
+          spec = tilingFirstFill(o);
+        return {
+          spec,
+          cells: [...document.querySelectorAll('.tiling-tile[data-tiling-fill="first"]')].map((e) =>
+            e.getAttribute('fill')
+          ),
+          canvasOpacity: [
+            ...document.querySelectorAll('.tiling-tile[data-tiling-fill="first"]'),
+          ].map((e) => e.getAttribute('fill-opacity')),
+          svg: exportSVG(),
+          editable: exportEditableSVG(),
+          tex: exportTikZ(),
+        };
+      }, id);
+      assert(
+        exports.cells.length === (layers === 1 ? 1 : 8) &&
+          exports.cells.every((fill) => fill === '#0000ff'),
+        'all tiles use the selected fill colour on the current canvas: ' + exports.cells.length
+      );
+      const svgChecks = await page.evaluate(
+        ({ svg, editable, expectedTiles }) => {
+          const result = {};
+          for (const [kind, source] of [
+            ['SVG', svg],
+            ['editable SVG', editable],
+          ]) {
+            const doc = new DOMParser().parseFromString(source, 'image/svg+xml'),
+              fills = [...doc.querySelectorAll('.tiling-tile[data-tiling-fill="first"]')],
+              outlines = [...doc.querySelectorAll('.tiling-tile[data-tile-kind="regular"]')];
+            result[kind] = {
+              parserError: !!doc.querySelector('parsererror'),
+              fillCount: fills.length,
+              colours: fills.map((e) => e.getAttribute('fill')),
+              opacities: fills.map((e) => e.getAttribute('fill-opacity')),
+              outlineCount: outlines.length,
+              outlineFills: outlines.map((e) => e.getAttribute('fill')),
+              emptyPaths: fills.concat(outlines).filter((e) => !e.getAttribute('d')).length,
+              expectedTiles,
+            };
+          }
+          return result;
+        },
+        { svg: exports.svg, editable: exports.editable, expectedTiles: layers === 1 ? 1 : 8 }
+      );
+      for (const [kind, check] of Object.entries(svgChecks)) {
+        assert(!check.parserError, kind + ' remains well formed');
+        assert(
+          check.fillCount === check.expectedTiles &&
+            check.outlineCount === check.expectedTiles &&
+            check.colours.every((fill) => fill === '#0000ff') &&
+            check.opacities.every((opacity) => opacity === '0.16') &&
+            check.outlineFills.every((fill) => fill === 'none') &&
+            check.emptyPaths === 0,
+          kind + ' preserves every palette fill and tile outline: ' + JSON.stringify(check)
+        );
+      }
+      const tileFills = exports.tex.match(/\\fill\[blue,fill opacity=0\.16\]/g) || [],
+        tileOutlines = exports.tex.match(/\\draw\[hypArcStyle,/g) || [],
+        expectedTiles = layers === 1 ? 1 : 8;
+      assert(
+        tileFills.length === expectedTiles && tileOutlines.length === expectedTiles,
+        'TikZ fills and outlines every tile with palette 3: ' +
+          JSON.stringify({ fills: tileFills.length, outlines: tileOutlines.length, expectedTiles })
+      );
+      const texFile = path.join(root, '.scratch', 'round124', 'tiling-' + layers + '.tex');
+      fs.writeFileSync(texFile, exports.tex);
+      const compile = spawnSync(
+        'pdflatex',
+        [
+          '-interaction=nonstopmode',
+          '-halt-on-error',
+          '-output-directory',
+          path.dirname(texFile),
+          texFile,
+        ],
+        { encoding: 'utf8' }
+      );
+      assert(compile.status === 0, 'tiling TikZ compiles: ' + compile.stdout.slice(-4000));
+      const png = round124ColourPixels(await round124PixelFile(page, 'tiling-combined-' + layers));
+      assert(png.blue > 0, 'PNG includes the visible palette fill: ' + JSON.stringify(png));
+      await page.click('#tab-objects');
+      const row = page.locator('#objectList .obj[data-id="' + id + '"]').first();
+      assert(
+        (await row.count()) === 1,
+        'Objects lists the complete tiling for whole-object styling'
+      );
+      await row.click();
+      await page.waitForFunction((id) => selected.has(id), id);
+      await page.click('#tab-selection');
+      await page.selectOption('#ovFill', 'light');
+      await page.locator('#ovFillColor').evaluate((input) => {
+        input.value = '#ff0000';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const red = await page.evaluate((id) => tilingFirstFill(objectById(id)).color, id);
+      assert(red === '#ff0000', 'Selection Fill and Colour apply to the whole tiling');
+      const whole = await page.evaluate(() => exportTikZ());
+      assert(whole.includes('fill[red,fill opacity=0.16]'), 'TikZ uses the whole-tiling red fill');
+      const redPixels = round124ColourPixels(
+        await round124PixelFile(page, 'tiling-selection-red-' + layers)
+      );
+      assert(
+        redPixels.red > 0,
+        'PNG contains the whole-tiling Selection red: ' + JSON.stringify(redPixels)
+      );
+      await round120NewScene(page);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and row changes', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [config, positions] of [
+      [
+        'ideal',
+        [
+          { x: 0, y: 1 },
+          { x: -0.866025403784, y: -0.5 },
+          { x: 0.866025403784, y: -0.5 },
+        ],
+      ],
+      [
+        'mixed',
+        [
+          { x: -1, y: 0 },
+          { x: 0.1, y: 0 },
+          { x: 0, y: 1 },
+        ],
+      ],
+    ]) {
+      await page.click('button.tool[data-tool="polygon"]');
+      for (const z of positions) await round124Click(page, z);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+      const id = await page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
+      await page.evaluate((id) => openContextMenu(700, 400, [id]), id);
+      await page.locator('[data-ctx="polygon-all-angles"]').click();
+      await page.click('#tab-measurements');
+      const names = await page.evaluate(() =>
+        state.objects
+          .filter((o) => o.type === 'measure')
+          .map((o) => measurementName(measureData(o).kind, measureData(o).labels))
+      );
+      assert(
+        JSON.stringify(names) ===
+          JSON.stringify([1, 2, 3].map((i) => `∠ vertex ${i} of polygon o4`)),
+        config + ' uses 1,2,3 rather than repeating a boundary vertex: ' + JSON.stringify(names)
+      );
+      const ids = await page.evaluate(() =>
+        state.objects.filter((o) => o.type === 'measure').map((o) => o.id)
+      );
+      await page.evaluate((ids) => openContextMenu(700, 400, ids), ids);
+      await page.locator('[data-ctx="send-back"]').click();
+      await page.click('#tab-measurements');
+      await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
+      const reordered = await page.evaluate(() =>
+        state.objects
+          .filter((o) => o.type === 'measure')
+          .map((o) => measurementName(measureData(o).kind, measureData(o).labels))
+      );
+      assert(
+        JSON.stringify(reordered) === JSON.stringify(names),
+        'reordering does not change vertex names'
+      );
+      await page.locator(`[data-measure="${ids[1]}"] .measure-del`).click();
+      const remaining = await page.evaluate(() =>
+        state.objects
+          .filter((o) => o.type === 'measure')
+          .map((o) => measurementName(measureData(o).kind, measureData(o).labels))
+      );
+      assert(
+        remaining.length === 2 && new Set(remaining).size === 2,
+        'deleting a row does not change other vertex names: ' + JSON.stringify(remaining)
+      );
+      await round120NewScene(page);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 124 helper-only autosave does not offer empty restoration', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+    });
+    await page.click('button.tool[data-tool="circle"]');
+    await round124Click(page, H.C(0, 0));
+    assert((await page.evaluate(() => autosaveSceneIsMeaningful({ scene: saveText() }))) === false);
+    await page.evaluate(() => flushAutosave());
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    await page.waitForFunction(() => !document.getElementById('contextMenu'));
+    assert(
+      (await page.locator('#autosaveBanner').isVisible()) === false,
+      'a hidden centre helper is not offered as a recoverable drawing'
+    );
+    assert((await page.evaluate(() => restorePending)) === null, 'nothing pending for Restore');
+    await page.evaluate(() => constructPoint(H.C(0.1, 0.1)));
+    await page.evaluate(() => HyperFig.commit());
+    await page.evaluate(() => flushAutosave());
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    await page.waitForFunction(() => !document.getElementById('autosaveBanner').hidden);
+    assert(true, 'an actual visible object remains restorable');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 124 generated documentation has no placeholders and rejects injected ones', async () => {
+  const normal = spawnSync(process.execPath, ['scripts/generate-docs.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert(normal.status === 0, normal.stderr || normal.stdout);
+  const docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8');
+  const readable = docs
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<[^>]+>/g, ' ');
+  assert(
+    !/(?<![A-Za-z0-9_=])(?:undefined|null|NaN)\b/i.test(readable),
+    'no generated placeholder literals'
+  );
+  assert(
+    readable.includes('Show all interior angles'),
+    'Quick start names the polygon angle action'
+  );
+  const folder = path.join(root, '.scratch', 'round124');
+  const source = fs
+    .readFileSync(path.join(root, 'scripts', 'generate-docs.mjs'), 'utf8')
+    .replace("from './docs-math.mjs'", "from '../../scripts/docs-math.mjs'");
+  assert(
+    source.includes('Generated documentation contains placeholder text'),
+    'the generator has the guard'
+  );
+  const injected = source.replace(
+    'function section(id, title, body) {',
+    'notes.segment = undefined;\nHINTS.segment = undefined;\nfunction section(id, title, body) {'
+  );
+  assert(injected !== source, 'negative validation fixture injects a missing note');
+  const script = path.join(folder, 'generate-docs-invalid-run.mjs');
+  fs.writeFileSync(script, injected);
+  const failed = spawnSync(
+    process.execPath,
+    [script, path.join(root, 'hyperfig.html'), path.join(folder, 'invalid-docs.html')],
+    { cwd: root, encoding: 'utf8' }
+  );
+  assert(
+    failed.status !== 0 && failed.stderr.includes('placeholder text'),
+    'placeholder regeneration fails: ' + failed.stderr + failed.stdout
+  );
+});
+
+test('Round 124 finite horocycle label follows its point in all four models', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round124Settle(page);
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+      window.confirm = () => true;
+    });
+    await page.click('button.tool[data-tool="point"]');
+    await round124Click(page, H.C(0, 0));
+    await page.click('button.tool[data-tool="horocycle"]');
+    await round124Click(page, H.C(1, 0));
+    await round124Click(page, H.C(0, 0));
+    const id = await page.evaluate(
+      () => state.objects.find((o) => o.type === 'point' && o.label).id
+    );
+    for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      await page.click(`[data-model="${model}"]`);
+      await round124Settle(page);
+      const label = await page.locator(`.tex-object-label[data-id="${id}"]`);
+      assert(
+        (await label.count()) === 1 && (await label.isVisible()),
+        model + ' keeps the finite point label visible'
+      );
+      assert((await label.textContent()) === 'A', model + ' preserves the point label text');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 124 HyperTrig direct Gram construction supplies identities', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.goto('file://' + path.join(root, 'hypertrig.html'));
+    await page.waitForFunction(() => window.GTRIPage?.state());
+    await page.locator('[data-vertex-mode="0"][data-mode="I"]').click();
+    await page.locator('[data-vertex-mode="1"][data-mode="U"]').click();
+    await page.locator('[data-vertex-mode="2"][data-mode="U"]').click();
+    await page.fill('#q0', '0');
+    await page.fill('#q1', '1');
+    await page.fill('#q2', '1.2');
+    await page.click('#solveBtn');
+    await page.waitForFunction(() =>
+      window.GTRIPage.state().status.includes('direct Gram construction')
+    );
+    const identities = await page.locator('#identities .identity').allTextContents();
+    assert(
+      identities.some((text) => /cosh a/.test(text) && /sinh β.*sinh γ/.test(text)),
+      'direct Gram shows a cosine identity: ' + JSON.stringify(identities)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+test('Round 124 transformed-copy names are live panel-only descriptions', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      appSettings.helperPoints = 'hidden';
+      HyperFig.syncUI();
+      window.confirm = () => true;
+    });
+    await round104SettleView(page);
+    await round118Place(page, 'stick');
+    const setup = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        source: group.id,
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+      };
+    });
+    const setLabel = async (id, text) => {
+      await page.click('button.tool[data-tool="select"]');
+      await round122ClickObject(page, id, 32);
+      const input = page
+        .locator('#inspector label')
+        .filter({ hasText: 'Label' })
+        .locator('input')
+        .first();
+      assert(await input.isVisible(), 'the target has a visible Label editor');
+      await input.fill(text);
+      await input.press('Tab');
+      await waitForInteraction(page);
+    };
+    await page.click('button.tool[data-tool="geodesic"]');
+    await round122ClickModel(page, H.C(-0.65, 0));
+    await round122ClickModel(page, H.C(0.65, 0));
+    const mirror = await page.evaluate(
+      () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
+    );
+    await setLabel(mirror, 'g');
+    await page.click('button.tool[data-tool="reflect"]');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (source) => state.objects.filter((o) => o.sourceGroup === source).length === 1,
+      setup.source
+    );
+    await page.click('button.tool[data-tool="point"]');
+    await round122ClickModel(page, H.C(0.55, 0.45));
+    const centre = await page.evaluate(
+      () =>
+        state.objects.filter((o) => o.type === 'point' && o.visible && !o.parents.length).at(-1).id
+    );
+    await setLabel(centre, 'C');
+    await page.click('button.tool[data-tool="rotate"]');
+    await page.fill('#quantity', 'pi/5');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, setup.member, 20);
+    await round122ClickObject(page, centre);
+    await page.waitForFunction(
+      (source) => state.objects.filter((o) => o.sourceGroup === source).length === 2,
+      setup.source
+    );
+    const copies = await page.evaluate((source) => {
+      const groups = state.objects.filter((o) => o.sourceGroup === source);
+      return Object.fromEntries(
+        groups.map((group) => {
+          const image = group.parents.map(objectById).find((o) => o.type === 'image');
+          return [image.mode, { group: group.id, member: image.id, label: group.label }];
+        })
+      );
+    }, setup.source);
+    assert(
+      copies.reflect?.label === 'Stick figure′' && copies.rotate?.label === 'Stick figure′',
+      'the drawing labels retain their original prime-only names'
+    );
+    await page.click('#tab-objects');
+    const objectRows = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of [
+      'Stick figure′ — reflection in g',
+      'Stick figure′ — rotation about C by π/5',
+    ])
+      assert(
+        objectRows.some((text) => text.includes(expected)),
+        'Objects distinguishes the two copies: ' + JSON.stringify(objectRows)
+      );
+    for (const [mode, expected] of [
+      ['reflect', 'Stick figure′ — reflection in g'],
+      ['rotate', 'Stick figure′ — rotation about C by π/5'],
+    ]) {
+      const button = page.locator(
+        `#objectList [data-object-id="${copies[mode].group}"][data-icon-action="visibility"]`
+      );
+      assert(
+        (await button.getAttribute('aria-label')).includes(expected),
+        mode + ' row-button accessible name includes the transformation'
+      );
+    }
+    for (const [mode, expected] of [
+      ['reflect', 'Stick figure′ — reflection in g'],
+      ['rotate', 'Stick figure′ — rotation about C by π/5'],
+    ]) {
+      await page.locator(`#objectList .obj[data-id="${copies[mode].member}"]`).click();
+      await page.click('#tab-group');
+      assert(
+        (await page.locator('#figureGroupInfo h3').textContent()) === expected,
+        'Group tab shows the same transformation-aware name'
+      );
+      await page.click('#tab-objects');
+    }
+    await setLabel(mirror, 'h');
+    await setLabel(centre, 'B');
+    await page.click('#tab-objects');
+    const renamed = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of [
+      'Stick figure′ — reflection in h',
+      'Stick figure′ — rotation about B by π/5',
+    ])
+      assert(
+        renamed.some((text) => text.includes(expected)),
+        'reference renames update the panel without changing geometry labels: ' +
+          JSON.stringify(renamed)
+      );
+    const exported = await page.evaluate(() => ({
+      json: saveText(),
+      svg: exportEditableSVG(),
+      tex: exportTikZ(),
+      canvas: document.getElementById('canvas').outerHTML,
+    }));
+    for (const [kind, text] of Object.entries(exported))
+      assert(
+        !text.includes('Stick figure′ —') && !text.includes('reflection in h'),
+        kind + ' contains drawing data and labels, not panel-only descriptions'
+      );
+    await page.evaluate((json) => loadScene(json), exported.json);
+    await page.click('#tab-objects');
+    let rows = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      rows.some((text) => text.includes('reflection in h')) &&
+        rows.some((text) => text.includes('rotation about B by π/5')),
+      'JSON restoration recomputes the descriptions from linked scene data'
+    );
+    await page.evaluate((svg) => openSceneText(svg, 'copies.svg'), exported.svg);
+    await page.click('#tab-objects');
+    rows = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      rows.some((text) => text.includes('reflection in h')) &&
+        rows.some((text) => text.includes('rotation about B by π/5')),
+      'editable-SVG restoration also recomputes the descriptions'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, centre);
+    await page.click('button.tool[data-tool="reflect"]');
+    await round122ClickObject(page, centre);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (id) =>
+        objectById(id)?.type === 'point' &&
+        state.objects.some(
+          (o) => o.sourceType === 'point' && o.mode === 'reflect' && o.parents[0] === id
+        ),
+      centre
+    );
+    const singleReflection = await page.evaluate(
+      (id) =>
+        state.objects.find(
+          (o) => o.sourceType === 'point' && o.mode === 'reflect' && o.parents[0] === id
+        ).id,
+      centre
+    );
+    await page.click('#tab-objects');
+    assert(
+      (await page
+        .locator(`#objectList .obj[data-id="${singleReflection}"] .name`)
+        .textContent()) === 'B′ — reflection in h',
+      'a single transformed object carries the description in Objects'
+    );
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, centre);
+    await page.click('button.tool[data-tool="translate"]');
+    await page.fill('#quantity', '0.8');
+    await page.locator('#quantity').press('Tab');
+    await round122ClickObject(page, centre);
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      (id) =>
+        state.objects.some(
+          (o) => o.sourceType === 'point' && o.mode === 'translate' && o.parents[0] === id
+        ),
+      centre
+    );
+    const singleTranslation = await page.evaluate(
+      (id) =>
+        state.objects.find(
+          (o) => o.sourceType === 'point' && o.mode === 'translate' && o.parents[0] === id
+        ).id,
+      centre
+    );
+    await page.click('#tab-objects');
+    assert(
+      (await page
+        .locator(`#objectList .obj[data-id="${singleTranslation}"] .name`)
+        .textContent()) === 'B′ — translation along h by 0.8',
+      'the translation uses the mirror label and ordinary numeric display'
+    );
+    await page.click('button.tool[data-tool="newIsometry"]');
+    await round122ClickObject(page, mirror, 24);
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'isometry').length === 1
+    );
+    const isometry = await page.evaluate(() => state.objects.find((o) => o.type === 'isometry').id);
+    await page.click('#tab-isometries');
+    const isoName = page.locator(`.isometry-row[data-isometry-id="${isometry}"] .isometry-name`);
+    await isoName.fill('T');
+    await isoName.press('Tab');
+    await waitForInteraction(page);
+    await page.click('button.tool[data-tool="select"]');
+    await round122ClickObject(page, setup.member, 20);
+    await page.click('button.tool[data-tool="applyIsometry"]');
+    await page.fill('#isoApplyCopies', '2');
+    await page.click('#isoApplyNow');
+    await page.waitForFunction(
+      (source) => state.objects.some((o) => o.sourceGroup === source && o.power === 2),
+      setup.source
+    );
+    await page.click('#tab-objects');
+    const savedCopies = await page.locator('#objectList .obj-group summary').allTextContents();
+    for (const expected of ['Stick figure′ — T', 'Stick figure″ — T²'])
+      assert(
+        savedCopies.some((text) => text.includes(expected)),
+        'saved-isometry names and powers distinguish its copies: ' + JSON.stringify(savedCopies)
+      );
+    await page.click('#tab-isometries');
+    await isoName.fill('U');
+    await isoName.press('Tab');
+    await waitForInteraction(page);
+    await page.click('#tab-objects');
+    const renamedIso = await page.locator('#objectList .obj-group summary').allTextContents();
+    assert(
+      renamedIso.some((text) => text.includes('Stick figure″ — U²')),
+      'renaming a saved isometry updates its powered-copy descriptions'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
@@ -29928,4 +30825,5 @@ if (testConcurrency)
   }
 await Promise.all(pendingTests);
 console.log(`\n${passed} checks passed; ${failed} failed.`);
+githubTestAnnotation('notice', 'HyperFig tests', `${passed} passed; ${failed} failed.`);
 process.exitCode = failed ? 1 : 0;

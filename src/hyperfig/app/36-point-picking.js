@@ -331,13 +331,25 @@ function rayOrientationFromClick(id, startId, z) {
     foot = H.pointToGeodesic(a, g).foot;
   return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
 }
-function exactQuantity(fallback) {
+function finiteExpression(expr, label = 'Quantity') {
+  const value = typeof expr === 'number' ? expr : val(expr);
+  if (!Number.isFinite(value)) throw Error(`${label} must be finite.`);
+  return value;
+}
+function exactQuantity(fallback, requirements = {}) {
   const s = $('quantity').value.trim();
   if (!s) return { expr: H.Num(Number(fallback)), exact: false };
-  return {
-    expr: ['rotate', 'ray'].includes(tool) ? parseAngleExpr(s) : H.parseExpr(s),
-    exact: true,
-  };
+  const expr = ['rotate', 'ray'].includes(tool) ? parseAngleExpr(s) : H.parseExpr(s),
+    value = requirements.positive
+      ? val(expr)
+      : finiteExpression(expr, requirements.label || 'Quantity');
+  if (requirements.positive && !(Number.isFinite(value) && value > 0))
+    throw Error((requirements.label || 'Quantity') + ' must be positive and finite.');
+  if (requirements.nonNegative && value < 0)
+    throw Error((requirements.label || 'Quantity') + ' must be non-negative and finite.');
+  if (requirements.integer && !Number.isInteger(value))
+    throw Error((requirements.label || 'Quantity') + ' must be an integer.');
+  return { expr, exact: true, value };
 }
 function consumeQuantity() {
   $('quantity').value = '';
