@@ -572,7 +572,7 @@ function measureResult(o) {
       d.kind,
       d.value,
       state.decimals,
-      d.labels,
+      annotationLabelsForMeasurement(o),
       state.angleUnit,
       labelDisplay(o)
     ).tex,

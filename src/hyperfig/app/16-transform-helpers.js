@@ -132,9 +132,17 @@ function linkedImage(src, isoId, n) {
     gtriValue: src.gtriValue,
   });
 }
+function transformationTarget(id) {
+  const object = objectById(id);
+  if (!object || (figureEditingGroup && figureEditingMember(id))) return id;
+  return outermostGroupRoots([id])[0] || id;
+}
 function applySourceIds(ids) {
-  const out = [];
-  for (const id of selectionUnits(ids)) {
+  const out = [],
+    units = figureEditingGroup
+      ? ids.flatMap((id) => (figureEditingMember(id) ? [id] : selectionUnits([id])))
+      : selectionUnits(ids);
+  for (const id of units) {
     const o = objectById(id);
     if (!o || o.type === 'isometry') continue;
     if (o.type === 'gtri') {
@@ -143,15 +151,82 @@ function applySourceIds(ids) {
   }
   return [...new Set(out)];
 }
+function copyTransformedSources(sources, groupRoots, makeImage, groupMetadata = {}) {
+  const made = [],
+    imageIdBySource = new Map(),
+    childrenByGroup = new Map(groupRoots.map((g) => [g.id, []]));
+  for (const src of sources) {
+    const image = makeImage(src);
+    made.push(image.id);
+    imageIdBySource.set(src.id, image.id);
+    const root = groupRoots.find((g) => groupDescendants(g.id).has(src.id));
+    if (root) childrenByGroup.get(root.id).push(image.id);
+  }
+  for (const root of groupRoots) {
+    const children = childrenByGroup.get(root.id);
+    if (!children.length) continue;
+    const imageGroup = newObject('group', {
+      parents: children,
+      label: primeLabel(root.label, groupMetadata.power || 1),
+      style: root.style,
+      visible: root.visible,
+      layer: root.layer,
+      figureKind: root.figureKind,
+      figureSize: root.figureSize,
+      figureCentre: imageIdBySource.get(root.figureCentre),
+      figureOrientation: root.figureOrientation
+        ?.map((id) => imageIdBySource.get(id))
+        .filter(Boolean),
+      sourceGroup: root.id,
+      ...groupMetadata,
+    });
+    made.push(imageGroup.id);
+  }
+  return made;
+}
+function applyDirectSelection(ids, mode, referenceId, properties = {}) {
+  ids = ids.map(transformationTarget);
+  const before = snapshot(),
+    sources = applySourceIds(ids).map(objectById).filter(Boolean),
+    groupRoots = selectionTopUnits(ids)
+      .map(objectById)
+      .filter((o) => o?.type === 'group' && !(figureEditingGroup && figureEditingMember(o.id)));
+  const made = copyTransformedSources(
+    sources,
+    groupRoots,
+    (src) => {
+      const image = linkedImage(src, null, 1);
+      image.parents = [src.id, referenceId];
+      image.mode = mode;
+      delete image.isometryId;
+      delete image.power;
+      Object.assign(image, properties);
+      return image;
+    },
+    {}
+  );
+  selected = new Set(made);
+  commit(before);
+  return objectById(made.at(-1));
+}
 function applySelection(ids, isoId, action = 'copy', copies = 1, before = snapshot()) {
   copies = Math.max(1, Math.floor(Number(copies) || 1));
   if (action !== 'move') action = 'copy';
+  ids = ids.map(transformationTarget);
   const sources = applySourceIds(ids).map(objectById).filter(Boolean);
   if (!sources.length) throw Error('Select at least one drawable object');
-  const made = [];
+  const made = [],
+    groupRoots = selectionTopUnits(ids)
+      .map(objectById)
+      .filter((o) => o?.type === 'group' && !(figureEditingGroup && figureEditingMember(o.id)));
   if (action === 'copy')
     for (let n = 1; n <= copies; n++)
-      for (const src of sources) made.push(linkedImage(src, isoId, n).id);
+      made.push(
+        ...copyTransformedSources(sources, groupRoots, (src) => linkedImage(src, isoId, n), {
+          isometryId: isoId,
+          power: n,
+        })
+      );
   else {
     const constrained = [];
     for (let i = 0; i < sources.length; i++) {

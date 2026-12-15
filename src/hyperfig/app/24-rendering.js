@@ -296,8 +296,14 @@ function renderSelectionHighlights() {
   if (!host) return;
   host.replaceChildren();
   const primary = [...selected].at(-1);
-  for (const id of selected)
+  for (const id of selected) {
     drawObjectHighlight(id, id === primary ? 'primary' : 'secondary', host);
+    const measurement = objectById(id);
+    if (measurement?.type !== 'measure') continue;
+    const match = polygonVertexForMeasurement(measurement);
+    if (match && !selected.has(match.polygon.parents[match.index]))
+      drawObjectHighlight(match.polygon.parents[match.index], 'secondary', host);
+  }
   for (const id of steps)
     if (!selected.has(id) && objectById(id)) drawObjectHighlight(id, 'primary', host);
   const hoverIds = new Set(snapAttachments);
@@ -459,9 +465,7 @@ function toolNeedsPointInput() {
   )
     return true;
   if (['perpendicular', 'atDistance', 'hypercycle', 'rotate'].includes(tool))
-    return ['perpendicular', 'atDistance', 'hypercycle'].includes(tool)
-      ? !steps.length
-      : steps.length === 1;
+    return ['perpendicular', 'atDistance'].includes(tool) ? true : steps.length === 1;
   if (tool === 'arc') return steps.length > 0;
   if (tool === 'coordinateGrid') {
     const mode = $('gridMode').value;

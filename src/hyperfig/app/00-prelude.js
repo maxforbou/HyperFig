@@ -26,7 +26,7 @@ const io = (() => {
       input.click();
     },
     print() {
-      window.print();
+      printFigure();
     },
   };
   return window.HyperFigIO || window.HyperDrawIO || browser;

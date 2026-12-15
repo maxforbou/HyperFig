@@ -2143,6 +2143,7 @@ function measurementName(kind, labels) {
   const nm = (i) => L[i] || '#' + (i + 1);
   if (kind === 'distance') return `d(${nm(0)},${nm(1)})`;
   if (kind === 'length' || kind === 'segment') return `s(${nm(0)})`;
+  if (kind === 'angle' && /^vertex \d+ of /.test(L[1] || '')) return `∠ ${L[1]}`;
   if (kind === 'angle')
     return L.length >= 3 ? `∠(${nm(1)};${nm(0)},${nm(2)})` : `∠(${nm(0)},${nm(1)})`;
   if (kind === 'area') return L.length > 1 ? `area(${L[1]})` : `area(${nm(0)})`; // [kind placeholder, polygon]
@@ -2361,7 +2362,7 @@ function annotationText(
   const texName = labels && labels.length ? texMeasName(kind, labels).join('') : '';
   return {
     text:
-      o && o.annotateName
+      o && o.annotateName && labels?.length
         ? `${measurementName(kind, labels)} = ${exact || (Number.isFinite(value) ? Number(value).toFixed(decimals) : value === Infinity ? '∞' : String(value))}`
         : exact ||
           (Number.isFinite(value)
@@ -2369,7 +2370,7 @@ function annotationText(
             : value === Infinity
               ? '∞'
               : String(value)),
-    tex: o && o.annotateName ? texName + ' = ' + tex : tex,
+    tex: o && o.annotateName && labels?.length ? texName + ' = ' + tex : tex,
     body: tex.startsWith('$') ? tex.slice(1, -1) : tex,
   };
 }

@@ -455,15 +455,18 @@ function previewShapeAtCentre() {
     renderCache = previousCache;
   }
 }
+let constructionPreviewSerial = 0;
 function withConstructionPreview(spec, cursor, draw) {
+  if (cursor === null && lastPointer) cursor = fromScreen(lastPointer);
   const savedState = state,
     previousCache = renderCache;
   try {
     state = { ...savedState, objects: [...savedState.objects] };
     const cursorId = '__construction_cursor__',
-      id = '__construction_preview__';
+      id = '__construction_preview_' + constructionPreviewSerial++;
     // Factory specs may create linked geometry while being evaluated, so the cursor must already exist.
-    if (typeof spec === 'function' || spec.parents.includes('@cursor'))
+    if (typeof spec === 'function' || spec.parents.includes('@cursor')) {
+      if (!cursor) return false;
       state.objects.push({
         id: cursorId,
         type: 'point',
@@ -473,6 +476,7 @@ function withConstructionPreview(spec, cursor, draw) {
         visible: false,
         style: 'main',
       });
+    }
     const definition = typeof spec === 'function' ? spec() : spec,
       parents = definition.parents.map((parent) => (parent === '@cursor' ? cursorId : parent)),
       object = { ...definition, id, parents, label: '', visible: true };
@@ -574,8 +578,15 @@ function drawConstructionGhost(over) {
       }
       for (const branch of samplesFor(r)) ghost(branch, name);
     },
-    preview = (spec, name = tool, move = true) =>
-      withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
+    preview = (spec, name = tool, move = true) => {
+      if (spec.type === 'image' && objectById(spec.parents[0])?.type === 'group') {
+        let any = false;
+        for (const id of selectionUnits([spec.parents[0]]))
+          any = preview({ ...spec, parents: [id, ...spec.parents.slice(1)] }, name, move) || any;
+        return any;
+      }
+      return withConstructionPreview(spec, move ? z : null, (r) => resolved(r, name));
+    };
   try {
     switch (tool) {
       case 'geodesic':

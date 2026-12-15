@@ -6,7 +6,7 @@ function measureData(o) {
     o.staticPoints?.[i] ? { kind: 'point', point: o.staticPoints[i] } : resolve(id)
   );
   const kind = measureKind(rs, o.mode || 'auto');
-  const labels = o.parents.map((id) => measureLabelOf(id));
+  const labels = o.parents.map((id, index) => measureLabelOf(id, o, index));
   const out = { kind, labels, value: null, detail: null };
   if (kind === 'distance' || kind === 'pointGeo') {
     const p = rs.find((r) => r.point),
@@ -260,20 +260,51 @@ function texExact(v, decimals = state.decimals) {
   return exactValue(v) ? (t === 'π' ? '$\\pi$' : '$' + t + '$') : t;
 }
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
-// the scene's non-point objects, in creation order.
-function measureLabelOf(id) {
+// the scene's non-point objects, in creation order. Hidden helpers describe the defining object instead.
+function polygonVertexForMeasurement(measurement) {
+  for (const polygon of state.objects.filter((o) => o.type === 'polygon'))
+    for (let i = 0; i < polygon.parents.length; i++)
+      if (
+        polygon.parents[(i + polygon.parents.length - 1) % polygon.parents.length] ===
+          measurement.parents[0] &&
+        polygon.parents[i] === measurement.parents[1] &&
+        polygon.parents[(i + 1) % polygon.parents.length] === measurement.parents[2]
+      )
+        return { polygon, index: i };
+  return null;
+}
+function measurementObjectName(o) {
+  return o?.label || (o ? isoObjectName(o) : '?');
+}
+function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
   if (!x) return '?';
-  if (x.type === 'point') return x.label || 'P';
+  if (x.type === 'point') {
+    if (x.label) return x.label;
+    const vertex = measurement && polygonVertexForMeasurement(measurement);
+    if (vertex && x.id === vertex.polygon.parents[vertex.index])
+      return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
+    const related =
+      measurement?.parents.map(objectById).find((o) => o?.type !== 'point') ||
+      state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
+    return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
+  }
   const same = state.objects.filter((o) => o.type === x.type);
-  const n = same.indexOf(x) + 1;
-  return x.type === 'geodesic'
-    ? `g${n}`
-    : x.type === 'polygon'
-      ? `P${n}`
-      : x.type === 'circle'
-        ? `c${n}`
-        : x.label || x.type[0].toUpperCase() + n;
+  if (x.type === 'geodesic') return `g${same.indexOf(x) + 1}`;
+  if (x.type === 'polygon') return `P${same.indexOf(x) + 1}`;
+  if (x.type === 'circle') return `c${same.indexOf(x) + 1}`;
+  return x.label || x.type[0].toUpperCase() + same.indexOf(x) + 1;
+}
+function annotationLabelsForMeasurement(o) {
+  if (
+    !String(o.label || '').trim() &&
+    o.parents.some((id) => {
+      const point = objectById(id);
+      return point?.type === 'point' && !String(point.label || '').trim();
+    })
+  )
+    return null;
+  return measureData(o).labels;
 }
 function measurementObjects() {
   return state.objects.filter((o) => o.type === 'measure' || o.sourceType === 'measure');
@@ -564,7 +595,7 @@ function drawAnnotation(o, group, d) {
               d.kind,
               d.value,
               state.decimals,
-              d.labels,
+              annotationLabelsForMeasurement(o),
               state.angleUnit,
               labelDisplay(o)
             ).tex,
