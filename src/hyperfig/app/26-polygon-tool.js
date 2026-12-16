@@ -890,6 +890,33 @@ function drawOrientationGuides(host) {
       drawGeodesicDirectionArrow(H.geodesicFromPoints(a, b), host, true);
   }
 }
+const tilingPreviewPathCache = new WeakMap();
+function tilingGhostPathD(tiling, kind) {
+  const box = size(),
+    key = [
+      state.view.model,
+      state.view.cx,
+      state.view.cy,
+      state.view.scale,
+      box.w,
+      box.h,
+      JSON.stringify(state.view.motion || null),
+    ].join(':'),
+    cached = tilingPreviewPathCache.get(tiling);
+  if (cached?.key === key) return cached.d;
+  const d = (kind === 'triangleTiling' ? tiling.triangles : tiling.polygons)
+    .map((tile) =>
+      tilingPathD(
+        tilingSides(kind === 'triangleTiling' ? tile.points : tile, state.view.model),
+        true
+      )
+    )
+    .filter(Boolean)
+    .join('\n');
+  tilingPreviewPathCache.set(tiling, { key, d });
+  return d;
+}
+
 function drawShapePlacementGhost(host) {
   drawCustomGlueGuide($('overlayLayer') || host);
   drawOrientationGuides(host);
@@ -914,17 +941,12 @@ function drawShapePlacementGhost(host) {
       const d = pathD(points, false, klein);
       if (d) el('path', { d }, group);
     };
-  if (r.kind === 'tessellation')
-    for (const poly of r.tessellation.polygons) {
-      const d = tilingPathD(tilingSides(poly, state.view.model), true);
-      if (d) el('path', { d }, group);
-    }
-  else if (r.kind === 'triangleTiling')
-    for (const tile of r.tiling.triangles) {
-      const d = tilingPathD(tilingSides(tile.points, state.view.model), true);
-      if (d) el('path', { d }, group);
-    }
-  else if (r.kind === 'domain') for (const poly of r.polygons) path(poly);
+  if (r.kind === 'tessellation' || r.kind === 'triangleTiling') {
+    // Every outline remains a subpath, including 1190 triangles at four (2,3,7) coronas.
+    // One SVG element avoids hundreds of DOM nodes; the WeakMap also covers repeated previews.
+    const d = tilingGhostPathD(r.kind === 'triangleTiling' ? r.tiling : r.tessellation, r.kind);
+    if (d) el('path', { d }, group);
+  } else if (r.kind === 'domain') for (const poly of r.polygons) path(poly);
   else if (r.kind === 'coordinateGrid') for (const item of r.items) path(gridItemSamples(item));
   else if (r.kind === 'polygon') drawRegularPolygonPath(group, r.points, 'placement');
   drawRegularPolygonPointerGhost(host);

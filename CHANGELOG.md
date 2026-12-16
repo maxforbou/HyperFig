@@ -17,6 +17,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Geodesics are directed from the first defining point P to the second Q, with arrowheads on construction and orientation-sensitive tools, literal point-name hints, and positive translations moving P→Q. Legacy scenes migrate their signed translation and point-at-distance expressions so existing figures keep their positions, while Fermi grids and reflections retain their geometry.
 - Coordinate-grid controls now use words that vary with the grid: Radius step, Circles, Rays and Start angle; Offset step, Step along axis/horocycle, Offsets or Horocycles per side, and Cross-geodesics or Geodesics per side. Object inspectors, context menus and documentation use the same labels without symbolic abbreviations.
 - Tilings, coordinate grids and one-shot triangle-group surfaces return to Select after a successful build, leaving the new object selected. Polar/Fermi/horocyclic inputs debounce typed expressions but update number spinners immediately, with shared geometry caches for previews and completed objects.
+- Large tiling previews update more quickly without dropping outlines or reducing placed-figure detail, including four {2,3,7} coronas.
 
 ### Added
 - Direct regular and triangle tilings have live centre and direction points. Their geometry follows defining-point dragging, coexists with dragging other objects and supports ordinary pan/undo behaviour.

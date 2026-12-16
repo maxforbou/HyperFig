@@ -32886,17 +32886,27 @@ test('Round 129 spinner previews update each step within typical frame budget an
         window.__r129calls = [];
       });
       const steps = [];
-      for (const target of kind === 'polar' ? [9, 10, 11, 12] : [3, 4]) {
-        const start = Date.now();
-        await page.locator('#' + id).press('ArrowUp');
+      for (const target of kind === 'polar' ? [9, 10, 11, 12] : [3, 4, 3, 4]) {
+        const start = Date.now(),
+          previous = steps.at(-1)?.target;
+        await page.locator('#' + id).press(previous && target < previous ? 'ArrowDown' : 'ArrowUp');
         await waitForInteraction(page);
         steps.push({
           target,
           ms: Date.now() - start,
-          paths: await page.locator('[data-placement-ghost] path').count(),
+          paths: await page
+            .locator('[data-placement-ghost] path')
+            .evaluateAll((paths) =>
+              paths.reduce(
+                (sum, path) => sum + (path.getAttribute('d').match(/M/g) || []).length,
+                0
+              )
+            ),
+          domPaths: await page.locator('[data-placement-ghost] path').count(),
         });
       }
-      const median = steps.map((s) => s.ms).sort((a, b) => a - b)[Math.floor(steps.length / 2)];
+      const ordered = steps.map((s) => s.ms).sort((a, b) => a - b),
+        median = (ordered[ordered.length / 2 - 1] + ordered[ordered.length / 2]) / 2;
       reports.push({ kind, steps, median, calls: await page.evaluate(() => window.__r129calls) });
       assert(median < 100, kind + ' typical update exceeds 100 ms: ' + JSON.stringify(steps));
       assert(
@@ -32906,6 +32916,8 @@ test('Round 129 spinner previews update each step within typical frame budget an
       if (kind === 'regular') assert(steps.at(-1).paths === 85, '{7,3} 2→4 previews every corona');
       if (kind === 'triangle')
         assert(steps.at(-1).paths === 1190, '(2,3,7) 2→4 previews every triangle');
+      if (kind !== 'polar')
+        assert(steps.at(-1).domPaths === 1, kind + ' batches all outlines in one SVG path');
       if (kind === 'polar')
         assert(steps.at(-1).paths === 14, 'ray spinner 8→12 changes each preview');
       if (kind !== 'polar') {
