@@ -50,6 +50,13 @@ function exportItems(forSvg = false) {
   const items = [];
   for (const o of objectsInDrawOrder()) {
     if (!o.visible || !layerOK(o) || o.type === 'gtri' || o.type === 'isometry') continue;
+    if (o.type === 'rightAngleMarker') {
+      if (o.show)
+        items.push(
+          ...annotationItems(o, state.view.model, !forSvg).filter((it) => it.kind !== 'label')
+        );
+      continue;
+    }
     if (o.type === 'measure' || o.sourceType === 'measure') {
       if (o.show) {
         const ann = annotationItems(o, state.view.model, !forSvg);
@@ -371,8 +378,14 @@ function annotationItems(o, model, tex) {
   if (d.kind === 'angle') {
     const ratio = angleRatio,
       marks = objectPaint({ style: 'measurement', override: o.override }).marks;
-    for (const [n, path] of angleDecorationPaths(d, marks).entries())
+    for (const [n, path] of angleDecorationPaths(
+      d,
+      marks,
+      usesRightAngleSquare(o, d),
+      gtriRightAngleHidden(o, d)
+    ).entries())
       items.push({
+        rightAngle: usesRightAngleSquare(o, d),
         id: o.id + '-arc' + n,
         kind: 'angleArc',
         mark: true,

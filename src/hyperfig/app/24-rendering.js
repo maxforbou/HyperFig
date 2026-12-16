@@ -659,6 +659,8 @@ function render() {
         }
       }
       addLabel(o, group, r.point);
+    } else if (r.kind === 'rightAngleMarker') {
+      if (o.show) drawAnnotation(o, group, measureData(o));
     } else if (r.kind === 'measure') {
       if (o.show && r.data) drawAnnotation(o, group, r.data);
     } else if (r.kind === 'text') {

@@ -221,6 +221,7 @@ function updateInspector() {
     reset.onclick = () => resetAllOverrides(targets.map((x) => x.id));
     root.appendChild(reset);
     appendResetLabelPosition(root, targets);
+    appendRightAngleMarkControl(root, targets);
     appendAngleArcRadiusControl(root, targets);
     return;
   }
@@ -279,6 +280,7 @@ function updateInspector() {
   resetAll.onclick = () => resetAllOverrides(targets.map((x) => x.id));
   root.appendChild(resetAll);
   appendResetLabelPosition(root, targets);
+  appendRightAngleMarkControl(root, targets);
   appendAngleArcRadiusControl(root, targets);
   if (o.type === 'point' && !o.parents.length) {
     exactField(root, 'x (disk formula)', o.x, (v) => {
