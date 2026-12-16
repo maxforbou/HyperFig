@@ -86,10 +86,11 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 
 - Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, *Three counterexamples to a conjecture of Colin de Verdière on multiplicity*, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
 
-**Trigonometry.** HyperTrig's formulas for triangles and generalized triangles follow Thurston.
+**Trigonometry.** HyperTrig's formulas for triangles and generalized triangles follow Thurston. Buser's general cosine and sine laws cover every generalized triangle, crossed ones included, and Fenchel writes out each case.
 
-- William P. Thurston, [*The Geometry and Topology of Three-Manifolds*](https://library.msri.org/books/gt3m/), lecture notes, Princeton University, 1980, Section 2.6.
 - William P. Thurston, *Three-Dimensional Geometry and Topology*, Volume 1, Princeton University Press, 1997, Section 2.4.
+- Peter Buser, *Geometry and Spectra of Compact Riemann Surfaces*, Birkhäuser, 1992, Theorem 2.6.20.
+- Werner Fenchel, *Elementary Geometry in Hyperbolic Space*, de Gruyter Studies in Mathematics 11, de Gruyter, 1989, Chapter VI, Sections 2 and 3 (every plain and self-intersecting case written out).
 
 **Surface presets.** The presentations of the triangle surfaces are taken from Conder's list of triangle-group quotients; his survey describes it.
 
