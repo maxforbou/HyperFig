@@ -22,6 +22,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Direct regular and triangle tilings have live centre and direction points. Their geometry follows defining-point dragging, coexists with dragging other objects and supports ordinary pan/undo behaviour.
 - Band-model grids and other curved paths use explicit circle and geodesic equations, adaptive 0.3-pixel screen-space subdivision and visible-chart clipping, with matching canvas, SVG, PDF and TikZ samples. Numerical helpers expose the exact circle residual, band distance and positive-root geodesic formulas.
 
+- Generalized-triangle right-angle markers keep nominal size on long sides but cap each leg or short angle arc at 40% of either incident drawn side. Measurement labels now keep a visible 0.6 mm box clearance from sides, angle arcs and right-angle squares, on canvas and in every export.
 ### Fixed
 - Stick figures keep their hidden defining points hidden during ordinary selection; clicking, dragging, transforming and deleting any part acts on the whole figure, with only Edit figure points revealing joints. Repeated translations can reselect the intended axis through a copied group and compose numerically by distance, including undo/redo.
 - Generalized-triangle labels use actual typeset extents and avoid other labels, angle arcs, I-vertex and U-foot right-angle squares, and full-carrier crossing points with identical placement on canvas and in exports, while preserving centre equality in natural and computed-width TikZ.

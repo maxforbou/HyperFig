@@ -146,12 +146,20 @@
     const a = { x: at.x + leg * u.x, y: at.y + leg * u.y };
     return {
       key,
+      leg,
       points: [
         a,
         { x: a.x + leg * v.x, y: a.y + leg * v.y },
         { x: at.x + leg * v.x, y: at.y + leg * v.y },
       ],
     };
+  }
+  function incidentArcLength(g, a, b) {
+    if (!g || !a || !b) return Infinity;
+    const path = placementGeoSamples(g, a, b, 64);
+    return path
+      .slice(1)
+      .reduce((sum, q, i) => sum + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
   }
   function rightAngleMarks(f, leg = 0.0665) {
     const types = (engine().patterns.find((p) => p.name === f.pattern) || { types: [...f.pattern] })
@@ -170,7 +178,11 @@
               at,
               diskCarrierTangent(f.orthogeodesics[k], at, other.point),
               diskCarrierTangent(f.geodesics[foot.line], at, next),
-              leg
+              Math.min(
+                leg,
+                0.4 * incidentArcLength(f.orthogeodesics[k], at, other.point),
+                0.4 * incidentArcLength(f.geodesics[foot.line], at, next)
+              )
             );
           if (mark) out.push(mark);
         }
@@ -180,7 +192,8 @@
         Math.abs(f.quantities[k] - Math.PI / 2) <= 1e-9
       ) {
         const at = f.points[k],
-          rays = [];
+          rays = [],
+          incidentLengths = [];
         // Opposite sides are not incident. Check the shared endpoints instead
         // of guessing a carrier index from the Greek letter or the side number.
         for (const side of f.sides) {
@@ -189,9 +202,18 @@
           if (atEnd < 0) continue;
           const u = diskCarrierTangent(f.geodesics[side.line], at, ends[1 - atEnd]);
           if (u) rays.push(u);
+          incidentLengths.push(incidentArcLength(f.geodesics[side.line], at, ends[1 - atEnd]));
         }
         if (rays.length === 2) {
-          const mark = rightAngleSquare('I' + k, at, rays[0], rays[1], leg);
+          const mark = rightAngleSquare(
+            'I' + k,
+            at,
+            rays[0],
+            rays[1],
+            incidentLengths.length === 2
+              ? Math.min(leg, ...incidentLengths.map((length) => 0.4 * length))
+              : leg
+          );
           if (mark) out.push(mark);
         }
       }
@@ -573,6 +595,8 @@
       placed = [],
       evaluate = (label, p, prior, outside) => {
         const box = labelBox(p, label.width, label.height);
+        if (input.bounded && !label.sharp && Math.hypot(p.x, p.y) > 1)
+          return { p, box, outside, value: -1e9 };
         let score = Infinity,
           fatal = 0;
         for (const q of vertices)
@@ -586,7 +610,7 @@
         for (const [a, b] of segments) {
           const d = boxSegmentDistance(box, a, b);
           score = Math.min(score, d);
-          if (d < 1e-9) fatal += 1e5;
+          if (d < (label.gap || 0)) fatal += 1e5 * (1 + (label.gap || 0) - d);
         }
         for (const other of prior) {
           if (boxesOverlap(box, other)) fatal += 1e8;
@@ -631,6 +655,7 @@
         required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
         const distance = Math.max(r + label.height, required);
         sharp = distance > 1.5 * (r + label.height);
+        label.sharp = sharp;
         const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
         normal = { x: Math.cos(mid), y: Math.sin(mid) };
         base = {
@@ -657,7 +682,9 @@
           placed.map((x) => x.box),
           true
         ),
-        crowded = input.crossed || initial.value < Math.max(label.width, label.height) * 0.2;
+        crowded =
+          input.crossed ||
+          initial.value < Math.min(Math.max(label.width, label.height) * 0.2, label.gap || 0);
       let chosen = initial;
       if (crowded) {
         const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
@@ -695,12 +722,17 @@
                 });
             }
             for (const c of candidates) {
-              const next = evaluate(
-                label,
-                c.p,
-                placed.map((x) => x.box),
-                c.outside
-              );
+              const radius = Math.hypot(c.p.x, c.p.y),
+                p =
+                  input.bounded && !label.sharp && radius > 1
+                    ? { x: (c.p.x / radius) * (1 - 1e-8), y: (c.p.y / radius) * (1 - 1e-8) }
+                    : c.p,
+                next = evaluate(
+                  label,
+                  p,
+                  placed.map((x) => x.box),
+                  c.outside
+                );
               if (
                 next.value > chosen.value + 1e-12 ||
                 (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
@@ -719,9 +751,142 @@
           }
         }
       }
+      if (input.bounded && label.kind !== 'angle' && chosen.value < 0) {
+        // A normal offset can be squeezed between an ideal vertex and the other labels. As a last
+        // resort search the whole disk, still requiring the same box clearance and non-overlap.
+        // Prefer the feasible point nearest this side, leaving distant space for subsequent labels.
+        const occupied = placed.map((x) => x.box);
+        let nearest = null,
+          nearestDistance = Infinity;
+        for (let ring = 0; ring <= 49; ring++) {
+          const radius = ring / 50,
+            count = radius ? Math.ceil(72 * radius) : 1;
+          for (let j = 0; j < count; j++) {
+            const angle = (2 * Math.PI * j) / count,
+              p = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
+              next = evaluate(label, p, occupied, false),
+              distance = Math.hypot(p.x - base.x, p.y - base.y);
+            if (next.value >= 0 && distance < nearestDistance) {
+              nearest = next;
+              nearestDistance = distance;
+            }
+          }
+        }
+        if (nearest) chosen = nearest;
+      }
       positions[label.key] = chosen.p;
       boxes[label.key] = chosen.box;
       placed.push({ label, ...chosen });
+    }
+    if (input.bounded && placed.some((entry) => !entry.custom && entry.value < 0)) {
+      // Greedy normal placement can paint itself into a corner. Recover with a finite constraint
+      // search: every candidate already clears the drawn geometry, then backtrack on box overlap.
+      const fixed = placed.filter((entry) => entry.custom),
+        fixedBoxes = fixed.map((entry) => entry.box),
+        candidateSets = order
+          .filter((label) => !label.position)
+          .map((label) => {
+            const seed = positions[label.key],
+              candidates = [],
+              append = (p, outside = false) => {
+                const radius = Math.hypot(p.x, p.y);
+                if (radius > 1 && !label.sharp) {
+                  p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
+                }
+                if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
+                const next = evaluate(label, p, fixedBoxes, outside);
+                if (next.value >= 0) candidates.push(next);
+              };
+            if (label.kind === 'angle') {
+              const u = unit(label.tangents[0].x, label.tangents[0].y),
+                v = unit(label.tangents[1].x, label.tangents[1].y),
+                a0 = Math.atan2(u.y, u.x),
+                delta = Math.atan2(
+                  Math.sin(Math.atan2(v.y, v.x) - a0),
+                  Math.cos(Math.atan2(v.y, v.x) - a0)
+                ),
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                required = label.width / (2 * Math.max(1e-8, Math.sin(Math.abs(delta) / 2)));
+              for (let j = 0; j <= 20; j++) {
+                if (label.sharp && j !== 10) continue;
+                const angle = label.sharp ? a0 + delta / 2 + Math.PI : a0 + (delta * j) / 20;
+                for (const factor of [
+                  0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
+                ]) {
+                  const distance = label.sharp
+                    ? (r + label.height) * factor
+                    : Math.max(r + label.height * factor, required);
+                  append(
+                    {
+                      x: label.at.x + Math.cos(angle) * distance,
+                      y: label.at.y + Math.sin(angle) * distance,
+                    },
+                    true
+                  );
+                }
+              }
+            } else {
+              for (let ring = 0; ring <= 40; ring++) {
+                const radius = Math.min(1 - 1e-6, ring / 40),
+                  count = radius ? Math.ceil(96 * radius) : 1;
+                for (let j = 0; j < count; j++) {
+                  const angle = (2 * Math.PI * j) / count;
+                  append({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+                }
+              }
+            }
+            if (seed) append(seed, true);
+            const feature = label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point;
+            candidates.sort(
+              (a, b) =>
+                Math.hypot(a.p.x - feature.x, a.p.y - feature.y) -
+                  Math.hypot(b.p.x - feature.x, b.p.y - feature.y) || b.value - a.value
+            );
+            return { label, candidates };
+          });
+      const selected = new Map(),
+        selectedBoxes = [];
+      let visits = 0;
+      const search = (remaining) => {
+        if (!remaining.length) return true;
+        if (++visits > 100000) return false;
+        const options = remaining
+          .map((item) => ({
+            ...item,
+            available: item.candidates.filter(
+              (candidate) => !selectedBoxes.some((box) => boxesOverlap(candidate.box, box))
+            ),
+          }))
+          .sort((a, b) => a.available.length - b.available.length);
+        if (!options[0].available.length) return false;
+        const { label, available } = options[0],
+          rest = remaining.filter((item) => item.label !== label);
+        for (const candidate of available) {
+          selected.set(label.key, candidate);
+          selectedBoxes.push(candidate.box);
+          if (search(rest)) return true;
+          selectedBoxes.pop();
+          selected.delete(label.key);
+        }
+        return false;
+      };
+      const recovered = search(candidateSets);
+      if (recovered) {
+        for (const key of Object.keys(positions)) delete positions[key];
+        for (const key of Object.keys(boxes)) delete boxes[key];
+        placed.length = 0;
+        for (const entry of fixed) {
+          positions[entry.label.key] = entry.p;
+          boxes[entry.label.key] = entry.box;
+          placed.push(entry);
+        }
+        for (const { label } of candidateSets) {
+          const entry = { label, ...selected.get(label.key) };
+          positions[label.key] = entry.p;
+          boxes[label.key] = entry.box;
+          placed.push(entry);
+        }
+      }
     }
     return { positions, boxes, placed, vertices, crossings, boundary };
   }
@@ -750,8 +915,9 @@
     const dimension = (key) => {
       const text = options.texts?.[key] || key;
       return {
-        width: (String(text).length * font * 0.58 + 4) / scale,
-        height: (font * 1.2) / scale,
+        width: (String(text).length * font * 0.38 + 2) / scale,
+        height: (font * 1.35) / scale,
+        gap: (0.6 * 96) / 2.54 / scale,
       };
     };
     for (let k = 0; k < 3; k++) {
@@ -800,6 +966,7 @@
       boundary,
       vertices,
       centre: options.centre,
+      bounded: options.bounded ?? false,
     });
   }
   function inputCrossed(f) {

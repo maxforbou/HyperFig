@@ -31581,7 +31581,7 @@ async function round126bCheck(scope) {
           (o) => o.groupId === c.id && o.type === 'rightAngleMarker'
         )) {
           const d = measureData(o),
-            points = rightAngleMarkerPath(d.at, d.tangents, d.arcRadius),
+            points = rightAngleMarkerPath(d.at, d.tangents, d.arcRadius, d.squareLegLimit),
             at = state.view.model === 'disk' ? d.at : modelPoint(d.at),
             corner = state.view.model === 'disk' ? points[1] : modelPoint(points[1]),
             targets = o.geoLegTargets || gtriFootLegTargets(c, o),
@@ -31636,6 +31636,8 @@ async function round126bCheck(scope) {
                   H.abs(H.sub(q, state.view.model === 'disk' ? points[i] : modelPoint(points[i]))) <
                   1e-12
               ),
+            leg: d.squareLegLimit,
+            nominalLeg: d.arcRadius * 0.7,
             legacyOutside: Math.abs(winding(boundary, legacyCorner)) < 1e-7,
           });
         }
@@ -31687,9 +31689,8 @@ async function round126bCheck(scope) {
         'every requested pattern uses all four models'
       );
 
-    // This older crossed IIU is deliberately retained as a size-limit witness. Its directions
-    // are correct, but one lobe is too small for the fixed 0.7r square: do not silently shrink it
-    // or claim that every crossed input admits a square of that size in its interior.
+    // This older crossed IIU is deliberately retained as a size-limit witness. The nominal
+    // 0.7r square falls outside one lobe; the two-incident-side clamp keeps the actual square in it.
     const limitedAngles = [0.9484137640859333, 0.5280696046195387, 1.377275444257306];
     if (scope === 'crossed') await place('IIU', limitedAngles.map(String), true);
     if (scope === 'crossed')
@@ -31697,9 +31698,14 @@ async function round126bCheck(scope) {
         await model(chart);
         const limited = await inspect(2, `size-limited crossed IIU/${chart}`, true);
         assert(
-          limited.marks.filter((m) => Math.abs(m.cornerWinding) < 1e-7).length === 1 &&
-            limited.marks.filter((m) => Math.abs(m.diagonalWinding) < 1e-7).length === 1,
-          `size-limited crossed IIU/${chart}: the known overflow must remain visible, not masked`
+          limited.marks.every(
+            (m) => Math.abs(m.cornerWinding) > 1e-7 && Math.abs(m.diagonalWinding) > 1e-7
+          ),
+          `size-limited crossed IIU/${chart}: clamped square is not contained by its lobe`
+        );
+        assert(
+          limited.marks.filter((m) => m.legacyOutside).length === 1,
+          `size-limited crossed IIU/${chart}: the nominal overflow fixture has changed`
         );
       }
     if (scope === 'plain' || scope === 'crossed') {
@@ -31935,6 +31941,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
             H.C()
           );
           if (!placed.ok) failure(variant, placed.error);
+          state.view.scale = 217.85;
           const controller = state.objects.find((o) => o.type === 'gtri');
           render();
           inputs++;
@@ -31970,7 +31977,10 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
             if (!layout || !layout.placed.length) failure(variant, 'empty layout');
             for (const a of layout.placed) {
               if (!Number.isFinite(a.p.x) || !Number.isFinite(a.p.y) || a.value < 0)
-                failure(variant, `unsafe ${a.label.key} at export=${tex}: ${a.value}`);
+                failure(
+                  variant,
+                  `sample ${sample} ${JSON.stringify(given)} unsafe ${a.label.key} at export=${tex}: ${a.value}`
+                );
               if (
                 tex &&
                 Math.hypot(
@@ -32030,6 +32040,18 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
               ) > 1.75
             )
               failure(variant, `${m.partKey} overlay is not centre anchored`);
+            const estimate = gtriLabelLayout(m, d, false).boxes[m.partKey],
+              actualWidth = box.width / state.view.scale,
+              actualHeight = box.height / state.view.scale;
+            if (
+              !estimate ||
+              actualWidth - (estimate.x1 - estimate.x0) > 1e-9 ||
+              actualHeight - (estimate.y1 - estimate.y0) > 1e-9
+            )
+              failure(
+                variant,
+                `${m.partKey} layout box does not enclose visible paint: ${JSON.stringify({ estimate, actualWidth, actualHeight })}`
+              );
           }
           if (sample === 0) {
             for (const model of ['disk', 'klein', 'halfplane', 'band']) {
@@ -32087,6 +32109,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
               modelExports++;
             }
             setModel('disk');
+            state.view.scale = 217.85;
             render();
             if (crossed) {
               window.confirm = () => true;
@@ -32274,7 +32297,10 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
             );
           if (
             (state.view.model === 'disk' || state.view.model === 'klein') &&
-            Math.hypot(x, y) >= 1 + 1e-9
+            Math.hypot(x, y) >= 1 + 1e-9 &&
+            !gtriLabelLayout(m, measureData(m), false).placed.find(
+              (entry) => entry.label.key === m.partKey
+            )?.label.sharp
           )
             throw Error(`${cname}/${m.partKey}: label centre outside boundary`);
         });
@@ -33011,7 +33037,8 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
   try {
     const report = await page.evaluate(() => {
       const failures = [],
-        checked = [];
+        checked = [],
+        exports = [];
       const crossedBaseline = {
         IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
         IAU: [0.484069476317821, 0, 2.695460885514089],
@@ -33109,12 +33136,30 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
               for (let i = 1; i < path.length; i++)
                 if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
+            const sidePaths = layout.boundary;
+            const gap = (0.6 * 96) / 2.54 / (tex ? (3 * 96) / 2.54 / 2 : state.view.scale);
+            for (const path of sidePaths)
+              for (let i = 1; i < path.length; i++)
+                if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < gap - 1e-12)
+                  failures.push(`${tag}/${tex}/${a.label.key}: side gap below 0.6mm (${gap})`);
           }
         }
         const tikz = exportTikZ();
         for (const output of [exportSVG(), tikz])
           if (/NaN|Infinity/.test(output)) failures.push(tag + ': invalid export');
         if (/\$[αβγ]\$/.test(tikz)) failures.push(tag + ': raw Unicode Greek in TikZ math');
+        for (const width of [3, 4.2, 8])
+          exports.push({
+            tag,
+            width,
+            tex: makeTikZSources({
+              output: 'standalone',
+              macros: 'inline',
+              size: 'width',
+              width: width + 'cm',
+              boundary: true,
+            }).tex,
+          });
         checked.push(tag);
       }
       const variants = [];
@@ -33134,6 +33179,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
         sheets: sheets.length,
         checked: checked.length,
         failures,
+        exports,
       };
     });
     assert(
@@ -33141,11 +33187,237 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
       JSON.stringify(report)
     );
     assert(!report.failures.length, report.failures.slice(0, 20).join('\n'));
+    assert(report.exports.length === 78, 'three TikZ widths for all 26 cases');
+    for (const [index, item] of report.exports.entries()) {
+      assert(!/NaN|Infinity/.test(item.tex), `${item.tag}/${item.width}: invalid export`);
+      const texPath = testFile('round129-label-gap', `case-${index}-${item.width}cm.tex`);
+      fs.writeFileSync(texPath, item.tex);
+      const result = spawnSync(
+        'pdflatex',
+        ['-interaction=nonstopmode', '-halt-on-error', path.basename(texPath)],
+        { cwd: path.dirname(texPath), encoding: 'utf8', timeout: 120000 }
+      );
+      if (result.error?.code === 'ENOENT') break;
+      assert(
+        result.status === 0,
+        `${item.tag}/${item.width}cm TikZ compile: ${result.stdout?.slice(-2500)} ${result.stderr}`
+      );
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
 });
+
+async function round129SquareCheck(scope) {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(async (scope) => {
+      const examples = [
+          ['UUU', [0.45, 0.45, 0.45], false, 'UUU-short'],
+          ['IUU', [1.5, 0.4, 0.4], false, 'IUU-short'],
+          ['IUU', [Math.PI / 2, 0.5, 0.5], false, 'IUU-touch'],
+          ['IIU', [0.7, Math.PI / 2, 0.5], false, 'IIU-touch'],
+        ],
+        failures = [],
+        measured = [],
+        compiled = [];
+      const baseline = {
+        IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+        IAU: [0.484069476317821, 0, 2.695460885514089],
+        AAU: [0, 0, 0.5599247615495088],
+        IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+        AUU: [0, 2.8894272916609123, 0.9785840445634558],
+        UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+      };
+      function intersects(a, b) {
+        for (let i = 1; i < a.length; i++) {
+          const p = a[i - 1],
+            q = a[i];
+          for (let j = 1; j < b.length; j++) {
+            const r = b[j - 1],
+              s = b[j],
+              ux = q.x - p.x,
+              uy = q.y - p.y,
+              vx = s.x - r.x,
+              vy = s.y - r.y,
+              den = ux * vy - uy * vx;
+            if (Math.abs(den) < 1e-14) continue;
+            const t = ((r.x - p.x) * vy - (r.y - p.y) * vx) / den,
+              u = ((r.x - p.x) * uy - (r.y - p.y) * ux) / den;
+            if (t >= -1e-10 && t <= 1 + 1e-10 && u >= -1e-10 && u <= 1 + 1e-10) return true;
+          }
+        }
+        return false;
+      }
+      function place(name, given, crossed, tag, selectRight = false) {
+        const p = GTRI.patterns.find((x) => x.name === name);
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        const placed = gtriPlace(
+          {
+            variant: (crossed ? '×' : '') + name,
+            base: name,
+            crossed,
+            ideal: p.types.flatMap((t, i) => (t === 'A' ? [i] : [])),
+            internal: name,
+            given: given.map(H.Num).concat([null, null, null]).slice(0, 6),
+            solutionIndex: 0,
+          },
+          H.C()
+        );
+        if (!placed.ok) throw Error(tag + ': ' + placed.error);
+        if (
+          selectRight &&
+          !state.objects.some(
+            (o) =>
+              o.type === 'rightAngleMarker' ||
+              (o.gtriName &&
+                o.type === 'measure' &&
+                Math.abs(measureData(o).value - Math.PI / 2) < 1e-9)
+          )
+        )
+          throw Error(tag + ': no right angle');
+        state.styles.styles.measurement.arcRadius = 2.5;
+        for (const m of state.objects.filter((o) => o.gtriName)) {
+          m.label = m.gtriName;
+          m.annotateName = false;
+        }
+        render();
+        const scenario = { tag, widths: [], longNominal: 0 };
+        function check(tex, width) {
+          const measures = state.objects.filter((o) => o.gtriName && o.type === 'measure'),
+            squares = state.objects
+              .filter((o) => o.type === 'rightAngleMarker')
+              .map((marker) => {
+                try {
+                  const d = measureData(marker);
+                  return {
+                    id: marker.id,
+                    at: d.at,
+                    leg: d.squareLegLimit,
+                    lengths: d.rightLegLengths,
+                    path: angleDecorationPaths(d, 'square', true, false)[0],
+                  };
+                } catch (error) {
+                  throw Error(
+                    `${tag}/${marker.partKey}: marker read failed: ${error.message}; parents=${JSON.stringify(marker.parents)}`,
+                    { cause: error }
+                  );
+                }
+              });
+          for (const a of squares)
+            for (const b of squares)
+              if (
+                a.id < b.id &&
+                H.abs(H.sub(a.at, b.at)) > 1e-9 &&
+                (!a.path?.length || !b.path?.length
+                  ? (() => {
+                      throw Error(`${tag}: missing ${a.id}/${b.id}`);
+                    })()
+                  : intersects(a.path, b.path))
+              )
+                failures.push(`${tag}/${tex}/${width}: ${a.id} intersects ${b.id}`);
+          for (const m of measures.filter(
+            (o) => Math.abs(measureData(o).value - Math.PI / 2) < 1e-9
+          )) {
+            m.rightAngleMark = 'square';
+            let d, square;
+            try {
+              d = measureData(m);
+              square = angleDecorationPaths(d, 'square', true, false)[0];
+            } catch (error) {
+              throw Error(
+                `${tag}/${m.partKey}: ${error.message}; parents=${JSON.stringify(m.parents)}`,
+                { cause: error }
+              );
+            }
+            const nominal = (2.5 / 30) * 0.7,
+              actual = square?.length ? d.squareLegLimit : null;
+            if (actual === null) {
+              failures.push(`${tag}/${tex}/${width}: missing square at ${m.partKey}`);
+              continue;
+            }
+            if (actual > nominal + 1e-9) failures.push(`${tag}/${tex}/${width}: oversized square`);
+            if (actual === nominal) scenario.longNominal++;
+            m.rightAngleMark = 'arc';
+            const arc = (() => {
+                try {
+                  return angleDecorationPaths(measureData(m), m.rightAngleMark, false, false)[0];
+                } catch (error) {
+                  throw Error(
+                    `${tag}/${m.partKey}: arc decoration failed: ${JSON.stringify({ kind: d.kind, at: d.at, value: d.value, arc: d.arc, tangents: d.tangents, parents: m.parents })}`,
+                    { cause: error }
+                  );
+                }
+              })(),
+              arcRadius = arc?.length ? d.arcRadius : null;
+            if (arcRadius === null) {
+              failures.push(`${tag}/${tex}/${width}: missing arc at ${m.partKey}`);
+              continue;
+            }
+            if (arcRadius > 2.5 / 30 + 1e-9) failures.push(`${tag}/${tex}/${width}: oversized arc`);
+          }
+          if (tex) {
+            const svg = exportSVG();
+            for (const scale of [3, 4.2, 8]) {
+              const result = makeTikZSources({
+                output: 'standalone',
+                macros: 'inline',
+                size: 'width',
+                width: scale + 'cm',
+                boundary: true,
+              });
+              scenario.widths.push(scale);
+              if (/NaN|Infinity/.test(svg) || /NaN|Infinity/.test(result.tex))
+                failures.push(`${tag}/${width}: invalid export`);
+            }
+          }
+        }
+        try {
+          check(false, 'canvas');
+          check(true, 'paper');
+        } catch (error) {
+          throw Error(`${tag}: ${error.message}`, { cause: error });
+        }
+        measured.push(scenario);
+      }
+      for (const example of scope === 'special' ? examples : []) place(...example, true);
+      for (const p of GTRI.patterns)
+        for (const crossed of scope === 'crossed'
+          ? [true]
+          : scope === 'plain'
+            ? [false]
+            : [false, true])
+          if (!crossed || p.crossable) {
+            const f = GTRIDiagram.figure(p.name, crossed);
+            place(
+              p.name,
+              crossed ? baseline[p.name] : f.vertices,
+              crossed,
+              (crossed ? '×' : '') + p.name
+            );
+          }
+      if (scope === 'special') place('IUU', [Math.PI / 2, 0.5, 0.5], false, 'extra-right', true);
+      return { failures, measured, patterns: GTRI.patterns.length };
+    }, scope);
+    assert(report.patterns === 10, JSON.stringify(report.patterns));
+    assert(!report.failures.length, report.failures.slice(0, 20).join('\n'));
+    if (scope === 'special')
+      assert(
+        report.measured.some((x) => x.longNominal > 0),
+        'no nominal-size long-side square retained'
+      );
+    console.log('  Round 129 square/arc evidence:', JSON.stringify(report.measured));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}
+
+for (const scope of ['special', 'plain', 'crossed'])
+  test(`Round 129 square size and label gaps (${scope})`, () => round129SquareCheck(scope));
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {

@@ -2824,12 +2824,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const a = { x: at.x + leg * u.x, y: at.y + leg * u.y };
     return {
       key,
+      leg,
       points: [
         a,
         { x: a.x + leg * v.x, y: a.y + leg * v.y },
         { x: at.x + leg * v.x, y: at.y + leg * v.y },
       ],
     };
+  }
+  function incidentArcLength(g, a, b) {
+    if (!g || !a || !b) return Infinity;
+    const path = placementGeoSamples(g, a, b, 64);
+    return path
+      .slice(1)
+      .reduce((sum, q, i) => sum + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
   }
   function rightAngleMarks(f, leg = 0.0665) {
     const types = (engine().patterns.find((p) => p.name === f.pattern) || { types: [...f.pattern] })
@@ -2848,7 +2856,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               at,
               diskCarrierTangent(f.orthogeodesics[k], at, other.point),
               diskCarrierTangent(f.geodesics[foot.line], at, next),
-              leg
+              Math.min(
+                leg,
+                0.4 * incidentArcLength(f.orthogeodesics[k], at, other.point),
+                0.4 * incidentArcLength(f.geodesics[foot.line], at, next)
+              )
             );
           if (mark) out.push(mark);
         }
@@ -2858,7 +2870,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         Math.abs(f.quantities[k] - Math.PI / 2) <= 1e-9
       ) {
         const at = f.points[k],
-          rays = [];
+          rays = [],
+          incidentLengths = [];
         // Opposite sides are not incident. Check the shared endpoints instead
         // of guessing a carrier index from the Greek letter or the side number.
         for (const side of f.sides) {
@@ -2867,9 +2880,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           if (atEnd < 0) continue;
           const u = diskCarrierTangent(f.geodesics[side.line], at, ends[1 - atEnd]);
           if (u) rays.push(u);
+          incidentLengths.push(incidentArcLength(f.geodesics[side.line], at, ends[1 - atEnd]));
         }
         if (rays.length === 2) {
-          const mark = rightAngleSquare('I' + k, at, rays[0], rays[1], leg);
+          const mark = rightAngleSquare(
+            'I' + k,
+            at,
+            rays[0],
+            rays[1],
+            incidentLengths.length === 2
+              ? Math.min(leg, ...incidentLengths.map((length) => 0.4 * length))
+              : leg
+          );
           if (mark) out.push(mark);
         }
       }
@@ -3251,6 +3273,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       placed = [],
       evaluate = (label, p, prior, outside) => {
         const box = labelBox(p, label.width, label.height);
+        if (input.bounded && !label.sharp && Math.hypot(p.x, p.y) > 1)
+          return { p, box, outside, value: -1e9 };
         let score = Infinity,
           fatal = 0;
         for (const q of vertices)
@@ -3264,7 +3288,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         for (const [a, b] of segments) {
           const d = boxSegmentDistance(box, a, b);
           score = Math.min(score, d);
-          if (d < 1e-9) fatal += 1e5;
+          if (d < (label.gap || 0)) fatal += 1e5 * (1 + (label.gap || 0) - d);
         }
         for (const other of prior) {
           if (boxesOverlap(box, other)) fatal += 1e8;
@@ -3309,6 +3333,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
         const distance = Math.max(r + label.height, required);
         sharp = distance > 1.5 * (r + label.height);
+        label.sharp = sharp;
         const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
         normal = { x: Math.cos(mid), y: Math.sin(mid) };
         base = {
@@ -3335,7 +3360,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           placed.map((x) => x.box),
           true
         ),
-        crowded = input.crossed || initial.value < Math.max(label.width, label.height) * 0.2;
+        crowded =
+          input.crossed ||
+          initial.value < Math.min(Math.max(label.width, label.height) * 0.2, label.gap || 0);
       let chosen = initial;
       if (crowded) {
         const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
@@ -3373,12 +3400,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 });
             }
             for (const c of candidates) {
-              const next = evaluate(
-                label,
-                c.p,
-                placed.map((x) => x.box),
-                c.outside
-              );
+              const radius = Math.hypot(c.p.x, c.p.y),
+                p =
+                  input.bounded && !label.sharp && radius > 1
+                    ? { x: (c.p.x / radius) * (1 - 1e-8), y: (c.p.y / radius) * (1 - 1e-8) }
+                    : c.p,
+                next = evaluate(
+                  label,
+                  p,
+                  placed.map((x) => x.box),
+                  c.outside
+                );
               if (
                 next.value > chosen.value + 1e-12 ||
                 (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
@@ -3397,9 +3429,142 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           }
         }
       }
+      if (input.bounded && label.kind !== 'angle' && chosen.value < 0) {
+        // A normal offset can be squeezed between an ideal vertex and the other labels. As a last
+        // resort search the whole disk, still requiring the same box clearance and non-overlap.
+        // Prefer the feasible point nearest this side, leaving distant space for subsequent labels.
+        const occupied = placed.map((x) => x.box);
+        let nearest = null,
+          nearestDistance = Infinity;
+        for (let ring = 0; ring <= 49; ring++) {
+          const radius = ring / 50,
+            count = radius ? Math.ceil(72 * radius) : 1;
+          for (let j = 0; j < count; j++) {
+            const angle = (2 * Math.PI * j) / count,
+              p = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
+              next = evaluate(label, p, occupied, false),
+              distance = Math.hypot(p.x - base.x, p.y - base.y);
+            if (next.value >= 0 && distance < nearestDistance) {
+              nearest = next;
+              nearestDistance = distance;
+            }
+          }
+        }
+        if (nearest) chosen = nearest;
+      }
       positions[label.key] = chosen.p;
       boxes[label.key] = chosen.box;
       placed.push({ label, ...chosen });
+    }
+    if (input.bounded && placed.some((entry) => !entry.custom && entry.value < 0)) {
+      // Greedy normal placement can paint itself into a corner. Recover with a finite constraint
+      // search: every candidate already clears the drawn geometry, then backtrack on box overlap.
+      const fixed = placed.filter((entry) => entry.custom),
+        fixedBoxes = fixed.map((entry) => entry.box),
+        candidateSets = order
+          .filter((label) => !label.position)
+          .map((label) => {
+            const seed = positions[label.key],
+              candidates = [],
+              append = (p, outside = false) => {
+                const radius = Math.hypot(p.x, p.y);
+                if (radius > 1 && !label.sharp) {
+                  p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
+                }
+                if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
+                const next = evaluate(label, p, fixedBoxes, outside);
+                if (next.value >= 0) candidates.push(next);
+              };
+            if (label.kind === 'angle') {
+              const u = unit(label.tangents[0].x, label.tangents[0].y),
+                v = unit(label.tangents[1].x, label.tangents[1].y),
+                a0 = Math.atan2(u.y, u.x),
+                delta = Math.atan2(
+                  Math.sin(Math.atan2(v.y, v.x) - a0),
+                  Math.cos(Math.atan2(v.y, v.x) - a0)
+                ),
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                required = label.width / (2 * Math.max(1e-8, Math.sin(Math.abs(delta) / 2)));
+              for (let j = 0; j <= 20; j++) {
+                if (label.sharp && j !== 10) continue;
+                const angle = label.sharp ? a0 + delta / 2 + Math.PI : a0 + (delta * j) / 20;
+                for (const factor of [
+                  0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
+                ]) {
+                  const distance = label.sharp
+                    ? (r + label.height) * factor
+                    : Math.max(r + label.height * factor, required);
+                  append(
+                    {
+                      x: label.at.x + Math.cos(angle) * distance,
+                      y: label.at.y + Math.sin(angle) * distance,
+                    },
+                    true
+                  );
+                }
+              }
+            } else {
+              for (let ring = 0; ring <= 40; ring++) {
+                const radius = Math.min(1 - 1e-6, ring / 40),
+                  count = radius ? Math.ceil(96 * radius) : 1;
+                for (let j = 0; j < count; j++) {
+                  const angle = (2 * Math.PI * j) / count;
+                  append({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+                }
+              }
+            }
+            if (seed) append(seed, true);
+            const feature = label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point;
+            candidates.sort(
+              (a, b) =>
+                Math.hypot(a.p.x - feature.x, a.p.y - feature.y) -
+                  Math.hypot(b.p.x - feature.x, b.p.y - feature.y) || b.value - a.value
+            );
+            return { label, candidates };
+          });
+      const selected = new Map(),
+        selectedBoxes = [];
+      let visits = 0;
+      const search = (remaining) => {
+        if (!remaining.length) return true;
+        if (++visits > 100000) return false;
+        const options = remaining
+          .map((item) => ({
+            ...item,
+            available: item.candidates.filter(
+              (candidate) => !selectedBoxes.some((box) => boxesOverlap(candidate.box, box))
+            ),
+          }))
+          .sort((a, b) => a.available.length - b.available.length);
+        if (!options[0].available.length) return false;
+        const { label, available } = options[0],
+          rest = remaining.filter((item) => item.label !== label);
+        for (const candidate of available) {
+          selected.set(label.key, candidate);
+          selectedBoxes.push(candidate.box);
+          if (search(rest)) return true;
+          selectedBoxes.pop();
+          selected.delete(label.key);
+        }
+        return false;
+      };
+      const recovered = search(candidateSets);
+      if (recovered) {
+        for (const key of Object.keys(positions)) delete positions[key];
+        for (const key of Object.keys(boxes)) delete boxes[key];
+        placed.length = 0;
+        for (const entry of fixed) {
+          positions[entry.label.key] = entry.p;
+          boxes[entry.label.key] = entry.box;
+          placed.push(entry);
+        }
+        for (const { label } of candidateSets) {
+          const entry = { label, ...selected.get(label.key) };
+          positions[label.key] = entry.p;
+          boxes[label.key] = entry.box;
+          placed.push(entry);
+        }
+      }
     }
     return { positions, boxes, placed, vertices, crossings, boundary };
   }
@@ -3428,8 +3593,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const dimension = (key) => {
       const text = options.texts?.[key] || key;
       return {
-        width: (String(text).length * font * 0.58 + 4) / scale,
-        height: (font * 1.2) / scale,
+        width: (String(text).length * font * 0.38 + 2) / scale,
+        height: (font * 1.35) / scale,
+        gap: (0.6 * 96) / 2.54 / scale,
       };
     };
     for (let k = 0; k < 3; k++) {
@@ -3478,6 +3644,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       boundary,
       vertices,
       centre: options.centre,
+      bounded: options.bounded ?? false,
     });
   }
   function inputCrossed(f) {
@@ -23345,6 +23512,15 @@ function measureData(o) {
       out.points = r.points;
     } else out.kind = 'unsupported';
   }
+  if (out.kind === 'angle' && (o.gtriName || o.type === 'rightAngleMarker')) {
+    const lengths = gtriAngleLegLengths(o, out.at);
+    if (lengths.length === 2 && lengths.every((length) => Number.isFinite(length) && length > 0)) {
+      out.rightLegLengths = lengths;
+      out.squareLegLimit = Math.min(out.arcRadius * 0.7, 0.4 * lengths[0], 0.4 * lengths[1]);
+      out.arcRadius = Math.min(out.arcRadius, 0.4 * lengths[0], 0.4 * lengths[1]);
+      out.arc = angleArc(out.at, out.tangents, out.arcRadius, out.angleOrder);
+    }
+  }
   if (o.gtriValue !== undefined) out.value = o.gtriValue;
   if (o.type === 'rightAngleMarker' && out.kind === 'angle') {
     // The shared Gram construction makes these feet orthogonal exactly. Don't replace
@@ -23448,34 +23624,92 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
+const gtriAngleLegLengthCache = new WeakMap();
+function gtriAngleLegLengths(o, at) {
+  if (!at) return [];
+  const cached = gtriAngleLegLengthCache.get(o);
+  if (cached) {
+    const controller = o.groupId && objectById(o.groupId);
+    if (
+      controller?.type === 'gtri' &&
+      controller.solution &&
+      cached.revision === (controller.gtriRevision || 0) &&
+      cached.transform === (controller.transform || null) &&
+      cached.partKey === o.partKey &&
+      cached.targets === (o.geoLegTargets || null) &&
+      cached.solution === controller.solution
+    )
+      return cached.value;
+  }
+
+  const controller = o.groupId && objectById(o.groupId);
+  if (!controller || controller.type !== 'gtri' || !controller.solution) return [];
+  const f = GTRI.figure(controller.solution),
+    T = controller.transform || gtriIdentity(),
+    targets = [];
+  if (o.geoLegTargets) {
+    if (o.geoLegTargets.some((q) => !q) || o.geoLegTargets.length !== 2) return [];
+    targets.push(...o.geoLegTargets.map((q) => gtriApply(T, q)));
+  } else if (/^angle\d$/.test(o.partKey || '')) {
+    const k = Number(o.partKey.slice(5)),
+      point = f.points[k];
+    if (!point) return [];
+    for (const side of f.sides) {
+      const ends = [side.a, side.b],
+        incident = ends.findIndex((q) => q && Math.hypot(q.x - point.x, q.y - point.y) <= 1e-8);
+      if (incident >= 0) targets.push(gtriApply(T, ends[1 - incident]));
+    }
+  } else return [];
+  const curves = o.parents.map((id) => resolve(id));
+  if (targets.length !== 2 || curves.length !== 2 || curves.some((r) => !r.geo)) return [];
+  const value = targets.map((target, i) => {
+    const path = H.geodesicSegmentSamples(curves[i].geo, at, target, 64);
+    return path.slice(1).reduce((sum, q, j) => sum + H.abs(H.sub(q, path[j])), 0);
+  });
+  gtriAngleLegLengthCache.set(o, {
+    revision: controller.gtriRevision || 0,
+    transform: controller.transform || null,
+    partKey: o.partKey,
+    targets: o.geoLegTargets || null,
+    solution: controller.solution,
+    value,
+  });
+  return value;
+}
 const gtriLabelPlacementCaches = new WeakMap(),
   gtriTextMetricCache = new Map();
+let gtriTextMetricProbe = null;
 function gtriTextMetrics(o, custom, d, font, scale) {
-  const tex = custom?.tex || gtriTexMeasurement(o, d),
-    text = custom?.text || gtriPlainMeasurement(o, d),
-    key = JSON.stringify([tex, text, font, scale]);
-  if (gtriTextMetricCache.has(key)) return gtriTextMetricCache.get(key);
-  let box = document
-    .querySelector(`#labelLayer .tex-measure[data-measure-label="${o.id}"]`)
-    ?.getBoundingClientRect();
-  if (!box || !(box.width > 0 && box.height > 0)) {
-    const scratch = document.createElement('div');
-    scratch.className = 'tex-overlay tex-measure';
-    scratch.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-size:${font}px;white-space:nowrap`;
-    applyKatex(scratch, { tex });
-    document.body.appendChild(scratch);
-    box = scratch.getBoundingClientRect();
-    scratch.remove();
+  const text = custom?.text || gtriPlainMeasurement(o, d),
+    tex = custom?.tex || gtriTexMeasurement(o, d),
+    key = JSON.stringify([tex, text, font, document.fonts?.status]);
+  if (gtriTextMetricCache.has(key)) {
+    const size = gtriTextMetricCache.get(key);
+    return { width: size.width / scale, height: size.height / scale };
   }
-  const metrics = {
-    width: Math.max(1, box.width) / scale,
-    height: Math.max(1, box.height) / scale,
-  };
-  gtriTextMetricCache.set(key, metrics);
+  const layer = $('labelLayer');
+  if (!gtriTextMetricProbe || gtriTextMetricProbe.parentElement !== layer) {
+    gtriTextMetricProbe = document.createElement('div');
+    gtriTextMetricProbe.className = 'tex-overlay gtri-metric-probe';
+    gtriTextMetricProbe.setAttribute('aria-hidden', 'true');
+    gtriTextMetricProbe.style.cssText =
+      'left:0;top:0;visibility:hidden;pointer-events:none;transform:none';
+    layer.appendChild(gtriTextMetricProbe);
+  }
+  // Measure under exactly the visible overlay's scoped font rules. A body-level probe misses
+  // #labelLayer's inherited KaTeX size and line height and reports a different box.
+  gtriTextMetricProbe.style.fontSize = font + 'px';
+  applyKatex(gtriTextMetricProbe, { tex });
+  const box = gtriTextMetricProbe.getBoundingClientRect(),
+    // TeX's math-font side bearings differ slightly from KaTeX's. Keep one pixel on
+    // either side so the same model centre is non-overlapping in both typesetters.
+    size = { width: Math.max(1, box.width + 2), height: Math.max(1, box.height) };
+  gtriTextMetricCache.set(key, size);
   if (gtriTextMetricCache.size > 300)
     gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
-  return metrics;
+  return { width: size.width / scale, height: size.height / scale };
 }
+
 function gtriLabelLayout(o, d, tex) {
   if (!o.gtriName || !o.groupId) return null;
   const controller = objectById(o.groupId);
@@ -23523,6 +23757,7 @@ function gtriLabelLayout(o, d, tex) {
       height: Math.max(metrics.height, paperMetrics.height),
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
+      gap: Math.max((0.6 * 96) / 2.54 / scale, (0.6 * 96) / 2.54 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
     });
@@ -23544,8 +23779,17 @@ function gtriLabelLayout(o, d, tex) {
     ))
       if (path.length > 1) boundary.push(path);
   }
-  // Hidden values still define the figure's boundary, but only shown values participate in layout.
-  const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
+  // Round 128b's bounded-crop labels are the explicitly named values used on the sheets.
+  // Full automatic equations retain their original exterior fallback, with the same clearance.
+  const bounded = measures
+      .filter((x) => x.show && x.visible && layerOK(x))
+      .every((x) => String(x.label || '').trim()),
+    key = JSON.stringify({
+      crossed: !!controller.crossed,
+      labels,
+      boundary,
+      bounded,
+    });
   let cached = gtriLabelPlacementCaches.get(controller);
   if (!cached || cached.key !== key) {
     const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
@@ -23567,6 +23811,7 @@ function gtriLabelLayout(o, d, tex) {
       key,
       layout: GTRIDiagram.placeLabels({
         crossed: !!controller.crossed,
+        bounded,
         labels,
         boundary,
         vertices,
@@ -24064,9 +24309,9 @@ function usesRightAngleSquare(o, d) {
     d.kind === 'angle' && Math.abs(d.value - Math.PI / 2) <= 1e-9 && o.rightAngleMark !== 'arc'
   );
 }
-function rightAngleMarkerPath(at, tangents, radius) {
+function rightAngleMarkerPath(at, tangents, radius, limit) {
   if (!at || !tangents || tangents.length < 2) return [];
-  const leg = (radius || 0.2) * 0.7,
+  const leg = limit ?? (radius || 0.2) * 0.7,
     a = H.add(at, H.scale(H.unit(tangents[0]), leg)),
     b = H.add(a, H.scale(H.unit(tangents[1]), leg));
   return [a, b, H.add(at, H.scale(H.unit(tangents[1]), leg))];
@@ -24082,7 +24327,7 @@ function gtriRightAngleHidden(o, d) {
 }
 function angleDecorationPaths(d, mode, useSquare = false, hidden = false) {
   if (hidden) return [];
-  if (useSquare) return [rightAngleMarkerPath(d.at, d.tangents, d.arcRadius)];
+  if (useSquare) return [rightAngleMarkerPath(d.at, d.tangents, d.arcRadius, d.squareLegLimit)];
   const base = (d.arc || [])[0] || [];
   if (!base.length) return [];
   if (mode === 'arc2' || mode === 'arc3') {

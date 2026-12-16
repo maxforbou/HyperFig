@@ -144,6 +144,15 @@ function measureData(o) {
       out.points = r.points;
     } else out.kind = 'unsupported';
   }
+  if (out.kind === 'angle' && (o.gtriName || o.type === 'rightAngleMarker')) {
+    const lengths = gtriAngleLegLengths(o, out.at);
+    if (lengths.length === 2 && lengths.every((length) => Number.isFinite(length) && length > 0)) {
+      out.rightLegLengths = lengths;
+      out.squareLegLimit = Math.min(out.arcRadius * 0.7, 0.4 * lengths[0], 0.4 * lengths[1]);
+      out.arcRadius = Math.min(out.arcRadius, 0.4 * lengths[0], 0.4 * lengths[1]);
+      out.arc = angleArc(out.at, out.tangents, out.arcRadius, out.angleOrder);
+    }
+  }
   if (o.gtriValue !== undefined) out.value = o.gtriValue;
   if (o.type === 'rightAngleMarker' && out.kind === 'angle') {
     // The shared Gram construction makes these feet orthogonal exactly. Don't replace
@@ -247,34 +256,92 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
+const gtriAngleLegLengthCache = new WeakMap();
+function gtriAngleLegLengths(o, at) {
+  if (!at) return [];
+  const cached = gtriAngleLegLengthCache.get(o);
+  if (cached) {
+    const controller = o.groupId && objectById(o.groupId);
+    if (
+      controller?.type === 'gtri' &&
+      controller.solution &&
+      cached.revision === (controller.gtriRevision || 0) &&
+      cached.transform === (controller.transform || null) &&
+      cached.partKey === o.partKey &&
+      cached.targets === (o.geoLegTargets || null) &&
+      cached.solution === controller.solution
+    )
+      return cached.value;
+  }
+
+  const controller = o.groupId && objectById(o.groupId);
+  if (!controller || controller.type !== 'gtri' || !controller.solution) return [];
+  const f = GTRI.figure(controller.solution),
+    T = controller.transform || gtriIdentity(),
+    targets = [];
+  if (o.geoLegTargets) {
+    if (o.geoLegTargets.some((q) => !q) || o.geoLegTargets.length !== 2) return [];
+    targets.push(...o.geoLegTargets.map((q) => gtriApply(T, q)));
+  } else if (/^angle\d$/.test(o.partKey || '')) {
+    const k = Number(o.partKey.slice(5)),
+      point = f.points[k];
+    if (!point) return [];
+    for (const side of f.sides) {
+      const ends = [side.a, side.b],
+        incident = ends.findIndex((q) => q && Math.hypot(q.x - point.x, q.y - point.y) <= 1e-8);
+      if (incident >= 0) targets.push(gtriApply(T, ends[1 - incident]));
+    }
+  } else return [];
+  const curves = o.parents.map((id) => resolve(id));
+  if (targets.length !== 2 || curves.length !== 2 || curves.some((r) => !r.geo)) return [];
+  const value = targets.map((target, i) => {
+    const path = H.geodesicSegmentSamples(curves[i].geo, at, target, 64);
+    return path.slice(1).reduce((sum, q, j) => sum + H.abs(H.sub(q, path[j])), 0);
+  });
+  gtriAngleLegLengthCache.set(o, {
+    revision: controller.gtriRevision || 0,
+    transform: controller.transform || null,
+    partKey: o.partKey,
+    targets: o.geoLegTargets || null,
+    solution: controller.solution,
+    value,
+  });
+  return value;
+}
 const gtriLabelPlacementCaches = new WeakMap(),
   gtriTextMetricCache = new Map();
+let gtriTextMetricProbe = null;
 function gtriTextMetrics(o, custom, d, font, scale) {
-  const tex = custom?.tex || gtriTexMeasurement(o, d),
-    text = custom?.text || gtriPlainMeasurement(o, d),
-    key = JSON.stringify([tex, text, font, scale]);
-  if (gtriTextMetricCache.has(key)) return gtriTextMetricCache.get(key);
-  let box = document
-    .querySelector(`#labelLayer .tex-measure[data-measure-label="${o.id}"]`)
-    ?.getBoundingClientRect();
-  if (!box || !(box.width > 0 && box.height > 0)) {
-    const scratch = document.createElement('div');
-    scratch.className = 'tex-overlay tex-measure';
-    scratch.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-size:${font}px;white-space:nowrap`;
-    applyKatex(scratch, { tex });
-    document.body.appendChild(scratch);
-    box = scratch.getBoundingClientRect();
-    scratch.remove();
+  const text = custom?.text || gtriPlainMeasurement(o, d),
+    tex = custom?.tex || gtriTexMeasurement(o, d),
+    key = JSON.stringify([tex, text, font, document.fonts?.status]);
+  if (gtriTextMetricCache.has(key)) {
+    const size = gtriTextMetricCache.get(key);
+    return { width: size.width / scale, height: size.height / scale };
   }
-  const metrics = {
-    width: Math.max(1, box.width) / scale,
-    height: Math.max(1, box.height) / scale,
-  };
-  gtriTextMetricCache.set(key, metrics);
+  const layer = $('labelLayer');
+  if (!gtriTextMetricProbe || gtriTextMetricProbe.parentElement !== layer) {
+    gtriTextMetricProbe = document.createElement('div');
+    gtriTextMetricProbe.className = 'tex-overlay gtri-metric-probe';
+    gtriTextMetricProbe.setAttribute('aria-hidden', 'true');
+    gtriTextMetricProbe.style.cssText =
+      'left:0;top:0;visibility:hidden;pointer-events:none;transform:none';
+    layer.appendChild(gtriTextMetricProbe);
+  }
+  // Measure under exactly the visible overlay's scoped font rules. A body-level probe misses
+  // #labelLayer's inherited KaTeX size and line height and reports a different box.
+  gtriTextMetricProbe.style.fontSize = font + 'px';
+  applyKatex(gtriTextMetricProbe, { tex });
+  const box = gtriTextMetricProbe.getBoundingClientRect(),
+    // TeX's math-font side bearings differ slightly from KaTeX's. Keep one pixel on
+    // either side so the same model centre is non-overlapping in both typesetters.
+    size = { width: Math.max(1, box.width + 2), height: Math.max(1, box.height) };
+  gtriTextMetricCache.set(key, size);
   if (gtriTextMetricCache.size > 300)
     gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
-  return metrics;
+  return { width: size.width / scale, height: size.height / scale };
 }
+
 function gtriLabelLayout(o, d, tex) {
   if (!o.gtriName || !o.groupId) return null;
   const controller = objectById(o.groupId);
@@ -322,6 +389,7 @@ function gtriLabelLayout(o, d, tex) {
       height: Math.max(metrics.height, paperMetrics.height),
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
+      gap: Math.max((0.6 * 96) / 2.54 / scale, (0.6 * 96) / 2.54 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
     });
@@ -343,8 +411,17 @@ function gtriLabelLayout(o, d, tex) {
     ))
       if (path.length > 1) boundary.push(path);
   }
-  // Hidden values still define the figure's boundary, but only shown values participate in layout.
-  const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
+  // Round 128b's bounded-crop labels are the explicitly named values used on the sheets.
+  // Full automatic equations retain their original exterior fallback, with the same clearance.
+  const bounded = measures
+      .filter((x) => x.show && x.visible && layerOK(x))
+      .every((x) => String(x.label || '').trim()),
+    key = JSON.stringify({
+      crossed: !!controller.crossed,
+      labels,
+      boundary,
+      bounded,
+    });
   let cached = gtriLabelPlacementCaches.get(controller);
   if (!cached || cached.key !== key) {
     const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
@@ -366,6 +443,7 @@ function gtriLabelLayout(o, d, tex) {
       key,
       layout: GTRIDiagram.placeLabels({
         crossed: !!controller.crossed,
+        bounded,
         labels,
         boundary,
         vertices,
@@ -863,9 +941,9 @@ function usesRightAngleSquare(o, d) {
     d.kind === 'angle' && Math.abs(d.value - Math.PI / 2) <= 1e-9 && o.rightAngleMark !== 'arc'
   );
 }
-function rightAngleMarkerPath(at, tangents, radius) {
+function rightAngleMarkerPath(at, tangents, radius, limit) {
   if (!at || !tangents || tangents.length < 2) return [];
-  const leg = (radius || 0.2) * 0.7,
+  const leg = limit ?? (radius || 0.2) * 0.7,
     a = H.add(at, H.scale(H.unit(tangents[0]), leg)),
     b = H.add(a, H.scale(H.unit(tangents[1]), leg));
   return [a, b, H.add(at, H.scale(H.unit(tangents[1]), leg))];
@@ -881,7 +959,7 @@ function gtriRightAngleHidden(o, d) {
 }
 function angleDecorationPaths(d, mode, useSquare = false, hidden = false) {
   if (hidden) return [];
-  if (useSquare) return [rightAngleMarkerPath(d.at, d.tangents, d.arcRadius)];
+  if (useSquare) return [rightAngleMarkerPath(d.at, d.tangents, d.arcRadius, d.squareLegLimit)];
   const base = (d.arc || [])[0] || [];
   if (!base.length) return [];
   if (mode === 'arc2' || mode === 'arc3') {
