@@ -23,6 +23,7 @@ owner confirms.
      explicitly allowed (e.g. published methods);
    - standing preferences: spelling variety, notation, licence, how they want to be asked questions;
    - whether they want to follow from a phone (then every message to them must stand on its own).
+   - where the reviewer assistant should run (see "Where the reviewer runs" below): explain the choice and let them pick.
 2. **Record the answers** in a decisions file the reviewer keeps (not in the public repository), and in a
    house-rules file for the agents (template below), leaving out private details that agents do not need.
 3. **Set up the repository** as in "Setting up → GitHub": private, noreply identity, ignore rules, CI, one branch.
@@ -87,6 +88,18 @@ re-checked by someone else, and that caught most of the real problems.
    **workflow skill** with its scripts (send a brief, queue briefs behind the builder's current turn, read
    histories). Keep them in a durable folder, not a temporary one, and mirror them as described in the next section.
 4. Serve the app locally (`python -m http.server`) and let the reviewer test it in a real browser.
+
+### Where the reviewer runs
+Ask the owner at the start; the assistant is the same in each place.
+- **The assistant's desktop app** (what we used): remote control from a phone, a built-in browser to verify the
+  app, side sessions with their notes, and a task list and next-step box the owner sees. Best when the owner
+  follows from a phone and the reviewer tests a web app.
+- **An editor such as VS Code** with the assistant's extension (the setup of the
+  [LAURA agents](https://mathgrrl.com/hacktastic/laura-agents)): the savepoint, to-do list and briefs sit in the file tree
+  beside the chat, and edits appear as diffs. Best when the owner works at the computer and edits files alongside, e.g.
+  LaTeX with a live PDF or a language's REPL and plots. Check whether remote control and a browser for testing are
+  available there before choosing it.
+- Either way the owner can open the same folder in an editor next to the desktop app, for editing only.
 
 ### A backup reviewer
 The reviewer runs on one machine. If that machine goes offline (a reboot, a forced password reset, travel), the
