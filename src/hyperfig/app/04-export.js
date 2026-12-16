@@ -1218,7 +1218,7 @@ function tikzExportContentBox(model, boundary) {
     for (const it of exportItems()) {
       const points = [];
       if (it.point) points.push(it.point);
-      if (it.labelBounds && model === 'disk') points.push(...it.labelBounds);
+      if (it.labelBounds) points.push(...it.labelBounds);
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {

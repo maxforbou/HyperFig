@@ -340,8 +340,7 @@ function annotationItems(o, model, tex) {
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
-      gtriBox =
-        o.gtriName && tex && model === 'disk' ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
+      gtriBox = o.gtriName && tex ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
       metadata =
         custom || o.gtriName
           ? extra

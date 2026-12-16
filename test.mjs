@@ -31974,6 +31974,35 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
                 (crossed ? 1 : 0)
               )
                 failure(variant, `${model} TikZ crossed region count`);
+              const contentBox = tikzExportContentBox(model, false),
+                M = (z) =>
+                  model === 'klein'
+                    ? H.klein(z)
+                    : model === 'halfplane'
+                      ? H.uhp(z)
+                      : model === 'band'
+                        ? H.band(z)
+                        : z;
+              for (const m of finiteMeasures.filter((o) => o.show)) {
+                const layout = gtriLabelLayout(m, measureData(m), true),
+                  b = layout.boxes[m.partKey];
+                if (!b) continue;
+                for (const q of [
+                  { x: b.x0, y: b.y0 },
+                  { x: b.x1, y: b.y0 },
+                  { x: b.x1, y: b.y1 },
+                  { x: b.x0, y: b.y1 },
+                ]) {
+                  const p = M(q);
+                  if (
+                    p.x < contentBox.x0 - 1e-9 ||
+                    p.x > contentBox.x1 + 1e-9 ||
+                    p.y < contentBox.y0 - 1e-9 ||
+                    p.y > contentBox.y1 + 1e-9
+                  )
+                    failure(variant, `${model}/${m.partKey} label extent is clipped by TikZ crop`);
+                }
+              }
               modelExports++;
             }
             setModel('disk');
@@ -32026,6 +32055,93 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
     );
     assert(!errors.length, errors.join(' | '));
     console.log('  Round 128 matrix:', JSON.stringify(result));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 128 real label dragging survives solve and keeps centre-anchored exports', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const target = new URL('./hyperfig.html', import.meta.url);
+    target.hash =
+      '#gtri=' +
+      encodeURIComponent(
+        JSON.stringify({
+          variant: '×IIU',
+          pattern: 'IIU',
+          given: ['0.5', '0.5', '2.42'],
+          crossed: true,
+        })
+      );
+    await page.goto(target.href);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#labelLayer .tex-measure').length === 6
+    );
+    await page.locator('[data-tool="select"]').click();
+    await page.evaluate(() => document.fonts.ready);
+    const setup = await page.evaluate(() => {
+      const controller = state.objects.find((o) => o.type === 'gtri'),
+        measurement = state.objects.find((o) => o.gtriName === 'α');
+      return {
+        id: measurement.id,
+        controller: controller.id,
+        revision: controller.gtriRevision || 0,
+      };
+    });
+    const selector = `#labelLayer .tex-measure[data-measure-label="${setup.id}"]`;
+    await page.waitForFunction((selector) => {
+      const box = document.querySelector(selector)?.getBoundingClientRect();
+      return box && box.width > 0 && box.height > 0;
+    }, selector);
+    const box = await page.locator(selector).boundingBox();
+    assert(box, 'draggable generalized-triangle angle label');
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 170, from.y - 95, { steps: 15 });
+    await page.mouse.up();
+    await page.waitForFunction(
+      (id) => state.objects.find((o) => o.id === id)?.labelOffset,
+      setup.id
+    );
+    const read = (id) =>
+      page.evaluate((id) => {
+        const measurement = state.objects.find((o) => o.id === id),
+          item = annotationItems(measurement, 'disk', true).find((it) => it.kind === 'label');
+        return {
+          offset: { ...measurement.labelOffset },
+          point: { ...item.point },
+          anchor: item.anchor,
+          negative: state.objects
+            .filter((o) => o.gtriName)
+            .some((o) => Number.isFinite(measureData(o).value) && measureData(o).value < 0),
+          panel: document.getElementById('measureList').textContent,
+        };
+      }, id);
+    const before = await read(setup.id);
+    assert(before.offset.x !== undefined && before.offset.y !== undefined);
+    assert(before.anchor === 'center', 'the dragged label is centre anchored');
+    await page.locator('#gtApply').click();
+    await page.waitForFunction(
+      ({ id, revision }) => (state.objects.find((o) => o.id === id)?.gtriRevision || 0) > revision,
+      { id: setup.controller, revision: setup.revision }
+    );
+    await waitForInteraction(page);
+    const after = await read(setup.id);
+    assert(
+      JSON.stringify(after.offset) === JSON.stringify(before.offset),
+      'the centre offset survives re-solving'
+    );
+    assert(
+      Math.hypot(after.point.x - before.point.x, after.point.y - before.point.y) < 1e-10,
+      'the model-coordinate centre survives re-solving'
+    );
+    assert(after.anchor === 'center', 'the re-solved label stays centre anchored');
+    assert(!after.negative, 'crossed side values stay positive after re-solving');
+    assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(after.panel), 'Objects panel contains a signed side');
+    assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
