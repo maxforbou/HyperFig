@@ -351,10 +351,13 @@ test('Round 130 symbolic AST substitution, input names, exact numbers and branch
  assert(ambiguous.ok&&ambiguous.branches.length===2);assert(ambiguous.branches.every(b=>['R','D','X'].every(n=>b.definitions.filter(d=>d.name.replace(/_\\d+$/,'')===n).length===1)&&/D\\geq 0/.test(b.condition)&&b.condition.includes(String.raw`\alpha+\beta+\gamma<\pi`)));
  assert(ambiguous.branches.every(b=>b.condition.includes('cosh\\left(b\\right)')&&b.condition.includes('X')),'both quadratic conditions retain the unsquared sign equation');
  const safe=t.substitute(t.variable('constructor'),{});assert.equal(safe.kind,'variable');assert.equal(safe.args[0],'constructor');assert.equal(t.depends(safe,'constructor'),true,'substitution cannot inherit Object.constructor');
- const rZeroInput=symbolicInputs('IUU',[0,2,5],[.7,0,.6,0,0,Math.asinh(1/Math.tan(.7))]);
+ const rZeroInput=symbolicInputs('IUU',[0,2,5],[2,0,.6,0,0,Math.asinh(-1/Math.tan(2))]);
  const rZero=SF.solve('IUU',false,rZeroInput);assert(rZero.ok);assert(rZero.branches.every(b=>b.linearLimit&&b.linearLimit.tex.includes('=0')));
- const rZeroNumeric=G.solve('IUU',false,[.7,null,.6,null,null,Math.asinh(1/Math.tan(.7))]);assert(rZeroNumeric.ok);
- assert(rZeroNumeric.solutions.some(s=>rZero.branches.some(b=>Math.abs(b.linearLimit.value-G.displayQuantities(s)[1])<1e-9)),'the R=0 linear case reproduces the numerical solution');
+ for(const b of rZero.branches){
+  const direct=G.solveRaw('IUU',false,[2,Math.acosh(b.linearLimit.value),.6,null,null,null]);assert(direct.ok,'the R=0 limiting side is realizable by the direct Gram construction');
+  const quantities=G.displayQuantities(direct.solutions[0]);
+  close(Math.cosh(quantities[1]),b.linearLimit.value,1e-9);close(quantities[5],Math.asinh(-1/Math.tan(2)),1e-9);
+ }
  const original=G.solve('III',false,[.7,null,null,1.2,1.3,null]);assert(original.ok&&original.solutions.length===2);
  for(const numeric of original.solutions.map(G.displayQuantities))assert(ambiguous.branches.some(b=>b.values.every((v,i)=>Math.abs(v-numeric[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(numeric[i])))));
 });
