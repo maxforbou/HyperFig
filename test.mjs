@@ -21948,7 +21948,10 @@ else {
     );
     assert(
       !/\bspectr/i.test(
-        fs.readFileSync(path.join(root, 'README.md'), 'utf8').replaceAll(bibliographyTitle, '')
+        fs
+          .readFileSync(path.join(root, 'README.md'), 'utf8')
+          .replaceAll(bibliographyTitle, '')
+          .replaceAll('Geometry and Spectra of Compact Riemann Surfaces', '')
       ),
       'README also avoids the removed terminology'
     );
