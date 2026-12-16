@@ -154,14 +154,49 @@ function measureData(o) {
         at = controller ? gtriApply(controller.transform || gtriIdentity(), o.geoFoot) : o.geoFoot;
       out.at = at;
       out.anchor = at;
-      out.tangents = o.parents.map((id) => {
+      const targets = o.geoLegTargets || gtriFootLegTargets(controller, o),
+        transform = controller.transform || gtriIdentity();
+      out.tangents = o.parents.map((id, i) => {
         const g = resolve(id).geo;
-        return H.tangentAt(g, at, g.endpoints[1]);
+        return targets
+          ? gtriFootSideTangent(g, at, gtriApply(transform, targets[i]))
+          : H.tangentAt(g, at, g.endpoints[1]);
       });
-      out.tangents = gtriAngleTangents(o, at, out.tangents);
+      if (!targets) out.tangents = gtriAngleTangents(o, at, out.tangents);
     }
   }
   return out;
+}
+// A perpendicular foot is a vertex of the truncated polygon, including either lobe of a
+// crossed figure. Its legs follow the finite sides, not a carrier orientation or a
+// centroid chosen using the convention for an uncrossed figure.
+function gtriFootLegTargets(controller, marker) {
+  if (!controller || controller.type !== 'gtri' || !controller.solution) return null;
+  const parts = /^right-angle-([0-9]+)-([0-9]+)$/.exec(marker.partKey || '');
+  if (!parts) return null;
+  const f = GTRI.figure(controller.solution),
+    i = Number(parts[1]),
+    line = Number(parts[2]),
+    feet = f.feet[i] || [],
+    foot = feet.find((x) => x.line === line),
+    otherFoot = feet.find((x) => x.line !== line),
+    side = f.sides[line],
+    next =
+      foot &&
+      side &&
+      [side.a, side.b].find((q) => q && Math.hypot(q.x - foot.point.x, q.y - foot.point.y) > 1e-7);
+  return foot && otherFoot && next ? [otherFoot.point, next] : null;
+}
+function gtriFootSideTangent(g, at, target) {
+  if (!g || !at || !target) return null;
+  const samples = H.sampleGeodesic(g, 256);
+  if (samples.length < 2) return g.diameter ? H.unit(H.sub(target, at)) : null;
+  const footIndex = nearestIndex(samples, at),
+    targetIndex = nearestIndex(samples, target);
+  if (footIndex === targetIndex) return GTRIDiagram.diskCarrierTangent(g, at, target);
+  const direction = targetIndex > footIndex ? 1 : -1,
+    alongSide = samples[footIndex + direction];
+  return GTRIDiagram.diskCarrierTangent(g, at, alongSide);
 }
 // Point-defined curves pick the ray toward the named vertex of the construction,
 // not the arbitrary orientation of the sampled geodesic. Other angle measurements keep their old sector.

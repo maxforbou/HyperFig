@@ -387,18 +387,25 @@ function gtriReconcile(controller) {
         id = segment('perp-side' + i, geos['perp' + i], lookup(a), lookup(b));
       sideMeasures.push(id);
       measure('measure-perp' + i, [id], 'length', undefined, GTRI_VERTEX_NAMES[i]);
-      for (const foot of f.feet[i])
-        if (controller.rightAngleMarks !== false)
+      for (const foot of f.feet[i]) {
+        const otherFoot = f.feet[i].find((x) => x.line !== foot.line),
+          side = f.sides[foot.line],
+          next = [side.a, side.b].find(
+            (q) => q && Math.hypot(q.x - foot.point.x, q.y - foot.point.y) > 1e-7
+          );
+        if (controller.rightAngleMarks !== false && otherFoot && next)
           ensure({
             key: 'right-angle-' + i + '-' + foot.line,
             type: 'rightAngleMarker',
             parents: [geos['perp' + i], geos['g' + foot.line]],
             mode: 'angle',
             geoFoot: foot.point,
+            geoLegTargets: [otherFoot.point, next],
             show: true,
             annotateName: false,
             style: 'measurement',
           });
+      }
     }
   }
   const outline = [];

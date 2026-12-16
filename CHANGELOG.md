@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Added
 - Angle measurements at π/2 within 10⁻⁹ now use a three-point square with legs 0.7 times their arc radius by default, with a saved per-measurement square/arc override and matching canvas, SVG, editable SVG, PNG, print and TikZ output. Generalized triangles show the corresponding squares at right I vertices and both feet of every U truncating perpendicular in HyperFig, HyperTrig and their labelled diagrams; the Gtir Right-angle marks toggle controls them without changing numerical labels.
+- Crossed HyperFig generalized-triangle U-foot squares now follow the finite common perpendicular and polygon side into the lobe containing that foot, including after controller transforms and legacy-scene recovery. The configured radius is preserved even when a very small crossed lobe cannot contain the full square.
 
 ## [1.0.0] - 2026-12-15
 

@@ -31402,6 +31402,409 @@ ${minimalLatex.stderr}`
   }
 });
 
+async function round126bCheck(scope) {
+  const { browser, page, errors } = await round107Launch();
+  const svgPage = await browser.newPage();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    page.on('dialog', (dialog) => dialog.accept());
+    const uri = 'file://' + path.join(root, 'hyperfig.html');
+    const plain = {
+      III: [0.7, 0.8, 0.9],
+      IIA: [1.2, 1, 0],
+      IAA: [1.2, 0, 0],
+      AAA: [0, 0, 0],
+      IIU: [1.2, 1.2, 0.6],
+      IAU: [1.3, 0, 0.7],
+      AAU: [0, 0, 0.8],
+      IUU: [1.3, 0.7, 0.8],
+      AUU: [0, 0.9, 0.9],
+      UUU: [0.9, 0.9, 0.9],
+    };
+    const crossed = {
+      IIU: [0.5, 0.5, 2.42],
+      IAU: [0.484069476317821, 0, 2.695460885514089],
+      AAU: [0, 0, 1.2],
+      IUU: [0.35, 2.4, 1.3],
+      AUU: [0, 2.8894272916609123, 0.9785840445634558],
+      UUU: [1.6, 0.55, 0.55],
+    };
+    let fixture = 0;
+    async function place(name, values, cr = false) {
+      await page.goto(
+        uri +
+          '?fixture=' +
+          scope +
+          '-' +
+          ++fixture +
+          '#gtri=' +
+          encodeURIComponent(
+            JSON.stringify({
+              variant: (cr ? '×' : '') + name,
+              pattern: name,
+              given: values,
+            })
+          )
+      );
+      await page.waitForFunction(
+        ({ name, cr, values }) => {
+          const c = state.objects.filter((o) => o.type === 'gtri').at(-1);
+          return (
+            c?.internal === name &&
+            !!c.crossed === cr &&
+            c.solutionIndex === 0 &&
+            c.given
+              .slice(0, 3)
+              .every(
+                (e, i) => e != null && Math.abs(val(e) - H.evalExpr(H.parseExpr(values[i]))) < 1e-12
+              )
+          );
+        },
+        { name, cr, values }
+      );
+      await round104SettleView(page);
+      await waitForInteraction(page);
+    }
+    async function model(name) {
+      await page.click(
+        '#' +
+          {
+            disk: 'modelDisk',
+            klein: 'modelKlein',
+            halfplane: 'modelHalf',
+            band: 'modelBand',
+          }[name]
+      );
+      await waitForInteraction(page);
+    }
+    // Use the polygon and the finite-side targets, not just a plausible right angle.
+    const patterns = await page.evaluate(() =>
+      GTRI.patterns.map((p) => ({ name: p.name, crossable: p.crossable, types: p.types }))
+    );
+    async function inspect(expected, label, sizeLimited = false) {
+      const result = await page.evaluate(() => {
+        function winding(poly, q) {
+          let turns = 0;
+          for (let k = 0; k < poly.length; k++) {
+            const a = poly[k],
+              b = poly[(k + 1) % poly.length];
+            let d = Math.atan2(b.y - q.y, b.x - q.x) - Math.atan2(a.y - q.y, a.x - q.x);
+            while (d > Math.PI) d -= 2 * Math.PI;
+            while (d <= -Math.PI) d += 2 * Math.PI;
+            turns += d;
+          }
+          return turns / (2 * Math.PI);
+        }
+        const c = state.objects.filter((o) => o.type === 'gtri').at(-1),
+          area = state.objects.find((o) => o.groupId === c.id && o.partKey === 'area'),
+          boundary = [],
+          exported = exportItems(),
+          marks = [];
+        if (area) {
+          const vertices = resolve(area.id).points;
+          for (const [k, a] of vertices.entries()) {
+            const b = vertices[(k + 1) % vertices.length];
+            for (const q of H.geodesicSegmentSamples(H.geodesicFromPoints(a, b), a, b, 64).slice(
+              1,
+              -1
+            ))
+              boundary.push(state.view.model === 'disk' ? q : modelPoint(q));
+          }
+        }
+        for (const o of state.objects.filter(
+          (o) => o.groupId === c.id && o.type === 'rightAngleMarker'
+        )) {
+          const d = measureData(o),
+            points = rightAngleMarkerPath(d.at, d.tangents, d.arcRadius),
+            at = state.view.model === 'disk' ? d.at : modelPoint(d.at),
+            corner = state.view.model === 'disk' ? points[1] : modelPoint(points[1]),
+            targets = o.geoLegTargets || gtriFootLegTargets(c, o),
+            cos = targets
+              ? d.tangents.map((t, i) =>
+                  H.dot(
+                    H.unit(t),
+                    H.unit(
+                      H.tangentAt(
+                        resolve(o.parents[i]).geo,
+                        d.at,
+                        gtriApply(c.transform || gtriIdentity(), targets[i])
+                      )
+                    )
+                  )
+                )
+              : [],
+            dExpected = pathD(points, false, state.view.model === 'klein'),
+            squareExport = exported.find((item) => item.id === o.id + '-arc0'),
+            legacyTangents = gtriAngleTangents(
+              o,
+              d.at,
+              o.parents.map((id) => {
+                const g = resolve(id).geo;
+                return H.tangentAt(g, d.at, g.endpoints[1]);
+              })
+            ),
+            legacyPoints = rightAngleMarkerPath(d.at, legacyTangents, d.arcRadius),
+            legacyCorner =
+              state.view.model === 'disk' ? legacyPoints[1] : modelPoint(legacyPoints[1]);
+          marks.push({
+            key: o.partKey,
+            stored: !!o.geoLegTargets,
+            cos,
+            cornerWinding: winding(boundary, corner),
+            diagonalWinding: winding(boundary, {
+              x: (at.x + corner.x) / 2,
+              y: (at.y + corner.y) / 2,
+            }),
+            dot: H.dot(H.unit(d.tangents[0]), H.unit(d.tangents[1])),
+            finite: points.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)),
+            svg:
+              [...document.querySelectorAll('#canvas path.annotation')].filter(
+                (path) => path.getAttribute('d') === dExpected
+              ).length === 1,
+            exported:
+              squareExport?.rightAngle === true &&
+              squareExport.points.length === 3 &&
+              squareExport.styleName === 'measurement' &&
+              squareExport.points.every(
+                (q, i) =>
+                  H.abs(H.sub(q, state.view.model === 'disk' ? points[i] : modelPoint(points[i]))) <
+                  1e-12
+              ),
+            legacyOutside: Math.abs(winding(boundary, legacyCorner)) < 1e-7,
+          });
+        }
+        return { pattern: c.internal, crossed: c.crossed, marks };
+      });
+      assert(result.marks.length === expected, `${label}: wrong U-foot square count`);
+      for (const mark of result.marks) {
+        assert(
+          mark.stored &&
+            mark.finite &&
+            mark.exported &&
+            mark.svg &&
+            mark.cos.length === 2 &&
+            mark.cos.every((x) => x > 0.99),
+          `${label}/${mark.key}: tangent, stored target or export: ${JSON.stringify(mark)}`
+        );
+        assert(Math.abs(mark.dot) < 1e-9, `${label}/${mark.key}: not orthogonal`);
+        if (!sizeLimited)
+          assert(
+            Math.abs(mark.cornerWinding) > 1e-7 && Math.abs(mark.diagonalWinding) > 1e-7,
+            `${label}/${mark.key}: wrong quadrant or outside lobe: ${JSON.stringify(mark)}`
+          );
+      }
+      return result;
+    }
+    let modelCases = 0;
+    if (scope === 'plain' || scope === 'crossed')
+      for (const p of patterns)
+        for (const cr of [false, true]) {
+          if ((scope === 'crossed') !== cr || (cr && !p.crossable)) continue;
+          const values = [...(cr ? crossed : plain)[p.name]];
+          await place(
+            p.name,
+            values.map((value, i) => (p.types[i] === 'A' ? '0' : String(value))),
+            cr
+          );
+          for (const name of ['disk', 'klein', 'halfplane', 'band']) {
+            await model(name);
+            await inspect(
+              2 * p.types.filter((t) => t === 'U').length,
+              `${cr ? '×' : ''}${p.name}/${name}`
+            );
+            modelCases++;
+          }
+        }
+    if (scope === 'plain' || scope === 'crossed')
+      assert(
+        modelCases === (scope === 'plain' ? 40 : 24),
+        'every requested pattern uses all four models'
+      );
+
+    // This older crossed IIU is deliberately retained as a size-limit witness. Its directions
+    // are correct, but one lobe is too small for the fixed 0.7r square: do not silently shrink it
+    // or claim that every crossed input admits a square of that size in its interior.
+    const limitedAngles = [0.9484137640859333, 0.5280696046195387, 1.377275444257306];
+    if (scope === 'crossed') await place('IIU', limitedAngles.map(String), true);
+    if (scope === 'crossed')
+      for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+        await model(chart);
+        const limited = await inspect(2, `size-limited crossed IIU/${chart}`, true);
+        assert(
+          limited.marks.filter((m) => Math.abs(m.cornerWinding) < 1e-7).length === 1 &&
+            limited.marks.filter((m) => Math.abs(m.diagonalWinding) < 1e-7).length === 1,
+          `size-limited crossed IIU/${chart}: the known overflow must remain visible, not masked`
+        );
+      }
+    if (scope === 'plain' || scope === 'crossed') {
+      assert(!errors.length, errors.join(' | '));
+      return;
+    }
+
+    const exact = [
+      ['IIU', [0.5, 0.5, 2.42], 2, 2],
+      ['UUU', [1.6, 0.55, 0.55], 6, 4],
+      ['IUU', [0.35, 2.4, 1.3], 4, 1],
+    ];
+    if (scope === 'examples')
+      for (const [name, values, count, oldBad] of exact) {
+        await place(name, values.map(String), true);
+        for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+          await model(chart);
+          const result = await inspect(count, `counterexample ×${name}/${chart}`);
+          if (chart === 'disk')
+            assert(
+              result.marks.length > 0 &&
+                result.marks.filter((m) => m.legacyOutside).length === oldBad,
+              `×${name}: the former carrier/centroid rule must reproduce ${oldBad} bad squares`
+            );
+          if (chart === 'disk' || chart === 'klein') {
+            const screenshot = testFile(`round126b-${name}-${chart}.jpg`);
+            await page.locator('#canvas').screenshot({
+              path: screenshot,
+              type: 'jpeg',
+              quality: 82,
+            });
+            assert(
+              fs.statSync(screenshot).size < 100000,
+              'screenshot respects the review size limit'
+            );
+            const svg = await page.evaluate(() => exportSVG());
+            fs.writeFileSync(testFile(`round126b-${name}-${chart}.svg`), svg);
+            await svgPage.setContent(svg);
+            assert(
+              (await svgPage.locator('parsererror').count()) === 0 &&
+                (await svgPage.locator('svg path.annotation').count()) > 0,
+              `×${name}/${chart} produces parseable SVG with annotations`
+            );
+            const tex = await page.evaluate(() => exportTikZ()),
+              file = `round126b-${name}-${chart}.tex`;
+            fs.writeFileSync(testFile(file), tex);
+            const latex = spawnSync(
+              'pdflatex',
+              ['-interaction=nonstopmode', '-halt-on-error', file],
+              { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+            );
+            if (!(latex.error && latex.error.code === 'ENOENT'))
+              assert(
+                latex.status === 0,
+                `×${name}/${chart} compiles\n${latex.stdout}\n${latex.stderr}`
+              );
+          }
+        }
+      }
+
+    const controls = [
+      ['IUU', ['1.5', '0.4', '0.4'], 4],
+      ['IIU', ['1', '0.9', '0.45'], 2],
+      ['UUU', ['0.45', '0.45', '0.45'], 6],
+      ['IIU', ['0.7', 'pi/2', '0.5'], 2],
+      ['IUU', ['pi/2', '0.5', '0.5'], 4],
+    ];
+    if (scope === 'examples')
+      for (const [name, values, count] of controls) {
+        await place(name, values);
+        for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+          await model(chart);
+          await inspect(count, `plain control ${name} [${values}]/${chart}`);
+        }
+      }
+
+    if (scope === 'examples') {
+      assert(!errors.length, errors.join(' | '));
+      return;
+    }
+
+    await place('IIU', exact[0][1].map(String), true);
+    const persistence = await page.evaluate(() => {
+      const c = state.objects.find((o) => o.type === 'gtri'),
+        marks = state.objects.filter((o) => o.groupId === c.id && o.type === 'rightAngleMarker'),
+        tangents = marks.map((o) => measureData(o).tangents),
+        saved = JSON.parse(saveText());
+      for (const [i, o] of marks.entries()) {
+        delete o.geoLegTargets;
+        const restored = gtriFootLegTargets(c, o),
+          actual = measureData(o).tangents;
+        if (restored.length !== 2 || actual.some((t, j) => H.dist(t, tangents[i][j]) > 1e-12))
+          return { fallback: false };
+      }
+      return {
+        fallback: true,
+        persisted: saved.objects
+          .filter((o) => o.type === 'rightAngleMarker')
+          .every((o) => o.geoLegTargets?.length === 2),
+      };
+    });
+    assert(persistence.fallback, 'saved scenes without targets rebuild the finite-side targets');
+    assert(persistence.persisted, 'ordinary scene JSON retains both geometric leg targets');
+    await page.click('#gtApply');
+    await waitForInteraction(page);
+    await inspect(2, 'fallback after inspector reconciliation');
+
+    await place('IIU', exact[0][1].map(String), true);
+    await page.click('[data-tool="select"]');
+    await waitForInteraction(page);
+    await round104SettleView(page);
+    await inspect(2, 'crossed group before dragging');
+    const grab = await page.evaluate(() => {
+      const part = state.objects.find(
+          (o) => o.groupId && o.type === 'arc' && o.partKey.startsWith('side')
+        ),
+        points = screenPaths.get(part.id)[0],
+        q = toScreen(points[Math.floor(points.length / 2)]),
+        r = document.getElementById('canvas').getBoundingClientRect();
+      return { x: r.left + q.x, y: r.top + q.y };
+    });
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + 4, grab.y + 2, { steps: 5 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(() => {
+        const c = state.objects.find((o) => o.type === 'gtri');
+        return Math.abs(c.transform.b.x) + Math.abs(c.transform.b.y) > 1e-5;
+      }),
+      'the crossed generalized-triangle group really moved'
+    );
+    // Translation can make the fixed-size square exceed a lobe even though its transport
+    // and finite-side directions remain correct. The unchanged matrix owns the fit assertion.
+    await inspect(2, 'crossed group after dragging', true);
+    await page.click('#undoBtn');
+    await waitForInteraction(page);
+    await inspect(2, 'crossed group after undo');
+    await page.click('#redoBtn');
+    await waitForInteraction(page);
+    await inspect(2, 'crossed group after redo', true);
+    await place('IIU', exact[0][1].map(String), true);
+    await page.click('#tab-selection');
+    await page.uncheck('#gtriRightAngleMarks');
+    await waitForInteraction(page);
+    assert(
+      !(await page.locator('#gtriRightAngleMarks').isChecked()) &&
+        (await page.evaluate(
+          () => state.objects.filter((o) => o.type === 'rightAngleMarker').length
+        )) === 0,
+      'the inspector hides crossed U-foot squares'
+    );
+    await page.click('#undoBtn');
+    await waitForInteraction(page);
+    await inspect(2, 'crossed squares restored after undo');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await svgPage.close();
+    await browser.close();
+  }
+}
+
+for (const [scope, name] of [
+  ['plain', 'plain representatives in four models'],
+  ['crossed', 'crossed representatives in four models and the fixed-size limit'],
+  ['examples', 'counterexample exports and plain controls'],
+  ['interaction', 'target persistence, fallback, dragging, undo and visibility'],
+])
+  test(`Round 126b ${name}`, () => round126bCheck(scope));
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
