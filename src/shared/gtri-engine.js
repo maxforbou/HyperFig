@@ -867,6 +867,302 @@ const GTRI = (() => {
       return Math.sign(L.signed[i]) * Math.acosh(1 + (2 * d2) / ((1 - rr(sd.a)) * (1 - rr(sd.b))));
     });
   }
+  function positiveCrossedMeasurements(solution) {
+    const f = figure(solution),
+      dist = (a, b) => {
+        const aa = (z) => z.x * z.x + z.y * z.y;
+        return Math.acosh(
+          Math.max(1, 1 + (2 * ((a.x - b.x) ** 2 + (a.y - b.y) ** 2)) / ((1 - aa(a)) * (1 - aa(b))))
+        );
+      },
+      tangent = (g, at, target) => {
+        const toward = { x: target.x - at.x, y: target.y - at.y };
+        let t;
+        if (g.diameter) t = toward;
+        else {
+          t = { x: -(at.y - g.center.y), y: at.x - g.center.x };
+          if (t.x * toward.x + t.y * toward.y < 0) t = { x: -t.x, y: -t.y };
+        }
+        const n = Math.hypot(t.x, t.y);
+        return { x: t.x / n, y: t.y / n };
+      };
+    const vertices = [0, 1, 2].map((k) => {
+      const type = f.pattern[k];
+      if (type === 'A') return 0;
+      if (type === 'U') return dist(...f.feet[k].map((foot) => foot.point));
+      const at = f.points[k],
+        rays = [];
+      for (const side of f.sides) {
+        const ends = [side.a, side.b],
+          end = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) < 1e-8);
+        if (end >= 0) rays.push(tangent(f.geodesics[side.line], at, ends[1 - end]));
+      }
+      if (rays.length !== 2) throw Error('Cannot measure the two incident sides at vertex ' + k);
+      const [u, v] = rays;
+      return Math.atan2(Math.abs(u.x * v.y - u.y * v.x), u.x * v.x + u.y * v.y);
+    });
+    return vertices.concat(
+      f.sides.map((side, i) =>
+        finiteSide(getPattern(solution.pattern), i) && side.a && side.b
+          ? dist(side.a, side.b)
+          : Infinity
+      )
+    );
+  }
+  function crossedIdentityLaws(p, sol, add) {
+    const vertexNames = ['α', 'β', 'γ'],
+      vertexTex = ['\\alpha', '\\beta', '\\gamma'],
+      sideNames = ['a', 'b', 'c'];
+    const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0),
+      canonical = us.length === 3 ? 0 : us.length === 2 ? 1 : 2;
+    let x = us[0];
+    if (sol) {
+      const crossings = figure(sol).crossings,
+        actual = us.filter((k) => crossings[k]);
+      if (actual.length === 1) x = actual[0];
+      else if (actual.length > 1)
+        throw Error('More than one crossing vertex: ' + actual.join(', '));
+      else if (sol.middle != null) x = sol.middle;
+      else if (us.length === 1) x = us[0];
+    } else if (us.length === 1) x = us[0];
+    const rotation = (canonical - x + 3) % 3,
+      ordinary = p.types.findIndex((type) => type !== 'U'),
+      otherU = us.find((k) => k !== x),
+      // Preserve both the crossing and the type roles. In IUU the sole ordinary
+      // vertex is canonical alpha; beta is the actual crossing, not a rotation of
+      // the other U into the ordinary position.
+      toActual =
+        us.length === 1 || us.length === 3
+          ? (k) => (k - rotation + 3) % 3
+          : (k) => (k === 0 ? ordinary : k === 1 ? x : otherU),
+      fromActual =
+        us.length === 1 || us.length === 3
+          ? (k) => (k + rotation) % 3
+          : (k) => (k === ordinary ? 0 : k === x ? 1 : 2),
+      same = (i) => p.types[toActual((i + 1) % 3)] === p.types[toActual((i + 2) % 3)],
+      fin = [0, 1, 2].filter((i) => finiteSide(p, toActual(i))),
+      V = (k, tex) => (tex ? vertexTex[toActual(k)] : vertexNames[toActual(k)]),
+      S = (i) => sideNames[toActual(i)],
+      Ct = (k, tex = false) => {
+        const type = p.types[toActual(k)];
+        return type === 'A'
+          ? '1'
+          : (type === 'I' ? (tex ? '\\cos ' : 'cos ') : tex ? '\\cosh ' : 'cosh ') + V(k, tex);
+      },
+      St = (k, tex = false) => {
+        const type = p.types[toActual(k)];
+        return type === 'A'
+          ? '0'
+          : (type === 'I' ? (tex ? '\\sin ' : 'sin ') : tex ? '\\sinh ' : 'sinh ') + V(k, tex);
+      },
+      Phi = (i, tex = false) =>
+        (same(i) ? (tex ? '\\cosh ' : 'cosh ') : tex ? '\\sinh ' : 'sinh ') + S(i),
+      Psi = (i, tex = false) =>
+        (same(i) ? (tex ? '\\sinh ' : 'sinh ') : tex ? '\\cosh ' : 'cosh ') + S(i);
+    add(
+      `Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${V(canonical)} and C -> -C for every side.`,
+      `\\text{Crossed figure: }\\cosh\\mapsto-\\cosh\\text{ at the crossed vertex }` +
+        `${vertexTex[x]}\\text{ and }C\\mapsto-C\\text{ for every side.}`,
+      () => 0
+    );
+    const sameValue = (p, i) => p.types[(i + 1) % 3] === p.types[(i + 2) % 3],
+      values = (s) => {
+        const measured = positiveCrossedMeasurements(s),
+          mapped = toActual;
+        return {
+          C: (k) =>
+            p.types[mapped(k)] === 'A'
+              ? 1
+              : p.types[mapped(k)] === 'I'
+                ? Math.cos(measured[mapped(k)])
+                : Math.cosh(measured[mapped(k)]),
+          S: (k) =>
+            p.types[mapped(k)] === 'A'
+              ? 0
+              : p.types[mapped(k)] === 'I'
+                ? Math.sin(measured[mapped(k)])
+                : Math.sinh(measured[mapped(k)]),
+          Phi: (i) =>
+            sameValue(p, toActual(i))
+              ? Math.cosh(measured[3 + toActual(i)])
+              : Math.sinh(measured[3 + toActual(i)]),
+          Psi: (i) =>
+            sameValue(p, toActual(i))
+              ? Math.sinh(measured[3 + toActual(i)])
+              : Math.cosh(measured[3 + toActual(i)]),
+        };
+      },
+      product = (factors, tex) => {
+        if (factors.some((factor) => factor === '0')) return null;
+        const kept = factors.filter((factor) => factor !== '1');
+        // Expand products in the sheet's order, including its cyclic variants.
+        const key = (factor) => {
+          const name = factor.slice(factor.lastIndexOf(' ') + 1),
+            side = sideNames.includes(name);
+          return side ? sideNames.indexOf(name) : vertexNames.indexOf(name);
+        };
+        const name0 = kept[0]?.slice(kept[0].lastIndexOf(' ') + 1),
+          name1 = kept[1]?.slice(kept[1].lastIndexOf(' ') + 1);
+        if (
+          (sideNames.includes(name0) && sideNames.includes(name1)) ||
+          (vertexNames.includes(name0) && vertexNames.includes(name1))
+        ) {
+          const ordered = [kept[0], kept[1]].sort((a, b) => key(a) - key(b));
+          kept.splice(0, 2, ...ordered);
+        }
+        return kept.length ? kept.join(tex ? '\\,' : ' ') : '1';
+      },
+      terms = (parts, tex) => {
+        let result = '';
+        for (const [sign, factors] of parts) {
+          const rendered = product(
+            factors.map((factor) => factor(tex)),
+            tex
+          );
+          if (rendered === null) continue;
+          if (!result) result = (sign < 0 ? (tex ? '-' : '−') : '') + rendered;
+          else result += (sign < 0 ? (tex ? ' - ' : ' − ') : ' + ') + rendered;
+        }
+        return result || '0';
+      },
+      law = (i, left, check, parts) => {
+        const text = terms(parts, false),
+          latex = terms(parts, true);
+        add(left(false) + ' = ' + text, left(true) + '=' + latex, (s) => {
+          const V = values(s),
+            value = (factor) => {
+              if (factor === '0' || factor === '1') return Number(factor);
+              const split = factor.lastIndexOf(' '),
+                kind = factor.slice(0, split),
+                name = factor.slice(split + 1),
+                displayed = vertexNames.includes(name)
+                  ? vertexNames.indexOf(name)
+                  : sideNames.indexOf(name);
+              if (displayed < 0) throw Error('Unknown identity factor ' + factor);
+              const k = fromActual(displayed),
+                side = sideNames.includes(name);
+              if (kind === 'cos') return V.C(k);
+              if (kind === 'sin') return V.S(k);
+              if (kind === 'cosh') return side ? (same(k) ? V.Phi(k) : V.Psi(k)) : V.C(k);
+              if (kind === 'sinh') return side ? (same(k) ? V.Psi(k) : V.Phi(k)) : V.S(k);
+              throw Error('Unknown factor ' + factor);
+            },
+            result = check(V),
+            expected = parts.reduce((sum, [sign, parts]) => {
+              const product = parts.reduce(
+                (product, factor) =>
+                  product * value(typeof factor === 'function' ? factor(false) : factor),
+                1
+              );
+              return sum + sign * product;
+            }, 0);
+          return Math.abs(result - expected) / Math.max(1, Math.abs(result), Math.abs(expected));
+        });
+      };
+    const i = (k) => (k + 1) % 3,
+      j = (k) => (k + 2) % 3;
+    if (us.length === 1)
+      for (const k of fin) {
+        if (fin.length === 3)
+          law(
+            k,
+            (tex) => Phi(k, tex),
+            (V) => V.Phi(k),
+            [
+              [k < 2 ? -1 : 1, [(tex) => Phi(i(k), tex), (tex) => Phi(j(k), tex)]],
+              [1, [(tex) => Psi(i(k), tex), (tex) => Psi(j(k), tex), (tex) => Ct(k, tex)]],
+            ]
+          );
+        law(
+          k,
+          (tex) => Ct(k, tex),
+          (V) => V.C(k),
+          [
+            [1, [(tex) => Ct(i(k), tex), (tex) => Ct(j(k), tex)]],
+            [
+              k < 2 ? -1 : 1,
+              [(tex) => St(i(k), tex), (tex) => St(j(k), tex), (tex) => Phi(k, tex)],
+            ],
+          ]
+        );
+      }
+    else if (us.length === 2)
+      for (const k of fin) {
+        const first =
+          k === 0
+            ? [
+                [-1, [(tex) => Phi(i(k), tex), (tex) => Phi(j(k), tex)]],
+                [1, [(tex) => Psi(i(k), tex), (tex) => Psi(j(k), tex), (tex) => Ct(k, tex)]],
+              ]
+            : k === 1
+              ? [
+                  [1, [(tex) => Phi(j(k), tex), (tex) => Phi(i(k), tex)]],
+                  [1, [(tex) => Psi(i(k), tex), (tex) => Psi(j(k), tex), (tex) => Ct(k, tex)]],
+                ]
+              : [
+                  [1, [(tex) => Phi(i(k), tex), (tex) => Phi(j(k), tex)]],
+                  [-1, [(tex) => Psi(i(k), tex), (tex) => Psi(j(k), tex), (tex) => Ct(k, tex)]],
+                ];
+        if (fin.length === 3)
+          law(
+            k,
+            (tex) => Phi(k, tex),
+            (V) => V.Phi(k),
+            first
+          );
+        law(
+          k,
+          (tex) => Ct(k, tex),
+          (V) => V.C(k),
+          [
+            [1, [(tex) => Ct(i(k), tex), (tex) => Ct(j(k), tex)]],
+            [
+              k === 1 ? 1 : -1,
+              [(tex) => St(i(k), tex), (tex) => St(j(k), tex), (tex) => Phi(k, tex)],
+            ],
+          ]
+        );
+      }
+    else
+      for (const k of fin) {
+        if (fin.length === 3)
+          law(
+            k,
+            (tex) => Phi(k, tex),
+            (V) => V.Phi(k),
+            [
+              [1, [(tex) => Phi(i(k), tex), (tex) => Phi(j(k), tex)]],
+              [
+                k === 0 ? 1 : -1,
+                [(tex) => Psi(i(k), tex), (tex) => Psi(j(k), tex), (tex) => Ct(k, tex)],
+              ],
+            ]
+          );
+        law(
+          k,
+          (tex) => Ct(k, tex),
+          (V) => V.C(k),
+          [
+            [1, [(tex) => Ct(i(k), tex), (tex) => Ct(j(k), tex)]],
+            [
+              k === 0 ? 1 : -1,
+              [(tex) => St(i(k), tex), (tex) => St(j(k), tex), (tex) => Phi(k, tex)],
+            ],
+          ]
+        );
+      }
+    if (fin.length === 3)
+      add(
+        `${St(0)} / ${Psi(0)} = ${St(1)} / ${Psi(1)} = ${St(2)} / ${Psi(2)}`,
+        `\\frac{${St(0, 1)}}{${Psi(0, 1)}}=\\frac{${St(1, 1)}}{${Psi(1, 1)}}=\\frac{${St(2, 1)}}{${Psi(2, 1)}}`,
+        (s) => {
+          const V = values(s),
+            ratios = [0, 1, 2].map((k) => V.S(k) / V.Psi(k));
+          return (Math.max(...ratios) - Math.min(...ratios)) / Math.max(...ratios.map(Math.abs));
+        }
+      );
+  }
+
   function identities(pattern, crossed, ctx) {
     const p = getPattern(pattern);
     crossed = !!crossed;
@@ -927,22 +1223,14 @@ const GTRI = (() => {
       psiV = (i, s) => (sameType(p, i) ? Math.sinh(s) : Math.cosh(s));
     const rel = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
     const fin = [0, 1, 2].filter((i) => finiteSide(p, i));
+    if (crossed) {
+      crossedIdentityLaws(p, sol, add);
+      return out;
+    }
     if (fin.some((i) => sameType(p, i)))
       add(
         'Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.',
         '\\text{signed sides}',
-        () => 0
-      );
-    if (crossed && p.types.includes('I') && p.name !== 'III')
-      add(
-        "Crossed figure: the laws use the plain convention. At the crossing vertex, the plain angle is π − the figure's interior angle.",
-        '\\text{plain angle}=\\pi-\\text{interior angle}',
-        () => 0
-      );
-    if (p.name === 'UUU' && crossed)
-      add(
-        `Crossed hexagon: g${middle + 1} separates the other two geodesics, so all three sides are negative.`,
-        `g_${middle + 1}\\text{ separates the other two}`,
         () => 0
       );
     for (const i of fin) {
