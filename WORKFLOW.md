@@ -118,6 +118,18 @@ work stops and the owner cannot even see where it stood. Plan a second place to 
 
 Rehearse the switch once before you need it.
 
+### Long-running reviewer sessions
+A reviewer session that runs for days fills its context; the assistant then compacts it into a summary, and
+details get lost or slightly wrong. Treat sessions as a chain instead (the approach of Laura Taalman's
+[LAURA agents](https://mathgrrl.com/hacktastic/laura-agents)):
+1. **Two small files in the synced folder carry everything forward**: a *savepoint* (where things stand: the
+   main commit, the builder's status, open work, rules the owner set) and a *to-do list* (the queue of rounds in
+   order, and tasks waiting on the owner). The reviewer rewrites the savepoint rather than appending to it.
+2. **Start each session by grounding**: read the two files, report where things stand, and continue.
+3. **Hand off before compaction, at a quiet point** (a round just merged, nothing in flight): update both files,
+   end the session, and start a fresh one from them. Old context also costs on every message.
+4. Standing rules from the owner stay in the assistant's memory or the decisions file, where every session sees them.
+
 ## The cycle
 
 1. **Owner asks** for a feature or reports a problem, in plain words.
