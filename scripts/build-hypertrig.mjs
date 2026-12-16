@@ -24,6 +24,11 @@ const regions = [
     '// ==== GTRI DIAGRAM (shared) ====',
     '// ==== END GTRI DIAGRAM (shared) ====',
   ],
+  [
+    'src/shared/gtri-symbolic.js',
+    '// ==== BEGIN SYMBOLIC FORMULAS (HyperTrig only) ====',
+    '// ==== END GTRI SYMBOLIC FORMULAS (HyperTrig only) ====',
+  ],
 ];
 export function assembleHyperTrig(current = fs.readFileSync(file, 'utf8')) {
   let html = expandKatex(current, 'HyperTrig');

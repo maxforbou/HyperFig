@@ -47,14 +47,15 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
 .viewswitch button+button{border-left:1px solid var(--line)}
 .viewswitch button.active{background:var(--sel);color:var(--accent);font-weight:600}
 .tool-tip{position:fixed;z-index:30;pointer-events:none;max-width:260px;padding:4px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px rgba(0,0,0,.18);font-size:11px;line-height:1.3;display:none;white-space:normal}
+.formula-branch{border:1px solid var(--line);border-radius:4px;padding:7px;margin:6px 0}.formula-branch .identity{align-items:start}.formula-branch .identity span{min-width:0;overflow-wrap:anywhere}.formula-branch .katex-display{overflow-x:auto;overflow-y:hidden}.formula-condition{font-size:11px;color:var(--muted);margin:5px 0}.formula-order{margin-bottom:5px}
 </style></head><body>
 <header><a class="brand" href="hyperfig.html" title="Open HyperFig">HyperFig</a><h1>HyperTrig · Generalized triangles</h1><button id="saveBtn" title="Save inputs as JSON">Save</button><button id="loadBtn">Load</button><button id="svgBtn">Export SVG</button><button id="tikzBtn">Export TikZ</button><button id="themeBtn">Dark</button><a id="openHyperFig" href="hyperfig.html">Open in HyperFig</a><a id="helpLink" href="docs.html#gtriangles" target="_blank" rel="noopener">Help</a></header>
 <div id="layout"><aside id="panel">
 <div class="row hint"><span id="dofText"></span><label id="crossedToggle" class="crossed-control" for="crossed"><input id="crossed" type="checkbox"> Crossed</label><span class="crossed-state" id="crossedState" aria-live="polite"></span></div>
 <h2>Data</h2><div class="schematic"><div id="pairNames" class="hint"></div><div class="gtri-data-layout"><div id="gtriPanelDiagram" class="gtri-guide" aria-live="polite"></div><div id="quantityInputs"></div></div></div>
-<div class="hint">Choose Angle for an intersecting vertex or Distance for ultraparallel sides and their common perpendicular. 0 in either mode makes an ideal vertex. π/2 in Angle mode marks a right angle.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
+<div class="hint">Choose Angle for an intersecting vertex or Distance for ultraparallel sides and their common perpendicular. 0 in either mode makes an ideal vertex. π/2 in Angle mode marks a right angle. Greek commands, letters and subscripts are accepted as names for closed-form formulas.<br>Side ∞ is fixed by an ideal endpoint. Blank fields are solved.</div>
 <div id="status" role="status">Enter data, then solve.</div><div class="actions"><button id="solveBtn" class="primary">Solve and draw</button></div>
-<h2>Solutions</h2><div id="solutions" class="hint">No solution computed.</div>
+<h2 id="solutionsHeading">Solutions</h2><div id="solutions" class="hint">No solution computed.</div><h2 id="formulasHeading" hidden>Formulas</h2><div id="formulas" class="hint" hidden></div>
 <div class="preset-heading">Preset patterns</div><div id="patterns" class="patterns"></div>
 <details id="identityDetails"><summary>Identities used</summary><div id="identities"></div></details>
 </aside><section id="view" aria-label="Poincaré disk figure"></section></div>
@@ -2947,6 +2948,718 @@ function viewType(pagePattern,k){return pagePattern[k];}
 function internalPattern(pagePattern,ideal){const isIdeal=k=>ideal&&typeof ideal.has==='function'?ideal.has(k):Array.isArray(ideal)?!!ideal[k]:false;return [...pagePattern].map((t,k)=>isIdeal(k)?'A':t).join('');}
 // The engine's own pattern object for a type triplet the page produced (AII, IAI, ... are not in its list, but
 // its laws only need the types). Named engine patterns are passed through.
+// ==== BEGIN SYMBOLIC FORMULAS (HyperTrig only) ====
+// Closed-form substitution through the same three unified laws as GTRI.lawData.
+// C[i] is a vertex cosine/cosh; C[i+3] is Phi_i, not always cosh(side).
+const GTRISymbolic = (() => {
+  'use strict';
+  const texNames = ['\\alpha', '\\beta', '\\gamma', 'a', 'b', 'c'];
+  const greek = [
+    'alpha',
+    'beta',
+    'gamma',
+    'delta',
+    'epsilon',
+    'zeta',
+    'eta',
+    'theta',
+    'iota',
+    'kappa',
+    'lambda',
+    'mu',
+    'nu',
+    'xi',
+    'omicron',
+    'pi',
+    'rho',
+    'sigma',
+    'tau',
+    'upsilon',
+    'phi',
+    'chi',
+    'psi',
+    'omega',
+  ];
+  const E = (kind, args, tex, evaluate) => ({ kind, args, tex, evaluate });
+  const is = (x, kind) => x && x.kind === kind;
+  const number = (x) =>
+    E(
+      'number',
+      [x],
+      () => ({ tex: String(x) }),
+      () => x
+    );
+  const zero = number(0),
+    one = number(1);
+  const variable = (key) =>
+    E(
+      'variable',
+      [key],
+      () => ({ tex: key === 'Vx' ? 'x' : key === 'Vy' ? 'y' : key }),
+      (env) => env[key]
+    );
+  function name(key) {
+    let base = key.replace(/_.*$/, '');
+    if (greek.includes(base.replace(/^\\/, ''))) base = '\\' + base.replace(/^\\/, '');
+    const tex = key.includes('_') ? base + '_{' + key.slice(key.indexOf('_') + 1) + '}' : base;
+    return E(
+      'name',
+      [key],
+      () => ({ tex }),
+      (env) => env[key]
+    );
+  }
+  const evaluate = (x, env = {}) => (x ? x.evaluate(env.input || env) : NaN);
+  const sum = (...xs) => {
+    if (xs.some((x) => !x)) return null;
+    let n = 0;
+    const kept = xs.filter((x) => {
+      if (is(x, 'number')) {
+        n += x.args[0];
+        return false;
+      }
+      return true;
+    });
+    if (n) kept.push(number(n));
+    if (!kept.length) return zero;
+    if (kept.length === 1) return kept[0];
+    return E(
+      'sum',
+      kept,
+      (s) => ({
+        tex: kept
+          .map((x) => (is(x, 'neg') ? x.tex(s).tex : '(' + x.tex(s).tex + ')'))
+          .join(is(kept[0], 'neg') ? ' + ' : ' + ')
+          .replaceAll('+ -', '- '),
+      }),
+      (env) => kept.reduce((a, x) => a + evaluate(x, env), 0)
+    );
+  };
+  const neg = (x) =>
+    is(x, 'number')
+      ? number(-x.args[0])
+      : E(
+          'neg',
+          [x],
+          (s) => ({ tex: '-\\left(' + x.tex(s).tex + '\\right)' }),
+          (env) => -evaluate(x, env)
+        );
+  const sub = (a, b) => sum(a, neg(b));
+  const mul = (...xs) => {
+    if (xs.some((x) => !x)) return null;
+    let n = 1;
+    const kept = xs.filter((x) => {
+      if (is(x, 'number')) {
+        n *= x.args[0];
+        return false;
+      }
+      return true;
+    });
+    if (n === 0) return zero;
+    if (n !== 1) kept.unshift(number(n));
+    if (!kept.length) return one;
+    if (kept.length === 1) return kept[0];
+    return E(
+      'mul',
+      kept,
+      (s) => ({ tex: kept.map((x) => '\\left(' + x.tex(s).tex + '\\right)').join('\\,') }),
+      (env) => kept.reduce((a, x) => a * evaluate(x, env), 1)
+    );
+  };
+  const div = (a, b) => {
+    if (!a || !b) return null;
+    if (is(a, 'number') && a.args[0] === 0) return zero;
+    return E(
+      'div',
+      [a, b],
+      (s) => ({ tex: '\\frac{' + a.tex(s).tex + '}{' + b.tex(s).tex + '}' }),
+      (env) => evaluate(a, env) / evaluate(b, env)
+    );
+  };
+  const power = (a, n) => {
+    if (n === 0) return one;
+    if (n === 1) return a;
+    if (is(a, 'number')) return number(a.args[0] ** n);
+    return E(
+      'power',
+      [a, n],
+      (s) => ({ tex: '\\left(' + a.tex(s).tex + '\\right)^{' + n + '}' }),
+      (env) => evaluate(a, env) ** n
+    );
+  };
+  const pow2 = (x) => power(x, 2);
+  const sqrt = (x) =>
+    E(
+      'sqrt',
+      [x],
+      (s) => ({ tex: '\\sqrt{' + x.tex(s).tex + '}' }),
+      (env) => Math.sqrt(evaluate(x, env))
+    );
+  const abs = (x) =>
+    is(x, 'number')
+      ? number(Math.abs(x.args[0]))
+      : E(
+          'abs',
+          [x],
+          (s) => ({ tex: '\\left|' + x.tex(s).tex + '\\right|' }),
+          (env) => Math.abs(evaluate(x, env))
+        );
+  const definition = (key, expression) =>
+    E(
+      'definition',
+      [expression, key],
+      (scope) => ({ tex: scope?.expandDefinitions ? expression.tex(scope).tex : key }),
+      (env) => evaluate(expression, env)
+    );
+  const mathNames = { arccos: 'acos', arccosh: 'acosh', arcsin: 'asin', arsinh: 'asinh' };
+  const fn = (kind, x) =>
+    E(
+      kind,
+      [x],
+      (s) => ({ tex: '\\' + kind + '\\left(' + x.tex(s).tex + '\\right)' }),
+      (env) => Number(Math[mathNames[kind] || kind](evaluate(x, env)))
+    );
+  function literal(text) {
+    const original = String(text).trim();
+    const tex = original.replace(
+      /\*|[A-Za-z]+/g,
+      (word) =>
+        ({
+          acosh: '\\operatorname{arccosh}',
+          asinh: '\\operatorname{arsinh}',
+          acos: '\\arccos',
+          asin: '\\arcsin',
+          cosh: '\\cosh',
+          sinh: '\\sinh',
+          cos: '\\cos',
+          sin: '\\sin',
+          sqrt: '\\sqrt',
+          pi: '\\pi',
+          log: '\\log',
+          '*': '\\,',
+        })[word] || word
+    );
+    return E(
+      'verbatim',
+      [original],
+      () => ({ tex: '\\left(' + tex + '\\right)' }),
+      (env) => env.$text?.[original]
+    );
+  }
+  const sameType = (p, i) => p.types[(i + 1) % 3] === p.types[(i + 2) % 3];
+  const finiteSide = (p, i) => p.types[(i + 1) % 3] !== 'A' && p.types[(i + 2) % 3] !== 'A';
+  const epsilon = (p, i) => (p.types[i] === 'U' ? number(-1) : one);
+  function psi(p, law, side, C) {
+    const same = sameType(p, side),
+      sign = same && law.sideSigns[side] < 0 ? -1 : 1;
+    return E(
+      'psi',
+      [C[side + 3], same ? -1 : 1, sign],
+      (s) => ({
+        tex:
+          (sign < 0 ? '-' : '') +
+          '\\sqrt{' +
+          C[side + 3].tex(s).tex +
+          '^2' +
+          (same ? '-1' : '+1') +
+          '}',
+      }),
+      (env) => sign * Math.sqrt(evaluate(C[side + 3], env) ** 2 + (same ? -1 : 1))
+    );
+  }
+  function sigma(p, vertex, C) {
+    const Ck = C[vertex],
+      type = p.types[vertex];
+    if (type === 'A') return zero;
+    if (type === 'I' && is(Ck, 'number') && Ck.args[0] === 1) return zero;
+    if (type === 'I' && is(Ck, 'number') && Ck.args[0] === 0) return one;
+    const sign = type === 'I' ? -1 : 1;
+    return E(
+      'sigma',
+      [Ck, sign],
+      (s) => ({
+        tex:
+          '\\sqrt{' + (sign < 0 ? '1-' : '') + Ck.tex(s).tex + '^2' + (sign > 0 ? '-1' : '') + '}',
+      }),
+      (env) => Math.sqrt(sign > 0 ? evaluate(Ck, env) ** 2 - 1 : 1 - evaluate(Ck, env) ** 2)
+    );
+  }
+  function substitute(x, replacements) {
+    if (is(x, 'name') || is(x, 'variable'))
+      return Object.prototype.hasOwnProperty.call(replacements, x.args[0])
+        ? replacements[x.args[0]]
+        : x;
+    if (['number', 'verbatim', 'rightAngle'].includes(x.kind)) return x;
+    if (x.kind === 'definition') return definition(x.args[1], substitute(x.args[0], replacements));
+    if (x.kind === 'psi' || x.kind === 'sigma') {
+      const first = substitute(x.args[0], replacements);
+      if (x.kind === 'psi')
+        return E(
+          'psi',
+          [first, x.args[1], x.args[2] || 1],
+          (s) => ({
+            tex:
+              (x.args[2] < 0 ? '-' : '') +
+              x.tex(s).tex.replace(x.args[0].tex(s).tex, first.tex(s).tex).replace(/^-/, ''),
+          }),
+          (env) => (x.args[2] || 1) * Math.sqrt(evaluate(first, env) ** 2 + x.args[1])
+        );
+      return E(
+        'sigma',
+        [first, x.args[1]],
+        (s) => ({ tex: x.tex(s).tex.replace(x.args[0].tex(s).tex, first.tex(s).tex) }),
+        (env) =>
+          Math.sqrt(x.args[1] > 0 ? evaluate(first, env) ** 2 - 1 : 1 - evaluate(first, env) ** 2)
+      );
+    }
+    const args = x.args.map((a) => (a && typeof a === 'object' ? substitute(a, replacements) : a));
+    switch (x.kind) {
+      case 'sum':
+        return sum(...args);
+      case 'neg':
+        return neg(args[0]);
+      case 'mul':
+        return mul(...args);
+      case 'div':
+        return div(args[0], args[1]);
+      case 'power':
+        return power(args[0], args[1]);
+      case 'sqrt':
+        return sqrt(args[0]);
+      case 'abs':
+        return abs(args[0]);
+      case 'rightAngle':
+      case 'verbatim':
+      case 'number':
+        return x;
+      default:
+        return fn(x.kind, args[0]);
+    }
+  }
+  function depends(x, key) {
+    if ((is(x, 'name') || is(x, 'variable')) && x.args[0] === key) return true;
+    return x.args.some((a) => a && typeof a === 'object' && depends(a, key));
+  }
+  function initial(p, law, given) {
+    const C = Array(6).fill(null),
+      values = Array(6).fill(null);
+    for (let i = 0; i < 6; i++) {
+      const q = given[i];
+      if (!q) continue;
+      const x = q.kind === 'symbol' ? name(q.name) : literal(q.text ?? String(q.value));
+      values[i] = x;
+      if (i < 3 && p.types[i] === 'A') C[i] = one;
+      else if (i < 3 && p.types[i] === 'I' && q.kind !== 'symbol' && Math.abs(q.value) < 1e-12)
+        C[i] = one;
+      else if (
+        i < 3 &&
+        p.types[i] === 'I' &&
+        q.kind !== 'symbol' &&
+        Math.abs(q.value - Math.PI / 2) < 1e-12
+      )
+        C[i] = zero;
+      else if (i < 3)
+        C[i] = mul(
+          number(law.vertexSigns[i] * (law.supplements.has(i) ? -1 : 1)),
+          fn(p.types[i] === 'I' ? 'cos' : 'cosh', x)
+        );
+      else C[i + 0] = C[i];
+      if (i >= 3)
+        C[i] = mul(number(law.sideSigns[i - 3]), fn(sameType(p, i - 3) ? 'cosh' : 'sinh', x));
+    }
+    return {
+      C,
+      values,
+      names: given.map((q) => q?.name || ''),
+      numericValues: given.every((q) => !q || Number.isFinite(q.value)),
+    };
+  }
+  // Return Phi_i from the second law, or kappa_i from the dual first law.
+  function forward(p, law, input) {
+    const C = input.slice(),
+      order = [];
+    for (let round = 0; round < 12; round++) {
+      let changed = false;
+      const put = (i, x) => {
+        if ((i < 3 && p.types[i] === 'A') || C[i] || !x) return;
+        C[i] = x;
+        order.push(i);
+        changed = true;
+      };
+      for (let i = 0; i < 3; i++) {
+        if (!finiteSide(p, i)) continue;
+        const j = (i + 1) % 3,
+          k = (i + 2) % 3;
+        if (!C[i + 3] && C[i] && C[j] && C[k])
+          put(i + 3, div(sum(C[i], mul(C[j], C[k])), mul(sigma(p, j, C), sigma(p, k, C))));
+        if (!C[i] && C[j] && C[k] && C[i + 3] && (!C[j + 3] || !C[k + 3]))
+          put(i, sum(neg(mul(C[j], C[k])), mul(sigma(p, j, C), sigma(p, k, C), C[i + 3])));
+        if (!C[i] && C[i + 3] && C[j + 3] && C[k + 3])
+          put(
+            i,
+            div(
+              sub(mul(C[j + 3], C[k + 3]), mul(epsilon(p, i), C[i + 3])),
+              mul(psi(p, law, j, C), psi(p, law, k, C))
+            )
+          );
+        if (!C[i + 3] && C[i] && C[j + 3] && C[k + 3])
+          put(
+            i + 3,
+            mul(
+              epsilon(p, i),
+              sub(mul(C[j + 3], C[k + 3]), mul(psi(p, law, j, C), psi(p, law, k, C), C[i]))
+            )
+          );
+        // A missing adjacent side also occurs inside its own Psi in the
+        // first law. That is a quadratic, so it belongs to the indirect path.
+      }
+      if (!changed) break;
+    }
+    return { C, order };
+  }
+  function residuals(p, law, C) {
+    const equations = [];
+    for (let i = 0; i < 3; i++) {
+      if (!finiteSide(p, i) || [C[i], C[i + 3]].some((x) => !x)) continue;
+      const j = (i + 1) % 3,
+        k = (i + 2) % 3;
+      if (C[j] && C[k]) {
+        equations.push(
+          sub(C[i + 3], div(sum(C[i], mul(C[j], C[k])), mul(sigma(p, j, C), sigma(p, k, C))))
+        );
+        if (C[j + 3] && C[k + 3])
+          equations.push(
+            sub(
+              mul(epsilon(p, i), C[i + 3]),
+              sub(mul(C[j + 3], C[k + 3]), mul(psi(p, law, j, C), psi(p, law, k, C), C[i]))
+            )
+          );
+      }
+    }
+    return equations;
+  }
+  function rowsFor(p, law, base, C, order, context) {
+    return [...new Set(order)]
+      .filter((i) => !base.C[i] && C[i] && (i < 3 ? p.types[i] !== 'A' : finiteSide(p, i - 3)))
+      .map((i) => {
+        let x = C[i],
+          inverse;
+        if (i < 3 && p.types[i] === 'I') {
+          const signed = law.supplements.has(i) ? neg(x) : x;
+          inverse = law.supplements.has(i)
+            ? sub(number(Math.PI), fn('arccos', x))
+            : fn('arccos', x);
+          x = signed;
+        } else inverse = fn(i < 3 || sameType(p, i - 3) ? 'arccosh' : 'arsinh', abs(x));
+        const value = evaluate(inverse, context);
+        const transform = i < 3 && p.types[i] === 'I' ? x : abs(x);
+        return {
+          index: i,
+          name: texNames[i],
+          expression: x,
+          transformTex:
+            (i < 3 && p.types[i] === 'I'
+              ? '\\cos'
+              : i < 3 || sameType(p, i - 3)
+                ? '\\cosh'
+                : '\\sinh') +
+            '\\left(' +
+            texNames[i] +
+            '\\right)=' +
+            transform.tex(context).tex,
+          inverseTex: texNames[i] + '=' + inverse.tex(context).tex,
+          expandedTex: texNames[i] + '=' + inverse.tex({ ...context, expandDefinitions: true }).tex,
+          tex: '$$' + texNames[i] + '=' + inverse.tex(context).tex + '$$',
+          value,
+          rawValue: evaluate(x, context),
+        };
+      });
+  }
+  function makeResult(p, law, base, C, order, context, extra = {}) {
+    const rows = rowsFor(p, law, base, C, order, context);
+    const values = base.values.map(
+      (x, i) => rows.find((r) => r.index === i)?.value ?? evaluate(x, context)
+    );
+    const branch = {
+      order,
+      rows,
+      values,
+      condition: extra.condition || '',
+      definitions: extra.definitions || [],
+      linearLimit: extra.linearLimit,
+      law,
+    };
+    const complete = C.every((x, i) =>
+      i < 3 ? p.types[i] === 'A' || x : !finiteSide(p, i - 3) || x
+    );
+    if (!complete || (base.numericValues && rows.some((r) => !Number.isFinite(r.value))))
+      return null;
+    return branch;
+  }
+  function quadraticDomain(p, law, index, root) {
+    const x = root.tex().tex,
+      same = index >= 3 && sameType(p, index - 3);
+    let result =
+      index < 3
+        ? p.types[index] === 'I'
+          ? '-1<' + x + '<1'
+          : '1<' + abs(root).tex().tex
+        : same
+          ? '1<' + abs(root).tex().tex
+          : x + '\\neq 0';
+    if (index >= 3)
+      result += law.sideSigns[index - 3] < 0 ? ',\\qquad ' + x + '<0' : ',\\qquad 0<' + x;
+    return result;
+  }
+  function universalQuadratics(p, law, base, context) {
+    const vertices = base.C.slice(0, 3)
+        .map((x, i) => (x ? i : -1))
+        .filter((i) => i >= 0),
+      sides = [0, 1, 2].filter((i) => finiteSide(p, i) && base.C[i + 3]),
+      branches = [],
+      definitions = [];
+    const aux = (label, expression) => {
+      const used = new Set([...base.names, ...definitions.map((d) => d.name)]);
+      let name = label;
+      for (let k = 0; used.has(name); k++) name = label + '_' + k;
+      definitions.push({ name, expression, tex: name + '=' + expression.tex(context).tex });
+      return definition(name, expression);
+    };
+    let index = -1,
+      candidates,
+      seed,
+      unsquared,
+      linearLimit;
+    if (vertices.length === 2 && sides.length === 1 && vertices.includes(sides[0])) {
+      // Q1: C_h C_u - P_g S_h S_u = -C_g.
+      const g = sides[0],
+        h = vertices.find((i) => i !== g),
+        u = 3 - g - h;
+      const Ch = base.C[h],
+        Cg = base.C[g],
+        Pg = base.C[g + 3],
+        Sh = sigma(p, h, base.C);
+      const eta = p.types[u] === 'I' ? 1 : -1;
+      const R = aux('R', sum(pow2(Ch), mul(number(eta), pow2(Pg), pow2(Sh))));
+      const D = aux(
+        'D',
+        sub(mul(pow2(Ch), pow2(Cg)), mul(R, sub(pow2(Cg), mul(number(eta), pow2(Pg), pow2(Sh)))))
+      );
+      candidates = [-1, 1].map((sign) => ({
+        root: div(sum(neg(mul(Ch, Cg)), mul(number(sign), sqrt(D))), R),
+        discriminant: D,
+        R,
+      }));
+      linearLimit = div(
+        sub(mul(number(eta), pow2(Pg), pow2(Sh)), pow2(Cg)),
+        mul(number(2), Ch, Cg)
+      );
+      index = u;
+      seed = (root) => {
+        const C = base.C.slice();
+        C[u] = root;
+        return C;
+      };
+      unsquared = (X) =>
+        Ch.tex(context).tex +
+        X.tex(context).tex +
+        '-' +
+        Pg.tex(context).tex +
+        '\\,' +
+        Sh.tex(context).tex +
+        '\\,' +
+        sqrt(sum(number(eta), mul(number(-eta), pow2(X)))).tex(context).tex +
+        '=-' +
+        Cg.tex(context).tex;
+    } else if (vertices.length === 1 && sides.length === 2 && sides.includes(vertices[0])) {
+      // Q2: P_u P_v - C_g Q_u Q_v = epsilon_g P_g.
+      const g = vertices[0],
+        v = [0, 1, 2].find((i) => i !== g && !sides.includes(i)),
+        u = 3 - g - v;
+      const Pg = base.C[g + 3],
+        Pu = base.C[u + 3],
+        Cg = base.C[g],
+        Qu = psi(p, law, u, base.C);
+      const eps = epsilon(p, g),
+        delta = sameType(p, v) ? 1 : -1;
+      const R = aux('R', sub(pow2(Pu), mul(pow2(Cg), pow2(Qu))));
+      const D = aux(
+        'D',
+        sub(mul(pow2(Pg), pow2(Pu)), mul(R, sum(pow2(Pg), mul(number(delta), pow2(Cg), pow2(Qu)))))
+      );
+      candidates = [-1, 1].map((sign) => ({
+        root: div(sum(mul(eps, Pg, Pu), mul(number(sign), sqrt(D))), R),
+        discriminant: D,
+        R,
+      }));
+      linearLimit = div(
+        sum(pow2(Pg), mul(number(delta), pow2(Cg), pow2(Qu))),
+        mul(number(2), eps, Pg, Pu)
+      );
+      index = v + 3;
+      seed = (root) => {
+        const C = base.C.slice();
+        C[v + 3] = root;
+        return C;
+      };
+      unsquared = (X) => {
+        const C = base.C.slice();
+        C[v + 3] = X;
+        return (
+          Pu.tex(context).tex +
+          X.tex(context).tex +
+          '-' +
+          Cg.tex(context).tex +
+          '\\,' +
+          Qu.tex(context).tex +
+          '\\,' +
+          psi(p, law, v, C).tex(context).tex +
+          '=' +
+          mul(eps, Pg).tex(context).tex
+        );
+      };
+    }
+    if (index < 0) return [];
+    for (const { root, discriminant, R } of candidates) {
+      const sharedDefinitions = [...definitions];
+      const X = aux('X', root),
+        C = seed(X),
+        filled = forward(p, law, C);
+      const conditions = [
+        discriminant.tex(context).tex + '\\geq 0',
+        R.tex(context).tex + '\\neq 0',
+        quadraticDomain(p, law, index, X),
+        unsquared(X),
+        '1-C_0^2-C_1^2-C_2^2-2C_0C_1C_2<0',
+      ];
+      if (p.name === 'III') conditions.push('\\alpha+\\beta+\\gamma<\\pi');
+      const branch = makeResult(p, law, base, filled.C, [index, ...filled.order], context, {
+        condition: conditions.join(',\\qquad '),
+        definitions: [
+          ...sharedDefinitions,
+          { name: X.args[1], expression: X, tex: X.args[1] + '=' + X.args[0].tex(context).tex },
+        ],
+        linearLimit: {
+          expression: linearLimit,
+          tex:
+            R.tex(context).tex +
+            '=0:\\qquad ' +
+            X.tex(context).tex +
+            '=' +
+            linearLimit.tex(context).tex,
+          value: evaluate(linearLimit, context),
+        },
+      });
+      if (branch) branches.push(branch);
+    }
+    return branches;
+  }
+  function solveOne(p, law, base, context) {
+    const direct = forward(p, law, base.C);
+    const directResult = makeResult(p, law, base, direct.C, direct.order, context);
+    if (directResult) return [directResult];
+    return universalQuadratics(p, law, base, context);
+  }
+  function laws(p, crossed, given) {
+    const plain = { supplements: new Set(), vertexSigns: [1, 1, 1], sideSigns: [1, 1, 1] };
+    if (!crossed) return [plain];
+    const result = [];
+    if (p.name === 'UUU')
+      for (let middle = 0; middle < 3; middle++)
+        result.push({
+          ...plain,
+          middle,
+          vertexSigns: [0, 1, 2].map((i) => (i === middle ? -1 : 1)),
+          sideSigns: [-1, -1, -1],
+        });
+    else if (p.name === 'IIU' || p.name === 'IUU')
+      for (const [cross, negative] of p.name === 'IIU'
+        ? [
+            [0, 1],
+            [1, 0],
+          ]
+        : [
+            [0, 1],
+            [0, 2],
+          ])
+        result.push({
+          ...plain,
+          supplements: new Set([cross]),
+          sideSigns: [0, 1, 2].map((i) => (i === negative ? -1 : 1)),
+        });
+    else if (p.name === 'IAU')
+      result.push({ ...plain, supplements: new Set([0]), sideSigns: [1, -1, 1] });
+    else if (p.name === 'AUU')
+      result.push({ ...plain, vertexSigns: [1, -1, 1], sideSigns: [-1, 1, 1] });
+    else if (p.name === 'AAU') result.push({ ...plain, vertexSigns: [1, 1, -1] });
+    return result;
+  }
+  function solve(pattern, crossed, given) {
+    const p = typeof pattern === 'string' ? { name: pattern, types: [...pattern] } : pattern;
+    const context = {
+      input: {
+        ...Object.fromEntries(
+          given
+            .map((q) =>
+              q && q.kind === 'symbol' && Number.isFinite(q.value) ? [q.name, q.value] : null
+            )
+            .filter(Boolean)
+        ),
+        $text: Object.fromEntries(
+          given
+            .filter((q) => q && q.kind !== 'symbol')
+            .map((q) => [q.text ?? String(q.value), q.value])
+        ),
+      },
+    };
+    const branches = [];
+    for (const law of laws(p, crossed, given)) {
+      const base = initial(p, law, given);
+      const found = solveOne(p, law, base, context);
+      branches.push(...found);
+      // Every allowed crossed convention must be considered. An inverse-squared
+      // root may be invalid in one convention but valid in another.
+    }
+    const unique = [];
+    for (const branch of branches) {
+      const key = branch.rows.map((r) => r.inverseTex).join(';');
+      if (!unique.some((b) => b.rows.map((r) => r.inverseTex).join(';') === key))
+        unique.push(branch);
+    }
+    if (unique.length)
+      return {
+        ok: true,
+        kind: unique.length > 1 ? 'law branches' : 'direct',
+        order: unique[0].order,
+        branches: unique,
+      };
+    return {
+      ok: false,
+      error: 'No closed-form solution was found from the unified cosine and sine laws.',
+    };
+  }
+  function parseName(text) {
+    return /^(?:[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)?|\\[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)?|[α-ωΑ-Ωϐϑϕϖϱςϵϝ](?:_[A-Za-z0-9]+)?)$/.test(
+      String(text).trim()
+    );
+  }
+  const _test = {
+    number,
+    variable,
+    sum,
+    mul,
+    sub,
+    pow2,
+    power,
+    substitute,
+    evaluate,
+    depends,
+    literal,
+  };
+  return { solve, parseName, texNames, _test };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = GTRISymbolic;
+// ==== END GTRI SYMBOLIC FORMULAS (HyperTrig only) ====
 function enginePatternForDisplay(types){if(types&&Array.isArray(types.types))return types;const name=[...types].join('');if(GTRI.patterns.find(p=>p.name===name))return name;
  return {name,types:[...types],ideal:[...types].filter(t=>t==='A').length,dof:3-[...types].filter(t=>t==='A').length,crossable:[...types].includes('U')};}
 // Which engine figure draws a type triplet the engine does not name: keep the number of U vertices (the figure's
@@ -2992,7 +3705,7 @@ function serializeState(state){const out={version:1,pattern:state.pattern,crosse
  if(state.pagePattern!==undefined)out.pagePattern=state.pagePattern;
  if(state.ideal!==undefined&&state.ideal.length)out.ideal=[...state.ideal];
  return JSON.stringify(out,null,2);}
-let currentPattern='UUU',solutions=[],selected=0,currentFigure=null,decimals=6,lastSolve=null;
+let currentPattern='UUU',solutions=[],selected=0,currentFigure=null,decimals=6,lastSolve=null,symbolicResult=null;
 // Spec 3e: pairs whose angle (I) or distance (U) the person set to 0; they are asymptotic and count as data.
 let idealPairs=new Set();
 function pagePatternOf(v){return PAGE_PATTERNS.includes(v)?v:'III';}
@@ -3144,7 +3857,7 @@ function pattern(){return pagePatternDef();}
 function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)?'0':null;
  const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
 function quantityName(i){return i<3?vertexNames[i]:sideNames[i-3];}
-function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;renderSolutions();renderFigure();}
+function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;symbolicResult=null;renderSolutions();renderFormulas();renderFigure();}
 function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();host.dataset.pattern=(window.crossedOn?'×':'')+name;try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn,{figure:currentFigure&&currentFigure.pattern===name?currentFigure:null});GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
 function refreshPanel(){const previousQuantities=[...document.querySelectorAll('.quantity')].reduce((out,input)=>(out[input.dataset.i]=input.value,out),{});const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossedState').textContent=window.crossedOn?'crossed figure':'';$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
  for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false" title="0 = asymptotic (ideal), π/2 = right angle">`;const input=row.lastChild;input.classList.add('vertex-value');input.dataset.gdFeature=GTRIDiagram.NAMES[i];row.classList.add('quantity-row');row.dataset.quantityIndex=String(i);
@@ -3153,10 +3866,53 @@ function refreshPanel(){const previousQuantities=[...document.querySelectorAll('
   input.oninput=()=>{input.dataset.source=input.value;let value=null;if(i<3&&input.value.trim()){try{value=evaluateFormula(input.value);}catch(e){}}
    if(i<3){const zero=value!==null&&Math.abs(value)<1e-12,right=value!==null&&Math.abs(value-Math.PI/2)<=1e-12&&currentPattern[i]==='I'&&!zero;if(zero!==idealPairs.has(i))setIdealPair(i,zero);if(right)rightAngles.add(i);else rightAngles.delete(i);}checkInputs();renderSolutions();renderIdentities();renderGtriPanelDiagram();};host.appendChild(row);}
  checkInputs();renderSolutions();renderIdentities();renderGtriPanelDiagram();}
+function symbolicMode() {
+  const result={active:false,count:idealPairs.size,names:0,values:Array(6).fill(null),entries:Array(6).fill(null)};
+  for(const input of document.querySelectorAll('.quantity')){
+    const i=Number(input.dataset.i),text=input.value.trim();
+    if(!text||fixedQuantity(i))continue;
+    try{result.values[i]=evaluateFormula(text);result.count++;}catch(e){if(GTRISymbolic.parseName(text)){result.names++;result.entries[i]={kind:'symbol',name:text,value:text};result.count++;}}
+  }
+  for(const k of idealPairs)result.entries[k]={kind:'number',text:'0',value:0};
+  result.active=result.count===3&&result.names>0;
+  return result;
+}
+function symbolicGiven(){const mode=symbolicMode(),given=Array(6).fill(null);for(let i=0;i<6;i++){if(mode.entries[i])given[i]=mode.entries[i];else if(mode.values[i]!==null)given[i]={kind:'number',text:document.querySelector(`#q${i}`).value,value:mode.values[i]};else if(idealPairs.has(i))given[i]={kind:'number',text:'0',value:0};}return given;}
+function renderFormulas(){
+  const mode=symbolicMode(),host=$('formulas'),heading=$('formulasHeading');host.hidden=!mode.active;heading.hidden=!mode.active;$('solutionsHeading').hidden=mode.active;$('solveBtn').textContent=mode.active?'Solve formulas':'Solve and draw';$('openHyperFig').disabled=mode.active;host.replaceChildren();symbolicResult=null;if(!mode.active)return;
+  const data=symbolicGiven();let result;try{result=GTRISymbolic.solve(enginePatternFor(internalOfPage()),!!window.crossedOn,data);}catch(e){result={ok:false,error:e.message};}symbolicResult=result;
+  $('status').className=result.ok?'ok':'error';$('status').textContent=result.ok?'Symbolic formulas; enter numbers to draw.':result.error;
+  if(!result.ok){host.textContent=result.error;currentFigure=null;return;}
+  const labels=GTRISymbolic.texNames;
+  result.branches.forEach((branch,index)=>{
+    const div=document.createElement('div');div.className='solution formula-branch';div.dataset.branch=String(index+1);
+    const order=document.createElement('div');order.className='hint formula-order';order.textContent=(result.branches.length>1?`Branch ${index+1} of ${result.branches.length}: `:'')+'first '+branch.order.map(i=>labels[i]).join(', then ');div.appendChild(order);
+    if(branch.definitions?.length){const definitions=document.createElement('div');definitions.className='formula-definitions';katex.render(branch.definitions.map(d=>d.tex).join(',\\qquad '),definitions,{displayMode:true,throwOnError:false});div.appendChild(definitions);}
+    branch.rows.forEach(row=>{
+      const item=document.createElement('div');item.className='identity formula-row';
+      const math=document.createElement('span');const latex=row.transformTex+'\\qquad '+row.inverseTex;katex.render(latex,math,{displayMode:true,throwOnError:false});
+      item.appendChild(math);
+      const copy=document.createElement('button');copy.textContent='Copy LaTeX';copy.onclick=()=>copyText((branch.definitions||[]).map(d=>d.tex).concat(latex).join('\\qquad '),copy);item.appendChild(copy);div.appendChild(item);
+    });
+    if(index===0&&branch.linearLimit){const limit=document.createElement('div');limit.className='formula-condition';limit.textContent='Linear limiting case: ';katex.render(branch.linearLimit.tex,limit,{displayMode:false,throwOnError:false});div.appendChild(limit);}
+    if(branch.condition){const condition=document.createElement('div');condition.className='formula-condition';condition.textContent='valid when ';const math=document.createElement('span');condition.appendChild(math);katex.render(branch.condition,math,{displayMode:false,throwOnError:false});div.appendChild(condition);}
+    const full=branch.rows.map(row=>row.expandedTex||row.inverseTex).join('\\qquad ');
+    if(full.length<1800){
+      const details=document.createElement('details');details.className='formula-full';
+      const summary=document.createElement('summary');summary.textContent='Fully substituted form';details.appendChild(summary);
+      const copy=document.createElement('button');copy.textContent='Copy LaTeX';copy.onclick=()=>copyText(full,copy);
+      const all=document.createElement('div');katex.render(full,all,{displayMode:true,throwOnError:false});
+      details.append(all,copy);div.appendChild(details);
+    }
+    if(!branch.rows.length){const note=document.createElement('div');note.className='hint';note.textContent='The given quantities determine this figure; no free side quantities remain.';div.appendChild(note);}
+    host.appendChild(div);
+  });
+  currentFigure=null;
+}
 function numericInputs(allowPartial=false){const values=Array(6).fill(null),strings=Array(6).fill(null);for(const i of idealPairs)values[i]=0,strings[i]='0';for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i),text=input.value.trim();if(!text||fixedQuantity(i))continue;try{values[i]=evaluateFormula(text);strings[i]=text;input.style.borderColor='';}catch(e){input.style.borderColor='#b42318';if(!allowPartial)throw Error(`${quantityName(i)}: ${e.message}`);}}return {values,strings};}
-function checkInputs(){const p=pattern();let count=idealPairs.size;for(const input of document.querySelectorAll('.quantity')){if(input.value.trim()&&!fixedQuantity(Number(input.dataset.i))){try{evaluateFormula(input.value);count++;}catch(e){}}}for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i);if(!fixedQuantity(i)&&!input.value.trim())input.disabled=count>=p.dof;}if(count===p.dof){const r=pageSolve(currentPattern,idealPairs,numericInputs(true).values,!!window.crossedOn);solutions=(r.solutions||[]).map(x=>solutionForPage(x,currentPattern,idealPairs));}else solutions=[];$('dofText').textContent=`Fill exactly ${p.dof}: ${count} entered.`;}
+function checkInputs(){const p=pattern(),mode=symbolicMode();let count=idealPairs.size;count=mode.count;for(const input of document.querySelectorAll('.quantity')){const i=Number(input.dataset.i);if(!fixedQuantity(i)&&!input.value.trim())input.disabled=count>=p.dof;}if(count===p.dof&&!mode.active){const r=pageSolve(currentPattern,idealPairs,numericInputs(true).values,!!window.crossedOn);solutions=(r.solutions||[]).map(x=>solutionForPage(x,currentPattern,idealPairs));}else solutions=[];$('dofText').textContent=`Fill exactly ${p.dof}: ${count} entered.`;renderFormulas();if(mode.active)renderFigure();}
 function offerAlternative(result){const alt=result.alternative;if(!alt)return;const name=(alt.crossed?'×':'')+currentPattern,b=document.createElement('button');b.id='switchAlternative';b.className='link';b.textContent=`Switch to ${name}`;b.onclick=()=>{setCrossed(!!alt.crossed);setPickerButton(name);if(alt.crossingVertex!=null)$(`q${alt.crossingVertex}`).value=fmt(alt.vertices[alt.crossingVertex]);solveAndDraw();};$('status').append(document.createTextNode(' '),b);}
-function solveAndDraw(revealSolution=false){try{const p=pattern(),input=numericInputs();$('status').className='';const result=pageSolve(currentPattern,idealPairs,input.values,!!window.crossedOn);lastSolve=result;if(!result.ok){solutions=[];currentFigure=null;$('status').className='error';$('status').textContent=result.error;offerAlternative(result);renderSolutions();renderFigure();return;}$('status').className='ok';$('status').textContent=`${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;solutions=result.solutions.map(x=>solutionForPage(x,currentPattern,idealPairs));selected=Math.min(selected,solutions.length-1);renderSolutions(input.strings);renderIdentities();drawSelected();if(revealSolution)showFirstSolution();}catch(e){currentFigure=null;renderFigure();$('status').className='error';$('status').textContent=e.message;}}
+function solveAndDraw(revealSolution=false){if(symbolicMode().active){currentFigure=null;renderFormulas();renderFigure();return;}try{const p=pattern(),input=numericInputs();$('status').className='';const result=pageSolve(currentPattern,idealPairs,input.values,!!window.crossedOn);lastSolve=result;if(!result.ok){solutions=[];currentFigure=null;$('status').className='error';$('status').textContent=result.error;offerAlternative(result);renderSolutions();renderFigure();return;}$('status').className='ok';$('status').textContent=`${result.solutions.length} solution${result.solutions.length===1?'':'s'} · ${result.method}`;solutions=result.solutions.map(x=>solutionForPage(x,currentPattern,idealPairs));selected=Math.min(selected,solutions.length-1);renderSolutions(input.strings);renderIdentities();drawSelected();if(revealSolution)showFirstSolution();}catch(e){currentFigure=null;renderFigure();$('status').className='error';$('status').textContent=e.message;}}
 function fmt(v){return Number.isFinite(v)?Number(v).toFixed(decimals):v===Infinity?'∞':String(v);}
 function fmtAngle(v,tex=false){const exact=GTRI.formatPiFraction(v,tex);return exact===null?fmt(v):exact;}
 function solutionType(s,a=basisPattern()){if(s.type!=='crossed')return 'plain';if(a==='UUU'&&s.middle!=null)return `crossed · line ${sideNames[s.middle]} separates the other two`;return `crossed · crossing vertex ${s.crossingVertex!=null?vertexNames[s.crossingVertex]:'—'}`;};
@@ -3224,7 +3980,7 @@ function drawSelected(){if(!solutions.length)return;const sol=solutions[selected
  f.solutionType=sol.type;f.crossingVertex=sol.crossingVertex;f.crossed=!!sol.crossed;f.displayQuantities=sol.crossed?GTRI.displayQuantities(sol):[...sol.quantities];currentFigure=f;renderFigure();renderGtriPanelDiagram();}
 
 function syncExportAvailability(){for(const id of['svgBtn','tikzBtn'])$(id).disabled=!currentFigure;}
-function renderFigure(){const host=$('view');syncExportAvailability();if(!currentFigure){host.innerHTML='<svg viewBox="0 0 640 640"><circle cx="320" cy="320" r="280" fill="none" stroke="currentColor" opacity=".25"/><text x="320" y="320" text-anchor="middle" fill="currentColor" opacity=".55">Solve data to draw a generalized triangle</text></svg>';return;}{const theme=document.documentElement.dataset.theme||'light';host.innerHTML=viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),false,theme):figureSVG(currentFigure,Number($('rotate').value),false,theme);}HyperMathLabels.refresh(host);}
+function renderFigure(){const host=$('view');syncExportAvailability();if(!currentFigure){const message=symbolicMode().active?'Enter numbers to draw':'Solve data to draw a generalized triangle';host.innerHTML=`<svg viewBox="0 0 640 640"><circle cx="320" cy="320" r="280" fill="none" stroke="currentColor" opacity=".25"/><text x="320" y="320" text-anchor="middle" fill="currentColor" opacity=".55">${message}</text></svg>`;return;}{const theme=document.documentElement.dataset.theme||'light';host.innerHTML=viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),false,theme):figureSVG(currentFigure,Number($('rotate').value),false,theme);}HyperMathLabels.refresh(host);}
 function displayFigureQuantities(f){return f.displayQuantities||GTRI.displayQuantities(f);}
 function displayFigureTexts(f){const q=displayFigureQuantities(f),out={};for(let k=0;k<3;k++){const key=vertexNames[k],value=f.pattern[k]==='I'?fmtAngle(q[k]):fmt(q[k]);out[key]=`${key}=${value}`;}for(let i=0;i<3;i++){const key=sideNames[i];out[key]=`${key}=${Number.isFinite(q[3+i])?fmt(q[3+i]):'∞'}`;}return out;}
 function displayFigureTex(f,k,side=false){const q=displayFigureQuantities(f);return `${HyperMathLabels.texName(side?sideNames[k]:vertexNames[k])} = ${texMathValue(q[k+(side?3:0)],!side&&f.pattern[k]==='I')}`;}
@@ -3297,7 +4053,7 @@ function initTooltips(){const tip=document.createElement('div');tip.id='hyperTri
  document.addEventListener('pointerover',e=>{const t=target(e.target);if(t&&t!==anchor)queue(t);});document.addEventListener('pointerout',e=>{if(target(e.target)&&!target(e.relatedTarget))hide();});document.addEventListener('focusin',e=>show(target(e.target)));document.addEventListener('focusout',e=>{if(target(e.target))hide();});document.addEventListener('pointerdown',hide);document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});window.addEventListener('blur',hide);window.addEventListener('resize',hide);}
 const initialTheme=preferredTheme();document.documentElement.dataset.theme=initialTheme;$('themeBtn').textContent=initialTheme==='dark'?'Light':'Dark';
 try{$('identityDetails').open=localStorage.getItem('hypertrig.identitiesOpen')==='1';}catch(e){}$('identityDetails').addEventListener('toggle',()=>{try{localStorage.setItem('hypertrig.identitiesOpen',$('identityDetails').open?'1':'0');}catch(e){}});
-initTooltips();setCrossed(false);setPickerButton('UUU');currentPattern='UUU';buildPatterns();refreshPanel();$('openHyperFig').onclick=e=>{e.preventDefault();const input=numericInputs(true),data={variant:(window.crossedOn?'×':'')+currentPattern,pattern:currentPattern,crossed:!!window.crossedOn,ideal:[...idealPairs],given:input.strings};window.open('hyperfig.html#gtri='+encodeURIComponent(JSON.stringify(data)),'_blank','noopener');};$('solveBtn').onclick=()=>solveAndDraw(true);$('svgBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.svg',exportFigureSVG(currentFigure,Number($('rotate').value)),'image/svg+xml');};$('tikzBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.tex',viewModel==='klein'?tikzKlein(currentFigure,Number($('rotate').value)):tikz(currentFigure,Number($('rotate').value)),'text/plain');};$('themeBtn').onclick=()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('hyperfig.theme',dark?'dark':'light');}catch(e){}$('themeBtn').textContent=dark?'Light':'Dark';renderFigure();};$('rotate').oninput=()=>{$('angleValue').textContent=$('rotate').value+'°';renderFigure();};
+initTooltips();setCrossed(false);setPickerButton('UUU');currentPattern='UUU';buildPatterns();refreshPanel();$('openHyperFig').onclick=e=>{e.preventDefault();const input=numericInputs(true),data={variant:(window.crossedOn?'×':'')+currentPattern,pattern:currentPattern,crossed:!!window.crossedOn,ideal:[...idealPairs],given:input.strings};if(!symbolicMode().active)window.open('hyperfig.html#gtri='+encodeURIComponent(JSON.stringify(data)),'_blank','noopener');};$('solveBtn').onclick=()=>solveAndDraw(true);$('svgBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.svg',exportFigureSVG(currentFigure,Number($('rotate').value)),'image/svg+xml');};$('tikzBtn').onclick=()=>{if(currentFigure)download('generalized-triangle.tex',viewModel==='klein'?tikzKlein(currentFigure,Number($('rotate').value)):tikz(currentFigure,Number($('rotate').value)),'text/plain');};$('themeBtn').onclick=()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('hyperfig.theme',dark?'dark':'light');}catch(e){}$('themeBtn').textContent=dark?'Light':'Dark';renderFigure();};$('rotate').oninput=()=>{$('angleValue').textContent=$('rotate').value+'°';renderFigure();};
  function setView(v){viewModel=v==='klein'?'klein':'poincare';$('viewPoincare').classList.toggle('active',viewModel==='poincare');$('viewKlein').classList.toggle('active',viewModel==='klein');$('viewPoincare').setAttribute('aria-pressed',viewModel==='poincare'?'true':'false');$('viewKlein').setAttribute('aria-pressed',viewModel==='klein'?'true':'false');$('modelBadge').textContent=viewModel==='klein'?'Klein model':'Poincaré disk';renderFigure();}
  $('crossed').onchange=()=>setCrossed($('crossed').checked);syncCrossedControl();$('viewPoincare').onclick=()=>setView('poincare');$('viewKlein').onclick=()=>setView('klein');$('saveBtn').onclick=saveState;$('loadBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const s=GTRI.parseState(reader.result);
  // An internal pattern becomes the page pattern it belongs to, with its A vertices as ideal pairs (spec 3e).
