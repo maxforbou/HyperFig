@@ -17,7 +17,8 @@ function transformFunction(o) {
       t = val(o.angle);
     return (z) => H.rotatePoint(z, a, t);
   }
-  const g = resolve(o.parents[1]).geo,
+  const reference = resolve(o.parents[1]),
+    g = reference.directedGeo || reference.geo,
     d = val(o.distance);
   return (z) => H.translatePoint(z, g, d);
 }
@@ -172,7 +173,8 @@ function linkedImage(src, isoId, n) {
     parents: [src.id, isoId],
     isometryId: isoId,
     power: n,
-    sourceType: src.type,
+    // Preserve the semantic source through repeated copy-of-copy transforms.
+    sourceType: src.sourceType || src.type,
     label: primeLabel(src.label, n),
     style: src.style,
     override: src.override ? JSON.parse(JSON.stringify(src.override)) : undefined,

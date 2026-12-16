@@ -403,6 +403,7 @@ function changeCoronas(delta) {
   }
 }
 const CONTEXT_ITEMS = [
+  () => coordinateGridContextItem(),
   {
     id: 'colour',
     label: 'Stroke colour',

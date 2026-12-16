@@ -247,7 +247,34 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
-const gtriLabelPlacementCaches = new WeakMap();
+const gtriLabelPlacementCaches = new WeakMap(),
+  gtriTextMetricCache = new Map();
+function gtriTextMetrics(o, custom, d, font, scale) {
+  const tex = custom?.tex || gtriTexMeasurement(o, d),
+    text = custom?.text || gtriPlainMeasurement(o, d),
+    key = JSON.stringify([tex, text, font, scale]);
+  if (gtriTextMetricCache.has(key)) return gtriTextMetricCache.get(key);
+  let box = document
+    .querySelector(`#labelLayer .tex-measure[data-measure-label="${o.id}"]`)
+    ?.getBoundingClientRect();
+  if (!box || !(box.width > 0 && box.height > 0)) {
+    const scratch = document.createElement('div');
+    scratch.className = 'tex-overlay tex-measure';
+    scratch.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-size:${font}px;white-space:nowrap`;
+    applyKatex(scratch, { tex });
+    document.body.appendChild(scratch);
+    box = scratch.getBoundingClientRect();
+    scratch.remove();
+  }
+  const metrics = {
+    width: Math.max(1, box.width) / scale,
+    height: Math.max(1, box.height) / scale,
+  };
+  gtriTextMetricCache.set(key, metrics);
+  if (gtriTextMetricCache.size > 300)
+    gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
+  return metrics;
+}
 function gtriLabelLayout(o, d, tex) {
   if (!o.gtriName || !o.groupId) return null;
   const controller = objectById(o.groupId);
@@ -262,9 +289,19 @@ function gtriLabelLayout(o, d, tex) {
   for (const x of measures) {
     const data = measureData(x);
     if (data.path?.length > 1) boundary.push(data.path);
+    if (data.kind === 'angle' && x.show && x.visible && layerOK(x))
+      for (const path of angleDecorationPaths(
+        data,
+        x.rightAngleMark,
+        usesRightAngleSquare(x, data),
+        gtriRightAngleHidden(x, data)
+      ))
+        if (path.length > 1) boundary.push(path);
     const custom = measurementCustomLabel(x, data),
       text = custom?.text || gtriPlainMeasurement(x, data),
       font = annotationPaint(x).labelSize || 12,
+      metrics = gtriTextMetrics(x, custom, data, font, scale),
+      paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2),
       position = x.labelOffset
         ? (() => {
             const f = measurementLabelFrame(x, data);
@@ -281,17 +318,50 @@ function gtriLabelLayout(o, d, tex) {
       tangents: data.tangents,
       arcRadius: data.arcRadius,
       path: data.path,
-      width: (String(text).length * font * 0.58 + 4) / scale,
-      height: (font * 1.2) / scale,
+      width: Math.max(metrics.width, paperMetrics.width),
+      height: Math.max(metrics.height, paperMetrics.height),
+      paperWidth: paperMetrics.width,
+      paperHeight: paperMetrics.height,
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
     });
+  }
+  for (const marker of state.objects.filter(
+    (x) =>
+      x.groupId === controller.id &&
+      x.type === 'rightAngleMarker' &&
+      x.show &&
+      x.visible &&
+      layerOK(x)
+  )) {
+    const data = measureData(marker);
+    for (const path of angleDecorationPaths(
+      data,
+      marker.rightAngleMark,
+      true,
+      gtriRightAngleHidden(marker, data)
+    ))
+      if (path.length > 1) boundary.push(path);
   }
   // Hidden values still define the figure's boundary, but only shown values participate in layout.
   const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
   let cached = gtriLabelPlacementCaches.get(controller);
   if (!cached || cached.key !== key) {
-    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [];
+    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
+      carrierCrossings = [],
+      carriers = [0, 1, 2].map((i) => {
+        const carrier = state.objects.find(
+          (x) => x.groupId === controller.id && x.partKey === 'g' + i
+        );
+        return carrier && resolve(carrier.id)?.geo;
+      });
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++) {
+        if (!carriers[i] || !carriers[j]) continue;
+        const q = H.geodesicIntersection(carriers[i], carriers[j]);
+        if (q && H.abs(q) < 1 - 1e-8 && !carrierCrossings.some((p) => H.abs2(H.sub(p, q)) < 1e-18))
+          carrierCrossings.push(q);
+      }
     cached = {
       key,
       layout: GTRIDiagram.placeLabels({
@@ -299,26 +369,28 @@ function gtriLabelLayout(o, d, tex) {
         labels,
         boundary,
         vertices,
+        crossings: carrierCrossings,
       }),
     };
     gtriLabelPlacementCaches.set(controller, cached);
   }
-  // Paper dimensions change only the label boxes used for collision/crop accounting.
-  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  // One conservative search owns both views. It uses the larger of the actual canvas and
+  // paper extents, then returns each output's true box at the very same model centre.
   if (tex) {
     const screen = gtriLabelLayout(o, d, false),
       positions = { ...screen.positions },
       boxes = {};
-    for (const [key, box] of Object.entries(cached.layout.boxes)) {
-      const centre = positions[key];
-      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    for (const label of labels) {
+      const centre = positions[label.key];
+      if (centre)
+        boxes[label.key] = GTRIDiagram.labelBox(centre, label.paperWidth, label.paperHeight);
     }
     return {
-      ...cached.layout,
+      ...screen,
       positions,
       boxes,
-      placed: cached.layout.placed.map((entry) =>
-        positions[entry.label.key]
+      placed: screen.placed.map((entry) =>
+        boxes[entry.label.key]
           ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
           : entry
       ),
@@ -366,7 +438,11 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
 function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
-  const math = text.replace(/^\$([\s\S]*)\$$/, '$1');
+  const vertex = GTRI_VERTEX_NAMES.indexOf(o.gtriName),
+    math =
+      vertex >= 0 && text === o.gtriName
+        ? GTRI_TEX_NAMES[vertex]
+        : text.replace(/^\$([\s\S]*)\$$/, '$1');
   if (!o.annotateName) return { text, tex: '$' + math + '$' };
   const value = annotationText(
     null,

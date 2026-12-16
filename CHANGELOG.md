@@ -13,7 +13,18 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 - Generalized triangles now show crossed identities in the figure’s own positive angles, common-perpendicular lengths and side lengths. The plain-law substitution flips cosh at the geometric crossed vertex and C for every side, with finite-only equations after ideal vertices; plain identities and solvers remain unchanged.
 
 - Generalized-triangle TikZ keeps the exact canvas model centre in natural-scale and computed-width output across all four models; paper font scaling affects collision and crop bounds only. Crossed and plain region fills use the same effective colour and opacity in TikZ, SVG and PNG.
+### Changed
+- Geodesics are directed from the first defining point P to the second Q, with arrowheads on construction and orientation-sensitive tools, literal point-name hints, and positive translations moving P→Q. Legacy scenes migrate their signed translation and point-at-distance expressions so existing figures keep their positions, while Fermi grids and reflections retain their geometry.
+- Coordinate-grid controls now use words that vary with the grid: Radius step, Circles, Rays and Start angle; Offset step, Step along axis/horocycle, Offsets or Horocycles per side, and Cross-geodesics or Geodesics per side. Object inspectors, context menus and documentation use the same labels without symbolic abbreviations.
+- Tilings, coordinate grids and one-shot triangle-group surfaces return to Select after a successful build, leaving the new object selected. Polar/Fermi/horocyclic inputs debounce typed expressions but update number spinners immediately, with shared geometry caches for previews and completed objects.
+
+### Added
+- Direct regular and triangle tilings have live centre and direction points. Their geometry follows defining-point dragging, coexists with dragging other objects and supports ordinary pan/undo behaviour.
+- Band-model grids and other curved paths use explicit circle and geodesic equations, adaptive 0.3-pixel screen-space subdivision and visible-chart clipping, with matching canvas, SVG, PDF and TikZ samples. Numerical helpers expose the exact circle residual, band distance and positive-root geodesic formulas.
+
 ### Fixed
+- Stick figures keep their hidden defining points hidden during ordinary selection; clicking, dragging, transforming and deleting any part acts on the whole figure, with only Edit figure points revealing joints. Repeated translations can reselect the intended axis through a copied group and compose numerically by distance, including undo/redo.
+- Generalized-triangle labels use actual typeset extents and avoid other labels, angle arcs, I-vertex and U-foot right-angle squares, and full-carrier crossing points with identical placement on canvas and in exports, while preserving centre equality in natural and computed-width TikZ.
 - Crossed generalized triangles now have one consistent fill over both lobes in HyperFig and HyperTrig exports. Every displayed crossed side value is the positive measured polygon length in the Solutions table, diagrams, measurement and Objects panels, and all exports; solver signs remain internal.
 
 ## [1.0.0] - 2026-12-15

@@ -408,6 +408,15 @@ function parseGroupWord(domain, text) {
     normalized: normalized.map((k) => (k < 0 ? '-' : '') + Math.abs(k)).join(' '),
   };
 }
+function tilingPlacementTransform(o) {
+  if (!o.parents?.[0]) return null;
+  const centre = resolve(o.parents[0])?.point;
+  if (!centre) return null;
+  const guide = o.parents[1] && resolve(o.parents[1])?.point,
+    local = guide && H.mobiusMinus(guide, centre),
+    angle = local && H.abs(local) > 1e-12 ? Math.atan2(local.y, local.x) : 0;
+  return (z) => H.mobiusPlus(centre, H.rot(z, angle));
+}
 function regularTilingResult(o) {
   const p = objectNumber(o.p),
     q = objectNumber(o.q),
@@ -415,11 +424,16 @@ function regularTilingResult(o) {
     turn = tilingRotation(o, domain),
     base = rotateTilingData(
       o.layers !== undefined
-        ? H.regularTiling(p, q, objectNumber(o.layers))
+        ? cachedRegularTiling(p, q, objectNumber(o.layers))
         : H.seedTessellation(p, q, o.depth),
       turn
     );
-  if (!domain || domain.length < 3 || o.fillDomain === false) return base;
+  if (!domain || domain.length < 3 || o.fillDomain === false) {
+    const map = domain ? null : tilingPlacementTransform(o);
+    return map
+      ? transformResult({ kind: 'tessellation', tessellation: base }, map).tessellation
+      : base;
+  }
   const meets = (tile) => geodesicPolygonsMeet(tile, domain),
     source = base.layers || [base.polygons],
     layers = source.map((layer) => layer.filter(meets));

@@ -532,7 +532,7 @@
       segments = [];
     for (const path of boundary)
       for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
-    const crossings = [];
+    const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
     for (let i = 0; i < boundary.length; i++)
       for (let j = i + 1; j < boundary.length; j++)
         for (let a = 0; a + 1 < boundary[i].length; a++)
@@ -914,6 +914,7 @@
     figureLabelPlacement,
     labelBox,
     boxesOverlap,
+    boxSegmentDistance,
     placementGeoSamples,
     diskCarrierTangent,
   };

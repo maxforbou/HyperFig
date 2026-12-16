@@ -13,6 +13,10 @@ function nextToolInstruction() {
     case 'geodesic':
     case 'segment':
     case 'bisector':
+      if (tool === 'geodesic' && n === 1) {
+        const p = objectById(steps[0]);
+        return `Direction is from ${p?.label || 'P'} to Q: choose the second point.`;
+      }
       return n === 1
         ? 'Now click the second point.'
         : n
@@ -107,7 +111,12 @@ function nextToolInstruction() {
         : 'Click the object to rotate.';
     case 'translate':
       return n
-        ? 'Now click the axis geodesic; enter a signed distance above if needed.'
+        ? (() => {
+            const axis = state.objects.find((o) => o.type === 'geodesic' && o.parents.length >= 2),
+              p = axis && objectById(axis.parents[0]),
+              q = axis && objectById(axis.parents[1]);
+            return `Positive translation is from ${p?.label || 'P'} to ${q?.label || 'Q'}. Choose the axis geodesic; enter a signed distance above if needed.`;
+          })()
         : 'Click the object to translate.';
     case 'measure':
       return measureHintInstruction();
@@ -272,6 +281,7 @@ function updateToolOptions() {
   strip.setAttribute('aria-hidden', String(!any));
   strip.dataset.tool = tool;
   strip.setAttribute('aria-hidden', 'false');
+  syncGridOptionLabels();
   syncGtriDiagramPanel();
 }
 function tilingCount(id, text, error = false) {
@@ -290,13 +300,46 @@ function tilingInputExpr(id) {
   tilingInputNumber(id);
   return H.parseExpr($(id).value);
 }
+const tilingPreviewGeometryCache = new Map();
+function cachedTilingGeometry(kind, args, make) {
+  const key = kind + ':' + args.join(',');
+  if (tilingPreviewGeometryCache.has(key)) {
+    const value = tilingPreviewGeometryCache.get(key);
+    tilingPreviewGeometryCache.delete(key);
+    tilingPreviewGeometryCache.set(key, value);
+    return value;
+  }
+  const value = make();
+  tilingPreviewGeometryCache.set(key, value);
+  if (tilingPreviewGeometryCache.size > 12)
+    tilingPreviewGeometryCache.delete(tilingPreviewGeometryCache.keys().next().value);
+  return value;
+}
+function cachedRegularTiling(p, q, layers) {
+  return cachedTilingGeometry('regular', [p, q, layers], () => H.regularTiling(p, q, layers));
+}
+function cachedTriangleTiling(p, q, r, layers) {
+  return cachedTilingGeometry('triangle', [p, q, r, layers], () =>
+    H.triangleTiling(p, q, r, layers)
+  );
+}
+function finishOneShotBuilder(o) {
+  if (!o || !objectById(o.id)) return;
+  if (!['tiling', 'coordinateGrid', 'fundamental'].includes(tool)) return;
+  const id = o.id,
+    confirmation = $('toolInstruction')?.textContent || '';
+  setTool('select');
+  selected = new Set([id]);
+  if (confirmation) toolInstruction(confirmation);
+  schedule();
+}
 function updateTilingOptions() {
   if (!$('tessCount') || !$('triCount')) return;
   try {
     const p = tilingInputNumber('tessP'),
       q = tilingInputNumber('tessQ'),
       layers = tilingInputNumber('tessLayers'),
-      t = H.regularTiling(p, q, layers);
+      t = cachedRegularTiling(p, q, layers);
     tilingCount('tessCount', t.polygons.length.toLocaleString() + ' polygons');
   } catch (e) {
     tilingCount('tessCount', e.message, true);
@@ -306,7 +349,7 @@ function updateTilingOptions() {
       q = tilingInputNumber('triQ'),
       r = tilingInputNumber('triR'),
       layers = tilingInputNumber('triLayers'),
-      t = H.triangleTiling(p, q, r, layers);
+      t = cachedTriangleTiling(p, q, r, layers);
     tilingCount(
       'triCount',
       t.triangles.length.toLocaleString() +
@@ -317,6 +360,7 @@ function updateTilingOptions() {
   } catch (e) {
     tilingCount('triCount', e.message, true);
   }
+  if (tool === 'tiling') schedule();
 }
 function initTools() {
   $('app').appendChild($('side'));

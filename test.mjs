@@ -99,6 +99,7 @@ function githubTestAnnotation(kind, title, message) {
   else console.log(line);
 }
 function test(name, fn) {
+  if (process.env.HF_TEST_FILTER && !name.includes(process.env.HF_TEST_FILTER)) return;
   const run = () =>
     (async () => {
       let timer;
@@ -4214,6 +4215,8 @@ else {
           delete scene.parameters;
           delete scene.valueLabels;
           delete scene.latex;
+          delete scene.orientedGeodesics;
+          for (const object of scene.objects || []) delete object.directedPtoQ;
           return JSON.stringify(scene);
         };
       assert(
@@ -8844,6 +8847,8 @@ else {
           (await page.inputValue('#triR')) === '4',
         'inputs are not sorted after construction'
       );
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTrianglesMode');
       await page.fill('#triP', '3');
       await page.fill('#triQ', '3');
       await page.fill('#triR', '3');
@@ -9468,7 +9473,9 @@ else {
           .map((x) => x.id),
       }));
       assert(
-        filtered.tools.length === 1 && filtered.tools[0] === 'tool-horocycle',
+        filtered.tools.length === 2 &&
+          filtered.tools.includes('tool-horocycle') &&
+          filtered.tools.includes('tool-coordinateGrid'),
         'tool filtering: ' + JSON.stringify(filtered)
       );
       assert(
@@ -12389,7 +12396,14 @@ else {
       id = await latest();
       expected = await page.evaluate(
         ([iso, z]) =>
-          ISO.apply(ISO.translation(resolve(objectById(iso).parents[0]).geo, -0.5), H.C(...z)),
+          ISO.apply(
+            ISO.translation(
+              resolve(objectById(iso).parents[0]).directedGeo ||
+                resolve(objectById(iso).parents[0]).geo,
+              -0.5
+            ),
+            H.C(...z)
+          ),
         [id, [0, 0.1]]
       );
       near(await map(id, [0, 0.1]), expected, 'axis and typed signed distance');
@@ -13563,8 +13577,9 @@ else {
       );
       const result = await page.evaluate(() => ({
         message: document.getElementById('toolInstruction').textContent,
-        layers: val(HyperFig.state.objects[0].layers),
-        polygons: resolve(HyperFig.state.objects[0].id).tessellation.polygons.length,
+        layers: val(HyperFig.state.objects.find((o) => o.type === 'tessellation').layers),
+        polygons: resolve(HyperFig.state.objects.find((o) => o.type === 'tessellation').id)
+          .tessellation.polygons.length,
       }));
       assert(
         !result.message.includes('[object'),
@@ -14310,7 +14325,7 @@ else {
           preset: 'klein',
           p: '7',
           q: '3',
-          labels: 14,
+          labels: 16,
           layers: [1, 7, 21, 28],
           tiles: 57,
           manual: 8,
@@ -14320,7 +14335,7 @@ else {
           preset: 'bolza',
           p: '8',
           q: '3',
-          labels: 8,
+          labels: 10,
           layers: [1, 8, 8],
           tiles: 17,
           manual: 9,
@@ -14542,7 +14557,11 @@ else {
         assert(
           out.labels === cfg.labels &&
             JSON.stringify(out.sideLabels) === JSON.stringify(cfg.numbers.map(String)),
-          cfg.preset + ' paper side labels: ' + JSON.stringify(out.sideLabels)
+          cfg.preset +
+            ' paper side labels: count=' +
+            out.labels +
+            ' values=' +
+            JSON.stringify(out.sideLabels)
         );
         assert(
           out.count === cfg.tiles &&
@@ -15293,6 +15312,7 @@ else {
           HyperFig.state.nextId = 1;
           renderCache.clear();
         });
+        await page.click('[data-tool="fundamental"]');
         await page.selectOption('#domainPreset', 'known');
         await page.selectOption('#triangleGenus', String(genus));
         await page.selectOption('#triangleSurface', id);
@@ -15675,6 +15695,8 @@ else {
         ['T3.3', 3, 'Picard'],
         ['T4.2', 4, 'Bring'],
       ]) {
+        await page.click('[data-tool="fundamental"]');
+        await page.selectOption('#domainPreset', 'known');
         await page.selectOption('#triangleGenus', String(genus));
         await page.selectOption('#triangleSurface', id);
         assert(
@@ -16045,6 +16067,9 @@ else {
         'standard 4g-gon is available for new constructions: ' + JSON.stringify(result)
       );
       close(result.area, 4 * Math.PI, 1e-8, 'standard 4g area');
+      await page.click('[data-tool="fundamental"]');
+      await page.selectOption('#domainPreset', 'known');
+      await page.selectOption('#knownFamily', 'regularPolygon');
       await page.fill('#domainGenus', '6');
       await page.locator('#domainGenus').press('Tab');
       assert(
@@ -18814,7 +18839,9 @@ else {
           await page.waitForFunction(() => HyperFig.state.objects.length > 0);
           const result = await page.evaluate((kind) => {
             const os = HyperFig.state.objects,
-              o = os.at(-1),
+              o = os.find(
+                (object) => object.type === (kind === 'domainSurface' ? 'fundamental' : kind)
+              ),
               r = resolve(o.id);
             if (kind === 'coordinateGrid')
               return { kind: o.type, points: [pointValue(os[0])], history: history.length };
@@ -18935,7 +18962,12 @@ else {
       await page.locator('[data-group-letter="a"]').first().click();
       assert(
         (await page.locator('#groupWordInput').inputValue()).endsWith(' a'),
-        'clicking a side letter inserts it into the axis word'
+        'clicking a side letter inserts it into the axis word: ' +
+          JSON.stringify({
+            value: await page.locator('#groupWordInput').inputValue(),
+            selected: await page.evaluate(() => [...selected]),
+            panel: await page.locator('#groupPanel').textContent(),
+          })
       );
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -19534,8 +19566,10 @@ else {
       await page.click('[data-tool="geodesic"]');
       await round96bClick(page, [0.2, 0.15]);
       assert(
-        (await page.locator('#toolInstruction').textContent()) === 'Now click the second point.',
-        'intermediate snapping retains the correct next-point instruction'
+        /^Direction is from .+ to Q: choose the second point\.$/.test(
+          await page.locator('#toolInstruction').textContent()
+        ),
+        'intermediate snapping retains the directed next-point instruction'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -22776,6 +22810,7 @@ else {
       ])
         await page.fill('#' + id, value);
       await page.click('#tessPlaceCentre');
+      await page.click('[data-tool="tiling"]');
       await page.click('#tilingTrianglesMode');
       for (const [id, value] of [
         ['triP', '2'],
@@ -26058,8 +26093,15 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
     await round104SettleView(page);
     const centre = await page.evaluate(() => {
-      const r = document.getElementById('canvas').getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        tiling = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
+        points = resolve(tiling.id).tessellation.polygons[1],
+        z = points.reduce(
+          (q, p) => ({ x: q.x + p.x / points.length, y: q.y + p.y / points.length }),
+          { x: 0, y: 0 }
+        ),
+        p = toScreen(z);
+      return { x: r.x + p.x, y: r.y + p.y };
     });
     await page.click('[data-tool="select"]');
     await page.mouse.click(centre.x, centre.y, { button: 'right' });
@@ -26069,7 +26111,9 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
       'a right-click in a tile interior opens its parent tiling menu'
     );
     await page.click('[data-ctx="add-corona"]');
-    await page.waitForFunction(() => objectById('o1').layers.v === 4);
+    await page.waitForFunction(
+      () => HyperFig.state.objects.find((o) => o.type === 'tessellation').layers.v === 4
+    );
     await page.click('#tab-group');
     const fields = await page.locator('#groupPanel label').evaluateAll((labels) =>
       labels
@@ -26090,7 +26134,9 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
     );
     await page.mouse.click(centre.x, centre.y, { button: 'right' });
     await page.click('[data-ctx="remove-corona"]');
-    await page.waitForFunction(() => objectById('o1').layers.v === 3);
+    await page.waitForFunction(
+      () => HyperFig.state.objects.find((o) => o.type === 'tessellation').layers.v === 3
+    );
     await page.waitForFunction(() =>
       [...document.querySelectorAll('#groupPanel label')].some(
         (label) =>
@@ -26580,8 +26626,15 @@ test('Round 115 {7,3} corona menu opens in under 200 ms from three through five 
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
     await round104SettleView(page);
     const centre = await page.evaluate(() => {
-      const r = document.getElementById('canvas').getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      const r = document.getElementById('canvas').getBoundingClientRect(),
+        tiling = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
+        points = resolve(tiling.id).tessellation.polygons[1],
+        z = points.reduce(
+          (q, p) => ({ x: q.x + p.x / points.length, y: q.y + p.y / points.length }),
+          { x: 0, y: 0 }
+        ),
+        p = toScreen(z);
+      return { x: r.x + p.x, y: r.y + p.y };
     });
     await page.click('[data-tool="select"]');
     await page.evaluate(() => {
@@ -26687,6 +26740,7 @@ test('Round 115 Perpendicular and Horocycle previews use exact temporary geometr
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const ids = await round115PreviewFixture(page);
+    await round104SettleView(page);
     const count = await page.evaluate(() => state.objects.length),
       historyBefore = await page.evaluate(() => history.length);
     let p = await round115Cursor(page, ids.point, true);
@@ -26993,6 +27047,10 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
       return { A: A.id, B: B.id, C: C.id, BA: BA.id, BC: BC.id };
     });
   };
+  const settleFixture = async (ids) => {
+    await round104SettleView(page);
+    return ids;
+  };
   const measureVertexCurves = async (ids) => {
     await page.click('[data-tool="measure"]');
     await page.selectOption('#measureMode', 'angle');
@@ -27006,7 +27064,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const model of ['disk', 'klein', 'halfplane', 'band']) {
-      let ids = await fixture(model);
+      let ids = await settleFixture(await fixture(model));
       const three = await round115Measure(page, [ids.C, ids.B, ids.A]);
       assert(
         JSON.stringify(three.parents) === JSON.stringify([ids.C, ids.B, ids.A]),
@@ -27096,7 +27154,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
         model + ' legacy and polygon placements unchanged'
       );
 
-      ids = await fixture(model);
+      ids = await settleFixture(await fixture(model));
       if (model === 'klein') {
         const picked = await page.evaluate((id) => {
           const [a, b] = resolve(id).geo.endpoints,
@@ -27166,7 +27224,7 @@ test('Round 117 Point at distance uses the typed exact distance in its preview',
     await page.waitForSelector('[data-preview="atDistance"]', { state: 'attached' });
     const preview = await page.evaluate(({ point, geo }) => {
       const node = document.querySelector('[data-preview="atDistance"]'),
-        f = H.canonical(resolve(geo).geo),
+        f = H.canonical(resolve(geo).directedGeo || resolve(geo).geo),
         a = f.phi(resolve(point).point),
         t = Math.tanh(H.artanh(a.x) + Math.acosh(2) / 2),
         expected = toScreen(f.inv(H.C(t, 0)));
@@ -29040,7 +29098,15 @@ async function round122TransformAndCheck(page, fixture, mode) {
             actual.center ||
             actual.points?.[0] ||
             actual.geo?.endpoints[0];
-        return { id: src.id, error: H.abs(H.sub(target, expected(point))) };
+        const orientedExpected =
+          mode === 'translate' && resolve(image.parents[1])?.geo
+            ? H.translatePoint(
+                point,
+                resolve(image.parents[1]).directedGeo || resolve(image.parents[1]).geo,
+                0.4
+              )
+            : expected(point);
+        return { id: src.id, error: H.abs(H.sub(target, orientedExpected)) };
       });
       return {
         groupCount: state.objects.filter((o) => o.sourceGroup === fixture.source).length,
@@ -32095,7 +32161,9 @@ test('Round 128 real label dragging survives solve and keeps centre-anchored exp
       () => document.querySelectorAll('#labelLayer .tex-measure').length === 6
     );
     await page.locator('[data-tool="select"]').click();
+    await waitForInteraction(page);
     await page.evaluate(() => document.fonts.ready);
+    await waitForInteraction(page);
     const setup = await page.evaluate(() => {
       const controller = state.objects.find((o) => o.type === 'gtri'),
         measurement = state.objects.find((o) => o.gtriName === 'α');
@@ -32350,6 +32418,734 @@ for (const [scope, name] of [
   ['interaction', 'target persistence, fallback, dragging, undo and visibility'],
 ])
   test(`Round 126b ${name}`, () => round126bCheck(scope));
+
+// ---- Round 129: real interaction, directed transforms, responsive previews and paint geometry ----
+test('Round 129 real pointer drags move tiling parents and whole stick figures only', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round104SettleView(page);
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTrianglesMode');
+    await page.fill('#triLayers', '1');
+    await round124Click(page, H.C());
+    const setup = await page.evaluate(() => {
+      const tiling = state.objects.find((o) => o.type === 'triangleTiling');
+      return {
+        id: tiling.id,
+        centre: tiling.parents[0],
+        direction: tiling.parents[1],
+        before: resolve(tiling.id).tiling.triangles[0].points,
+      };
+    });
+    assert(
+      await page.evaluate((id) => tool === 'select' && selected.has(id), setup.id),
+      'a completed tiling is selected by Select'
+    );
+    const centrePoint = await round122ObjectPoint(page, setup.centre);
+    const oldCentre = await page.evaluate((id) => resolve(id).point, setup.centre);
+    await page.mouse.move(centrePoint.x, centrePoint.y);
+    await page.mouse.down();
+    await page.mouse.move(centrePoint.x + 70, centrePoint.y + 24, { steps: 10 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    const moved = await page.evaluate(
+      (id) => ({
+        centre: resolve(objectById(id).parents[0]).point,
+        points: resolve(id).tiling.triangles[0].points,
+      }),
+      setup.id
+    );
+    assert(H.dist(oldCentre, moved.centre) > 0.15, 'actual pointer moves the defining centre');
+    assert(
+      JSON.stringify(setup.before) !== JSON.stringify(moved.points),
+      'tiling follows its parent'
+    );
+    assert(
+      H.dist(moved.centre, moved.points[2]) < 1e-9,
+      'the seed vertex follows that exact centre'
+    );
+    await page.keyboard.press('Control+z');
+    close((await page.evaluate((id) => resolve(id).point, setup.centre)).x, oldCentre.x, 1e-10);
+
+    await page.click('[data-tool="point"]');
+    await round124Click(page, H.C(0.4, 0.13));
+    const free = await page.evaluate(
+      () => state.objects.filter((o) => o.type === 'point' && !o.parents.length).at(-1).id
+    );
+    await page.click('[data-tool="select"]');
+    const freeAt = await round122ObjectPoint(page, free),
+      freeBefore = await page.evaluate((id) => resolve(id).point, free);
+    await page.mouse.move(freeAt.x, freeAt.y);
+    await page.mouse.down();
+    await page.mouse.move(freeAt.x + 35, freeAt.y + 18, { steps: 6 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    assert(
+      H.dist(freeBefore, await page.evaluate((id) => resolve(id).point, free)) > 0.05,
+      'other objects still drag with a tiling present'
+    );
+    const panBefore = await page.evaluate(() => ({ ...state.view })),
+      box = await page.locator('#canvas').boundingBox();
+    await page.mouse.move(box.x + 55, box.y + 55);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(box.x + 105, box.y + 90, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await waitForInteraction(page);
+    assert(
+      JSON.stringify(panBefore) !== JSON.stringify(await page.evaluate(() => ({ ...state.view }))),
+      'view dragging still works'
+    );
+
+    await page.evaluate(() => startNewAutosave());
+    await round104SettleView(page);
+    await round118Place(page, 'stick');
+    const stick = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        group: group.id,
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+        centre: resolve(group.figureCentre).point,
+        visible: group.parents.filter(
+          (id) => objectById(id).type === 'point' && objectById(id).visible
+        ).length,
+        handles: document.querySelectorAll('[data-edit-handle],[data-helper-handle]').length,
+      };
+    });
+    assert(stick.visible === 0 && stick.handles === 0, 'no normal-selection joints appear');
+    await round122ClickObject(page, stick.member, 20);
+    assert(
+      await page.evaluate((id) => selectionTopUnits([...selected]).join() === id, stick.group),
+      'part click selects the whole group'
+    );
+    const at = await round122ObjectPoint(page, stick.member, 20);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 42, at.y + 21, { steps: 8 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    const movedStick = await page.evaluate(
+      (id) => resolve(objectById(id).figureCentre).point,
+      stick.group
+    );
+    assert(H.dist(stick.centre, movedStick) > 0.1, 'part drag moves the complete figure');
+    await round122ClickObject(page, stick.member, 20);
+    await page.keyboard.press('Delete');
+    assert(
+      await page.evaluate(() => !state.objects.some((o) => o.figureKind === 'stick')),
+      'Delete removes the whole figure'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 129 directed repeated translations compose numerically and legacy scenes stay fixed', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round118Place(page, 'stick');
+    const original = await page.evaluate(() => {
+      const group = state.objects.find((o) => o.figureKind === 'stick');
+      return {
+        id: group.id,
+        member: group.parents.find((id) => objectById(id).type === 'segment'),
+        centre: resolve(group.figureCentre).point,
+      };
+    });
+    await page.click('[data-tool="geodesic"]');
+    await round122ClickModel(page, H.C(-0.62, 0));
+    await round122ClickModel(page, H.C(0.62, 0));
+    const axis = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
+    assert(
+      await page.evaluate((id) => {
+        const g = objectById(id),
+          f = H.canonical(resolve(id).directedGeo || resolve(id).geo);
+        return f.phi(resolve(g.parents[0]).point).x < f.phi(resolve(g.parents[1]).point).x;
+      }, axis),
+      'geodesic parameter order is P→Q'
+    );
+    await page.click('[data-tool="translate"]');
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('[data-geodesic-arrow]').count()) > 0,
+      'active orientation tool paints arrowheads'
+    );
+    let expected = original.centre,
+      previous = original;
+    for (const distance of [0.4, 0.4, 0.25]) {
+      await page.fill('#quantity', String(distance));
+      await page.locator('#quantity').press('Tab');
+      await round122ClickObject(page, previous.member, 20);
+      if (distance === 0.4 && previous.id === original.id)
+        assert(
+          await page.evaluate(() => nextToolInstruction().includes('from A to B')),
+          'hint uses actual P and Q names'
+        );
+      await round122ClickObject(page, axis, 3);
+      const copy = await page.evaluate((source) => {
+        const g = state.objects
+          .filter((o) => o.figureKind === 'stick' && o.sourceGroup === source)
+          .at(-1);
+        return (
+          g && {
+            id: g.id,
+            source: g.sourceGroup,
+            member: g.parents.find((id) => objectById(id).sourceType === 'segment'),
+            centre: resolve(g.figureCentre).point,
+          }
+        );
+      }, previous.id);
+      assert(
+        copy && copy.member,
+        'every repeated translation creates the complete next group: ' +
+          JSON.stringify({ copy, axis, previous })
+      );
+      expected = await page.evaluate(
+        ({ point, axis, distance }) =>
+          H.translatePoint(point, resolve(axis).directedGeo || resolve(axis).geo, distance),
+        { point: expected, axis, distance }
+      );
+      close(expected.x, copy.centre.x, 1e-9, 'translation x');
+      close(expected.y, copy.centre.y, 1e-9, 'translation y');
+      previous = copy;
+    }
+    const sum = await page.evaluate(
+      ({ point, axis }) =>
+        H.translatePoint(point, resolve(axis).directedGeo || resolve(axis).geo, 1.05),
+      { point: original.centre, axis }
+    );
+    close(previous.centre.x, sum.x, 1e-9, 'two equal and one different translations add');
+    close(previous.centre.y, sum.y, 1e-9);
+    assert(
+      await page.evaluate((id) => selectionTopUnits([...selected]).join() === id, previous.id),
+      'new group identity owns selection'
+    );
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+Shift+z');
+    close(
+      (await page.evaluate((id) => resolve(objectById(id).figureCentre).point, previous.id)).x,
+      previous.centre.x,
+      1e-10,
+      'undo/redo keeps the exact copied object'
+    );
+
+    const legacy = await page.evaluate(() => {
+      const scene = JSON.parse(JSON.stringify(state));
+      scene.objects = [];
+      scene.nextId = 1;
+      for (const o of scene.objects) delete o.directedPtoQ;
+      delete scene.orientedGeodesics;
+      return scene;
+    });
+    // A minimal pre-Round-129 scene, deliberately without direction metadata.
+    legacy.objects = [
+      {
+        id: 'p',
+        type: 'point',
+        parents: [],
+        x: H.Num(-0.55),
+        y: H.Num(0),
+        label: 'P',
+        visible: true,
+        layer: 'Layer 1',
+        style: 'main',
+      },
+      {
+        id: 'q',
+        type: 'point',
+        parents: [],
+        x: H.Num(0.55),
+        y: H.Num(0),
+        label: 'Q',
+        visible: true,
+        layer: 'Layer 1',
+        style: 'main',
+      },
+      {
+        id: 's',
+        type: 'point',
+        parents: [],
+        x: H.Num(0),
+        y: H.Num(0),
+        label: 'S',
+        visible: true,
+        layer: 'Layer 1',
+        style: 'main',
+      },
+      {
+        id: 'g',
+        type: 'geodesic',
+        parents: ['p', 'q'],
+        label: 'g',
+        visible: true,
+        layer: 'Layer 1',
+        style: 'main',
+      },
+      {
+        id: 'i',
+        type: 'image',
+        parents: ['s', 'g'],
+        sourceType: 'point',
+        mode: 'translate',
+        distance: H.Num(0.4),
+        label: 'S′',
+        visible: true,
+        layer: 'Layer 1',
+        style: 'main',
+      },
+    ];
+    legacy.nextId = 5;
+    await page.evaluate((scene) => loadScene(JSON.stringify(scene)), legacy);
+    const preserved = await page.evaluate(() => ({
+      point: resolve('i').point,
+      distance: val(objectById('i').distance),
+      geo: resolve('g').geo,
+      directedGeo: resolve('g').directedGeo,
+    }));
+    close(preserved.point.x, -Math.tanh(0.2), 1e-10, 'legacy translated position is unchanged');
+    assert(
+      preserved.distance < 0 && preserved.directedGeo.endpoints[0].x > 0,
+      'migration flips only the legacy signed use'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 129 every grid type has worded controls and real one-shot builders return to Select', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const expected = {
+      polar: ['Radius step', 'Circles', 'Rays', 'Start angle'],
+      fermi: ['Offset step', 'Step along axis', 'Offsets per side', 'Cross-geodesics per side'],
+      horocyclic: [
+        'Offset step',
+        'Step along horocycle',
+        'Horocycles per side',
+        'Geodesics per side',
+      ],
+    };
+    for (const mode of ['polar', 'fermi', 'horocyclic']) {
+      await page.click('[data-tool="coordinateGrid"]');
+      await page.selectOption('#gridMode', mode);
+      const labels = await page
+        .locator(
+          'label[for="gridSpace"],label[for="gridSecond"],label[for="gridN"],label[for="gridK"],label[for="gridStart"]'
+        )
+        .evaluateAll((nodes) => nodes.filter((n) => !n.hidden).map((n) => n.textContent));
+      assert(
+        JSON.stringify(labels) === JSON.stringify(expected[mode]),
+        mode + ' toolbar words: ' + JSON.stringify(labels)
+      );
+      assert(
+        await page.locator('#gridSpace').getAttribute('title'),
+        'descriptive tooltip retained'
+      );
+      if (mode === 'polar') await round124Click(page, H.C(0.05, 0.05));
+      else if (mode === 'fermi') {
+        await page.click('[data-tool="geodesic"]');
+        await round124Click(page, H.C(-0.5, 0));
+        await round124Click(page, H.C(0.5, 0));
+        const axis = await page.evaluate(
+          () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
+        );
+        await page.click('[data-tool="coordinateGrid"]');
+        await page.selectOption('#gridMode', 'fermi');
+        await round122ClickObject(page, axis, 20);
+        await round122ClickObject(page, axis, 20);
+      } else {
+        await round124Click(page, H.C(0, 1));
+        await round124Click(page, H.C(0, 1));
+      }
+      const grid = await page.evaluate(() => ({
+        id: state.objects.filter((o) => o.type === 'coordinateGrid').at(-1).id,
+        selected: [...selected],
+        tool,
+        instruction: document.getElementById('toolInstruction').textContent,
+      }));
+      assert(
+        grid.tool === 'select' && grid.selected.join() === grid.id,
+        mode + ' is a selected one-shot result: ' + JSON.stringify(grid)
+      );
+      await page.click('#tab-selection');
+      const inspector = await page.locator('#inspector').textContent();
+      for (const label of expected[mode])
+        assert(inspector.includes(label), mode + ' inspector has ' + label);
+      assert(
+        !/(?:Radius step r|Offset step h|Axis spacing s|Horocycle spacing s|Number of circles n|Geodesics k)/.test(
+          inspector
+        ),
+        'no old symbolic inspector labels'
+      );
+      await page.evaluate((id) => openContextMenu(700, 350, [id]), grid.id);
+      await page.locator('#contextMenu .ctx-item').filter({ hasText: 'Grid settings' }).click();
+      const contextWords = await page.locator('.ctx-submenu .ctx-item').allTextContents();
+      assert(
+        JSON.stringify(contextWords) === JSON.stringify(expected[mode]),
+        mode + ' context words: ' + JSON.stringify(contextWords)
+      );
+      await page.keyboard.press('Escape');
+    }
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTessellationMode');
+    await page.fill('#tessLayers', '1');
+    await round124Click(page, H.C());
+    assert(
+      await page.evaluate(
+        () =>
+          tool === 'select' &&
+          state.objects.some((o) => o.type === 'tessellation' && selected.has(o.id))
+      ),
+      'tiling one-shot'
+    );
+    await page.click('[data-tool="fundamental"]');
+    await page.selectOption('#domainPreset', 'known');
+    await round124Click(page, H.C());
+    assert(
+      await page.evaluate(
+        () =>
+          tool === 'select' &&
+          state.objects.some((o) => o.type === 'fundamental' && selected.has(o.id))
+      ),
+      'triangle-group surface one-shot'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 129 spinner previews update each step within typical frame budget and cache geometry', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const reports = [];
+    for (const kind of ['polar', 'regular', 'triangle']) {
+      await page.evaluate(() => startNewAutosave());
+      const id = kind === 'polar' ? 'gridK' : kind === 'regular' ? 'tessLayers' : 'triLayers';
+      await page.click(kind === 'polar' ? '[data-tool="coordinateGrid"]' : '[data-tool="tiling"]');
+      if (kind !== 'polar')
+        await page.click(kind === 'regular' ? '#tilingTessellationMode' : '#tilingTrianglesMode');
+      if (kind === 'regular') {
+        await page.fill('#tessP', '7');
+        await page.fill('#tessQ', '3');
+      }
+      if (kind === 'triangle') {
+        await page.fill('#triP', '2');
+        await page.fill('#triQ', '3');
+        await page.fill('#triR', '7');
+      }
+      await page.evaluate(() => {
+        window.__r129calls = [];
+        tilingPreviewGeometryCache.clear();
+        for (const name of ['regularTiling', 'triangleTiling'])
+          if (!HyperGeometry[name].__r129wrapped) {
+            const original = HyperGeometry[name],
+              wrapped = function (...args) {
+                window.__r129calls.push([name, ...args]);
+                return original(...args);
+              };
+            wrapped.__r129wrapped = true;
+            HyperGeometry[name] = wrapped;
+          }
+      });
+      await page.fill('#' + id, kind === 'polar' ? '8' : '2');
+      await page.locator('#' + id).press('Tab');
+      await waitForInteraction(page);
+      await page.evaluate(() => {
+        window.__r129calls = [];
+      });
+      const steps = [];
+      for (const target of kind === 'polar' ? [9, 10, 11, 12] : [3, 4]) {
+        const start = Date.now();
+        await page.locator('#' + id).press('ArrowUp');
+        await waitForInteraction(page);
+        steps.push({
+          target,
+          ms: Date.now() - start,
+          paths: await page.locator('[data-placement-ghost] path').count(),
+        });
+      }
+      const median = steps.map((s) => s.ms).sort((a, b) => a - b)[Math.floor(steps.length / 2)];
+      reports.push({ kind, steps, median, calls: await page.evaluate(() => window.__r129calls) });
+      assert(median < 100, kind + ' typical update exceeds 100 ms: ' + JSON.stringify(steps));
+      assert(
+        steps.every((s) => s.ms < 180),
+        kind + ' missed the visible update frame budget: ' + JSON.stringify(steps)
+      );
+      if (kind === 'regular') assert(steps.at(-1).paths === 85, '{7,3} 2→4 previews every corona');
+      if (kind === 'triangle')
+        assert(steps.at(-1).paths === 1190, '(2,3,7) 2→4 previews every triangle');
+      if (kind === 'polar')
+        assert(steps.at(-1).paths === 14, 'ray spinner 8→12 changes each preview');
+      if (kind !== 'polar') {
+        const calls = reports
+          .at(-1)
+          .calls.filter((c) => c[0] === (kind === 'regular' ? 'regularTiling' : 'triangleTiling'));
+        const signatures = calls.map((c) => JSON.stringify(c));
+        assert(
+          new Set(signatures).size === signatures.length && calls.some((c) => c.at(-1) === 4),
+          kind + ' never recomputes an identical corona: ' + JSON.stringify(calls)
+        );
+      }
+    }
+    console.log('  Round 129 spinner timings:', JSON.stringify(reports));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 129 verifies exact band formulas, adaptive exports and visible clipping', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.click('[data-model="band"]');
+    await round104SettleView(page);
+    const report = await page.evaluate(() => {
+      let residual = 0,
+        distanceError = 0,
+        rootError = 0;
+      for (let i = 0; i < 720; i++) {
+        const theta = (i * Math.PI) / 360,
+          w = H.bandCirclePoint(0.3, -0.4, 1.1, theta),
+          q = H.bandCirclePoint(0.3, -0.4, 1.1, theta + 0.003);
+        residual = Math.max(residual, Math.abs(H.bandCircleResidual(w, 0.3, -0.4, 1.1)));
+        distanceError = Math.max(
+          distanceError,
+          Math.abs(H.dist(H.fromBand(w), H.fromBand(q)) - H.bandDistance(w, q))
+        );
+      }
+      for (const [m, R] of [
+        [0, 1],
+        [1.3, 2.2],
+        [-0.8, 1.1],
+      ])
+        for (let i = -80; i <= 80; i++) {
+          const y = (i * Math.PI) / 180;
+          for (const branch of [-1, 1]) {
+            const x = H.bandGeodesicX(m, R, y, branch);
+            if (!Number.isFinite(x)) continue;
+            const root = Math.sqrt(Math.max(0, m * m * Math.sin(y) ** 2 - m * m + R * R));
+            rootError = Math.max(
+              rootError,
+              Math.abs(Math.exp(x) - (-m * Math.sin(y) + branch * root))
+            );
+          }
+        }
+      const centre = HyperFig.constructPoint(H.C()),
+        grid = HyperFig.newObject('coordinateGrid', {
+          mode: 'polar',
+          parents: [centre.id],
+          space: H.Num(1.2),
+          second: H.Num(0.5),
+          n: 1,
+          k: 8,
+          start: H.Num(0),
+        });
+      renderCache.clear();
+      render();
+      const item = resolve(grid.id).items[0],
+        samples = gridItemSamples(item),
+        screen = samples.map((z) => screenFromModel(H.band(z))),
+        c = H.band(item.center),
+        distance = (p, a, b) => {
+          const dx = b.x - a.x,
+            dy = b.y - a.y,
+            d = dx * dx + dy * dy,
+            t = d ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / d)) : 0;
+          return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+        };
+      let deviation = 0;
+      for (let k = 0; k <= 1440; k++) {
+        const w = H.bandCirclePoint(c.x, c.y, item.radius, (k * Math.PI) / 720),
+          s = screenFromModel(w);
+        let best = Infinity;
+        for (let i = 1; i < screen.length; i++)
+          best = Math.min(best, distance(s, screen[i - 1], screen[i]));
+        deviation = Math.max(deviation, best);
+        residual = Math.max(residual, Math.abs(H.bandCircleResidual(w, c.x, c.y, item.radius)));
+      }
+      const bandX = samples.map(H.band).map((w) => w.x),
+        { w: width } = size(),
+        margin = 3 / state.view.scale;
+      return {
+        residual,
+        distanceError,
+        rootError,
+        deviation,
+        samples: samples.length,
+        svg: exportSVG(),
+        tikz: exportTikZ(),
+        bandX,
+        within: bandX.every(
+          (x) =>
+            x >= state.view.cx - width / (2 * state.view.scale) - margin &&
+            x <= state.view.cx + width / (2 * state.view.scale) + margin
+        ),
+      };
+    });
+    assert(report.residual < 1e-9, 'circle equation: ' + report.residual);
+    assert(
+      report.distanceError < 1e-9 && report.rootError < 1e-9,
+      'true model distance/positive roots'
+    );
+    assert(report.deviation <= 0.5, 'adaptive default-zoom polyline: ' + JSON.stringify(report));
+    assert(
+      report.within && !/NaN|Infinity/.test(report.svg) && !/NaN|Infinity/.test(report.tikz),
+      'finite clipped SVG/TikZ geometry'
+    );
+    fs.writeFileSync(testFile('round129', 'band.svg'), report.svg);
+    fs.writeFileSync(testFile('round129', 'band.tex'), report.tikz);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 129 sixteen variants and ten sheets keep actual label paint clear in canvas and exports', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      const failures = [],
+        checked = [];
+      const crossedBaseline = {
+        IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+        IAU: [0.484069476317821, 0, 2.695460885514089],
+        AAU: [0, 0, 0.5599247615495088],
+        IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+        AUU: [0, 2.8894272916609123, 0.9785840445634558],
+        UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+      };
+      const sheets = [
+        ['III', [0.45, 0.6, Math.PI / 2], false],
+        ['IIU', [1.2, 1.2, 0.6], false],
+        ['IUU', [1.3, 0.7, 0.8], false],
+        ['UUU', [0.9, 0.9, 0.9], false],
+        ['III', [0.5, 0.6, Math.PI / 2], false],
+        ['IIU', [1.2, Math.PI / 2, 0.6], false],
+        ['IUU', [1.3, Math.PI / 2, 0.8], false],
+        ['IIU', [0.5, 0.5, 2.42], true],
+        ['IUU', [0.35, 2.4, 1.3], true],
+        ['UUU', [1.6, 0.55, 0.55], true],
+      ];
+      function place(name, given, crossed, tag) {
+        const p = GTRI.patterns.find((x) => x.name === name);
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        const placed = gtriPlace(
+          {
+            variant: (crossed ? '×' : '') + name,
+            base: name,
+            crossed,
+            ideal: p.types.flatMap((t, i) => (t === 'A' ? [i] : [])),
+            internal: name,
+            given: given
+              .map((x) => H.Num(x))
+              .concat([null, null, null])
+              .slice(0, 6),
+            solutionIndex: 0,
+          },
+          H.C()
+        );
+        if (!placed.ok) {
+          failures.push(tag + ': ' + placed.error);
+          return;
+        }
+        for (const m of state.objects.filter((o) => o.gtriName && o.type === 'measure')) {
+          m.label = m.gtriName;
+          m.annotateName = false;
+          m.arcRadius = 2.5;
+          delete m.labelOffset;
+        }
+        renderCache.clear();
+        render();
+        const measures = state.objects.filter((o) => o.gtriName && o.type === 'measure'),
+          controller = state.objects.find((o) => o.type === 'gtri');
+        const inside = (q, b) =>
+          q.x >= b.x0 - 1e-10 && q.x <= b.x1 + 1e-10 && q.y >= b.y0 - 1e-10 && q.y <= b.y1 + 1e-10;
+        for (const tex of [false, true]) {
+          const layout = gtriLabelLayout(measures[0], measureData(measures[0]), tex),
+            screen = gtriLabelLayout(measures[0], measureData(measures[0]), false);
+          for (const a of layout.placed) {
+            const centre = screen.positions[a.label.key];
+            if (Math.hypot(a.p.x - centre.x, a.p.y - centre.y) > 1e-12)
+              failures.push(`${tag}/${a.label.key}: canvas/export centre mismatch`);
+            for (const b of layout.placed)
+              if (a.label.key < b.label.key && GTRIDiagram.boxesOverlap(a.box, b.box))
+                failures.push(`${tag}/${tex}/${a.label.key}/${b.label.key}: label overlap`);
+            for (const q of layout.crossings)
+              if (inside(q, a.box))
+                failures.push(
+                  `${tag}/${tex}/${a.label.key}: crossing collision ${JSON.stringify(q)}`
+                );
+            const markers = measures
+              .filter((m) => measureData(m).kind === 'angle')
+              .flatMap((m) =>
+                angleDecorationPaths(
+                  measureData(m),
+                  m.rightAngleMark,
+                  usesRightAngleSquare(m, measureData(m)),
+                  gtriRightAngleHidden(m, measureData(m))
+                )
+              );
+            markers.push(
+              ...state.objects
+                .filter((m) => m.type === 'rightAngleMarker')
+                .flatMap((m) =>
+                  angleDecorationPaths(
+                    measureData(m),
+                    m.rightAngleMark,
+                    true,
+                    gtriRightAngleHidden(m, measureData(m))
+                  )
+                )
+            );
+            for (const path of markers)
+              for (let i = 1; i < path.length; i++)
+                if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
+                  failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
+          }
+        }
+        const tikz = exportTikZ();
+        for (const output of [exportSVG(), tikz])
+          if (/NaN|Infinity/.test(output)) failures.push(tag + ': invalid export');
+        if (/\$[αβγ]\$/.test(tikz)) failures.push(tag + ': raw Unicode Greek in TikZ math');
+        checked.push(tag);
+      }
+      const variants = [];
+      for (const p of GTRI.patterns)
+        for (const crossed of [false, true])
+          if (!crossed || p.crossable) variants.push([p, crossed]);
+      for (const [p, crossed] of variants) {
+        const figure = GTRIDiagram.figure(p.name, crossed),
+          given = crossed ? crossedBaseline[p.name] : figure.vertices;
+        place(p.name, given, crossed, (crossed ? '×' : '') + p.name);
+      }
+      sheets.forEach(([name, given, crossed], i) =>
+        place(name, given, crossed, 'sheet' + (i + 1) + '-' + (crossed ? '×' : '') + name)
+      );
+      return {
+        variants: variants.length,
+        sheets: sheets.length,
+        checked: checked.length,
+        failures,
+      };
+    });
+    assert(
+      report.variants === 16 && report.sheets === 10 && report.checked === 26,
+      JSON.stringify(report)
+    );
+    assert(!report.failures.length, report.failures.slice(0, 20).join('\n'));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {

@@ -1096,7 +1096,7 @@ function isometryTransform(o, stack) {
   const geo = (id) => {
       const r = resolve(id, stack);
       if (!r || !r.geo) throw Error('Choose a geodesic');
-      return r.geo;
+      return r.directedGeo || r.geo;
     },
     point = (id) => {
       const fixed = o.staticPoints?.[o.parents.indexOf(id)];
@@ -1180,7 +1180,14 @@ function gridResolve(o) {
     return GRID.polar(r.point, val(o.space), Math.max(1, n), Math.max(2, k), val(o.start));
   if (o.mode === 'fermi') {
     const base = o.parents[1] ? H.pointToGeodesic(resolve(o.parents[1]).point, r.geo).foot : null;
-    return GRID.fermi(r.geo, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
+    return GRID.fermi(
+      r.directedGeo || r.geo,
+      val(o.space),
+      Math.max(0, n),
+      val(o.second),
+      Math.max(0, k),
+      base
+    );
   }
   const xi = r.point;
   if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('Horocyclic grid needs an ideal point');
@@ -1188,6 +1195,22 @@ function gridResolve(o) {
   return GRID.horocyclic(xi, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
 }
 function gridItemSamples(item, n = 64) {
+  if (state.view.model === 'band') {
+    if (item.kind === 'geodesic') return adaptiveBandGeodesic(item.geo);
+    if (item.kind === 'circle' && item.center && Number.isFinite(item.radius)) {
+      const centre = H.band(item.center);
+      return adaptiveBandSamples(
+        (theta) => H.fromBand(H.bandCirclePoint(centre.x, centre.y, item.radius, theta)),
+        0,
+        2 * Math.PI,
+        true
+      );
+    }
+    if (item.kind === 'circle')
+      return adaptiveBandCircle(item.euclidean.center, item.euclidean.radius);
+    if (item.kind === 'hypercycle') return adaptiveBandCircle(item.circle.c, item.circle.r);
+    return adaptiveBandCircle(item.horocycle.center, item.horocycle.radius);
+  }
   if (item.kind === 'geodesic') return H.sampleGeodesic(item.geo, n);
   if (item.kind === 'circle')
     return H.sampleCircle(item.euclidean.center, item.euclidean.radius, n);

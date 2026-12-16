@@ -1,4 +1,5 @@
-let polyCursor = null;
+let polyCursor = null,
+  lastTranslationAxisId = null;
 let measureCycle = { sig: null, i: 0 };
 let pendingSegment = null;
 let rightPress = false;
@@ -215,7 +216,12 @@ function helperHandleIds() {
     const o = objectById(id);
     if (!o) return;
     if (o.type === 'point') {
-      ids.add(id);
+      const figureRoot = outermostGroupRoots([id])
+        .map(objectById)
+        .find((root) => root?.figureKind);
+      // A whole teaching figure is not a request to reveal its joints. Only the existing
+      // Edit figure points mode (or an ordinary visibility override) displays them.
+      if (!figureRoot || figureEditingGroup === figureRoot.id) ids.add(id);
       return;
     }
     for (const parent of o.parents || []) visit(parent);
@@ -315,21 +321,27 @@ function showPointAndName(id, commitNow = true) {
   if (commitNow) commit(before);
   return true;
 }
-function requireType(ev, kinds, near = false) {
+function requireType(ev, kinds, near = false, preferredId = null) {
   const direct = objectById(targetId(ev));
   if (direct && kinds.includes(direct.type)) return direct;
   if (!near) return null;
-  for (const id of pickCandidatesAtScreenPoint(pointerPos(ev))) {
+  const candidates = pickCandidatesAtScreenPoint(pointerPos(ev));
+  if (preferredId && candidates.includes(preferredId)) {
+    const preferred = objectById(preferredId);
+    if (preferred && kinds.includes(preferred.type)) return preferred;
+  }
+  for (const id of candidates) {
     const o = objectById(id);
     if (o && kinds.includes(o.type)) return o;
   }
   return null;
 }
 function rayOrientationFromClick(id, startId, z) {
-  const g = resolve(id).geo,
+  const reference = resolve(id),
+    g = reference.directedGeo || reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
-  return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
+  return H.dot(H.sub(z, foot), H.sub(g.endpoints[0], foot)) < 0 ? -1 : 1;
 }
 function finiteExpression(expr, label = 'Quantity') {
   const value = typeof expr === 'number' ? expr : val(expr);

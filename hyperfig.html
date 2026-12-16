@@ -488,11 +488,11 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   </div>
   <div class="optgroup" data-options-for="coordinateGrid">
    <label for="gridMode">Grid</label><select id="gridMode"><option value="polar">Polar</option><option value="fermi">Fermi</option><option value="horocyclic">Horocyclic</option></select>
-   <label for="gridSpace">r / h</label><input id="gridSpace" value="0.25" style="width:68px" title="Exact radius or offset spacing">
-   <label for="gridSecond">s</label><input id="gridSecond" value="0.5" style="width:68px" title="Exact spacing along the axis or base horocycle">
-   <label for="gridN">n</label><input id="gridN" type="number" min="0" step="1" value="2" style="width:48px">
-   <label for="gridK">k / m</label><input id="gridK" type="number" min="0" step="1" value="4" style="width:48px">
-   <label for="gridStart">start α</label><input id="gridStart" value="0" style="width:58px" title="Optional starting angle for the polar grid">
+   <label for="gridSpace">Radius step</label><input id="gridSpace" value="0.25" style="width:68px" title="Exact radius or offset spacing">
+   <label for="gridSecond">Step along axis</label><input id="gridSecond" value="0.5" style="width:68px" title="Exact spacing along the axis or base horocycle">
+   <label for="gridN">Circles</label><input id="gridN" type="number" min="0" step="1" value="2" style="width:48px">
+   <label for="gridK">Rays</label><input id="gridK" type="number" min="0" step="1" value="4" style="width:48px">
+   <label for="gridStart">Start angle</label><input id="gridStart" value="0" style="width:58px" title="Optional starting angle for the polar grid">
    <label title="Draw the axis or base curve in the main style"><input id="gridAxisMain" type="checkbox"> axis / base main</label>
   </div>
  </div>
@@ -3210,7 +3210,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       segments = [];
     for (const path of boundary)
       for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
-    const crossings = [];
+    const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
     for (let i = 0; i < boundary.length; i++)
       for (let j = i + 1; j < boundary.length; j++)
         for (let a = 0; a + 1 < boundary[i].length; a++)
@@ -3592,6 +3592,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     figureLabelPlacement,
     labelBox,
     boxesOverlap,
+    boxSegmentDistance,
     placementGeoSamples,
     diskCarrierTangent,
   };
@@ -3657,6 +3658,38 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       t = z.y + Math.PI / 2;
     return fromUhp(C(r * Math.cos(t), r * Math.sin(t)));
   };
+  // Explicit band-coordinate curve equations. w=x+iy=log(zeta)-i*pi/2 and
+  // zeta=i(1+z)/(1-z), hence Im(zeta)=exp(x)*cos(y).
+  function bandCirclePoint(x0, y0, radius, theta) {
+    const u = -Math.exp(x0) * Math.sin(y0),
+      v = Math.exp(x0) * Math.cos(y0),
+      sh = Math.sinh(radius),
+      ch = Math.cosh(radius),
+      zeta = { x: u + v * sh * Math.cos(theta), y: v * (ch + sh * Math.sin(theta)) };
+    return C(Math.log(abs(zeta)), Math.atan2(zeta.y, zeta.x) - Math.PI / 2);
+  }
+  function bandCircleResidual(w, x0, y0, radius) {
+    return (
+      Math.cosh(w.x - x0) -
+      Math.cos(w.y - y0) -
+      (Math.cosh(radius) - 1) * Math.cos(w.y) * Math.cos(y0)
+    );
+  }
+  function bandDistance(a, b) {
+    const argument =
+      1 + (Math.cosh(a.x - b.x) - Math.cos(a.y - b.y)) / (Math.cos(a.y) * Math.cos(b.y));
+    return acosh(Math.max(1, argument));
+  }
+  // A nonvertical UHP geodesic has |zeta-m|=R. The quadratic in exp(x) has
+  // two candidates; accepting only positive roots avoids spurious branches.
+  function bandGeodesicX(m, radius, y, branch = 1) {
+    const root = Math.sqrt(Math.max(0, m * m * Math.sin(y) ** 2 - m * m + radius * radius)),
+      value = -m * Math.sin(y) + branch * root;
+    return value > 0 ? Math.log(value) : NaN;
+  }
+  function bandVerticalGeodesicX(u, y) {
+    return Math.log(-u / Math.sin(y));
+  }
 
   // Exact expression trees. Rationals are decimal strings, so JSON never contains BigInt.
   const R = (n) => ({ k: 'rat', n: String(n), d: '1' }),
@@ -4965,6 +4998,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     fromUhp,
     band,
     fromBand,
+    bandCirclePoint,
+    bandCircleResidual,
+    bandDistance,
+    bandGeodesicX,
+    bandVerticalGeodesicX,
     klein,
     fromKlein,
     artanh,
@@ -12553,6 +12591,7 @@ function preferredTheme() {
 function initialState() {
   return {
     version: 1,
+    orientedGeodesics: true,
     name: 'Untitled',
     objects: [],
     parameters: [],
@@ -12747,6 +12786,7 @@ function newObject(type, props = {}) {
     parents: [],
     ...props,
   };
+  if (type === 'geodesic' && o.directedPtoQ === undefined) o.directedPtoQ = true;
   if (type === 'isometry' && !String(o.label || '').trim())
     o.label = autoIsometryName(o.mode, o.id);
   if (type === 'point' && o.labelOffset === undefined)
@@ -12807,9 +12847,9 @@ if (typeof window !== 'undefined')
 function hyperFigHandle() {
   return typeof window !== 'undefined' ? window.HyperFig : null;
 }
-function addObject(type, props = {}) {
-  const before = snapshot(),
-    o = newObject(type, props),
+function addObject(type, props = {}, before = null) {
+  before = before || snapshot();
+  const o = newObject(type, props),
     r = resolve(o.id),
     invalid = (r && r.kind === 'error') || (type === 'commonPerp' && r && !r.geodesic);
   if (invalid) {
@@ -12925,7 +12965,7 @@ function resolve(id, stack = new Set()) {
         } else if (o.mode === 'atDistance') {
           const a = P(0),
             g = G(1),
-            f = H.canonical(g),
+            f = H.canonical(resolve(o.parents[1], stack)?.directedGeo || g),
             x = f.phi(a).x,
             t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
           p = f.inv(H.C(t, 0));
@@ -13062,7 +13102,21 @@ function resolve(id, stack = new Set()) {
           a = P(0);
           b = P(1);
         }
-        r = { kind: 'geodesic', geo: H.geodesicFromPoints(a, b), from: a, to: b };
+        const geo = H.geodesicFromPoints(a, b);
+        let directedGeo = geo;
+        if (o.directedPtoQ !== false) {
+          const f = H.canonical(geo);
+          if (f.phi(a).x > f.phi(b).x)
+            directedGeo = { ...geo, endpoints: [geo.endpoints[1], geo.endpoints[0]] };
+        }
+        r = {
+          kind: 'geodesic',
+          geo,
+          directedGeo,
+          from: a,
+          to: b,
+          directedPtoQ: o.directedPtoQ !== false,
+        };
         break;
       }
       case 'circle': {
@@ -14304,7 +14358,7 @@ function isometryTransform(o, stack) {
   const geo = (id) => {
       const r = resolve(id, stack);
       if (!r || !r.geo) throw Error('Choose a geodesic');
-      return r.geo;
+      return r.directedGeo || r.geo;
     },
     point = (id) => {
       const fixed = o.staticPoints?.[o.parents.indexOf(id)];
@@ -14388,7 +14442,14 @@ function gridResolve(o) {
     return GRID.polar(r.point, val(o.space), Math.max(1, n), Math.max(2, k), val(o.start));
   if (o.mode === 'fermi') {
     const base = o.parents[1] ? H.pointToGeodesic(resolve(o.parents[1]).point, r.geo).foot : null;
-    return GRID.fermi(r.geo, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
+    return GRID.fermi(
+      r.directedGeo || r.geo,
+      val(o.space),
+      Math.max(0, n),
+      val(o.second),
+      Math.max(0, k),
+      base
+    );
   }
   const xi = r.point;
   if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('Horocyclic grid needs an ideal point');
@@ -14396,6 +14457,22 @@ function gridResolve(o) {
   return GRID.horocyclic(xi, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
 }
 function gridItemSamples(item, n = 64) {
+  if (state.view.model === 'band') {
+    if (item.kind === 'geodesic') return adaptiveBandGeodesic(item.geo);
+    if (item.kind === 'circle' && item.center && Number.isFinite(item.radius)) {
+      const centre = H.band(item.center);
+      return adaptiveBandSamples(
+        (theta) => H.fromBand(H.bandCirclePoint(centre.x, centre.y, item.radius, theta)),
+        0,
+        2 * Math.PI,
+        true
+      );
+    }
+    if (item.kind === 'circle')
+      return adaptiveBandCircle(item.euclidean.center, item.euclidean.radius);
+    if (item.kind === 'hypercycle') return adaptiveBandCircle(item.circle.c, item.circle.r);
+    return adaptiveBandCircle(item.horocycle.center, item.horocycle.radius);
+  }
   if (item.kind === 'geodesic') return H.sampleGeodesic(item.geo, n);
   if (item.kind === 'circle')
     return H.sampleCircle(item.euclidean.center, item.euclidean.radius, n);
@@ -14438,6 +14515,7 @@ function addCoordinateGrid(mode, parents, before = snapshot()) {
   steps = [];
   commit(before);
   message(o.label + ' placed; edit spacing and counts in Selection.');
+  finishOneShotBuilder(o);
   return o;
 }
 function coordinateGridInspector(root, o) {
@@ -14459,48 +14537,34 @@ function coordinateGridInspector(root, o) {
     commit(b);
   };
   root.appendChild(select);
-  exactField(root, o.mode === 'polar' ? 'Radius step r' : 'Offset step h', o.space, (v) => {
+  const words = gridOptionLabels(o.mode);
+  exactField(root, words.space, o.space, (v) => {
     const b = snapshot();
     o.space = v;
     commit(b);
   });
   if (o.mode !== 'polar')
-    exactField(
-      root,
-      o.mode === 'fermi' ? 'Axis spacing s' : 'Horocycle spacing s',
-      o.second,
-      (v) => {
-        const b = snapshot();
-        o.second = v;
-        commit(b);
-      }
-    );
+    exactField(root, words.second, o.second, (v) => {
+      const b = snapshot();
+      o.second = v;
+      commit(b);
+    });
   if (o.mode === 'polar')
-    angleField(root, 'Starting angle', o.start, (v) => {
+    angleField(root, words.start, o.start, (v) => {
       const b = snapshot();
       o.start = v;
       commit(b);
     });
-  exactField(
-    root,
-    o.mode === 'polar' ? 'Number of circles n' : 'Offsets on each side n',
-    o.n,
-    (v) => {
-      const b = snapshot();
-      o.n = v;
-      commit(b);
-    }
-  );
-  exactField(
-    root,
-    o.mode === 'polar' ? 'Geodesics k' : 'Cross-geodesics on each side m',
-    o.k,
-    (v) => {
-      const b = snapshot();
-      o.k = v;
-      commit(b);
-    }
-  );
+  exactField(root, words.n, o.n, (v) => {
+    const b = snapshot();
+    o.n = v;
+    commit(b);
+  });
+  exactField(root, words.k, o.k, (v) => {
+    const b = snapshot();
+    o.k = v;
+    commit(b);
+  });
   const row = document.createElement('label');
   const box = document.createElement('input');
   box.type = 'checkbox';
@@ -14517,6 +14581,72 @@ function coordinateGridInspector(root, o) {
     )
   );
   root.appendChild(row);
+}
+function gridOptionLabels(mode) {
+  if (mode === 'polar')
+    return { space: 'Radius step', second: '', n: 'Circles', k: 'Rays', start: 'Start angle' };
+  if (mode === 'fermi')
+    return {
+      space: 'Offset step',
+      second: 'Step along axis',
+      n: 'Offsets per side',
+      k: 'Cross-geodesics per side',
+      start: '',
+    };
+  return {
+    space: 'Offset step',
+    second: 'Step along horocycle',
+    n: 'Horocycles per side',
+    k: 'Geodesics per side',
+    start: '',
+  };
+}
+function syncGridOptionLabels() {
+  const mode = $('gridMode')?.value || 'polar',
+    words = gridOptionLabels(mode);
+  for (const [id, key] of [
+    ['gridSpace', 'space'],
+    ['gridSecond', 'second'],
+    ['gridN', 'n'],
+    ['gridK', 'k'],
+    ['gridStart', 'start'],
+  ]) {
+    const input = $(id),
+      label = document.querySelector(`label[for="${id}"]`);
+    if (!input || !label) continue;
+    label.textContent = words[key];
+    const visible = !!words[key];
+    input.hidden = !visible;
+    label.hidden = !visible;
+  }
+}
+function coordinateGridContextItem() {
+  const ids = contextIds();
+  if (ids.length !== 1) return null;
+  const o = objectById(ids[0]);
+  if (o?.type !== 'coordinateGrid') return null;
+  const words = gridOptionLabels(o.mode);
+  return {
+    id: 'grid-settings',
+    label: 'Grid settings',
+    submenu: () =>
+      Object.entries(words)
+        .filter(([, text]) => text)
+        .map(([key, text]) => ({
+          id: 'grid-setting-' + key,
+          label: text,
+          title: 'Edit ' + text + ' in Selection.',
+          action: () => {
+            selected = new Set([o.id]);
+            showTab('selection', true);
+            updateInspector();
+            const field = [...document.querySelectorAll('#inspector input')].find((input) =>
+              input.closest('label')?.textContent.includes(text)
+            );
+            field?.focus();
+          },
+        })),
+  };
 }
 // Named exact parameters, live dependency updates, animation and frame archives.
 function parameterByName(name) {
@@ -15075,7 +15205,8 @@ function transformFunction(o) {
       t = val(o.angle);
     return (z) => H.rotatePoint(z, a, t);
   }
-  const g = resolve(o.parents[1]).geo,
+  const reference = resolve(o.parents[1]),
+    g = reference.directedGeo || reference.geo,
     d = val(o.distance);
   return (z) => H.translatePoint(z, g, d);
 }
@@ -15230,7 +15361,8 @@ function linkedImage(src, isoId, n) {
     parents: [src.id, isoId],
     isometryId: isoId,
     power: n,
-    sourceType: src.type,
+    // Preserve the semantic source through repeated copy-of-copy transforms.
+    sourceType: src.sourceType || src.type,
     label: primeLabel(src.label, n),
     style: src.style,
     override: src.override ? JSON.parse(JSON.stringify(src.override)) : undefined,
@@ -16314,6 +16446,104 @@ function renderIsometryPreviews(host) {
     }
   }
 }
+function adaptiveBandSamples(fn, t0 = 0, t1 = 1, close = false) {
+  if (state.view.model !== 'band') return null;
+  const initial = Math.max(1, close ? 32 : 16),
+    out = [];
+  let nodes = 0;
+  const distance = (p, a, b) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy,
+      t = d ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / d)) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  const visit = (a, b, depth) => {
+    const za = fn(a),
+      zb = fn(b),
+      zm = fn((a + b) / 2);
+    if (![za, zb, zm].every((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))) return;
+    const sa = toScreen(za),
+      sb = toScreen(zb),
+      sm = toScreen(zm);
+    if (![sa.x, sa.y, sb.x, sb.y, sm.x, sm.y].every(Number.isFinite)) return;
+    if (nodes < 9000 && depth < 14 && distance(sm, sa, sb) > 0.02 && Math.abs(a - b) > 1e-12) {
+      nodes++;
+      visit(a, (a + b) / 2, depth + 1);
+      visit((a + b) / 2, b, depth + 1);
+    } else if (!out.length || H.abs2(H.sub(out.at(-1), za)) > 1e-24) out.push(za);
+    if (!out.length || H.abs2(H.sub(out.at(-1), zb)) > 1e-24) out.push(zb);
+  };
+  for (let i = 0; i < initial; i++)
+    visit(t0 + ((t1 - t0) * i) / initial, t0 + ((t1 - t0) * (i + 1)) / initial, 0);
+  // A band chart is unbounded in x. Restrict sampled exports and hit geometry to
+  // the visible paper/chart (with a two-pixel antialiasing margin), while keeping
+  // one outside endpoint on either side so clipping remains geometrically faithful.
+  const { w } = size(),
+    margin = 2 / state.view.scale,
+    lo = Math.max(-5, state.view.cx - w / (2 * state.view.scale) - margin),
+    hi = Math.min(5, state.view.cx + w / (2 * state.view.scale) + margin),
+    inside = out.map((z) => {
+      const x = H.band(z).x;
+      return x >= lo && x <= hi;
+    });
+  let first = inside.indexOf(true),
+    last = inside.lastIndexOf(true);
+  if (first >= 0) {
+    first = Math.max(0, first - 1);
+    last = Math.min(out.length - 1, last + 1);
+    out.splice(0, out.length, ...out.slice(first, last + 1));
+  } else out.splice(0, out.length);
+  if (close && out.length && H.abs2(H.sub(out[0], out.at(-1))) > 1e-24) out.push(out[0]);
+  return out;
+}
+function adaptiveBandCircle(centre, radius) {
+  const points = adaptiveBandSamples(
+    (t) => H.add(centre, H.C(radius * Math.cos(t), radius * Math.sin(t))),
+    0,
+    2 * Math.PI,
+    true
+  );
+  // The complete Euclidean carrier is only a parametrization convenience. As in
+  // sampleHypercycle, export just the arc represented in the disk (plus a tiny
+  // roundoff margin); the other arc is not part of the object or its crop.
+  return points.filter((z) => H.abs(z) <= 1 + 1e-9);
+}
+function adaptiveBandGeodesic(geo) {
+  const samples = H.sampleGeodesic(geo, 6).slice(1, -1).map(H.uhp);
+  if (samples.every((q) => Math.abs(q.x - samples[0].x) < 1e-8)) {
+    const u = samples[0].x;
+    if (Math.abs(u) < 1e-8) {
+      const { w, h } = size(),
+        margin = 24 / state.view.scale,
+        x0 = state.view.cx - w / (2 * state.view.scale) - margin,
+        x1 = state.view.cx + w / (2 * state.view.scale) + margin;
+      return adaptiveBandSamples((x) => H.fromBand(H.C(x, 0)), x0, x1);
+    }
+    const positive = u < 0,
+      lo = positive ? 1e-7 : -Math.PI / 2 + 1e-7,
+      hi = positive ? Math.PI / 2 - 1e-7 : -1e-7;
+    return adaptiveBandSamples((y) => H.fromBand(H.C(H.bandVerticalGeodesicX(u, y), y)), lo, hi);
+  }
+  const circle = H.circumcircle(samples[0], samples[1], samples[2]),
+    m = circle.center.x,
+    radius = circle.radius;
+  const point = (s) => {
+    const zeta = H.C(m + radius * Math.cos(s), Math.max(1e-12, radius * Math.sin(s)));
+    return H.fromBand(H.C(Math.log(H.abs(zeta)), Math.atan2(zeta.y, zeta.x) - Math.PI / 2));
+  };
+  const a = adaptiveBandSamples(point, 0, Math.PI / 2) || [],
+    b = adaptiveBandSamples(point, Math.PI / 2, Math.PI) || [];
+  return a.concat(b.slice(1));
+}
+function adaptiveBandGeodesicSegment(geo, a, b) {
+  return adaptiveBandSamples((t) => {
+    const f = H.canonical(geo),
+      x = f.phi(a).x,
+      y = f.phi(b).x;
+    return f.inv(H.C(x + (y - x) * t, 0));
+  });
+}
 function samplesFor(r) {
   if (!r) return [];
   if (r.kind === 'wrapped') return r.pieces.map((p) => p.points).concat(r.liftBranches || []);
@@ -16322,30 +16552,59 @@ function samplesFor(r) {
     return r.polygons.map((poly) =>
       poly
         .flatMap((p, i) =>
-          H.geodesicSegmentSamples(
-            H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
-            p,
-            poly[(i + 1) % poly.length],
-            12
+          (state.view.model === 'band'
+            ? adaptiveBandGeodesicSegment(
+                H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
+                p,
+                poly[(i + 1) % poly.length]
+              )
+            : H.geodesicSegmentSamples(
+                H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
+                p,
+                poly[(i + 1) % poly.length],
+                12
+              )
           ).slice(0, -1)
         )
         .concat([poly[0]])
     );
-  if (r.kind === 'arc' || r.kind === 'segment' || r.kind === 'ray') return [r.points];
+  if (r.kind === 'arc' || r.kind === 'segment' || r.kind === 'ray')
+    return state.view.model === 'band' && r.geo
+      ? [adaptiveBandGeodesicSegment(r.geo, r.from, r.to)]
+      : [r.points];
   if (r.kind === 'coordinateGrid') return r.items.map((item) => gridItemSamples(item));
-  if (r.geo) return [H.sampleGeodesic(r.geo)];
-  if (r.circle) return [H.sampleCircle(r.circle.center, r.circle.radius)];
-  if (r.hypercycle) return H.sampleHypercycle(r.hypercycle);
-  if (r.horocycle) return [H.sampleCircle(r.horocycle.center, r.horocycle.radius)];
+  if (r.geo)
+    return state.view.model === 'band'
+      ? [adaptiveBandGeodesicSegment(r.geo, r.geo.endpoints[0], r.geo.endpoints[1])]
+      : [H.sampleGeodesic(r.geo)];
+  if (r.circle)
+    return state.view.model === 'band'
+      ? [adaptiveBandCircle(r.circle.center, r.circle.radius)]
+      : [H.sampleCircle(r.circle.center, r.circle.radius)];
+  if (r.hypercycle)
+    return state.view.model === 'band'
+      ? r.hypercycle.branches.map((c) => adaptiveBandCircle(c.c, c.r))
+      : H.sampleHypercycle(r.hypercycle);
+  if (r.horocycle)
+    return state.view.model === 'band'
+      ? [adaptiveBandCircle(r.horocycle.center, r.horocycle.radius)]
+      : [H.sampleCircle(r.horocycle.center, r.horocycle.radius)];
   if (r.points)
     return [
       r.points
         .flatMap((p, i) =>
-          H.geodesicSegmentSamples(
-            H.geodesicFromPoints(p, r.points[(i + 1) % r.points.length]),
-            p,
-            r.points[(i + 1) % r.points.length],
-            24
+          (state.view.model === 'band'
+            ? adaptiveBandGeodesicSegment(
+                H.geodesicFromPoints(p, r.points[(i + 1) % r.points.length]),
+                p,
+                r.points[(i + 1) % r.points.length]
+              )
+            : H.geodesicSegmentSamples(
+                H.geodesicFromPoints(p, r.points[(i + 1) % r.points.length]),
+                p,
+                r.points[(i + 1) % r.points.length],
+                24
+              )
           ).slice(0, -1)
         )
         .concat([r.points[0]]),
@@ -16356,11 +16615,18 @@ function samplesFor(r) {
     return r.tessellation.polygons.map((poly) =>
       poly
         .flatMap((p, i) =>
-          H.geodesicSegmentSamples(
-            H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
-            p,
-            poly[(i + 1) % poly.length],
-            8
+          (state.view.model === 'band'
+            ? adaptiveBandGeodesicSegment(
+                H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
+                p,
+                poly[(i + 1) % poly.length]
+              )
+            : H.geodesicSegmentSamples(
+                H.geodesicFromPoints(p, poly[(i + 1) % poly.length]),
+                p,
+                poly[(i + 1) % poly.length],
+                8
+              )
           ).slice(0, -1)
         )
         .concat([poly[0]])
@@ -17643,6 +17909,15 @@ function parseGroupWord(domain, text) {
     normalized: normalized.map((k) => (k < 0 ? '-' : '') + Math.abs(k)).join(' '),
   };
 }
+function tilingPlacementTransform(o) {
+  if (!o.parents?.[0]) return null;
+  const centre = resolve(o.parents[0])?.point;
+  if (!centre) return null;
+  const guide = o.parents[1] && resolve(o.parents[1])?.point,
+    local = guide && H.mobiusMinus(guide, centre),
+    angle = local && H.abs(local) > 1e-12 ? Math.atan2(local.y, local.x) : 0;
+  return (z) => H.mobiusPlus(centre, H.rot(z, angle));
+}
 function regularTilingResult(o) {
   const p = objectNumber(o.p),
     q = objectNumber(o.q),
@@ -17650,11 +17925,16 @@ function regularTilingResult(o) {
     turn = tilingRotation(o, domain),
     base = rotateTilingData(
       o.layers !== undefined
-        ? H.regularTiling(p, q, objectNumber(o.layers))
+        ? cachedRegularTiling(p, q, objectNumber(o.layers))
         : H.seedTessellation(p, q, o.depth),
       turn
     );
-  if (!domain || domain.length < 3 || o.fillDomain === false) return base;
+  if (!domain || domain.length < 3 || o.fillDomain === false) {
+    const map = domain ? null : tilingPlacementTransform(o);
+    return map
+      ? transformResult({ kind: 'tessellation', tessellation: base }, map).tessellation
+      : base;
+  }
   const meets = (tile) => geodesicPolygonsMeet(tile, domain),
     source = base.layers || [base.polygons],
     layers = source.map((layer) => layer.filter(meets));
@@ -19741,7 +20021,7 @@ function wrappedLengthLabelPoint(o, r, tex = false) {
 }
 function tilingSide(a, b, model) {
   if (model === 'band') {
-    const points = H.geodesicSegmentSamples(H.geodesicFromPoints(a, b), a, b, 16).map(H.band);
+    const points = adaptiveBandGeodesicSegment(H.geodesicFromPoints(a, b), a, b).map(H.band);
     return { kind: 'tileSamples', a: points[0], b: points.at(-1), points };
   }
   if (model === 'klein') return { kind: 'tileLine', a: H.klein(a), b: H.klein(b) };
@@ -21337,7 +21617,7 @@ function shapeSpec(z, ev) {
   return null;
 }
 function tesselationMessage(p, q, layers) {
-  const t = H.regularTiling(
+  const t = cachedRegularTiling(
     tilingInputNumber('tessP'),
     tilingInputNumber('tessQ'),
     tilingInputNumber('tessLayers')
@@ -21357,10 +21637,38 @@ function makeShapeAtCentre(z = H.C(), ev = null) {
     if (!spec) return null;
     if (spec.special === 'coordinateGrid') return addCoordinateGrid('polar', [spec.parent], before);
     if (spec.special === 'regularPolygon') return placeRegularPolygonAtCentre(z);
-    const made = addObject(spec.type, spec.props);
+    let made;
+    if (['tessellation', 'triangleTiling'].includes(spec.type)) {
+      // Preserve the tiling's established id and object/paper ordering.
+      made = newObject(spec.type, spec.props);
+      const centre = ev
+        ? ensurePoint(ev, z, false)
+        : newObject('point', {
+            x: numberExpr(z.x),
+            y: numberExpr(z.y),
+            ...helperPointProps(),
+          }).id;
+      const guidePoint = H.mobiusPlus(resolve(centre).point, H.C(Math.tanh(0.25), 0));
+      const guide = newObject('point', {
+        x: numberExpr(guidePoint.x),
+        y: numberExpr(guidePoint.y),
+        ...helperPointProps(),
+      }).id;
+      made.parents = [centre, guide];
+      const result = resolve(made.id);
+      if (result?.kind === 'error') {
+        state.objects = state.objects.filter((o) => ![made.id, centre, guide].includes(o.id));
+        renderCache.clear();
+        message(result.error, true);
+        return null;
+      }
+      selected = new Set([made.id]);
+      commit(before);
+    } else made = addObject(spec.type, spec.props, before);
     if (made) {
       steps = [];
       message(typeof spec.message === 'function' ? spec.message(made) : 'Placed at centre.');
+      finishOneShotBuilder(made);
     }
     return made;
   } catch (e) {
@@ -21780,8 +22088,67 @@ function drawConstructionGhost(over) {
     /* a coincident endpoint does not yet define a preview */
   }
 }
+function drawGeodesicDirectionArrow(geo, host, preview = false) {
+  const samples = samplesFor({ kind: 'geodesic', geo })[0] || [];
+  let best = null,
+    outside = Infinity;
+  const centre = { x: size().w / 2, y: size().h / 2 };
+  for (let i = 1; i < samples.length; i++) {
+    const a = toScreen(samples[i - 1]),
+      b = toScreen(samples[i]);
+    if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) continue;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      length = Math.hypot(dx, dy);
+    if (length < 1e-6) continue;
+    const p = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      distance = Math.hypot(p.x - centre.x, p.y - centre.y);
+    if (distance < outside) {
+      outside = distance;
+      best = { p, ux: dx / length, uy: dy / length };
+    }
+  }
+  if (!best) return;
+  const { p, ux, uy } = best,
+    sizePx = 7,
+    left = { x: p.x - ux * sizePx - uy * sizePx * 0.55, y: p.y - uy * sizePx + ux * sizePx * 0.55 },
+    right = {
+      x: p.x - ux * sizePx + uy * sizePx * 0.55,
+      y: p.y - uy * sizePx - ux * sizePx * 0.55,
+    },
+    d = `M${p.x.toFixed(2)} ${p.y.toFixed(2)}L${left.x.toFixed(2)} ${left.y.toFixed(2)}L${right.x.toFixed(2)} ${right.y.toFixed(2)}Z`;
+  el(
+    'path',
+    {
+      d,
+      fill: preview ? 'var(--accent)' : 'var(--selection-secondary)',
+      stroke: 'none',
+      'pointer-events': 'none',
+      'data-geodesic-arrow': preview ? 'preview' : 'axis',
+    },
+    host
+  );
+}
+function drawOrientationGuides(host) {
+  const orientationTool =
+    ['translate', 'newIsometry', 'atDistance'].includes(tool) ||
+    (tool === 'coordinateGrid' && $('gridMode')?.value === 'fermi');
+  if (orientationTool)
+    for (const o of state.objects)
+      if (o.type === 'geodesic' && o.visible && layerOK(o)) {
+        const r = resolve(o.id);
+        if (r?.geo) drawGeodesicDirectionArrow(r.directedGeo || r.geo, host);
+      }
+  if (tool === 'geodesic' && steps.length === 1 && lastPointer) {
+    const a = resolve(steps[0])?.point,
+      b = fromScreen(lastPointer);
+    if (a && b && H.abs2(H.sub(a, b)) > 1e-12)
+      drawGeodesicDirectionArrow(H.geodesicFromPoints(a, b), host, true);
+  }
+}
 function drawShapePlacementGhost(host) {
   drawCustomGlueGuide($('overlayLayer') || host);
+  drawOrientationGuides(host);
   if (!shapePlacementEnabled()) return;
   const preview = previewShapeAtCentre();
   if (!preview?.result || preview.result.kind === 'error') return;
@@ -22266,6 +22633,10 @@ function nextToolInstruction() {
     case 'geodesic':
     case 'segment':
     case 'bisector':
+      if (tool === 'geodesic' && n === 1) {
+        const p = objectById(steps[0]);
+        return `Direction is from ${p?.label || 'P'} to Q: choose the second point.`;
+      }
       return n === 1
         ? 'Now click the second point.'
         : n
@@ -22360,7 +22731,12 @@ function nextToolInstruction() {
         : 'Click the object to rotate.';
     case 'translate':
       return n
-        ? 'Now click the axis geodesic; enter a signed distance above if needed.'
+        ? (() => {
+            const axis = state.objects.find((o) => o.type === 'geodesic' && o.parents.length >= 2),
+              p = axis && objectById(axis.parents[0]),
+              q = axis && objectById(axis.parents[1]);
+            return `Positive translation is from ${p?.label || 'P'} to ${q?.label || 'Q'}. Choose the axis geodesic; enter a signed distance above if needed.`;
+          })()
         : 'Click the object to translate.';
     case 'measure':
       return measureHintInstruction();
@@ -22525,6 +22901,7 @@ function updateToolOptions() {
   strip.setAttribute('aria-hidden', String(!any));
   strip.dataset.tool = tool;
   strip.setAttribute('aria-hidden', 'false');
+  syncGridOptionLabels();
   syncGtriDiagramPanel();
 }
 function tilingCount(id, text, error = false) {
@@ -22543,13 +22920,46 @@ function tilingInputExpr(id) {
   tilingInputNumber(id);
   return H.parseExpr($(id).value);
 }
+const tilingPreviewGeometryCache = new Map();
+function cachedTilingGeometry(kind, args, make) {
+  const key = kind + ':' + args.join(',');
+  if (tilingPreviewGeometryCache.has(key)) {
+    const value = tilingPreviewGeometryCache.get(key);
+    tilingPreviewGeometryCache.delete(key);
+    tilingPreviewGeometryCache.set(key, value);
+    return value;
+  }
+  const value = make();
+  tilingPreviewGeometryCache.set(key, value);
+  if (tilingPreviewGeometryCache.size > 12)
+    tilingPreviewGeometryCache.delete(tilingPreviewGeometryCache.keys().next().value);
+  return value;
+}
+function cachedRegularTiling(p, q, layers) {
+  return cachedTilingGeometry('regular', [p, q, layers], () => H.regularTiling(p, q, layers));
+}
+function cachedTriangleTiling(p, q, r, layers) {
+  return cachedTilingGeometry('triangle', [p, q, r, layers], () =>
+    H.triangleTiling(p, q, r, layers)
+  );
+}
+function finishOneShotBuilder(o) {
+  if (!o || !objectById(o.id)) return;
+  if (!['tiling', 'coordinateGrid', 'fundamental'].includes(tool)) return;
+  const id = o.id,
+    confirmation = $('toolInstruction')?.textContent || '';
+  setTool('select');
+  selected = new Set([id]);
+  if (confirmation) toolInstruction(confirmation);
+  schedule();
+}
 function updateTilingOptions() {
   if (!$('tessCount') || !$('triCount')) return;
   try {
     const p = tilingInputNumber('tessP'),
       q = tilingInputNumber('tessQ'),
       layers = tilingInputNumber('tessLayers'),
-      t = H.regularTiling(p, q, layers);
+      t = cachedRegularTiling(p, q, layers);
     tilingCount('tessCount', t.polygons.length.toLocaleString() + ' polygons');
   } catch (e) {
     tilingCount('tessCount', e.message, true);
@@ -22559,7 +22969,7 @@ function updateTilingOptions() {
       q = tilingInputNumber('triQ'),
       r = tilingInputNumber('triR'),
       layers = tilingInputNumber('triLayers'),
-      t = H.triangleTiling(p, q, r, layers);
+      t = cachedTriangleTiling(p, q, r, layers);
     tilingCount(
       'triCount',
       t.triangles.length.toLocaleString() +
@@ -22570,6 +22980,7 @@ function updateTilingOptions() {
   } catch (e) {
     tilingCount('triCount', e.message, true);
   }
+  if (tool === 'tiling') schedule();
 }
 function initTools() {
   $('app').appendChild($('side'));
@@ -23037,7 +23448,34 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
-const gtriLabelPlacementCaches = new WeakMap();
+const gtriLabelPlacementCaches = new WeakMap(),
+  gtriTextMetricCache = new Map();
+function gtriTextMetrics(o, custom, d, font, scale) {
+  const tex = custom?.tex || gtriTexMeasurement(o, d),
+    text = custom?.text || gtriPlainMeasurement(o, d),
+    key = JSON.stringify([tex, text, font, scale]);
+  if (gtriTextMetricCache.has(key)) return gtriTextMetricCache.get(key);
+  let box = document
+    .querySelector(`#labelLayer .tex-measure[data-measure-label="${o.id}"]`)
+    ?.getBoundingClientRect();
+  if (!box || !(box.width > 0 && box.height > 0)) {
+    const scratch = document.createElement('div');
+    scratch.className = 'tex-overlay tex-measure';
+    scratch.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-size:${font}px;white-space:nowrap`;
+    applyKatex(scratch, { tex });
+    document.body.appendChild(scratch);
+    box = scratch.getBoundingClientRect();
+    scratch.remove();
+  }
+  const metrics = {
+    width: Math.max(1, box.width) / scale,
+    height: Math.max(1, box.height) / scale,
+  };
+  gtriTextMetricCache.set(key, metrics);
+  if (gtriTextMetricCache.size > 300)
+    gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
+  return metrics;
+}
 function gtriLabelLayout(o, d, tex) {
   if (!o.gtriName || !o.groupId) return null;
   const controller = objectById(o.groupId);
@@ -23052,9 +23490,19 @@ function gtriLabelLayout(o, d, tex) {
   for (const x of measures) {
     const data = measureData(x);
     if (data.path?.length > 1) boundary.push(data.path);
+    if (data.kind === 'angle' && x.show && x.visible && layerOK(x))
+      for (const path of angleDecorationPaths(
+        data,
+        x.rightAngleMark,
+        usesRightAngleSquare(x, data),
+        gtriRightAngleHidden(x, data)
+      ))
+        if (path.length > 1) boundary.push(path);
     const custom = measurementCustomLabel(x, data),
       text = custom?.text || gtriPlainMeasurement(x, data),
       font = annotationPaint(x).labelSize || 12,
+      metrics = gtriTextMetrics(x, custom, data, font, scale),
+      paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2),
       position = x.labelOffset
         ? (() => {
             const f = measurementLabelFrame(x, data);
@@ -23071,17 +23519,50 @@ function gtriLabelLayout(o, d, tex) {
       tangents: data.tangents,
       arcRadius: data.arcRadius,
       path: data.path,
-      width: (String(text).length * font * 0.58 + 4) / scale,
-      height: (font * 1.2) / scale,
+      width: Math.max(metrics.width, paperMetrics.width),
+      height: Math.max(metrics.height, paperMetrics.height),
+      paperWidth: paperMetrics.width,
+      paperHeight: paperMetrics.height,
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
     });
+  }
+  for (const marker of state.objects.filter(
+    (x) =>
+      x.groupId === controller.id &&
+      x.type === 'rightAngleMarker' &&
+      x.show &&
+      x.visible &&
+      layerOK(x)
+  )) {
+    const data = measureData(marker);
+    for (const path of angleDecorationPaths(
+      data,
+      marker.rightAngleMark,
+      true,
+      gtriRightAngleHidden(marker, data)
+    ))
+      if (path.length > 1) boundary.push(path);
   }
   // Hidden values still define the figure's boundary, but only shown values participate in layout.
   const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
   let cached = gtriLabelPlacementCaches.get(controller);
   if (!cached || cached.key !== key) {
-    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [];
+    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
+      carrierCrossings = [],
+      carriers = [0, 1, 2].map((i) => {
+        const carrier = state.objects.find(
+          (x) => x.groupId === controller.id && x.partKey === 'g' + i
+        );
+        return carrier && resolve(carrier.id)?.geo;
+      });
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++) {
+        if (!carriers[i] || !carriers[j]) continue;
+        const q = H.geodesicIntersection(carriers[i], carriers[j]);
+        if (q && H.abs(q) < 1 - 1e-8 && !carrierCrossings.some((p) => H.abs2(H.sub(p, q)) < 1e-18))
+          carrierCrossings.push(q);
+      }
     cached = {
       key,
       layout: GTRIDiagram.placeLabels({
@@ -23089,26 +23570,28 @@ function gtriLabelLayout(o, d, tex) {
         labels,
         boundary,
         vertices,
+        crossings: carrierCrossings,
       }),
     };
     gtriLabelPlacementCaches.set(controller, cached);
   }
-  // Paper dimensions change only the label boxes used for collision/crop accounting.
-  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  // One conservative search owns both views. It uses the larger of the actual canvas and
+  // paper extents, then returns each output's true box at the very same model centre.
   if (tex) {
     const screen = gtriLabelLayout(o, d, false),
       positions = { ...screen.positions },
       boxes = {};
-    for (const [key, box] of Object.entries(cached.layout.boxes)) {
-      const centre = positions[key];
-      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    for (const label of labels) {
+      const centre = positions[label.key];
+      if (centre)
+        boxes[label.key] = GTRIDiagram.labelBox(centre, label.paperWidth, label.paperHeight);
     }
     return {
-      ...cached.layout,
+      ...screen,
       positions,
       boxes,
-      placed: cached.layout.placed.map((entry) =>
-        positions[entry.label.key]
+      placed: screen.placed.map((entry) =>
+        boxes[entry.label.key]
           ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
           : entry
       ),
@@ -23156,7 +23639,11 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
 function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
-  const math = text.replace(/^\$([\s\S]*)\$$/, '$1');
+  const vertex = GTRI_VERTEX_NAMES.indexOf(o.gtriName),
+    math =
+      vertex >= 0 && text === o.gtriName
+        ? GTRI_TEX_NAMES[vertex]
+        : text.replace(/^\$([\s\S]*)\$$/, '$1');
   if (!o.annotateName) return { text, tex: '$' + math + '$' };
   const value = annotationText(
     null,
@@ -27130,6 +27617,7 @@ function changeCoronas(delta) {
   }
 }
 const CONTEXT_ITEMS = [
+  () => coordinateGridContextItem(),
   {
     id: 'colour',
     label: 'Stroke colour',
@@ -27836,7 +28324,8 @@ function openCanvasContextMenu(ev) {
   const ids = [...selected];
   openContextMenu(ev.clientX, ev.clientY, ids);
 }
-let polyCursor = null;
+let polyCursor = null,
+  lastTranslationAxisId = null;
 let measureCycle = { sig: null, i: 0 };
 let pendingSegment = null;
 let rightPress = false;
@@ -28053,7 +28542,12 @@ function helperHandleIds() {
     const o = objectById(id);
     if (!o) return;
     if (o.type === 'point') {
-      ids.add(id);
+      const figureRoot = outermostGroupRoots([id])
+        .map(objectById)
+        .find((root) => root?.figureKind);
+      // A whole teaching figure is not a request to reveal its joints. Only the existing
+      // Edit figure points mode (or an ordinary visibility override) displays them.
+      if (!figureRoot || figureEditingGroup === figureRoot.id) ids.add(id);
       return;
     }
     for (const parent of o.parents || []) visit(parent);
@@ -28153,21 +28647,27 @@ function showPointAndName(id, commitNow = true) {
   if (commitNow) commit(before);
   return true;
 }
-function requireType(ev, kinds, near = false) {
+function requireType(ev, kinds, near = false, preferredId = null) {
   const direct = objectById(targetId(ev));
   if (direct && kinds.includes(direct.type)) return direct;
   if (!near) return null;
-  for (const id of pickCandidatesAtScreenPoint(pointerPos(ev))) {
+  const candidates = pickCandidatesAtScreenPoint(pointerPos(ev));
+  if (preferredId && candidates.includes(preferredId)) {
+    const preferred = objectById(preferredId);
+    if (preferred && kinds.includes(preferred.type)) return preferred;
+  }
+  for (const id of candidates) {
     const o = objectById(id);
     if (o && kinds.includes(o.type)) return o;
   }
   return null;
 }
 function rayOrientationFromClick(id, startId, z) {
-  const g = resolve(id).geo,
+  const reference = resolve(id),
+    g = reference.directedGeo || reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
-  return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
+  return H.dot(H.sub(z, foot), H.sub(g.endpoints[0], foot)) < 0 ? -1 : 1;
 }
 function finiteExpression(expr, label = 'Quantity') {
   const value = typeof expr === 'number' ? expr : val(expr);
@@ -28446,11 +28946,12 @@ function constructionClick(ev) {
           if (!objectById(id)) return message('Choose an object.', true);
           steps.push(transformationTarget(id));
         } else if (tool === 'reflect' || tool === 'translate') {
-          o = requireType(ev, ['geodesic']);
+          o = requireType(ev, ['geodesic'], tool === 'translate', lastTranslationAxisId);
           if (!o) return message('Choose a geodesic.', true);
           if (tool === 'reflect') applyDirectSelection(steps, 'reflect', o.id);
           else {
             const q = exactQuantity(1);
+            lastTranslationAxisId = o.id;
             applyDirectSelection(steps, 'translate', o.id, { distance: q.expr });
           }
           steps = [];
@@ -28484,7 +28985,7 @@ function constructionClick(ev) {
           q = tilingInputExpr('tessQ'),
           layers = tilingInputExpr('tessLayers');
         try {
-          const t = H.regularTiling(
+          const t = cachedRegularTiling(
             tilingInputNumber('tessP'),
             tilingInputNumber('tessQ'),
             tilingInputNumber('tessLayers')
@@ -28507,7 +29008,7 @@ function constructionClick(ev) {
           ),
           layers = H.parseExpr($('triLayers').value);
         try {
-          const t = H.triangleTiling(
+          const t = cachedTriangleTiling(
             tilingInputNumber('triP'),
             tilingInputNumber('triQ'),
             tilingInputNumber('triR'),
@@ -28555,7 +29056,15 @@ function constructionClick(ev) {
           }
         } else {
           if (!steps.length) {
-            const p = ensurePoint(ev, z);
+            const picked = objectById(targetId(ev) || pickAtScreenPoint(pointerPos(ev))),
+              p =
+                picked?.type === 'point' && picked.ideal
+                  ? picked.id
+                  : Math.abs(H.abs(z) - 1) < 12 / state.view.scale
+                    ? // This tool requires an ideal input. A coincident grid/curve snap is not
+                      // a finite on-object substitute for the boundary point the user chose.
+                      constructPoint(H.unit(z), true, true, true).id
+                    : ensurePoint(ev, z);
             if (Math.abs(H.abs(resolve(p).point) - 1) > 1e-5) {
               steps = [];
               return message('Horocyclic grid: the ideal point must be on the boundary.', true);
@@ -28958,6 +29467,7 @@ function textTangentAt(o) {
   return H.unit(H.sub(br[i + 1], br[i]));
 }
 function startObjectLabelDrag(ev, o) {
+  if (ev.currentTarget?.dataset.groupLetter || ev.target?.closest?.('[data-group-letter]')) return;
   if (tool !== 'select' || textEditor || ev.button !== 0) return;
   if (layerLocked(o)) return message('Layer is locked.', true);
   ev.preventDefault();
@@ -29559,8 +30069,11 @@ function triangleTilingResult(o) {
     r = objectNumber(o.r),
     tiling = o.triangleActionId
       ? HyperTriangle.kernelTiling(o.triangleActionId, objectNumber(o.layers))
-      : H.triangleTiling(p, q, r, objectNumber(o.layers));
-  if (!o.triangleActionId) return tiling;
+      : cachedTriangleTiling(p, q, r, objectNumber(o.layers));
+  if (!o.triangleActionId) {
+    const map = tilingPlacementTransform(o);
+    return map ? transformResult({ kind: 'triangleTiling', tiling }, map).tiling : tiling;
+  }
   const action = HyperTriangle.recordOf(o.triangleActionId),
     shift = HyperTriangle.triangleGeometryGlobal(action, domain?.triangleCentre || 'r'),
     map = (z) => ISO.apply(shift, z);
@@ -30817,6 +31330,29 @@ function loadScene(text) {
   if (data.app !== undefined) data.app = 'HyperFig';
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
+  // Round 129: old geodesics used constructor endpoint order, which points opposite P→Q.
+  // Preserve every legacy signed result while making the loaded objects explicitly forward.
+  if (!data.orientedGeodesics) {
+    const negate = (expr) => ({ k: 'op', op: '*', l: H.Num(-1), r: expr });
+    for (const o of data.objects) {
+      if (o.type === 'geodesic') o.directedPtoQ = true;
+      if (o.type === 'point' && o.mode === 'atDistance' && o.distance !== undefined)
+        o.distance = negate(o.distance);
+      if (
+        o.type === 'isometry' &&
+        ['translate', 'glide'].includes(o.mode) &&
+        o.parents.length < 3 &&
+        o.distance !== undefined
+      )
+        o.distance = negate(o.distance);
+      if (o.type === 'image' && o.mode === 'translate' && !o.isometryId) {
+        const reference = data.objects.find((x) => x.id === o.parents?.[1]);
+        if (reference?.type !== 'isometry' && o.distance !== undefined)
+          o.distance = negate(o.distance);
+      }
+    }
+    data.orientedGeodesics = true;
+  }
   const fresh = initialState();
   resetMeasurementPicks();
   historyRevision++;
@@ -30854,6 +31390,7 @@ function loadScene(text) {
   state.dirty = !!data.dirty;
   selected.clear();
   steps = [];
+  lastTranslationAxisId = null;
   history = [];
   future = [];
   renderCache.clear();
@@ -31476,12 +32013,27 @@ function bindUI() {
   };
   for (const id of ['tessP', 'tessQ', 'tessLayers', 'triP', 'triQ', 'triR', 'triLayers'])
     $(id).addEventListener('input', updateTilingOptions);
+  let gridTextTimer = 0;
+  for (const id of ['gridSpace', 'gridSecond', 'gridN', 'gridK', 'gridStart', 'gridAxisMain'])
+    $(id).addEventListener('input', () => {
+      clearTimeout(gridTextTimer);
+      const numeric = ['gridN', 'gridK', 'gridAxisMain'].includes(id);
+      if (numeric) schedule();
+      else gridTextTimer = setTimeout(schedule, 75);
+    });
+  for (const id of ['gridSpace', 'gridSecond', 'gridN', 'gridK', 'gridStart'])
+    $(id).addEventListener('change', () => {
+      clearTimeout(gridTextTimer);
+      schedule();
+    });
   for (const id of ['triColour', 'triDraw', 'triSwap'])
     $(id).addEventListener('change', updateTilingOptions);
   updateTilingOptions();
   gtriInitTool();
   $('gridMode').addEventListener('change', () => {
+    syncGridOptionLabels();
     syncPlacementControls();
+    schedule();
     toolInstruction(nextToolInstruction());
   });
   $('measureMode').addEventListener('change', () => {
