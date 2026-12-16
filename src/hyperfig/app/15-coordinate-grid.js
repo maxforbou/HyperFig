@@ -10,6 +10,7 @@ function addCoordinateGrid(mode, parents, before = snapshot()) {
   steps = [];
   commit(before);
   message(o.label + ' placed; edit spacing and counts in Selection.');
+  finishOneShotBuilder(o);
   return o;
 }
 function coordinateGridInspector(root, o) {
@@ -31,48 +32,34 @@ function coordinateGridInspector(root, o) {
     commit(b);
   };
   root.appendChild(select);
-  exactField(root, o.mode === 'polar' ? 'Radius step r' : 'Offset step h', o.space, (v) => {
+  const words = gridOptionLabels(o.mode);
+  exactField(root, words.space, o.space, (v) => {
     const b = snapshot();
     o.space = v;
     commit(b);
   });
   if (o.mode !== 'polar')
-    exactField(
-      root,
-      o.mode === 'fermi' ? 'Axis spacing s' : 'Horocycle spacing s',
-      o.second,
-      (v) => {
-        const b = snapshot();
-        o.second = v;
-        commit(b);
-      }
-    );
+    exactField(root, words.second, o.second, (v) => {
+      const b = snapshot();
+      o.second = v;
+      commit(b);
+    });
   if (o.mode === 'polar')
-    angleField(root, 'Starting angle', o.start, (v) => {
+    angleField(root, words.start, o.start, (v) => {
       const b = snapshot();
       o.start = v;
       commit(b);
     });
-  exactField(
-    root,
-    o.mode === 'polar' ? 'Number of circles n' : 'Offsets on each side n',
-    o.n,
-    (v) => {
-      const b = snapshot();
-      o.n = v;
-      commit(b);
-    }
-  );
-  exactField(
-    root,
-    o.mode === 'polar' ? 'Geodesics k' : 'Cross-geodesics on each side m',
-    o.k,
-    (v) => {
-      const b = snapshot();
-      o.k = v;
-      commit(b);
-    }
-  );
+  exactField(root, words.n, o.n, (v) => {
+    const b = snapshot();
+    o.n = v;
+    commit(b);
+  });
+  exactField(root, words.k, o.k, (v) => {
+    const b = snapshot();
+    o.k = v;
+    commit(b);
+  });
   const row = document.createElement('label');
   const box = document.createElement('input');
   box.type = 'checkbox';
@@ -89,6 +76,72 @@ function coordinateGridInspector(root, o) {
     )
   );
   root.appendChild(row);
+}
+function gridOptionLabels(mode) {
+  if (mode === 'polar')
+    return { space: 'Radius step', second: '', n: 'Circles', k: 'Rays', start: 'Start angle' };
+  if (mode === 'fermi')
+    return {
+      space: 'Offset step',
+      second: 'Step along axis',
+      n: 'Offsets per side',
+      k: 'Cross-geodesics per side',
+      start: '',
+    };
+  return {
+    space: 'Offset step',
+    second: 'Step along horocycle',
+    n: 'Horocycles per side',
+    k: 'Geodesics per side',
+    start: '',
+  };
+}
+function syncGridOptionLabels() {
+  const mode = $('gridMode')?.value || 'polar',
+    words = gridOptionLabels(mode);
+  for (const [id, key] of [
+    ['gridSpace', 'space'],
+    ['gridSecond', 'second'],
+    ['gridN', 'n'],
+    ['gridK', 'k'],
+    ['gridStart', 'start'],
+  ]) {
+    const input = $(id),
+      label = document.querySelector(`label[for="${id}"]`);
+    if (!input || !label) continue;
+    label.textContent = words[key];
+    const visible = !!words[key];
+    input.hidden = !visible;
+    label.hidden = !visible;
+  }
+}
+function coordinateGridContextItem() {
+  const ids = contextIds();
+  if (ids.length !== 1) return null;
+  const o = objectById(ids[0]);
+  if (o?.type !== 'coordinateGrid') return null;
+  const words = gridOptionLabels(o.mode);
+  return {
+    id: 'grid-settings',
+    label: 'Grid settings',
+    submenu: () =>
+      Object.entries(words)
+        .filter(([, text]) => text)
+        .map(([key, text]) => ({
+          id: 'grid-setting-' + key,
+          label: text,
+          title: 'Edit ' + text + ' in Selection.',
+          action: () => {
+            selected = new Set([o.id]);
+            showTab('selection', true);
+            updateInspector();
+            const field = [...document.querySelectorAll('#inspector input')].find((input) =>
+              input.closest('label')?.textContent.includes(text)
+            );
+            field?.focus();
+          },
+        })),
+  };
 }
 // Named exact parameters, live dependency updates, animation and frame archives.
 function parameterByName(name) {

@@ -1068,6 +1068,29 @@ function loadScene(text) {
   if (data.app !== undefined) data.app = 'HyperFig';
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
+  // Round 129: old geodesics used constructor endpoint order, which points opposite P→Q.
+  // Preserve every legacy signed result while making the loaded objects explicitly forward.
+  if (!data.orientedGeodesics) {
+    const negate = (expr) => ({ k: 'op', op: '*', l: H.Num(-1), r: expr });
+    for (const o of data.objects) {
+      if (o.type === 'geodesic') o.directedPtoQ = true;
+      if (o.type === 'point' && o.mode === 'atDistance' && o.distance !== undefined)
+        o.distance = negate(o.distance);
+      if (
+        o.type === 'isometry' &&
+        ['translate', 'glide'].includes(o.mode) &&
+        o.parents.length < 3 &&
+        o.distance !== undefined
+      )
+        o.distance = negate(o.distance);
+      if (o.type === 'image' && o.mode === 'translate' && !o.isometryId) {
+        const reference = data.objects.find((x) => x.id === o.parents?.[1]);
+        if (reference?.type !== 'isometry' && o.distance !== undefined)
+          o.distance = negate(o.distance);
+      }
+    }
+    data.orientedGeodesics = true;
+  }
   const fresh = initialState();
   resetMeasurementPicks();
   historyRevision++;
@@ -1105,6 +1128,7 @@ function loadScene(text) {
   state.dirty = !!data.dirty;
   selected.clear();
   steps = [];
+  lastTranslationAxisId = null;
   history = [];
   future = [];
   renderCache.clear();
@@ -1727,12 +1751,27 @@ function bindUI() {
   };
   for (const id of ['tessP', 'tessQ', 'tessLayers', 'triP', 'triQ', 'triR', 'triLayers'])
     $(id).addEventListener('input', updateTilingOptions);
+  let gridTextTimer = 0;
+  for (const id of ['gridSpace', 'gridSecond', 'gridN', 'gridK', 'gridStart', 'gridAxisMain'])
+    $(id).addEventListener('input', () => {
+      clearTimeout(gridTextTimer);
+      const numeric = ['gridN', 'gridK', 'gridAxisMain'].includes(id);
+      if (numeric) schedule();
+      else gridTextTimer = setTimeout(schedule, 75);
+    });
+  for (const id of ['gridSpace', 'gridSecond', 'gridN', 'gridK', 'gridStart'])
+    $(id).addEventListener('change', () => {
+      clearTimeout(gridTextTimer);
+      schedule();
+    });
   for (const id of ['triColour', 'triDraw', 'triSwap'])
     $(id).addEventListener('change', updateTilingOptions);
   updateTilingOptions();
   gtriInitTool();
   $('gridMode').addEventListener('change', () => {
+    syncGridOptionLabels();
     syncPlacementControls();
+    schedule();
     toolInstruction(nextToolInstruction());
   });
   $('measureMode').addEventListener('change', () => {

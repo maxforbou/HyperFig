@@ -138,6 +138,7 @@ function preferredTheme() {
 function initialState() {
   return {
     version: 1,
+    orientedGeodesics: true,
     name: 'Untitled',
     objects: [],
     parameters: [],
@@ -332,6 +333,7 @@ function newObject(type, props = {}) {
     parents: [],
     ...props,
   };
+  if (type === 'geodesic' && o.directedPtoQ === undefined) o.directedPtoQ = true;
   if (type === 'isometry' && !String(o.label || '').trim())
     o.label = autoIsometryName(o.mode, o.id);
   if (type === 'point' && o.labelOffset === undefined)
@@ -392,9 +394,9 @@ if (typeof window !== 'undefined')
 function hyperFigHandle() {
   return typeof window !== 'undefined' ? window.HyperFig : null;
 }
-function addObject(type, props = {}) {
-  const before = snapshot(),
-    o = newObject(type, props),
+function addObject(type, props = {}, before = null) {
+  before = before || snapshot();
+  const o = newObject(type, props),
     r = resolve(o.id),
     invalid = (r && r.kind === 'error') || (type === 'commonPerp' && r && !r.geodesic);
   if (invalid) {

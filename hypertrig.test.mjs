@@ -747,7 +747,7 @@ if(pwPath) test('Round 115 every HyperTrig preset leaves the first Data field vi
 test('Round 126 shared squares follow incident carrier tangents for all patterns',()=>{
  const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);
  const D=dc.GTRIDiagram;
- function check(m,f,leg=.0665){
+ function check(m,f,leg=m.leg){
   const at=m.key[0]==='I'?f.points[Number(m.key.slice(1))]:f.feet[Number(m.key[1])].find(foot=>foot.line===Number(m.key.split('-')[1])).point;
   assert(at,m.key+' has an exact engine anchor');
   const[a,b,c]=m.points;
@@ -939,6 +939,33 @@ if(pwPath)test('Round 127 both apps show positive crossed identities at the true
   }
   await figPage.close();assert(!errors.length,errors.join(' | '));
  });
+});
+
+test('Round 129 shared square sizing clears both incident sides',()=>{
+ const examples=[['UUU',[.45,.45,.45]],['IUU',[1.5,.4,.4]],['IUU',[Math.PI/2,.5,.5]],['IIU',[.7,Math.PI/2,.5]]];
+ const baseline={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
+ const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);const D=dc.GTRIDiagram,E=dc.GTRI;
+ let nominal=false,markersCounted=0;
+ function segmentsCross(a,b){for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i];for(let j=1;j<b.length;j++){const r=b[j-1],s=b[j],ux=q.x-p.x,uy=q.y-p.y,vx=s.x-r.x,vy=s.y-r.y,den=ux*vy-uy*vx;if(Math.abs(den)<1e-14)continue;const t=((r.x-p.x)*vy-(r.y-p.y)*vx)/den,u=((r.x-p.x)*uy-(r.y-p.y)*ux)/den;if(t>-1e-10&&t<1+1e-10&&u>-1e-10&&u<1+1e-10)return true;}}return false;}
+ function check(name,given,crossed){
+  const result=E.solve(name,crossed,given);assert(result.ok,`${name}: ${result.error}`);
+  const f=E.figure({...result.solutions[0],pattern:name}),marks=D.rightAngleMarks(f),nominalLeg=.0665;
+  for(const m of marks){assert(m.leg<=nominalLeg+1e-12,`${name}: nominal leg exceeded`);if(m.leg===nominalLeg)nominal=true;}
+  const atFor=(m)=>m.key[0]==='U'?f.feet[Number(m.key[1])].find(x=>x.line===Number(m.key.split('-')[1])).point:f.points[Number(m.key[1])];
+  for(let i=0;i<marks.length;i++)for(let j=i+1;j<marks.length;j++){
+   const a=marks[i],b=marks[j],atA=atFor(a),atB=atFor(b);
+   if(atA&&atB&&Math.hypot(atA.x-atB.x,atA.y-atB.y)<1e-8)continue;
+   assert(!segmentsCross(a.points,b.points),`${name}: ${a.key} intersects ${b.key}`);
+  }
+  markersCounted+=marks.length;
+ }
+ for(const [name,values]of examples)check(name,values,false);
+ for(const p of E.patterns)for(const crossed of[false,true])if(!crossed||p.crossable){
+  const f=D.figure(p.name,crossed),given=crossed?baseline[p.name]:f.vertices;
+  check(p.name,given,crossed);
+ }
+ assert(nominal,'at least one long-side square keeps its nominal size');
+ assert(markersCounted>0,'positive number of markers checked');
 });
 
 function status0(){return false;}

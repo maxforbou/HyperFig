@@ -47,7 +47,7 @@ function resolve(id, stack = new Set()) {
         } else if (o.mode === 'atDistance') {
           const a = P(0),
             g = G(1),
-            f = H.canonical(g),
+            f = H.canonical(resolve(o.parents[1], stack)?.directedGeo || g),
             x = f.phi(a).x,
             t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
           p = f.inv(H.C(t, 0));
@@ -184,7 +184,21 @@ function resolve(id, stack = new Set()) {
           a = P(0);
           b = P(1);
         }
-        r = { kind: 'geodesic', geo: H.geodesicFromPoints(a, b), from: a, to: b };
+        const geo = H.geodesicFromPoints(a, b);
+        let directedGeo = geo;
+        if (o.directedPtoQ !== false) {
+          const f = H.canonical(geo);
+          if (f.phi(a).x > f.phi(b).x)
+            directedGeo = { ...geo, endpoints: [geo.endpoints[1], geo.endpoints[0]] };
+        }
+        r = {
+          kind: 'geodesic',
+          geo,
+          directedGeo,
+          from: a,
+          to: b,
+          directedPtoQ: o.directedPtoQ !== false,
+        };
         break;
       }
       case 'circle': {

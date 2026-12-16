@@ -59,6 +59,38 @@
       t = z.y + Math.PI / 2;
     return fromUhp(C(r * Math.cos(t), r * Math.sin(t)));
   };
+  // Explicit band-coordinate curve equations. w=x+iy=log(zeta)-i*pi/2 and
+  // zeta=i(1+z)/(1-z), hence Im(zeta)=exp(x)*cos(y).
+  function bandCirclePoint(x0, y0, radius, theta) {
+    const u = -Math.exp(x0) * Math.sin(y0),
+      v = Math.exp(x0) * Math.cos(y0),
+      sh = Math.sinh(radius),
+      ch = Math.cosh(radius),
+      zeta = { x: u + v * sh * Math.cos(theta), y: v * (ch + sh * Math.sin(theta)) };
+    return C(Math.log(abs(zeta)), Math.atan2(zeta.y, zeta.x) - Math.PI / 2);
+  }
+  function bandCircleResidual(w, x0, y0, radius) {
+    return (
+      Math.cosh(w.x - x0) -
+      Math.cos(w.y - y0) -
+      (Math.cosh(radius) - 1) * Math.cos(w.y) * Math.cos(y0)
+    );
+  }
+  function bandDistance(a, b) {
+    const argument =
+      1 + (Math.cosh(a.x - b.x) - Math.cos(a.y - b.y)) / (Math.cos(a.y) * Math.cos(b.y));
+    return acosh(Math.max(1, argument));
+  }
+  // A nonvertical UHP geodesic has |zeta-m|=R. The quadratic in exp(x) has
+  // two candidates; accepting only positive roots avoids spurious branches.
+  function bandGeodesicX(m, radius, y, branch = 1) {
+    const root = Math.sqrt(Math.max(0, m * m * Math.sin(y) ** 2 - m * m + radius * radius)),
+      value = -m * Math.sin(y) + branch * root;
+    return value > 0 ? Math.log(value) : NaN;
+  }
+  function bandVerticalGeodesicX(u, y) {
+    return Math.log(-u / Math.sin(y));
+  }
 
   // Exact expression trees. Rationals are decimal strings, so JSON never contains BigInt.
   const R = (n) => ({ k: 'rat', n: String(n), d: '1' }),
@@ -1367,6 +1399,11 @@
     fromUhp,
     band,
     fromBand,
+    bandCirclePoint,
+    bandCircleResidual,
+    bandDistance,
+    bandGeodesicX,
+    bandVerticalGeodesicX,
     klein,
     fromKlein,
     artanh,

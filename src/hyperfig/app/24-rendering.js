@@ -1103,7 +1103,7 @@ function wrappedLengthLabelPoint(o, r, tex = false) {
 }
 function tilingSide(a, b, model) {
   if (model === 'band') {
-    const points = H.geodesicSegmentSamples(H.geodesicFromPoints(a, b), a, b, 16).map(H.band);
+    const points = adaptiveBandGeodesicSegment(H.geodesicFromPoints(a, b), a, b).map(H.band);
     return { kind: 'tileSamples', a: points[0], b: points.at(-1), points };
   }
   if (model === 'klein') return { kind: 'tileLine', a: H.klein(a), b: H.klein(b) };

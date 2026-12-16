@@ -250,11 +250,12 @@ function constructionClick(ev) {
           if (!objectById(id)) return message('Choose an object.', true);
           steps.push(transformationTarget(id));
         } else if (tool === 'reflect' || tool === 'translate') {
-          o = requireType(ev, ['geodesic']);
+          o = requireType(ev, ['geodesic'], tool === 'translate', lastTranslationAxisId);
           if (!o) return message('Choose a geodesic.', true);
           if (tool === 'reflect') applyDirectSelection(steps, 'reflect', o.id);
           else {
             const q = exactQuantity(1);
+            lastTranslationAxisId = o.id;
             applyDirectSelection(steps, 'translate', o.id, { distance: q.expr });
           }
           steps = [];
@@ -288,7 +289,7 @@ function constructionClick(ev) {
           q = tilingInputExpr('tessQ'),
           layers = tilingInputExpr('tessLayers');
         try {
-          const t = H.regularTiling(
+          const t = cachedRegularTiling(
             tilingInputNumber('tessP'),
             tilingInputNumber('tessQ'),
             tilingInputNumber('tessLayers')
@@ -311,7 +312,7 @@ function constructionClick(ev) {
           ),
           layers = H.parseExpr($('triLayers').value);
         try {
-          const t = H.triangleTiling(
+          const t = cachedTriangleTiling(
             tilingInputNumber('triP'),
             tilingInputNumber('triQ'),
             tilingInputNumber('triR'),
@@ -359,7 +360,15 @@ function constructionClick(ev) {
           }
         } else {
           if (!steps.length) {
-            const p = ensurePoint(ev, z);
+            const picked = objectById(targetId(ev) || pickAtScreenPoint(pointerPos(ev))),
+              p =
+                picked?.type === 'point' && picked.ideal
+                  ? picked.id
+                  : Math.abs(H.abs(z) - 1) < 12 / state.view.scale
+                    ? // This tool requires an ideal input. A coincident grid/curve snap is not
+                      // a finite on-object substitute for the boundary point the user chose.
+                      constructPoint(H.unit(z), true, true, true).id
+                    : ensurePoint(ev, z);
             if (Math.abs(H.abs(resolve(p).point) - 1) > 1e-5) {
               steps = [];
               return message('Horocyclic grid: the ideal point must be on the boundary.', true);

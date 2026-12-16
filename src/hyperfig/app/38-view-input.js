@@ -92,6 +92,7 @@ function textTangentAt(o) {
   return H.unit(H.sub(br[i + 1], br[i]));
 }
 function startObjectLabelDrag(ev, o) {
+  if (ev.currentTarget?.dataset.groupLetter || ev.target?.closest?.('[data-group-letter]')) return;
   if (tool !== 'select' || textEditor || ev.button !== 0) return;
   if (layerLocked(o)) return message('Layer is locked.', true);
   ev.preventDefault();

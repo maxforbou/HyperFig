@@ -22,7 +22,7 @@ const playwright = path.join(root, '.scratch/browser/node_modules/playwright/ind
 const { chromium } = await import(playwright);
 fs.mkdirSync(out, { recursive: true });
 let baselineText;
-const baselineRefs = [process.env.HYPERFIG_BASELINE_REF, 'main', 'origin/main', 'omm/main'].filter(
+const baselineRefs = [process.env.HYPERFIG_BASELINE_REF, 'omm/main', 'origin/main', 'main'].filter(
   Boolean
 );
 for (const ref of baselineRefs) {
@@ -41,15 +41,46 @@ if (!baselineText || baselineText.status !== 0)
 const baseline = path.join(out, 'main-hyperfig.html');
 fs.writeFileSync(baseline, baselineText.stdout);
 const current = path.join(root, 'hyperfig.html');
-const build = (page, style, model) =>
+const build = (page, style, model, dense = false) =>
   page.evaluate(
-    ({ style, model, keepOverride }) => {
+    ({ style, model, keepOverride, dense }) => {
       const fr = HyperFig,
         H = HyperGeometry;
       fr.state.objects = [];
       fr.state.nextId = 1;
       fr.state.styles = clonePreset('paper');
       renderCache.clear();
+      // Band resampling rounds intentionally replace coarse endpoint chords. Compare them to
+      // a dense true-model rendering, not to those old chords, while retaining the same 1% budget.
+      if (dense && model === 'band') {
+        for (const [name, minimum] of [
+          ['geodesicSegmentSamples', 512],
+          ['sampleGeodesic', 1024],
+          ['sampleCircle', 1024],
+        ]) {
+          const original = H[name];
+          H[name] = (...args) => {
+            const index = name === 'geodesicSegmentSamples' ? 3 : 2;
+            args[index] = Math.max(args[index] || 0, minimum);
+            const points = original(...args);
+            if (fr.state.view.model !== 'band' || !points.length) return points;
+            const { w } = size(),
+              margin = 2 / fr.state.view.scale,
+              lo = Math.max(-5, fr.state.view.cx - w / (2 * fr.state.view.scale) - margin),
+              hi = Math.min(5, fr.state.view.cx + w / (2 * fr.state.view.scale) + margin),
+              inside = points.map((z) => {
+                const x = H.band(z).x;
+                return x >= lo && x <= hi;
+              });
+            let first = inside.indexOf(true),
+              last = inside.lastIndexOf(true);
+            if (first < 0) return [];
+            first = Math.max(0, first - 1);
+            last = Math.min(points.length - 1, last + 1);
+            return points.slice(first, last + 1);
+          };
+        }
+      }
       const point = (x, y, ideal) => fr.constructPoint(H.C(x, y), ideal);
       let ids;
       if (style === 'review') {
@@ -91,7 +122,7 @@ const build = (page, style, model) =>
       window.confirm = () => true;
       return ids;
     },
-    { style, model, keepOverride: process.env.HYPERFIG_COMPARE_ONLY }
+    { style, model, keepOverride: process.env.HYPERFIG_COMPARE_ONLY, dense }
   );
 
 function compile(tex, basename) {
@@ -173,7 +204,7 @@ try {
         try {
           await page.goto('file://' + file);
           await page.waitForFunction(() => window.HyperFig && HyperFig.state);
-          await build(page, style, model);
+          await build(page, style, model, label === 'main');
           await page.evaluate((model) => {
             setModel(model);
             fitView();
