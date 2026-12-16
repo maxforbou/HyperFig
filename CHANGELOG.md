@@ -6,6 +6,9 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+- Angle measurements at π/2 within 10⁻⁹ now use a three-point square with legs 0.7 times their arc radius by default, with a saved per-measurement square/arc override and matching canvas, SVG, editable SVG, PNG, print and TikZ output. Generalized triangles show the corresponding squares at right I vertices and both feet of every U truncating perpendicular in HyperFig, HyperTrig and their labelled diagrams; the Gtir Right-angle marks toggle controls them without changing numerical labels.
+
 ## [1.0.0] - 2026-12-15
 
 First stable release. HyperFig adds a figure bank for illustrating isometries, hidden helper points with in-place

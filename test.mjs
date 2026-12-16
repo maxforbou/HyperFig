@@ -4815,7 +4815,12 @@ else {
           D = fr.constructPoint(H.C(0, 0.4)),
           g = fr.newObject('geodesic', { parents: [A.id, B.id] }),
           h = fr.newObject('geodesic', { parents: [A.id, D.id] }),
-          m = fr.newObject('measure', { parents: [g.id, h.id], mode: 'angle', show: true });
+          m = fr.newObject('measure', {
+            parents: [g.id, h.id],
+            mode: 'angle',
+            show: true,
+            rightAngleMark: 'arc',
+          });
         fr.commit();
         fr.render();
         const capture = () => {
@@ -7182,6 +7187,7 @@ else {
           const m = fr.newObject('measure', {
             parents,
             mode: k === 'area' ? 'area' : 'auto',
+            rightAngleMark: k === 'angle' ? 'arc' : undefined,
             show: false,
             annotateName: true,
             style: 'measurement',
@@ -22097,6 +22103,7 @@ else {
             model + ' Alt+drag moves and adds one undo entry'
           );
           await page.click('#undoBtn');
+          await waitForInteraction(page);
           assert((await motion()) === 'null', 'Alt+drag undo restores the fitted transform');
           await page.click('#movePlaneBtn');
           assert((await page.locator('#movePlaneBtn').getAttribute('aria-pressed')) === 'true');
@@ -30934,6 +30941,397 @@ test('Round 125 copy-name fallbacks never show internal identifiers', async () =
     assert(
       !legacyNames.some((text) => /\bo\d+\b/.test(text)),
       'normalized and fallback names contain no internal IDs: ' + JSON.stringify(legacyNames)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 126 ordinary right-angle marks, persistence and every export route', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.confirm = () => true;
+    });
+    await round104SettleView(page);
+    const click = async (z) => {
+      const p = await page.evaluate((z) => {
+        const p = toScreen(z),
+          r = document.getElementById('canvas').getBoundingClientRect();
+        return { x: r.left + p.x, y: r.top + p.y };
+      }, z);
+      await page.mouse.click(p.x, p.y);
+      await page.waitForTimeout(80);
+    };
+    await page.click('[data-tool="point"]');
+    for (const z of [H.C(0.6, 0), H.C(), H.C(0, 0.6)]) await click(z);
+    await page.click('[data-tool="measure"]');
+    await page.selectOption('#measureMode', 'angle');
+    for (const z of [H.C(0.6, 0), H.C(), H.C(0, 0.6)]) await click(z);
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'measure'));
+    await page.click('#tab-selection');
+    assert(
+      (await page.locator('#rightAngleMark').inputValue()) === 'square',
+      'new angles default to square'
+    );
+    const before = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'measure'),
+        d = measureData(o),
+        items = annotationItems(o),
+        arc = items.find((i) => i.kind === 'angleArc');
+      return {
+        value: d.value,
+        points: arc.points.length,
+        three: !!arc.rightAngle,
+        label: items.find((i) => i.kind === 'label').point,
+        scene: saveText(),
+        canvas: [...document.querySelectorAll('path.annotation')].map((e) => e.getAttribute('d')),
+      };
+    });
+    close(before.value, Math.PI / 2, 1e-14);
+    assert(
+      before.points === 3 &&
+        before.three &&
+        before.canvas.some((d) => (d.match(/L/g) || []).length === 2),
+      'canvas shows one three-point square'
+    );
+    await page.selectOption('#rightAngleMark', 'arc');
+    const override = await page.evaluate(async () => {
+      const o = state.objects.find((o) => o.type === 'measure'),
+        squareItems = annotationItems(o, state.view.model, true);
+      return {
+        option: o.rightAngleMark,
+        arc: squareItems.find((i) => i.kind === 'angleArc'),
+        tex: tikzExportSources(exportItems(), state.view.model, state.styles, {
+          output: 'standalone',
+          macros: 'inline',
+          size: 'natural',
+        }).tex,
+        scene: saveText(),
+        svg: exportEditableSVG(),
+      };
+    });
+    assert(
+      override.option === 'arc' && !override.arc.rightAngle && override.arc.points.length > 3,
+      'arc override replaces the square'
+    );
+    assert(
+      override.tex.includes('plot[smooth]'),
+      'arc override retains the ordinary smooth-arc TikZ route'
+    );
+    await page.evaluate((data) => openSceneText(data.scene, 'old-scene.json'), before);
+    const legacy = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'measure'),
+        arc = annotationItems(o).find((i) => i.kind === 'angleArc');
+      return {
+        property: o.rightAngleMark,
+        right: arc.rightAngle,
+        points: arc.points.length,
+        label: annotationItems(o).find((i) => i.kind === 'label').point,
+      };
+    });
+    assert(
+      legacy.property === undefined && legacy.right && legacy.points === 3,
+      'an older scene without the option defaults to square'
+    );
+    assert(
+      JSON.stringify(legacy.label) === JSON.stringify(before.label),
+      'switching decoration does not move the numeric label'
+    );
+    await page.evaluate((data) => openSceneText(data, 'right-angle.svg'), override.svg);
+    const restored = await page.evaluate(async () => {
+      const o = state.objects.find((o) => o.type === 'measure'),
+        arc = annotationItems(o).find((i) => i.kind === 'angleArc');
+      const framePrints = [];
+      window.__round126Print = framePrints;
+      printFigure();
+      const frame = document.querySelector('iframe');
+      frame.contentWindow.print = () => framePrints.push(true);
+      return {
+        option: o.rightAngleMark,
+        right: arc.rightAngle,
+        arcPoints: arc.points.length,
+        serialized: JSON.parse(saveText()).objects.find((x) => x.id === o.id).rightAngleMark,
+      };
+    });
+    const printFrame = page.frames().find((frame) => frame.parentFrame() === page.mainFrame());
+    assert(printFrame, 'the print iframe is attached');
+    await printFrame.waitForSelector('svg path.annotation');
+    await page.evaluate(() => {
+      const frame = document.querySelector('iframe');
+      frame.contentWindow.print = () => window.__round126Print.push(true);
+      frame.onload();
+    });
+    restored.paths = await printFrame.evaluate(
+      () =>
+        [...document.querySelectorAll('path.annotation')].filter(
+          (e) => (e.getAttribute('d').match(/L/g) || []).length > 3
+        ).length
+    );
+    restored.printed = await page.evaluate(() => {
+      document.querySelector('iframe').remove();
+      return window.__round126Print.length;
+    });
+    restored.png = await page.evaluate(async () => {
+      const png = await exportPNG(1, 'white');
+      return [png.width, png.height];
+    });
+    assert(
+      restored.option === 'arc' &&
+        restored.serialized === 'arc' &&
+        !restored.right &&
+        restored.arcPoints > 3,
+      'editable SVG restores the per-measurement arc override'
+    );
+    assert(
+      restored.png.every((n) => n > 0),
+      'PNG rasterizes the exported annotation'
+    );
+    assert(
+      restored.printed === 1 && restored.paths > 0,
+      'the print frame contains the same angle-arc export'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 126 generalized-triangle markers survive inspector changes, undo and paper export', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.confirm = () => true;
+    });
+    await round104SettleView(page);
+    const all = await page.evaluate(() => {
+      const plain = {
+        III: [0.7, 0.8, 0.9],
+        IIA: [1.2, 1, 0],
+        IAA: [1.2, 0, 0],
+        AAA: [0, 0, 0],
+        IIU: [1.2, 1.2, 0.6],
+        IAU: [1.3, 0, 0.7],
+        AAU: [0, 0, 0.8],
+        IUU: [1.3, 0.7, 0.8],
+        AUU: [0, 0.9, 0.9],
+        UUU: [0.9, 0.9, 0.9],
+      };
+      const crossed = {
+        IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+        IAU: [0.484069476317821, 0, 2.695460885514089],
+        AAU: [0, 0, 0.5599247615495088],
+        IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+        AUU: [0, 2.8894272916609123, 0.9785840445634558],
+        UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+      };
+      let figures = 0;
+      for (const p of GTRI.patterns)
+        for (const cr of [false, true]) {
+          if (cr && !p.crossable) continue;
+          for (let right = -1; right < 3; right++) {
+            if (right >= 0 && p.types[right] !== 'I') continue;
+            const v =
+              p.name === 'III' && right >= 0
+                ? [0.55, 0.55, 0.55]
+                : [...(cr ? crossed : plain)[p.name]];
+            if (right >= 0) v[right] = Math.PI / 2;
+            const f = GTRI.figure({ pattern: p, crossed: cr, gramCrossed: cr, vertices: v });
+            const d = GTRIDiagram.data(p.name, cr, { figure: f });
+            const expected = 2 * p.types.filter((t) => t === 'U').length + (right >= 0 ? 1 : 0);
+            if (d.rightMarks.length !== expected || d.f !== f)
+              throw Error(
+                `${cr ? '×' : ''}${p.name}:${right}: ${d.rightMarks.length} != ${expected}`
+              );
+            for (const m of d.rightMarks)
+              if (m.points.length !== 3) throw Error(m.key + ' is not a three-point square');
+            figures++;
+          }
+        }
+      return figures;
+    });
+    assert(
+      all === 30,
+      'all ten patterns and six crossed variants have plain and all 14 ordinary-right shared renderer checks'
+    );
+    await page.click('[data-tool="generalizedTriangle"]');
+    await page.click('#gtSolve');
+    await page.waitForFunction(() => window.__gtriTool?.result?.ok);
+    await page.click('#gtPlaceCentre');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'gtri'));
+    await page.click('#tab-selection');
+    assert(await page.locator('#gtriRightAngleMarks').isChecked(), 'the group toggle defaults on');
+    const hex = await page.evaluate(() => {
+      state.styles = clonePreset('paper');
+      state.styles.styles.measurement.arcRadius = H.Num(2.5);
+      HyperFig.commit();
+      const objects = state.objects.filter((o) => o.type === 'rightAngleMarker');
+      const marks = objects.map((o) => {
+        const d = measureData(o),
+          square = exportItems().find((i) => i.id === o.id + '-arc0');
+        const a = square.points[0],
+          c = square.points[2];
+        return {
+          value: d.value,
+          radius: d.arcRadiusMm,
+          three: square.points.length,
+          dot: d.tangents[0].x * d.tangents[1].x + d.tangents[0].y * d.tangents[1].y,
+          leg: Math.hypot(c.x - square.vertex.x, c.y - square.vertex.y),
+          style: square.styleName,
+          labelItems: exportItems().filter((i) => i.id.startsWith(o.id + '-')).length,
+        };
+      });
+      return {
+        marks,
+        tex: tikzExportSources(exportItems(), state.view.model, state.styles, {
+          output: 'standalone',
+          macros: 'inline',
+          size: 'width',
+          width: '4.2cm',
+        }).tex,
+        svg: exportSVG(),
+        editable: exportEditableSVG(),
+        scene: saveText(),
+      };
+    });
+    assert(hex.marks.length === 6, 'UUU gives six perpendicular-foot markers');
+    for (const m of hex.marks) {
+      close(m.value, Math.PI / 2, 1e-14);
+      close(m.dot, 0, 1e-12);
+      close(m.radius, 2.5, 1e-12);
+      close(m.leg, (2.5 / 30) * 0.7, 1e-9);
+      assert(
+        m.three === 3 && m.style === 'measurement' && m.labelItems === 1,
+        'one measurement-styled square and no foot label'
+      );
+    }
+    assert(
+      hex.svg !== hex.editable && hex.editable.includes('hyperfig:scene'),
+      'ordinary and editable SVG preserve their separate roles'
+    );
+    const grab = await page.evaluate(() => {
+      const part = state.objects.find(
+          (o) => o.groupId && o.type === 'arc' && o.partKey.startsWith('side')
+        ),
+        z = resolve(part.id).points[Math.floor(resolve(part.id).points.length / 2)],
+        q = toScreen(z),
+        r = document.getElementById('canvas').getBoundingClientRect();
+      return { x: r.left + q.x, y: r.top + q.y };
+    });
+    await page.click('[data-tool="select"]');
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + 36, grab.y + 18, { steps: 5 });
+    await page.mouse.up();
+    await waitForInteraction(page);
+    const moved = await page.evaluate(() => {
+      const controller = state.objects.find((o) => o.type === 'gtri');
+      return state.objects
+        .filter((o) => o.type === 'rightAngleMarker')
+        .map((o) => ({
+          expected: gtriApply(controller.transform, o.geoFoot),
+          actual: measureData(o).at,
+        }));
+    });
+    assert(moved.length === 6, 'the group retains all six markers during a drag');
+    for (const m of moved) {
+      assert(
+        H.dist(m.actual, m.expected) < 1e-12,
+        'a moved square follows its transformed foot: ' + JSON.stringify(m)
+      );
+      assert(
+        H.dist(m.actual, moved[0].actual) > 1e-5 ||
+          Math.abs(m.expected.x) + Math.abs(m.expected.y) > 1e-9,
+        'the group actually moved'
+      );
+    }
+    const file = testFile('round126-hexagon.tex');
+    fs.writeFileSync(file, hex.tex);
+    const latex = spawnSync(
+      'pdflatex',
+      ['-interaction=nonstopmode', '-halt-on-error', 'round126-hexagon.tex'],
+      { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+    );
+    if (!(latex.error && latex.error.code === 'ENOENT'))
+      assert(latex.status === 0, '4.2 cm hexagon compiles\n' + latex.stdout + '\n' + latex.stderr);
+    await page.uncheck('#gtriRightAngleMarks');
+    await waitForInteraction(page);
+    let toggle = await page.evaluate(() => ({
+      count: state.objects.filter((o) => o.type === 'rightAngleMarker').length,
+      on: state.objects.find((o) => o.type === 'gtri').rightAngleMarks,
+      scene: saveText(),
+    }));
+    assert(toggle.count === 0 && toggle.on === false, 'the checkbox removes all dedicated markers');
+    await page.click('#undoBtn');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        () =>
+          state.objects.filter((o) => o.type === 'rightAngleMarker').length === 6 &&
+          state.objects.find((o) => o.type === 'gtri').rightAngleMarks !== false
+      ),
+      'Undo restores all six markers and the group toggle'
+    );
+    await page.click('#redoBtn');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        () => state.objects.filter((o) => o.type === 'rightAngleMarker').length === 0
+      ),
+      'Redo removes them again'
+    );
+    await page.click('#undoBtn');
+    await waitForInteraction(page);
+    await page.evaluate((scene) => openSceneText(scene, 'right-hexagon.json'), hex.scene);
+    assert(
+      await page.evaluate(
+        () =>
+          state.objects.filter((o) => o.type === 'rightAngleMarker').length === 6 &&
+          state.objects.find((o) => o.type === 'gtri').rightAngleMarks !== false
+      ),
+      'scene reload retains the default-on group setting and exact feet'
+    );
+    await page.click('[data-tool="generalizedTriangle"]');
+    for (const [k, mode] of ['I', 'I', 'U'].entries())
+      await page.click(`[data-gt-mode-vertex="${k}"][data-gt-mode="${mode}"]`);
+    for (const [k, value] of ['1', 'pi/2', '0.5'].entries()) await page.fill('#gtQ' + k, value);
+    await page.click('#gtSolve');
+    await page.waitForFunction(() => window.__gtriTool?.result?.ok);
+    await page.click('#gtPlaceCentre');
+    await page.click('#tab-selection');
+    await page.uncheck('#gtriRightAngleMarks');
+    await waitForInteraction(page);
+    await page.evaluate(() => {
+      const c = state.objects.filter((o) => o.type === 'gtri').at(-1);
+      for (const o of state.objects.filter((o) => o.groupId === c.id && o.type === 'measure')) {
+        const d = measureData(o);
+        if (d.kind === 'angle' && Math.abs(d.value - Math.PI / 2) <= 1e-9) o.rightAngleMark = 'arc';
+      }
+    });
+    assert(
+      await page.evaluate(() => {
+        const c = state.objects.filter((o) => o.type === 'gtri').at(-1),
+          rightAngles = state.objects.filter(
+            (o) =>
+              o.groupId === c.id &&
+              o.type === 'measure' &&
+              measureData(o).kind === 'angle' &&
+              Math.abs(measureData(o).value - Math.PI / 2) <= 1e-9
+          );
+        return (
+          rightAngles.length === 1 &&
+          state.objects.filter((o) => o.groupId === c.id && o.type === 'rightAngleMarker')
+            .length === 0 &&
+          rightAngles.every((o) => !annotationItems(o).some((i) => i.kind === 'angleArc')) &&
+          rightAngles.every(
+            (o) => annotationItems(o).filter((i) => i.kind === 'label').length === 1
+          )
+        );
+      }),
+      'the Gtir toggle hides right arcs as well as squares while retaining numeric labels'
     );
     assert(!errors.length, errors.join(' | '));
   } finally {

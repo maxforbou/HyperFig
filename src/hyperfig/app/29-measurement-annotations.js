@@ -145,6 +145,22 @@ function measureData(o) {
     } else out.kind = 'unsupported';
   }
   if (o.gtriValue !== undefined) out.value = o.gtriValue;
+  if (o.type === 'rightAngleMarker' && out.kind === 'angle') {
+    // The shared Gram construction makes these feet orthogonal exactly. Don't replace
+    // that fact with a coarse sampled intersection or tangent approximation.
+    out.value = Math.PI / 2;
+    if (o.geoFoot) {
+      const controller = o.groupId && objectById(o.groupId),
+        at = controller ? gtriApply(controller.transform || gtriIdentity(), o.geoFoot) : o.geoFoot;
+      out.at = at;
+      out.anchor = at;
+      out.tangents = o.parents.map((id) => {
+        const g = resolve(id).geo;
+        return H.tangentAt(g, at, g.endpoints[1]);
+      });
+      out.tangents = gtriAngleTangents(o, at, out.tangents);
+    }
+  }
   return out;
 }
 // Point-defined curves pick the ray toward the named vertex of the construction,
@@ -555,7 +571,14 @@ function drawAnnotation(o, group, d) {
     );
   if (d.kind === 'geoGeo' && d.segments) shape.push(...d.segments);
   if (d.kind === 'angle') {
-    shape.push(...angleDecorationPaths(d, paint.marks));
+    shape.push(
+      ...angleDecorationPaths(
+        d,
+        paint.marks,
+        usesRightAngleSquare(o, d),
+        gtriRightAngleHidden(o, d)
+      )
+    );
   }
   if (d.kind === 'area' && d.points) {
     shape.push(polygonGeodesicOutline(d.points, 'disk'));
@@ -575,33 +598,34 @@ function drawAnnotation(o, group, d) {
         group
       );
   }
-  labelAt(
-    measurementLabelPoint(o, d, state.view.model, false, true),
-    measurementCustomLabel(o, d) ||
-      (o.gtriName
-        ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
-        : {
-            text: annotationText(
-              null,
-              d.kind,
-              d.value,
-              state.decimals,
-              null,
-              state.angleUnit,
-              labelDisplay(o)
-            ).text,
-            tex: annotationText(
-              o,
-              d.kind,
-              d.value,
-              state.decimals,
-              annotationLabelsForMeasurement(o),
-              state.angleUnit,
-              labelDisplay(o)
-            ).tex,
-          }),
-    true
-  );
+  if (o.type !== 'rightAngleMarker')
+    labelAt(
+      measurementLabelPoint(o, d, state.view.model, false, true),
+      measurementCustomLabel(o, d) ||
+        (o.gtriName
+          ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
+          : {
+              text: annotationText(
+                null,
+                d.kind,
+                d.value,
+                state.decimals,
+                null,
+                state.angleUnit,
+                labelDisplay(o)
+              ).text,
+              tex: annotationText(
+                o,
+                d.kind,
+                d.value,
+                state.decimals,
+                annotationLabelsForMeasurement(o),
+                state.angleUnit,
+                labelDisplay(o)
+              ).tex,
+            }),
+      true
+    );
 }
 // A small circular arc at a vertex between the two tangents, as a polyline in disk coordinates (Euclidean arc around
 // the vertex; the drawing is small, so this reads as an angle mark).
@@ -631,7 +655,30 @@ function angleArc(at, tangents, radius = 0.2, order = null) {
     }),
   ];
 }
-function angleDecorationPaths(d, mode) {
+function usesRightAngleSquare(o, d) {
+  return (
+    d.kind === 'angle' && Math.abs(d.value - Math.PI / 2) <= 1e-9 && o.rightAngleMark !== 'arc'
+  );
+}
+function rightAngleMarkerPath(at, tangents, radius) {
+  if (!at || !tangents || tangents.length < 2) return [];
+  const leg = (radius || 0.2) * 0.7,
+    a = H.add(at, H.scale(H.unit(tangents[0]), leg)),
+    b = H.add(a, H.scale(H.unit(tangents[1]), leg));
+  return [a, b, H.add(at, H.scale(H.unit(tangents[1]), leg))];
+}
+function gtriRightAngleHidden(o, d) {
+  const controller = o.groupId && objectById(o.groupId);
+  return (
+    controller?.type === 'gtri' &&
+    controller.rightAngleMarks === false &&
+    d.kind === 'angle' &&
+    Math.abs(d.value - Math.PI / 2) <= 1e-9
+  );
+}
+function angleDecorationPaths(d, mode, useSquare = false, hidden = false) {
+  if (hidden) return [];
+  if (useSquare) return [rightAngleMarkerPath(d.at, d.tangents, d.arcRadius)];
   const base = (d.arc || [])[0] || [];
   if (!base.length) return [];
   if (mode === 'arc2' || mode === 'arc3') {
@@ -858,6 +905,38 @@ function appendResetLabelPosition(root, targets) {
   b.disabled = !targets.some((o) => o.labelPosition || o.labelOffset);
   b.onclick = () => resetLabelPositions(targets.map((o) => o.id));
   root.appendChild(b);
+}
+function appendRightAngleMarkControl(root, targets) {
+  const angles = targets.filter(
+    (o) =>
+      (o.type === 'measure' || (o.type === 'image' && o.sourceType === 'measure')) &&
+      measureData(o).kind === 'angle'
+  );
+  if (!angles.length) return;
+  const values = [...new Set(angles.map((o) => o.rightAngleMark || 'square'))],
+    row = document.createElement('label');
+  row.className = 'ovrow';
+  row.textContent = 'Right-angle mark';
+  const select = document.createElement('select');
+  select.id = 'rightAngleMark';
+  select.setAttribute('aria-label', 'Right-angle mark');
+  for (const [value, text] of [
+    ['square', 'square (default)'],
+    ['arc', 'arc'],
+  ]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    select.appendChild(option);
+  }
+  select.value = values.length === 1 ? values[0] : '';
+  select.onchange = () => {
+    const before = snapshot();
+    for (const o of angles) o.rightAngleMark = select.value;
+    commit(before);
+  };
+  row.appendChild(select);
+  root.appendChild(row);
 }
 function appendAngleArcRadiusControl(root, targets) {
   const angles = targets.filter((o) => o.type === 'measure' && measureData(o).kind === 'angle');

@@ -265,6 +265,9 @@ function resolve(id, stack = new Set()) {
         r = transformResult(src, tr);
         break;
       }
+      case 'rightAngleMarker':
+        r = { ...measureResult(o), kind: 'rightAngleMarker' };
+        break;
       case 'measure':
         r = measureResult(o);
         break;

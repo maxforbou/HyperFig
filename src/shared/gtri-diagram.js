@@ -125,8 +125,81 @@
     if (!other) return { x: 1, y: 0 };
     return unit(other.x - q.x, other.y - q.y);
   }
-  function data(name, crossed = false) {
-    const f = figure(name, crossed),
+  function diskCarrierTangent(g, at, toward) {
+    if (!g || !at || !toward) return null;
+    const vx = toward.x - at.x,
+      vy = toward.y - at.y;
+    if (Math.hypot(vx, vy) <= 1e-14) return null;
+    if (g.diameter) return unit(vx, vy);
+    const c = g.center || g.c;
+    if (!c) return null;
+    const x = at.x - c.x,
+      y = at.y - c.y,
+      n = Math.hypot(x, y);
+    if (n <= 1e-14) return null;
+    const tangent = { x: -y / n, y: x / n },
+      sign = tangent.x * vx + tangent.y * vy < 0 ? -1 : 1;
+    return { x: sign * tangent.x, y: sign * tangent.y };
+  }
+  function rightAngleSquare(key, at, u, v, leg) {
+    if (!u || !v || Math.abs(u.x * v.x + u.y * v.y) > 1e-8) return null;
+    const a = { x: at.x + leg * u.x, y: at.y + leg * u.y };
+    return {
+      key,
+      points: [
+        a,
+        { x: a.x + leg * v.x, y: a.y + leg * v.y },
+        { x: at.x + leg * v.x, y: at.y + leg * v.y },
+      ],
+    };
+  }
+  function rightAngleMarks(f, leg = 0.0665) {
+    const types = (engine().patterns.find((p) => p.name === f.pattern) || { types: [...f.pattern] })
+        .types,
+      out = [];
+    for (let k = 0; k < 3; k++) {
+      if (types[k] === 'U') {
+        for (const foot of f.feet[k]) {
+          const other = f.feet[k].find((x) => x.line !== foot.line),
+            side = f.sides[foot.line];
+          if (!other || !side) continue;
+          const at = foot.point,
+            next = [side.a, side.b].find((q) => q && Math.hypot(q.x - at.x, q.y - at.y) > 1e-7),
+            mark = rightAngleSquare(
+              'U' + k + '-' + foot.line,
+              at,
+              diskCarrierTangent(f.orthogeodesics[k], at, other.point),
+              diskCarrierTangent(f.geodesics[foot.line], at, next),
+              leg
+            );
+          if (mark) out.push(mark);
+        }
+      } else if (
+        types[k] === 'I' &&
+        f.points[k] &&
+        Math.abs(f.quantities[k] - Math.PI / 2) <= 1e-9
+      ) {
+        const at = f.points[k],
+          rays = [];
+        // Opposite sides are not incident. Check the shared endpoints instead
+        // of guessing a carrier index from the Greek letter or the side number.
+        for (const side of f.sides) {
+          const ends = [side.a, side.b],
+            atEnd = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) <= 1e-8);
+          if (atEnd < 0) continue;
+          const u = diskCarrierTangent(f.geodesics[side.line], at, ends[1 - atEnd]);
+          if (u) rays.push(u);
+        }
+        if (rays.length === 2) {
+          const mark = rightAngleSquare('I' + k, at, rays[0], rays[1], leg);
+          if (mark) out.push(mark);
+        }
+      }
+    }
+    return out;
+  }
+  function data(name, crossed = false, opts = {}) {
+    const f = opts.figure || figure(name, crossed),
       types = [...name],
       corners = outline(f),
       points = corners.concat(
@@ -222,7 +295,17 @@
     for (const f of features)
       f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
     clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
-    return { pattern: name, crossed, types, f, corners: corners.map(T), lines, features, marks };
+    return {
+      pattern: name,
+      crossed,
+      types,
+      f,
+      corners: corners.map(T),
+      lines,
+      features,
+      marks,
+      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map(T) })),
+    };
   }
   function turn(a, b, c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -334,7 +417,7 @@
   const fixed = (x) => Number(x.toFixed(2));
   const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
   function svg(name, crossed = false, opts = {}) {
-    const d = data(name, crossed),
+    const d = data(name, crossed, opts),
       colour = '#1769aa',
       out = [
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="${crossed ? 'Crossed ' : ''}${name} labelled hyperbolic construction" data-gtri-diagram="${crossed ? '×' : ''}${name}">`,
@@ -351,6 +434,10 @@
     if (d.corners.length >= 3)
       out.push(
         `<polygon points="${d.corners.map(pt).join(' ')}" fill="var(--draw-accent)" fill-opacity=".1" stroke="var(--draw-accent)" stroke-width="1.2" fill-rule="nonzero"/>`
+      );
+    for (const m of d.rightMarks)
+      out.push(
+        `<path class="gtri-right-angle" data-right-angle="${m.key}" d="M${m.points.map(pt).join(' L')}" fill="none" stroke="var(--measure, #c65327)" stroke-width="1.1"/>`
       );
     for (const [i, f] of d.features.entries()) {
       out.push(
@@ -422,5 +509,14 @@
     }
     return on;
   }
-  root.GTRIDiagram = { NAMES, figure, data, svg, bind };
+  root.GTRIDiagram = {
+    NAMES,
+    figure,
+    data,
+    svg,
+    bind,
+    rightAngleMarks,
+    rightAngleFeet: rightAngleMarks,
+    diskCarrierTangent,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

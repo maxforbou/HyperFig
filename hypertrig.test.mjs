@@ -740,5 +740,59 @@ if(pwPath) test('Round 115 every HyperTrig preset leaves the first Data field vi
  });
 });
 
+test('Round 126 shared squares follow incident carrier tangents for all patterns',()=>{
+ const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);
+ const D=dc.GTRIDiagram;
+ function check(m,f,leg=.0665){
+  const at=m.key[0]==='I'?f.points[Number(m.key.slice(1))]:f.feet[Number(m.key[1])].find(foot=>foot.line===Number(m.key.split('-')[1])).point;
+  assert(at,m.key+' has an exact engine anchor');
+  const[a,b,c]=m.points;
+  for(const q of m.points)assert(Number.isFinite(q.x)&&Number.isFinite(q.y),m.key+' has finite square coordinates');
+  const u={x:a.x-at.x,y:a.y-at.y},v={x:c.x-at.x,y:c.y-at.y};
+  close(Math.hypot(u.x,u.y),leg,1e-8);close(Math.hypot(v.x,v.y),leg,1e-8);close(u.x*v.x+u.y*v.y,0,1e-9);
+  close(b.x-a.x,v.x,1e-8);close(b.y-a.y,v.y,1e-8);
+  assert(Math.abs(u.x*v.y-u.y*v.x)>.4*leg*leg,m.key+' is a non-collinear three-point square');
+  const incident=f.sides.filter(side=>[side.a,side.b].some(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)<=1e-8));
+  if(m.key[0]==='I'){
+   assert.equal(incident.length,2,m.key+' uses both incident sides, never its opposite side');
+   for(const side of incident){
+    const g=f.geodesics[side.line],direction=D.diskCarrierTangent(g,at,[side.a,side.b].find(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)>1e-7));
+    assert(direction&&!(g.center&&Math.hypot(g.center.x-side.a.x,g.center.y-side.a.y)<1e-14),m.key+' has a valid tangent');
+    if(!g.diameter){const centre=g.center||g.c,r={x:at.x-centre.x,y:at.y-centre.y};close(r.x*direction.x+r.y*direction.y,0,1e-9);}
+   }
+  }
+ }
+ let rightCases=0;
+ for(const p of G.patterns)for(const crossed of[false,true]){
+  if(crossed&&!p.crossable)continue;
+  const generic=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices:(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]}),feet=2*p.types.filter(t=>t==='U').length;
+  const marks=D.rightAngleMarks(generic);assert.equal(marks.length,feet,`${crossed?'×':''}${p.name} has exactly two squares at every U perpendicular`);for(const m of marks)check(m,generic);
+  for(let k=0;k<3;k++)if(p.types[k]==='I'){
+   const vertices=p.name==='III'?[.55,.55,.55]:[...(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]];vertices[k]=Math.PI/2;
+   const f=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices}),right=D.rightAngleMarks(f);assert(f.detG<0);assert.equal(right.length,feet+1,`${crossed?'×':''}${p.name} adds one square at right I vertex ${k}`);for(const m of right)check(m,f);rightCases++;
+  }
+ }
+ assert.equal(rightCases,14,'every ordinary right-vertex case across all ten patterns and six crossed variants is tested');
+});
+
+if(pwPath)test('Round 126 HyperTrig screen, Klein, SVG and TikZ draw the same right-angle squares',async()=>{
+ await withPage(async(page,errors)=>{
+  const svgPage=await page.context().browser().newPage();
+  for(const example of[{pattern:'III',values:['0.7','0.8','pi/2'],count:1,name:'right-triangle'},{pattern:'IIU',values:['1','pi/2','0.5'],count:3,name:'lambert'}]){
+   await page.locator(`.pattern[data-pattern="${example.pattern}"]`).click();for(const[i,v]of example.values.entries())await page.locator('#q'+i).fill(v);await page.locator('#solveBtn').click();await page.waitForFunction(count=>document.querySelectorAll('#view [data-right-angle]').length===count,example.count);await waitForInteraction(page);await page.evaluate(()=>document.fonts.ready);
+   const info=await page.evaluate(()=>{const f=currentFigure,coordinate=p=>`(${p.x.toFixed(7)},${p.y.toFixed(7)})`,marks=hyperRightAngleMarks(f),tex=tikz(f,0),kleinTex=tikzKlein(f,0);return{f:{pattern:f.pattern},marks,screen:document.querySelectorAll('#view [data-right-angle]').length,panel:document.querySelectorAll('#gtriPanelDiagram [data-right-angle]').length,svg:exportFigureSVG(f,0,'poincare'),klein:exportFigureSVG(f,0,'klein'),tex,kleinTex,paths:marks.map(m=>`\\draw[gtri measure] ${m.points.map(coordinate).join(' -- ')};`),kleinPaths:marks.map(m=>`\\draw[gtri measure] ${m.points.map(kleinDisk).map(coordinate).join(' -- ')};`)};});
+   assert.equal(info.marks.length,example.count);assert.equal(info.screen,example.count);assert.equal(info.panel,example.count);
+   for(const [model,svg]of Object.entries({poincare:info.svg,klein:info.klein})){
+    assert.equal((svg.match(/data-right-angle=/g)||[]).length,example.count,model+' SVG marker count');assert(!svg.includes('<foreignObject'),model+' SVG labels remain native glyphs');
+    await svgPage.setContent(svg);await svgPage.evaluate(()=>document.fonts.ready);const collisions=await svgPage.evaluate(()=>{const labels=[...document.querySelectorAll('.figlabel')],paths=[...document.querySelectorAll('[data-right-angle]')],bad=[];function turn(a,b,c){return(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);}for(const label of labels)for(const path of paths){const b=path.getBBox(),pts=path.getAttribute('d').match(/[\d.]+,[\d.]+/g).map(s=>s.split(',').map(Number)).map(([x,y])=>({x,y})),r=label.getBBox(),box={left:r.x-1,right:r.x+r.width+1,top:r.y-1,bottom:r.y+r.height+1},corners=[{x:box.left,y:box.top},{x:box.right,y:box.top},{x:box.right,y:box.bottom},{x:box.left,y:box.bottom}];let hit=pts.some(q=>q.x>=box.left&&q.x<=box.right&&q.y>=box.top&&q.y<=box.bottom);for(let i=0;i<3&&!hit;i++){const a=pts[i],b=pts[(i+1)%3];for(let j=0;j<4&&!hit;j++){const c=corners[j],d=corners[(j+1)%4];hit=turn(a,b,c)*turn(a,b,d)<0&&turn(c,d,a)*turn(c,d,b)<0;}}if(hit)bad.push(label.textContent+' / '+path.dataset.rightAngle);}return bad;});
+    assert(!collisions.length,example.name+' '+model+' labels clear squares: '+JSON.stringify(collisions));
+   }
+   for(let i=0;i<example.count;i++){assert.equal(info.tex.split(info.paths[i]).length-1,1,example.name+' has exactly one three-point TikZ square '+i);assert.equal(info.kleinTex.split(info.kleinPaths[i]).length-1,1,example.name+' has exactly one converted Klein TikZ square '+i);}
+   for(const[name,tex]of[[example.name,info.tex],[example.name+'-klein',info.kleinTex]]){const file=testFile(name+'.tex');fs.writeFileSync(file,tex);const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' compiles\n'+latex.stdout+'\n'+latex.stderr);}
+  }
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
 function status0(){return false;}
 await Promise.all(pendingTests);console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;

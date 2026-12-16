@@ -387,6 +387,18 @@ function gtriReconcile(controller) {
         id = segment('perp-side' + i, geos['perp' + i], lookup(a), lookup(b));
       sideMeasures.push(id);
       measure('measure-perp' + i, [id], 'length', undefined, GTRI_VERTEX_NAMES[i]);
+      for (const foot of f.feet[i])
+        if (controller.rightAngleMarks !== false)
+          ensure({
+            key: 'right-angle-' + i + '-' + foot.line,
+            type: 'rightAngleMarker',
+            parents: [geos['perp' + i], geos['g' + foot.line]],
+            mode: 'angle',
+            geoFoot: foot.point,
+            show: true,
+            annotateName: false,
+            style: 'measurement',
+          });
     }
   }
   const outline = [];
@@ -630,10 +642,22 @@ function renderGtriDiagram(data) {
   const host = $('gtDiagram');
   if (!host) return;
   const base = data.internal || gtriInternalFromData(data.variant.replace('×', ''), data.given),
-    crossed = data.crossed ?? data.variant.startsWith('×');
+    crossed = data.crossed ?? data.variant.startsWith('×'),
+    resultFigure =
+      data.pendingPlacement && data.result?.ok && data.result.solutions.length
+        ? GTRI.figure(
+            data.result.solutions[
+              Math.min(data.solutionIndex || 0, data.result.solutions.length - 1)
+            ]
+          )
+        : null,
+    controller = [...selected]
+      .map((id) => objectById(id))
+      .find((o) => o?.type === 'gtri' && o.internal === base && !!o.crossed === !!crossed),
+    solvedFigure = resultFigure || (controller ? GTRI.figure(controller.solution) : null);
   host.dataset.pattern = (crossed ? '×' : '') + base;
   try {
-    host.innerHTML = GTRIDiagram.svg(base, !!crossed);
+    host.innerHTML = GTRIDiagram.svg(base, !!crossed, { figure: solvedFigure });
     GTRIDiagram.bind(host, [...$('gtFields').querySelectorAll('[data-gd-feature]')]);
   } catch (e) {
     host.textContent = e.message;
@@ -889,6 +913,21 @@ function gtriInspector(root, controller) {
       crossed: cross.checked,
     };
   }
+  const rightMarksLabel = document.createElement('label'),
+    rightMarks = document.createElement('input');
+  rightMarks.type = 'checkbox';
+  rightMarks.id = 'gtriRightAngleMarks';
+  rightMarks.checked = controller.rightAngleMarks !== false;
+  rightMarks.onchange = () => {
+    if ((controller.rightAngleMarks !== false) === rightMarks.checked) return;
+    const before = snapshot();
+    controller.rightAngleMarks = rightMarks.checked;
+    controller.gtriRevision = (controller.gtriRevision || 0) + 1;
+    gtriReconcile(controller);
+    commit(before);
+  };
+  rightMarksLabel.append(rightMarks, document.createTextNode(' Right-angle marks'));
+  section.appendChild(rightMarksLabel);
   const apply = document.createElement('button');
   apply.id = 'gtApply';
   apply.textContent = 'Solve / update';

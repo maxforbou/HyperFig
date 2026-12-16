@@ -1004,7 +1004,9 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
-        if (it.paperFixed && it.vertex && paperScale) {
+        if (it.rightAngle) {
+          tikzAppendPath(lines, nesting, `\\draw[hypArcStyle,${styleList}] `, tikzCoordinates(c));
+        } else if (it.paperFixed && it.vertex && paperScale) {
           const coords = c.map((q, i) => {
             const x = `\\hypAngleX${tikzIndexLetters(i)}`,
               y = `\\hypAngleY${tikzIndexLetters(i)}`;

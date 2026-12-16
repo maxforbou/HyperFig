@@ -1671,8 +1671,81 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     if (!other) return { x: 1, y: 0 };
     return unit(other.x - q.x, other.y - q.y);
   }
-  function data(name, crossed = false) {
-    const f = figure(name, crossed),
+  function diskCarrierTangent(g, at, toward) {
+    if (!g || !at || !toward) return null;
+    const vx = toward.x - at.x,
+      vy = toward.y - at.y;
+    if (Math.hypot(vx, vy) <= 1e-14) return null;
+    if (g.diameter) return unit(vx, vy);
+    const c = g.center || g.c;
+    if (!c) return null;
+    const x = at.x - c.x,
+      y = at.y - c.y,
+      n = Math.hypot(x, y);
+    if (n <= 1e-14) return null;
+    const tangent = { x: -y / n, y: x / n },
+      sign = tangent.x * vx + tangent.y * vy < 0 ? -1 : 1;
+    return { x: sign * tangent.x, y: sign * tangent.y };
+  }
+  function rightAngleSquare(key, at, u, v, leg) {
+    if (!u || !v || Math.abs(u.x * v.x + u.y * v.y) > 1e-8) return null;
+    const a = { x: at.x + leg * u.x, y: at.y + leg * u.y };
+    return {
+      key,
+      points: [
+        a,
+        { x: a.x + leg * v.x, y: a.y + leg * v.y },
+        { x: at.x + leg * v.x, y: at.y + leg * v.y },
+      ],
+    };
+  }
+  function rightAngleMarks(f, leg = 0.0665) {
+    const types = (engine().patterns.find((p) => p.name === f.pattern) || { types: [...f.pattern] })
+        .types,
+      out = [];
+    for (let k = 0; k < 3; k++) {
+      if (types[k] === 'U') {
+        for (const foot of f.feet[k]) {
+          const other = f.feet[k].find((x) => x.line !== foot.line),
+            side = f.sides[foot.line];
+          if (!other || !side) continue;
+          const at = foot.point,
+            next = [side.a, side.b].find((q) => q && Math.hypot(q.x - at.x, q.y - at.y) > 1e-7),
+            mark = rightAngleSquare(
+              'U' + k + '-' + foot.line,
+              at,
+              diskCarrierTangent(f.orthogeodesics[k], at, other.point),
+              diskCarrierTangent(f.geodesics[foot.line], at, next),
+              leg
+            );
+          if (mark) out.push(mark);
+        }
+      } else if (
+        types[k] === 'I' &&
+        f.points[k] &&
+        Math.abs(f.quantities[k] - Math.PI / 2) <= 1e-9
+      ) {
+        const at = f.points[k],
+          rays = [];
+        // Opposite sides are not incident. Check the shared endpoints instead
+        // of guessing a carrier index from the Greek letter or the side number.
+        for (const side of f.sides) {
+          const ends = [side.a, side.b],
+            atEnd = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) <= 1e-8);
+          if (atEnd < 0) continue;
+          const u = diskCarrierTangent(f.geodesics[side.line], at, ends[1 - atEnd]);
+          if (u) rays.push(u);
+        }
+        if (rays.length === 2) {
+          const mark = rightAngleSquare('I' + k, at, rays[0], rays[1], leg);
+          if (mark) out.push(mark);
+        }
+      }
+    }
+    return out;
+  }
+  function data(name, crossed = false, opts = {}) {
+    const f = opts.figure || figure(name, crossed),
       types = [...name],
       corners = outline(f),
       points = corners.concat(
@@ -1768,7 +1841,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     for (const f of features)
       f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
     clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
-    return { pattern: name, crossed, types, f, corners: corners.map(T), lines, features, marks };
+    return {
+      pattern: name,
+      crossed,
+      types,
+      f,
+      corners: corners.map(T),
+      lines,
+      features,
+      marks,
+      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map(T) })),
+    };
   }
   function turn(a, b, c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -1880,7 +1963,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   const fixed = (x) => Number(x.toFixed(2));
   const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
   function svg(name, crossed = false, opts = {}) {
-    const d = data(name, crossed),
+    const d = data(name, crossed, opts),
       colour = '#1769aa',
       out = [
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="${crossed ? 'Crossed ' : ''}${name} labelled hyperbolic construction" data-gtri-diagram="${crossed ? '×' : ''}${name}">`,
@@ -1897,6 +1980,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     if (d.corners.length >= 3)
       out.push(
         `<polygon points="${d.corners.map(pt).join(' ')}" fill="var(--draw-accent)" fill-opacity=".1" stroke="var(--draw-accent)" stroke-width="1.2" fill-rule="nonzero"/>`
+      );
+    for (const m of d.rightMarks)
+      out.push(
+        `<path class="gtri-right-angle" data-right-angle="${m.key}" d="M${m.points.map(pt).join(' L')}" fill="none" stroke="var(--measure, #c65327)" stroke-width="1.1"/>`
       );
     for (const [i, f] of d.features.entries()) {
       out.push(
@@ -1968,7 +2055,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     return on;
   }
-  root.GTRIDiagram = { NAMES, figure, data, svg, bind };
+  root.GTRIDiagram = {
+    NAMES,
+    figure,
+    data,
+    svg,
+    bind,
+    rightAngleMarks,
+    rightAngleFeet: rightAngleMarks,
+    diskCarrierTangent,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ==== END GTRI DIAGRAM (shared) ====
@@ -2185,7 +2281,7 @@ function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)
  const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
 function quantityName(i){return i<3?vertexNames[i]:sideNames[i-3];}
 function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;renderSolutions();renderFigure();}
-function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();host.dataset.pattern=(window.crossedOn?'×':'')+name;try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn);GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
+function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();host.dataset.pattern=(window.crossedOn?'×':'')+name;try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn,{figure:currentFigure&&currentFigure.pattern===name?currentFigure:null});GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
 function refreshPanel(){const previousQuantities=[...document.querySelectorAll('.quantity')].reduce((out,input)=>(out[input.dataset.i]=input.value,out),{});const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossedState').textContent=window.crossedOn?'crossed figure':'';$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
  for(let i=0;i<6;i++){const row=document.createElement('div');row.className='row';const fixed=fixedQuantity(i),name=quantityName(i);row.innerHTML=`<label for="q${i}">${name} <span class="hint">${i<3?pairText[i]:sideText[i-3]}</span></label><input id="q${i}" class="quantity" data-i="${i}" autocomplete="off" spellcheck="false" title="0 = asymptotic (ideal), π/2 = right angle">`;const input=row.lastChild;input.classList.add('vertex-value');input.dataset.gdFeature=GTRIDiagram.NAMES[i];row.classList.add('quantity-row');row.dataset.quantityIndex=String(i);
  if(i<3){const modes=document.createElement('span');modes.className='vertex-mode';modes.setAttribute('role','group');modes.setAttribute('aria-label',vertexNames[i]+' quantity mode');for(const[type,text]of[['I','Angle'],['U','Distance']]){const b=document.createElement('button');b.type='button';b.dataset.vertexMode=String(i);b.dataset.mode=type;b.textContent=text;b.title=type==='I'?'Intersecting sides; enter the angle (0 or π/2 also accepted)':'Ultraparallel sides; enter their common-perpendicular distance (0 also accepted)';b.setAttribute('aria-pressed',String(currentModeBase()[i]===type));b.classList.toggle('active',currentModeBase()[i]===type);b.onclick=()=>setVertexMode(i,type);modes.appendChild(b);}row.insertBefore(modes,input);}row.style.setProperty('--gd-color',i<3?'var(--accent)':'#1769aa');
@@ -2227,6 +2323,8 @@ function labelNormal(curves,anchor){
  if(!found)return{x:0.7071,y:0.7071};
  const n=Math.hypot(nx,ny);if(n<1e-6)return{x:0.7071,y:0.7071};return{x:nx/n,y:ny/n};}
 function figureCurves(f){const out=[];for(const g of f.geodesics)out.push(geoSamples(g,g.a,g.b,64));for(let k=0;k<3;k++)if(f.orthogeodesics[k])out.push(geoSamples(f.orthogeodesics[k],f.feet[k][0].point,f.feet[k][1].point,48));return out;}
+function hyperRightAngleMarks(f){return GTRIDiagram.rightAngleMarks(f,0.025);}
+function rightAngleSVG(f,project,colour){return hyperRightAngleMarks(f).map(m=>{const pts=m.points.map(q=>{const p=project(q);return{x:p.x.toFixed(3),y:p.y.toFixed(3)};});return`<path data-right-angle="${m.key}" d="M${pts[0].x},${pts[0].y} L${pts[1].x},${pts[1].y} L${pts[2].x},${pts[2].y}" fill="none" stroke="${colour}" stroke-width="1.2"/>`;}).join('');}
 function rotatePoint(p,deg){const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return{x:c*p.x-s*p.y,y:s*p.x+c*p.y};}
 function angleDelta(g,a,b){const aa=Math.atan2(a.y-g.center.y,a.x-g.center.x),bb=Math.atan2(b.y-g.center.y,b.x-g.center.x);let d=(bb-aa)%(2*Math.PI);if(d<0)d+=2*Math.PI;const mid={x:g.center.x+g.radius*Math.cos(aa+d/2),y:g.center.y+g.radius*Math.sin(aa+d/2)};return d<=Math.PI?{start:aa,delta:d}:{start:aa,delta:d-2*Math.PI};}
 function geoSamples(g,a,b,n=48){if(g.diameter)return Array.from({length:n+1},(_,i)=>({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n}));const d=angleDelta(g,a,b);return Array.from({length:n+1},(_,i)=>({x:g.center.x+g.radius*Math.cos(d.start+d.delta*i/n),y:g.center.y+g.radius*Math.sin(d.start+d.delta*i/n)}));}
@@ -2247,6 +2345,7 @@ function kleinFigureSVG(f,rotation=0,exporting=true,theme='light'){
  body+=`<polygon points="${c.corners.map(q=>{const t=P(q);return t.x.toFixed(2)+','+t.y.toFixed(2);}).join(' ')}" fill-rule="evenodd" fill="${accent}" fill-opacity=".16" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/>`;
  for(const v of c.H){if(v.type==='U')continue;const t=P(v.point);body+=v.type==='I'?`<circle cx="${t.x.toFixed(2)}" cy="${t.y.toFixed(2)}" r="4" fill="${accent}"/>`:`<circle cx="${t.x.toFixed(2)}" cy="${t.y.toFixed(2)}" r="4.5" fill="${bg}" stroke="${accent}" stroke-width="1.4"/>`;}
  for(const v of c.H)if(v.type==='U'){const t=P(v.h);body+=`<rect x="${(t.x-3).toFixed(2)}" y="${(t.y-3).toFixed(2)}" width="6" height="6" fill="${bg}" stroke="${accent}" stroke-width="1.4"/>`;}
+ body+=rightAngleSVG(f,q=>P(kleinDisk(q)),measure);
  const caption=`${f.pattern} · ${f.solutionType||(f.crossed?'crossed':'plain')} · Klein`,turned=q=>{const p=P(q),a=-rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-320,y=p.y-320;return{x:320+c*x-s*y,y:320+s*x+c*y};};
  const marks=c.corners.concat(c.H.flatMap(v=>[v.point||v.h]),[{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}]).map(turned);
  let x0=40,y0=40,x1=600,y1=640;for(const p of marks){x0=Math.min(x0,p.x-24);y0=Math.min(y0,p.y-24);x1=Math.max(x1,p.x+24);y1=Math.max(y1,p.y+24);}
@@ -2255,7 +2354,8 @@ function kleinFigureSVG(f,rotation=0,exporting=true,theme='light'){
 }
 function drawSelected(){if(!solutions.length)return;const sol=solutions[selected],f=GTRI.figure({...sol,pattern:sol.internalPattern||sol.pattern});
  // The engine builds figures for patterns with a V vertex from the plain convention; record the solution's type for the schematic.
- f.solutionType=sol.type;f.crossingVertex=sol.crossingVertex;f.crossed=!!sol.crossed;currentFigure=f;renderFigure();}
+ f.solutionType=sol.type;f.crossingVertex=sol.crossingVertex;f.crossed=!!sol.crossed;currentFigure=f;renderFigure();renderGtriPanelDiagram();}
+
 function syncExportAvailability(){for(const id of['svgBtn','tikzBtn'])$(id).disabled=!currentFigure;}
 function renderFigure(){const host=$('view');syncExportAvailability();if(!currentFigure){host.innerHTML='<svg viewBox="0 0 640 640"><circle cx="320" cy="320" r="280" fill="none" stroke="currentColor" opacity=".25"/><text x="320" y="320" text-anchor="middle" fill="currentColor" opacity=".55">Solve data to draw a generalized triangle</text></svg>';return;}{const theme=document.documentElement.dataset.theme||'light';host.innerHTML=viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),false,theme):figureSVG(currentFigure,Number($('rotate').value),false,theme);}HyperMathLabels.refresh(host);}
 function figureSVG(f,rotation=0,exporting=true,theme='light'){
@@ -2270,6 +2370,7 @@ function figureSVG(f,rotation=0,exporting=true,theme='light'){
  for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label(sideNames[side.line],{x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},24,24,accent,`${sideNames[side.line]}=${Number.isFinite(side.length)?fmt(side.length):'∞'}`,`${HyperMathLabels.texName(sideNames[side.line])} = ${texMathValue(side.length)}`);}
  for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=f.pattern[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],f.points[k],26,-26,accent,`${vertexNames[k]}=${fmtAngle(f.quantities[k])}`,`${HyperMathLabels.texName(vertexNames[k])} = ${texMathValue(f.quantities[k],true)}`);}
  const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at '+vertexNames[crossing]:''}`;f.caption=figureName();
+ body+=rightAngleSVG(f,P,measure);
  return `<svg xmlns="http://www.w3.org/2000/svg" data-generator="HyperTrig" viewBox="0 0 640 640" role="img" aria-label="${caption} generalized triangle"><metadata>Generated by HyperTrig</metadata><title>${caption}</title><rect width="640" height="640" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text class="figcaption" x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
 }
 function exportFigureSVG(f,rotation=0,model=viewModel){return HyperMathLabels.standalone(model==='klein'?kleinFigureSVG(f,rotation,true):figureSVG(f,rotation,true,document.documentElement.dataset.theme||'light'));}
@@ -2283,6 +2384,7 @@ function tikz(f,rotation=0){
  for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},.08,.08,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k])}`,'gtri measure');}
  for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label({x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},.086,.086,`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');}
  for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,.09,-.09,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
+ for(const m of hyperRightAngleMarks(f))out+=path(m.points,'gtri measure')+'\n';
  out+='\\end{tikzpicture}\n\\end{document}\n';return out;
 }
 function tikzKlein(f,rotation=0){
@@ -2302,6 +2404,7 @@ function tikzKlein(f,rotation=0){
  for(let i=0;i<3;i++)out+=label(c.lines[i].a,sideNames[i],'gtri construction');
  for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(middle(v.feet[0].x,v.feet[1].x),`\\${['alpha','beta','gamma'][v.k]} = ${texMathValue(f.quantities[v.k])}`,'gtri measure');
  for(const side of f.sides)if(side.a&&side.b)out+=label(middle(kleinDisk(side.a),kleinDisk(side.b)),`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');
+ for(const m of hyperRightAngleMarks(f))out+='\\draw[gtri measure] '+m.points.map(kleinDisk).map(R).join(' -- ')+';\n';
  for(let k=0;k<3;k++)if(f.points[k]){const p=kleinDisk(f.points[k]);if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
  return out+'\\end{tikzpicture}\n\\end{document}\n';
 }
