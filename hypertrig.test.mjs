@@ -762,14 +762,26 @@ test('Round 126 shared squares follow incident carrier tangents for all patterns
    }
   }
  }
+ function checkKleinProjection(f,crossed){
+  const K=z=>({x:2*z.x/(1+z.x*z.x+z.y*z.y),y:2*z.y/(1+z.x*z.x+z.y*z.y)}),corners=[];
+  for(const i of[0,2,1])for(const z of[f.sides[i].a,f.sides[i].b])if(z)corners.push(K(z));
+  const points=corners.concat(f.points.filter(Boolean).map(K),f.feet.filter(Boolean).flatMap(feet=>feet.map(foot=>K(foot.point))));
+  let radius=1.08;for(const q of points)radius=Math.max(radius,Math.hypot(q.x,q.y)*1.05);radius=Math.max(1.08,Math.min(1.6,radius));
+  const scale=70/radius,d=D.data(f.pattern,crossed,{figure:f}),raw=D.rightAngleMarks(f);
+  assert.equal(d.rightMarks.length,raw.length,f.pattern+' marker projection counts');
+  for(const[index,m]of raw.entries())for(const[j,q]of m.points.entries()){
+   const k=K(q);
+   close(d.rightMarks[index].points[j].x,80+scale*k.x,1e-10);close(d.rightMarks[index].points[j].y,80-scale*k.y,1e-10);
+  }
+ }
  let rightCases=0;
  for(const p of G.patterns)for(const crossed of[false,true]){
   if(crossed&&!p.crossable)continue;
   const generic=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices:(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]}),feet=2*p.types.filter(t=>t==='U').length;
-  const marks=D.rightAngleMarks(generic);assert.equal(marks.length,feet,`${crossed?'×':''}${p.name} has exactly two squares at every U perpendicular`);for(const m of marks)check(m,generic);
+  const marks=D.rightAngleMarks(generic);assert.equal(marks.length,feet,`${crossed?'×':''}${p.name} has exactly two squares at every U perpendicular`);for(const m of marks)check(m,generic);checkKleinProjection(generic,crossed);
   for(let k=0;k<3;k++)if(p.types[k]==='I'){
    const vertices=p.name==='III'?[.55,.55,.55]:[...(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]];vertices[k]=Math.PI/2;
-   const f=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices}),right=D.rightAngleMarks(f);assert(f.detG<0);assert.equal(right.length,feet+1,`${crossed?'×':''}${p.name} adds one square at right I vertex ${k}`);for(const m of right)check(m,f);rightCases++;
+   const f=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices}),right=D.rightAngleMarks(f);assert(f.detG<0);assert.equal(right.length,feet+1,`${crossed?'×':''}${p.name} adds one square at right I vertex ${k}`);for(const m of right)check(m,f);checkKleinProjection(f,crossed);rightCases++;
   }
  }
  assert.equal(rightCases,14,'every ordinary right-vertex case across all ten patterns and six crossed variants is tested');

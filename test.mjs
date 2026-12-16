@@ -31164,6 +31164,66 @@ test('Round 126 generalized-triangle markers survive inspector changes, undo and
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'gtri'));
     await page.click('#tab-selection');
     assert(await page.locator('#gtriRightAngleMarks').isChecked(), 'the group toggle defaults on');
+    const minimalSource = await page.evaluate(() => {
+      const vertex = H.C(),
+        leg = (2.5 / 30) * 0.7,
+        item = {
+          id: 'round126-square',
+          kind: 'angleArc',
+          rightAngle: true,
+          paperFixed: true,
+          vertex,
+          points: [
+            { x: 0, y: 0 },
+            { x: 0, y: leg },
+            { x: leg, y: leg },
+          ],
+          styleName: 'measurement',
+        };
+      return tikzExportSources([item], 'disk', state.styles, {
+        output: 'standalone',
+        macros: 'inline',
+        size: 'width',
+        width: '4.2cm',
+      }).tex;
+    });
+    const minimalFile = testFile('round126-square-only.tex');
+    fs.writeFileSync(minimalFile, minimalSource);
+    const minimalLatex = spawnSync(
+      'pdflatex',
+      ['-interaction=nonstopmode', '-halt-on-error', 'round126-square-only.tex'],
+      { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+    );
+    if (!(minimalLatex.error && minimalLatex.error.code === 'ENOENT')) {
+      assert(
+        minimalLatex.status === 0,
+        `standalone right-angle square compiles
+${minimalLatex.stdout}
+${minimalLatex.stderr}`
+      );
+      const svgFile = testFile('round126-square-only.svg');
+      const raster = spawnSync(
+        'pdftocairo',
+        ['-svg', testFile('round126-square-only.pdf'), svgFile],
+        { encoding: 'utf8' }
+      );
+      assert(raster.status === 0, raster.stderr);
+      const svg = fs.readFileSync(svgFile, 'utf8'),
+        marker = [...svg.matchAll(/<path[^>]*>/g)].find(
+          (m) =>
+            m[0].includes('stroke') &&
+            (m[0].match(/\sd="[^"]+"/)?.[0].match(/ L/g) || []).length === 2
+        );
+      assert(marker, 'a real stroked marker appears in the rendered PDF');
+      const d = marker[0].match(/\sd="([^"]+)"/)[1],
+        numbers = d.match(/-?\d*\.?\d+(?:e[+-]?\d+)?/gi).map(Number);
+      assert(numbers.length >= 6, 'the PDF path connects the three square points: ' + d);
+      const xs = numbers.filter((_, i) => i % 2 === 0),
+        ys = numbers.filter((_, i) => i % 2 === 1),
+        expectedLeg = ((2.5 / 30) * 0.7 * 3 * 72) / 2.54;
+      close(Math.max(...xs) - Math.min(...xs), expectedLeg, 0.03);
+      close(Math.max(...ys) - Math.min(...ys), expectedLeg, 0.03);
+    }
     const hex = await page.evaluate(() => {
       state.styles = clonePreset('paper');
       state.styles.styles.measurement.arcRadius = H.Num(2.5);

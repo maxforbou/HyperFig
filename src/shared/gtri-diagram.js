@@ -304,7 +304,7 @@
       lines,
       features,
       marks,
-      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map(T) })),
+      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map((z) => T(K(z))) })),
     };
   }
   function turn(a, b, c) {
