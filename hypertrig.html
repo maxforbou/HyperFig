@@ -3125,7 +3125,7 @@ const GTRISymbolic = (() => {
       /\*|[A-Za-z]+/g,
       (word) =>
         ({
-          acosh: '\\operatorname{arccosh}',
+          acosh: '\\operatorname{arcosh}',
           asinh: '\\operatorname{arsinh}',
           acos: '\\arccos',
           asin: '\\arcsin',
@@ -3263,7 +3263,6 @@ const GTRISymbolic = (() => {
           number(law.vertexSigns[i] * (law.supplements.has(i) ? -1 : 1)),
           fn(p.types[i] === 'I' ? 'cos' : 'cosh', x)
         );
-      else C[i + 0] = C[i];
       if (i >= 3)
         C[i] = mul(number(law.sideSigns[i - 3]), fn(sameType(p, i - 3) ? 'cosh' : 'sinh', x));
     }
@@ -3317,27 +3316,174 @@ const GTRISymbolic = (() => {
     }
     return { C, order };
   }
-  function residuals(p, law, C) {
-    const equations = [];
-    for (let i = 0; i < 3; i++) {
-      if (!finiteSide(p, i) || [C[i], C[i + 3]].some((x) => !x)) continue;
-      const j = (i + 1) % 3,
-        k = (i + 2) % 3;
-      if (C[j] && C[k]) {
-        equations.push(
-          sub(C[i + 3], div(sum(C[i], mul(C[j], C[k])), mul(sigma(p, j, C), sigma(p, k, C))))
-        );
-        if (C[j + 3] && C[k + 3])
-          equations.push(
-            sub(
-              mul(epsilon(p, i), C[i + 3]),
-              sub(mul(C[j + 3], C[k + 3]), mul(psi(p, law, j, C), psi(p, law, k, C), C[i]))
-            )
-          );
-      }
-    }
-    return equations;
+  // Display the exact internal expression with the sign conventions of the
+  // identity sheet, never with its implementation-only square roots and abs.
+  // The algebraic/numerical AST is intentionally left unchanged.
+  function sumParts(x) {
+    if (x.kind === 'neg') return sumParts(x.args[0]).map((part) => ({ ...part, sign: -part.sign }));
+    if (x.kind === 'sum') return x.args.flatMap(sumParts);
+    return [{ expression: x, sign: 1 }];
   }
+  function productParts(x) {
+    if (x.kind !== 'mul') return { coefficient: 1, factors: [x] };
+    let coefficient = 1;
+    const factors = [];
+    for (const factor of x.args.flatMap((part) =>
+      part.kind === 'mul'
+        ? productParts(part).factors.map((expression) => ({
+            expression,
+            coefficient: productParts(part).coefficient,
+          }))
+        : [{ expression: part, coefficient: 1 }]
+    )) {
+      coefficient *= factor.coefficient;
+      if (factor.expression.kind === 'number') coefficient *= factor.expression.args[0];
+      else factors.push(factor.expression);
+    }
+    return { coefficient, factors };
+  }
+  function simpleFunction(x) {
+    if (['cos', 'cosh', 'sin', 'sinh'].includes(x.kind))
+      return { kind: x.kind, argument: x.args[0] };
+    if (x.kind === 'mul') {
+      const compact = productParts(x);
+      if (Math.abs(compact.coefficient) === 1 && compact.factors.length === 1)
+        return simpleFunction(compact.factors[0]);
+    }
+    return null;
+  }
+  function elementary(x) {
+    const f = simpleFunction(x);
+    if (!f) return null;
+    const sine = f.kind === 'cosh' ? 'sinh' : f.kind === 'cos' ? 'sin' : 'cosh';
+    return { kind: sine, argument: f.argument };
+  }
+  function prettyTex(x, scope = {}) {
+    if (!x) return '';
+    if (x.kind === 'verbatim') return x.tex(scope).tex;
+    if (['number', 'name', 'variable'].includes(x.kind)) return x.tex(scope).tex;
+    if (x.kind === 'definition')
+      return scope.expandDefinitions ? prettyTex(x.args[0], scope) : x.args[1];
+    if (x.kind === 'abs') {
+      if (scope.physicalSign < 0) return prettyTex(neg(x.args[0]), { ...scope, physicalSign: 0 });
+      if (scope.physicalSign > 0) return prettyTex(x.args[0], { ...scope, physicalSign: 0 });
+      return '\\left|' + prettyTex(x.args[0], scope) + '\\right|';
+    }
+    if (x.kind === 'sum') {
+      const parts = sumParts(x);
+      return parts
+        .map(({ expression, sign }, i) => {
+          const product = productParts(expression);
+          const negate = (scope.negateSum || 1) * sign * (product.coefficient < 0 ? -1 : 1) < 0;
+          const text = productTex(
+            { ...product, coefficient: Math.abs(product.coefficient) },
+            { ...scope, negateSum: 1 }
+          );
+          return (i === 0 ? (negate ? '-' : '') : negate ? ' - ' : ' + ') + text;
+        })
+        .join('')
+        .replaceAll('+ -', '-');
+    }
+    if (x.kind === 'neg') {
+      const childScope = { ...scope, negateSum: 1 };
+      if (x.args[0].kind === 'div')
+        return prettyTex(div(neg(x.args[0].args[0]), x.args[0].args[1]), childScope);
+      if (x.args[0].kind === 'sum') return prettyTex(sum(...x.args[0].args.map(neg)), childScope);
+      const text = prettyTex(x.args[0], childScope);
+      return '-' + (x.args[0].kind === 'div' ? '\\left(' + text + '\\right)' : text);
+    }
+    if (x.kind === 'mul') return productTex(productParts(x), scope);
+    if (x.kind === 'div') {
+      const numerator = prettyTex(x.args[0], scope),
+        denominator = prettyTex(x.args[1], scope);
+      if (x.args[1].kind === 'number' && x.args[1].args[0] === 1) return numerator;
+      return '\\frac{' + numerator + '}{' + denominator + '}';
+    }
+    if (x.kind === 'power') {
+      if (x.args[1] === 2) {
+        const elementaryRoot =
+          x.args[0].kind === 'sigma'
+            ? elementary(x.args[0].args[0])
+            : x.args[0].kind === 'psi'
+              ? elementary(x.args[0].args[0])
+              : null;
+        if (elementaryRoot) {
+          const q =
+            elementaryRoot.kind === 'sinh'
+              ? '\\sinh '
+              : elementaryRoot.kind === 'sin'
+                ? '\\sin '
+                : '\\cosh ';
+          return '\\' + elementaryRoot.kind + '^{2}' + prettyTex(elementaryRoot.argument, scope);
+        }
+      }
+      if (['sin', 'cos', 'sinh', 'cosh'].includes(x.args[0].kind))
+        return '\\' + x.args[0].kind + '^{' + x.args[1] + '}' + prettyTex(x.args[0].args[0], scope);
+      const text = prettyTex(x.args[0], scope);
+      return (
+        (['sum', 'div'].includes(x.args[0].kind) ? '\\left(' + text + '\\right)' : text) +
+        '^{' +
+        x.args[1] +
+        '}'
+      );
+    }
+    if (x.kind === 'sqrt') return '\\sqrt{' + prettyTex(x.args[0], scope) + '}';
+    if (x.kind === 'sigma') {
+      const f = elementary(x.args[0]);
+      return f
+        ? functionTex(f.kind, prettyTex(f.argument, scope))
+        : '\\sqrt{' +
+            (x.args[1] < 0 ? '1-' : '') +
+            prettyTex(x.args[0], scope) +
+            '^{2}' +
+            (x.args[1] > 0 ? '-1' : '') +
+            '}';
+    }
+    if (x.kind === 'psi') {
+      const f = elementary(x.args[0]);
+      if (f) return (x.args[2] < 0 ? '-' : '') + functionTex(f.kind, prettyTex(f.argument, scope));
+      return (
+        (x.args[2] < 0 ? '-' : '') +
+        '\\sqrt{' +
+        prettyTex(x.args[0], scope) +
+        '^{2}' +
+        (x.args[1] >= 0 ? '+' : '-') +
+        Math.abs(x.args[1]) +
+        '}'
+      );
+    }
+    if (x.kind === 'cbrt') return '\\sqrt[3]{' + prettyTex(x.args[0], scope) + '}';
+    const operations = ['sin', 'cos', 'sinh', 'cosh', 'sqrt'];
+    if (operations.includes(x.kind)) return functionTex(x.kind, prettyTex(x.args[0], scope));
+    if (['arccosh', 'arsinh'].includes(x.kind))
+      return (
+        '\\operatorname{' +
+        (x.kind === 'arccosh' ? 'arcosh' : 'arsinh') +
+        '}\\left(' +
+        prettyTex(x.args[0], scope) +
+        '\\right)'
+      );
+    return '\\' + x.kind + '\\left(' + prettyTex(x.args[0], scope) + '\\right)';
+  }
+  function functionTex(kind, argument) {
+    return '\\' + kind + ' ' + argument;
+  }
+  function productTex({ coefficient, factors }, scope) {
+    const negative = coefficient < 0;
+    coefficient = Math.abs(coefficient);
+    if (negative && coefficient === 1 && factors.length === 1 && factors[0].kind === 'sum')
+      return prettyTex(factors[0], { ...scope, negateSum: -1 });
+    const body = factors
+      .map((factor) => {
+        const text = prettyTex(factor, scope);
+        return ['sum', 'div'].includes(factor.kind) ? '\\left(' + text + '\\right)' : text;
+      })
+      .join('\\,');
+    if (coefficient === 0) return '0';
+    if (coefficient === 1) return (negative ? '-' : '') + (body || '1');
+    return (negative ? '-' : '') + String(coefficient) + (body ? '\\,' + body : '');
+  }
+
   function rowsFor(p, law, base, C, order, context) {
     return [...new Set(order)]
       .filter((i) => !base.C[i] && C[i] && (i < 3 ? p.types[i] !== 'A' : finiteSide(p, i - 3)))
@@ -3351,29 +3497,44 @@ const GTRISymbolic = (() => {
             : fn('arccos', x);
           x = signed;
         } else inverse = fn(i < 3 || sameType(p, i - 3) ? 'arccosh' : 'arsinh', abs(x));
-        const value = evaluate(inverse, context);
-        const transform = i < 3 && p.types[i] === 'I' ? x : abs(x);
+        const value = evaluate(inverse, context),
+          transform = i < 3 && p.types[i] === 'I' ? x : abs(x),
+          physicalSign = i < 3 ? law.vertexSigns[i] : law.sideSigns[i - 3],
+          scope = { ...context, physicalSign },
+          functionName =
+            i < 3 && p.types[i] === 'I'
+              ? '\\cos'
+              : i < 3 || sameType(p, i - 3)
+                ? '\\cosh'
+                : '\\sinh';
         return {
           index: i,
           name: texNames[i],
           expression: x,
-          transformTex:
-            (i < 3 && p.types[i] === 'I'
-              ? '\\cos'
-              : i < 3 || sameType(p, i - 3)
-                ? '\\cosh'
-                : '\\sinh') +
-            '\\left(' +
-            texNames[i] +
-            '\\right)=' +
-            transform.tex(context).tex,
-          inverseTex: texNames[i] + '=' + inverse.tex(context).tex,
-          expandedTex: texNames[i] + '=' + inverse.tex({ ...context, expandDefinitions: true }).tex,
-          tex: '$$' + texNames[i] + '=' + inverse.tex(context).tex + '$$',
+          transformTex: functionName + '{' + texNames[i] + '}=' + prettyTex(transform, scope),
+          inverseTex: texNames[i] + '=' + prettyTex(inverse, scope),
+          expandedTex:
+            texNames[i] + '=' + prettyTex(inverse, { ...scope, expandDefinitions: true }),
+          tex: '$$' + texNames[i] + '=' + prettyTex(inverse, scope) + '$$',
           value,
           rawValue: evaluate(x, context),
         };
       });
+  }
+  function lawConditions(p, law) {
+    const conditions = [];
+    for (let i = 0; i < 3; i++) {
+      if (p.types[i] === 'I') conditions.push('-1<C_' + i + '<1');
+      else if (p.types[i] === 'U')
+        conditions.push('C_' + i + (law.vertexSigns[i] < 0 ? '<-1' : '>1'));
+      if (!finiteSide(p, i)) continue;
+      const positive = law.sideSigns[i] >= 0;
+      conditions.push(
+        '\\Phi_' + i + (positive ? '>' : '<') + (sameType(p, i) ? (positive ? '1' : '-1') : '0')
+      );
+    }
+    conditions.push('1-C_0^2-C_1^2-C_2^2-2C_0C_1C_2<0');
+    return conditions.join(',\\qquad ');
   }
   function makeResult(p, law, base, C, order, context, extra = {}) {
     const rows = rowsFor(p, law, base, C, order, context);
@@ -3384,7 +3545,7 @@ const GTRISymbolic = (() => {
       order,
       rows,
       values,
-      condition: extra.condition || '',
+      condition: extra.condition || lawConditions(p, law),
       definitions: extra.definitions || [],
       linearLimit: extra.linearLimit,
       law,
@@ -3397,18 +3558,19 @@ const GTRISymbolic = (() => {
     return branch;
   }
   function quadraticDomain(p, law, index, root) {
-    const x = root.tex().tex,
+    const physicalSign = index < 3 ? law.vertexSigns[index] : law.sideSigns[index - 3];
+    const scope = { physicalSign };
+    const x = prettyTex(root, scope),
       same = index >= 3 && sameType(p, index - 3);
     let result =
       index < 3
         ? p.types[index] === 'I'
           ? '-1<' + x + '<1'
-          : '1<' + abs(root).tex().tex
+          : '1<' + prettyTex(abs(root), scope)
         : same
-          ? '1<' + abs(root).tex().tex
+          ? '1<' + prettyTex(abs(root), scope)
           : x + '\\neq 0';
-    if (index >= 3)
-      result += law.sideSigns[index - 3] < 0 ? ',\\qquad ' + x + '<0' : ',\\qquad 0<' + x;
+    if (index >= 3) result += physicalSign < 0 ? ',\\qquad ' + x + '<0' : ',\\qquad 0<' + x;
     return result;
   }
   function universalQuadratics(p, law, base, context) {
@@ -3422,7 +3584,7 @@ const GTRISymbolic = (() => {
       const used = new Set([...base.names, ...definitions.map((d) => d.name)]);
       let name = label;
       for (let k = 0; used.has(name); k++) name = label + '_' + k;
-      definitions.push({ name, expression, tex: name + '=' + expression.tex(context).tex });
+      definitions.push({ name, expression, tex: name + '=' + prettyTex(expression, context) });
       return definition(name, expression);
     };
     let index = -1,
@@ -3461,16 +3623,9 @@ const GTRISymbolic = (() => {
         return C;
       };
       unsquared = (X) =>
-        Ch.tex(context).tex +
-        X.tex(context).tex +
-        '-' +
-        Pg.tex(context).tex +
-        '\\,' +
-        Sh.tex(context).tex +
-        '\\,' +
-        sqrt(sum(number(eta), mul(number(-eta), pow2(X)))).tex(context).tex +
-        '=-' +
-        Cg.tex(context).tex;
+        prettyTex(sub(mul(Ch, X), mul(Pg, Sh, sigma(p, u, seed(X)))), context) +
+        '=' +
+        prettyTex(neg(Cg), context);
     } else if (vertices.length === 1 && sides.length === 2 && sides.includes(vertices[0])) {
       // Q2: P_u P_v - C_g Q_u Q_v = epsilon_g P_g.
       const g = vertices[0],
@@ -3503,19 +3658,11 @@ const GTRISymbolic = (() => {
         return C;
       };
       unsquared = (X) => {
-        const C = base.C.slice();
-        C[v + 3] = X;
+        const C = seed(X);
         return (
-          Pu.tex(context).tex +
-          X.tex(context).tex +
-          '-' +
-          Cg.tex(context).tex +
-          '\\,' +
-          Qu.tex(context).tex +
-          '\\,' +
-          psi(p, law, v, C).tex(context).tex +
+          prettyTex(sub(mul(Pu, X), mul(Cg, Qu, psi(p, law, v, C))), context) +
           '=' +
-          mul(eps, Pg).tex(context).tex
+          prettyTex(mul(eps, Pg), context)
         );
       };
     }
@@ -3526,8 +3673,8 @@ const GTRISymbolic = (() => {
         C = seed(X),
         filled = forward(p, law, C);
       const conditions = [
-        discriminant.tex(context).tex + '\\geq 0',
-        R.tex(context).tex + '\\neq 0',
+        prettyTex(discriminant, context) + '\\geq 0',
+        prettyTex(R, context) + '\\neq 0',
         quadraticDomain(p, law, index, X),
         unsquared(X),
         '1-C_0^2-C_1^2-C_2^2-2C_0C_1C_2<0',
@@ -3537,16 +3684,16 @@ const GTRISymbolic = (() => {
         condition: conditions.join(',\\qquad '),
         definitions: [
           ...sharedDefinitions,
-          { name: X.args[1], expression: X, tex: X.args[1] + '=' + X.args[0].tex(context).tex },
+          { name: X.args[1], expression: X, tex: X.args[1] + '=' + prettyTex(X.args[0], context) },
         ],
         linearLimit: {
           expression: linearLimit,
           tex:
-            R.tex(context).tex +
+            prettyTex(R, context) +
             '=0:\\qquad ' +
             X.tex(context).tex +
             '=' +
-            linearLimit.tex(context).tex,
+            prettyTex(linearLimit, context),
           value: evaluate(linearLimit, context),
         },
       });
@@ -3594,7 +3741,107 @@ const GTRISymbolic = (() => {
     else if (p.name === 'AAU') result.push({ ...plain, vertexSigns: [1, 1, -1] });
     return result;
   }
+  function canonicalPermutation(p) {
+    if (typeof p === 'string') p = { name: p, types: [...p] };
+    const canonical = ['III', 'IIA', 'IAA', 'AAA', 'IIU', 'IAU', 'AAU', 'IUU', 'AUU', 'UUU'];
+    if (canonical.includes(p.name)) return null;
+    const permutations = [
+      [0, 1, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [0, 2, 1],
+      [2, 1, 0],
+      [1, 0, 2],
+    ];
+    for (const name of canonical)
+      for (const map of permutations)
+        if (map.map((index) => p.types[index]).join('') === name) return { name, map };
+    return null;
+  }
+  function mappedIndex(permutation, index) {
+    const offset = index < 3 ? 0 : 3;
+    return (
+      offset +
+      (Array.isArray(permutation) ? permutation[index - offset] : (index + permutation) % 3)
+    );
+  }
+  function inverseIndex(permutation, index) {
+    const offset = index < 3 ? 0 : 3;
+    if (Array.isArray(permutation)) return offset + permutation.indexOf(index - offset);
+    return offset + ((index + 3 - permutation) % 3);
+  }
+  function renameQuantityTeX(text, rotation) {
+    const names = ['\\alpha', '\\beta', '\\gamma', 'a', 'b', 'c'];
+    const actual = (index) => names[mappedIndex(rotation, index)];
+    let result = String(text);
+    result = result.replace(/\\(alpha|beta|gamma)\b/g, (match, name) =>
+      actual(['alpha', 'beta', 'gamma'].indexOf(name))
+    );
+    result = result.replace(
+      /(\\\\cos|\\\\cosh|\\\\sinh)\{(a|b|c)\}/g,
+      (whole, fn, name) => fn + '{' + actual(3 + ['a', 'b', 'c'].indexOf(name)) + '}'
+    );
+    result = result.replace(/\b([CP])_(?:hi_)?([012])/g, (whole, letter, index) => {
+      const target = mappedIndex(rotation, 3 + Number(index)) - 3;
+      return (whole.startsWith('Phi_') ? '\\Phi_' : 'C_') + target;
+    });
+    return result;
+  }
+  function permuteBranch(branch, rotation) {
+    const permuted = (index) => mappedIndex(rotation, index);
+    const reorder = (items) => [0, 1, 2, 3, 4, 5].map((i) => items[inverseIndex(rotation, i)]);
+    return {
+      ...branch,
+      order: branch.order.map(permuted),
+      values: reorder(branch.values),
+      rows: branch.rows.map((row) => {
+        const index = permuted(row.index),
+          label = texNames[index];
+        return {
+          ...row,
+          index,
+          name: label,
+          transformTex: renameQuantityTeX(
+            row.transformTex.replaceAll('{' + row.name + '}', '{' + label + '}'),
+            rotation
+          ),
+          inverseTex:
+            label + '=' + renameQuantityTeX(row.inverseTex.slice(row.name.length + 1), rotation),
+          expandedTex:
+            label + '=' + renameQuantityTeX(row.expandedTex.slice(row.name.length + 1), rotation),
+          tex:
+            '$$' +
+            label +
+            '=' +
+            renameQuantityTeX(row.tex.slice(row.tex.indexOf('=', row.name.length) + 1), rotation) +
+            '$$',
+        };
+      }),
+      condition: renameQuantityTeX(branch.condition, rotation),
+      definitions: (branch.definitions || []).map((definition) => ({
+        ...definition,
+        tex: renameQuantityTeX(definition.tex, rotation),
+      })),
+      linearLimit: branch.linearLimit && {
+        ...branch.linearLimit,
+        tex: renameQuantityTeX(branch.linearLimit.tex, rotation),
+      },
+    };
+  }
   function solve(pattern, crossed, given) {
+    const permutation = canonicalPermutation(pattern);
+    if (permutation) {
+      const rotated = [0, 1, 2, 3, 4, 5].map(
+        (i) =>
+          (i < 3
+            ? given[mappedIndex(permutation.map, i)]
+            : given[mappedIndex(permutation.map, i)]) || null
+      );
+      const result = solve(permutation.name, crossed, rotated);
+      if (!result.ok) return result;
+      const branches = result.branches.map((branch) => permuteBranch(branch, permutation.map));
+      return { ...result, order: branches[0]?.order || [], branches };
+    }
     const p = typeof pattern === 'string' ? { name: pattern, types: [...pattern] } : pattern;
     const context = {
       input: {
@@ -3655,6 +3902,8 @@ const GTRISymbolic = (() => {
     evaluate,
     depends,
     literal,
+    prettyTex,
+    productParts,
   };
   return { solve, parseName, texNames, _test };
 })();
@@ -3886,7 +4135,8 @@ function renderFormulas(){
   const labels=GTRISymbolic.texNames;
   result.branches.forEach((branch,index)=>{
     const div=document.createElement('div');div.className='solution formula-branch';div.dataset.branch=String(index+1);
-    const order=document.createElement('div');order.className='hint formula-order';order.textContent=(result.branches.length>1?`Branch ${index+1} of ${result.branches.length}: `:'')+'first '+branch.order.map(i=>labels[i]).join(', then ');div.appendChild(order);
+    const order=document.createElement('div');order.className='hint formula-order';if(result.branches.length>1)order.append(document.createTextNode(`Branch ${index+1} of ${result.branches.length}: `));
+    branch.order.forEach((i,k)=>{order.append(document.createTextNode(k?', then ':'first '));const math=document.createElement('span');math.dataset.quantity=String(i);katex.render(labels[i],math,{throwOnError:false});order.appendChild(math);});div.appendChild(order);
     if(branch.definitions?.length){const definitions=document.createElement('div');definitions.className='formula-definitions';katex.render(branch.definitions.map(d=>d.tex).join(',\\qquad '),definitions,{displayMode:true,throwOnError:false});div.appendChild(definitions);}
     branch.rows.forEach(row=>{
       const item=document.createElement('div');item.className='identity formula-row';
