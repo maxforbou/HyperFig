@@ -35,12 +35,13 @@
     colour = 'currentColor',
     background = 'transparent',
     fontSize = 13,
+    centre = false,
   }) {
     const original = text == null ? plain(tex) : String(text);
     const attrs = Object.entries(data)
       .map(([key, value]) => ` data-${key}="${xml(value)}"`)
       .join('');
-    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
+    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="${centre ? 'central' : 'auto'}" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
   }
   function measurement(doc) {
     let host = doc.getElementById('hyper-math-label-measure');
@@ -134,13 +135,14 @@
       y = Number(element.getAttribute('y') ?? element.dataset.y);
     if (!Number.isFinite(x + y)) throw Error('Mathematical label has no finite anchor');
     const group = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const centred = element.getAttribute('dominant-baseline') === 'central';
     for (const attr of [...element.attributes]) {
       if (['x', 'y', 'text-anchor', 'font-family', 'font-weight'].includes(attr.name)) continue;
       group.setAttribute(attr.name, attr.value);
     }
     group.setAttribute(
       'transform',
-      `translate(${(x - box.width / 2).toFixed(3)} ${(y - baseline).toFixed(3)})`
+      `translate(${(x - box.width / 2).toFixed(3)} ${(centred ? y - box.height / 2 : y - baseline).toFixed(3)})`
     );
     group.setAttribute('data-x', String(x));
     group.setAttribute('data-y', String(y));

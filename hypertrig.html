@@ -130,12 +130,13 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
     colour = 'currentColor',
     background = 'transparent',
     fontSize = 13,
+    centre = false,
   }) {
     const original = text == null ? plain(tex) : String(text);
     const attrs = Object.entries(data)
       .map(([key, value]) => ` data-${key}="${xml(value)}"`)
       .join('');
-    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
+    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="${centre ? 'central' : 'auto'}" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
   }
   function measurement(doc) {
     let host = doc.getElementById('hyper-math-label-measure');
@@ -229,13 +230,14 @@ header{height:48px;display:flex;align-items:center;gap:10px;padding:7px 12px;bor
       y = Number(element.getAttribute('y') ?? element.dataset.y);
     if (!Number.isFinite(x + y)) throw Error('Mathematical label has no finite anchor');
     const group = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const centred = element.getAttribute('dominant-baseline') === 'central';
     for (const attr of [...element.attributes]) {
       if (['x', 'y', 'text-anchor', 'font-family', 'font-weight'].includes(attr.name)) continue;
       group.setAttribute(attr.name, attr.value);
     }
     group.setAttribute(
       'transform',
-      `translate(${(x - box.width / 2).toFixed(3)} ${(y - baseline).toFixed(3)})`
+      `translate(${(x - box.width / 2).toFixed(3)} ${(centred ? y - box.height / 2 : y - baseline).toFixed(3)})`
     );
     group.setAttribute('data-x', String(x));
     group.setAttribute('data-y', String(y));
@@ -1241,6 +1243,12 @@ const GTRI = (() => {
       )
     );
   }
+  // Display-only quantities: solver signs remain available on the solution itself.
+  function displayQuantities(solution) {
+    return solution && solution.crossed
+      ? positiveCrossedMeasurements(solution)
+      : [...(solution?.quantities || [])];
+  }
   function crossedIdentityLaws(p, sol, add) {
     const vertexNames = ['α', 'β', 'γ'],
       vertexTex = ['\\alpha', '\\beta', '\\gamma'],
@@ -1820,6 +1828,8 @@ const GTRI = (() => {
     signedSides,
     classify,
     measuredSides,
+    displayQuantities,
+    positiveCrossedMeasurements,
     identities,
     combinations,
     exactPiFraction,
@@ -2128,6 +2138,36 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     for (const f of features)
       f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
+    const Kf = (q) => q && K(q),
+      straight = (g) => ({ diameter: true, a: K(g.a), b: K(g.b) }),
+      placementFigure = {
+        ...f,
+        crossed,
+        points: f.points.map(Kf),
+        sides: f.sides.map((side) => ({ ...side, a: Kf(side.a), b: Kf(side.b) })),
+        geodesics: f.geodesics.map(straight),
+        feet: f.feet.map(
+          (feet) => feet && feet.map((foot) => ({ ...foot, point: Kf(foot.point) }))
+        ),
+        orthogeodesics: f.orthogeodesics.map((g) => g && straight(g)),
+      },
+      labelLayout = figureLabelPlacement(placementFigure, {
+        scale: S,
+        fontSize: 13,
+        arcRadius: 0.095,
+      });
+    for (const feature of features) {
+      const at = labelLayout.positions[feature.key],
+        box = labelLayout.boxes[feature.key];
+      if (!at) continue;
+      feature.anchor = T(at);
+      feature.layoutBox = {
+        x0: 80 + S * box.x0,
+        x1: 80 + S * box.x1,
+        y0: 80 - S * box.y1,
+        y1: 80 - S * box.y0,
+      };
+    }
     clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
     return {
       pattern: name,
@@ -2184,8 +2224,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   function clearLabelAnchors(d) {
     // Labels have a small painted glyph box, not just a nominal point anchor. Search
     // outwards, retaining the engine's anchors as a direction cue but not as line contact.
-    const prior = [];
+    const prior = [],
+      segments = d.corners
+        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
+        .concat(d.lines.map((l) => [l.a, l.b]));
     for (const [index, f] of d.features.entries()) {
+      if (f.layoutBox) {
+        const b = f.layoutBox,
+          box = { left: b.x0, right: b.x1, top: b.y0, bottom: b.y1 };
+        if (!segments.some(([a, q]) => segmentHitsBox(a, q, box))) {
+          prior.push(box);
+          continue;
+        }
+      }
       const m = d.marks[index],
         base =
           m.kind === 'path'
@@ -2210,9 +2261,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           x: Math.cos(angle + (i * Math.PI) / 6),
           y: Math.sin(angle + (i * Math.PI) / 6),
         }));
-      const segments = d.corners
-        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
-        .concat(d.lines.map((l) => [l.a, l.b]));
       let chosen = null;
       outer: for (const dir of directions)
         for (let distance = 16; distance <= 68; distance += 4) {
@@ -2248,6 +2296,360 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     }
   }
+  // Centre-anchored measurement labels in Poincare-disk model coordinates. The caller supplies
+  // painted dimensions after dividing its actual font metrics by the screen/export scale.
+  function labelBox(at, width, height) {
+    return {
+      x0: at.x - width / 2,
+      x1: at.x + width / 2,
+      y0: at.y - height / 2,
+      y1: at.y + height / 2,
+    };
+  }
+  function boxesOverlap(a, b) {
+    return !(
+      a.x1 <= b.x0 + 1e-10 ||
+      b.x1 <= a.x0 + 1e-10 ||
+      a.y1 <= b.y0 + 1e-10 ||
+      b.y1 <= a.y0 + 1e-10
+    );
+  }
+  function pointSegmentDistance(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy;
+    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
+    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+  }
+  function segmentIntersection(a, b, c, d) {
+    const x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      den = x * v - y * u;
+    if (Math.abs(den) < 1e-13) return null;
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
+      ? { x: a.x + t * x, y: a.y + t * y }
+      : null;
+  }
+  function boxSegmentDistance(box, a, b) {
+    const cs = [
+      { x: box.x0, y: box.y0 },
+      { x: box.x1, y: box.y0 },
+      { x: box.x1, y: box.y1 },
+      { x: box.x0, y: box.y1 },
+    ];
+    if (cs.some((q) => pointSegmentDistance(q, a, b) < 1e-12)) return 0;
+    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
+    const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
+    if (inside(a) || inside(b)) return 0;
+    let best = Infinity;
+    for (const q of cs) best = Math.min(best, pointSegmentDistance(q, a, b));
+    for (let i = 0; i < 4; i++) {
+      best = Math.min(best, pointSegmentDistance(a, cs[i], cs[(i + 1) % 4]));
+      best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
+    }
+    return best;
+  }
+  function boxDistance(a, b) {
+    const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
+      dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
+    return Math.hypot(dx, dy);
+  }
+  function samplePath(path, t) {
+    if (!path || !path.length) return null;
+    const x = clamp(t, 0, 1) * (path.length - 1),
+      i = Math.min(path.length - 2, Math.floor(x)),
+      u = x - i;
+    if (path.length === 1) return { point: path[0], tangent: { x: 1, y: 0 } };
+    const a = path[Math.max(0, i)],
+      b = path[Math.min(path.length - 1, i + 1)];
+    return {
+      point: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u },
+      tangent: unit(b.x - a.x, b.y - a.y),
+    };
+  }
+  function placeLabels(input) {
+    const boundary = input.boundary || [],
+      segments = [];
+    for (const path of boundary)
+      for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
+    const crossings = [];
+    for (let i = 0; i < boundary.length; i++)
+      for (let j = i + 1; j < boundary.length; j++)
+        for (let a = 0; a + 1 < boundary[i].length; a++)
+          for (let b = 0; b + 1 < boundary[j].length; b++) {
+            const q = segmentIntersection(
+              boundary[i][a],
+              boundary[i][a + 1],
+              boundary[j][b],
+              boundary[j][b + 1]
+            );
+            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
+              crossings.push(q);
+          }
+    const vertices = (input.vertices || []).concat(crossings),
+      centre =
+        input.centre ||
+        (() => {
+          const all = boundary.flat();
+          return all.length
+            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+                x: 0,
+                y: 0,
+              })
+            : { x: 0, y: 0 };
+        })(),
+      labels = (input.labels || []).filter(
+        (l) =>
+          l.visible !== false &&
+          Number.isFinite(l.width) &&
+          Number.isFinite(l.height) &&
+          (l.kind === 'angle' ? l.at : l.path?.length)
+      ),
+      order = labels
+        .slice()
+        .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1)),
+      positions = {},
+      boxes = {},
+      placed = [],
+      evaluate = (label, p, prior, outside) => {
+        const box = labelBox(p, label.width, label.height);
+        let score = Infinity,
+          fatal = 0;
+        for (const q of vertices)
+          if (
+            q.x >= box.x0 - 1e-10 &&
+            q.x <= box.x1 + 1e-10 &&
+            q.y >= box.y0 - 1e-10 &&
+            q.y <= box.y1 + 1e-10
+          )
+            fatal += 1e8;
+        for (const [a, b] of segments) {
+          const d = boxSegmentDistance(box, a, b);
+          score = Math.min(score, d);
+          if (d < 1e-9) fatal += 1e5;
+        }
+        for (const other of prior) {
+          if (boxesOverlap(box, other)) fatal += 1e8;
+          score = Math.min(score, boxDistance(box, other));
+        }
+        if (!Number.isFinite(score)) score = 1;
+        // Beyond a small painted-box margin, farther is not better: preserve the requested
+        // nearby arc/normal placement instead of drifting to infinitely distant clear space.
+        const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
+        return { p, box, outside, value: clearance - fatal + (outside ? 1e-7 : 0) };
+      };
+    for (const label of order) {
+      if (label.position) {
+        const chosen = {
+          p: label.position,
+          box: labelBox(label.position, label.width, label.height),
+          custom: true,
+        };
+        positions[label.key] = chosen.p;
+        boxes[label.key] = chosen.box;
+        placed.push({ label, ...chosen });
+        continue;
+      }
+      let base = null,
+        sharp = false,
+        delta = 0,
+        a0 = 0,
+        required = 0,
+        normal = null,
+        basePoint = null,
+        outsideSign = 1;
+      if (label.kind === 'angle') {
+        const u = unit(label.tangents[0].x, label.tangents[0].y),
+          v = unit(label.tangents[1].x, label.tangents[1].y);
+        a0 = Math.atan2(u.y, u.x);
+        delta = Math.atan2(
+          Math.sin(Math.atan2(v.y, v.x) - a0),
+          Math.cos(Math.atan2(v.y, v.x) - a0)
+        );
+        const theta = Math.abs(delta),
+          r = label.arcRadius ?? input.arcRadius ?? 0.1;
+        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
+        const distance = Math.max(r + label.height, required);
+        sharp = distance > 1.5 * (r + label.height);
+        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
+        normal = { x: Math.cos(mid), y: Math.sin(mid) };
+        base = {
+          x: label.at.x + normal.x * (sharp ? r + label.height : distance),
+          y: label.at.y + normal.y * (sharp ? r + label.height : distance),
+        };
+      } else {
+        const sampled = samplePath(label.path, 0.5);
+        basePoint = sampled.point;
+        const tangent = sampled.tangent;
+        normal = { x: -tangent.y, y: tangent.x };
+        outsideSign =
+          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
+        const offset =
+          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
+        base = {
+          x: basePoint.x + normal.x * outsideSign * offset,
+          y: basePoint.y + normal.y * outsideSign * offset,
+        };
+      }
+      const initial = evaluate(
+          label,
+          base,
+          placed.map((x) => x.box),
+          true
+        ),
+        crowded = input.crossed || initial.value < Math.max(label.width, label.height) * 0.2;
+      let chosen = initial;
+      if (crowded) {
+        const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
+          factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
+        search: for (const factor of factors) {
+          let safe = null;
+          for (const t of ts) {
+            const candidates = [];
+            if (label.kind === 'angle') {
+              const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                distance = sharp
+                  ? (r + label.height) * factor
+                  : Math.max(r + label.height * factor, required);
+              candidates.push({
+                p: {
+                  x: label.at.x + Math.cos(angle) * distance,
+                  y: label.at.y + Math.sin(angle) * distance,
+                },
+                outside: true,
+              });
+            } else {
+              const sampled = samplePath(label.path, t),
+                n = { x: -sampled.tangent.y, y: sampled.tangent.x },
+                offset =
+                  (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
+                  factor;
+              for (const sign of [outsideSign, -outsideSign])
+                candidates.push({
+                  p: {
+                    x: sampled.point.x + n.x * sign * offset,
+                    y: sampled.point.y + n.y * sign * offset,
+                  },
+                  outside: sign === outsideSign,
+                });
+            }
+            for (const c of candidates) {
+              const next = evaluate(
+                label,
+                c.p,
+                placed.map((x) => x.box),
+                c.outside
+              );
+              if (
+                next.value > chosen.value + 1e-12 ||
+                (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
+              )
+                chosen = next;
+              if (
+                next.value >= Math.max(label.width, label.height) * 0.25 &&
+                (!safe || next.value > safe.value)
+              )
+                safe = next;
+            }
+          }
+          if (safe) {
+            chosen = safe;
+            break search;
+          }
+        }
+      }
+      positions[label.key] = chosen.p;
+      boxes[label.key] = chosen.box;
+      placed.push({ label, ...chosen });
+    }
+    return { positions, boxes, placed, vertices, crossings, boundary };
+  }
+  function placementGeoSamples(g, a, b, count = 64) {
+    if (!a || !b) return [];
+    if (g.diameter)
+      return Array.from({ length: count + 1 }, (_, i) => ({
+        x: a.x + ((b.x - a.x) * i) / count,
+        y: a.y + ((b.y - a.y) * i) / count,
+      }));
+    const start = Math.atan2(a.y - g.center.y, a.x - g.center.x),
+      raw = Math.atan2(b.y - g.center.y, b.x - g.center.x),
+      delta = Math.atan2(Math.sin(raw - start), Math.cos(raw - start));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const t = start + (delta * i) / count;
+      return { x: g.center.x + g.radius * Math.cos(t), y: g.center.y + g.radius * Math.sin(t) };
+    });
+  }
+  function figureLabelPlacement(f, options = {}) {
+    const scale = options.scale || 280,
+      font = options.fontSize || 13,
+      specs = options.labels || {},
+      labels = [],
+      boundary = [],
+      vertices = [];
+    const dimension = (key) => {
+      const text = options.texts?.[key] || key;
+      return {
+        width: (String(text).length * font * 0.58 + 4) / scale,
+        height: (font * 1.2) / scale,
+      };
+    };
+    for (let k = 0; k < 3; k++) {
+      const key = NAMES[k],
+        type = f.pattern[k],
+        custom = specs[key] || {};
+      if (type === 'I' && f.points[k]) {
+        const at = f.points[k],
+          rays = [];
+        for (const side of f.sides) {
+          const ends = [side.a, side.b],
+            end = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) < 1e-8);
+          if (end >= 0) rays.push(diskCarrierTangent(f.geodesics[side.line], at, ends[1 - end]));
+        }
+        if (rays.length === 2)
+          labels.push({
+            key,
+            kind: 'angle',
+            at,
+            tangents: rays,
+            arcRadius: options.arcRadius ?? 0.1,
+            ...dimension(key),
+            ...custom,
+          });
+      } else if (type === 'U' && f.feet[k]?.length === 2) {
+        const a = f.feet[k][0].point,
+          b = f.feet[k][1].point,
+          path = placementGeoSamples(f.orthogeodesics[k], a, b);
+        boundary.push(path);
+        labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = f.sides[i];
+      if (!side.a || !side.b) continue;
+      const path = placementGeoSamples(f.geodesics[side.line], side.a, side.b);
+      boundary.push(path);
+      vertices.push(side.a, side.b);
+      const key = NAMES[i + 3],
+        custom = specs[key] || {};
+      labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+    }
+    return placeLabels({
+      crossed: !!inputCrossed(f),
+      labels,
+      boundary,
+      vertices,
+      centre: options.centre,
+    });
+  }
+  function inputCrossed(f) {
+    return !!f.crossed;
+  }
+
   const fixed = (x) => Number(x.toFixed(2));
   const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
   function svg(name, crossed = false, opts = {}) {
@@ -2307,8 +2709,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               data: { 'gd-label': f.name },
               colour: 'var(--gd-color)',
               background: 'var(--panel)',
+              centre: true,
             })
-          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
+          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" dominant-baseline="central" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
           '</g>'
       );
     }
@@ -2351,6 +2754,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     bind,
     rightAngleMarks,
     rightAngleFeet: rightAngleMarks,
+    placeLabels,
+    figureLabelPlacement,
+    labelBox,
+    boxesOverlap,
+    placementGeoSamples,
     diskCarrierTangent,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2392,7 +2800,7 @@ function givenForInternal(internal,given){const out=Array.from({length:6},(_,i)=
  for(const k of internalIdealSet(internal)){out[k]=0;}return out;}
 // The page's view of an engine solution: the internal pattern's ideal vertices are shown as angle 0 / distance 0
 // on the page pattern they came from, and the sides next to them as infinite.
-function solutionForPage(sol,pagePattern,ideal){if(!sol)return sol;const q=[...(sol.quantities||[])];
+function solutionForPage(sol,pagePattern,ideal){if(!sol)return sol;const q=sol.crossed?GTRI.displayQuantities(sol):[...(sol.quantities||[])];
  // Only the data explicitly marked ideal on the page replace a solved value. The figure pattern can be a named
  // representative for compatibility; its A positions must never move or zero a nonideal entered vertex.
  for(let k=0;k<3;k++){const pageType=pagePattern[k],isIdeal=ideal&&ideal.has?ideal.has(k):false;if(pageType==='I'&&isIdeal)q[k]=0;if(pageType==='U'&&isIdeal)q[k]=0;}
@@ -2625,38 +3033,49 @@ function kleinFigureSVG(f,rotation=0,exporting=true,theme='light'){
  const c=kleinConstruction(f),w=640,h=640;
  const pts=[];for(const v of c.H){if(v.type!=='U')pts.push(v.point);else v.feet.forEach(z=>pts.push(z.x));}
  let R=1.12;for(const q of c.H)if(q.type==='U')R=Math.max(R,Math.min(1.5,Math.hypot(q.h.x,q.h.y)*1.03));
- const S=280,P=q=>({x:320+S*q.x,y:320-S*q.y});
+ const S=280,P=q=>({x:320+S*q.x,y:320-S*q.y}),texts=displayFigureTexts(f),layout=figureMeasurementPlacement(f,'klein',280,13,.1);
  const clip=(A,B,inside)=>{const dx=B.x-A.x,dy=B.y-A.y,a=dx*dx+dy*dy;if(a<1e-14)return'';const b=2*(A.x*dx+A.y*dy),cc=A.x*A.x+A.y*A.y-1,disc=b*b-4*a*cc,ts=[0,1];if(disc>=0)for(const t of[(-b-Math.sqrt(disc))/(2*a),(-b+Math.sqrt(disc))/(2*a)])if(t>1e-6&&t<1-1e-6)ts.push(t);ts.sort((x,y)=>x-y);let out='';for(let i=0;i+1<ts.length;i++){const m=(ts[i]+ts[i+1])/2,x=A.x+dx*m,y=A.y+dy*m,r=Math.hypot(x,y);if(!Number.isFinite(r))continue;if(inside&&r>1)continue;if(!inside&&(r<1||r>R))continue;const p1=P({x:A.x+dx*ts[i],y:A.y+dy*ts[i]}),p2=P({x:A.x+dx*ts[i+1],y:A.y+dy*ts[i+1]});out+=`<line x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" ${inside?`stroke="${muted}" stroke-width="1.2"`:`stroke="${muted}" stroke-width=".9" stroke-dasharray="3 3" opacity=".6"`}/>`;}return out;};
  let body='';
  for(const L of c.lines){const ext=2.6,d={x:L.b.x-L.a.x,y:L.b.y-L.a.y},n=Math.hypot(d.x,d.y)||1,u={x:d.x/n,y:d.y/n},A={x:L.a.x-u.x*ext,y:L.a.y-u.y*ext},B={x:L.b.x+u.x*ext,y:L.b.y+u.y*ext};body+=clip(A,B,true)+clip(A,B,false);}
  for(const v of c.H)if(v.type==='U'&&v.feet.length>=2){const A=v.feet[0].x,B=v.feet[1].x;body+=`<line x1="${P(A).x.toFixed(2)}" y1="${P(A).y.toFixed(2)}" x2="${P(B).x.toFixed(2)}" y2="${P(B).y.toFixed(2)}" stroke="${accent}" stroke-width="1.8"/>`;}
- body+=`<polygon points="${c.corners.map(q=>{const t=P(q);return t.x.toFixed(2)+','+t.y.toFixed(2);}).join(' ')}" fill-rule="evenodd" fill="${accent}" fill-opacity=".16" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/>`;
+ body+=`<polygon points="${c.corners.map(q=>{const t=P(q);return t.x.toFixed(2)+','+t.y.toFixed(2);}).join(' ')}" data-gtri-region-fill="1" fill-rule="nonzero" fill="${accent}" fill-opacity=".16" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/>`;
  for(const v of c.H){if(v.type==='U')continue;const t=P(v.point);body+=v.type==='I'?`<circle cx="${t.x.toFixed(2)}" cy="${t.y.toFixed(2)}" r="4" fill="${accent}"/>`:`<circle cx="${t.x.toFixed(2)}" cy="${t.y.toFixed(2)}" r="4.5" fill="${bg}" stroke="${accent}" stroke-width="1.4"/>`;}
  for(const v of c.H)if(v.type==='U'){const t=P(v.h);body+=`<rect x="${(t.x-3).toFixed(2)}" y="${(t.y-3).toFixed(2)}" width="6" height="6" fill="${bg}" stroke="${accent}" stroke-width="1.4"/>`;}
+ const pf=placementModelFigure(f,'klein'),put=(key,colour)=>{if(!layout.positions[key])return;body+=HyperMathLabels.label({tex:displayFigureTex(f,key.length===1&&sideNames.includes(key)?sideNames.indexOf(key):vertexNames.indexOf(key),sideNames.includes(key)),text:texts[key],x:P(layout.positions[key]).x.toFixed(3),y:P(layout.positions[key]).y.toFixed(3),className:'figlabel',data:{label:key},colour,background:bg,centre:true});};
+ for(const arc of figureAngleArcs(pf,.1)){const d=arc.map((q,i)=>{const p=P(q);return`${i?'L':'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}`;}).join(' ');body+=`<path d="${d}" fill="none" stroke="${accent}" stroke-width="1.2"/>`;}
+ for(let k=0;k<3;k++)put(vertexNames[k],f.pattern[k]==='U'?measure:accent);for(let i=0;i<3;i++)put(sideNames[i],accent);
  body+=rightAngleSVG(f,q=>P(kleinDisk(q)),measure);
  const caption=`${f.pattern} · ${f.solutionType||(f.crossed?'crossed':'plain')} · Klein`,turned=q=>{const p=P(q),a=-rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-320,y=p.y-320;return{x:320+c*x-s*y,y:320+s*x+c*y};};
- const marks=c.corners.concat(c.H.flatMap(v=>[v.point||v.h]),[{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}]).map(turned);
+ const marks=c.corners.concat(c.H.flatMap(v=>[v.point||v.h]),Object.values(layout.positions),[{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}]).map(turned);
  let x0=40,y0=40,x1=600,y1=640;for(const p of marks){x0=Math.min(x0,p.x-24);y0=Math.min(y0,p.y-24);x1=Math.max(x1,p.x+24);y1=Math.max(y1,p.y+24);}
  const box=[x0,y0,x1-x0,y1-y0].map(x=>x.toFixed(2)).join(' ');
  return `<svg xmlns="http://www.w3.org/2000/svg" data-generator="HyperTrig" viewBox="${box}" role="img" aria-label="${caption} generalized triangle"><metadata>Generated by HyperTrig</metadata><title>${caption}</title><rect x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${(x1-x0).toFixed(2)}" height="${(y1-y0).toFixed(2)}" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
 }
 function drawSelected(){if(!solutions.length)return;const sol=solutions[selected],f=GTRI.figure({...sol,pattern:sol.internalPattern||sol.pattern});
  // The engine builds figures for patterns with a V vertex from the plain convention; record the solution's type for the schematic.
- f.solutionType=sol.type;f.crossingVertex=sol.crossingVertex;f.crossed=!!sol.crossed;currentFigure=f;renderFigure();renderGtriPanelDiagram();}
+ f.solutionType=sol.type;f.crossingVertex=sol.crossingVertex;f.crossed=!!sol.crossed;f.displayQuantities=sol.crossed?GTRI.displayQuantities(sol):[...sol.quantities];currentFigure=f;renderFigure();renderGtriPanelDiagram();}
 
 function syncExportAvailability(){for(const id of['svgBtn','tikzBtn'])$(id).disabled=!currentFigure;}
 function renderFigure(){const host=$('view');syncExportAvailability();if(!currentFigure){host.innerHTML='<svg viewBox="0 0 640 640"><circle cx="320" cy="320" r="280" fill="none" stroke="currentColor" opacity=".25"/><text x="320" y="320" text-anchor="middle" fill="currentColor" opacity=".55">Solve data to draw a generalized triangle</text></svg>';return;}{const theme=document.documentElement.dataset.theme||'light';host.innerHTML=viewModel==='klein'?kleinFigureSVG(currentFigure,Number($('rotate').value),false,theme):figureSVG(currentFigure,Number($('rotate').value),false,theme);}HyperMathLabels.refresh(host);}
+function displayFigureQuantities(f){return f.displayQuantities||GTRI.displayQuantities(f);}
+function displayFigureTexts(f){const q=displayFigureQuantities(f),out={};for(let k=0;k<3;k++){const key=vertexNames[k],value=f.pattern[k]==='I'?fmtAngle(q[k]):fmt(q[k]);out[key]=`${key}=${value}`;}for(let i=0;i<3;i++){const key=sideNames[i];out[key]=`${key}=${Number.isFinite(q[3+i])?fmt(q[3+i]):'∞'}`;}return out;}
+function displayFigureTex(f,k,side=false){const q=displayFigureQuantities(f);return `${HyperMathLabels.texName(side?sideNames[k]:vertexNames[k])} = ${texMathValue(q[k+(side?3:0)],!side&&f.pattern[k]==='I')}`;}
+function placementModelFigure(f,model){if(model!=='klein')return f;const K=p=>p&&kleinDisk(p),straight=g=>({diameter:true,a:g.a&&K(g.a),b:g.b&&K(g.b)});return{...f,points:f.points.map(K),sides:f.sides.map(s=>({...s,a:K(s.a),b:K(s.b)})),geodesics:f.geodesics.map(straight),feet:f.feet.map(fs=>fs&&fs.map(x=>({...x,point:K(x.point)}))),orthogeodesics:f.orthogeodesics.map(g=>g&&straight(g))};}
+function figureMeasurementPlacement(f,model,scale,fontSize,arcRadius){const pf=placementModelFigure(f,model);return GTRIDiagram.figureLabelPlacement(pf,{scale,fontSize,arcRadius,texts:displayFigureTexts(f)});}
+function figureRegionPath(f,sample){const out=[];for(const i of[0,2,1]){const side=f.sides[i];if(!side.a||!side.b)continue;let path=sample(f.geodesics[i],side.a,side.b);if(out.length){const p=out.at(-1),a=path[0],b=path.at(-1);if(Math.hypot(p.x-b.x,p.y-b.y)<Math.hypot(p.x-a.x,p.y-a.y))path.reverse();}out.push(...(out.length?path.slice(1):path));}return out;}
+function figureAngleArcs(f,radius,count=32){const out=[];for(let k=0;k<3;k++)if(f.pattern[k]==='I'&&f.points[k]){const at=f.points[k],rays=[];for(const side of f.sides){const ends=[side.a,side.b],end=ends.findIndex(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)<1e-8);if(end>=0)rays.push(GTRIDiagram.diskCarrierTangent(f.geodesics[side.line],at,ends[1-end]));}if(rays.length!==2)continue;const a=Math.atan2(rays[0].y,rays[0].x),b=Math.atan2(rays[1].y,rays[1].x),d=Math.atan2(Math.sin(b-a),Math.cos(b-a));out.push(Array.from({length:count+1},(_,i)=>({x:at.x+radius*Math.cos(a+d*i/count),y:at.y+radius*Math.sin(a+d*i/count)})));}return out;}
+
 function figureSVG(f,rotation=0,exporting=true,theme='light'){
  const ink=theme==='dark'?'#e8ebef':'#27303a',accent=theme==='dark'?'#67b7ed':'#1769aa',measure=theme==='dark'?'#ff9b73':'#c65327',muted=theme==='dark'?'#a4abb5':'#78818c',bg=theme==='dark'?'#171a1f':'#ffffff';
- const curves=figureCurves(f);
- const P=p=>({x:320+280*p.x,y:320-280*p.y});
- const path=pts=>pts.map((p,i)=>`${i?'L':'M'}${P(p).x.toFixed(3)},${P(p).y.toFixed(3)}`).join(' ');
- const label=(cls,anchor,dx,dy,colour,text,tex)=>{const n=labelNormal(curves,anchor),m=P(anchor);return HyperMathLabels.label({tex, text,x:(m.x+n.x*dx).toFixed(1),y:(m.y-n.y*dy+4).toFixed(1),className:'figlabel',data:{label:cls},colour,background:bg});};
+ const P=p=>({x:320+280*p.x,y:320-280*p.y}),path=pts=>pts.map((p,i)=>`${i?'L':'M'}${P(p).x.toFixed(3)},${P(p).y.toFixed(3)}`).join(' '),texts=displayFigureTexts(f),layout=figureMeasurementPlacement(f,'poincare',280,13,.1);
+ const label=(key,colour,tex)=>{const q=P(layout.positions[key]);return HyperMathLabels.label({tex,text:texts[key],x:q.x.toFixed(3),y:q.y.toFixed(3),className:'figlabel',data:{label:key},colour,background:bg,centre:true});};
  let body='';
- for(let i=0;i<3;i++){const g=f.geodesics[i];body+=`<path d="${path(geoSamples(g,g.a,g.b,96))}" fill="none" stroke="${muted}" stroke-width="1.2"/>`;const p=P(g.a);body+=HyperMathLabels.label({tex:HyperMathLabels.texName(sideNames[i]),text:sideNames[i],x:p.x,y:p.y,className:'figlabel carrier-label',data:{label:sideNames[i]},colour:muted,background:bg,fontSize:12});}
- for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label(vertexNames[k],{x:(a.x+b.x)/2,y:(a.y+b.y)/2},22,22,measure,`${vertexNames[k]}=${fmt(f.quantities[k])}`,`${HyperMathLabels.texName(vertexNames[k])} = ${texMathValue(f.quantities[k])}`);}
- for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label(sideNames[side.line],{x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},24,24,accent,`${sideNames[side.line]}=${Number.isFinite(side.length)?fmt(side.length):'∞'}`,`${HyperMathLabels.texName(sideNames[side.line])} = ${texMathValue(side.length)}`);}
- for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=f.pattern[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],f.points[k],26,-26,accent,`${vertexNames[k]}=${fmtAngle(f.quantities[k])}`,`${HyperMathLabels.texName(vertexNames[k])} = ${texMathValue(f.quantities[k],true)}`);}
+ if(f.crossed){const region=figureRegionPath(f,(g,a,b)=>GTRIDiagram.placementGeoSamples(g,a,b,64));if(region.length)body+=`<path data-gtri-region-fill="1" d="${path(region)} Z" fill="${accent}" fill-opacity=".16" fill-rule="nonzero" stroke="none"/>`;}
+ for(let i=0;i<3;i++){const g=f.geodesics[i];body+=`<path d="${path(geoSamples(g,g.a,g.b,96))}" fill="none" stroke="${muted}" stroke-width="1.2"/>`;const p=P(g.a);body+=HyperMathLabels.label({tex:HyperMathLabels.texName(sideNames[i]),text:sideNames[i],x:p.x,y:p.y,className:'figlabel carrier-label',data:{label:sideNames[i]},colour:muted,background:bg,fontSize:12,centre:true});}
+ for(const arc of figureAngleArcs(f,.1))body+=`<path d="${path(arc)}" fill="none" stroke="${accent}" stroke-width="1.2"/>`;
+ for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label(vertexNames[k],measure,displayFigureTex(f,k));}
+ for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label(sideNames[side.line],accent,displayFigureTex(f,side.line,true));}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=f.pattern[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],accent,displayFigureTex(f,k));}
  const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at '+vertexNames[crossing]:''}`;f.caption=figureName();
  body+=rightAngleSVG(f,P,measure);
  return `<svg xmlns="http://www.w3.org/2000/svg" data-generator="HyperTrig" viewBox="0 0 640 640" role="img" aria-label="${caption} generalized triangle"><metadata>Generated by HyperTrig</metadata><title>${caption}</title><rect width="640" height="640" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text class="figcaption" x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
@@ -2665,13 +3084,15 @@ function exportFigureSVG(f,rotation=0,model=viewModel){return HyperMathLabels.st
 function download(name,text,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function texMathValue(v,angle=false){if(!Number.isFinite(v))return '\\infty';return String(angle?fmtAngle(v,true):fmt(v)).replace(/\bln\b/g,'\\log ');}
 function tikz(f,rotation=0){
- const point=p=>{const r=rotatePoint(p,rotation);return `(${r.x.toFixed(7)},${r.y.toFixed(7)})`;},path=(pts,style='')=>`\\draw[${style}] ${pts.map(point).join(' -- ')};`,curves=figureCurves(f);
- const label=(anchor,dx,dy,text,style)=>{const n=labelNormal(curves,anchor),q={x:anchor.x+n.x*dx,y:anchor.y+n.y*dy};return `\\node[${style}${['gtri side','gtri measure'].includes(style)?',fill=white,inner sep=1pt':''},anchor=center,font=\\footnotesize] at ${point(q)} {$${text}$};\n`;};
+ const point=p=>{const r=rotatePoint(p,rotation);return `(${r.x.toFixed(7)},${r.y.toFixed(7)})`;},path=(pts,style='',close=false)=>`\\draw[${style}] ${pts.map(point).join(' -- ')}${close?' -- cycle':''};`,texts=displayFigureTexts(f),layout=figureMeasurementPlacement(f,'poincare',151.1811,10.6667,.0625);
+ const label=(key,text,style)=>{const q=layout.positions[key];return `\\node[${style}${['gtri side','gtri measure'].includes(style)?',fill=white,inner sep=1pt':''},anchor=center,font=\\footnotesize] at ${point(q)} {$${text}$};\n`;};
  let out='% HyperTrig generalized triangle\n\\documentclass[tikz,border=5pt]{standalone}\n\\tikzset{gtri side/.style={blue!65!black,line width=0.6pt},gtri construction/.style={gray,line width=0.4pt},gtri measure/.style={orange!80!black,line width=0.4pt},gtri boundary/.style={gray!55,line width=0.4pt}}\n\\begin{document}\n\\begin{tikzpicture}[scale=4,line cap=round,line join=round]\n\\draw[gtri boundary] (0,0) circle (1);\n';
- for(let i=0;i<3;i++){const g=f.geodesics[i];out+=path(geoSamples(g,g.a,g.b,96),'gtri construction,thin')+'\n'+label(g.a,.06,.06,sideNames[i],'gtri construction');}
- for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},.08,.08,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k])}`,'gtri measure');}
- for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label({x:(side.a.x+side.b.x)/2,y:(side.a.y+side.b.y)/2},.086,.086,`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');}
- for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,.09,-.09,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
+ if(f.crossed){const region=figureRegionPath(f,(g,a,b)=>GTRIDiagram.placementGeoSamples(g,a,b,64));if(region.length)out+=`\\fill[blue!65!black,fill opacity=.16] ${region.map(point).join(' -- ')} -- cycle;\n`;}
+ for(let i=0;i<3;i++){const g=f.geodesics[i];out+=path(geoSamples(g,g.a,g.b,96),'gtri construction,thin')+'\n'+`\\node[gtri construction,anchor=center,font=\\footnotesize] at ${point(g.a)} {$${sideNames[i]}$};\n`;}
+ for(const arc of figureAngleArcs(f,.0625))out+=path(arc,'gtri side')+'\n';
+ for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label(vertexNames[k],displayFigureTex(f,k),'gtri measure');}
+ for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label(sideNames[side.line],displayFigureTex(f,side.line,true),'gtri side');}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side');}
  for(const m of hyperRightAngleMarks(f))out+=path(m.points,'gtri measure')+'\n';
  out+='\\end{tikzpicture}\n\\end{document}\n';return out;
 }
@@ -2680,7 +3101,7 @@ function tikzKlein(f,rotation=0){
  const R=q=>{const r=rotatePoint(q,rotation);return `(${r.x.toFixed(7)},${r.y.toFixed(7)})`;};
  const c=kleinConstruction(f);
  const seg=(A,B,style)=>`\\draw[${style}] ${R(A)} -- ${R(B)};\n`;
- const label=(q,text,style)=>{const len=Math.hypot(q.x,q.y)||1,p={x:q.x+.07*q.x/len,y:q.y+.07*q.y/len};return `\\node[${style}${['gtri side','gtri measure'].includes(style)?',fill=white,inner sep=1pt':''},anchor=center,font=\\footnotesize] at ${R(p)} {$${text}$};\n`;},middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const layout=figureMeasurementPlacement(f,'klein',105.8815,10.6667,.0625),label=(key,text,style)=>{const p=layout.positions[key];return p?`\\node[${style}${['gtri side','gtri measure'].includes(style)?',fill=white,inner sep=1pt':''},anchor=center,font=\\footnotesize] at ${R(p)} {$${text}$};\n`:'';};
  // The part of chord A-B inside the unit disk (Klein geodesic).
  const inside=(A,B)=>{const dx=B.x-A.x,dy=B.y-A.y,a=dx*dx+dy*dy;if(a<1e-14)return null;const b=2*(A.x*dx+A.y*dy),cc=A.x*A.x+A.y*A.y-1,disc=b*b-4*a*cc;if(disc<0)return null;const s=Math.sqrt(disc);return [{x:A.x+dx*(-b-s)/(2*a),y:A.y+dy*(-b-s)/(2*a)},{x:A.x+dx*(-b+s)/(2*a),y:A.y+dy*(-b+s)/(2*a)}];};
  let out='% HyperTrig generalized triangle\n\\documentclass[tikz,border=5pt]{standalone}\n\\tikzset{gtri side/.style={blue!65!black,line width=0.6pt},gtri construction/.style={gray,line width=0.4pt},gtri measure/.style={orange!80!black,line width=0.4pt},gtri boundary/.style={gray!55,line width=0.4pt}}\n\\begin{document}\n\\begin{tikzpicture}[scale=2.8,line cap=round,line join=round]\n% Klein model (projective)\n\\draw[gtri boundary] (0,0) circle (1);\n';
@@ -2689,11 +3110,11 @@ function tikzKlein(f,rotation=0){
  if(c.corners.length>=3)out+=`\\draw[gtri side,thick,fill=blue!12] ${c.corners.map(R).join(' -- ')} -- cycle;\n`;
  for(const v of c.H){if(v.type==='U')continue;out+=v.type==='I'?`\\fill ${R(v.point)} circle (.03);\n`:`\\draw[gtri side] ${R(v.point)} circle (.03);\n`;}
  for(const v of c.H)if(v.type==='U')out+=`\\draw[gtri side] (${R(v.h).slice(1,-1)}) ++(-.03,-.03) rectangle ++(.06,.06);\n`;
- for(let i=0;i<3;i++)out+=label(c.lines[i].a,sideNames[i],'gtri construction');
- for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(middle(v.feet[0].x,v.feet[1].x),`\\${['alpha','beta','gamma'][v.k]} = ${texMathValue(f.quantities[v.k])}`,'gtri measure');
- for(const side of f.sides)if(side.a&&side.b)out+=label(middle(kleinDisk(side.a),kleinDisk(side.b)),`${sideNames[side.line]} = ${texMathValue(side.length)}`,'gtri side');
+ for(let i=0;i<3;i++)out+=`\\node[gtri construction,anchor=center,font=\\footnotesize] at ${R(c.lines[i].a)} {$${sideNames[i]}$};\n`;
+ for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(vertexNames[v.k],displayFigureTex(f,v.k),'gtri measure');
+ for(const side of f.sides)if(side.a&&side.b)out+=label(sideNames[side.line],displayFigureTex(f,side.line,true),'gtri side');
  for(const m of hyperRightAngleMarks(f))out+='\\draw[gtri measure] '+m.points.map(kleinDisk).map(R).join(' -- ')+';\n';
- for(let k=0;k<3;k++)if(f.points[k]){const p=kleinDisk(f.points[k]);if(p.x*p.x+p.y*p.y<1-1e-10)out+=label(p,`\\${['alpha','beta','gamma'][k]} = ${texMathValue(f.quantities[k],true)}`,'gtri side');}
+ for(let k=0;k<3;k++)if(f.points[k]&&f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side');
  return out+'\\end{tikzpicture}\n\\end{document}\n';
 }
 // Saved files keep the internal pattern (spec 3e) so older readers see the figure they know; the page pattern

@@ -294,6 +294,36 @@
     }
     for (const f of features)
       f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
+    const Kf = (q) => q && K(q),
+      straight = (g) => ({ diameter: true, a: K(g.a), b: K(g.b) }),
+      placementFigure = {
+        ...f,
+        crossed,
+        points: f.points.map(Kf),
+        sides: f.sides.map((side) => ({ ...side, a: Kf(side.a), b: Kf(side.b) })),
+        geodesics: f.geodesics.map(straight),
+        feet: f.feet.map(
+          (feet) => feet && feet.map((foot) => ({ ...foot, point: Kf(foot.point) }))
+        ),
+        orthogeodesics: f.orthogeodesics.map((g) => g && straight(g)),
+      },
+      labelLayout = figureLabelPlacement(placementFigure, {
+        scale: S,
+        fontSize: 13,
+        arcRadius: 0.095,
+      });
+    for (const feature of features) {
+      const at = labelLayout.positions[feature.key],
+        box = labelLayout.boxes[feature.key];
+      if (!at) continue;
+      feature.anchor = T(at);
+      feature.layoutBox = {
+        x0: 80 + S * box.x0,
+        x1: 80 + S * box.x1,
+        y0: 80 - S * box.y1,
+        y1: 80 - S * box.y0,
+      };
+    }
     clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
     return {
       pattern: name,
@@ -350,8 +380,19 @@
   function clearLabelAnchors(d) {
     // Labels have a small painted glyph box, not just a nominal point anchor. Search
     // outwards, retaining the engine's anchors as a direction cue but not as line contact.
-    const prior = [];
+    const prior = [],
+      segments = d.corners
+        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
+        .concat(d.lines.map((l) => [l.a, l.b]));
     for (const [index, f] of d.features.entries()) {
+      if (f.layoutBox) {
+        const b = f.layoutBox,
+          box = { left: b.x0, right: b.x1, top: b.y0, bottom: b.y1 };
+        if (!segments.some(([a, q]) => segmentHitsBox(a, q, box))) {
+          prior.push(box);
+          continue;
+        }
+      }
       const m = d.marks[index],
         base =
           m.kind === 'path'
@@ -376,9 +417,6 @@
           x: Math.cos(angle + (i * Math.PI) / 6),
           y: Math.sin(angle + (i * Math.PI) / 6),
         }));
-      const segments = d.corners
-        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
-        .concat(d.lines.map((l) => [l.a, l.b]));
       let chosen = null;
       outer: for (const dir of directions)
         for (let distance = 16; distance <= 68; distance += 4) {
@@ -414,6 +452,360 @@
       }
     }
   }
+  // Centre-anchored measurement labels in Poincare-disk model coordinates. The caller supplies
+  // painted dimensions after dividing its actual font metrics by the screen/export scale.
+  function labelBox(at, width, height) {
+    return {
+      x0: at.x - width / 2,
+      x1: at.x + width / 2,
+      y0: at.y - height / 2,
+      y1: at.y + height / 2,
+    };
+  }
+  function boxesOverlap(a, b) {
+    return !(
+      a.x1 <= b.x0 + 1e-10 ||
+      b.x1 <= a.x0 + 1e-10 ||
+      a.y1 <= b.y0 + 1e-10 ||
+      b.y1 <= a.y0 + 1e-10
+    );
+  }
+  function pointSegmentDistance(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy;
+    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
+    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+  }
+  function segmentIntersection(a, b, c, d) {
+    const x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      den = x * v - y * u;
+    if (Math.abs(den) < 1e-13) return null;
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
+      ? { x: a.x + t * x, y: a.y + t * y }
+      : null;
+  }
+  function boxSegmentDistance(box, a, b) {
+    const cs = [
+      { x: box.x0, y: box.y0 },
+      { x: box.x1, y: box.y0 },
+      { x: box.x1, y: box.y1 },
+      { x: box.x0, y: box.y1 },
+    ];
+    if (cs.some((q) => pointSegmentDistance(q, a, b) < 1e-12)) return 0;
+    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
+    const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
+    if (inside(a) || inside(b)) return 0;
+    let best = Infinity;
+    for (const q of cs) best = Math.min(best, pointSegmentDistance(q, a, b));
+    for (let i = 0; i < 4; i++) {
+      best = Math.min(best, pointSegmentDistance(a, cs[i], cs[(i + 1) % 4]));
+      best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
+    }
+    return best;
+  }
+  function boxDistance(a, b) {
+    const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
+      dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
+    return Math.hypot(dx, dy);
+  }
+  function samplePath(path, t) {
+    if (!path || !path.length) return null;
+    const x = clamp(t, 0, 1) * (path.length - 1),
+      i = Math.min(path.length - 2, Math.floor(x)),
+      u = x - i;
+    if (path.length === 1) return { point: path[0], tangent: { x: 1, y: 0 } };
+    const a = path[Math.max(0, i)],
+      b = path[Math.min(path.length - 1, i + 1)];
+    return {
+      point: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u },
+      tangent: unit(b.x - a.x, b.y - a.y),
+    };
+  }
+  function placeLabels(input) {
+    const boundary = input.boundary || [],
+      segments = [];
+    for (const path of boundary)
+      for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
+    const crossings = [];
+    for (let i = 0; i < boundary.length; i++)
+      for (let j = i + 1; j < boundary.length; j++)
+        for (let a = 0; a + 1 < boundary[i].length; a++)
+          for (let b = 0; b + 1 < boundary[j].length; b++) {
+            const q = segmentIntersection(
+              boundary[i][a],
+              boundary[i][a + 1],
+              boundary[j][b],
+              boundary[j][b + 1]
+            );
+            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
+              crossings.push(q);
+          }
+    const vertices = (input.vertices || []).concat(crossings),
+      centre =
+        input.centre ||
+        (() => {
+          const all = boundary.flat();
+          return all.length
+            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+                x: 0,
+                y: 0,
+              })
+            : { x: 0, y: 0 };
+        })(),
+      labels = (input.labels || []).filter(
+        (l) =>
+          l.visible !== false &&
+          Number.isFinite(l.width) &&
+          Number.isFinite(l.height) &&
+          (l.kind === 'angle' ? l.at : l.path?.length)
+      ),
+      order = labels
+        .slice()
+        .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1)),
+      positions = {},
+      boxes = {},
+      placed = [],
+      evaluate = (label, p, prior, outside) => {
+        const box = labelBox(p, label.width, label.height);
+        let score = Infinity,
+          fatal = 0;
+        for (const q of vertices)
+          if (
+            q.x >= box.x0 - 1e-10 &&
+            q.x <= box.x1 + 1e-10 &&
+            q.y >= box.y0 - 1e-10 &&
+            q.y <= box.y1 + 1e-10
+          )
+            fatal += 1e8;
+        for (const [a, b] of segments) {
+          const d = boxSegmentDistance(box, a, b);
+          score = Math.min(score, d);
+          if (d < 1e-9) fatal += 1e5;
+        }
+        for (const other of prior) {
+          if (boxesOverlap(box, other)) fatal += 1e8;
+          score = Math.min(score, boxDistance(box, other));
+        }
+        if (!Number.isFinite(score)) score = 1;
+        // Beyond a small painted-box margin, farther is not better: preserve the requested
+        // nearby arc/normal placement instead of drifting to infinitely distant clear space.
+        const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
+        return { p, box, outside, value: clearance - fatal + (outside ? 1e-7 : 0) };
+      };
+    for (const label of order) {
+      if (label.position) {
+        const chosen = {
+          p: label.position,
+          box: labelBox(label.position, label.width, label.height),
+          custom: true,
+        };
+        positions[label.key] = chosen.p;
+        boxes[label.key] = chosen.box;
+        placed.push({ label, ...chosen });
+        continue;
+      }
+      let base = null,
+        sharp = false,
+        delta = 0,
+        a0 = 0,
+        required = 0,
+        normal = null,
+        basePoint = null,
+        outsideSign = 1;
+      if (label.kind === 'angle') {
+        const u = unit(label.tangents[0].x, label.tangents[0].y),
+          v = unit(label.tangents[1].x, label.tangents[1].y);
+        a0 = Math.atan2(u.y, u.x);
+        delta = Math.atan2(
+          Math.sin(Math.atan2(v.y, v.x) - a0),
+          Math.cos(Math.atan2(v.y, v.x) - a0)
+        );
+        const theta = Math.abs(delta),
+          r = label.arcRadius ?? input.arcRadius ?? 0.1;
+        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
+        const distance = Math.max(r + label.height, required);
+        sharp = distance > 1.5 * (r + label.height);
+        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
+        normal = { x: Math.cos(mid), y: Math.sin(mid) };
+        base = {
+          x: label.at.x + normal.x * (sharp ? r + label.height : distance),
+          y: label.at.y + normal.y * (sharp ? r + label.height : distance),
+        };
+      } else {
+        const sampled = samplePath(label.path, 0.5);
+        basePoint = sampled.point;
+        const tangent = sampled.tangent;
+        normal = { x: -tangent.y, y: tangent.x };
+        outsideSign =
+          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
+        const offset =
+          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
+        base = {
+          x: basePoint.x + normal.x * outsideSign * offset,
+          y: basePoint.y + normal.y * outsideSign * offset,
+        };
+      }
+      const initial = evaluate(
+          label,
+          base,
+          placed.map((x) => x.box),
+          true
+        ),
+        crowded = input.crossed || initial.value < Math.max(label.width, label.height) * 0.2;
+      let chosen = initial;
+      if (crowded) {
+        const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
+          factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
+        search: for (const factor of factors) {
+          let safe = null;
+          for (const t of ts) {
+            const candidates = [];
+            if (label.kind === 'angle') {
+              const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                distance = sharp
+                  ? (r + label.height) * factor
+                  : Math.max(r + label.height * factor, required);
+              candidates.push({
+                p: {
+                  x: label.at.x + Math.cos(angle) * distance,
+                  y: label.at.y + Math.sin(angle) * distance,
+                },
+                outside: true,
+              });
+            } else {
+              const sampled = samplePath(label.path, t),
+                n = { x: -sampled.tangent.y, y: sampled.tangent.x },
+                offset =
+                  (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
+                  factor;
+              for (const sign of [outsideSign, -outsideSign])
+                candidates.push({
+                  p: {
+                    x: sampled.point.x + n.x * sign * offset,
+                    y: sampled.point.y + n.y * sign * offset,
+                  },
+                  outside: sign === outsideSign,
+                });
+            }
+            for (const c of candidates) {
+              const next = evaluate(
+                label,
+                c.p,
+                placed.map((x) => x.box),
+                c.outside
+              );
+              if (
+                next.value > chosen.value + 1e-12 ||
+                (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
+              )
+                chosen = next;
+              if (
+                next.value >= Math.max(label.width, label.height) * 0.25 &&
+                (!safe || next.value > safe.value)
+              )
+                safe = next;
+            }
+          }
+          if (safe) {
+            chosen = safe;
+            break search;
+          }
+        }
+      }
+      positions[label.key] = chosen.p;
+      boxes[label.key] = chosen.box;
+      placed.push({ label, ...chosen });
+    }
+    return { positions, boxes, placed, vertices, crossings, boundary };
+  }
+  function placementGeoSamples(g, a, b, count = 64) {
+    if (!a || !b) return [];
+    if (g.diameter)
+      return Array.from({ length: count + 1 }, (_, i) => ({
+        x: a.x + ((b.x - a.x) * i) / count,
+        y: a.y + ((b.y - a.y) * i) / count,
+      }));
+    const start = Math.atan2(a.y - g.center.y, a.x - g.center.x),
+      raw = Math.atan2(b.y - g.center.y, b.x - g.center.x),
+      delta = Math.atan2(Math.sin(raw - start), Math.cos(raw - start));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const t = start + (delta * i) / count;
+      return { x: g.center.x + g.radius * Math.cos(t), y: g.center.y + g.radius * Math.sin(t) };
+    });
+  }
+  function figureLabelPlacement(f, options = {}) {
+    const scale = options.scale || 280,
+      font = options.fontSize || 13,
+      specs = options.labels || {},
+      labels = [],
+      boundary = [],
+      vertices = [];
+    const dimension = (key) => {
+      const text = options.texts?.[key] || key;
+      return {
+        width: (String(text).length * font * 0.58 + 4) / scale,
+        height: (font * 1.2) / scale,
+      };
+    };
+    for (let k = 0; k < 3; k++) {
+      const key = NAMES[k],
+        type = f.pattern[k],
+        custom = specs[key] || {};
+      if (type === 'I' && f.points[k]) {
+        const at = f.points[k],
+          rays = [];
+        for (const side of f.sides) {
+          const ends = [side.a, side.b],
+            end = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) < 1e-8);
+          if (end >= 0) rays.push(diskCarrierTangent(f.geodesics[side.line], at, ends[1 - end]));
+        }
+        if (rays.length === 2)
+          labels.push({
+            key,
+            kind: 'angle',
+            at,
+            tangents: rays,
+            arcRadius: options.arcRadius ?? 0.1,
+            ...dimension(key),
+            ...custom,
+          });
+      } else if (type === 'U' && f.feet[k]?.length === 2) {
+        const a = f.feet[k][0].point,
+          b = f.feet[k][1].point,
+          path = placementGeoSamples(f.orthogeodesics[k], a, b);
+        boundary.push(path);
+        labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = f.sides[i];
+      if (!side.a || !side.b) continue;
+      const path = placementGeoSamples(f.geodesics[side.line], side.a, side.b);
+      boundary.push(path);
+      vertices.push(side.a, side.b);
+      const key = NAMES[i + 3],
+        custom = specs[key] || {};
+      labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+    }
+    return placeLabels({
+      crossed: !!inputCrossed(f),
+      labels,
+      boundary,
+      vertices,
+      centre: options.centre,
+    });
+  }
+  function inputCrossed(f) {
+    return !!f.crossed;
+  }
+
   const fixed = (x) => Number(x.toFixed(2));
   const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
   function svg(name, crossed = false, opts = {}) {
@@ -473,8 +865,9 @@
               data: { 'gd-label': f.name },
               colour: 'var(--gd-color)',
               background: 'var(--panel)',
+              centre: true,
             })
-          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
+          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" dominant-baseline="central" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
           '</g>'
       );
     }
@@ -517,6 +910,11 @@
     bind,
     rightAngleMarks,
     rightAngleFeet: rightAngleMarks,
+    placeLabels,
+    figureLabelPlacement,
+    labelBox,
+    boxesOverlap,
+    placementGeoSamples,
     diskCarrierTangent,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

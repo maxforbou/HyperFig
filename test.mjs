@@ -31797,6 +31797,240 @@ async function round126bCheck(scope) {
   }
 }
 
+test('Round 128 GTRI labels and crossed fills agree on screen and in every export model', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const result = await page.evaluate(async () => {
+      let seed = 0x128c0ffee;
+      const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296,
+        variants = [];
+      for (const p of GTRI.patterns)
+        for (const crossed of [false, true])
+          if (!crossed || p.crossable) variants.push({ p, crossed });
+      let inputs = 0,
+        placements = 0,
+        modelExports = 0,
+        pngs = 0;
+      const failure = (variant, message) => {
+        throw Error(`${variant.crossed ? '×' : ''}${variant.p.name}: ${message}`);
+      };
+      for (const variant of variants) {
+        const { p, crossed } = variant,
+          tag = `${crossed ? '×' : ''}${p.name}`,
+          examples = [];
+        const representative = GTRIDiagram.figure(p.name, crossed),
+          crossedBaseline = {
+            IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+            IAU: [0.484069476317821, 0, 2.695460885514089],
+            AAU: [0, 0, 0.5599247615495088],
+            IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+            AUU: [0, 2.8894272916609123, 0.9785840445634558],
+            UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+          },
+          baseValues = crossed ? crossedBaseline[p.name] : representative.vertices;
+        for (let attempt = 0; examples.length < 3 && attempt < 160; attempt++) {
+          const values = p.types.map((type, i) => {
+            if (type === 'A') return 0;
+            const base = baseValues[i];
+            return attempt === 0
+              ? base
+              : Math.max(
+                  0.035,
+                  Math.min(type === 'I' ? 3.08 : 3.1, base * (0.78 + 0.48 * random()))
+                );
+          });
+          const solved = GTRI.solve(p, crossed, values);
+          if (
+            solved.ok &&
+            solved.solutions.length &&
+            (p.name === 'AAA' ||
+              !examples.some((e) => e.every((v, i) => Math.abs(v - values[i]) < 1e-8)))
+          )
+            examples.push(values);
+        }
+        if (examples.length !== 3) failure(variant, `only ${examples.length} valid inputs`);
+        for (const [sample, given] of examples.entries()) {
+          state.objects = [];
+          state.nextId = 1;
+          renderCache.clear();
+          const placed = gtriPlace(
+            {
+              variant: tag,
+              base: p.name,
+              crossed,
+              ideal: p.types.flatMap((t, i) => (t === 'A' ? [i] : [])),
+              internal: p.name,
+              given: given
+                .map((x) => H.Num(x))
+                .concat([null, null, null])
+                .slice(0, 6),
+              solutionIndex: 0,
+            },
+            H.C()
+          );
+          if (!placed.ok) failure(variant, placed.error);
+          const controller = state.objects.find((o) => o.type === 'gtri');
+          render();
+          inputs++;
+          const measures = state.objects.filter(
+              (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName
+            ),
+            finiteMeasures = measures.filter((o) => measureData(o).kind !== 'unsupported');
+          for (const m of measures) {
+            const d = measureData(m);
+            if (d.kind === 'length') {
+              if (!(d.value >= 0)) failure(variant, `negative ${m.partKey} measurement`);
+              const measured = d.segment
+                ? H.dist(...d.segment)
+                : d.path
+                  ? H.dist(d.path[0], d.path.at(-1))
+                  : d.value;
+              if (Math.abs(d.value - measured) > 1e-9)
+                failure(variant, `${m.partKey} differs from measured geometry`);
+            }
+          }
+          if (!finiteMeasures.length) {
+            if (document.querySelectorAll('.tex-measure').length)
+              failure(variant, 'infinite/hidden values produced labels');
+            continue;
+          }
+          for (const tex of [false, true]) {
+            const layout = gtriLabelLayout(finiteMeasures[0], measureData(finiteMeasures[0]), tex);
+            if (!layout || !layout.placed.length) failure(variant, 'empty layout');
+            for (const a of layout.placed) {
+              if (!Number.isFinite(a.p.x) || !Number.isFinite(a.p.y) || a.value < 0)
+                failure(variant, `unsafe ${a.label.key} at export=${tex}: ${a.value}`);
+              for (const b of layout.placed)
+                if (a.label.key < b.label.key && GTRIDiagram.boxesOverlap(a.box, b.box))
+                  failure(
+                    variant,
+                    `${a.label.key}/${b.label.key} overlap at export=${tex}: ${a.value}/${b.value}`
+                  );
+              for (const q of layout.vertices)
+                if (
+                  q.x >= a.box.x0 - 1e-9 &&
+                  q.x <= a.box.x1 + 1e-9 &&
+                  q.y >= a.box.y0 - 1e-9 &&
+                  q.y <= a.box.y1 + 1e-9
+                )
+                  failure(variant, `${a.label.key} contains a vertex/crossing at export=${tex}`);
+              if (a.label.kind === 'angle') {
+                const d = a.label,
+                  at = d.at,
+                  dir = Math.atan2(a.p.y - at.y, a.p.x - at.x),
+                  a0 = Math.atan2(d.tangents[0].y, d.tangents[0].x),
+                  a1 = Math.atan2(d.tangents[1].y, d.tangents[1].x),
+                  delta = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)),
+                  theta = Math.abs(delta),
+                  required = d.width / (2 * Math.max(1e-8, Math.sin(theta / 2))),
+                  r = d.arcRadius,
+                  sharp = Math.max(r + d.height, required) > 1.5 * (r + d.height),
+                  mid = a0 + delta / 2 + (sharp ? Math.PI : 0),
+                  difference = Math.abs(Math.atan2(Math.sin(dir - mid), Math.cos(dir - mid)));
+                if ((!sharp && difference > theta / 2 + 0.08) || (sharp && difference > 0.15))
+                  failure(variant, `${d.key} is outside its required angle sector`);
+              }
+              placements++;
+            }
+          }
+          // The visible KaTeX overlay is centred at the same model point, not at its west/bottom edge.
+          for (const m of finiteMeasures.filter((o) => o.show)) {
+            const d = measureData(m),
+              p = measurementLabelPoint(m, d, 'disk', false),
+              expected = toScreen(p),
+              overlay = document.querySelector(`.tex-measure[data-measure-label="${m.id}"]`);
+            if (!overlay) failure(variant, `${m.partKey} has no on-screen overlay`);
+            const box = overlay.getBoundingClientRect(),
+              canvas = document.getElementById('canvas').getBoundingClientRect();
+            if (
+              Math.hypot(
+                box.left + box.width / 2 - canvas.left - expected.x,
+                box.top + box.height / 2 - canvas.top - expected.y
+              ) > 1.75
+            )
+              failure(variant, `${m.partKey} overlay is not centre anchored`);
+          }
+          if (sample === 0) {
+            for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+              setModel(model);
+              render();
+              for (const m of finiteMeasures.filter((o) => o.show))
+                for (const tex of [false, true]) {
+                  const item = annotationItems(m, model, tex).find((x) => x.kind === 'label');
+                  if (
+                    !item ||
+                    item.anchor !== 'center' ||
+                    !Number.isFinite(item.point.x) ||
+                    !Number.isFinite(item.point.y)
+                  )
+                    failure(variant, `${model}/${tex} label anchor`);
+                }
+              const svg = exportSvgSkeleton();
+              if (svg.querySelectorAll('[data-gtri-region-fill]').length !== (crossed ? 1 : 0))
+                failure(variant, `${model} SVG crossed region count`);
+              const tikz = exportTikZ();
+              if (
+                (tikz.match(/% GTRI crossed region \(single fill\)/g) || []).length !==
+                (crossed ? 1 : 0)
+              )
+                failure(variant, `${model} TikZ crossed region count`);
+              modelExports++;
+            }
+            setModel('disk');
+            render();
+            if (crossed) {
+              window.confirm = () => true;
+              const png = await exportPNG(1, 'white');
+              if (!(png.width > 0 && png.height > 0 && png.blob.size > 100))
+                failure(variant, 'PNG did not rasterize');
+              pngs++;
+            }
+          }
+          // Hidden values are omitted from the search, and a dragged centre offset survives a full solve/reconcile.
+          const visible = finiteMeasures.filter((o) => o.show),
+            hidden = visible.at(-1);
+          hidden.show = false;
+          render();
+          const withoutHidden = gtriLabelLayout(
+            finiteMeasures[0],
+            measureData(finiteMeasures[0]),
+            false
+          );
+          if (withoutHidden.placed.some((x) => x.label.key === hidden.partKey))
+            failure(variant, 'hidden label still reserves a competing spot');
+          hidden.show = true;
+          const dragged = visible[0],
+            before = { x: 0.023, y: -0.031 };
+          dragged.labelOffset = { ...before };
+          delete dragged.labelPosition;
+          gtriReconcile(controller);
+          render();
+          const restored = state.objects.find((o) => o.id === dragged.id);
+          if (
+            !restored ||
+            restored.labelOffset?.x !== before.x ||
+            restored.labelOffset?.y !== before.y
+          )
+            failure(variant, 'drag offset lost on re-solve');
+          const item = annotationItems(restored, 'disk', true).find((x) => x.kind === 'label');
+          if (item.anchor !== 'center' || item.paperFixedLabel)
+            failure(variant, 'dragged centre offset changed export frame');
+        }
+      }
+      return { variants: variants.length, inputs, placements, modelExports, pngs };
+    });
+    assert(result.variants === 16, JSON.stringify(result));
+    assert(
+      result.inputs === 48 && result.modelExports === 64 && result.pngs === 6,
+      JSON.stringify(result)
+    );
+    assert(!errors.length, errors.join(' | '));
+    console.log('  Round 128 matrix:', JSON.stringify(result));
+  } finally {
+    await browser.close();
+  }
+});
+
 for (const [scope, name] of [
   ['plain', 'plain representatives in four models'],
   ['crossed', 'crossed representatives in four models and the fixed-size limit'],

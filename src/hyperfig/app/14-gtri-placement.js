@@ -423,6 +423,7 @@ function gtriReconcile(controller) {
       label: '',
       style: 'main',
       override: { fill: 'light', fillOpacity: 0.12 },
+      gtriCrossed: !!controller.crossed,
     });
   for (let k = 0; k < 3; k++)
     if (defs[k] === 'I' && f.points[k]) {

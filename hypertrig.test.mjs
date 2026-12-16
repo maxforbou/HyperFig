@@ -196,7 +196,7 @@ test('crossed patterns with a V vertex show the positive identity note and the t
 });
 test('pattern picker shows the name below a schematic, and figure labels are offset from the curves',()=>{
  assert(/pattern-name/.test(pageSource),'pattern name element missing');
- assert(/function labelNormal\(/.test(pageSource)&&/data:\{label:cls\}/.test(pageSource),'offset labels missing');
+ assert(/function figureMeasurementPlacement\(/.test(pageSource)&&/data:\{label:key\}/.test(pageSource),'geometry-placed labels missing');
 });
 // Round 6: Klein view on the page (engine untouched).
 test('the page offers a Poincare | Klein switch and exports the Klein view',()=>{
@@ -817,7 +817,11 @@ test('Round 127 crossed identities use measured positive quantities in every var
  function check(p,solution){
   assert(solution.crossed,`${p.name}: identity list must not substitute a plain result`);
   const f=G.figure({...solution,pattern:p});assert(f.crossings.some(Boolean),`${p.name}: crossing recovery`);
-  const fOnly={pattern:p,gramCrossed:solution.gramCrossed,plainVertices:solution.plainVertices};
+  const fOnly={pattern:p,gramCrossed:solution.gramCrossed,plainVertices:solution.plainVertices},shown=G.displayQuantities({...solution,pattern:p});
+  assert(shown.slice(3).every(v=>v===Infinity||v>=0),`${p.name}: negative displayed side ${shown}`);
+  const distance=(a,b)=>Math.acosh(Math.max(1,1+2*((a.x-b.x)**2+(a.y-b.y)**2)/((1-a.x*a.x-a.y*a.y)*(1-b.x*b.x-b.y*b.y))));
+  for(let i=0;i<3;i++)if(Number.isFinite(shown[3+i])){assert(f.sides[i].a&&f.sides[i].b,`${p.name}: finite displayed side ${i} has endpoints`);assert(Math.abs(shown[3+i]-distance(f.sides[i].a,f.sides[i].b))<=1e-9,`${p.name}: displayed side ${i} is the measured polygon length`);}else assert.equal(shown[3+i],f.sides[i].length,`${p.name}: ideal infinite side unchanged`);
+  for(let k=0;k<3;k++)if(p.types[k]==='U')assert(Math.abs(shown[k]-distance(f.feet[k][0].point,f.feet[k][1].point))<=1e-9,`${p.name}: displayed perpendicular ${k}`);else if(p.types[k]==='I')close(shown[k],solution.quantities[k],1e-9,`${p.name}: ordinary angle ${k} unchanged`);
   for(const id of G.identities(p,true,{solution:{...solution,pattern:p}})){
    assert(!/signed sides|plain angle|all three sides are negative|π\s*[−-].*interior|supplement/i.test(id.text),`${p.name}: stale wording: ${id.text}`);
    const residual=id.check(fOnly);assert(Number.isFinite(residual)&&Math.abs(residual)<1e-9,`${p.name}: ${id.text}: residual ${residual}`);
@@ -914,8 +918,11 @@ if(pwPath)test('Round 127 both apps show positive crossed identities at the true
    await page.locator('#crossed').check();
    for(const[k,v]of values.entries())await page.locator('#q'+k).fill(String(v));
    await page.locator('#solveBtn').click();await waitForInteraction(page);
-   const info=await page.evaluate(()=>({text:document.querySelector('#identities .identity:not(.figname)')?.textContent||'',crossings:currentFigure?.crossings,solutionCount:GTRIPage.state().solutions.length,status:GTRIPage.state().status}));
+   const info=await page.evaluate(()=>{const shown=GTRIPage.state().solutions[0].display;return{text:document.querySelector('#identities .identity:not(.figname)')?.textContent||'',crossings:currentFigure?.crossings,solutionCount:GTRIPage.state().solutions.length,status:GTRIPage.state().status,shown,table:document.querySelector('#solutions').textContent,diagram:document.querySelector('#view').textContent,svg:exportFigureSVG(currentFigure,0,'poincare'),klein:exportFigureSVG(currentFigure,0,'klein'),tex:tikz(currentFigure,0),kleinTex:tikzKlein(currentFigure,0)};});
    assert(info.solutionCount>0,`${name}: no live solution: ${info.status}`);
+   assert(info.shown.slice(3).every(v=>v===Infinity||v>=0),`${name}: negative Solutions quantity`);
+   for(const output of [info.table,info.diagram,info.svg,info.klein,info.tex,info.kleinTex])assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(output),`${name}: signed side leaked to display/export`);
+   for(let i=0;i<3;i++)if(Number.isFinite(info.shown[3+i]))for(const output of [info.table,info.diagram,info.svg,info.tex,info.kleinTex])assert(output.includes(info.shown[3+i].toFixed(6)),'side value missing from HyperTrig output');
    const Site=info.crossings.findIndex(Boolean);assert(Site>=0,`${name}: no crossing in the live HyperTrig figure: ${info.status}`);
    assert(x===['α','β','γ'][Site],`${name}: wrong crossing used by the note ${Site}`);
    assert(info.text.startsWith(`Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`),info.text.slice(0,250));
@@ -923,6 +930,9 @@ if(pwPath)test('Round 127 both apps show positive crossed identities at the true
    const target=new URL('./hyperfig.html',import.meta.url);target.search='round127='+i;target.hash='#gtri='+encodeURIComponent(JSON.stringify({variant:'×'+name,pattern:name,given:values.map(String),crossed:true}));
    await figPage.goto(target.href);await waitForInteraction(figPage);
    await figPage.waitForFunction(name=>{const c=state.objects.filter(o=>o.type==='gtri').at(-1);return c?.internal===name&&!!c.crossed;},name);
+   const hf=await figPage.evaluate(()=>{const c=state.objects.find(o=>o.type==='gtri'),ms=state.objects.filter(o=>o.groupId===c.id&&o.type==='measure'&&o.gtriName);return{values:ms.map(o=>measureData(o).value),panel:document.querySelector('#measureList').textContent,diagram:document.querySelector('#canvas').textContent,tex:exportTikZ()};});
+   assert(hf.values.every(v=>!Number.isFinite(v)||v>=0),`${name}: negative HyperFig measurement/Objects value`);
+   for(const output of [hf.panel,hf.diagram,hf.tex])assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(output),`${name}: HyperFig signed side leak`);
    const text=await figPage.locator('#inspector').textContent();
    assert(text.includes('Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '+x),`${name}: HyperFig identity note absent`);
    assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(text),`${name}: stale HyperFig wording`);

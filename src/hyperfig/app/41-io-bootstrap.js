@@ -78,6 +78,7 @@ function exportItems(forSvg = false) {
         definition: exportDefinitionFor(o, r, state.view.model),
         styleName: o.style || 'main',
         override: o.override ? { ...o.override } : undefined,
+        gtriCrossed: o.gtriCrossed || undefined,
         clipPoints: clipDomainFor(o),
         groups: groupAncestry(o.id),
         style:
@@ -339,9 +340,12 @@ function annotationItems(o, model, tex) {
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
-      metadata = custom
-        ? extra
-        : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
+      gtriBox =
+        o.gtriName && tex && model === 'disk' ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
+      metadata =
+        custom || o.gtriName
+          ? extra
+          : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
     return items.push({
       id: o.id + '-annotation',
       kind: 'label',
@@ -350,9 +354,25 @@ function annotationItems(o, model, tex) {
       point: p,
       text: customLabel && tex ? customLabel.tex : text,
       screenTex: tex ? undefined : customLabel?.tex || tlabel(name, val),
-      anchor: custom
-        ? 'base west'
-        : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
+      anchor: o.gtriName
+        ? 'center'
+        : custom
+          ? 'base west'
+          : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
+      align: o.gtriName ? 'center' : undefined,
+      centreLabel: !!o.gtriName,
+      labelBounds: gtriBox
+        ? (() => {
+            const px = 0,
+              py = 0;
+            return [
+              { x: gtriBox.x0 - px, y: gtriBox.y0 - py },
+              { x: gtriBox.x1 + px, y: gtriBox.y0 - py },
+              { x: gtriBox.x1 + px, y: gtriBox.y1 + py },
+              { x: gtriBox.x0 - px, y: gtriBox.y1 + py },
+            ];
+          })()
+        : undefined,
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
       paint: annotationPaint(o),

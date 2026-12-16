@@ -874,7 +874,11 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       scopeOpen = false;
       tikzPush(lines, 2, String.raw`\end{scope}`);
     }
-    tikzPush(lines, nesting, '% ' + tikzComment(it));
+    tikzPush(
+      lines,
+      nesting,
+      it.gtriCrossed ? '% GTRI crossed region (single fill)' : '% ' + tikzComment(it)
+    );
     const rawColour =
         it.kind === 'tilePolygon' && it.filled
           ? (it.fillColor ?? effectiveColorOf(it, preset))
@@ -972,6 +976,10 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzFormula(it.radiusPGF || it.radiusTex),
         ]);
     } else if (it.kind === 'polygon') {
+      // A crossed GTRI region is painted by the explicit fill below, never again by its outline style.
+      const polygonDrawStyle = it.gtriCrossed
+        ? s.replace(/,?(?:fill|fill opacity)=[^,\]]+/g, '')
+        : s;
       const pts = it.points || [],
         closed = [...pts, pts[0]];
       if (it.filled) {
@@ -997,10 +1005,10 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzAppendPath(
             lines,
             nesting,
-            `\\draw[hypPolygonStyle,${s}] `,
+            `\\draw[hypPolygonStyle,${polygonDrawStyle}] `,
             `plot coordinates {${tikzCoordinates(side.points)}}`
           );
-      else tikzPolygonCommand(lines, nesting, it, s);
+      else tikzPolygonCommand(lines, nesting, it, polygonDrawStyle);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
@@ -1210,6 +1218,7 @@ function tikzExportContentBox(model, boundary) {
     for (const it of exportItems()) {
       const points = [];
       if (it.point) points.push(it.point);
+      if (it.labelBounds && model === 'disk') points.push(...it.labelBounds);
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {

@@ -909,6 +909,12 @@ const GTRI = (() => {
       )
     );
   }
+  // Display-only quantities: solver signs remain available on the solution itself.
+  function displayQuantities(solution) {
+    return solution && solution.crossed
+      ? positiveCrossedMeasurements(solution)
+      : [...(solution?.quantities || [])];
+  }
   function crossedIdentityLaws(p, sol, add) {
     const vertexNames = ['α', 'β', 'γ'],
       vertexTex = ['\\alpha', '\\beta', '\\gamma'],
@@ -1488,6 +1494,8 @@ const GTRI = (() => {
     signedSides,
     classify,
     measuredSides,
+    displayQuantities,
+    positiveCrossedMeasurements,
     identities,
     combinations,
     exactPiFraction,
