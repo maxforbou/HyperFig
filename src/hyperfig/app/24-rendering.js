@@ -777,6 +777,8 @@ function render() {
         'fill-opacity': paint['fill-opacity'] ?? 0.09,
         stroke: 'none',
         class: 'poly-fill',
+        'fill-rule': o.gtriCrossed ? 'nonzero' : undefined,
+        'data-gtri-region-fill': o.gtriCrossed ? '1' : undefined,
         'data-id': o.id,
       },
       g

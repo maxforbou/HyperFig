@@ -247,6 +247,89 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
+const gtriLabelPlacementCaches = new WeakMap();
+function gtriLabelLayout(o, d, tex) {
+  if (!o.gtriName || !o.groupId) return null;
+  const controller = objectById(o.groupId);
+  if (!controller || controller.type !== 'gtri') return null;
+  const scale = tex ? (3 * 96) / 2.54 / 2 : state.view.scale,
+    measures = state.objects.filter(
+      (x) => x.groupId === controller.id && x.type === 'measure' && x.gtriName
+    ),
+    area = state.objects.find((x) => x.groupId === controller.id && x.partKey === 'area'),
+    boundary = [],
+    labels = [];
+  for (const x of measures) {
+    const data = measureData(x);
+    if (data.path?.length > 1) boundary.push(data.path);
+    const custom = measurementCustomLabel(x, data),
+      text = custom?.text || gtriPlainMeasurement(x, data),
+      font = annotationPaint(x).labelSize || 12,
+      position = x.labelOffset
+        ? (() => {
+            const f = measurementLabelFrame(x, data);
+            return H.add(
+              f.origin,
+              H.add(H.scale(f.u, x.labelOffset.x), H.scale(f.v, x.labelOffset.y))
+            );
+          })()
+        : x.labelPosition || null;
+    labels.push({
+      key: x.partKey,
+      kind: data.kind === 'angle' ? 'angle' : 'length',
+      at: data.at,
+      tangents: data.tangents,
+      arcRadius: data.arcRadius,
+      path: data.path,
+      width: (String(text).length * font * 0.58 + 4) / scale,
+      height: (font * 1.2) / scale,
+      visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
+      position,
+    });
+  }
+  // Hidden values still define the figure's boundary, but only shown values participate in layout.
+  const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
+  let cached = gtriLabelPlacementCaches.get(controller);
+  if (!cached || cached.key !== key) {
+    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [];
+    cached = {
+      key,
+      layout: GTRIDiagram.placeLabels({
+        crossed: !!controller.crossed,
+        labels,
+        boundary,
+        vertices,
+      }),
+    };
+    gtriLabelPlacementCaches.set(controller, cached);
+  }
+  // Paper dimensions change only the label boxes used for collision/crop accounting.
+  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false),
+      positions = { ...screen.positions },
+      boxes = {};
+    for (const [key, box] of Object.entries(cached.layout.boxes)) {
+      const centre = positions[key];
+      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    }
+    return {
+      ...cached.layout,
+      positions,
+      boxes,
+      placed: cached.layout.placed.map((entry) =>
+        positions[entry.label.key]
+          ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
+          : entry
+      ),
+    };
+  }
+  return cached.layout;
+}
+function gtriLabelPlacement(o, d, tex) {
+  return gtriLabelLayout(o, d, tex)?.positions[o.partKey] || null;
+}
+
 function labelDisplay(o) {
   const specific = o && o.valueDisplay;
   return specific === 'decimal' || specific === 'exact'
@@ -534,14 +617,23 @@ function drawAnnotation(o, group, d) {
   // sees is its typesetting, placed over the canvas at the same point
   const labelAt = (s, txt, isTex) => {
     if (!Number.isFinite(s.x)) return;
-    const placement =
-        d.at &&
-        automaticReflexAngleLabelPlacement(
-          o,
-          d,
-          measurementLabelPoint(o, d, state.view.model, true),
-          modelPoint(d.at)
-        ),
+    const placement = o.gtriName
+        ? {
+            gapX: 0,
+            gapY: 0,
+            textAnchor: 'middle',
+            baseline: 'central',
+            anchor: 'center',
+            translateX: '-50%',
+            translateY: '-50%',
+          }
+        : d.at &&
+          automaticReflexAngleLabelPlacement(
+            o,
+            d,
+            measurementLabelPoint(o, d, state.view.model, true),
+            modelPoint(d.at)
+          ),
       x = s.x + (placement?.gapX ?? 6),
       y = s.y + (placement?.gapY ?? -6);
     const t = el(
@@ -786,6 +878,8 @@ function automaticReflexAngleLabelPlacement(o, d, point, vertex) {
 // Default labels keep their paper size. Dragged labels carry {x,y} in the measurement's current Euclidean disk
 // frame. The angle bisector turns with either arm; lengths use their segment; areas use their centroid's axes.
 function defaultMeasurementLabelPoint(o, d, tex) {
+  const gtri = gtriLabelPlacement(o, d, tex);
+  if (gtri) return gtri;
   const ratio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   return d.kind === 'angle' ? angleLabelPoint(d, ratio) : offsetPast(o, d.anchor);
 }
@@ -906,7 +1000,8 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
-  let p = avoidDefaultLabelCollision(o, d, defaultMeasurementLabelPoint(o, d, tex), tex);
+  let p = defaultMeasurementLabelPoint(o, d, tex);
+  if (!o.gtriName) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {
     const f = measurementLabelFrame(o, d);
     p = H.add(f.origin, H.add(H.scale(f.u, o.labelOffset.x), H.scale(f.v, o.labelOffset.y)));

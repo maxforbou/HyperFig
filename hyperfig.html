@@ -964,12 +964,13 @@ migrateStorage();
     colour = 'currentColor',
     background = 'transparent',
     fontSize = 13,
+    centre = false,
   }) {
     const original = text == null ? plain(tex) : String(text);
     const attrs = Object.entries(data)
       .map(([key, value]) => ` data-${key}="${xml(value)}"`)
       .join('');
-    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
+    return `<text class="${xml(className)}"${attrs} data-math-source="${xml(tex)}" data-math-text="${xml(original)}" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="${centre ? 'central' : 'auto'}" fill="${xml(colour)}" stroke="${xml(background)}" stroke-width="1.1" paint-order="stroke" font-size="${fontSize}">${xml(original)}</text>`;
   }
   function measurement(doc) {
     let host = doc.getElementById('hyper-math-label-measure');
@@ -1063,13 +1064,14 @@ migrateStorage();
       y = Number(element.getAttribute('y') ?? element.dataset.y);
     if (!Number.isFinite(x + y)) throw Error('Mathematical label has no finite anchor');
     const group = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const centred = element.getAttribute('dominant-baseline') === 'central';
     for (const attr of [...element.attributes]) {
       if (['x', 'y', 'text-anchor', 'font-family', 'font-weight'].includes(attr.name)) continue;
       group.setAttribute(attr.name, attr.value);
     }
     group.setAttribute(
       'transform',
-      `translate(${(x - box.width / 2).toFixed(3)} ${(y - baseline).toFixed(3)})`
+      `translate(${(x - box.width / 2).toFixed(3)} ${(centred ? y - box.height / 2 : y - baseline).toFixed(3)})`
     );
     group.setAttribute('data-x', String(x));
     group.setAttribute('data-y', String(y));
@@ -2075,6 +2077,12 @@ const GTRI = (() => {
       )
     );
   }
+  // Display-only quantities: solver signs remain available on the solution itself.
+  function displayQuantities(solution) {
+    return solution && solution.crossed
+      ? positiveCrossedMeasurements(solution)
+      : [...(solution?.quantities || [])];
+  }
   function crossedIdentityLaws(p, sol, add) {
     const vertexNames = ['α', 'β', 'γ'],
       vertexTex = ['\\alpha', '\\beta', '\\gamma'],
@@ -2654,6 +2662,8 @@ const GTRI = (() => {
     signedSides,
     classify,
     measuredSides,
+    displayQuantities,
+    positiveCrossedMeasurements,
     identities,
     combinations,
     exactPiFraction,
@@ -2962,6 +2972,36 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     for (const f of features)
       f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
+    const Kf = (q) => q && K(q),
+      straight = (g) => ({ diameter: true, a: K(g.a), b: K(g.b) }),
+      placementFigure = {
+        ...f,
+        crossed,
+        points: f.points.map(Kf),
+        sides: f.sides.map((side) => ({ ...side, a: Kf(side.a), b: Kf(side.b) })),
+        geodesics: f.geodesics.map(straight),
+        feet: f.feet.map(
+          (feet) => feet && feet.map((foot) => ({ ...foot, point: Kf(foot.point) }))
+        ),
+        orthogeodesics: f.orthogeodesics.map((g) => g && straight(g)),
+      },
+      labelLayout = figureLabelPlacement(placementFigure, {
+        scale: S,
+        fontSize: 13,
+        arcRadius: 0.095,
+      });
+    for (const feature of features) {
+      const at = labelLayout.positions[feature.key],
+        box = labelLayout.boxes[feature.key];
+      if (!at) continue;
+      feature.anchor = T(at);
+      feature.layoutBox = {
+        x0: 80 + S * box.x0,
+        x1: 80 + S * box.x1,
+        y0: 80 - S * box.y1,
+        y1: 80 - S * box.y0,
+      };
+    }
     clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
     return {
       pattern: name,
@@ -3018,8 +3058,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   function clearLabelAnchors(d) {
     // Labels have a small painted glyph box, not just a nominal point anchor. Search
     // outwards, retaining the engine's anchors as a direction cue but not as line contact.
-    const prior = [];
+    const prior = [],
+      segments = d.corners
+        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
+        .concat(d.lines.map((l) => [l.a, l.b]));
     for (const [index, f] of d.features.entries()) {
+      if (f.layoutBox) {
+        const b = f.layoutBox,
+          box = { left: b.x0, right: b.x1, top: b.y0, bottom: b.y1 };
+        if (!segments.some(([a, q]) => segmentHitsBox(a, q, box))) {
+          prior.push(box);
+          continue;
+        }
+      }
       const m = d.marks[index],
         base =
           m.kind === 'path'
@@ -3044,9 +3095,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           x: Math.cos(angle + (i * Math.PI) / 6),
           y: Math.sin(angle + (i * Math.PI) / 6),
         }));
-      const segments = d.corners
-        .map((a, i) => [a, d.corners[(i + 1) % d.corners.length]])
-        .concat(d.lines.map((l) => [l.a, l.b]));
       let chosen = null;
       outer: for (const dir of directions)
         for (let distance = 16; distance <= 68; distance += 4) {
@@ -3082,6 +3130,360 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     }
   }
+  // Centre-anchored measurement labels in Poincare-disk model coordinates. The caller supplies
+  // painted dimensions after dividing its actual font metrics by the screen/export scale.
+  function labelBox(at, width, height) {
+    return {
+      x0: at.x - width / 2,
+      x1: at.x + width / 2,
+      y0: at.y - height / 2,
+      y1: at.y + height / 2,
+    };
+  }
+  function boxesOverlap(a, b) {
+    return !(
+      a.x1 <= b.x0 + 1e-10 ||
+      b.x1 <= a.x0 + 1e-10 ||
+      a.y1 <= b.y0 + 1e-10 ||
+      b.y1 <= a.y0 + 1e-10
+    );
+  }
+  function pointSegmentDistance(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy;
+    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
+    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+  }
+  function segmentIntersection(a, b, c, d) {
+    const x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      den = x * v - y * u;
+    if (Math.abs(den) < 1e-13) return null;
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
+      ? { x: a.x + t * x, y: a.y + t * y }
+      : null;
+  }
+  function boxSegmentDistance(box, a, b) {
+    const cs = [
+      { x: box.x0, y: box.y0 },
+      { x: box.x1, y: box.y0 },
+      { x: box.x1, y: box.y1 },
+      { x: box.x0, y: box.y1 },
+    ];
+    if (cs.some((q) => pointSegmentDistance(q, a, b) < 1e-12)) return 0;
+    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
+    const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
+    if (inside(a) || inside(b)) return 0;
+    let best = Infinity;
+    for (const q of cs) best = Math.min(best, pointSegmentDistance(q, a, b));
+    for (let i = 0; i < 4; i++) {
+      best = Math.min(best, pointSegmentDistance(a, cs[i], cs[(i + 1) % 4]));
+      best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
+    }
+    return best;
+  }
+  function boxDistance(a, b) {
+    const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
+      dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
+    return Math.hypot(dx, dy);
+  }
+  function samplePath(path, t) {
+    if (!path || !path.length) return null;
+    const x = clamp(t, 0, 1) * (path.length - 1),
+      i = Math.min(path.length - 2, Math.floor(x)),
+      u = x - i;
+    if (path.length === 1) return { point: path[0], tangent: { x: 1, y: 0 } };
+    const a = path[Math.max(0, i)],
+      b = path[Math.min(path.length - 1, i + 1)];
+    return {
+      point: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u },
+      tangent: unit(b.x - a.x, b.y - a.y),
+    };
+  }
+  function placeLabels(input) {
+    const boundary = input.boundary || [],
+      segments = [];
+    for (const path of boundary)
+      for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
+    const crossings = [];
+    for (let i = 0; i < boundary.length; i++)
+      for (let j = i + 1; j < boundary.length; j++)
+        for (let a = 0; a + 1 < boundary[i].length; a++)
+          for (let b = 0; b + 1 < boundary[j].length; b++) {
+            const q = segmentIntersection(
+              boundary[i][a],
+              boundary[i][a + 1],
+              boundary[j][b],
+              boundary[j][b + 1]
+            );
+            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
+              crossings.push(q);
+          }
+    const vertices = (input.vertices || []).concat(crossings),
+      centre =
+        input.centre ||
+        (() => {
+          const all = boundary.flat();
+          return all.length
+            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+                x: 0,
+                y: 0,
+              })
+            : { x: 0, y: 0 };
+        })(),
+      labels = (input.labels || []).filter(
+        (l) =>
+          l.visible !== false &&
+          Number.isFinite(l.width) &&
+          Number.isFinite(l.height) &&
+          (l.kind === 'angle' ? l.at : l.path?.length)
+      ),
+      order = labels
+        .slice()
+        .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1)),
+      positions = {},
+      boxes = {},
+      placed = [],
+      evaluate = (label, p, prior, outside) => {
+        const box = labelBox(p, label.width, label.height);
+        let score = Infinity,
+          fatal = 0;
+        for (const q of vertices)
+          if (
+            q.x >= box.x0 - 1e-10 &&
+            q.x <= box.x1 + 1e-10 &&
+            q.y >= box.y0 - 1e-10 &&
+            q.y <= box.y1 + 1e-10
+          )
+            fatal += 1e8;
+        for (const [a, b] of segments) {
+          const d = boxSegmentDistance(box, a, b);
+          score = Math.min(score, d);
+          if (d < 1e-9) fatal += 1e5;
+        }
+        for (const other of prior) {
+          if (boxesOverlap(box, other)) fatal += 1e8;
+          score = Math.min(score, boxDistance(box, other));
+        }
+        if (!Number.isFinite(score)) score = 1;
+        // Beyond a small painted-box margin, farther is not better: preserve the requested
+        // nearby arc/normal placement instead of drifting to infinitely distant clear space.
+        const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
+        return { p, box, outside, value: clearance - fatal + (outside ? 1e-7 : 0) };
+      };
+    for (const label of order) {
+      if (label.position) {
+        const chosen = {
+          p: label.position,
+          box: labelBox(label.position, label.width, label.height),
+          custom: true,
+        };
+        positions[label.key] = chosen.p;
+        boxes[label.key] = chosen.box;
+        placed.push({ label, ...chosen });
+        continue;
+      }
+      let base = null,
+        sharp = false,
+        delta = 0,
+        a0 = 0,
+        required = 0,
+        normal = null,
+        basePoint = null,
+        outsideSign = 1;
+      if (label.kind === 'angle') {
+        const u = unit(label.tangents[0].x, label.tangents[0].y),
+          v = unit(label.tangents[1].x, label.tangents[1].y);
+        a0 = Math.atan2(u.y, u.x);
+        delta = Math.atan2(
+          Math.sin(Math.atan2(v.y, v.x) - a0),
+          Math.cos(Math.atan2(v.y, v.x) - a0)
+        );
+        const theta = Math.abs(delta),
+          r = label.arcRadius ?? input.arcRadius ?? 0.1;
+        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
+        const distance = Math.max(r + label.height, required);
+        sharp = distance > 1.5 * (r + label.height);
+        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
+        normal = { x: Math.cos(mid), y: Math.sin(mid) };
+        base = {
+          x: label.at.x + normal.x * (sharp ? r + label.height : distance),
+          y: label.at.y + normal.y * (sharp ? r + label.height : distance),
+        };
+      } else {
+        const sampled = samplePath(label.path, 0.5);
+        basePoint = sampled.point;
+        const tangent = sampled.tangent;
+        normal = { x: -tangent.y, y: tangent.x };
+        outsideSign =
+          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
+        const offset =
+          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
+        base = {
+          x: basePoint.x + normal.x * outsideSign * offset,
+          y: basePoint.y + normal.y * outsideSign * offset,
+        };
+      }
+      const initial = evaluate(
+          label,
+          base,
+          placed.map((x) => x.box),
+          true
+        ),
+        crowded = input.crossed || initial.value < Math.max(label.width, label.height) * 0.2;
+      let chosen = initial;
+      if (crowded) {
+        const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
+          factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
+        search: for (const factor of factors) {
+          let safe = null;
+          for (const t of ts) {
+            const candidates = [];
+            if (label.kind === 'angle') {
+              const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                distance = sharp
+                  ? (r + label.height) * factor
+                  : Math.max(r + label.height * factor, required);
+              candidates.push({
+                p: {
+                  x: label.at.x + Math.cos(angle) * distance,
+                  y: label.at.y + Math.sin(angle) * distance,
+                },
+                outside: true,
+              });
+            } else {
+              const sampled = samplePath(label.path, t),
+                n = { x: -sampled.tangent.y, y: sampled.tangent.x },
+                offset =
+                  (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
+                  factor;
+              for (const sign of [outsideSign, -outsideSign])
+                candidates.push({
+                  p: {
+                    x: sampled.point.x + n.x * sign * offset,
+                    y: sampled.point.y + n.y * sign * offset,
+                  },
+                  outside: sign === outsideSign,
+                });
+            }
+            for (const c of candidates) {
+              const next = evaluate(
+                label,
+                c.p,
+                placed.map((x) => x.box),
+                c.outside
+              );
+              if (
+                next.value > chosen.value + 1e-12 ||
+                (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
+              )
+                chosen = next;
+              if (
+                next.value >= Math.max(label.width, label.height) * 0.25 &&
+                (!safe || next.value > safe.value)
+              )
+                safe = next;
+            }
+          }
+          if (safe) {
+            chosen = safe;
+            break search;
+          }
+        }
+      }
+      positions[label.key] = chosen.p;
+      boxes[label.key] = chosen.box;
+      placed.push({ label, ...chosen });
+    }
+    return { positions, boxes, placed, vertices, crossings, boundary };
+  }
+  function placementGeoSamples(g, a, b, count = 64) {
+    if (!a || !b) return [];
+    if (g.diameter)
+      return Array.from({ length: count + 1 }, (_, i) => ({
+        x: a.x + ((b.x - a.x) * i) / count,
+        y: a.y + ((b.y - a.y) * i) / count,
+      }));
+    const start = Math.atan2(a.y - g.center.y, a.x - g.center.x),
+      raw = Math.atan2(b.y - g.center.y, b.x - g.center.x),
+      delta = Math.atan2(Math.sin(raw - start), Math.cos(raw - start));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const t = start + (delta * i) / count;
+      return { x: g.center.x + g.radius * Math.cos(t), y: g.center.y + g.radius * Math.sin(t) };
+    });
+  }
+  function figureLabelPlacement(f, options = {}) {
+    const scale = options.scale || 280,
+      font = options.fontSize || 13,
+      specs = options.labels || {},
+      labels = [],
+      boundary = [],
+      vertices = [];
+    const dimension = (key) => {
+      const text = options.texts?.[key] || key;
+      return {
+        width: (String(text).length * font * 0.58 + 4) / scale,
+        height: (font * 1.2) / scale,
+      };
+    };
+    for (let k = 0; k < 3; k++) {
+      const key = NAMES[k],
+        type = f.pattern[k],
+        custom = specs[key] || {};
+      if (type === 'I' && f.points[k]) {
+        const at = f.points[k],
+          rays = [];
+        for (const side of f.sides) {
+          const ends = [side.a, side.b],
+            end = ends.findIndex((q) => q && Math.hypot(q.x - at.x, q.y - at.y) < 1e-8);
+          if (end >= 0) rays.push(diskCarrierTangent(f.geodesics[side.line], at, ends[1 - end]));
+        }
+        if (rays.length === 2)
+          labels.push({
+            key,
+            kind: 'angle',
+            at,
+            tangents: rays,
+            arcRadius: options.arcRadius ?? 0.1,
+            ...dimension(key),
+            ...custom,
+          });
+      } else if (type === 'U' && f.feet[k]?.length === 2) {
+        const a = f.feet[k][0].point,
+          b = f.feet[k][1].point,
+          path = placementGeoSamples(f.orthogeodesics[k], a, b);
+        boundary.push(path);
+        labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = f.sides[i];
+      if (!side.a || !side.b) continue;
+      const path = placementGeoSamples(f.geodesics[side.line], side.a, side.b);
+      boundary.push(path);
+      vertices.push(side.a, side.b);
+      const key = NAMES[i + 3],
+        custom = specs[key] || {};
+      labels.push({ key, kind: 'length', path, ...dimension(key), ...custom });
+    }
+    return placeLabels({
+      crossed: !!inputCrossed(f),
+      labels,
+      boundary,
+      vertices,
+      centre: options.centre,
+    });
+  }
+  function inputCrossed(f) {
+    return !!f.crossed;
+  }
+
   const fixed = (x) => Number(x.toFixed(2));
   const pt = (q) => `${fixed(q.x)},${fixed(q.y)}`;
   function svg(name, crossed = false, opts = {}) {
@@ -3141,8 +3543,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               data: { 'gd-label': f.name },
               colour: 'var(--gd-color)',
               background: 'var(--panel)',
+              centre: true,
             })
-          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
+          : `<text class="gtri-feature-label" data-gd-label="${f.name}" x="${fixed(f.anchor.x)}" y="${fixed(f.anchor.y)}" text-anchor="middle" dominant-baseline="central" fill="var(--gd-color)" stroke="var(--panel)" stroke-width="1.1" paint-order="stroke" font-size="13">${source}</text>`) +
           '</g>'
       );
     }
@@ -3185,6 +3588,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     bind,
     rightAngleMarks,
     rightAngleFeet: rightAngleMarks,
+    placeLabels,
+    figureLabelPlacement,
+    labelBox,
+    boxesOverlap,
+    placementGeoSamples,
     diskCarrierTangent,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -4629,10 +5037,10 @@ function latexExtra(latex, key) {
   const value = latex && latex[key];
   return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
 }
-function tikzNumber(value) {
+function tikzNumber(value, precision = 4) {
   const n = Number(value);
   if (!Number.isFinite(n)) throw Error('Cannot export a non-finite numeric value.');
-  let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
+  let out = n.toFixed(precision).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
   if (out === '-0') out = '0';
   return out;
 }
@@ -5383,10 +5791,24 @@ function tikzPreferResolvedGeometry(it, def) {
     })
   );
 }
-function tikzEmitResolvedCurve(lines, indent, it, style) {
+function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
   const H = HyperGeometry;
   if (it.kind === 'polygon') {
-    const points = it.points || [];
+    const polygonDrawStyle = it.gtriCrossed
+        ? style.replace(/,?(?:fill|fill opacity)=[^,\]]+/g, '')
+        : style,
+      points = it.points || [];
+    if (it.gtriCrossed && it.filled) {
+      const colour =
+        tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
+        tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
+      tikzAppendPath(
+        lines,
+        indent,
+        `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
+        tikzPolygonOutline(it)
+      );
+    }
     if (it.mark)
       tikzAppendPath(
         lines,
@@ -5399,10 +5821,10 @@ function tikzEmitResolvedCurve(lines, indent, it, style) {
         tikzAppendPath(
           lines,
           indent,
-          `\\draw[hypPolygonStyle,${style}] `,
+          `\\draw[hypPolygonStyle,${polygonDrawStyle}] `,
           `plot coordinates {${tikzCoordinates(side.points)}}`
         );
-    else tikzPolygonCommand(lines, indent, it, style);
+    else tikzPolygonCommand(lines, indent, it, polygonDrawStyle);
     return true;
   }
   let branches = [],
@@ -5498,7 +5920,11 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       scopeOpen = false;
       tikzPush(lines, 2, String.raw`\end{scope}`);
     }
-    tikzPush(lines, nesting, '% ' + tikzComment(it));
+    tikzPush(
+      lines,
+      nesting,
+      it.gtriCrossed ? '% GTRI crossed region (single fill)' : '% ' + tikzComment(it)
+    );
     const rawColour =
         it.kind === 'tilePolygon' && it.filled
           ? (it.fillColor ?? effectiveColorOf(it, preset))
@@ -5527,7 +5953,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       names = def ? def.points.map((_, i) => registry.name(def, i)) : [],
       named = names.length && names.every(Boolean);
     if (model === 'disk' && tikzPreferResolvedGeometry(it, def)) {
-      if (tikzEmitResolvedCurve(lines, nesting, it, s)) {
+      if (tikzEmitResolvedCurve(lines, nesting, it, s, preset)) {
         if (clippedMatter) {
           nesting -= 2;
           tikzPush(lines, nesting, String.raw`\end{scope}`);
@@ -5596,6 +6022,10 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzFormula(it.radiusPGF || it.radiusTex),
         ]);
     } else if (it.kind === 'polygon') {
+      // A crossed GTRI region is painted by the explicit fill below, never again by its outline style.
+      const polygonDrawStyle = it.gtriCrossed
+        ? s.replace(/,?(?:fill|fill opacity)=[^,\]]+/g, '')
+        : s;
       const pts = it.points || [],
         closed = [...pts, pts[0]];
       if (it.filled) {
@@ -5621,10 +6051,10 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzAppendPath(
             lines,
             nesting,
-            `\\draw[hypPolygonStyle,${s}] `,
+            `\\draw[hypPolygonStyle,${polygonDrawStyle}] `,
             `plot coordinates {${tikzCoordinates(side.points)}}`
           );
-      else tikzPolygonCommand(lines, nesting, it, s);
+      else tikzPolygonCommand(lines, nesting, it, polygonDrawStyle);
     } else if (it.kind === 'angleArc') {
       const c = (it.points || []).flat();
       if (c.length > 2) {
@@ -5710,8 +6140,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
         else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
       } else {
-        const x = typeof point.x === 'number' ? tikzNumber(point.x) : point.x,
-          y = typeof point.y === 'number' ? tikzNumber(point.y) : point.y;
+        const x =
+            typeof point.x === 'number'
+              ? tikzNumber(point.x, it.preciseCoordinates ? 9 : 4)
+              : point.x,
+          y =
+            typeof point.y === 'number'
+              ? tikzNumber(point.y, it.preciseCoordinates ? 9 : 4)
+              : point.y;
         if (hasOffset)
           tikzCall(lines, nesting, 'hypLabelD', s, [
             x,
@@ -5834,6 +6270,7 @@ function tikzExportContentBox(model, boundary) {
     for (const it of exportItems()) {
       const points = [];
       if (it.point) points.push(it.point);
+      if (it.labelBounds) points.push(...it.labelBounds);
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {
@@ -13194,6 +13631,7 @@ function gtriReconcile(controller) {
       label: '',
       style: 'main',
       override: { fill: 'light', fillOpacity: 0.12 },
+      gtriCrossed: !!controller.crossed,
     });
   for (let k = 0; k < 3; k++)
     if (defs[k] === 'I' && f.points[k]) {
@@ -18977,6 +19415,8 @@ function render() {
         'fill-opacity': paint['fill-opacity'] ?? 0.09,
         stroke: 'none',
         class: 'poly-fill',
+        'fill-rule': o.gtriCrossed ? 'nonzero' : undefined,
+        'data-gtri-region-fill': o.gtriCrossed ? '1' : undefined,
         'data-id': o.id,
       },
       g
@@ -22597,6 +23037,89 @@ function gtriAngleTangents(o, at, tangents) {
   }
   return best;
 }
+const gtriLabelPlacementCaches = new WeakMap();
+function gtriLabelLayout(o, d, tex) {
+  if (!o.gtriName || !o.groupId) return null;
+  const controller = objectById(o.groupId);
+  if (!controller || controller.type !== 'gtri') return null;
+  const scale = tex ? (3 * 96) / 2.54 / 2 : state.view.scale,
+    measures = state.objects.filter(
+      (x) => x.groupId === controller.id && x.type === 'measure' && x.gtriName
+    ),
+    area = state.objects.find((x) => x.groupId === controller.id && x.partKey === 'area'),
+    boundary = [],
+    labels = [];
+  for (const x of measures) {
+    const data = measureData(x);
+    if (data.path?.length > 1) boundary.push(data.path);
+    const custom = measurementCustomLabel(x, data),
+      text = custom?.text || gtriPlainMeasurement(x, data),
+      font = annotationPaint(x).labelSize || 12,
+      position = x.labelOffset
+        ? (() => {
+            const f = measurementLabelFrame(x, data);
+            return H.add(
+              f.origin,
+              H.add(H.scale(f.u, x.labelOffset.x), H.scale(f.v, x.labelOffset.y))
+            );
+          })()
+        : x.labelPosition || null;
+    labels.push({
+      key: x.partKey,
+      kind: data.kind === 'angle' ? 'angle' : 'length',
+      at: data.at,
+      tangents: data.tangents,
+      arcRadius: data.arcRadius,
+      path: data.path,
+      width: (String(text).length * font * 0.58 + 4) / scale,
+      height: (font * 1.2) / scale,
+      visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
+      position,
+    });
+  }
+  // Hidden values still define the figure's boundary, but only shown values participate in layout.
+  const key = JSON.stringify({ scale, crossed: !!controller.crossed, labels, boundary });
+  let cached = gtriLabelPlacementCaches.get(controller);
+  if (!cached || cached.key !== key) {
+    const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [];
+    cached = {
+      key,
+      layout: GTRIDiagram.placeLabels({
+        crossed: !!controller.crossed,
+        labels,
+        boundary,
+        vertices,
+      }),
+    };
+    gtriLabelPlacementCaches.set(controller, cached);
+  }
+  // Paper dimensions change only the label boxes used for collision/crop accounting.
+  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false),
+      positions = { ...screen.positions },
+      boxes = {};
+    for (const [key, box] of Object.entries(cached.layout.boxes)) {
+      const centre = positions[key];
+      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    }
+    return {
+      ...cached.layout,
+      positions,
+      boxes,
+      placed: cached.layout.placed.map((entry) =>
+        positions[entry.label.key]
+          ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
+          : entry
+      ),
+    };
+  }
+  return cached.layout;
+}
+function gtriLabelPlacement(o, d, tex) {
+  return gtriLabelLayout(o, d, tex)?.positions[o.partKey] || null;
+}
+
 function labelDisplay(o) {
   const specific = o && o.valueDisplay;
   return specific === 'decimal' || specific === 'exact'
@@ -22884,14 +23407,23 @@ function drawAnnotation(o, group, d) {
   // sees is its typesetting, placed over the canvas at the same point
   const labelAt = (s, txt, isTex) => {
     if (!Number.isFinite(s.x)) return;
-    const placement =
-        d.at &&
-        automaticReflexAngleLabelPlacement(
-          o,
-          d,
-          measurementLabelPoint(o, d, state.view.model, true),
-          modelPoint(d.at)
-        ),
+    const placement = o.gtriName
+        ? {
+            gapX: 0,
+            gapY: 0,
+            textAnchor: 'middle',
+            baseline: 'central',
+            anchor: 'center',
+            translateX: '-50%',
+            translateY: '-50%',
+          }
+        : d.at &&
+          automaticReflexAngleLabelPlacement(
+            o,
+            d,
+            measurementLabelPoint(o, d, state.view.model, true),
+            modelPoint(d.at)
+          ),
       x = s.x + (placement?.gapX ?? 6),
       y = s.y + (placement?.gapY ?? -6);
     const t = el(
@@ -23136,6 +23668,8 @@ function automaticReflexAngleLabelPlacement(o, d, point, vertex) {
 // Default labels keep their paper size. Dragged labels carry {x,y} in the measurement's current Euclidean disk
 // frame. The angle bisector turns with either arm; lengths use their segment; areas use their centroid's axes.
 function defaultMeasurementLabelPoint(o, d, tex) {
+  const gtri = gtriLabelPlacement(o, d, tex);
+  if (gtri) return gtri;
   const ratio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   return d.kind === 'angle' ? angleLabelPoint(d, ratio) : offsetPast(o, d.anchor);
 }
@@ -23256,7 +23790,8 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
-  let p = avoidDefaultLabelCollision(o, d, defaultMeasurementLabelPoint(o, d, tex), tex);
+  let p = defaultMeasurementLabelPoint(o, d, tex);
+  if (!o.gtriName) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {
     const f = measurementLabelFrame(o, d);
     p = H.add(f.origin, H.add(H.scale(f.u, o.labelOffset.x), H.scale(f.v, o.labelOffset.y)));
@@ -29292,6 +29827,7 @@ function exportItems(forSvg = false) {
         definition: exportDefinitionFor(o, r, state.view.model),
         styleName: o.style || 'main',
         override: o.override ? { ...o.override } : undefined,
+        gtriCrossed: o.gtriCrossed || undefined,
         clipPoints: clipDomainFor(o),
         groups: groupAncestry(o.id),
         style:
@@ -29553,9 +30089,11 @@ function annotationItems(o, model, tex) {
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
     const custom = o.labelOffset || o.labelPosition,
-      metadata = custom
-        ? extra
-        : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
+      gtriBox = o.gtriName && tex ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
+      metadata =
+        custom || o.gtriName
+          ? extra
+          : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
     return items.push({
       id: o.id + '-annotation',
       kind: 'label',
@@ -29564,9 +30102,26 @@ function annotationItems(o, model, tex) {
       point: p,
       text: customLabel && tex ? customLabel.tex : text,
       screenTex: tex ? undefined : customLabel?.tex || tlabel(name, val),
-      anchor: custom
-        ? 'base west'
-        : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
+      anchor: o.gtriName
+        ? 'center'
+        : custom
+          ? 'base west'
+          : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
+      align: o.gtriName ? 'center' : undefined,
+      centreLabel: !!o.gtriName,
+      preciseCoordinates: !!o.gtriName,
+      labelBounds: gtriBox
+        ? (() => {
+            const px = 0,
+              py = 0;
+            return [
+              { x: gtriBox.x0 - px, y: gtriBox.y0 - py },
+              { x: gtriBox.x1 + px, y: gtriBox.y0 - py },
+              { x: gtriBox.x1 + px, y: gtriBox.y1 + py },
+              { x: gtriBox.x0 - px, y: gtriBox.y1 + py },
+            ];
+          })()
+        : undefined,
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
       paint: annotationPaint(o),

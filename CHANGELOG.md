@@ -8,8 +8,13 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Added
 - Angle measurements at π/2 within 10⁻⁹ now use a three-point square with legs 0.7 times their arc radius by default, with a saved per-measurement square/arc override and matching canvas, SVG, editable SVG, PNG, print and TikZ output. Generalized triangles show the corresponding squares at right I vertices and both feet of every U truncating perpendicular in HyperFig, HyperTrig and their labelled diagrams; the Gtir Right-angle marks toggle controls them without changing numerical labels.
+- Generalized-triangle measurement labels are centred on their computed model positions, with angle, side and common-perpendicular defaults derived from arc geometry and the painted font scale. Crowded and crossed figures search both arc-normal directions around nearby candidates, preserve dragged offsets, and export the same placement to canvas, SVG, PNG, print/PDF and TikZ. HyperTrig uses matching labels in both models.
 - Crossed HyperFig generalized-triangle U-foot squares now follow the finite common perpendicular and polygon side into the lobe containing that foot, including after controller transforms and legacy-scene recovery. The configured radius is preserved even when a very small crossed lobe cannot contain the full square.
 - Generalized triangles now show crossed identities in the figure’s own positive angles, common-perpendicular lengths and side lengths. The plain-law substitution flips cosh at the geometric crossed vertex and C for every side, with finite-only equations after ideal vertices; plain identities and solvers remain unchanged.
+
+- Generalized-triangle TikZ keeps the exact canvas model centre in natural-scale and computed-width output across all four models; paper font scaling affects collision and crop bounds only. Crossed and plain region fills use the same effective colour and opacity in TikZ, SVG and PNG.
+### Fixed
+- Crossed generalized triangles now have one consistent fill over both lobes in HyperFig and HyperTrig exports. Every displayed crossed side value is the positive measured polygon length in the Solutions table, diagrams, measurement and Objects panels, and all exports; solver signs remain internal.
 
 ## [1.0.0] - 2026-12-15
 
