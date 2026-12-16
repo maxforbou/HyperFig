@@ -303,6 +303,27 @@ function gtriLabelLayout(o, d, tex) {
     };
     gtriLabelPlacementCaches.set(controller, cached);
   }
+  // Paper dimensions change only the label boxes used for collision/crop accounting.
+  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false),
+      positions = { ...screen.positions },
+      boxes = {};
+    for (const [key, box] of Object.entries(cached.layout.boxes)) {
+      const centre = positions[key];
+      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    }
+    return {
+      ...cached.layout,
+      positions,
+      boxes,
+      placed: cached.layout.placed.map((entry) =>
+        positions[entry.label.key]
+          ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
+          : entry
+      ),
+    };
+  }
   return cached.layout;
 }
 function gtriLabelPlacement(o, d, tex) {

@@ -360,6 +360,7 @@ function annotationItems(o, model, tex) {
           : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
       align: o.gtriName ? 'center' : undefined,
       centreLabel: !!o.gtriName,
+      preciseCoordinates: !!o.gtriName,
       labelBounds: gtriBox
         ? (() => {
             const px = 0,

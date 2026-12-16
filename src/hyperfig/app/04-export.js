@@ -5,10 +5,10 @@ function latexExtra(latex, key) {
   const value = latex && latex[key];
   return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
 }
-function tikzNumber(value) {
+function tikzNumber(value, precision = 4) {
   const n = Number(value);
   if (!Number.isFinite(n)) throw Error('Cannot export a non-finite numeric value.');
-  let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
+  let out = n.toFixed(precision).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
   if (out === '-0') out = '0';
   return out;
 }
@@ -759,10 +759,24 @@ function tikzPreferResolvedGeometry(it, def) {
     })
   );
 }
-function tikzEmitResolvedCurve(lines, indent, it, style) {
+function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
   const H = HyperGeometry;
   if (it.kind === 'polygon') {
-    const points = it.points || [];
+    const polygonDrawStyle = it.gtriCrossed
+        ? style.replace(/,?(?:fill|fill opacity)=[^,\]]+/g, '')
+        : style,
+      points = it.points || [];
+    if (it.gtriCrossed && it.filled) {
+      const colour =
+        tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
+        tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
+      tikzAppendPath(
+        lines,
+        indent,
+        `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
+        tikzPolygonOutline(it)
+      );
+    }
     if (it.mark)
       tikzAppendPath(
         lines,
@@ -775,10 +789,10 @@ function tikzEmitResolvedCurve(lines, indent, it, style) {
         tikzAppendPath(
           lines,
           indent,
-          `\\draw[hypPolygonStyle,${style}] `,
+          `\\draw[hypPolygonStyle,${polygonDrawStyle}] `,
           `plot coordinates {${tikzCoordinates(side.points)}}`
         );
-    else tikzPolygonCommand(lines, indent, it, style);
+    else tikzPolygonCommand(lines, indent, it, polygonDrawStyle);
     return true;
   }
   let branches = [],
@@ -907,7 +921,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       names = def ? def.points.map((_, i) => registry.name(def, i)) : [],
       named = names.length && names.every(Boolean);
     if (model === 'disk' && tikzPreferResolvedGeometry(it, def)) {
-      if (tikzEmitResolvedCurve(lines, nesting, it, s)) {
+      if (tikzEmitResolvedCurve(lines, nesting, it, s, preset)) {
         if (clippedMatter) {
           nesting -= 2;
           tikzPush(lines, nesting, String.raw`\end{scope}`);
@@ -1094,8 +1108,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
         else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
       } else {
-        const x = typeof point.x === 'number' ? tikzNumber(point.x) : point.x,
-          y = typeof point.y === 'number' ? tikzNumber(point.y) : point.y;
+        const x =
+            typeof point.x === 'number'
+              ? tikzNumber(point.x, it.preciseCoordinates ? 9 : 4)
+              : point.x,
+          y =
+            typeof point.y === 'number'
+              ? tikzNumber(point.y, it.preciseCoordinates ? 9 : 4)
+              : point.y;
         if (hasOffset)
           tikzCall(lines, nesting, 'hypLabelD', s, [
             x,

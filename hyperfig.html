@@ -5037,10 +5037,10 @@ function latexExtra(latex, key) {
   const value = latex && latex[key];
   return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
 }
-function tikzNumber(value) {
+function tikzNumber(value, precision = 4) {
   const n = Number(value);
   if (!Number.isFinite(n)) throw Error('Cannot export a non-finite numeric value.');
-  let out = n.toFixed(4).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
+  let out = n.toFixed(precision).replace(/(?:\.0+|(\.\d*?[1-9])0+)$/, '$1');
   if (out === '-0') out = '0';
   return out;
 }
@@ -5791,10 +5791,24 @@ function tikzPreferResolvedGeometry(it, def) {
     })
   );
 }
-function tikzEmitResolvedCurve(lines, indent, it, style) {
+function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
   const H = HyperGeometry;
   if (it.kind === 'polygon') {
-    const points = it.points || [];
+    const polygonDrawStyle = it.gtriCrossed
+        ? style.replace(/,?(?:fill|fill opacity)=[^,\]]+/g, '')
+        : style,
+      points = it.points || [];
+    if (it.gtriCrossed && it.filled) {
+      const colour =
+        tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
+        tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
+      tikzAppendPath(
+        lines,
+        indent,
+        `\\fill[${colour},fill opacity=${tikzNumber(it.fillOpacity ?? 0.09)}] `,
+        tikzPolygonOutline(it)
+      );
+    }
     if (it.mark)
       tikzAppendPath(
         lines,
@@ -5807,10 +5821,10 @@ function tikzEmitResolvedCurve(lines, indent, it, style) {
         tikzAppendPath(
           lines,
           indent,
-          `\\draw[hypPolygonStyle,${style}] `,
+          `\\draw[hypPolygonStyle,${polygonDrawStyle}] `,
           `plot coordinates {${tikzCoordinates(side.points)}}`
         );
-    else tikzPolygonCommand(lines, indent, it, style);
+    else tikzPolygonCommand(lines, indent, it, polygonDrawStyle);
     return true;
   }
   let branches = [],
@@ -5939,7 +5953,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       names = def ? def.points.map((_, i) => registry.name(def, i)) : [],
       named = names.length && names.every(Boolean);
     if (model === 'disk' && tikzPreferResolvedGeometry(it, def)) {
-      if (tikzEmitResolvedCurve(lines, nesting, it, s)) {
+      if (tikzEmitResolvedCurve(lines, nesting, it, s, preset)) {
         if (clippedMatter) {
           nesting -= 2;
           tikzPush(lines, nesting, String.raw`\end{scope}`);
@@ -6126,8 +6140,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
         else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
       } else {
-        const x = typeof point.x === 'number' ? tikzNumber(point.x) : point.x,
-          y = typeof point.y === 'number' ? tikzNumber(point.y) : point.y;
+        const x =
+            typeof point.x === 'number'
+              ? tikzNumber(point.x, it.preciseCoordinates ? 9 : 4)
+              : point.x,
+          y =
+            typeof point.y === 'number'
+              ? tikzNumber(point.y, it.preciseCoordinates ? 9 : 4)
+              : point.y;
         if (hasOffset)
           tikzCall(lines, nesting, 'hypLabelD', s, [
             x,
@@ -23073,6 +23093,27 @@ function gtriLabelLayout(o, d, tex) {
     };
     gtriLabelPlacementCaches.set(controller, cached);
   }
+  // Paper dimensions change only the label boxes used for collision/crop accounting.
+  // Keep every rendered/exported label at the canvas's actual model-space centre.
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false),
+      positions = { ...screen.positions },
+      boxes = {};
+    for (const [key, box] of Object.entries(cached.layout.boxes)) {
+      const centre = positions[key];
+      boxes[key] = centre ? GTRIDiagram.labelBox(centre, box.x1 - box.x0, box.y1 - box.y0) : box;
+    }
+    return {
+      ...cached.layout,
+      positions,
+      boxes,
+      placed: cached.layout.placed.map((entry) =>
+        positions[entry.label.key]
+          ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
+          : entry
+      ),
+    };
+  }
   return cached.layout;
 }
 function gtriLabelPlacement(o, d, tex) {
@@ -30068,6 +30109,7 @@ function annotationItems(o, model, tex) {
           : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
       align: o.gtriName ? 'center' : undefined,
       centreLabel: !!o.gtriName,
+      preciseCoordinates: !!o.gtriName,
       labelBounds: gtriBox
         ? (() => {
             const px = 0,

@@ -31895,26 +31895,41 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
             continue;
           }
           for (const tex of [false, true]) {
-            const layout = gtriLabelLayout(finiteMeasures[0], measureData(finiteMeasures[0]), tex);
+            const layout = gtriLabelLayout(finiteMeasures[0], measureData(finiteMeasures[0]), tex),
+              screenLayout = gtriLabelLayout(
+                finiteMeasures[0],
+                measureData(finiteMeasures[0]),
+                false
+              );
             if (!layout || !layout.placed.length) failure(variant, 'empty layout');
             for (const a of layout.placed) {
               if (!Number.isFinite(a.p.x) || !Number.isFinite(a.p.y) || a.value < 0)
                 failure(variant, `unsafe ${a.label.key} at export=${tex}: ${a.value}`);
-              for (const b of layout.placed)
-                if (a.label.key < b.label.key && GTRIDiagram.boxesOverlap(a.box, b.box))
-                  failure(
-                    variant,
-                    `${a.label.key}/${b.label.key} overlap at export=${tex}: ${a.value}/${b.value}`
-                  );
-              for (const q of layout.vertices)
-                if (
-                  q.x >= a.box.x0 - 1e-9 &&
-                  q.x <= a.box.x1 + 1e-9 &&
-                  q.y >= a.box.y0 - 1e-9 &&
-                  q.y <= a.box.y1 + 1e-9
-                )
-                  failure(variant, `${a.label.key} contains a vertex/crossing at export=${tex}`);
-              if (a.label.kind === 'angle') {
+              if (
+                tex &&
+                Math.hypot(
+                  a.p.x - screenLayout.positions[a.label.key].x,
+                  a.p.y - screenLayout.positions[a.label.key].y
+                ) > 1e-12
+              )
+                failure(variant, `${a.label.key} export centre differs from canvas`);
+              if (!tex) {
+                for (const b of layout.placed)
+                  if (a.label.key < b.label.key && GTRIDiagram.boxesOverlap(a.box, b.box))
+                    failure(
+                      variant,
+                      `${a.label.key}/${b.label.key} overlap at export=${tex}: ${a.value}/${b.value}`
+                    );
+                for (const q of layout.vertices)
+                  if (
+                    q.x >= a.box.x0 - 1e-9 &&
+                    q.x <= a.box.x1 + 1e-9 &&
+                    q.y >= a.box.y0 - 1e-9 &&
+                    q.y <= a.box.y1 + 1e-9
+                  )
+                    failure(variant, `${a.label.key} contains a vertex/crossing at export=${tex}`);
+              }
+              if (!tex && a.label.kind === 'angle') {
                 const d = a.label,
                   at = d.at,
                   dir = Math.atan2(a.p.y - at.y, a.p.x - at.x),
@@ -32141,6 +32156,187 @@ test('Round 128 real label dragging survives solve and keeps centre-anchored exp
     assert(after.anchor === 'center', 'the re-solved label stays centre anchored');
     assert(!after.negative, 'crossed side values stay positive after re-solving');
     assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(after.panel), 'Objects panel contains a signed side');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 128b TikZ centres match canvas and crossed fills match plain pixels', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const cases = [
+      ['III', [0.5, 0.6, 0.7], false, null],
+      ['IIU', [1.2, 1.2, 0.6], false, null],
+      ['IUU', [1.3, 0.7, 0.8], false, null],
+      ['UUU', [0.9, 0.9, 0.9], false, null],
+      ['III', [0.5, 0.6, Math.PI / 2], false, 2],
+      ['IIU', [1.2, Math.PI / 2, 0.6], false, 1],
+      ['IUU', [1.3, Math.PI / 2, 0.8], false, 1],
+      ['IIU', [0.5, 0.5, 2.42], true, null],
+      ['IUU', [0.35, 2.4, 1.3], true, null],
+      ['UUU', [1.6, 0.55, 0.55], true, null],
+    ];
+    const report = await page.evaluate(async (cases) => {
+      const results = [],
+        output = {
+          output: 'standalone',
+          macros: 'inline',
+          boundary: true,
+        };
+      const centres = () => {
+        const tex = makeTikZSources(output).tex,
+          parsed = [
+            ...tex.matchAll(
+              /\\hypLabelA\[measurementLabel\]\s*\{([^{}]+)\}\s*\{([^{}]+)\}\s*\{center\}/g
+            ),
+          ];
+        const c = state.objects.find((o) => o.type === 'gtri'),
+          measures = state.objects.filter((o) => o.groupId === c.id && o.gtriName && o.show);
+        if (parsed.length !== measures.length)
+          throw Error(`expected ${measures.length} GTRI labels, got ${parsed.length}`);
+        const cname = c.internal;
+        measures.forEach((m, i) => {
+          const canvas = measurementLabelPoint(m, measureData(m), state.view.model, false),
+            x = Number(parsed[i][1]),
+            y = Number(parsed[i][2]);
+          if (Math.hypot(x - canvas.x, y - canvas.y) > 1e-6)
+            throw Error(
+              `${cname}/${m.partKey}: canvas ${JSON.stringify(canvas)} != export ${JSON.stringify({ x, y })}`
+            );
+          if (
+            (state.view.model === 'disk' || state.view.model === 'klein') &&
+            Math.hypot(x, y) >= 1 + 1e-9
+          )
+            throw Error(`${cname}/${m.partKey}: label centre outside boundary`);
+        });
+        return measures.map((m, i) => ({
+          key: m.partKey,
+          canvas: measurementLabelPoint(m, measureData(m), state.view.model, false),
+          exported: { x: Number(parsed[i][1]), y: Number(parsed[i][2]) },
+        }));
+      };
+      for (const [pattern, given, crossed, right] of cases) {
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        const variant = (crossed ? '×' : '') + pattern;
+        location.hash =
+          '#gtri=' +
+          encodeURIComponent(
+            JSON.stringify({
+              variant,
+              pattern,
+              given: given.map(String),
+              crossed,
+            })
+          );
+        if (!gtriOpenHash()) throw Error(`${variant}: hash did not open`);
+        state.styles.styles.measurement.arcRadius = 2.5;
+        const c = state.objects.find((o) => o.type === 'gtri');
+        if (right !== null) {
+          const index = c.solutions.findIndex(
+            (s) => Math.abs(s.quantities[right] - Math.PI / 2) < 1e-12
+          );
+          if (index < 0) throw Error(`${variant}: no right-angle solution`);
+          c.solutionIndex = index;
+          gtriReconcile(c);
+        }
+        for (const m of state.objects.filter((o) => o.groupId === c.id && o.gtriName)) {
+          m.label = { α: '\\alpha', β: '\\beta', γ: '\\gamma' }[m.gtriName] || m.gtriName;
+          m.annotateName = false;
+        }
+        for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+          setModel(model);
+          state.view.scale = 217.85;
+          render();
+          for (const [size, width] of [
+            ['natural', null],
+            ['width', '3cm'],
+            ['width', '4.2cm'],
+            ['width', '8cm'],
+          ]) {
+            Object.assign(output, { size, width });
+            results.push({ variant, model, size, width, labels: centres() });
+          }
+        }
+      }
+      const fills = [];
+      for (const crossed of [false, true]) {
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        setModel('disk');
+        const pattern = 'IIU',
+          given = crossed ? [0.5, 0.5, 2.42] : [1.2, 1.2, 0.6],
+          placed = gtriPlace(
+            {
+              variant: (crossed ? '×' : '') + pattern,
+              base: pattern,
+              crossed,
+              ideal: [],
+              internal: pattern,
+              given: given.map(H.Num).concat([null, null, null]),
+              solutionIndex: 0,
+            },
+            H.C()
+          );
+        if (!placed.ok) throw Error(placed.error);
+        render();
+        const c = state.objects.find((o) => o.type === 'gtri'),
+          area = state.objects.find((o) => o.groupId === c.id && o.partKey === 'area');
+        const svg = exportSvgSkeleton(), // SVG uses the same fill paint as the PNG renderer.
+          region = svg.querySelector('[data-gtri-region-fill]'),
+          poly = svg.querySelector('.poly-fill'),
+          style = [poly?.getAttribute('fill'), Number(poly?.getAttribute('fill-opacity'))];
+        if (crossed && !region) throw Error('crossed SVG region missing');
+        const tex = makeTikZSources({
+            output: 'standalone',
+            macros: 'inline',
+            size: 'width',
+            width: '4.2cm',
+            boundary: true,
+          }).tex,
+          texFill = /\\fill\[([^,\]]+),fill opacity=([\d.]+)\]/.exec(tex);
+        for (const o of state.objects) o.visible = o === area;
+        render();
+        const png = await exportPNG(1, 'white'),
+          bitmap = await createImageBitmap(png.blob),
+          raster = document.createElement('canvas');
+        raster.width = png.width;
+        raster.height = png.height;
+        const ctx = raster.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        const data = ctx.getImageData(0, 0, raster.width, raster.height).data,
+          hist = new Map();
+        for (let i = 0; i < data.length; i += 4) {
+          const pixel = [data[i], data[i + 1], data[i + 2], data[i + 3]],
+            key = pixel.join(',');
+          if (key === '255,255,255,255' || key === '0,0,0,0') continue;
+          hist.set(key, (hist.get(key) || 0) + 1);
+        }
+        const dominant = [...hist.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (!dominant) throw Error('no non-background fill pixels');
+        fills.push({ crossed, style, texFill: texFill?.slice(1), pixel: dominant[0] });
+      }
+      return { results, fills };
+    }, cases);
+    assert(report.results.length === 160, JSON.stringify(report.results.length));
+    assert(report.fills.length === 2, JSON.stringify(report.fills));
+    const [plain, crossed] = report.fills;
+    assert(
+      JSON.stringify(plain.style) === JSON.stringify(crossed.style),
+      'plain/crossed SVG fill paint mismatch: ' + JSON.stringify(report.fills)
+    );
+    assert(
+      JSON.stringify(plain.texFill) === JSON.stringify(crossed.texFill),
+      'plain/crossed TikZ fill paint mismatch: ' + JSON.stringify(report.fills)
+    );
+    assert(
+      plain.pixel === crossed.pixel,
+      'plain/crossed PNG fill pixel mismatch: ' + JSON.stringify(report.fills)
+    );
+    console.log('  Round 128b fill evidence:', JSON.stringify(report.fills));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
