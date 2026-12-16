@@ -185,9 +185,13 @@ test('identities panel passes the selected solution and the right-angle indices 
  assert(/\{solution:sol,right\}/.test(pageSource),'renderIdentities must call GTRI.identities with {solution, right}');
  assert(/const sol=solutions\[selected\]/.test(pageSource),'selected solution must be used');
 });
-test('crossed patterns with a V vertex show the plain/crossed note and the type of each solution',()=>{
- assert(/same three geodesics/.test(pageSource)&&/π − the interior angle/.test(pageSource),'crossed note missing');
- assert(/crossing vertex/.test(pageSource),'crossing vertex not shown');
+test('crossed patterns with a V vertex show the positive identity note and the type of each solution',()=>{
+ for(const p of G.patterns.filter(p=>p.crossable)){
+  const ids=G.identities(p,true,{});
+  assert(ids[0].text.startsWith('Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '),p.name+' crossed note missing');
+  assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(ids.map(id=>id.text).join('\n')),p.name+' retired crossed wording remains');
+ }
+ assert(/function solutionType\(/.test(pageSource)&&/crossing vertex/.test(pageSource),'crossing vertex not shown');
  assert(/give a \(plain\|crossed\) figure/.test(pageSource),'other-type message not surfaced');
 });
 test('pattern picker shows the name below a schematic, and figure labels are offset from the curves',()=>{
@@ -803,6 +807,127 @@ if(pwPath)test('Round 126 HyperTrig screen, Klein, SVG and TikZ draw the same ri
    for(const[name,tex]of[[example.name,info.tex],[example.name+'-klein',info.kleinTex]]){const file=testFile(name+'.tex');fs.writeFileSync(file,tex);const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' compiles\n'+latex.stdout+'\n'+latex.stderr);}
   }
   assert(!errors.length,errors.join(' | '));
+ });
+});
+
+test('Round 127 crossed identities use measured positive quantities in every variant',()=>{
+ function definition(name){return{name,types:[...name],ideal:[...name].filter(t=>t==='A').length,dof:3-[...name].filter(t=>t==='A').length,crossable:true};}
+ const baseline={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
+ let calls=0,crossings=new Set(),maxResidual=0;
+ function check(p,solution){
+  assert(solution.crossed,`${p.name}: identity list must not substitute a plain result`);
+  const f=G.figure({...solution,pattern:p});assert(f.crossings.some(Boolean),`${p.name}: crossing recovery`);
+  const fOnly={pattern:p,gramCrossed:solution.gramCrossed,plainVertices:solution.plainVertices};
+  for(const id of G.identities(p,true,{solution:{...solution,pattern:p}})){
+   assert(!/signed sides|plain angle|all three sides are negative|π\s*[−-].*interior|supplement/i.test(id.text),`${p.name}: stale wording: ${id.text}`);
+   const residual=id.check(fOnly);assert(Number.isFinite(residual)&&Math.abs(residual)<1e-9,`${p.name}: ${id.text}: residual ${residual}`);
+   maxResidual=Math.max(maxResidual,Math.abs(residual));
+  }
+  f.crossings.forEach((value,i)=>{if(value)crossings.add(i);});
+ }
+ for(const p of G.patterns.filter(p=>p.crossable)){
+  for(let rotation=0;rotation<3;rotation++){
+   const name=[0,1,2].map(i=>p.name[(rotation+i)%3]).join(''),q=definition(name);
+   let result;
+   for(let attempt=0;attempt<2048;attempt++){
+    const values=attempt===0?[0,1,2].map(i=>baseline[p.name][(rotation+i)%3]):p.types.map(t=>t==='I'?.04+(Math.PI-.08)*random():t==='U'?.04+2.96*random():0);
+    const candidate=G.solve(q,true,values);if(candidate.ok&&candidate.solutions.length){result=candidate;break;}
+   }
+   assert(result,`${name}: need a solver-valid cyclic representative`);
+   for(const solution of result.solutions)check(q,solution);calls++;
+  }
+  let valid=0;
+  for(let attempt=0;attempt<2048&&valid<5;attempt++){
+   const values=p.types.map(t=>t==='I'?.04+(Math.PI-.08)*random():t==='U'?.04+2.96*random():0),result=G.solve(p,true,values);
+   if(!result.ok)continue;
+   for(const solution of result.solutions)check(p,solution);
+   valid++;calls++;
+  }
+  assert.equal(valid,5,`${p.name}: need five random valid inputs`);
+ }
+ assert.equal(calls,48);
+ assert.deepEqual([...crossings].sort(),[0,1,2]);
+
+ for(const [name,values,x,rows] of [
+  ['IIU',[.5,.5,2.42],'γ',[
+   'sinh a = −sinh b cosh c + cosh b sinh c cos α',
+   'sinh b = −sinh a cosh c + cosh a sinh c cos β',
+   'cosh c = sinh a sinh b + cosh a cosh b cosh γ',
+   'cos α = cos β cosh γ − sin β sinh γ sinh a',
+   'cos β = cos α cosh γ − sin α sinh γ sinh b',
+   'cosh γ = cos α cos β + sin α sin β cosh c',
+   'sin α / cosh a = sin β / cosh b = sinh γ / sinh c',
+  ]],
+  ['IUU',[.35,2.4,1.3],'β',[
+   'cosh a = −sinh b sinh c + cosh b cosh c cos α',
+   'sinh b = cosh a sinh c + sinh a cosh c cosh β',
+   'sinh c = cosh a sinh b − sinh a cosh b cosh γ',
+   'cos α = cosh β cosh γ − sinh β sinh γ cosh a',
+   'cosh β = cos α cosh γ + sin α sinh γ sinh b',
+   'cosh γ = cos α cosh β − sin α sinh β sinh c',
+   'sin α / sinh a = sinh β / cosh b = sinh γ / cosh c',
+  ]],
+  ['UUU',[1.6,.55,.55],'α',[
+   'cosh a = cosh b cosh c + sinh b sinh c cosh α',
+   'cosh b = cosh a cosh c − sinh a sinh c cosh β',
+   'cosh c = cosh a cosh b − sinh a sinh b cosh γ',
+   'cosh α = cosh β cosh γ + sinh β sinh γ cosh a',
+   'cosh β = cosh α cosh γ − sinh α sinh γ cosh b',
+   'cosh γ = cosh α cosh β − sinh α sinh β cosh c',
+  ]],
+ ]){
+  const solution=G.solve(name,true,values).solutions[0],ids=G.identities(name,true,{solution});
+  assert(ids[0].text===`Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`,ids[0].text);
+  const texts=ids.map(id=>id.text);
+  for(const row of rows)assert(texts.includes(row),`${name}: missing exact sheet row: ${row}`);
+  if(name==='IUU'){
+   const f=G.figure(solution),distance=(p,q)=>Math.acosh(Math.max(1,1+2*((p.x-q.x)**2+(p.y-q.y)**2)/((1-p.x*p.x-p.y*p.y)*(1-q.x*q.x-q.y*q.y)))),lengths=f.sides.map(side=>distance(side.a,side.b));
+   // Side c joins I and U, so Phi(c) is sinh c, independently of the opposite U vertex.
+   const rhs=Math.cosh(lengths[0])*Math.sinh(lengths[1])-Math.sinh(lengths[0])*Math.cosh(lengths[1])*Math.cosh(solution.quantities[2]);
+   assert(Math.abs(Math.sinh(lengths[2])-rhs)<1e-12,'independent endpoint-distance check of the IUU third side law');
+  }
+  assert(texts.every(text=>!/signed|supplement|plain angle|all three sides are negative/i.test(text)),`${name}: crossed text keeps plain/negative conventions`);
+  const file=testFile(`round127-${name}-identities.tex`),
+   tex=`\\documentclass[preview]{standalone}\n\\usepackage{amsmath}\n\\begin{document}\n\\begin{gather*}\n${ids.map(id=>id.latex).join(' ' + String.fromCharCode(92,92) + '\n')}\n\\end{gather*}\n\\end{document}\n`;
+  fs.writeFileSync(file,tex);
+  const result=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
+  if(!(result.error&&result.error.code==='ENOENT'))assert.equal(result.status,0,`${name} identity LaTeX compiles\n${result.stdout}\n${result.stderr}`);
+ }
+ const plain=G.solve('IIU',false,[1.2,1.2,.6]).solutions[0];
+ for(const id of G.identities('IIU',false,{solution:plain}))assert(Math.abs(id.check(plain))<1e-9,'plain identity regression');
+});
+
+if(pwPath)test('Round 127 both apps show positive crossed identities at the true crossing vertex',async()=>{
+ await withPage(async(page,errors)=>{
+  const figPage=await page.context().browser().newPage();
+  const cases=[
+   ['IIU',[.5,.5,2.42],'γ'],
+   ['IUU',[.35,2.4,1.3],'β'],
+   ['UUU',[1.6,.55,.55],'α'],
+   ['IUI',[.5280696046195387,1.377275444257306,.9484137640859333],'β'],
+   ['IUU',[.6511708454863337,1.022079454082609,2.0761875290717726],'γ'],
+   ['IAU',[.484069476317821,0,2.695460885514089],'γ'],
+  ];
+  for(const [i,[name,values,x]] of cases.entries()){
+   await page.goto(new URL('./hypertrig.html',import.meta.url).href);
+   for(const [k,type]of [...name].entries())await page.locator(`[data-vertex-mode="${k}"][data-mode="${type==='U'?'U':'I'}"]`).click();
+   await page.locator('#crossed').check();
+   for(const[k,v]of values.entries())await page.locator('#q'+k).fill(String(v));
+   await page.locator('#solveBtn').click();await waitForInteraction(page);
+   const info=await page.evaluate(()=>({text:document.querySelector('#identities .identity:not(.figname)')?.textContent||'',crossings:currentFigure?.crossings,solutionCount:GTRIPage.state().solutions.length,status:GTRIPage.state().status}));
+   assert(info.solutionCount>0,`${name}: no live solution: ${info.status}`);
+   const Site=info.crossings.findIndex(Boolean);assert(Site>=0,`${name}: no crossing in the live HyperTrig figure: ${info.status}`);
+   assert(x===['α','β','γ'][Site],`${name}: wrong crossing used by the note ${Site}`);
+   assert(info.text.startsWith(`Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`),info.text.slice(0,250));
+   assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(info.text),`${name}: stale HyperTrig wording`);
+   const target=new URL('./hyperfig.html',import.meta.url);target.search='round127='+i;target.hash='#gtri='+encodeURIComponent(JSON.stringify({variant:'×'+name,pattern:name,given:values.map(String),crossed:true}));
+   await figPage.goto(target.href);await waitForInteraction(figPage);
+   await figPage.waitForFunction(name=>{const c=state.objects.filter(o=>o.type==='gtri').at(-1);return c?.internal===name&&!!c.crossed;},name);
+   const text=await figPage.locator('#inspector').textContent();
+   assert(text.includes('Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '+x),`${name}: HyperFig identity note absent`);
+   assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(text),`${name}: stale HyperFig wording`);
+  }
+  await figPage.close();assert(!errors.length,errors.join(' | '));
  });
 });
 
