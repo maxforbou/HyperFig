@@ -907,12 +907,17 @@
       requestedQ = Number(Q),
       requestedR = Number(R);
     [P, Q, R] = [P, Q, R].map(Number);
-    if (sort) [P, Q, R] = [P, Q, R].sort((a, b) => a - b);
     layers = Number(layers);
     if (![P, Q, R, layers].every(Number.isInteger) || P < 2 || Q < 2 || R < 2 || layers < 1)
       throw Error('p, q, r must be integers at least 2, and Coronas a positive integer.');
     if (P * Q + Q * R + R * P >= P * Q * R)
       throw Error('A hyperbolic triangle tiling needs 1/p + 1/q + 1/r < 1.');
+    const triangleLimit = 200000;
+    // The finite-state boundary rules are also valid for unsorted parameters on these families.
+    // Small-order P=2 boundaries need different pending-edge states, so keep the old geometric corona
+    // for them rather than admit duplicate or missing stars. A small-r non-P=2 corner is retained too.
+    const automatonCovers =
+      P === 2 ? Q !== 2 && R >= 5 : Q !== 2 && R >= 3 && !(P === 4 && Q === 3 && R === 3);
     const I = [1, 0, 0, 1],
       mm = (a, b) => [
         a[0] * b[0] + a[1] * b[2],
@@ -1138,8 +1143,10 @@
                 children.push(ch);
               }
         }
-        if (2 * (total + children.length) > 40000)
-          throw Error('More than 40,000 triangles; reduce Coronas.');
+        if (2 * (total + children.length) > triangleLimit)
+          throw Error(
+            `More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`
+          );
       }
       if (children.some((x) => !x.state))
         throw Error('The triangle automaton reached an unclassified state.');
@@ -1174,13 +1181,19 @@
         return { points, center: disk(m, origin), starKey };
       });
     });
-    // An alternative R needs the triangle fan of its own polygons, not the sorted family's layers.
-    // Regular P=2 polygons split each side at its hyperbolic midpoint; alternating stars already have 2R sides.
+    // A general C-star fan begins at its requested centre. The record triangles are
+    // equivalent up to cyclic rotation, but the public fan order starts with that centre.
+    if (sort && automatonCovers && requestedR < Math.max(P, Q))
+      triangleLayers = coronaTriangleLayers(polygonLayers, false);
+    // Use the exact words when their boundary automaton covers this order. Otherwise retain
+    // geometric vertex coronas as a conservative fallback, with midpoint splitting for P=2 fans.
     let requestedLayers = polygonLayers,
       regularFan = false;
-    if (sort && requestedR !== R) {
+    if (sort && !automatonCovers) {
+      const sortedR = [P, Q, R].slice().sort((a, b) => a - b)[2];
       if (P === 2 && requestedR >= 3) {
-        requestedLayers = regularCoronaTiling(requestedR, R, layers, true);
+        // The geometric regular-polygon seed preserves the original canonical side lengths.
+        requestedLayers = regularCoronaTiling(requestedR, sortedR, layers, true);
         regularFan = true;
       } else
         requestedLayers = tileCoronaLayers(
@@ -1190,8 +1203,8 @@
         );
       triangleLayers = coronaTriangleLayers(requestedLayers, regularFan);
     }
-    if (requestedLayers.flat().length * 2 * requestedR > 40000)
-      throw Error('More than 40,000 triangles; reduce Coronas.');
+    if (requestedLayers.flat().length * 2 * requestedR > triangleLimit)
+      throw Error(`More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`);
     const triangles = triangleLayers.flat(),
       colours = checkerTriangleColours(triangles);
     if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
@@ -1204,6 +1217,7 @@
       triangles,
       polygons: requestedLayers.flat(),
       automatonRecords: records,
+      generator: sort && !automatonCovers ? 'geometric-bfs' : 'automaton',
     };
   }
   function tileCentre(poly) {
@@ -1292,16 +1306,14 @@
     if (![p, q, layers].every(Number.isInteger) || p < 3 || q < 3 || layers < 1)
       throw Error('p and q must be integers at least 3, and Coronas a positive integer.');
     if ((p - 2) * (q - 2) <= 4) throw Error('A hyperbolic {P,Q} tiling needs (p−2)(q−2)>4.');
-    const out =
-      q > p
-        ? regularCoronaTiling(p, q, layers)
-        : triangleTiling(2, q, p, layers).polygonLayers.map((layer) => layer.map((x) => x.points));
+    const triangle = triangleTiling(2, q, p, layers),
+      out = triangle.polygonLayers.map((layer) => layer.map((x) => x.points));
     if (out.reduce((n, x) => n + x.length, 0) > 20000)
       throw Error('More than 20,000 polygons; reduce Coronas.');
     return {
       polygons: out.flat(),
       layers: out,
-      branch: q > p ? 'geometric-bfs' : 'triangle-group',
+      branch: triangle.generator === 'automaton' ? 'triangle-group' : 'geometric-bfs',
     };
   }
   // Checkerboard colours are the reflection parity, propagated across shared edges from
@@ -1460,6 +1472,7 @@
     geodesicMidpoint,
     seedTessellation,
     triangleTiling,
+    tileCoronaLayers,
     regularCoronaTiling,
     regularTiling,
     bipartiteTileColours,

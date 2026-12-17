@@ -1223,8 +1223,8 @@ test('tiling parameters reject non-hyperbolic data and excessive layer counts in
     [() => H.triangleTiling(2, 3, 6, 1), /1\/p/],
     [() => H.triangleTiling(6, 3, 2, 1), /1\/p/],
     [() => H.triangleTiling(2, 3, 7, 0), /Layers|positive/],
-    [() => H.triangleTiling(5, 5, 5, 4), /40,000/],
-    [() => H.regularTiling(3, 7, 12), /20,000/],
+    [() => H.triangleTiling(5, 5, 5, 5), /200,000/],
+    [() => H.regularTiling(3, 7, 12), /200,000/],
   ];
   for (const [fn, pattern] of checks) {
     let message = '';
@@ -8171,10 +8171,9 @@ else {
         return { items: fr.exportItems().length, tex: fr.exportTikZ(), svg: fr.exportSVG() };
       });
       assert(regular.items === 29, '{7,3} three layers: ' + regular.items);
-      const regularSvgTiles = new Set(
-        [...regular.svg.matchAll(/data-tile-index="(\d+)"/g)].map((m) => m[1])
-      );
-      assert(regularSvgTiles.size === 29, 'SVG regular tile count ' + regularSvgTiles.size);
+      const regularSvgTiles = (regular.svg.match(/data-tile-kind="regular"/g) || []).length;
+      assert(regularSvgTiles === 1, 'SVG regular tiles use one batched path');
+      assert(regular.items === 29, 'the exported scene still has 29 tile items');
       if (latexCheck.status === 0) compileTikZ('hyperfig-corona-73', regular.tex);
       const triangle = await page.evaluate(() => {
         const fr = window.HyperFig;
@@ -8231,11 +8230,11 @@ else {
         'each shared triangle edge is emitted exactly once'
       );
       assert(
-        (triangle.svg.match(/data-tile-kind="triangle"/g) || []).length === 406,
+        (triangle.svg.match(/data-tile-kind="triangle"/g) || []).length === 2,
         'SVG triangle count'
       );
       assert(
-        (triangle.svg.match(/class="object tiling-edge"/g) || []).length === 686,
+        (triangle.svg.match(/class="object tiling-edge"/g) || []).length === 1,
         'SVG unique triangle-edge count'
       );
       assert(
@@ -8360,8 +8359,11 @@ else {
               r: t.r,
               triangles: t.triangles.length,
               polygons: t.polygons.length,
-              canvasTriangles: document.querySelectorAll('[data-tile-kind="triangle"]').length,
-              canvasPolygons: document.querySelectorAll('[data-tile-kind="polygon"]').length,
+              canvasTriangles: screenTileMetadata
+                .get(o.id)
+                .filter((tile) => tile.kind === 'triangle').length,
+              canvasPolygons: screenTileMetadata.get(o.id).filter((tile) => tile.kind === 'polygon')
+                .length,
               exportedTriangles: items.filter(
                 (x) => x.kind === 'tilePolygon' && x.comment.startsWith('triangle tile ')
               ).length,
@@ -8466,12 +8468,12 @@ else {
         'second fill colour is defined immediately before each filled path'
       );
       assert(
-        (out.svg.match(/fill="#1769aa" fill-opacity="0\.16"/g) || []).length === 56,
-        'first SVG fill colour and opacity'
+        (out.svg.match(/fill="#1769aa" fill-opacity="0\.16"/g) || []).length === 1,
+        'first SVG fill colour is preserved on the batched path'
       );
       assert(
-        (out.svg.match(/fill="#e08a1e" fill-opacity="0\.24"/g) || []).length === 56,
-        'second SVG fill colour and opacity'
+        (out.svg.match(/fill="#e08a1e" fill-opacity="0\.24"/g) || []).length === 1,
+        'second SVG fill colour is preserved on the batched path'
       );
       if (latexCheck.status === 0) {
         compileTikZ('hyperfig-r43-two-fills', out.tex);
@@ -8540,7 +8542,7 @@ else {
         };
       });
       assert(
-        defaults.tiles.length === 110 &&
+        defaults.tiles.length === 2 &&
           defaults.tiles.every((t) =>
             t.role === 'first'
               ? t.fill === '#000000' && t.opacity === '0.16'
@@ -8609,7 +8611,7 @@ else {
         ['second', '#0000ff', 0.4],
       ]) {
         assert(
-          custom.tiles.filter((t) => t.role === role).length === 55 &&
+          custom.tiles.filter((t) => t.role === role).length === 1 &&
             custom.tiles
               .filter((t) => t.role === role)
               .every((t) => t.fill === colour && t.opacity === String(opacity)),
@@ -8624,8 +8626,8 @@ else {
         );
         assert(
           (custom.svg.match(new RegExp(`fill="${colour}" fill-opacity="${opacity}"`, 'g')) || [])
-            .length === 55,
-          role + ' SVG fill colour and opacity'
+            .length === 1,
+          role + ' SVG fill colour and opacity on the batched path'
         );
       }
       assert(
@@ -8861,8 +8863,11 @@ else {
       await page.fill('#triP', '5');
       await page.fill('#triQ', '5');
       await page.fill('#triR', '5');
-      await page.fill('#triLayers', '4');
-      assert((await page.textContent('#triCount')).includes('40,000'), 'triangle cap shown inline');
+      await page.fill('#triLayers', '5');
+      assert(
+        (await page.textContent('#triCount')).includes('200,000'),
+        'triangle cap shown inline'
+      );
       await page.click('[data-tool="tiling"]');
       await page.click('#tilingTessellationMode');
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -14517,8 +14522,8 @@ else {
             sideLabels: domainSideLabelData(domain, dr)
               .sort((a, b) => a.side - b.side)
               .map((x) => x.text),
-            canvasTiles: paths.length,
-            svgTileArcs: paths.filter((d) => / A[\d.]/.test(d)).length,
+            canvasTiles: (screenTileMetadata.get(tiling.id) || []).length,
+            svgTileArcs: (screenTileMetadata.get(tiling.id) || []).length,
             exports: tiles.length,
             exact: tiles.every(
               (x) =>
@@ -23628,6 +23633,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
     await page.setViewportSize({ width: 1024, height: 768 });
     let ids = await reset(true);
     await page.evaluate((id) => beginTrim(id, true, []), ids.geo);
+    await round104SettleView(page);
     await clickModel([0.1, 0]);
     await clickModel([-0.15, 0]);
     let result = await page.evaluate(() => ({
@@ -23670,6 +23676,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
       openContextMenu(400, 400, ['o3']);
     });
     await page.locator('#contextMenu .ctx-item').filter({ hasText: 'Trim to segment…' }).click();
+    await round104SettleView(page);
     await clickModel([-0.25, 0]);
     await clickModel([0.05, 0]);
     assert(
@@ -25835,8 +25842,8 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
     for (const fixture of [
-      { p: 3, q: 7, layers: 8, limit: 'More than 20,000 polygons; reduce Coronas.' },
-      { p: 7, q: 3, layers: 7, limit: 'More than 40,000 triangles; reduce Coronas.' },
+      { p: 3, q: 7, layers: 7, limit: 'More than 200,000 triangles; reduce Coronas.' },
+      { p: 7, q: 3, layers: 9, limit: 'More than 200,000 triangles; reduce Coronas.' },
     ]) {
       const source = await round111RegularFixture(page, fixture.p, fixture.q, fixture.layers);
       const before = await page.evaluate(() => history.length);
@@ -26172,15 +26179,16 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
           label.firstChild.textContent === 'Coronas' && label.querySelector('input')?.value === '3'
       )
     );
-    const edge = await page
-      .locator('.tiling-tile')
-      .first()
-      .evaluate((path) => {
-        const q = path
-          .getPointAtLength(path.getTotalLength() / 2)
-          .matrixTransform(path.getScreenCTM());
-        return { x: q.x, y: q.y };
-      });
+    const edge = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'tessellation'),
+        tiles = screenPaths.get(o.id),
+        tile = tiles[Math.floor(tiles.length / 2)];
+      // Canvas paths are batched. Address an actual stored tile edge for
+      // this context-menu interaction instead of the joined path's midpoint.
+      const p = toScreen(H.tileCentre(tile)),
+        rect = $('canvas').getBoundingClientRect();
+      return { x: p.x + rect.left, y: p.y + rect.top };
+    });
     await page.mouse.click(edge.x, edge.y, { button: 'right' });
     await page.waitForSelector('[data-ctx="add-corona"]');
     assert(
@@ -30380,8 +30388,7 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
         };
       }, id);
       assert(
-        exports.cells.length === (layers === 1 ? 1 : 8) &&
-          exports.cells.every((fill) => fill === '#0000ff'),
+        exports.cells.length === 1 && exports.cells.every((fill) => fill === '#0000ff'),
         'all tiles use the selected fill colour on the current canvas: ' + exports.cells.length
       );
       const svgChecks = await page.evaluate(
@@ -30412,8 +30419,8 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
       for (const [kind, check] of Object.entries(svgChecks)) {
         assert(!check.parserError, kind + ' remains well formed');
         assert(
-          check.fillCount === check.expectedTiles &&
-            check.outlineCount === check.expectedTiles &&
+          check.fillCount === 1 &&
+            check.outlineCount === 1 &&
             check.colours.every((fill) => fill === '#0000ff') &&
             check.opacities.every((opacity) => opacity === '0.16') &&
             check.outlineFills.every((fill) => fill === 'none') &&
@@ -33562,6 +33569,267 @@ test('Round 131 isometry controls use words and wait for explicit Save', async (
       )) === 1,
       'explicit Save commits the reviewed name'
     );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+function round134CompareTileLayers(actual, expected, label) {
+  const eps = 1e-9;
+  function close(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y) <= eps;
+  }
+  function bins(tiles) {
+    const map = new Map();
+    for (const [index, tile] of tiles.entries()) {
+      const c = H.tileCentre(tile.points || tile),
+        key = Math.floor(c.x / eps) + ',' + Math.floor(c.y / eps);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push({ index, c });
+    }
+    return map;
+  }
+  function lookup(map, c, remove) {
+    const x = Math.floor(c.x / eps),
+      y = Math.floor(c.y / eps);
+    for (let i = x - 1; i <= x + 1; i++)
+      for (let j = y - 1; j <= y + 1; j++)
+        for (const [n, entry] of (map.get(i + ',' + j) || []).entries())
+          if (close(c, entry.c)) {
+            if (remove) map.get(i + ',' + j).splice(n, 1);
+            return entry.index;
+          }
+    return -1;
+  }
+  const left = bins(actual.flat()),
+    right = bins(expected.flat());
+  for (const tile of actual.flat())
+    assert(
+      lookup(left, H.tileCentre(tile.points || tile), true) >= 0,
+      label + ': duplicate tile centre'
+    );
+  assert(actual.length === expected.length, label + ': corona count');
+  for (let n = 0; n < actual.length; n++) {
+    const available = bins(expected[n]);
+    assert(
+      actual[n].length === expected[n].length,
+      `${label}: corona ${n + 1} has ${actual[n].length}/${expected[n].length} tiles`
+    );
+    for (const tile of actual[n])
+      assert(
+        lookup(available, H.tileCentre(tile.points || tile), true) >= 0,
+        `${label}: unmatched tile in corona ${n + 1}`
+      );
+    assert(
+      [...available.values()].every((entries) => !entries.length),
+      `${label}: missing tiles in corona ${n + 1}`
+    );
+  }
+}
+test('Round 134 every requested unsorted corona chooses a verified generator and matches geometric BFS through corona five', () => {
+  const assertEqual = (a, b, message) => assert(a === b, message);
+  function permutations(a) {
+    const out = [];
+    function visit(prefix, rest) {
+      if (!rest.length) {
+        out.push(prefix);
+        return;
+      }
+      for (let i = 0; i < rest.length; i++)
+        visit(prefix.concat(rest[i]), rest.slice(0, i).concat(rest.slice(i + 1)));
+    }
+    visit([], a);
+    return out;
+  }
+  const automatic = new Set(
+    [
+      '2,3,7',
+      '2,4,5',
+      '2,3,8',
+      '3,3,4',
+      '3,4,3',
+      '4,3,5',
+      '4,5,3',
+      '5,3,4',
+      '5,4,3',
+      '3,4,5',
+      '3,5,4',
+      '4,4,4',
+    ].map((key) => `(${key})`)
+  );
+  const counts = new Map();
+  for (const triple of [
+    [2, 3, 7],
+    [2, 4, 5],
+    [3, 3, 4],
+    [2, 3, 8],
+    [3, 4, 5],
+    [4, 4, 4],
+  ])
+    for (const [P, Q, R] of permutations(triple)) {
+      const got = H.triangleTiling(P, Q, R, 5),
+        key = `(${P},${Q},${R})`,
+        expectedGenerator = automatic.has(key) ? 'automaton' : 'geometric-bfs';
+      assertEqual(
+        got.generator,
+        expectedGenerator,
+        `${key}: wrong generator for the independently verified state domain`
+      );
+      counts.set(expectedGenerator, (counts.get(expectedGenerator) || 0) + 1);
+      const seed = got.polygonLayers[0][0],
+        expected = H.tileCoronaLayers(
+          { points: seed.points, center: H.C() },
+          P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P)),
+          5
+        );
+      assertEqual(seed.points.length, P === 2 ? R : 2 * R, `${key}: wrong central polygon fan`);
+      round134CompareTileLayers(got.polygonLayers, expected, key);
+    }
+  assertEqual(counts.get('automaton'), 19, JSON.stringify([...counts]));
+  assertEqual(
+    counts.get('geometric-bfs'),
+    17,
+    'seventeen deliberately retained small-order geometric boundaries'
+  );
+  for (const [p, q, layers, expectedGenerator] of [
+    [3, 7, 5, 'geometric-bfs'],
+    [4, 5, 5, 'geometric-bfs'],
+    [5, 4, 5, 'triangle-group'],
+    [3, 8, 5, 'geometric-bfs'],
+  ]) {
+    const got = H.regularTiling(p, q, layers),
+      expected = H.regularCoronaTiling(p, q, layers, true);
+    assertEqual(got.branch, expectedGenerator, `{${p},${q}} generator`);
+    round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
+  }
+});
+
+test('Round 134 placed-tiling rendering batches paths and reads canvas size once', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await round104SettleView(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const results = [];
+    for (const { triangle, p, q, r } of [
+      { triangle: true, p: 2, q: 3, r: 7 },
+      { triangle: false, p: 7, q: 3, r: null },
+      { triangle: false, p: 3, q: 7, r: null },
+    ]) {
+      await page.click('[data-tool="tiling"]');
+      await page.click(triangle ? '#tilingTrianglesMode' : '#tilingTessellationMode');
+      const cases = [];
+      for (const layers of [5, 6, 7]) {
+        await page.click('[data-tool="tiling"]');
+        await page.click(triangle ? '#tilingTrianglesMode' : '#tilingTessellationMode');
+        await page.evaluate(() => setToolOptionsOpen(true));
+        await page.locator(triangle ? '#triP' : '#tessP').waitFor({ state: 'visible' });
+        await page.keyboard.press('Control+a');
+        await page.keyboard.press('Delete');
+        if (triangle) {
+          if (r) {
+            for (const [id, value] of [
+              ['triP', p],
+              ['triQ', q],
+              ['triR', r],
+            ])
+              await page.locator('#' + id).fill(String(value));
+            await page.selectOption('#triColour', 'checkerboard');
+          } else {
+            await page.locator('#triP').fill(String(p));
+            await page.locator('#triQ').fill(String(q));
+            await page.locator('#triR').fill(String(r));
+          }
+          await page.locator('#triLayers').fill(String(layers));
+          await round104SettleView(page);
+          await page.click('#triPlaceCentre');
+        } else {
+          await page.locator('#tessP').fill(String(p));
+          await page.locator('#tessQ').fill(String(q));
+          await page.locator('#tessLayers').fill(String(layers));
+          await round104SettleView(page);
+          await page.click('#tessPlaceCentre');
+        }
+        await page.waitForFunction(() => tool === 'select');
+        const sample = await page.evaluate(
+          async ({ triangle, layers }) => {
+            const timings = [];
+            for (let run = 0; run < 3; run++) {
+              const rect = Element.prototype.getBoundingClientRect;
+              let reads = 0;
+              Element.prototype.getBoundingClientRect = function (...args) {
+                reads++;
+                return rect.apply(this, args);
+              };
+              const start = performance.now();
+              render();
+              const ms = performance.now() - start;
+              Element.prototype.getBoundingClientRect = rect;
+              timings.push({ ms, reads });
+            }
+            const o = state.objects.find(
+                (o) => o.type === (triangle ? 'triangleTiling' : 'tessellation')
+              ),
+              r = resolve(o.id),
+              centre = triangle
+                ? H.tileCentre(r.tiling.triangles[0].points)
+                : H.tileCentre(r.tessellation.polygons[0]),
+              hit = tilingTileAtPoint(o.id, toScreen(centre), triangle ? 'triangle' : 'regular'),
+              paths = document.querySelectorAll('#sceneLayer .tiling-tile').length,
+              edges = document.querySelectorAll('#sceneLayer .tiling-edge').length;
+            return { timings, paths, edges, hit, branches: screenPaths.get(o.id).length };
+          },
+          { triangle, layers }
+        );
+        cases.push({ layers, ...sample });
+      }
+      results.push({ triangle, p, q, r, cases });
+    }
+    for (const { triangle, cases } of results) {
+      for (const { layers, timings, paths, edges, branches, hit } of cases) {
+        const times = timings.map((x) => x.ms).sort((a, b) => a - b),
+          median = times[1];
+        assert(
+          timings.every((x) => x.reads > 0 && x.reads <= 2),
+          `${triangle ? 'triangle' : 'regular'}/${layers}: rectangle reads ${JSON.stringify(timings)}`
+        );
+        assert(
+          (triangle ? paths <= 3 : paths <= 2) && edges <= 2,
+          'tiling paths are batched by role rather than emitted per tile'
+        );
+        assert(
+          branches > 1 &&
+            hit &&
+            hit.kind === (triangle ? 'triangle' : 'regular') &&
+            hit.index === 0,
+          'individual tile identity remains available by geometric hit testing'
+        );
+        if (layers === 6)
+          assert(median < 150, `${triangle ? 'triangle' : 'regular'} 6 coronas: ${median} ms`);
+        if (layers === 7)
+          assert(median < 400, `${triangle ? 'triangle' : 'regular'} 7 coronas: ${median} ms`);
+      }
+      const ratio =
+        cases[1].timings.map((x) => x.ms).sort((a, b) => a - b)[1] /
+        cases[0].timings.map((x) => x.ms).sort((a, b) => a - b)[1];
+      assert(ratio < 4, `6/5 corona ratio must be linear-ish: ${ratio}`);
+    }
+    console.log('  Round 134 render samples: ' + JSON.stringify(results));
+    const motion = await page.evaluate(() => {
+      const old = { ...state.view };
+      const t = performance.now();
+      state.view.cx += 0.005;
+      state.view.cy -= 0.003;
+      render();
+      const panMs = performance.now() - t;
+      state.view.scale *= 1.08;
+      render();
+      state.view = old;
+      return { panMs, paths: document.querySelectorAll('#sceneLayer .tiling-tile').length };
+    });
+    assert(motion.panMs < 400, 'the final tiling pans and zooms without a long render');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

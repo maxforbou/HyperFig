@@ -271,11 +271,13 @@ function pointInDrawnPolygon(p, pts) {
 }
 // The click's screen position in the canvas, and the object the picking rule gives there (null for empty canvas).
 function pickFromEvent(ev) {
+  invalidateCanvasSize();
   const r = $('canvas').getBoundingClientRect(),
     p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
   return { id: pickAtScreenPoint(p), p };
 }
 function polygonVertexAtEvent(polygon, ev) {
+  invalidateCanvasSize();
   const rect = $('canvas').getBoundingClientRect(),
     p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
   return pickCandidatesAtScreenPoint(p).find(
@@ -600,9 +602,25 @@ function fmt(n) {
 function message(s, error = false) {
   toolInstruction(s, error);
 }
+let canvasSizeCache = null,
+  canvasRenderDepth = 0;
+function invalidateCanvasSize() {
+  canvasSizeCache = null;
+}
 function size() {
-  const r = $('canvas').getBoundingClientRect();
-  return { w: Math.max(1, r.width), h: Math.max(1, r.height) };
+  if (!canvasRenderDepth) invalidateCanvasSize();
+  if (!canvasSizeCache) {
+    const r = $('canvas').getBoundingClientRect();
+    // Screen conversion is frequent inside render loops. Cache both dimensions and
+    // origin until ResizeObserver (or the next render) invalidates this frame's box.
+    canvasSizeCache = {
+      w: Math.max(1, r.width),
+      h: Math.max(1, r.height),
+      left: r.left,
+      top: r.top,
+    };
+  }
+  return canvasSizeCache;
 }
 function stopCentreAnimation() {
   if (centreAnimation) cancelAnimationFrame(centreAnimation);
@@ -686,6 +704,7 @@ function centreOnSelection() {
 }
 function centreOnCursor() {
   if (!lastPointer || textEditor || document.querySelector('dialog[open]')) return false;
+  invalidateCanvasSize();
   const r = $('canvas').getBoundingClientRect();
   if (lastPointer.x < 0 || lastPointer.y < 0 || lastPointer.x > r.width || lastPointer.y > r.height)
     return false;
@@ -768,6 +787,7 @@ function fitView() {
   return true;
 }
 function maintainFit() {
+  invalidateCanvasSize();
   const { w, h } = size();
   if (w < 2 || h < 2) return;
   const changed = w !== lastSize.w || h !== lastSize.h;
@@ -777,6 +797,7 @@ function maintainFit() {
     clampPan();
     schedule();
   }
+  if (lastPointer && toolNeedsPointInput()) updatePickerHover(lastPointer);
 }
 function chartPoint(z) {
   return state.view.model === 'disk'
