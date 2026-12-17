@@ -31095,6 +31095,13 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
     for (const z of [H.C(0.6, 0), H.C(), H.C(0, 0.6)]) await click(z);
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'measure'));
     await page.click('#tab-selection');
+    await page.waitForFunction(() => {
+      const measurement = state.objects.find((o) => o.type === 'measure');
+      return (
+        measurement && selected.has(measurement.id) && document.getElementById('rightAngleMark')
+      );
+    });
+    await round104SettleView(page);
     assert(
       (await page.locator('#rightAngleMark').inputValue()) === 'square',
       'new angles default to square'
