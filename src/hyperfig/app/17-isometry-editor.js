@@ -297,18 +297,9 @@ function isometryCreatorClick(ev) {
         );
       c.refs.push(id);
     }
-    const first = objectById(c.refs[0]);
-    let complete =
-      (c.mode === 'reflect' && isometryCreatorReady()) ||
-      (c.mode === 'pair' && c.refs.length === 4);
-    if (c.mode === 'rotate')
-      complete = (c.refs.length >= 3 && !c.useTyped) || (c.refs.length === 1 && c.useTyped);
-    if (c.mode === 'parabolic')
-      complete = (c.refs.length >= 3 && !c.useTyped) || (c.refs.length === 1 && c.useTyped);
-    if (c.mode === 'translate' || c.mode === 'glide')
-      complete = first?.type === 'point' ? c.refs.length === 2 : c.refs.length === 1 && c.useTyped;
-    if (complete) saveIsometryCreator();
-    else refreshIsometryCreatorUI();
+    // A complete reference set is only a candidate. Let the user review the
+    // generated name and units before committing through the advertised Save.
+    refreshIsometryCreatorUI();
   } catch (e) {
     c.error = e.message;
     refreshIsometryCreatorUI();
@@ -329,7 +320,7 @@ function refreshIsometryCreatorUI() {
     b.title = meta.label;
     b.setAttribute('aria-label', meta.label);
     b.setAttribute('aria-pressed', String(mode === c.mode));
-    b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><text x="10" y="14" text-anchor="middle" font-size="13" fill="currentColor">${meta.icon}</text></svg>`;
+    b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><text x="10" y="14" text-anchor="middle" font-size="13" fill="currentColor">${meta.icon}</text></svg><span class="iso-type-name">${meta.label}</span>`;
     b.onclick = () => {
       const edit = c.editId;
       beginIsometryCreator(mode, edit && objectById(edit)?.mode === mode ? edit : null);
