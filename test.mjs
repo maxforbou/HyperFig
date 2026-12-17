@@ -31121,6 +31121,9 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
       'canvas shows one three-point square'
     );
     await page.selectOption('#rightAngleMark', 'arc');
+    await page.waitForFunction(
+      () => state.objects.find((o) => o.type === 'measure')?.rightAngleMark === 'arc'
+    );
     const override = await page.evaluate(async () => {
       const o = state.objects.find((o) => o.type === 'measure'),
         squareItems = annotationItems(o, state.view.model, true);
@@ -32841,6 +32844,11 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
         await round124Click(page, H.C(0, 1));
         await round124Click(page, H.C(0, 1));
       }
+      await page.waitForFunction(
+        () =>
+          tool === 'select' &&
+          state.objects.some((o) => o.type === 'coordinateGrid' && selected.has(o.id))
+      );
       const grid = await page.evaluate(() => ({
         id: state.objects.filter((o) => o.type === 'coordinateGrid').at(-1).id,
         selected: [...selected],
