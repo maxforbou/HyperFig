@@ -21281,7 +21281,7 @@ else {
     const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
     assert(changelog.startsWith('# Changelog'), 'the file has users as its audience');
     assert(
-      changelog.indexOf('## [Unreleased]') < changelog.indexOf('## [1.0.0] - 2026-12-15'),
+      changelog.indexOf('## [Unreleased]') < changelog.search(/^## \[\d+\.\d+\.\d+\] - \d{4}-\d{2}-\d{2}$/m),
       'Unreleased comes before dated versions'
     );
     for (const heading of ['### Added', '### Changed', '### Fixed'])
