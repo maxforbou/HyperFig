@@ -11,7 +11,7 @@ authors:
     given-names: "Maxime"
 license: MIT
 version: "1.0.0"
-date-released: "2026-12-15"
+date-released: "2026-12-17"
 repository-code: "https://github.com/maxforbou/HyperFig"
 keywords:
   - hyperbolic geometry

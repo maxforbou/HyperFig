@@ -6,42 +6,25 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-17
+
+First stable release. HyperFig adds a figure bank for illustrating isometries, hidden helper points with in-place
+editing of figures and groups, construction previews for every tool, Save As with editable SVG, readable TikZ,
+and counterclockwise angle measurement; HyperTrig typesets its figures in KaTeX and gives closed-form formulas from named inputs. Geodesics are directed, tilings and grids are draggable and fast to preview, and generalized-triangle figures size their right-angle marks and place their labels for print; a trigonometry cheat sheet accompanies the apps. Two public beta passes and a full
+review preceded it.
+
 ### Added
 
+- A two-page trigonometry cheat sheet for generalized triangles (`cheatsheet/generalized-triangles.pdf`, with LaTeX source and HyperFig-drawn figures), linked from the README.
 - HyperTrig accepts three named or mixed named/numeric inputs and shows closed-form solutions from the same generalized-triangle laws, without a numerical solve or drawing. It supports all ten patterns and crossed sign conventions, exact numeric expressions, Greek/subscripted names, dependency-ordered KaTeX, per-formula LaTeX copying, fully substituted forms, and both SSA-type branches with explicit conditions.
 - Angle measurements at π/2 within 10⁻⁹ now use a three-point square with legs 0.7 times their arc radius by default, with a saved per-measurement square/arc override and matching canvas, SVG, editable SVG, PNG, print and TikZ output. Generalized triangles show the corresponding squares at right I vertices and both feet of every U truncating perpendicular in HyperFig, HyperTrig and their labelled diagrams; the Gtir Right-angle marks toggle controls them without changing numerical labels.
 - Generalized-triangle measurement labels are centred on their computed model positions, with angle, side and common-perpendicular defaults derived from arc geometry and the painted font scale. Crowded and crossed figures search both arc-normal directions around nearby candidates, preserve dragged offsets, and export the same placement to canvas, SVG, PNG, print/PDF and TikZ. HyperTrig uses matching labels in both models.
 - Crossed HyperFig generalized-triangle U-foot squares now follow the finite common perpendicular and polygon side into the lobe containing that foot, including after controller transforms and legacy-scene recovery. The configured radius is preserved even when a very small crossed lobe cannot contain the full square.
 - Generalized triangles now show crossed identities in the figure’s own positive angles, common-perpendicular lengths and side lengths. The plain-law substitution flips cosh at the geometric crossed vertex and C for every side, with finite-only equations after ideal vertices; plain identities and solvers remain unchanged.
-
 - Generalized-triangle TikZ keeps the exact canvas model centre in natural-scale and computed-width output across all four models; paper font scaling affects collision and crop bounds only. Crossed and plain region fills use the same effective colour and opacity in TikZ, SVG and PNG.
-### Changed
-- HyperTrig simplifies symbolic formulas to the documented cosine, sine and side-law notation, typesets inverse-hyperbolic operators and dependency labels with KaTeX, gives explicit sign-domain conditions, and handles rotated and reflected patterns as well as the canonical names.
-- Geodesics are directed from the first defining point P to the second Q, with arrowheads on construction and orientation-sensitive tools, literal point-name hints, and positive translations moving P→Q. Legacy scenes migrate their signed translation and point-at-distance expressions so existing figures keep their positions, while Fermi grids and reflections retain their geometry.
-- Coordinate-grid controls now use words that vary with the grid: Radius step, Circles, Rays and Start angle; Offset step, Step along axis/horocycle, Offsets or Horocycles per side, and Cross-geodesics or Geodesics per side. Object inspectors, context menus and documentation use the same labels without symbolic abbreviations.
-- Tilings, coordinate grids and one-shot triangle-group surfaces return to Select after a successful build, leaving the new object selected. Polar/Fermi/horocyclic inputs debounce typed expressions but update number spinners immediately, with shared geometry caches for previews and completed objects.
-- Large tiling previews update more quickly without dropping outlines or reducing placed-figure detail, including four {2,3,7} coronas.
-
-### Added
 - Direct regular and triangle tilings have live centre and direction points. Their geometry follows defining-point dragging, coexists with dragging other objects and supports ordinary pan/undo behaviour.
 - Band-model grids and other curved paths use explicit circle and geodesic equations, adaptive 0.3-pixel screen-space subdivision and visible-chart clipping, with matching canvas, SVG, PDF and TikZ samples. Numerical helpers expose the exact circle residual, band distance and positive-root geodesic formulas.
-
 - Generalized-triangle right-angle markers keep nominal size on long sides but cap each leg or short angle arc at 40% of either incident drawn side. Measurement labels now keep a visible 0.6 mm box clearance from sides, angle arcs and right-angle squares, on canvas and in every export.
-### Fixed
-
-- HyperTrig now prints compound powers and expanded definitions with correct LaTeX precedence, refreshes symbolic formulas immediately when any defining mode or field changes, hides the numeric empty-solutions message when symbolic formulas are present, and names SSA roots by their +/- branch. Numeric-symbolic branches must satisfy the unsquared law and the realizability conditions. Validity conditions use reader-facing quantities and discard redundant bounds. HyperFig names its isometry types and waits for explicit Save before committing a new isometry.
-- Stick figures keep their hidden defining points hidden during ordinary selection; clicking, dragging, transforming and deleting any part acts on the whole figure, with only Edit figure points revealing joints. Repeated translations can reselect the intended axis through a copied group and compose numerically by distance, including undo/redo.
-- Generalized-triangle labels use actual typeset extents and avoid other labels, angle arcs, I-vertex and U-foot right-angle squares, and full-carrier crossing points with identical placement on canvas and in exports, while preserving centre equality in natural and computed-width TikZ.
-- Crossed generalized triangles now have one consistent fill over both lobes in HyperFig and HyperTrig exports. Every displayed crossed side value is the positive measured polygon length in the Solutions table, diagrams, measurement and Objects panels, and all exports; solver signs remain internal.
-
-## [1.0.0] - 2026-12-15
-
-First stable release. HyperFig adds a figure bank for illustrating isometries, hidden helper points with in-place
-editing of figures and groups, construction previews for every tool, Save As with editable SVG, readable TikZ,
-and counterclockwise angle measurement; HyperTrig typesets its figures in KaTeX. Two public beta passes and a full
-review preceded it.
-
-### Added
 - HyperFig's test runner now emits one GitHub Actions error annotation with an escaped, bounded message per failing test and a final pass/fail notice. CI-sensitive reflection and domain-filling checks now wait for their actual object and render states.
 - Added hidden, unlabelled helper points by default for construction clicks on empty space, faint selected/hovered defining-point handles for editing, Show point with consecutive naming, and a persistent **New helper points: hidden (default) / shown** setting. Intentional points and saved-scene visibility and labels remain unchanged, and helpers never export.
 - Added **Delete point, keep dependents** to point context menus: direct constructions retain fixed positions, circles remain editable by centre and radius, and one Undo restores every removed link.
@@ -64,6 +47,12 @@ review preceded it.
 - Added a grouped bibliography and cited Hodgson–Weeks for the finite systole-search bound.
 
 ### Changed
+
+- HyperTrig simplifies symbolic formulas to the documented cosine, sine and side-law notation, typesets inverse-hyperbolic operators and dependency labels with KaTeX, gives explicit sign-domain conditions, and handles rotated and reflected patterns as well as the canonical names.
+- Geodesics are directed from the first defining point P to the second Q, with arrowheads on construction and orientation-sensitive tools, literal point-name hints, and positive translations moving P→Q. Legacy scenes migrate their signed translation and point-at-distance expressions so existing figures keep their positions, while Fermi grids and reflections retain their geometry.
+- Coordinate-grid controls now use words that vary with the grid: Radius step, Circles, Rays and Start angle; Offset step, Step along axis/horocycle, Offsets or Horocycles per side, and Cross-geodesics or Geodesics per side. Object inspectors, context menus and documentation use the same labels without symbolic abbreviations.
+- Tilings, coordinate grids and one-shot triangle-group surfaces return to Select after a successful build, leaving the new object selected. Polar/Fermi/horocyclic inputs debounce typed expressions but update number spinners immediately, with shared geometry caches for previews and completed objects.
+- Large tiling previews update more quickly without dropping outlines or reducing placed-figure detail, including four {2,3,7} coronas.
 - Ordered angle measurements sweep counterclockwise from the first choice around the vertex, including three-point and vertex-plus-curves routes. The same sector drives canvas and TikZ arcs; new scenes store `angleOrder: "ccw"`, while old scenes without it keep their previous sector. Automatic two-curve and bulk polygon-interior measurements retain their interior angles.
 - Renamed Paste to `Paste at cursor` throughout the UI and docs. Its Edit and context actions begin ghost placement at the last canvas anchor instead of silently pasting at the copied coordinates. Paste in place remains distinct.
 - Custom measurement Labels follow the name/value toggle: `α = value` when enabled, and `α` alone when disabled, while preserving decimal or exact formatting on screen and in TikZ. Choosing a HyperTrig preset keeps the first Data field visible.
@@ -77,6 +66,11 @@ review preceded it.
 - Replaced browser-reserved New/TikZ promises with Alt/Option+N and Ctrl/Cmd+Shift+E, and made the generalized-triangle diagram a compact collapsible canvas panel.
 
 ### Fixed
+
+- HyperTrig now prints compound powers and expanded definitions with correct LaTeX precedence, refreshes symbolic formulas immediately when any defining mode or field changes, hides the numeric empty-solutions message when symbolic formulas are present, and names SSA roots by their +/- branch. Numeric-symbolic branches must satisfy the unsquared law and the realizability conditions. Validity conditions use reader-facing quantities and discard redundant bounds. HyperFig names its isometry types and waits for explicit Save before committing a new isometry.
+- Stick figures keep their hidden defining points hidden during ordinary selection; clicking, dragging, transforming and deleting any part acts on the whole figure, with only Edit figure points revealing joints. Repeated translations can reselect the intended axis through a copied group and compose numerically by distance, including undo/redo.
+- Generalized-triangle labels use actual typeset extents and avoid other labels, angle arcs, I-vertex and U-foot right-angle squares, and full-carrier crossing points with identical placement on canvas and in exports, while preserving centre equality in natural and computed-width TikZ.
+- Crossed generalized triangles now have one consistent fill over both lobes in HyperFig and HyperTrig exports. Every displayed crossed side value is the positive measured polygon length in the Solutions table, diagrams, measurement and Objects panels, and all exports; solver signs remain internal.
 - Corrected surface side pairings: the default reversed-endpoint maps are holomorphic and hyperbolic, while a flipped custom pair is anti-holomorphic. Group words, lifts, coronas, vertex-cycle validation and type reporting now use those resolved maps.
 - Right-clicking a polygon interior now opens its context menu, and right-clicking with Polygon active no longer creates a point.
 - Canvas scrollbars now use native-looking rectangular handles over flat, square-ended tracks in both themes, without slider artifacts at the ends.
@@ -122,6 +116,7 @@ review preceded it.
 ## [0.9.0] - 2026-12-11
 
 ### Added
+
 - Added labelled generalized-triangle diagrams, with field/feature highlighting and all plain and crossed variants.
 - Added live ghost previews and Place at centre for every click-to-place construction.
 - Added four Group action sources: known surfaces, custom gluing, Reflection {P,Q}, and Reflection (p,q,r).
@@ -131,12 +126,14 @@ review preceded it.
 - Added a persistent Unsnap control, scrollbars, and a collapsible inspector.
 
 ### Changed
+
 - Restructured the Group action tool and its prompts so only relevant options are shown.
 - Made the tool-options strip grow to fit its contents and moved construction prompts and errors into it.
 - Improved menu hit targets, narrow-window layouts, and the readability of hyperbolic tool icons.
 - Distinguished ordinary objects, group members, construction curves, and measurements more clearly through styling and selection.
 
 ### Fixed
+
 - Corrected Mac shortcut symbols, Option-drag wording, diagram control overlap, labels touching construction lines, and clipped diagram extensions.
 - Fixed automatic distance measurements waiting for the intended Enter/Escape or third-point action.
 - Fixed tooltips, status messages, object row selection, and inspector controls becoming stale after edits.
@@ -146,6 +143,7 @@ review preceded it.
 ## [0.8.0] - 2026-12-10
 
 ### Added
+
 - Added triangle-group surface presentations through genus 7, with alias-specific linked tilings.
 - Added Wiman, Picard, Bring, and standard regular-polygon domain choices.
 - Added angled rays, extension of segments and rays, and geodesic/arc trimming.
@@ -153,11 +151,13 @@ review preceded it.
 - Added an explicit Abandon action for the autosave restore banner.
 
 ### Changed
+
 - Moved Wiman domains into the Triangle surface choices and kept older saved presets readable.
 - Made ordinary construction curves black by default and left existing saved styles unchanged.
 - Improved scrolling, context menus, tool requirements, and ideal-point placement.
 
 ### Fixed
+
 - Fixed full circles and near-antipodal arcs in SVG output.
 - Fixed object-list selection and stale selection inspectors.
 - Fixed custom polygon trim and angle-input interactions.
@@ -166,6 +166,7 @@ review preceded it.
 ## [0.7.0] - 2026-12-08
 
 ### Added
+
 - Added fundamental-domain creation from custom side pairings and named reflection groups.
 - Added complete vertex coronas, tiled-domain clipping, wrapped geodesics, and group orbits.
 - Added editable side numbers, arrows, ticks, and angle marks for paper output.
@@ -173,11 +174,13 @@ review preceded it.
 - Added scene export with LaTeX packages and user-defined macros preserved across SVG and TikZ routes.
 
 ### Changed
+
 - Made group selection and editing operate on the intended whole group or individual member.
 - Kept tessellations invariant under the selected domain's group and aligned them with its tiling.
 - Improved offline help, shortcuts, and the distinction between linked and independent objects.
 
 ### Fixed
+
 - Fixed half-plane boundary ideal points, duplicate polygon vertices, and failed constructions leaving invalid objects.
 - Fixed near-diameter and diameter geodesics in TikZ export.
 - Corrected linked-group references after duplication, trimming, deletion, and undo.
@@ -186,6 +189,7 @@ review preceded it.
 ## [0.6.0] - 2026-12-07
 
 ### Added
+
 - Added exact parameter sliders, animation, and frame-archive export.
 - Added the exponential band model and the ability to change models without rebuilding a figure.
 - Added PNG export, clipboard actions, share links, and browser autosave with a restore banner.
@@ -193,12 +197,14 @@ review preceded it.
 - Added snapping previews and constrained-point feedback.
 
 ### Changed
+
 - Let exact angle input infer ideal vertices and right angles instead of requiring extra boxes.
 - Reduced exact multiples of pi consistently in HyperTrig input, identities, drawings, and exports.
 - Redrew hyperbolic tool icons and clarified their names and keyboard shortcuts.
 - Kept measured labels draggable in model coordinates and followed by their constructions.
 
 ### Fixed
+
 - Hardened construction, undo, model switching, and selection against invalid and duplicate objects.
 - Fixed autosave failures being reported instead of crashing editing.
 - Fixed wheel/pan behaviour and compact parameter and style panels.
@@ -207,69 +213,82 @@ review preceded it.
 ## [0.5.0] - 2026-12-07
 
 ### Added
+
 - Added saved isometry creation and application, including composition, inverse, and half-plane/disk matrix charts.
 - Added live solved-figure placement for generalized triangles.
 - Added a standalone HyperTrig page with crossed solutions, identities, SVG, and TikZ export.
 - Added Open in HyperFig hand-offs carrying the current triangle and its exact input formulas.
 
 ### Changed
+
 - Improved linked-image editing, matrix-chart validation, and multiple-solution selection.
 - Kept generalized-triangle inputs and HyperFig/HyperTrig notation consistent.
 
 ### Fixed
+
 - Corrected generalized-triangle labels, linked measurements, and export integration.
 - Fixed supplementary-angle suggestions when only a crossed figure exists.
 
 ## [0.4.0] - 2026-12-07
 
 ### Added
+
 - Added generalized triangles using triangles, quadrilaterals, pentagons, and right-angled hexagons, including ideal and crossed cases.
 - Added the identities used by each construction and editable exact angle/distance inputs.
 - Added polar, Fermi, and horocyclic coordinate grids linked to their defining objects.
 - Added independent fills and dual colouring for (p,q,r) tilings.
 
 ### Changed
+
 - Renamed HyperDraw to HyperFig and standardized natural-logarithm notation as log.
 - Grouped the offline documentation around tools and regular figures.
 
 ### Fixed
+
 - Corrected tiling polygon sizes and edge matching.
 - Corrected triangle labels, generalized-hexagon sides, and quantity placement.
 
 ## [0.3.0] - 2026-12-06
 
 ### Added
+
 - Added angle units in radians, degrees, and multiples of pi, with exact quantities when possible.
 - Added draggable measurement values, per-angle arc radii, and angle-label positions that follow their figures.
 - Added {P,Q} and (p,q,r) tilings with complete corona layers and exportable outlines.
 
 ### Changed
+
 - Kept measurement labels at physical paper size independent of figure scaling.
 - Made exact values available in readouts, fields, SVG, and TikZ consistently.
 
 ### Fixed
+
 - Fixed arcs using the wrong angular sector and full-circle midpoint paths turning into lemons.
 - Prevented arbitrary input expressions from breaking angle and measurement rendering.
 
 ## [0.2.0] - 2026-12-06
 
 ### Added
+
 - Added standalone TikZ documents and reusable `hyperfig.sty` pictures with semantic drawing macros.
 - Added natural-size and explicit-width exports, cropped figures with margins, SVG export, and print/PDF output.
 - Added scene Save/Open as JSON and a searchable offline reference.
 - Added vertex-corona layers and triangle-group tiling conventions.
 
 ### Changed
+
 - Kept labels outside the geometry clipping scope so they remain visible in cropped exports.
 - Made tool- and mode-specific export choices disable irrelevant dialog controls.
 
 ### Fixed
+
 - Fixed clipped bounding boxes and label placement in cropped SVG and TikZ output.
 - Made TeX comment line endings safe across export options.
 
 ## [0.1.0] - 2026-12-05
 
 ### Added
+
 - Added a single-file, offline hyperbolic-geometry editor using Poincaré disk, Klein disk, and upper half-plane models.
 - Added linked exact constructions for points, geodesics, segments, rays, perpendiculars, angle bisectors, polygons, circles, hypercycles, and horocycles.
 - Added draggable constructions, undo/redo, styles, layers, and persistent scene structure.
