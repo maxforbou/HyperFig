@@ -12298,8 +12298,12 @@ else {
         await page.click('[data-tool="newIsometry"]');
       await page.click(`[data-iso-mode="${name}"]`);
     };
-    const latest = () =>
-      page.evaluate(() => HyperFig.state.objects.filter((o) => o.type === 'isometry').at(-1)?.id);
+    const latest = async () => {
+      if (await page.locator('#isoCreatorSave').isVisible()) await page.click('#isoCreatorSave');
+      return page.evaluate(
+        () => HyperFig.state.objects.filter((o) => o.type === 'isometry').at(-1)?.id
+      );
+    };
     const map = (id, z) =>
       page.evaluate(([id, z]) => ISO.apply(resolve(id).transform, H.C(...z)), [id, z]);
     try {
@@ -12318,14 +12322,31 @@ else {
       await mode('reflect');
       await clickId(ids.A);
       await clickId(ids.B);
-      let id = await latest(),
-        expected = await page.evaluate(
-          ([iso, z]) => {
-            const axis = resolve(objectById(iso).parents[0]).geo;
-            return H.reflectPoint(H.C(...z), axis);
-          },
-          [id, [0.1, 0.15]]
-        );
+      assert(
+        (await page.getAttribute('#toolStrip', 'data-tool')) === 'newIsometry',
+        'construction remains pending until Save'
+      );
+      assert(
+        (await page.evaluate(
+          () => HyperFig.state.objects.filter((o) => o.type === 'isometry').length
+        )) === 0,
+        'no isometry is committed before Save'
+      );
+      await page.fill('#isoCreatorName', 'Reviewed mirror');
+      // The latest helper performs the separately advertised Save action.
+      let id, expected, reviewed;
+      id = await latest();
+      reviewed = await page.evaluate(
+        () => HyperFig.state.objects.find((o) => o.type === 'isometry')?.label
+      );
+      assert(reviewed === 'Reviewed mirror', 'the name is reviewed before Save');
+      expected = await page.evaluate(
+        ([iso, z]) => {
+          const axis = resolve(objectById(iso).parents[0]).geo;
+          return H.reflectPoint(H.C(...z), axis);
+        },
+        [id, [0.1, 0.15]]
+      );
       near(await map(id, [0.1, 0.15]), expected, 'two-point reflection');
 
       ids = await page.evaluate(() => {
@@ -12515,8 +12536,12 @@ else {
           .filter((o) => o.type === 'isometry')
           .map((o) => ({ id: o.id, mode: o.mode }))
       );
-    const latest = () =>
-      page.evaluate(() => HyperFig.state.objects.filter((o) => o.type === 'isometry').at(-1)?.id);
+    const latest = async () => {
+      if (await page.locator('#isoCreatorSave').isVisible()) await page.click('#isoCreatorSave');
+      return page.evaluate(
+        () => HyperFig.state.objects.filter((o) => o.type === 'isometry').at(-1)?.id
+      );
+    };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -12628,10 +12653,11 @@ else {
       count = (await defs()).length;
       await mode('pair');
       for (const k of ['A', 'B', 'Ap', 'Bp']) await clickId(ids[k]);
+      await page.click('#isoCreatorSave');
       assert(
         (await defs()).length === count &&
           (await page.textContent('#toolInstruction')).includes('Distance mismatch'),
-        'pair mismatch warns without saving'
+        'pair mismatch warns on Save without saving'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -27278,8 +27304,12 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
         name === 'hypercycle' ? ids.geo : name === 'horocycle' ? ids.ideal : ids.point
       );
       await page.mouse.click(first.x, first.y);
+      await round104SettleView(page);
       await round115Cursor(page, name === 'geodesic' ? ids.nearA : ids.other);
-      await page.waitForSelector(`[data-preview="${mode}"]`, { state: 'attached' });
+      await page.waitForFunction((mode) => {
+        const node = document.querySelector(`[data-preview="${mode}"]`);
+        return node && (mode === 'horocycle' || (node.getAttribute('d') || '').trim().length > 0);
+      }, mode);
       await page.keyboard.press('m');
       await page.waitForFunction(
         () => state.view.model === 'klein' && !document.querySelector('[data-preview]')
@@ -29019,6 +29049,7 @@ async function round122Fixture(page, kind, model) {
   await round122ClickObject(page, setup.centre);
   const endpoint = await page.evaluate((id) => objectById(id).parents[0], setup.axis);
   await round122ClickObject(page, endpoint);
+  await page.click('#isoCreatorSave');
   try {
     await page.waitForFunction(() =>
       document.getElementById('toolInstruction').textContent.startsWith('Saved ')
@@ -29407,6 +29438,7 @@ test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', a
     await round122ClickModel(page, H.C(0.35, 0));
     const geo = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
     const saved = async (n) => {
+      await page.click('#isoCreatorSave');
       await page.waitForFunction(() =>
         document.getElementById('toolInstruction').textContent.startsWith('Saved ')
       );
@@ -29417,7 +29449,7 @@ test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', a
       );
     };
     await page.click('button.tool[data-tool="newIsometry"]');
-    await page.mouse.click(629, 483.36);
+    await round122ClickModel(page, H.C(0, 0));
     await saved(1);
     await page.click('button.tool[data-tool="newIsometry"]');
     await round122ClickObject(page, geo, 48);
@@ -30858,6 +30890,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     );
     await page.click('button.tool[data-tool="newIsometry"]');
     await round122ClickObject(page, mirror, 24);
+    await page.click('#isoCreatorSave');
     await page.waitForFunction(
       () => state.objects.filter((o) => o.type === 'isometry').length === 1
     );
@@ -30972,6 +31005,7 @@ test('Round 125 copy-name fallbacks never show internal identifiers', async () =
     );
     await page.click('button.tool[data-tool="newIsometry"]');
     await round122ClickObject(page, axis, 48);
+    await page.click('#isoCreatorSave');
     await page.waitForFunction(
       () => state.objects.filter((o) => o.type === 'isometry').length === 1
     );
@@ -33430,6 +33464,70 @@ async function round129SquareCheck(scope) {
 
 for (const scope of ['special', 'plain', 'crossed'])
   test(`Round 129 square size and label gaps (${scope})`, () => round129SquareCheck(scope));
+
+test('Round 131 isometry controls use words and wait for explicit Save', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.click('[data-tool="newIsometry"]');
+    for (const word of [
+      'Reflection',
+      'Rotation',
+      'Translation',
+      'Glide reflection',
+      'Parabolic',
+      'Composition',
+      'Inverse',
+      'Matrix',
+    ])
+      assert(
+        (await page.locator('[data-iso-mode]').allTextContents()).some((text) =>
+          text.includes(word)
+        ),
+        word
+      );
+    assert(
+      (await page.locator('label[for="isoApplyCopies"]').textContent()) === 'Number of copies',
+      'copy count is labelled in words'
+    );
+    const point = await page.evaluate(() => {
+      const r = document.getElementById('canvas').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const before = await page.evaluate(
+      () => HyperFig.state.objects.filter((o) => o.type === 'isometry').length
+    );
+    await page.mouse.click(point.x, point.y);
+    await page.mouse.click(point.x + 35, point.y + 25);
+    assert(
+      (await page.getAttribute('#toolStrip', 'data-tool')) === 'newIsometry',
+      'construction remains pending until Save'
+    );
+    assert(
+      (await page.evaluate(
+        () => HyperFig.state.objects.filter((o) => o.type === 'isometry').length
+      )) === before,
+      'nothing is saved before explicit Save'
+    );
+    await page.fill('#isoCreatorName', 'Reviewed mirror');
+    await page.click('#isoCreatorSave');
+    assert(
+      (await page.getAttribute('#toolStrip', 'data-tool')) === 'select',
+      'Save completes the tool'
+    );
+    assert(
+      (await page.evaluate(
+        () =>
+          HyperFig.state.objects.filter(
+            (o) => o.type === 'isometry' && o.label === 'Reviewed mirror'
+          ).length
+      )) === 1,
+      'explicit Save commits the reviewed name'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {

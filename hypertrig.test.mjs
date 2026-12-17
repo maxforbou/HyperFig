@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {evaluateGtriLatex} from './scripts/evaluate-gtri-latex.mjs';
 const testArtifactRoot=fs.mkdtempSync(path.join(os.tmpdir(),'hypertrig-tests-'));
 function testDirectory(){fs.mkdirSync(testArtifactRoot,{recursive:true});return testArtifactRoot;}
 function testFile(name){const target=path.join(testArtifactRoot,name);fs.mkdirSync(path.dirname(target),{recursive:true});return target;}
@@ -348,7 +349,7 @@ test('Round 130 symbolic AST substitution, input names, exact numbers and branch
  const right=[{kind:'number',text:'pi/2',value:Math.PI/2},{kind:'symbol',name:'beta'},{kind:'symbol',name:'gamma'},null,null,null];
  const simple=SF.solve('III',false,right);assert(simple.ok&&simple.branches.length===1,'the right angle is simplified directly, rather than sent to a quadratic fallback');
  const ambiguous=SF.solve('III',false,symbolicInputs('III',[0,3,4],[.7,0,0,1.2,1.3,0]));
- assert(ambiguous.ok&&ambiguous.branches.length===2);assert(ambiguous.branches.every(b=>['R','D','X'].every(n=>b.definitions.filter(d=>d.name.replace(/_\\d+$/,'')===n).length===1)&&/D\\geq 0/.test(b.condition)&&b.condition.includes(String.raw`\alpha+\beta+\gamma<\pi`)));
+ assert(ambiguous.ok&&ambiguous.branches.length===2);assert(ambiguous.branches.every(b=>['R','D','X'].every(n=>b.definitions.filter(d=>d.name.replace(/_{[^}]*}|_\\d+$/,'')===n).length===1)&&/D\\geq 0/.test(b.condition)&&b.condition.includes(String.raw`\alpha+\beta+\gamma<\pi`)));
  assert(ambiguous.branches.every(b=>b.condition.includes('cosh b')&&b.condition.includes('X')),'both quadratic conditions retain the unsquared sign equation');
  const safe=t.substitute(t.variable('constructor'),{});assert.equal(safe.kind,'variable');assert.equal(safe.args[0],'constructor');assert.equal(t.depends(safe,'constructor'),true,'substitution cannot inherit Object.constructor');
  const rZeroInput=symbolicInputs('IUU',[0,2,5],[2,0,.6,0,0,Math.asinh(-1/Math.tan(2))]);
@@ -362,13 +363,23 @@ test('Round 130 symbolic AST substitution, input names, exact numbers and branch
  for(const numeric of original.solutions.map(G.displayQuantities))assert(ambiguous.branches.some(b=>b.values.every((v,i)=>Math.abs(v-numeric[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(numeric[i])))));
 });
 
+test('Round 131 rejects a quadratic root that violates its unsquared law',()=>{
+ const values=[.7,.8,0,1.5223885379234654,null,null],given=symbolicInputs('IIU',[0,1,3],values);
+ const r=SF.solve('IIU',false,given);assert(r.ok&&r.branches.length===1);
+ assert.equal(r.branches[0].definitions.at(-1).name,'X_{-}');
+ assert(r.branches[0].rows.every(row=>Number.isFinite(row.value)&&row.value>0));
+ const numeric=G.solve('IIU',false,[values[0],values[1],null,values[3],null,null]);assert(numeric.ok);
+ const expected=G.displayQuantities(numeric.solutions[0]);
+ r.branches[0].values.forEach((value,i)=>close(value,expected[i],1e-9));
+});
+
 test('Round 130 snapshot formulas follow the engine laws without a numeric solver',()=>{
  assert(!/GTRI\.solve(?:Raw)?\(|newton\s*\(/i.test(symbolicSource),'the shared symbolic implementation does not call any numerical solver or Newton fallback');
  const sas=symbolicInputs('III',[2,3,4]);const r=SF.solve('III',false,sas);assert(r.ok&&r.branches.length===1);
  assert.deepEqual(Array.from(r.branches[0].order),[5,0,1]);
  assert.equal(r.branches[0].rows[0].inverseTex,"c=\\operatorname{arcosh}\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)");
- assert.equal(r.branches[0].rows[1].inverseTex,"\\alpha=\\arccos\\left(\\frac{\\cosh b\\,\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right) - \\cosh a}{\\sinh b\\,\\sqrt{\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma^{2}-1}}\\right)");
- assert.equal(r.branches[0].rows[2].inverseTex,"\\beta=\\arccos\\left(\\frac{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)\\,\\cosh a - \\cosh b}{\\sqrt{\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma^{2}-1}\\,\\sinh a}\\right)");
+ assert.equal(r.branches[0].rows[1].inverseTex,"\\alpha=\\arccos\\left(\\frac{\\cosh b\\,\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right) - \\cosh a}{\\sinh b\\,\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}}\\right)");
+ assert.equal(r.branches[0].rows[2].inverseTex,"\\beta=\\arccos\\left(\\frac{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)\\,\\cosh a - \\cosh b}{\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}\\,\\sinh a}\\right)");
  const hex=SF.solve('UUU',false,symbolicInputs('UUU',[0,1,2]));assert(hex.ok&&hex.branches.length===1);
  assert.deepEqual(Array.from(hex.branches[0].rows,row=>row.inverseTex),["a=\\operatorname{arcosh}\\left(\\frac{\\cosh \\alpha + \\cosh \\beta\\,\\cosh \\gamma}{\\sinh \\beta\\,\\sinh \\gamma}\\right)","b=\\operatorname{arcosh}\\left(\\frac{\\cosh \\beta + \\cosh \\gamma\\,\\cosh \\alpha}{\\sinh \\gamma\\,\\sinh \\alpha}\\right)","c=\\operatorname{arcosh}\\left(\\frac{\\cosh \\gamma + \\cosh \\alpha\\,\\cosh \\beta}{\\sinh \\alpha\\,\\sinh \\beta}\\right)"]);
  const substitution=SF.solve('III',false,symbolicInputs('III',[0,1,2],[Math.PI/4,Math.PI/5,Math.PI/6]));
@@ -381,6 +392,22 @@ function threeChoices(p){const finite=i=>p.types[(i-3+1)%3]!=='A'&&p.types[(i-3+
  function visit(at,chosen){if(chosen.length===p.dof){choices.push([...chosen]);return;}for(let i=at;i<ids.length;i++)visit(i+1,[...chosen,ids[i]]);}
  visit(0,[]);return choices;
 }
+
+function assertDisplayedLatex(branch,label){
+ const names=['alpha','beta','gamma','a','b','c'],env=Object.assign(Object.create(null),Object.fromEntries(branch.values.map((v,i)=>[names[i],v])));
+ if(!branch.condition.includes('D\\neq')&&/[CP]_(?:hi_)?\d/.test(branch.condition))throw Error(`${label}: internal condition symbols: ${branch.condition}`);
+ for(const {name,expression} of branch.definitions||[])env[name.replaceAll('{','').replaceAll('}','')]=SF._test.evaluate(expression,{input:env});
+ for(const row of branch.rows){
+  for(const text of [row.inverseTex,row.expandedTex]){
+   let value;
+   try{value=evaluateGtriLatex(text.slice(text.indexOf('=')+1),env);}catch(e){throw Error(`${label} while evaluating ${text} with ${JSON.stringify(env)}: ${e.message}`);}
+   if(Number.isFinite(value)&&!Number.isFinite(branch.values[row.index]))throw Error(`${label}: parsed expression must preserve undefined values`);
+   if(Number.isFinite(value)&&Number.isFinite(branch.values[row.index])&&Math.abs(value-branch.values[row.index])>1e-9*Math.max(1,Math.abs(branch.values[row.index])))
+    throw Error(`${label}: TeX does not mean the internal expression: ${text} gives ${value}, expected ${branch.values[row.index]}`);
+  }
+ }
+}
+
 function symbolicFixture(p,crossed,attempt){
  const angles=[.7,.8,.9],u=crossed&&p.name==='UUU'?[.3,2,1.7]:[.4,.7,1];
  const vertices=[0,1,2].map(i=>p.types[i]==='A'?0:p.types[i]==='I'?angles[(i+attempt)%3]*(attempt===2?1.1:1):u[(i+attempt)%3]+attempt*.2);
@@ -407,7 +434,8 @@ test('Round 130 every accepted three-input profile matches numeric substitution 
     const expected=oracle.solutions.map(G.displayQuantities),symbolic=SF.solve(p.name,crossed,given);
     assert(symbolic.ok&&symbolic.branches.length>0,`${crossed?'×':''}${p.name} [${choice}] has closed-form formulas`);
     for(const b of symbolic.branches)for(const i of choice)close(b.values[i],given[i].value,1e-9);
-    if(expected.some(s=>symbolic.branches.some(b=>b.values.every((v,i)=>!Number.isFinite(v)||!Number.isFinite(s[i])||Math.abs(v-s[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(s[i])))))){matched=true;break;}
+    const matching=oracle.solutions.some(s=>symbolic.branches.some(b=>b.values.every((v,i)=>!Number.isFinite(v)||!Number.isFinite(s[i])||Math.abs(v-s[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(s[i])))));
+    if(matching){for(const b of symbolic.branches)assertDisplayedLatex(b,`${crossed?'×':''}${p.name} [${choice}]`);matched=true;break;}
    }
    assert(tested>0,`${crossed?'×':''}${p.name} [${choice}] is accepted by the numeric engine`);
    checked++;assert(matched,`${crossed?'×':''}${p.name} [${choice}] has no branch matching the independently computed numeric solution`);
@@ -1127,7 +1155,7 @@ test('Round 130c the standard side laws use the docs notation',()=>{
  const right=SF.solve('III',false,[{kind:'number',text:'pi/2',value:Math.PI/2},{kind:'symbol',name:'beta'},{kind:'symbol',name:'gamma'},null,null,null]);
  assert.equal(right.branches[0].rows[0].transformTex,"\\cosh{a}=\\frac{\\cos \\beta\\,\\cos \\gamma}{\\sin \\beta\\,\\sin \\gamma}");
  const ssa=SF.solve('III',false,symbolicInputs('III',[0,3,4],[.7,0,0,1.2,1.3,0]));assert(ssa.ok&&ssa.branches.length===2);
- assert.equal(ssa.branches[0].rows[0].transformTex,'\\cosh{c}=X');assert.equal(ssa.branches[0].rows[0].inverseTex,'c=\\operatorname{arcosh}\\left(X\\right)');
+ assert.equal(ssa.branches[0].rows[0].transformTex,'\\cosh{c}=X_{-}');assert.equal(ssa.branches[0].rows[0].inverseTex,'c=\\operatorname{arcosh}\\left(X_{-}\\right)');
  assert(ssa.branches.every(b=>b.condition.includes('D'))&&ssa.branches.every(b=>b.linearLimit.tex.includes('=0')));
  const numeric=G.solve('III',false,[.7,null,null,1.2,1.3,null]);for(const expected of numeric.solutions.map(G.displayQuantities))assert(ssa.branches.some(b=>b.values.every((v,i)=>Math.abs(v-expected[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(expected[i])))));
  for(const b of ssa.branches)assert(new Set(b.definitions.map(d=>d.name)).size===b.definitions.length,'each branch has its own definitions');
@@ -1157,6 +1185,34 @@ if(pwPath) test('Round 130c visible formula labels are KaTeX, not raw commands',
   await page.click('#solveBtn');await page.waitForFunction(()=>GTRIPage.state().solutions.length===1);
   await page.locator('#q1').fill('beta');await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-row').length>0);
   assert.equal(await page.locator('.katex-error').count(),0);assert.equal(await page.locator('#status').textContent(),'Symbolic formulas; enter numbers to draw.');
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+if(pwPath) test('Round 131 live symbolic invalidation and branch-specific notation',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.click('.pattern[data-pattern="IUU"]');
+  await page.locator('[data-vertex-mode="1"][data-mode="U"]').click();
+  for(const[i,v]of['d0','angle','d2'].entries())await page.locator('#q'+i).fill(v);
+  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===1);
+  await page.check('#crossed');
+  await page.waitForFunction(()=>GTRIPage.state().crossed&&document.querySelectorAll('#formulas .formula-branch').length===2);
+  assert.equal(await page.evaluate(()=>GTRIPage.pattern),'IUU');
+  assert(await page.locator('#solutions').isHidden());
+  assert(!(await page.locator('#formulas').textContent()).includes('No solution computed.'));
+  await page.click('.pattern[data-pattern="III"]');
+  for(const[i,v]of[[2,'gamma'],[3,'a'],[4,'b']])await page.locator('#q'+i).fill(v);
+  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===1);
+  await page.locator('#formulas').evaluate(e=>window.__firstFormulaDefinitions=e.textContent);
+  await page.locator('[data-vertex-mode="2"][data-mode="U"]').click();
+  await page.evaluate(()=>window.__changedFormulaDefinitions=document.querySelector('#formulas .formula-definitions')?.textContent);
+  assert.notEqual(await page.evaluate(()=>window.__firstFormulaDefinitions),await page.evaluate(()=>window.__changedFormulaDefinitions));
+  await page.click('.pattern[data-pattern="III"]');
+  for(const[i,v]of[[0,'alpha'],[3,'a'],[4,'b']])await page.locator('#q'+i).fill(v);
+  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===2);
+  const defs=await page.locator('#formulas .formula-definitions').allTextContents();
+  assert.equal(defs.length,2);assert(defs[0].includes('X_{-}'));assert(defs[1].includes('X_{+}'));assert(!defs[1].includes('X_{-}'));
+  assert.equal(await page.locator('#formulas .katex-error').count(),0);
   assert(!errors.length,errors.join(' | '));
  });
 });
