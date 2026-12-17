@@ -30061,6 +30061,7 @@ async function round124Settle(page) {
   await round104SettleView(page);
 }
 async function round124Click(page, z) {
+  await round104SettleView(page);
   const p = await round119CanvasPoint(page, z);
   await page.mouse.click(p.x, p.y);
   await waitForInteraction(page);
@@ -32849,6 +32850,7 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
         await round122ClickObject(page, axis, 20);
       } else {
         await round124Click(page, H.C(0, 1));
+        await page.waitForFunction(() => tool === 'coordinateGrid' && steps.length === 1);
         await round124Click(page, H.C(0, 1));
       }
       await page.waitForFunction(
