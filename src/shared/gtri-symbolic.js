@@ -375,20 +375,20 @@ const GTRISymbolic = (() => {
     return [{ expression: x, sign: 1 }];
   }
   function productParts(x) {
+    if (x.kind === 'number') return { coefficient: x.args[0], factors: [] };
+    if (x.kind === 'psi' && x.args[2] < 0)
+      return { coefficient: -1, factors: [compactCrossedTerm(x, -1)] };
+    if (x.kind === 'neg') {
+      const part = productParts(x.args[0]);
+      return { coefficient: -part.coefficient, factors: part.factors };
+    }
     if (x.kind !== 'mul') return { coefficient: 1, factors: [x] };
     let coefficient = 1;
     const factors = [];
-    for (const factor of x.args.flatMap((part) =>
-      part.kind === 'mul'
-        ? productParts(part).factors.map((expression) => ({
-            expression,
-            coefficient: productParts(part).coefficient,
-          }))
-        : [{ expression: part, coefficient: 1 }]
-    )) {
-      coefficient *= factor.coefficient;
-      if (factor.expression.kind === 'number') coefficient *= factor.expression.args[0];
-      else factors.push(factor.expression);
+    for (const factor of x.args) {
+      const part = productParts(factor);
+      coefficient *= part.coefficient;
+      factors.push(...part.factors);
     }
     return { coefficient, factors };
   }
@@ -407,6 +407,22 @@ const GTRISymbolic = (() => {
     if (!f) return null;
     const sine = f.kind === 'cosh' ? 'sinh' : f.kind === 'cos' ? 'sin' : 'cosh';
     return { kind: sine, argument: f.argument };
+  }
+  function evenPowerBase(x, scope = {}) {
+    if (x.kind === 'definition' && scope.expandDefinitions) return evenPowerBase(x.args[0], scope);
+    if (x.kind === 'neg') return x.args[0];
+    if (x.kind === 'mul') {
+      const parts = productParts(x);
+      if (parts.coefficient < 0) return mul(number(-parts.coefficient), ...parts.factors);
+    }
+    return x;
+  }
+  function squaredRootBase(x, scope) {
+    const base = evenPowerBase(x, scope);
+    if (base.kind !== 'sum') return base;
+    const first = sumParts(base)[0];
+    const product = productParts(first.expression);
+    return first.sign * product.coefficient < 0 ? neg(base) : base;
   }
   function texNeedsGroup(x, scope) {
     if (x.kind === 'definition' && scope.expandDefinitions) return texNeedsGroup(x.args[0], scope);
@@ -430,7 +446,8 @@ const GTRISymbolic = (() => {
     if (x.kind === 'definition')
       return scope.expandDefinitions ? prettyTex(x.args[0], scope) : x.args[1];
     if (x.kind === 'abs') {
-      if (scope.physicalSign < 0) return prettyTex(neg(x.args[0]), { ...scope, physicalSign: 0 });
+      if (scope.physicalSign < 0)
+        return prettyTex(compactCrossedTerm(x.args[0], -1), { ...scope, physicalSign: 0 });
       if (scope.physicalSign > 0) return prettyTex(x.args[0], { ...scope, physicalSign: 0 });
       return '\\left|' + prettyTex(x.args[0], scope) + '\\right|';
     }
@@ -465,7 +482,14 @@ const GTRISymbolic = (() => {
       return '\\frac{' + numerator + '}{' + denominator + '}';
     }
     if (x.kind === 'power') {
+      if (x.args[1] % 2 === 0) {
+        const base = x.args[0],
+          positiveBase = evenPowerBase(base, scope);
+        if (positiveBase !== base) return prettyTex(power(positiveBase, x.args[1]), scope);
+      }
       if (x.args[1] === 2) {
+        const basic = simpleFunction(x.args[0]);
+        if (basic) return '\\' + basic.kind + '^{2}' + groupedTex(basic.argument, scope);
         const elementaryRoot =
           x.args[0].kind === 'sigma'
             ? elementary(x.args[0].args[0])
@@ -495,7 +519,7 @@ const GTRISymbolic = (() => {
         ? functionTex(f.kind, groupedTex(f.argument, scope))
         : '\\sqrt{' +
             (x.args[1] < 0 ? '1-' : '') +
-            groupedTex(x.args[0], scope) +
+            groupedTex(squaredRootBase(x.args[0], scope), scope) +
             '^{2}' +
             (x.args[1] > 0 ? '-1' : '') +
             '}';
@@ -506,7 +530,7 @@ const GTRISymbolic = (() => {
       return (
         (x.args[2] < 0 ? '-' : '') +
         '\\sqrt{' +
-        groupedTex(x.args[0], scope) +
+        groupedTex(squaredRootBase(x.args[0], scope), scope) +
         '^{2}' +
         (x.args[1] >= 0 ? '+' : '-') +
         Math.abs(x.args[1]) +
@@ -543,6 +567,45 @@ const GTRISymbolic = (() => {
     if (coefficient === 0) return '0';
     if (coefficient === 1) return (negative ? '-' : '') + (body || '1');
     return (negative ? '-' : '') + String(coefficient) + (body ? '\\,' + body : '');
+  }
+
+  // Multiply an expression by sign, making that sign visible and cancelling
+  // signed square roots where possible. Rebuild every node whose value changes:
+  // spreading an AST node would retain closures over its original arguments.
+  function compactCrossedTerm(x, sign = 1) {
+    if (sign > 0) return x;
+    if (x.kind === 'number') return number(-x.args[0]);
+    if (x.kind === 'neg') return x.args[0];
+    if (x.kind === 'sum') return sum(...x.args.map((child) => compactCrossedTerm(child, sign)));
+    if (x.kind === 'div') return div(compactCrossedTerm(x.args[0], sign), x.args[1]);
+    if (x.kind === 'mul') {
+      const index = x.args.findIndex((factor) => factor.kind !== 'number');
+      if (index < 0) return mul(...x.args, number(sign));
+      return mul(
+        ...x.args.map((factor, i) => (i === index ? compactCrossedTerm(factor, sign) : factor))
+      );
+    }
+    if (x.kind === 'psi') {
+      const argument = x.args[0],
+        offset = x.args[1],
+        rootSign = -(x.args[2] || 1);
+      return E(
+        'psi',
+        [argument, offset, rootSign],
+        (s) => ({
+          tex:
+            (rootSign < 0 ? '-' : '') +
+            '\\sqrt{' +
+            argument.tex(s).tex +
+            '^2' +
+            (offset < 0 ? '-1' : '+1') +
+            '}',
+        }),
+        (env) => rootSign * Math.sqrt(evaluate(argument, env) ** 2 + offset)
+      );
+    }
+    // In particular, -X must not replace the value behind the defined name X.
+    return neg(x);
   }
 
   function rowsFor(p, law, base, C, order, context) {
@@ -588,7 +651,10 @@ const GTRISymbolic = (() => {
   }
   function gramCondition(p, law) {
     const C = [0, 1, 2].map((i) => readerVertex(p, law, i));
-    const squared = (term) => '\\left(' + term + '\\right)^2';
+    const squared = (term) =>
+      term.startsWith('-')
+        ? '\\left(' + term + '\\right)^2'
+        : term.replace(/^(\\(?:cos|cosh|sin|sinh)) /, '$1^{2}');
     return String.raw`1-${squared(C[0])}-${squared(C[1])}-${squared(C[2])}-2(${C[0]})(${C[1]})(${C[2]})<0`;
   }
   function lawConditions(p, law) {
@@ -1022,6 +1088,7 @@ const GTRISymbolic = (() => {
     literal,
     prettyTex,
     productParts,
+    compactCrossedTerm,
   };
   return { solve, parseName, texNames, _test };
 })();

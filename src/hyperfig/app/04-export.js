@@ -1321,14 +1321,14 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
         '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
-    const boxPath = `\\pgfresetboundingbox\n\\path[reset cm,use as bounding box] ${boundary ? '(' : `([xshift=-${margin},yshift=-${margin}]`}\\hypBoxXa,\\hypBoxYa${boundary ? ')' : ')'} rectangle ${boundary ? '(' : `([xshift=${margin},yshift=${margin}]`}\\hypBoxXb,\\hypBoxYb${boundary ? ')' : ')'};\n`;
     // In boundary-off width mode this replaces the natural-size crop path just added.
     if (!boundary)
       picture = picture.replace(
         /\\pgfresetboundingbox\n\\path\[reset cm,use as bounding box\][\s\S]*?;\n(?=\\end\{tikzpicture\})/,
         ''
       );
-    picture = picture.replace(endMark, boxPath + endMark);
+    // The hard box would scale the model while leaving paper-sized labels
+    // outside the PDF. Let TikZ measure the complete picture instead.
   }
   const usage = tikzUsage(items, preset, picture),
     needsDecorations = usage.libraries.has('decorations.markings'),

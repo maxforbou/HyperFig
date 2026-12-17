@@ -595,7 +595,16 @@
       placed = [],
       evaluate = (label, p, prior, outside) => {
         const box = labelBox(p, label.width, label.height);
-        if (input.bounded && !label.sharp && Math.hypot(p.x, p.y) > 1)
+        if (
+          input.clipToBoundary &&
+          !label.allowOutside &&
+          [
+            [box.x0, box.y0],
+            [box.x0, box.y1],
+            [box.x1, box.y0],
+            [box.x1, box.y1],
+          ].some(([x, y]) => Math.hypot(x, y) > 1 - 1e-10)
+        )
           return { p, box, outside, value: -1e9 };
         let score = Infinity,
           fatal = 0;
@@ -724,7 +733,7 @@
             for (const c of candidates) {
               const radius = Math.hypot(c.p.x, c.p.y),
                 p =
-                  input.bounded && !label.sharp && radius > 1
+                  input.clipToBoundary && !label.allowOutside && radius > 1
                     ? { x: (c.p.x / radius) * (1 - 1e-8), y: (c.p.y / radius) * (1 - 1e-8) }
                     : c.p,
                 next = evaluate(
@@ -751,7 +760,7 @@
           }
         }
       }
-      if (input.bounded && label.kind !== 'angle' && chosen.value < 0) {
+      if (input.clipToBoundary && label.kind !== 'angle' && chosen.value < 0) {
         // A normal offset can be squeezed between an ideal vertex and the other labels. As a last
         // resort search the whole disk, still requiring the same box clearance and non-overlap.
         // Prefer the feasible point nearest this side, leaving distant space for subsequent labels.
@@ -778,7 +787,7 @@
       boxes[label.key] = chosen.box;
       placed.push({ label, ...chosen });
     }
-    if (input.bounded && placed.some((entry) => !entry.custom && entry.value < 0)) {
+    if (input.clipToBoundary && placed.some((entry) => !entry.custom && entry.value < 0)) {
       // Greedy normal placement can paint itself into a corner. Recover with a finite constraint
       // search: every candidate already clears the drawn geometry, then backtrack on box overlap.
       const fixed = placed.filter((entry) => entry.custom),
@@ -790,7 +799,7 @@
               candidates = [],
               append = (p, outside = false) => {
                 const radius = Math.hypot(p.x, p.y);
-                if (radius > 1 && !label.sharp) {
+                if (radius > 1 && !label.allowOutside) {
                   p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
                 }
                 if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
@@ -810,9 +819,21 @@
               for (let j = 0; j <= 20; j++) {
                 if (label.sharp && j !== 10) continue;
                 const angle = label.sharp ? a0 + delta / 2 + Math.PI : a0 + (delta * j) / 20;
-                for (const factor of [
-                  0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
-                ]) {
+                const coarseFactors = [
+                    0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
+                  ],
+                  factors = [];
+                for (const [index, factor] of coarseFactors.entries()) {
+                  // A wide rung can jump from a carrier collision to beyond the disk.
+                  // Retain every original candidate and interpolate the narrow annulus.
+                  if (index && input.clipToBoundary)
+                    for (let part = 1; part < 4; part++)
+                      factors.push(
+                        coarseFactors[index - 1] + ((factor - coarseFactors[index - 1]) * part) / 4
+                      );
+                  factors.push(factor);
+                }
+                for (const factor of factors) {
                   const distance = label.sharp
                     ? (r + label.height) * factor
                     : Math.max(r + label.height * factor, required);

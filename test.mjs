@@ -5668,8 +5668,8 @@ else {
         );
         assert(tex.includes('scale=\\hypWidthScale'), '8cm mode uses its computed scale');
         assert(
-          /pgfresetboundingbox/.test(moved.croppedWide),
-          'cropped width export has explicit bounds'
+          !/pgfresetboundingbox/.test(tex),
+          'TikZ measures the complete picture instead of imposing a second bounding box'
         );
       }
       await round104SettleView(page);
@@ -6008,7 +6008,9 @@ else {
           wl.x0 >= 0 && wl.y0 >= 0 && wl.x1 <= wide.w && wl.y1 <= wide.h,
           'complete 60-degree glyph lies inside the cropped page: ' + JSON.stringify({ wl, wide })
         );
-        close(wide.w, (8 * 72) / 2.54, 1, 'cropped width stays 8cm');
+        // Width mode sets the drawing scale. TikZ, not a hard bounding box,
+        // supplies the final paper bounds needed to retain paper-sized labels.
+        assert(wide.w > 0 && wide.h > 0, 'cropped width export has nonempty paper bounds');
       }
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -12085,12 +12087,12 @@ else {
           ['off', out.off],
         ]) {
           assert(
-            tex.includes('\\pgfresetboundingbox') && tex.includes('\\hypWidthScale'),
-            model + ' ' + label + ': explicit computed bounds'
+            !tex.includes('\\pgfresetboundingbox') && tex.includes('\\hypWidthScale'),
+            model + ' ' + label + ': TikZ measures the complete scaled picture'
           );
           if (latexCheck.status === 0) {
             const made = compileTikZ('hyperfig-r67-' + model + '-' + label, tex, true);
-            close(made.w, (8 * 72) / 2.54, 1, model + ' ' + label + ': fixed 8cm width');
+            assert(made.w > 0, model + ' ' + label + ': width mode supplies nonempty paper bounds');
             assert(
               made.h > 24,
               model +
@@ -33560,6 +33562,221 @@ test('Round 131 isometry controls use words and wait for explicit Save', async (
       )) === 1,
       'explicit Save commits the reviewed name'
     );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 133 arrow apex follows the defining P to Q direction', async () => {
+  const { browser, page, errors } = await round107Launch();
+  async function check(type) {
+    const result = await page.evaluate((type) => {
+      const arrow = document.querySelector(`[data-geodesic-arrow="${type}"]`),
+        n = arrow
+          ?.getAttribute('d')
+          .match(/-?\d+(?:\.\d+)?/g)
+          ?.map(Number);
+      if (!n) return null;
+      let a, b;
+      if (type === 'preview') {
+        a = toScreen(resolve(steps[0]).point);
+        b = toScreen(fromScreen(lastPointer));
+      } else {
+        const geo = state.objects.find((o) => o.type === 'geodesic'),
+          r = resolve(geo.id);
+        a = toScreen(r.from);
+        b = toScreen(r.to);
+      }
+      const tip = { x: n[0] - (n[2] + n[4]) / 2, y: n[1] - (n[3] + n[5]) / 2 };
+      return {
+        dot: tip.x * (b.x - a.x) + tip.y * (b.y - a.y),
+        tip,
+        a,
+        b,
+        d: arrow.getAttribute('d'),
+      };
+    }, type);
+    assert(
+      result && result.dot > 0,
+      type + ' arrow must point from P to Q: ' + JSON.stringify(result)
+    );
+  }
+  try {
+    for (const model of ['disk', 'klein', 'halfplane', 'band'])
+      for (const leftToRight of [true, false]) {
+        await page.goto('file://' + path.join(root, 'hyperfig.html'));
+        await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+        await page.evaluate((model) => setModel(model), model);
+        await round104SettleView(page);
+        const first = H.C(leftToRight ? -0.35 : 0.35, model === 'disk' ? 0 : 0.12),
+          second = H.C(leftToRight ? 0.35 : -0.35, model === 'disk' ? 0 : 0.05);
+        await page.click('button.tool[data-tool="geodesic"]');
+        await round124Click(page, first);
+        await page.mouse.move(...Object.values(await round119CanvasPoint(page, second)));
+        await page.locator('[data-geodesic-arrow="preview"]').waitFor({ state: 'attached' });
+        await check('preview');
+        await round124Click(page, second);
+        for (const tool of ['translate', 'newIsometry', 'atDistance']) {
+          await page.click(`[data-tool="${tool}"]`);
+          await page.locator('[data-geodesic-arrow="axis"]').first().waitFor({ state: 'attached' });
+          await check('axis');
+        }
+      }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function round133GtriExport(page, name, given, crossed = false) {
+  return page.evaluate(
+    ({ name, given, crossed }) => {
+      state.objects = [];
+      state.nextId = 1;
+      renderCache.clear();
+      const p = GTRI.patterns.find((x) => x.name === name),
+        placed = gtriPlace(
+          {
+            variant: (crossed ? '×' : '') + name,
+            base: name,
+            crossed,
+            ideal: p.types.flatMap((t, i) => (t === 'A' ? [i] : [])),
+            internal: name,
+            given: given.map(H.Num).concat([null, null, null]).slice(0, 6),
+            solutionIndex: 0,
+          },
+          H.C()
+        );
+      if (!placed.ok) throw Error(name + ': ' + placed.error);
+      for (const m of state.objects.filter((o) => o.gtriName)) {
+        m.label = m.gtriName;
+        m.annotateName = false;
+      }
+      render();
+      const labelChecks = [];
+      for (const m of state.objects.filter((o) => o.type === 'measure' && o.gtriName)) {
+        const d = measureData(m),
+          pos = gtriLabelPlacement(m, d, false),
+          layout = gtriLabelLayout(m, d, false),
+          box = layout.boxes[m.partKey],
+          value = layout.placed.find((entry) => entry.label.key === m.partKey)?.value,
+          sidePoint = d.path?.[Math.floor(d.path.length / 2)];
+        let sideDistance = null;
+        if (pos && d.path?.length > 1) {
+          sideDistance = Infinity;
+          for (let i = 1; i < d.path.length; i++) {
+            const u = H.unit(H.sub(d.path[i], d.path[i - 1])),
+              v = H.sub(pos, d.path[i - 1]),
+              t = Math.max(0, Math.min(1, H.dot(v, u) / H.abs2(u))),
+              q = H.add(d.path[i - 1], H.scale(u, t));
+            sideDistance = Math.min(sideDistance, H.abs(H.sub(pos, q)));
+          }
+        }
+        labelChecks.push({
+          name: m.gtriName,
+          infinite: d.value === Infinity,
+          value,
+          maxNorm: box
+            ? Math.max(
+                ...[
+                  [box.x0, box.y0],
+                  [box.x0, box.y1],
+                  [box.x1, box.y0],
+                  [box.x1, box.y1],
+                ].map(([x, y]) => Math.hypot(x, y))
+              )
+            : null,
+          sideDistance,
+          box,
+          sidePoint,
+        });
+      }
+      return {
+        labelChecks,
+        documents: [3, 4.2, 8].map((width) => ({
+          width,
+          tex: tikzExportSources(exportItems(), 'disk', state.styles, {
+            output: 'standalone',
+            macros: 'inline',
+            size: 'width',
+            width: width + 'cm',
+            boundary: true,
+          }).tex,
+        })),
+      };
+    },
+    { name, given, crossed }
+  );
+}
+
+test('Round 133 generalized triangle labels stay near the model and width crops keep all glyphs', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const cases = [
+    ['III', [0.45, 0.6, Math.PI / 2], false],
+    ['IIU', [1, 0.9, 0.45], false],
+    ['IUU', [1.5, 0.4, 0.4], false],
+    ['UUU', [0.45, 0.45, 0.45], false],
+    ['IIA', [0.6, 0.8, 0], false],
+    ['IAA', [1.2, 0, 0], false],
+    ['AAA', [0, 0, 0], false],
+    ['IIU', [0.9484137640859333, 0.5280696046195387, 1.377275444257306], true],
+    ['IUU', [0.6, 2.2, 1], true],
+    ['UUU', [1.6, 0.55, 0.55], true],
+  ];
+  try {
+    for (const [name, given, crossed] of cases) {
+      const { documents, labelChecks } = await round133GtriExport(page, name, given, crossed);
+      for (const label of labelChecks) {
+        if (label.sideDistance !== null)
+          assert(
+            label.sideDistance <=
+              5 * Math.max(label.box.x1 - label.box.x0, label.box.y1 - label.box.y0),
+            `${crossed ? 'crossed ' : ''}${name}/${label.name}: label is not near its side: ${JSON.stringify(label)}`
+          );
+      }
+      for (const label of labelChecks) {
+        assert(
+          Number.isFinite(label.value) && label.value >= 0,
+          `${crossed ? 'crossed ' : ''}${name}/${label.name}: label placement is unsafe: ${JSON.stringify(label)}`
+        );
+        if (!label.infinite)
+          assert(
+            label.maxNorm <= 1 + 1e-9,
+            `${crossed ? 'crossed ' : ''}${name}/${label.name}: label box exceeds the model: ${JSON.stringify(label)}`
+          );
+      }
+      for (const { width, tex } of documents) {
+        const base = `round133-${crossed ? 'crossed-' : ''}${name}-${width}`;
+        fs.writeFileSync(testFile(base + '.tex'), tex);
+        const compiled = spawnSync(
+          'pdflatex',
+          ['-interaction=nonstopmode', '-halt-on-error', base + '.tex'],
+          {
+            cwd: testDirectory(),
+            encoding: 'utf8',
+            timeout: 120000,
+          }
+        );
+        assert(compiled.status === 0, `${base}: ${compiled.stdout}\n${compiled.stderr}`);
+        const bbox = spawnSync('pdftotext', ['-bbox', testFile(base + '.pdf'), '-'], {
+          encoding: 'utf8',
+        });
+        assert(bbox.status === 0, bbox.stderr);
+        const pageMatch = /<page width="([\d.]+)" height="([\d.]+)">/.exec(bbox.stdout);
+        assert(pageMatch, base + ': no page extent in pdftotext -bbox output');
+        const [pageWidth, pageHeight] = pageMatch.slice(1).map(Number),
+          out = [];
+        for (const match of bbox.stdout.matchAll(
+          /<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)<\/word>/g
+        )) {
+          const [x0, y0, x1, y1] = match.slice(1, 5).map(Number);
+          if (x0 < -0.05 || y0 < -0.05 || x1 > pageWidth + 0.05 || y1 > pageHeight + 0.05)
+            out.push({ text: match[5], x0, y0, x1, y1, pageWidth, pageHeight });
+        }
+        assert(!out.length, `${base}: glyphs lie outside the PDF: ${JSON.stringify(out)}`);
+      }
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

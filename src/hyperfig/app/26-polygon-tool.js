@@ -832,8 +832,8 @@ function drawConstructionGhost(over) {
     /* a coincident endpoint does not yet define a preview */
   }
 }
-function drawGeodesicDirectionArrow(geo, host, preview = false) {
-  const samples = samplesFor({ kind: 'geodesic', geo })[0] || [];
+function drawGeodesicDirectionArrow(geo, host, preview = false, from = null, to = null) {
+  let samples = samplesFor({ kind: 'geodesic', geo })[0] || [];
   let best = null,
     outside = Infinity;
   const centre = { x: size().w / 2, y: size().h / 2 };
@@ -853,14 +853,28 @@ function drawGeodesicDirectionArrow(geo, host, preview = false) {
     }
   }
   if (!best) return;
+  const direction =
+    from && to
+      ? (() => {
+          const a = toScreen(from),
+            b = toScreen(to);
+          const delta = { x: b.x - a.x, y: b.y - a.y };
+          if (delta.x * best.ux + delta.y * best.uy < 0) {
+            best.ux = -best.ux;
+            best.uy = -best.uy;
+          }
+          return delta;
+        })()
+      : null;
   const { p, ux, uy } = best,
     sizePx = 7,
+    tip = { x: p.x + ux * sizePx, y: p.y + uy * sizePx },
     left = { x: p.x - ux * sizePx - uy * sizePx * 0.55, y: p.y - uy * sizePx + ux * sizePx * 0.55 },
     right = {
       x: p.x - ux * sizePx + uy * sizePx * 0.55,
       y: p.y - uy * sizePx - ux * sizePx * 0.55,
     },
-    d = `M${p.x.toFixed(2)} ${p.y.toFixed(2)}L${left.x.toFixed(2)} ${left.y.toFixed(2)}L${right.x.toFixed(2)} ${right.y.toFixed(2)}Z`;
+    d = `M${tip.x.toFixed(2)} ${tip.y.toFixed(2)}L${left.x.toFixed(2)} ${left.y.toFixed(2)}L${right.x.toFixed(2)} ${right.y.toFixed(2)}Z`;
   el(
     'path',
     {
@@ -881,13 +895,13 @@ function drawOrientationGuides(host) {
     for (const o of state.objects)
       if (o.type === 'geodesic' && o.visible && layerOK(o)) {
         const r = resolve(o.id);
-        if (r?.geo) drawGeodesicDirectionArrow(r.directedGeo || r.geo, host);
+        if (r?.geo) drawGeodesicDirectionArrow(r.directedGeo || r.geo, host, false, r.from, r.to);
       }
   if (tool === 'geodesic' && steps.length === 1 && lastPointer) {
     const a = resolve(steps[0])?.point,
       b = fromScreen(lastPointer);
     if (a && b && H.abs2(H.sub(a, b)) > 1e-12)
-      drawGeodesicDirectionArrow(H.geodesicFromPoints(a, b), host, true);
+      drawGeodesicDirectionArrow(H.geodesicFromPoints(a, b), host, true, a, b);
   }
 }
 const tilingPreviewPathCache = new WeakMap();
