@@ -26375,6 +26375,8 @@ async function round115Fixture(page) {
   });
 }
 async function round115Pick(page, id) {
+  // Compute the click target after the view and ResizeObserver have settled.
+  await round104SettleView(page);
   const points = await page.evaluate((id) => {
     const r = resolve(id),
       zs = r.point ? [r.point] : H.sampleGeodesic(r.geo).filter((_, i) => i % 12 === 0),
@@ -26387,17 +26389,33 @@ async function round115Pick(page, id) {
   return points[Math.floor(points.length / 2)];
 }
 async function round115Measure(page, ids, mode = 'angle') {
+  const previous = await page.evaluate(() =>
+    state.objects.filter((o) => o.type === 'measure').map((o) => o.id)
+  );
   await page.click('[data-tool="measure"]');
   await page.selectOption('#measureMode', mode);
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
     const p = await round115Pick(page, id);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
+    await page.waitForFunction(
+      ({ previous, index }) =>
+        steps.length > index ||
+        state.objects.some((o) => o.type === 'measure' && !previous.includes(o.id)),
+      { previous, index }
+    );
   }
-  return page.evaluate(() => {
-    const o = state.objects.filter((o) => o.type === 'measure').at(-1);
-    return { id: o.id, order: o.angleOrder, parents: [...o.parents], data: measureData(o) };
-  });
+  // A completed selection and creation of its measure are separate events on a
+  // loaded browser. Wait for the actual record used in the assertions.
+  const measured = await page.waitForFunction((previous) => {
+    const o = state.objects
+      .filter((o) => o.type === 'measure')
+      .find((o) => !previous.includes(o.id));
+    return o
+      ? { id: o.id, order: o.angleOrder, parents: [...o.parents], data: measureData(o) }
+      : null;
+  }, previous);
+  return measured.jsonValue();
 }
 
 test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and unordered old files', async () => {
@@ -29530,6 +29548,7 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
     await round122ClickModel(page, H.C(-0.6, 0.5));
     await round122ClickModel(page, H.C(-0.35, 0.55));
     await page.keyboard.press('Enter');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'measure'));
     const preserved = await page.evaluate(() =>
       measureText(
         state.objects.find((o) => o.type === 'measure'),
@@ -30042,6 +30061,7 @@ async function round124Settle(page) {
   await round104SettleView(page);
 }
 async function round124Click(page, z) {
+  await round104SettleView(page);
   const p = await round119CanvasPoint(page, z);
   await page.mouse.click(p.x, p.y);
   await waitForInteraction(page);
@@ -31076,6 +31096,13 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
     for (const z of [H.C(0.6, 0), H.C(), H.C(0, 0.6)]) await click(z);
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'measure'));
     await page.click('#tab-selection');
+    await page.waitForFunction(() => {
+      const measurement = state.objects.find((o) => o.type === 'measure');
+      return (
+        measurement && selected.has(measurement.id) && document.getElementById('rightAngleMark')
+      );
+    });
+    await round104SettleView(page);
     assert(
       (await page.locator('#rightAngleMark').inputValue()) === 'square',
       'new angles default to square'
@@ -31102,6 +31129,9 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
       'canvas shows one three-point square'
     );
     await page.selectOption('#rightAngleMark', 'arc');
+    await page.waitForFunction(
+      () => state.objects.find((o) => o.type === 'measure')?.rightAngleMark === 'arc'
+    );
     const override = await page.evaluate(async () => {
       const o = state.objects.find((o) => o.type === 'measure'),
         squareItems = annotationItems(o, state.view.model, true);
@@ -32820,8 +32850,14 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
         await round122ClickObject(page, axis, 20);
       } else {
         await round124Click(page, H.C(0, 1));
+        await page.waitForFunction(() => tool === 'coordinateGrid' && steps.length === 1);
         await round124Click(page, H.C(0, 1));
       }
+      await page.waitForFunction(
+        () =>
+          tool === 'select' &&
+          state.objects.some((o) => o.type === 'coordinateGrid' && selected.has(o.id))
+      );
       const grid = await page.evaluate(() => ({
         id: state.objects.filter((o) => o.type === 'coordinateGrid').at(-1).id,
         selected: [...selected],
