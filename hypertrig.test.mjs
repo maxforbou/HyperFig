@@ -390,19 +390,39 @@ test('Round 130 snapshot formulas follow the engine laws without a numeric solve
  assert.equal(substitution.branches[0].values[4],2.068663452431298);
  assert.equal(substitution.branches[0].values[5],1.9128595382604325);
 });
+test('Round 133 crossed formulas simplify and Gram conditions use readable powers',()=>{
+ const r=SF.solve('UUU',true,symbolicInputs('UUU',[0,4,5]));assert(r.ok&&r.branches.length>0);
+ const first=r.branches[0].rows[0];
+ assert.equal(first.transformTex,'\\cosh{a}=\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\alpha');
+ const plain=SF.solve('III',false,symbolicInputs('III',[0,1,2]));assert(plain.ok);
+ assert(plain.branches[0].condition.includes('\\cos^{2}\\alpha'));
+ assert(!plain.branches[0].condition.includes('\\left(\\cos \\alpha\\right)^2'));
+ for(const b of r.branches){
+  assert(b.condition.includes('\\cosh^{2}'));
+  assert(!b.condition.includes('\\left(\\cosh \\alpha\\right)^2'));
+ }
+});
+
 function threeChoices(p){const finite=i=>p.types[(i-3+1)%3]!=='A'&&p.types[(i-3+2)%3]!=='A';
  const ids=[0,1,2,3,4,5].filter(i=>i<3?p.types[i]!=='A':finite(i)),choices=[];
  function visit(at,chosen){if(chosen.length===p.dof){choices.push([...chosen]);return;}for(let i=at;i<ids.length;i++)visit(i+1,[...chosen,ids[i]]);}
  visit(0,[]);return choices;
 }
 
+function indexSign(branch,index){return index<3?branch.law.vertexSigns[index]:branch.law.sideSigns[index-3];}
 function assertDisplayedLatex(branch,label){
  const names=['alpha','beta','gamma','a','b','c'],env=Object.assign(Object.create(null),Object.fromEntries(branch.values.map((v,i)=>[names[i],v])));
  if(!branch.condition.includes('D\\neq')&&/[CP]_(?:hi_)?\d/.test(branch.condition))throw Error(`${label}: internal condition symbols: ${branch.condition}`);
  for(const {name,expression} of branch.definitions||[])env[name.replaceAll('{','').replaceAll('}','')]=SF._test.evaluate(expression,{input:env});
  for(const row of branch.rows){
+  if(label.startsWith('×')) {
+   const originalValue=SF._test.evaluate(row.expression,{input:env});
+   const compactValue=SF._test.evaluate(SF._test.compactCrossedTerm(row.expression,indexSign(branch,row.index)),{input:env});
+   assert(Math.abs(indexSign(branch,row.index)*originalValue-compactValue)<=1e-9*Math.max(1,Math.abs(originalValue),Math.abs(compactValue)),`${label}: compacted expression differs at row ${row.index}: ${originalValue} != ${compactValue}`);
+  }
   for(const text of [row.inverseTex,row.expandedTex]){
    assert(!text.includes('\\,-'),`${label}: a negative factor must be parenthesized: ${text}`);
+   if(label.startsWith('×')) assert((text.match(/\\left\(-\\sinh /g)||[]).length<2&&!text.includes('-\\left(-\\left('),`${label}: crossed signs are not simplified: ${text}`);
    let value;
    try{value=evaluateGtriLatex(text.slice(text.indexOf('=')+1),env);}catch(e){throw Error(`${label} while evaluating ${text} with ${JSON.stringify(env)}: ${e.message}`);}
    if(Number.isFinite(value)&&!Number.isFinite(branch.values[row.index]))throw Error(`${label}: parsed expression must preserve undefined values`);

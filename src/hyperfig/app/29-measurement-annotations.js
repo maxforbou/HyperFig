@@ -392,6 +392,7 @@ function gtriLabelLayout(o, d, tex) {
       gap: Math.max((0.6 * 96) / 2.54 / scale, (0.6 * 96) / 2.54 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
+      allowOutside: data.value === Infinity,
     });
   }
   for (const marker of state.objects.filter(
@@ -411,11 +412,11 @@ function gtriLabelLayout(o, d, tex) {
     ))
       if (path.length > 1) boundary.push(path);
   }
-  // Round 128b's bounded-crop labels are the explicitly named values used on the sheets.
-  // Full automatic equations retain their original exterior fallback, with the same clearance.
+  // Default, explicitly named sheet labels stay in the model. Long automatic equations and
+  // user-enlarged arcs retain their exterior fallback when the disk cannot contain their layout.
   const bounded = measures
       .filter((x) => x.show && x.visible && layerOK(x))
-      .every((x) => String(x.label || '').trim()),
+      .every((x) => String(x.label || '').trim() && x.arcRadius == null),
     key = JSON.stringify({
       crossed: !!controller.crossed,
       labels,
@@ -443,6 +444,7 @@ function gtriLabelLayout(o, d, tex) {
       key,
       layout: GTRIDiagram.placeLabels({
         crossed: !!controller.crossed,
+        clipToBoundary: bounded,
         bounded,
         labels,
         boundary,

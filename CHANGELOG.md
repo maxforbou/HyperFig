@@ -6,6 +6,11 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- Geodesic guide arrowheads now point in the defining direction in disk, Klein, half-plane and band, including both click orders and translation, distance and isometry tools. TikZ width mode lets its bounding box include paper-sized labels instead of clipping them with a separately scaled model box. Generalized-triangle labels prefer nearby non-overlapping positions inside the model, with a carrier-local search before moving further away; only infinite side labels may use ideal exterior positions. HyperTrig simplifies crossed sign substitutions into compact documented identities and prints elementary trig/hyperbolic powers as $\cos^2$ and $\cosh^2$.
+
+
 ## [1.0.0] - 2026-12-17
 
 First stable release. HyperFig adds a figure bank for illustrating isometries, hidden helper points with in-place
