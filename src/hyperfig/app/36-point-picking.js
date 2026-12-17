@@ -56,8 +56,6 @@ function objectAtScreenPoint(p) {
     if (best) break;
   }
   // Match left-click selection: polygon and tile interiors are pickable as well as their edges.
-  // In particular, a regular tiling has no ordinary parent curve beneath its tiles, so testing only the
-  // nearest sampled edge leaves the centre of every tile without a context-menu target.
   for (const id of order) {
     const o = objectById(id);
     if (!o || !['polygon', 'tessellation', 'triangleTiling'].includes(o.type)) continue;
@@ -66,7 +64,21 @@ function objectAtScreenPoint(p) {
   }
   return best;
 }
+// DOM paths are batched by fill role. Recover the former data-tile-index
+// semantics from geometry only when a caller actually needs an individual tile.
+function tilingTileAtPoint(id, p, kind = null) {
+  if (!['tessellation', 'triangleTiling'].includes(objectById(id)?.type)) return null;
+  const paths = screenPaths.get(id) || [],
+    metadata = screenTileMetadata.get(id) || [];
+  for (let i = 0; i < paths.length; i++) {
+    const tile = metadata[i];
+    if (tile && (!kind || tile.kind === kind) && pointInDrawnPolygon(p, paths[i].map(toScreen)))
+      return { ...tile, points: paths[i] };
+  }
+  return null;
+}
 function pointerPos(ev) {
+  invalidateCanvasSize();
   const r = $('canvas').getBoundingClientRect();
   return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 }

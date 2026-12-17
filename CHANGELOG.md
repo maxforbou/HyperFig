@@ -8,6 +8,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Large tilings render with cached canvas measurements and batched canvas fills and strokes. Unsorted triangle tilings keep their requested r-fan and use the verified finite-state generator where available, retaining geometric coronas for small-order boundary cases. The triangle cap is now 200,000.
+
 - Geodesic guide arrowheads now point in the defining direction in disk, Klein, half-plane and band, including both click orders and translation, distance and isometry tools. TikZ width mode lets its bounding box include paper-sized labels instead of clipping them with a separately scaled model box. Generalized-triangle labels prefer nearby non-overlapping positions inside the model, with a carrier-local search before moving further away; only infinite side labels may use ideal exterior positions. HyperTrig simplifies crossed sign substitutions into compact documented identities and prints elementary trig/hyperbolic powers as $\cos^2$ and $\cosh^2$.
 
 
