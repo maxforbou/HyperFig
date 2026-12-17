@@ -1,0 +1,146 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=1.3cm,top=1.1cm,bottom=1.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage[colorlinks,urlcolor=blue!60!black,linkcolor=black,citecolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\setlength{\parindent}{0pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\cfoot{\footnotesize Trigonometry of generalized hyperbolic triangles \textperiodcentered\ \thepage/2}
+
+\newcommand{\ch}{\cosh}
+\newcommand{\sh}{\sinh}
+\newcommand{\type}[1]{\textsf{#1}}
+
+% One entry: figure on the left, formulas on the right.
+\newcommand{\entry}[3]{%
+  \par\noindent
+  \begin{minipage}[c]{3.1cm}\centering\includegraphics[width=3.0cm]{figures/#1}\end{minipage}\hfill
+  \begin{minipage}[c]{\dimexpr\linewidth-3.3cm}
+    \textbf{#2}\par\vspace{1pt}
+    #3
+  \end{minipage}\par\vspace{2pt}
+}
+\newcommand{\sect}[1]{\par\medskip{\large\bfseries #1}\par\smallskip}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries Trigonometry of generalized hyperbolic triangles}
+\end{center}
+\vspace{-6pt}
+\begin{center}\small
+  Figures drawn with \href{https://maxforbou.github.io/HyperFig/hyperfig.html}{HyperFig}; its companion
+  \href{https://maxforbou.github.io/HyperFig/hypertrig.html}{HyperTrig} lists these formulas and computes any three
+  values from the other three.
+\end{center}
+\small
+Curvature $-1$, angles in radians. Three geodesics, completed by the common perpendiculars of their ultraparallel
+pairs, bound a \emph{generalized triangle}. Each pair of geodesics gives a vertex with one quantity:
+\par\type{I}: the two geodesics meet, in the plane or at infinity; $\alpha\in[0,\pi)$ is the interior angle.
+$\alpha=0$ is an ideal vertex: set $\cos0=1$, $\sin0=0$ and drop the formulas involving its two infinite sides.
+\par\type{U}: the two geodesics are ultraparallel; $\alpha>0$ is the length of their common perpendicular.
+\par
+Side $a$ lies on the geodesic opposite $\alpha$ and joins the vertices $\beta$ and $\gamma$: each end is the
+intersection point at an \type{I} vertex and the foot of the perpendicular at a \type{U} vertex. The type lists the
+kinds of $\alpha,\beta,\gamma$ in order, e.g.\ \type{IIU}. All finite lengths are positive. \emph{Cyclic} means
+$(a,\alpha)\to(b,\beta)\to(c,\gamma)\to(a,\alpha)$, and $(a,\alpha\leftrightarrow b,\beta)$ means exchanging these
+two pairs everywhere. A figure is \emph{crossed} when, at the vertex marked ``crossed at'', the common perpendicular
+segment is crossed by the opposite side itself, not only by its geodesic's extension; its angles and lengths are
+those of the self-intersecting polygon, with the angles marked in the figure.
+
+\sect{Plain}
+
+\entry{III}{\type{III}\quad triangle}{%
+  $\ch a=\ch b\ch c-\sh b\sh c\cos\alpha$ \quad (cyclic)\\
+  $\cos\alpha=-\cos\beta\cos\gamma+\sin\beta\sin\gamma\ch a$ \quad (cyclic)\\
+  $\sin\alpha:\sh a=\sin\beta:\sh b=\sin\gamma:\sh c$}
+
+\entry{IIU}{\type{IIU}\quad quadrilateral, two right angles}{%
+  $\sh a=\sh b\ch c-\ch b\sh c\cos\alpha$,\quad $\ch c=-\sh a\sh b+\ch a\ch b\ch\gamma$\\
+  $\cos\alpha=-\cos\beta\ch\gamma+\sin\beta\sh\gamma\sh a$,\quad $\ch\gamma=-\cos\alpha\cos\beta+\sin\alpha\sin\beta\ch c$\\
+  $\sin\alpha:\ch a=\sin\beta:\ch b=\sh\gamma:\sh c$ \quad ($a,\alpha\leftrightarrow b,\beta$)}
+
+\entry{IUU}{\type{IUU}\quad pentagon, four right angles}{%
+  $\ch a=\sh b\sh c-\ch b\ch c\cos\alpha$,\quad $\sh b=-\ch a\sh c+\sh a\ch c\ch\beta$\\
+  $\cos\alpha=-\ch\beta\ch\gamma+\sh\beta\sh\gamma\ch a$,\quad $\ch\beta=-\cos\alpha\ch\gamma+\sin\alpha\sh\gamma\sh b$\\
+  $\sin\alpha:\sh a=\sh\beta:\ch b=\sh\gamma:\ch c$ \quad ($b,\beta\leftrightarrow c,\gamma$)}
+
+\entry{UUU}{\type{UUU}\quad right-angled hexagon}{%
+  $\ch a=-\ch b\ch c+\sh b\sh c\ch\alpha$ \quad (cyclic)\\
+  $\ch\alpha=-\ch\beta\ch\gamma+\sh\beta\sh\gamma\ch a$ \quad (cyclic)\\
+  $\sh\alpha:\sh a=\sh\beta:\sh b=\sh\gamma:\sh c$}
+
+\sect{Crossed}
+
+\entry{xIIU}{\type{IIU}, crossed at $\gamma$}{%
+  $\sh a=-\sh b\ch c+\ch b\sh c\cos\alpha$,\quad $\ch c=\sh a\sh b+\ch a\ch b\ch\gamma$\\
+  $\cos\alpha=\cos\beta\ch\gamma-\sin\beta\sh\gamma\sh a$,\quad $\ch\gamma=\cos\alpha\cos\beta+\sin\alpha\sin\beta\ch c$\\
+  sine law as plain \quad ($a,\alpha\leftrightarrow b,\beta$)}
+
+\entry{xIUU}{\type{IUU}, crossed at $\beta$}{%
+  $\ch a=-\sh b\sh c+\ch b\ch c\cos\alpha$,\quad $\cos\alpha=\ch\beta\ch\gamma-\sh\beta\sh\gamma\ch a$\\
+  $\sh b=\ch a\sh c+\sh a\ch c\ch\beta$,\quad $\ch\beta=\cos\alpha\ch\gamma+\sin\alpha\sh\gamma\sh b$\\
+  $\sh c=\ch a\sh b-\sh a\ch b\ch\gamma$,\quad $\ch\gamma=\cos\alpha\ch\beta-\sin\alpha\sh\beta\sh c$;\quad sine law as plain}
+
+\entry{xUUU}{\type{UUU}, crossed at $\alpha$}{%
+  $\ch a=\ch b\ch c+\sh b\sh c\ch\alpha$,\quad $\ch b=\ch a\ch c-\sh a\sh c\ch\beta$\\
+  $\ch\alpha=\ch\beta\ch\gamma+\sh\beta\sh\gamma\ch a$,\quad $\ch\beta=\ch\alpha\ch\gamma-\sh\alpha\sh\gamma\ch b$\\
+  ($b,\beta\leftrightarrow c,\gamma$);\quad sine law as plain}
+
+\newpage
+\sect{An extra right angle}
+
+\entry{rIII}{\type{III}, $\gamma=\pi/2$\quad right triangle}{%
+  $\ch c=\ch a\ch b=\cot\alpha\cot\beta$\\
+  $\sin\alpha=\dfrac{\sh a}{\sh c}$,\quad $\cos\alpha=\dfrac{\tanh b}{\tanh c}$,\quad
+  $\tan\alpha=\dfrac{\tanh a}{\sh b}$,\quad $\cos\alpha=\ch a\sin\beta$ \quad ($a,\alpha\leftrightarrow b,\beta$)}
+
+\entry{rIIU}{\type{IIU}, $\beta=\pi/2$\quad Lambert quadrilateral}{%
+  Sides in order $c,a,\gamma,b$; $\alpha$ between $b$ and $c$.\\
+  $\cos\alpha=\sh a\sh\gamma=\tanh b\tanh c$\\
+  $\ch a=\ch b\sin\alpha$,\quad $\sh b=\sh a\ch c$,\quad $\tanh b=\tanh a\ch\gamma$,\quad $\sh b=\cot\alpha\coth\gamma$\quad ($a,b\leftrightarrow\gamma,c$)}
+
+\entry{rIUU}{\type{IUU}, $\alpha=\pi/2$\quad right-angled pentagon}{%
+  Sides in order $c,\beta,a,\gamma,b$. Each side $x$: $\ch x=\sh y\sh z=\coth u\coth v$, with $y,z$ the two
+  opposite and $u,v$ the two adjacent sides.}
+
+\sect{Identities and other formulae}
+
+Osborn's rule: an identity between $\cos$ and $\sin$ becomes one between $\ch$ and $\sh$ on replacing each by its
+hyperbolic analogue and changing the sign of every product of two $\sin$'s (also inside $\tan^2=\sin^2/\cos^2$).
+
+\begin{tabular}{@{}l@{\quad}l@{}}
+\renewcommand{\arraystretch}{1.15}
+Basic & $\ch^2x-\sh^2x=1$,\quad $\ch x\pm\sh x=e^{\pm x}$,\quad $1-\tanh^2x=1/\ch^2x$\\[7pt]
+Addition & $\ch(x\pm y)=\ch x\ch y\pm\sh x\sh y$,\quad $\sh(x\pm y)=\sh x\ch y\pm\ch x\sh y$,\\[2pt]
+ & $\tanh(x\pm y)=\dfrac{\tanh x\pm\tanh y}{1\pm\tanh x\tanh y}$\\[7pt]
+Double & $\ch2x=\ch^2x+\sh^2x=2\ch^2x-1=1+2\sh^2x$,\quad $\sh2x=2\sh x\ch x$\\[7pt]
+Half & $\ch^2\frac x2=\frac{\ch x+1}2$,\quad $\sh^2\frac x2=\frac{\ch x-1}2$,\quad
+  $\tanh\frac x2=\dfrac{\sh x}{\ch x+1}=\dfrac{\ch x-1}{\sh x}$ ($x\ne0$)\\[7pt]
+Sums & $\ch x+\ch y=2\ch\frac{x+y}2\ch\frac{x-y}2$,\quad $\ch x-\ch y=2\sh\frac{x+y}2\sh\frac{x-y}2$\\[7pt]
+Inverses & $\operatorname{arcosh}x=\log\bigl(x+\sqrt{x^2-1}\bigr)$ ($x\ge1$),\quad $\operatorname{arsinh}x=\log\bigl(x+\sqrt{x^2+1}\bigr)$,\\
+ & $\operatorname{artanh}x=\frac12\log\frac{1+x}{1-x}$ ($|x|<1$)\\[7pt]
+Parallelism & $\Pi(a)$, the angle at the finite acute vertex of a right triangle with finite leg $a$ and one ideal vertex:\\
+ & $\sin\Pi(a)=1/\ch a$,\quad $\cos\Pi(a)=\tanh a$,\quad $\tan\Pi(a)=1/\sh a$,\quad $\tan\frac{\Pi(a)}2=e^{-a}$\\[7pt]
+Disc & radius $r$: circumference $2\pi\sh r$, area $2\pi(\ch r-1)=4\pi\sh^2\frac r2$\\[7pt]
+Area & simple polygon with $n$ sides and angles $\theta_i$: $(n-2)\pi-\sum\theta_i$ (ideal vertices count $0$)\\[7pt]
+Collar & the half-width $w$ of the standard collar around a simple closed geodesic of length $\ell$\\
+ & satisfies $\sh w\,\sh\frac\ell2=1$ \cite[Theorem~4.1.1]{buser}
+\end{tabular}
+
+\medskip
+\begin{thebibliography}{3}\footnotesize
+\bibitem{buser} P.~Buser, \emph{Geometry and Spectra of Compact Riemann Surfaces}, Birkh\"auser, 1992, Chapter~2:
+  Theorems 2.2.1 (triangle), 2.2.2 (right triangle), 2.3.1 (Lambert quadrilateral), 2.3.4 (right-angled pentagon),
+  2.4.4 (crossed hexagon); Theorem 2.6.20 covers all generalized triangles, crossed ones included.
+\bibitem{fenchel} W.~Fenchel, \emph{Elementary Geometry in Hyperbolic Space}, de Gruyter Studies in Mathematics~11,
+  de Gruyter, Berlin, 1989, Chapter~VI: \S2 (laws of sines and cosines for right-angled hexagons, p.~81) and
+  \S3 (pp.~85--92: every plain and self-intersecting case, ideal vertices as angle~$0$).
+\bibitem{thurston} W.~P.~Thurston, \emph{Three-Dimensional Geometry and Topology}, Volume~1, Princeton University
+  Press, 1997, Section~2.4.
+\end{thebibliography}
+
+\end{document}

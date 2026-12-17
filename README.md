@@ -58,16 +58,19 @@ moving a point updates everything built from it.
 `hypertrig.html` is a standalone page for generalized triangles alone (pattern picker, solver, identities, export).
 It shares its solver with HyperFig and can open the current figure in HyperFig.
 
+The [Trigonometry cheat sheet](cheatsheet/generalized-triangles.pdf) (two pages, PDF) collects the laws for every generalized triangle, plain, crossed and with an extra right angle, with figures drawn in HyperFig, and useful identities.
+
 ## Files
 
-| File | Purpose |
-|---|---|
-| `hyperfig.html` | HyperFig, the whole app in one file. |
-| `src/hyperfig/` | HyperFig source manifest, HTML/CSS/KaTeX template, and ordered classic-script fragments. Rebuild the generated app with `node scripts/build-hyperfig.mjs`; check it with `--check`. |
-| `hypertrig.html` | HyperTrig, the standalone generalized-triangle app. |
-| `docs.html` | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation). |
-| `scripts/` | Build helpers, run with Node: `build-hyperfig.mjs`, `generate-docs.mjs` (docs from the generated app's own tool list), `generate-icons.mjs` (applies the owner-drawn `icons.json` to source-owned spans and rebuilds; drawings come from `icons.py`), and `sync-*.mjs` (rebuild from canonical shared engines, also updating the standalone HyperTrig copies where applicable). Every source/sync/icon command supports `--check`. |
-| `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`. |
+| File                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hyperfig.html`                  | HyperFig, the whole app in one file.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `src/hyperfig/`                  | HyperFig source manifest, HTML/CSS/KaTeX template, and ordered classic-script fragments. Rebuild the generated app with `node scripts/build-hyperfig.mjs`; check it with `--check`.                                                                                                                                                                                                                                                |
+| `hypertrig.html`                 | HyperTrig, the standalone generalized-triangle app.                                                                                                                                                                                                                                                                                                                                                                                |
+| `cheatsheet/`                    | The trigonometry cheat sheet: `generalized-triangles.tex` and its PDF; `figures/` holds the HyperFig TikZ exports it includes (compile each figure, then the sheet, with `pdflatex`).                                                                                                                                                                                                                                              |
+| `docs.html`                      | Documentation: every tool, the models, exports and keyboard shortcuts (also under Help ▸ Documentation).                                                                                                                                                                                                                                                                                                                           |
+| `scripts/`                       | Build helpers, run with Node: `build-hyperfig.mjs`, `generate-docs.mjs` (docs from the generated app's own tool list), `generate-icons.mjs` (applies the owner-drawn `icons.json` to source-owned spans and rebuilds; drawings come from `icons.py`), and `sync-*.mjs` (rebuild from canonical shared engines, also updating the standalone HyperTrig copies where applicable). Every source/sync/icon command supports `--check`. |
+| `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`.                                                                                                                                                                                                                                                                                                                                                                              |
 
 To publish HyperFig on a web page, `hyperfig.html`, `docs.html` and `hypertrig.html` are enough.
 The repository root intentionally has no `index.html`, so GitHub Pages does not open an app by itself. Share links explicitly contain `hyperfig.html`. Old share links to `index.html` may break; the two old redirect files have been removed.
@@ -84,26 +87,26 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 
 **Triangle tilings.** The layers of the triangle tilings come from the finite-state generator of
 
-- Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, *Three counterexamples to a conjecture of Colin de Verdière on multiplicity*, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
+- Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, _Three counterexamples to a conjecture of Colin de Verdière on multiplicity_, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
 
 **Trigonometry.** HyperTrig's formulas for triangles and generalized triangles follow Thurston. Buser's general cosine and sine laws cover every generalized triangle, crossed ones included, and Fenchel writes out each case.
 
-- William P. Thurston, *Three-Dimensional Geometry and Topology*, Volume 1, Princeton University Press, 1997, Section 2.4.
-- Peter Buser, *Geometry and Spectra of Compact Riemann Surfaces*, Birkhäuser, 1992, Theorem 2.6.20.
-- Werner Fenchel, *Elementary Geometry in Hyperbolic Space*, de Gruyter Studies in Mathematics 11, de Gruyter, 1989, Chapter VI, Sections 2 and 3 (every plain and self-intersecting case written out).
+- William P. Thurston, _Three-Dimensional Geometry and Topology_, Volume 1, Princeton University Press, 1997, Section 2.4.
+- Peter Buser, _Geometry and Spectra of Compact Riemann Surfaces_, Birkhäuser, 1992, Theorem 2.6.20.
+- Werner Fenchel, _Elementary Geometry in Hyperbolic Space_, de Gruyter Studies in Mathematics 11, de Gruyter, 1989, Chapter VI, Sections 2 and 3 (every plain and self-intersecting case written out).
 
 **Surface presets.** The presentations of the triangle surfaces are taken from Conder's list of triangle-group quotients; his survey describes it.
 
-- Marston Conder, [*Quotients of triangle groups acting on surfaces of genus 2 to 101*](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt).
-- Marston Conder, [*Large group actions on surfaces*](https://www.math.auckland.ac.nz/~conder/publist), in *Riemann and Klein Surfaces, Automorphisms, Symmetries and Moduli Spaces*, Contemporary Mathematics 629 (2014), 77–97.
+- Marston Conder, [_Quotients of triangle groups acting on surfaces of genus 2 to 101_](https://www.math.auckland.ac.nz/~conder/TriangleGroupQuotients101.txt).
+- Marston Conder, [_Large group actions on surfaces_](https://www.math.auckland.ac.nz/~conder/publist), in _Riemann and Klein Surfaces, Automorphisms, Symmetries and Moduli Spaces_, Contemporary Mathematics 629 (2014), 77–97.
 
 **Systoles.** The systole search uses the bound of Hodgson and Weeks: from a Dirichlet domain of radius ρ about c, only the elements g with d(c, gc) ≤ L + 2ρ can give closed geodesics of length at most L.
 
-- Craig D. Hodgson and Jeffrey R. Weeks, *Symmetries, isometries and length spectra of closed hyperbolic three-manifolds*, Experimental Mathematics 3 (1994), no. 4, 261–274.
+- Craig D. Hodgson and Jeffrey R. Weeks, _Symmetries, isometries and length spectra of closed hyperbolic three-manifolds_, Experimental Mathematics 3 (1994), no. 4, 261–274.
 
 **Checking the list.** The preset list was compared with the LMFDB database of group actions (see below).
 
-- Jennifer Paulhus, [*A database of group actions on Riemann surfaces*](https://doi.org/10.1007/978-3-031-17859-7_35), Springer Proceedings in Mathematics & Statistics 409, 693–708.
+- Jennifer Paulhus, [_A database of group actions on Riemann surfaces_](https://doi.org/10.1007/978-3-031-17859-7_35), Springer Proceedings in Mathematics & Statistics 409, 693–708.
 - The LMFDB, [higher-genus families](https://www.lmfdb.org/HigherGenus/C/Aut/) and their [source and citation information](https://www.lmfdb.org/HigherGenus/C/Aut/Source).
 
 `python3 scripts/check-lmfdb.py ACTIONS.json LMFDB.csv --gap /path/to/gap --output .scratch/lmfdb-report.json` compares the genuine triangle-group kernels rather than just group identifiers. The LMFDB CSV export needs `gen_vectors`; downloads and generated GAP inputs belong in `.scratch` and are not versioned. Further scope and interpretation caveats are in the References section of the documentation.

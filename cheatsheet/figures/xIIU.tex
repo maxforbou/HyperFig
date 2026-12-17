@@ -1,0 +1,315 @@
+% HyperFig 1.0.0
+\documentclass[varwidth,border=0pt]{standalone}
+\usepackage{tikz}
+\providecommand{\hypPolygon}[2][]{%
+  \draw[hypPolygonStyle,#1] #2;
+}
+\providecommand{\hypLabelA}[5][]{%
+  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+}
+% Preset Plain; redefine these keys to restyle a paper.
+\tikzset{hypArcStyle/.style={draw=black,
+    line width=0.6pt
+}}
+\tikzset{hypPolygonStyle/.style={draw=black,
+    line width=0.6pt
+}}
+\tikzset{hypLabelStyle/.style={text=black
+}}
+\tikzset{main/.style={draw=black,
+    line width=0.6pt
+}}
+\tikzset{measurement/.style={draw=black,
+    line width=0.6pt
+}}
+\tikzset{measurementLabel/.style={text=black
+}}
+
+\begin{document}
+\pgfmathsetmacro{\hypWidthScale}{((4.2cm))/(2.1693*1cm)}
+\pgfmathsetmacro{\hypBoxXa}{(-1.1153)*\hypWidthScale}
+\pgfmathsetmacro{\hypBoxYa}{(-1)*\hypWidthScale}
+\pgfmathsetmacro{\hypBoxXb}{(1.054)*\hypWidthScale}
+\pgfmathsetmacro{\hypBoxYb}{(1)*\hypWidthScale}
+\begin{tikzpicture}[scale=\hypWidthScale,line cap=round,line join=round]
+  \coordinate (p1) at (0.5393,0.0369);
+  \coordinate (p2) at (0.6183,0.3961);
+  \coordinate (p3) at (-0.6183,-0.3961);
+  \coordinate (p4) at (-0.5393,-0.0369);
+  \begin{scope}
+    \draw[black,line width=.4pt,solid] (0,0) circle[radius=1];
+    \clip (0,0) circle[radius=1];
+    % arc (o3043)
+    \draw[hypArcStyle,main] (0.5393,0.0369)
+      arc[radius=0.6546,start angle=-176.0847,delta angle=-32.6245];
+    % o3044 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.5393,0.0369) (0.5384,0.0529) (0.5379,0.0688) (0.5378,0.0847) (0.5381,0.1007)
+      (0.5387,0.1166) (0.5398,0.1324) (0.5412,0.1482) (0.543,0.164) (0.5452,0.1796)
+      (0.5477,0.1952) (0.5506,0.2106) (0.5539,0.2259) (0.5575,0.2411) (0.5615,0.2561)
+      (0.5658,0.271) (0.5704,0.2857) (0.5754,0.3002) (0.5806,0.3145) (0.5862,0.3287)
+      (0.5921,0.3426) (0.5982,0.3563) (0.6047,0.3698) (0.6113,0.383) (0.6183,0.3961)
+      };
+    % o3044 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.5393,0.0369) (0.5384,0.0529) (0.5379,0.0688) (0.5378,0.0847) (0.5381,0.1007)
+      (0.5387,0.1166) (0.5398,0.1324) (0.5412,0.1482) (0.543,0.164) (0.5452,0.1796)
+      (0.5477,0.1952) (0.5506,0.2106) (0.5539,0.2259) (0.5575,0.2411) (0.5615,0.2561)
+      (0.5658,0.271) (0.5704,0.2857) (0.5754,0.3002) (0.5806,0.3145) (0.5862,0.3287)
+      (0.5921,0.3426) (0.5982,0.3563) (0.6047,0.3698) (0.6113,0.383) (0.6183,0.3961)
+      };
+    % arc (o3045)
+    \draw[hypArcStyle,main] (-0.6183,-0.3961)
+      arc[radius=0.6546,start angle=-28.7092,delta angle=32.6245];
+    % o3046 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (-0.6183,-0.3961) (-0.6113,-0.383) (-0.6047,-0.3698) (-0.5982,-0.3563)
+      (-0.5921,-0.3426) (-0.5862,-0.3287) (-0.5806,-0.3145) (-0.5754,-0.3002)
+      (-0.5704,-0.2857) (-0.5658,-0.271) (-0.5615,-0.2561) (-0.5575,-0.2411)
+      (-0.5539,-0.2259) (-0.5506,-0.2106) (-0.5477,-0.1952) (-0.5452,-0.1796)
+      (-0.543,-0.164) (-0.5412,-0.1482) (-0.5398,-0.1324) (-0.5387,-0.1166)
+      (-0.5381,-0.1007) (-0.5378,-0.0847) (-0.5379,-0.0688) (-0.5384,-0.0529)
+      (-0.5393,-0.0369)
+      };
+    % o3046 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (-0.6183,-0.3961) (-0.6113,-0.383) (-0.6047,-0.3698) (-0.5982,-0.3563)
+      (-0.5921,-0.3426) (-0.5862,-0.3287) (-0.5806,-0.3145) (-0.5754,-0.3002)
+      (-0.5704,-0.2857) (-0.5658,-0.271) (-0.5615,-0.2561) (-0.5575,-0.2411)
+      (-0.5539,-0.2259) (-0.5506,-0.2106) (-0.5477,-0.1952) (-0.5452,-0.1796)
+      (-0.543,-0.164) (-0.5412,-0.1482) (-0.5398,-0.1324) (-0.5387,-0.1166)
+      (-0.5381,-0.1007) (-0.5378,-0.0847) (-0.5379,-0.0688) (-0.5384,-0.0529)
+      (-0.5393,-0.0369)
+      };
+    % arc (o3047)
+    \draw[hypArcStyle,main] (0.6183,0.3961)
+      -- (-0.6183,-0.3961);
+    % o3048 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.6183,0.3961) (0.5668,0.3631) (0.5152,0.33) (0.4637,0.297) (0.4122,0.264)
+      (0.3607,0.231) (0.3091,0.198) (0.2576,0.165) (0.2061,0.132) (0.1546,0.099)
+      (0.103,0.066) (0.0515,0.033) (0,0) (-0.0515,-0.033) (-0.103,-0.066)
+      (-0.1546,-0.099) (-0.2061,-0.132) (-0.2576,-0.165) (-0.3091,-0.198)
+      (-0.3607,-0.231) (-0.4122,-0.264) (-0.4637,-0.297) (-0.5152,-0.33)
+      (-0.5668,-0.3631) (-0.6183,-0.3961)
+      };
+    % o3048 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.6183,0.3961) (0.5668,0.3631) (0.5152,0.33) (0.4637,0.297) (0.4122,0.264)
+      (0.3607,0.231) (0.3091,0.198) (0.2576,0.165) (0.2061,0.132) (0.1546,0.099)
+      (0.103,0.066) (0.0515,0.033) (0,0) (-0.0515,-0.033) (-0.103,-0.066)
+      (-0.1546,-0.099) (-0.2061,-0.132) (-0.2576,-0.165) (-0.3091,-0.198)
+      (-0.3607,-0.231) (-0.4122,-0.264) (-0.4637,-0.297) (-0.5152,-0.33)
+      (-0.5668,-0.3631) (-0.6183,-0.3961)
+      };
+    % arc (o3049)
+    \draw[hypArcStyle,main] (0.5393,0.0369)
+      -- (-0.5393,-0.0369);
+    % o3050 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.5393,0.0369) (0.4944,0.0338) (0.4494,0.0308) (0.4045,0.0277) (0.3596,0.0246)
+      (0.3146,0.0215) (0.2697,0.0185) (0.2247,0.0154) (0.1798,0.0123) (0.1348,0.0092)
+      (0.0899,0.0062) (0.0449,0.0031) (0,0) (-0.0449,-0.0031) (-0.0899,-0.0062)
+      (-0.1348,-0.0092) (-0.1798,-0.0123) (-0.2247,-0.0154) (-0.2697,-0.0185)
+      (-0.3146,-0.0215) (-0.3596,-0.0246) (-0.4045,-0.0277) (-0.4494,-0.0308)
+      (-0.4944,-0.0338) (-0.5393,-0.0369)
+      };
+    % o3050 mark
+    \draw[hypArcStyle,measurement] plot coordinates {
+      (0.5393,0.0369) (0.4944,0.0338) (0.4494,0.0308) (0.4045,0.0277) (0.3596,0.0246)
+      (0.3146,0.0215) (0.2697,0.0185) (0.2247,0.0154) (0.1798,0.0123) (0.1348,0.0092)
+      (0.0899,0.0062) (0.0449,0.0031) (0,0) (-0.0449,-0.0031) (-0.0899,-0.0062)
+      (-0.1348,-0.0092) (-0.1798,-0.0123) (-0.2247,-0.0154) (-0.2697,-0.0185)
+      (-0.3146,-0.0215) (-0.3596,-0.0246) (-0.4045,-0.0277) (-0.4494,-0.0308)
+      (-0.4944,-0.0338) (-0.5393,-0.0369)
+      };
+    % o3051 angle arc1 1
+    \pgfmathsetmacro{\hypAngleXa}{0.5393+(0.4811-0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYa}{0.0369+(0.0329-0.0369)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXb}{0.5393+(0.4772-0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYb}{0.0369+(0.0911-0.0369)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXc}{0.5393+(0.5354-0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYc}{0.0369+(0.0951-0.0369)*3/\hypWidthScale}
+    \draw[hypArcStyle,measurement] (\hypAngleXa,\hypAngleYa)
+      -- (\hypAngleXb,\hypAngleYb)
+      -- (\hypAngleXc,\hypAngleYc);
+    % o3052 angle arc1 1
+    \pgfmathsetmacro{\hypAngleXa}{-0.5393+(-0.4811--0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYa}{-0.0369+(-0.0329--0.0369)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXb}{-0.5393+(-0.4772--0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYb}{-0.0369+(-0.0911--0.0369)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXc}{-0.5393+(-0.5354--0.5393)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYc}{-0.0369+(-0.0951--0.0369)*3/\hypWidthScale}
+    \draw[hypArcStyle,measurement] (\hypAngleXa,\hypAngleYa)
+      -- (\hypAngleXb,\hypAngleYb)
+      -- (\hypAngleXc,\hypAngleYc);
+    % GTRI crossed region (single fill)
+    % override: fill=light, fillOpacity=0.12 (style main)
+    \fill[black,fill opacity=0.12] plot coordinates {
+      (0.5393,0.0369) (0.5384,0.0529) (0.5379,0.0688) (0.5378,0.0847) (0.5381,0.1007)
+      (0.5387,0.1166) (0.5398,0.1324) (0.5412,0.1482) (0.543,0.164) (0.5452,0.1796)
+      (0.5477,0.1952) (0.5506,0.2106) (0.5539,0.2259) (0.5575,0.2411) (0.5615,0.2561)
+      (0.5658,0.271) (0.5704,0.2857) (0.5754,0.3002) (0.5806,0.3145) (0.5862,0.3287)
+      (0.5921,0.3426) (0.5982,0.3563) (0.6047,0.3698) (0.6113,0.383) (0.6183,0.3961)
+      (0.5668,0.3631) (0.5152,0.33) (0.4637,0.297) (0.4122,0.264) (0.3607,0.231)
+      (0.3091,0.198) (0.2576,0.165) (0.2061,0.132) (0.1546,0.099) (0.103,0.066)
+      (0.0515,0.033) (0,0) (-0.0515,-0.033) (-0.103,-0.066) (-0.1546,-0.099)
+      (-0.2061,-0.132) (-0.2576,-0.165) (-0.3091,-0.198) (-0.3607,-0.231)
+      (-0.4122,-0.264) (-0.4637,-0.297) (-0.5152,-0.33) (-0.5668,-0.3631)
+      (-0.6183,-0.3961) (-0.6113,-0.383) (-0.6047,-0.3698) (-0.5982,-0.3563)
+      (-0.5921,-0.3426) (-0.5862,-0.3287) (-0.5806,-0.3145) (-0.5754,-0.3002)
+      (-0.5704,-0.2857) (-0.5658,-0.271) (-0.5615,-0.2561) (-0.5575,-0.2411)
+      (-0.5539,-0.2259) (-0.5506,-0.2106) (-0.5477,-0.1952) (-0.5452,-0.1796)
+      (-0.543,-0.164) (-0.5412,-0.1482) (-0.5398,-0.1324) (-0.5387,-0.1166)
+      (-0.5381,-0.1007) (-0.5378,-0.0847) (-0.5379,-0.0688) (-0.5384,-0.0529)
+      (-0.5393,-0.0369) (-0.4944,-0.0338) (-0.4494,-0.0308) (-0.4045,-0.0277)
+      (-0.3596,-0.0246) (-0.3146,-0.0215) (-0.2697,-0.0185) (-0.2247,-0.0154)
+      (-0.1798,-0.0123) (-0.1348,-0.0092) (-0.0899,-0.0062) (-0.0449,-0.0031) (0,0)
+      (0.0449,0.0031) (0.0899,0.0062) (0.1348,0.0092) (0.1798,0.0123) (0.2247,0.0154)
+      (0.2697,0.0185) (0.3146,0.0215) (0.3596,0.0246) (0.4045,0.0277) (0.4494,0.0308)
+      (0.4944,0.0338)
+      }--cycle;
+    \hypPolygon[main]{plot coordinates {
+        (0.5393,0.0369) (0.5384,0.0529) (0.5379,0.0688) (0.5378,0.0847) (0.5381,0.1007)
+        (0.5387,0.1166) (0.5398,0.1324) (0.5412,0.1482) (0.543,0.164) (0.5452,0.1796)
+        (0.5477,0.1952) (0.5506,0.2106) (0.5539,0.2259) (0.5575,0.2411) (0.5615,0.2561)
+        (0.5658,0.271) (0.5704,0.2857) (0.5754,0.3002) (0.5806,0.3145) (0.5862,0.3287)
+        (0.5921,0.3426) (0.5982,0.3563) (0.6047,0.3698) (0.6113,0.383) (0.6183,0.3961)
+        (0.5668,0.3631) (0.5152,0.33) (0.4637,0.297) (0.4122,0.264) (0.3607,0.231)
+        (0.3091,0.198) (0.2576,0.165) (0.2061,0.132) (0.1546,0.099) (0.103,0.066)
+        (0.0515,0.033) (0,0) (-0.0515,-0.033) (-0.103,-0.066) (-0.1546,-0.099)
+        (-0.2061,-0.132) (-0.2576,-0.165) (-0.3091,-0.198) (-0.3607,-0.231) (-0.4122,-0.264)
+        (-0.4637,-0.297) (-0.5152,-0.33) (-0.5668,-0.3631) (-0.6183,-0.3961)
+        (-0.6113,-0.383) (-0.6047,-0.3698) (-0.5982,-0.3563) (-0.5921,-0.3426)
+        (-0.5862,-0.3287) (-0.5806,-0.3145) (-0.5754,-0.3002) (-0.5704,-0.2857)
+        (-0.5658,-0.271) (-0.5615,-0.2561) (-0.5575,-0.2411) (-0.5539,-0.2259)
+        (-0.5506,-0.2106) (-0.5477,-0.1952) (-0.5452,-0.1796) (-0.543,-0.164)
+        (-0.5412,-0.1482) (-0.5398,-0.1324) (-0.5387,-0.1166) (-0.5381,-0.1007)
+        (-0.5378,-0.0847) (-0.5379,-0.0688) (-0.5384,-0.0529) (-0.5393,-0.0369)
+        (-0.4944,-0.0338) (-0.4494,-0.0308) (-0.4045,-0.0277) (-0.3596,-0.0246)
+        (-0.3146,-0.0215) (-0.2697,-0.0185) (-0.2247,-0.0154) (-0.1798,-0.0123)
+        (-0.1348,-0.0092) (-0.0899,-0.0062) (-0.0449,-0.0031) (0,0) (0.0449,0.0031)
+        (0.0899,0.0062) (0.1348,0.0092) (0.1798,0.0123) (0.2247,0.0154) (0.2697,0.0185)
+        (0.3146,0.0215) (0.3596,0.0246) (0.4045,0.0277) (0.4494,0.0308) (0.4944,0.0338)
+        }--cycle};
+    % o3054 angle arc1 1
+    \pgfmathsetmacro{\hypAngleXa}{-0.6183+(-0.5791--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYa}{-0.3961+(-0.3225--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXb}{-0.6183+(-0.5776--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYb}{-0.3961+(-0.3234--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXc}{-0.6183+(-0.576--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYc}{-0.3961+(-0.3242--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXd}{-0.6183+(-0.5745--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYd}{-0.3961+(-0.3252--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXe}{-0.6183+(-0.573--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYe}{-0.3961+(-0.3261--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXf}{-0.6183+(-0.5715--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYf}{-0.3961+(-0.3271--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXg}{-0.6183+(-0.5701--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYg}{-0.3961+(-0.3281--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXh}{-0.6183+(-0.5686--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYh}{-0.3961+(-0.3291--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXi}{-0.6183+(-0.5672--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYi}{-0.3961+(-0.3302--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXj}{-0.6183+(-0.5658--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYj}{-0.3961+(-0.3313--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXk}{-0.6183+(-0.5644--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYk}{-0.3961+(-0.3325--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXl}{-0.6183+(-0.5631--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYl}{-0.3961+(-0.3336--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXm}{-0.6183+(-0.5618--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYm}{-0.3961+(-0.3348--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXn}{-0.6183+(-0.5605--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYn}{-0.3961+(-0.336--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXo}{-0.6183+(-0.5592--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYo}{-0.3961+(-0.3373--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXp}{-0.6183+(-0.558--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYp}{-0.3961+(-0.3385--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXq}{-0.6183+(-0.5568--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYq}{-0.3961+(-0.3398--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXr}{-0.6183+(-0.5556--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYr}{-0.3961+(-0.3412--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXs}{-0.6183+(-0.5544--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYs}{-0.3961+(-0.3425--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXt}{-0.6183+(-0.5533--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYt}{-0.3961+(-0.3439--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXu}{-0.6183+(-0.5522--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYu}{-0.3961+(-0.3453--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXv}{-0.6183+(-0.5511--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYv}{-0.3961+(-0.3467--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXw}{-0.6183+(-0.5501--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYw}{-0.3961+(-0.3482--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXx}{-0.6183+(-0.5491--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYx}{-0.3961+(-0.3496--0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXy}{-0.6183+(-0.5481--0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYy}{-0.3961+(-0.3511--0.3961)*3/\hypWidthScale}
+    \draw[hypArcStyle,measurement] plot[smooth] coordinates {(\hypAngleXa,\hypAngleYa) (\hypAngleXb,\hypAngleYb) (\hypAngleXc,\hypAngleYc) (\hypAngleXd,\hypAngleYd) (\hypAngleXe,\hypAngleYe) (\hypAngleXf,\hypAngleYf) (\hypAngleXg,\hypAngleYg) (\hypAngleXh,\hypAngleYh) (\hypAngleXi,\hypAngleYi) (\hypAngleXj,\hypAngleYj) (\hypAngleXk,\hypAngleYk) (\hypAngleXl,\hypAngleYl) (\hypAngleXm,\hypAngleYm) (\hypAngleXn,\hypAngleYn) (\hypAngleXo,\hypAngleYo) (\hypAngleXp,\hypAngleYp) (\hypAngleXq,\hypAngleYq) (\hypAngleXr,\hypAngleYr) (\hypAngleXs,\hypAngleYs) (\hypAngleXt,\hypAngleYt) (\hypAngleXu,\hypAngleYu) (\hypAngleXv,\hypAngleYv) (\hypAngleXw,\hypAngleYw) (\hypAngleXx,\hypAngleYx) (\hypAngleXy,\hypAngleYy)};
+    % o3055 angle arc1 1
+    \pgfmathsetmacro{\hypAngleXa}{0.6183+(0.5791-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYa}{0.3961+(0.3225-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXb}{0.6183+(0.5776-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYb}{0.3961+(0.3234-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXc}{0.6183+(0.576-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYc}{0.3961+(0.3242-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXd}{0.6183+(0.5745-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYd}{0.3961+(0.3252-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXe}{0.6183+(0.573-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYe}{0.3961+(0.3261-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXf}{0.6183+(0.5715-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYf}{0.3961+(0.3271-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXg}{0.6183+(0.5701-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYg}{0.3961+(0.3281-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXh}{0.6183+(0.5686-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYh}{0.3961+(0.3291-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXi}{0.6183+(0.5672-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYi}{0.3961+(0.3302-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXj}{0.6183+(0.5658-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYj}{0.3961+(0.3313-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXk}{0.6183+(0.5644-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYk}{0.3961+(0.3325-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXl}{0.6183+(0.5631-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYl}{0.3961+(0.3336-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXm}{0.6183+(0.5618-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYm}{0.3961+(0.3348-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXn}{0.6183+(0.5605-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYn}{0.3961+(0.336-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXo}{0.6183+(0.5592-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYo}{0.3961+(0.3373-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXp}{0.6183+(0.558-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYp}{0.3961+(0.3385-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXq}{0.6183+(0.5568-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYq}{0.3961+(0.3398-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXr}{0.6183+(0.5556-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYr}{0.3961+(0.3412-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXs}{0.6183+(0.5544-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYs}{0.3961+(0.3425-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXt}{0.6183+(0.5533-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYt}{0.3961+(0.3439-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXu}{0.6183+(0.5522-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYu}{0.3961+(0.3453-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXv}{0.6183+(0.5511-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYv}{0.3961+(0.3467-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXw}{0.6183+(0.5501-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYw}{0.3961+(0.3482-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXx}{0.6183+(0.5491-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYx}{0.3961+(0.3496-0.3961)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleXy}{0.6183+(0.5481-0.6183)*3/\hypWidthScale}
+    \pgfmathsetmacro{\hypAngleYy}{0.3961+(0.3511-0.3961)*3/\hypWidthScale}
+    \draw[hypArcStyle,measurement] plot[smooth] coordinates {(\hypAngleXa,\hypAngleYa) (\hypAngleXb,\hypAngleYb) (\hypAngleXc,\hypAngleYc) (\hypAngleXd,\hypAngleYd) (\hypAngleXe,\hypAngleYe) (\hypAngleXf,\hypAngleYf) (\hypAngleXg,\hypAngleYg) (\hypAngleXh,\hypAngleYh) (\hypAngleXi,\hypAngleYi) (\hypAngleXj,\hypAngleYj) (\hypAngleXk,\hypAngleYk) (\hypAngleXl,\hypAngleYl) (\hypAngleXm,\hypAngleYm) (\hypAngleXn,\hypAngleYn) (\hypAngleXo,\hypAngleYo) (\hypAngleXp,\hypAngleYp) (\hypAngleXq,\hypAngleYq) (\hypAngleXr,\hypAngleYr) (\hypAngleXs,\hypAngleYs) (\hypAngleXt,\hypAngleYt) (\hypAngleXu,\hypAngleYu) (\hypAngleXv,\hypAngleYv) (\hypAngleXw,\hypAngleYw) (\hypAngleXx,\hypAngleYx) (\hypAngleXy,\hypAngleYy)};
+  \end{scope}
+  % o3044 measurement label
+  \hypLabelA[measurementLabel]{0.64339874}{0.204557615}{center}{$a$}
+  % o3046 measurement label
+  \hypLabelA[measurementLabel]{-0.643961266}{-0.207132952}{center}{$b$}
+  % o3048 measurement label
+  \hypLabelA[measurementLabel]{0.321556703}{0.31510762}{center}{$c$}
+  % o3050 measurement label
+  \hypLabelA[measurementLabel]{0.093150356}{-0.094274505}{center}{$\gamma$}
+  % o3054 measurement label
+  \hypLabelA[measurementLabel]{-0.71176859}{-0.497395831}{center}{$\alpha$}
+  % o3055 measurement label
+  \hypLabelA[measurementLabel]{0.71176859}{0.497395831}{center}{$\beta$}
+\pgfresetboundingbox
+\path[reset cm,use as bounding box] (\hypBoxXa,\hypBoxYa) rectangle (\hypBoxXb,\hypBoxYb);
+\end{tikzpicture}
+\end{document}
