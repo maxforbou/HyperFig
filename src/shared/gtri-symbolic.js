@@ -412,7 +412,8 @@ const GTRISymbolic = (() => {
     if (x.kind === 'definition' && scope.expandDefinitions) return texNeedsGroup(x.args[0], scope);
     return (
       ['sum', 'neg', 'div'].includes(x.kind) ||
-      (x.kind === 'mul' && productParts(x).coefficient < 0)
+      (x.kind === 'mul' && productParts(x).coefficient < 0) ||
+      (x.kind === 'psi' && x.args[2] < 0)
     );
   }
   function groupedTex(x, scope) {
@@ -596,16 +597,13 @@ const GTRISymbolic = (() => {
       if (p.types[i] === 'I') conditions.push('0<' + texNames[i] + '<\\pi');
       else if (p.types[i] === 'U') conditions.push('\\cosh ' + texNames[i] + '>1');
       if (!finiteSide(p, i)) continue;
-      const positive = law.sideSigns[i] >= 0;
-      const functionName = sameType(p, i) ? 'cosh' : 'sinh';
       conditions.push(
-        (positive ? '' : '-') +
-          '\\' +
-          functionName +
+        '\\' +
+          (sameType(p, i) ? 'cosh' : 'sinh') +
           ' ' +
           texNames[i + 3] +
           '>' +
-          (positive && sameType(p, i) ? '1' : '0')
+          (sameType(p, i) ? '1' : '0')
       );
     }
     conditions.push(gramCondition(p, law));
@@ -632,11 +630,7 @@ const GTRISymbolic = (() => {
     const [A, B, D] = vertices,
       determinant = 1 - 2 * A * B * D - A * A - B * B - D * D;
     if (!(determinant < 0)) return false;
-    // At R=0 the ordinary quadratic quotient is singular. Its continuous
-    // linear limit is separately returned and checked against the engine.
-    const linearLimit =
-      extra.rootDenominator && Math.abs(evaluate(extra.rootDenominator, context)) < tolerance;
-    if (extra.validRoot && !linearLimit) {
+    if (extra.validRoot) {
       const [actual, expected] = extra.validRoot.map((x) => evaluate(x, context));
       if (
         !(Math.abs(actual - expected) <= 1e-8 * Math.max(1, Math.abs(actual), Math.abs(expected)))
@@ -682,8 +676,7 @@ const GTRISymbolic = (() => {
         : same
           ? '1<' + prettyTex(abs(root), scope)
           : x + '\\neq 0';
-    if (index >= 3 && !same)
-      result += physicalSign < 0 ? ',\\qquad ' + x + '<0' : ',\\qquad 0<' + x;
+    if (index >= 3 && !same) result = physicalSign < 0 ? x + '<0' : '0<' + x;
     return result;
   }
   function universalQuadratics(p, law, base, context) {
@@ -788,12 +781,16 @@ const GTRISymbolic = (() => {
     const sharedDefinitions = definitions.slice();
     for (const [rootIndex, { root, discriminant, R }] of candidates.entries()) {
       const suffix = candidates.length === 2 ? (rootIndex === 0 ? '_{-}' : '_{+}') : '';
-      const X = aux('X' + suffix, root),
+      // The exact R=0 quadratic quotient is 0/0. Substitute its continuous
+      // limiting expression into the actual branch instead of evaluating it.
+      const singular = base.numericValues && Math.abs(evaluate(R, context)) < 1e-9;
+      if (singular && rootIndex > 0) continue;
+      const X = aux('X' + suffix, singular ? linearLimit : root),
         C = seed(X),
         filled = forward(p, law, C);
       const conditions = [
         prettyTex(discriminant, context) + '\\geq 0',
-        prettyTex(R, context) + '\\neq 0',
+        prettyTex(R, context) + (singular ? '=0' : '\\neq 0'),
         quadraticDomain(p, law, index, X),
         unsquared(X).tex,
         gramCondition(p, law),

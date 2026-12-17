@@ -99,7 +99,6 @@ function parse(source) {
         continue;
       }
     }
-    if (source.startsWith('\\,-', i) && /(?:\)|[A-Za-z0-9_]|_[+-])$/.test(out)) out += '*';
     const layout = /^(?:\\left|\\right|\\,|\\quad|\\qquad|\s)*/.exec(source.slice(i));
     if (layout && layout[0].length) {
       i += layout[0].length;

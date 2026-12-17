@@ -353,7 +353,10 @@ test('Round 130 symbolic AST substitution, input names, exact numbers and branch
  assert(ambiguous.branches.every(b=>b.condition.includes('cosh b')&&b.condition.includes('X')),'both quadratic conditions retain the unsquared sign equation');
  const safe=t.substitute(t.variable('constructor'),{});assert.equal(safe.kind,'variable');assert.equal(safe.args[0],'constructor');assert.equal(t.depends(safe,'constructor'),true,'substitution cannot inherit Object.constructor');
  const rZeroInput=symbolicInputs('IUU',[0,2,5],[2,0,.6,0,0,Math.asinh(-1/Math.tan(2))]);
- const rZero=SF.solve('IUU',false,rZeroInput);assert(rZero.ok);assert(rZero.branches.every(b=>b.linearLimit&&b.linearLimit.tex.includes('=0')));
+ const rZero=SF.solve('IUU',false,rZeroInput);assert(rZero.ok&&rZero.branches.length===1);assert(rZero.branches.every(b=>b.linearLimit&&b.linearLimit.tex.includes('=0')));
+ const limiting=G.solve('IUU',false,[2,null,.6,null,null,Math.asinh(-1/Math.tan(2))]);assert(limiting.ok);
+ const expectedLimit=G.displayQuantities(limiting.solutions[0]);
+ rZero.branches[0].values.forEach((value,i)=>close(value,expectedLimit[i],1e-9));
  for(const b of rZero.branches){
   const direct=G.solveRaw('IUU',false,[2,Math.acosh(b.linearLimit.value),.6,null,null,null]);assert(direct.ok,'the R=0 limiting side is realizable by the direct Gram construction');
   const quantities=G.displayQuantities(direct.solutions[0]);
@@ -399,6 +402,7 @@ function assertDisplayedLatex(branch,label){
  for(const {name,expression} of branch.definitions||[])env[name.replaceAll('{','').replaceAll('}','')]=SF._test.evaluate(expression,{input:env});
  for(const row of branch.rows){
   for(const text of [row.inverseTex,row.expandedTex]){
+   assert(!text.includes('\\,-'),`${label}: a negative factor must be parenthesized: ${text}`);
    let value;
    try{value=evaluateGtriLatex(text.slice(text.indexOf('=')+1),env);}catch(e){throw Error(`${label} while evaluating ${text} with ${JSON.stringify(env)}: ${e.message}`);}
    if(Number.isFinite(value)&&!Number.isFinite(branch.values[row.index]))throw Error(`${label}: parsed expression must preserve undefined values`);
