@@ -291,9 +291,11 @@ function shapeSpec(z, ev) {
     const p = tilingInputExpr('tessP'),
       q = tilingInputExpr('tessQ'),
       layers = tilingInputExpr('tessLayers');
+    const extent = $('tessExtent').value,
+      radius = H.parseExpr($('tessRadius').value);
     return {
       type: 'tessellation',
-      props: { parents: [], p, q, layers },
+      props: { parents: [], p, q, layers, extent, radius },
       message: () => tesselationMessage(p, q, layers),
     };
   }
@@ -310,6 +312,8 @@ function shapeSpec(z, ev) {
         q,
         r,
         layers,
+        extent: $('triExtent').value,
+        radius: H.parseExpr($('triRadius').value),
         colouring: $('triColour').value,
         draw: $('triDraw').value,
         shadeABC: $('triSwap').checked,
@@ -361,11 +365,24 @@ function shapeSpec(z, ev) {
   return null;
 }
 function tesselationMessage(p, q, layers) {
-  const t = cachedRegularTiling(
-    tilingInputNumber('tessP'),
-    tilingInputNumber('tessQ'),
-    tilingInputNumber('tessLayers')
-  );
+  const extent = $('tessExtent').value,
+    radius = tilingModeInputNumber('tess'),
+    t = cachedRegularTiling(
+      tilingInputNumber('tessP'),
+      tilingInputNumber('tessQ'),
+      tilingInputNumber('tessLayers'),
+      extent,
+      radius
+    );
+  if (extent === 'radius')
+    return (
+      t.polygons.length.toLocaleString() +
+      ' polygons before corona ' +
+      t.stoppingCorona +
+      '; hyperbolic radius ' +
+      fmt(radius) +
+      '.'
+    );
   return (
     t.polygons.length.toLocaleString() +
     ' polygons in ' +

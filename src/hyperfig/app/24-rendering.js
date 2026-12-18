@@ -1136,7 +1136,12 @@ function wrappedLengthLabelPoint(o, r, tex = false) {
 }
 function tilingSide(a, b, model) {
   if (model === 'band') {
-    const points = adaptiveBandGeodesicSegment(H.geodesicFromPoints(a, b), a, b).map(H.band);
+    const g = H.geodesicFromPoints(a, b),
+      sampled = adaptiveBandGeodesicSegment(g, a, b),
+      // A finite tile far outside the band viewport still needs endpoints for
+      // outlines, exports and bounded-radius placement ghosts. Unlike a curve,
+      // it cannot be represented by an empty adaptive viewport sample.
+      points = (sampled.length ? sampled : H.geodesicSegmentSamples(g, a, b)).map(H.band);
     return { kind: 'tileSamples', a: points[0], b: points.at(-1), points };
   }
   if (model === 'klein') return { kind: 'tileLine', a: H.klein(a), b: H.klein(b) };

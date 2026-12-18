@@ -424,7 +424,13 @@ function regularTilingResult(o) {
     turn = tilingRotation(o, domain),
     base = rotateTilingData(
       o.layers !== undefined
-        ? cachedRegularTiling(p, q, objectNumber(o.layers))
+        ? cachedRegularTiling(
+            p,
+            q,
+            objectNumber(o.layers),
+            tilingExtentOf(o),
+            objectNumber(tilingRadiusExpression(o))
+          )
         : H.seedTessellation(p, q, o.depth),
       turn
     );

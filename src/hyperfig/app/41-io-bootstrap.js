@@ -1749,7 +1749,19 @@ function bindUI() {
       message(error.message, true);
     }
   };
-  for (const id of ['tessP', 'tessQ', 'tessLayers', 'triP', 'triQ', 'triR', 'triLayers'])
+  for (const id of [
+    'tessP',
+    'tessQ',
+    'tessLayers',
+    'tessExtent',
+    'tessRadius',
+    'triP',
+    'triQ',
+    'triR',
+    'triLayers',
+    'triExtent',
+    'triRadius',
+  ])
     $(id).addEventListener('input', updateTilingOptions);
   let gridTextTimer = 0;
   for (const id of ['gridSpace', 'gridSecond', 'gridN', 'gridK', 'gridStart', 'gridAxisMain'])

@@ -904,7 +904,15 @@
   // of oriented polygon sides { seq, q, i }: the exact star word, the side index
   // and the number of inside stars at the tail vertex. No parameter-specific
   // transition table, coordinates, spatial hash, alias or merge pass is used.
-  function coronaStarLayers(P, Q, R, layerCount = 1, includeStates = false, analysis = false) {
+  function coronaStarLayers(
+    P,
+    Q,
+    R,
+    layerCount = 1,
+    includeStates = false,
+    analysis = false,
+    parentFilter = null
+  ) {
     P = Number(P);
     Q = Number(Q);
     R = Number(R);
@@ -943,7 +951,9 @@
       ],
     ];
     for (let n = 1; n < layerCount; n++) {
-      const parentStates = includeStates
+      const polygonLimit = analysis ? 200000 : 20000,
+        triangleLimit = analysis ? 2000000 : 200000,
+        parentStates = includeStates
           ? new Map(records.at(-1).map((star) => [JSON.stringify(star.seq), star.state]))
           : null,
         m = boundary.length,
@@ -961,8 +971,9 @@
       for (let k = 0; k < m; k++) {
         const g = gaps[k];
         if (g < 2) continue;
-        const e = boundary[k],
-          q = e.q,
+        const e = boundary[k];
+        if (parentFilter && !parentFilter(e.seq)) continue;
+        const q = e.q,
           type = genName(q),
           order = valence(q),
           l = zExponent(q);
@@ -1001,6 +1012,11 @@
             }
             if (arcStart < 0) throw Error('outer arc is not contiguous');
           }
+          if (
+            total + stars.length + 1 > polygonLimit ||
+            2 * R * (total + stars.length + 1) > triangleLimit
+          )
+            throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
           stars.push({
             seq,
             parent: e.seq,
@@ -1041,6 +1057,7 @@
           if (gaps[j] !== 1 || valence(boundary[j].q) !== 3) continue;
           const k = (j - 1 + m) % m,
             zi = indexOfA1[k];
+          if (zi < 0 && parentFilter) continue;
           if (zi < 0 || stars[zi].arcLen !== 0) throw Error('missing valence-3 zero arc');
           specialZero[zi] = 1;
           const left = previous[zi],
@@ -1081,8 +1098,6 @@
       }
       if (zeroRun > 0 && nextBoundary.length) nextBoundary[0].i += zeroRun;
       total += stars.length;
-      const polygonLimit = analysis ? 200000 : 20000,
-        triangleLimit = analysis ? 2000000 : 200000;
       if (total > polygonLimit || 2 * R * total > triangleLimit)
         throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
       if (includeStates) {
@@ -1169,14 +1184,13 @@
     };
   }
 
-  function triangleTiling(P, Q, R, layers = 1, sort = true) {
+  function triangleTilingCoronas(P, Q, R, layers = 1, sort = true, starFilter = null) {
     P = Number(P);
     Q = Number(Q);
     R = Number(R);
     const requestedP = P,
       requestedQ = Q,
       requestedR = R,
-      generated = coronaStarLayers(P, Q, R, layers),
       I = [1, 0, 0, 1],
       mm = (a, b) => [
         a[0] * b[0] + a[1] * b[2],
@@ -1223,6 +1237,22 @@
     for (let k = 1; k < Q; k++)
       Y[k] = mm(mm(mm(mm(rot(gamma), up(a)), rot(2 * beta * k)), up(-a)), rot(-gamma));
     for (let k = 1; k < R; k++) Z[k] = rot(2 * gamma * k);
+    const branchMatrices = new Map();
+    function branchMatrix(seq) {
+      if (branchMatrices.has(seq)) return branchMatrices.get(seq);
+      let m = I;
+      for (const [type, power] of seq) m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
+      branchMatrices.set(seq, m);
+      return m;
+    }
+    // Exposed boundary sides point away from the root star: a child star on
+    // one is no closer to the root centre than its designated parent. Radius
+    // filtering can therefore prune all descendants of an already excluded
+    // parent. This is a geometric extent test, not a corona-generation alias.
+    const parentFilter = starFilter
+        ? (seq) => starFilter({ center: disk(branchMatrix(seq), origin) })
+        : null,
+      generated = coronaStarLayers(P, Q, R, layers, false, Boolean(starFilter), parentFilter);
     const wordKey = (seq) => seq.map((x) => x.join(':')).join(';');
 
     // Drawing starts here. A child suffix has at most a Z move and one X/Y
@@ -1243,13 +1273,29 @@
             m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
           }
           parentMatrices.set(star.seq, m);
-          return { ...star, m, starKey: wordKey(star.seq) };
+          const drawn = { ...star, m };
+          if (starFilter) drawn.center = disk(m, origin);
+          return drawn;
         })
       );
 
+    // A radius filter still advances every exact parent matrix above, but
+    // constructs kites only for retained stars. The wholly excluded stopping
+    // corona therefore needs no fan geometry. Its raw automaton may be large
+    // even when the retained output is small, so the output caps apply here.
+    const visibleStars = starFilter
+        ? drawnStars.map((layer, level) =>
+            layer.filter((star, sourceIndex) => starFilter(star, sourceIndex, level))
+          )
+        : drawnStars,
+      visibleCount = visibleStars.reduce((n, layer) => n + layer.length, 0);
+    for (const layer of visibleStars)
+      for (const star of layer) if (!star.starKey) star.starKey = wordKey(star.seq);
+    if (visibleCount > 20000 || 2 * R * visibleCount > 200000)
+      throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
     // Evaluate each oriented kite once. Its A, B, D and centre points are
     // shared by polygons and both triangle presentations without duplication.
-    const oriented = drawnStars.map((layer) =>
+    const oriented = visibleStars.map((layer) =>
       layer.flatMap((star) =>
         Array.from({ length: R }, (_, j) => {
           const m = mm(star.m, Z[j]);
@@ -1264,7 +1310,7 @@
         })
       )
     );
-    const records = drawnStars.map((layer, level) =>
+    const records = visibleStars.map((layer, level) =>
       layer.flatMap((star, index) =>
         oriented[level].slice(index * R, (index + 1) * R).map((kite, j) => ({
           seq: j ? star.seq.concat([[3, j]]) : star.seq,
@@ -1275,7 +1321,7 @@
         }))
       )
     );
-    const polygonLayers = drawnStars.map((layer, level) =>
+    const polygonLayers = visibleStars.map((layer, level) =>
       layer.map((star, index) => {
         const points = [];
         for (const kite of oriented[level].slice(index * R, (index + 1) * R)) {
@@ -1284,14 +1330,14 @@
         }
         return {
           points,
-          center: disk(star.m, origin),
+          center: star.center || disk(star.m, origin),
           starKey: star.starKey,
         };
       })
     );
     const publicFan = sort && requestedR < Math.max(P, Q),
       triangleLayers = publicFan
-        ? drawnStars.map((layer, level) =>
+        ? visibleStars.map((layer, level) =>
             layer.flatMap((star, index) => {
               const centre = disk(star.m, origin),
                 tiles = [];
@@ -1344,6 +1390,48 @@
       automatonRecords: records,
       generator: 'automaton',
     };
+  }
+  // Radius selection uses the exact automaton but prunes excluded outward
+  // branches. Each star is inscribed in a hyperbolic circle centred at its
+  // own star centre, with a tile-size constant circumradius.
+  function coronaRadiusCircumradius(tile) {
+    return tile.points.reduce((radius, point) => Math.max(radius, dist(tile.center, point)), 0);
+  }
+  function triangleTilingRadiusResult(P, Q, R, sort, radius) {
+    const rootTile = triangleTilingCoronas(P, Q, R, 1, sort).polygonLayers[0][0],
+      centre = rootTile.center,
+      tileRadius = coronaRadiusCircumradius(rootTile);
+    for (let corona = 1; ; corona++) {
+      const result = triangleTilingCoronas(
+        P,
+        Q,
+        R,
+        corona,
+        sort,
+        (star) => dist(centre, star.center) - tileRadius < radius
+      );
+      if (result.polygonLayers.at(-1).length) continue;
+      result.polygonLayers.pop();
+      result.triangleLayers.pop();
+      result.automatonRecords.pop();
+      result.polygons = result.polygonLayers.flat();
+      result.triangles = result.triangleLayers.flat();
+      return {
+        ...result,
+        extent: 'radius',
+        radius,
+        radiusFraction: Math.tanh(radius / 2),
+        stoppingCorona: corona,
+      };
+    }
+  }
+
+  function triangleTiling(P, Q, R, layers = 1, sort = true, radius = null) {
+    if (radius === null) return triangleTilingCoronas(P, Q, R, layers, sort);
+    radius = Number(radius);
+    if (!Number.isFinite(radius) || radius < 0)
+      throw Error('Tiling radius must be a finite nonnegative hyperbolic distance.');
+    return triangleTilingRadiusResult(P, Q, R, sort, radius);
   }
   function tileCentre(poly) {
     return scale(poly.reduce(add, C()), 1 / poly.length);
@@ -1425,14 +1513,18 @@
     );
   }
 
-  function regularTiling(p, q, layers = 1) {
+  function regularTiling(p, q, layers = 1, radius = null) {
     p = Number(p);
     q = Number(q);
     layers = Number(layers);
-    if (![p, q, layers].every(Number.isInteger) || p < 3 || q < 3 || layers < 1)
-      throw Error('p and q must be integers at least 3, and Coronas a positive integer.');
+    if (![p, q].every(Number.isInteger) || p < 3 || q < 3)
+      throw Error('p and q must be integers at least 3.');
+    if (radius === null && (!Number.isInteger(layers) || layers < 1))
+      throw Error('Coronas must be a positive integer.');
+    if (radius !== null && (!Number.isFinite(radius) || radius < 0))
+      throw Error('Tiling radius must be a finite nonnegative hyperbolic distance.');
     if ((p - 2) * (q - 2) <= 4) throw Error('A hyperbolic {P,Q} tiling needs (p−2)(q−2)>4.');
-    const triangle = triangleTiling(2, q, p, layers),
+    const triangle = triangleTiling(2, q, p, layers, true, radius),
       out = triangle.polygonLayers.map((layer) => layer.map((x) => x.points));
     if (out.reduce((n, x) => n + x.length, 0) > 20000)
       throw Error('More than 20,000 polygons; reduce Coronas.');
@@ -1440,6 +1532,10 @@
       polygons: out.flat(),
       layers: out,
       branch: 'triangle-group',
+      extent: triangle.extent,
+      radius: triangle.radius,
+      stoppingCorona: triangle.stoppingCorona,
+      radiusFraction: triangle.radiusFraction,
     };
   }
   // Checkerboard colours are the reflection parity, propagated across shared edges from
@@ -1599,6 +1695,8 @@
     seedTessellation,
     coronaStarLayers,
     coronaStateClosure,
+    triangleTilingCoronas,
+    coronaRadiusCircumradius,
     triangleTiling,
     tileCoronaLayers,
     regularCoronaTiling,

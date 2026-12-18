@@ -6,6 +6,10 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- Tiling extent now selects a hyperbolic radius with an exact expression and a tanh(radius/2) disk-fraction hint, or the previous corona count. New tilings default to radius 3.75; selection, context menus, Undo, scenes and share links preserve both modes, while old scenes without an extent load as coronas.
+
 ### Fixed
 
 - Large tilings render with cached canvas measurements and batched canvas fills and strokes. Every hyperbolic triangle and regular tiling in every parameter order uses one exact-word combinatorial boundary-state construction, with no precomputed tables or geometric-search fallback. Matrix and fan drawing reuse cached kite points and matched-kite parity instead of repeated geodesic and adjacency work. The triangle cap is now 200,000.
