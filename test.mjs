@@ -988,10 +988,7 @@ test('regular {P,Q} vertex-corona layers match geometric rotation BFS through fo
   ]) {
     const got = H.regularTiling(p, q, 4),
       expected = coronaOracle([got.layers[0][0]], q, 4);
-    assert(
-      got.branch === (q > p ? 'geometric-bfs' : 'triangle-group'),
-      `${p},${q}: wrong generator branch`
-    );
+    assert(got.branch === 'triangle-group', `${p},${q}: wrong generator branch`);
     assertSameLayers(got.layers, expected, `{${p},${q}}`);
     assertUniqueTiles(got.polygons, `{${p},${q}}`);
     assertVertexTouch(got.layers, `{${p},${q}}`);
@@ -25842,18 +25839,26 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
     for (const fixture of [
-      { p: 3, q: 7, layers: 7, limit: 'More than 200,000 triangles; reduce Coronas.' },
-      { p: 7, q: 3, layers: 9, limit: 'More than 200,000 triangles; reduce Coronas.' },
+      {
+        p: 3,
+        q: 7,
+        layers: 8,
+        limit: 'More than 20,000 polygons or 200,000 triangles; reduce Coronas.',
+      },
+      {
+        p: 7,
+        q: 3,
+        layers: 9,
+        limit: 'More than 20,000 polygons or 200,000 triangles; reduce Coronas.',
+      },
     ]) {
       const source = await round111RegularFixture(page, fixture.p, fixture.q, fixture.layers);
       const before = await page.evaluate(() => history.length);
       await round111RightOnObject(page, source.id);
       const add = page.locator('[data-ctx="add-corona"]');
       assert(await add.isDisabled(), 'an over-cap corona is disabled: ' + fixture.limit);
-      assert(
-        (await add.getAttribute('title')) === fixture.limit,
-        'its tooltip gives the exact reason'
-      );
+      const title = await add.getAttribute('title');
+      assert(title === fixture.limit, `tooltip ${title}; expected ${fixture.limit}`);
       assert((await page.evaluate(() => history.length)) === before, 'the cap makes no history');
       await page.keyboard.press('Escape');
     }
@@ -33627,9 +33632,72 @@ function round134CompareTileLayers(actual, expected, label) {
     );
   }
 }
-test('Round 134 every requested unsorted corona chooses a verified generator and matches geometric BFS through corona five', () => {
-  const assertEqual = (a, b, message) => assert(a === b, message);
-  function permutations(a) {
+function round135cCompareStars(actual, expected, label) {
+  const eps = 1e-9;
+  assert(actual.length === expected.length, `${label}: corona count`);
+  let maxCentre = 0,
+    maxPoint = 0;
+  const words = new Set();
+  for (let n = 0; n < actual.length; n++) {
+    assert(
+      actual[n].length === expected[n].length,
+      `${label}: corona ${n + 1} count ${actual[n].length}/${expected[n].length}`
+    );
+    const bins = new Map(),
+      used = new Set();
+    for (const [index, tile] of expected[n].entries()) {
+      const c = tile.center,
+        key = Math.floor(c.x / eps) + ',' + Math.floor(c.y / eps);
+      if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push({ index, c });
+    }
+    for (const tile of actual[n]) {
+      assert(!words.has(tile.starKey), `${label}: duplicate star word`);
+      words.add(tile.starKey);
+      const c = tile.center,
+        x = Math.floor(c.x / eps),
+        y = Math.floor(c.y / eps);
+      let match = -1,
+        best = Infinity;
+      for (let i = x - 1; i <= x + 1; i++)
+        for (let j = y - 1; j <= y + 1; j++)
+          for (const entry of bins.get(i + ',' + j) || []) {
+            if (used.has(entry.index)) continue;
+            const distance = H.abs(H.sub(c, entry.c));
+            if (distance < best) {
+              best = distance;
+              match = entry.index;
+            }
+          }
+      assert(match >= 0 && best <= eps, `${label}: unmatched centre ${best}`);
+      used.add(match);
+      maxCentre = Math.max(maxCentre, best);
+      const expectedPoints = expected[n][match].points,
+        usedPoints = new Set();
+      assert(tile.points.length === expectedPoints.length, `${label}: boundary vertex count`);
+      for (const point of tile.points) {
+        let nearest = -1,
+          distance = Infinity;
+        for (let k = 0; k < expectedPoints.length; k++) {
+          if (usedPoints.has(k)) continue;
+          const current = H.abs(H.sub(point, expectedPoints[k]));
+          if (current < distance) {
+            distance = current;
+            nearest = k;
+          }
+        }
+        assert(nearest >= 0 && distance <= eps, `${label}: unmatched boundary point ${distance}`);
+        usedPoints.add(nearest);
+        maxPoint = Math.max(maxPoint, distance);
+      }
+    }
+    assert(used.size === expected[n].length, `${label}: missing oracle tiles`);
+  }
+  return { maxCentre, maxPoint };
+}
+
+test('Round 135c every valid ordered triple and regular family matches the oracle without tables', () => {
+  function permutations(values) {
     const out = [];
     function visit(prefix, rest) {
       if (!rest.length) {
@@ -33639,70 +33707,198 @@ test('Round 134 every requested unsorted corona chooses a verified generator and
       for (let i = 0; i < rest.length; i++)
         visit(prefix.concat(rest[i]), rest.slice(0, i).concat(rest.slice(i + 1)));
     }
-    visit([], a);
+    visit([], values);
     return out;
   }
-  const automatic = new Set(
-    [
-      '2,3,7',
-      '2,4,5',
-      '2,3,8',
-      '3,3,4',
-      '3,4,3',
-      '4,3,5',
-      '4,5,3',
-      '5,3,4',
-      '5,4,3',
-      '3,4,5',
-      '3,5,4',
-      '4,4,4',
-    ].map((key) => `(${key})`)
-  );
-  const counts = new Map();
+  const seen = new Set();
+  let cases = 0,
+    maxCentre = 0,
+    maxPoint = 0;
   for (const triple of [
     [2, 3, 7],
-    [2, 4, 5],
-    [3, 3, 4],
     [2, 3, 8],
+    [2, 4, 5],
+    [2, 5, 5],
+    [3, 3, 4],
     [3, 4, 5],
     [4, 4, 4],
+    [2, 4, 6],
+    [2, 3, 9],
+    [2, 3, 11],
+    [2, 4, 7],
+    [3, 5, 7],
+    [4, 5, 6],
+    [2, 5, 6],
+    [3, 3, 7],
+    [5, 5, 5],
+    [2, 3, 13],
   ])
     for (const [P, Q, R] of permutations(triple)) {
-      const got = H.triangleTiling(P, Q, R, 5),
-        key = `(${P},${Q},${R})`,
-        expectedGenerator = automatic.has(key) ? 'automaton' : 'geometric-bfs';
-      assertEqual(
-        got.generator,
-        expectedGenerator,
-        `${key}: wrong generator for the independently verified state domain`
-      );
-      counts.set(expectedGenerator, (counts.get(expectedGenerator) || 0) + 1);
-      const seed = got.polygonLayers[0][0],
-        expected = H.tileCoronaLayers(
-          { points: seed.points, center: H.C() },
-          P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P)),
-          5
-        );
-      assertEqual(seed.points.length, P === 2 ? R : 2 * R, `${key}: wrong central polygon fan`);
-      round134CompareTileLayers(got.polygonLayers, expected, key);
+      const key = `${P},${Q},${R}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const seed = H.triangleTiling(P, Q, R, 1, false).polygonLayers[0][0],
+        orders = P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P));
+      let expected;
+      for (let depth = 6; depth >= 1; depth--)
+        try {
+          expected = H.tileCoronaLayers({ points: seed.points, center: H.C() }, orders, depth);
+          break;
+        } catch (error) {
+          if (depth === 1) throw error;
+        }
+      while (expected.flat().length * 2 * R > 200000) expected.pop();
+      const got = H.triangleTiling(P, Q, R, expected.length),
+        errors = round135cCompareStars(got.polygonLayers, expected, key);
+      maxCentre = Math.max(maxCentre, errors.maxCentre);
+      maxPoint = Math.max(maxPoint, errors.maxPoint);
+      if (expected.length < 6) {
+        let message = '';
+        try {
+          H.triangleTiling(P, Q, R, expected.length + 1);
+        } catch (error) {
+          message = error.message;
+        }
+        assert(/reduce Coronas/.test(message), `${key}: ${message}`);
+      }
+      cases++;
     }
-  assertEqual(counts.get('automaton'), 19, JSON.stringify([...counts]));
-  assertEqual(
-    counts.get('geometric-bfs'),
-    17,
-    'seventeen deliberately retained small-order geometric boundaries'
-  );
-  for (const [p, q, layers, expectedGenerator] of [
-    [3, 7, 5, 'geometric-bfs'],
-    [4, 5, 5, 'geometric-bfs'],
-    [5, 4, 5, 'triangle-group'],
-    [3, 8, 5, 'geometric-bfs'],
+  for (const [p, q] of [
+    [3, 7],
+    [7, 3],
+    [4, 5],
+    [5, 4],
+    [3, 8],
+    [8, 3],
+    [4, 6],
+    [5, 6],
+    [6, 5],
+    [3, 11],
   ]) {
-    const got = H.regularTiling(p, q, layers),
-      expected = H.regularCoronaTiling(p, q, layers, true);
-    assertEqual(got.branch, expectedGenerator, `{${p},${q}} generator`);
+    let expected;
+    for (let depth = 6; depth >= 1; depth--)
+      try {
+        expected = H.regularCoronaTiling(p, q, depth, true);
+        break;
+      } catch (error) {
+        if (depth === 1) throw error;
+      }
+    while (expected.flat().length * 2 * p > 200000) expected.pop();
+    const got = H.regularTiling(p, q, expected.length);
+    assert(got.branch === 'triangle-group', `{${p},${q}} generator branch`);
     round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
+    const errors = round135cCompareStars(
+      H.triangleTiling(2, q, p, expected.length).polygonLayers,
+      expected,
+      `{${p},${q}}`
+    );
+    maxCentre = Math.max(maxCentre, errors.maxCentre);
+    maxPoint = Math.max(maxPoint, errors.maxPoint);
+    cases++;
   }
+  assert(cases === 93, `${cases} cases`);
+  console.log(
+    `   Round 135c: 93/93 matches, max centre ${maxCentre.toExponential(3)}, max point ${maxPoint.toExponential(3)}`
+  );
+});
+
+test('Round 135c direct states carry exact parent words through corona seven for smaller families', () => {
+  for (const [P, Q, R] of [
+    [2, 3, 7],
+    [2, 7, 3],
+    [3, 7, 2],
+    [4, 3, 3],
+  ]) {
+    const got = H.triangleTiling(P, Q, R, 7),
+      seed = got.polygonLayers[0][0],
+      expected = H.tileCoronaLayers(
+        { points: seed.points, center: H.C() },
+        P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P)),
+        7
+      );
+    const errors = round135cCompareStars(got.polygonLayers, expected, `(${P},${Q},${R}) at 7`);
+    console.log(
+      `   (${P},${Q},${R}) at 7: ${got.polygons.length} stars; centre ${errors.maxCentre.toExponential(3)}, point ${errors.maxPoint.toExponential(3)}`
+    );
+  }
+});
+
+test('Round 135c generation is coordinate-free and the source has no precomputed tables', () => {
+  for (const [P, Q, R] of [
+    [2, 3, 9],
+    [2, 3, 11],
+    [3, 5, 7],
+    [4, 5, 6],
+    [3, 11, 2],
+    [13, 3, 2],
+    [6, 4, 2],
+  ]) {
+    let depth = 6;
+    for (; depth > 1; depth--)
+      try {
+        H.coronaStarLayers(P, Q, R, depth);
+        break;
+      } catch (error) {
+        assert(/reduce Coronas/.test(error.message), error.message);
+      }
+    const generated = H.coronaStarLayers(P, Q, R, depth);
+    for (let n = 0; n < generated.records.length; n++) {
+      const parents = new Set(
+        generated.records[n - 1]?.map((record) => JSON.stringify(record.seq))
+      );
+      for (const record of generated.records[n]) {
+        assert(
+          Object.keys(record).sort().join(',') === 'a,arcLen,arcStart,k,parent,seq',
+          'pure generation returned geometry'
+        );
+        assert(
+          record.seq.every(
+            ([kind, power]) =>
+              Number.isInteger(kind) &&
+              kind >= 1 &&
+              kind <= 3 &&
+              Number.isInteger(power) &&
+              power > 0
+          ),
+          'exact word record'
+        );
+        if (!n) assert(record.parent === null, 'root parent');
+        else
+          assert(
+            parents.has(JSON.stringify(record.parent)),
+            'designated parent is in the preceding layer'
+          );
+      }
+    }
+  }
+  const source = fs.readFileSync(path.join(root, 'src/hyperfig/app/03-geometry.js'), 'utf8'),
+    begin = source.indexOf('  function coronaStarLayers'),
+    end = source.indexOf('  function triangleTiling', begin),
+    pure = source.slice(begin, end),
+    previous = spawnSync('git', ['show', '8ac45c8:src/hyperfig/app/03-geometry.js'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 2 * 1024 * 1024,
+    });
+  assert(begin >= 0 && end > begin, 'pure generator source span');
+  assert(
+    !/Math\.(?:cos|sin|tan|exp|log|sqrt|atan2|hypot|acosh)|\bdisk\b|\bmm\b|\bpoints?\b|\bcenter\b|tileCorona|regularCorona|JSON\.parse|CORONA_STATE_TABLES/.test(
+      pure
+    ),
+    'pure span must not contain coordinates, oracle calls, or table parsing'
+  );
+  assert(
+    !source.includes('CORONA_STATE_TABLES') &&
+      !source.includes('No certified boundary-state table'),
+    'the 135b lookup tables must not survive'
+  );
+  assert(previous.status === 0, previous.stderr || 'could not read base geometry');
+  const growth = source.split('\n').length - previous.stdout.split('\n').length;
+  assert(growth < 600, `03-geometry.js grew by ${growth} lines`);
+  assert(
+    !/tileBudgetCoronaLayers|geometric-bfs|vertex-budget/.test(source),
+    'no production fallback remains'
+  );
 });
 
 test('Round 134 placed-tiling rendering batches paths and reads canvas size once', async () => {

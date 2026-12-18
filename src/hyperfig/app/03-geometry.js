@@ -900,25 +900,178 @@
     }
     return { polygons: polygonsFix(polys), radius: R, rho };
   }
-  // Layered (p,q,r) tilings. The finite-state generator is described in arXiv:2312.03504.
-  // This implementation replaces its interval matrices with doubles and retains exact words.
-  function triangleTiling(P, Q, R, layers = 1, sort = true) {
-    const requestedP = Number(P),
-      requestedQ = Number(Q),
-      requestedR = Number(R);
-    [P, Q, R] = [P, Q, R].map(Number);
-    layers = Number(layers);
-    if (![P, Q, R, layers].every(Number.isInteger) || P < 2 || Q < 2 || R < 2 || layers < 1)
+  // Pure combinatorial vertex-corona generation. The boundary is a cyclic list
+  // of oriented polygon sides { seq, q, i }: the exact star word, the side index
+  // and the number of inside stars at the tail vertex. No parameter-specific
+  // transition table, coordinates, spatial hash, alias or merge pass is used.
+  function coronaStarLayers(P, Q, R, layerCount = 1) {
+    P = Number(P);
+    Q = Number(Q);
+    R = Number(R);
+    layerCount = Number(layerCount);
+    if (![P, Q, R, layerCount].every(Number.isInteger) || P < 2 || Q < 2 || R < 2 || layerCount < 1)
       throw Error('p, q, r must be integers at least 2, and Coronas a positive integer.');
     if (P * Q + Q * R + R * P >= P * Q * R)
       throw Error('A hyperbolic triangle tiling needs 1/p + 1/q + 1/r < 1.');
-    const triangleLimit = 200000;
-    // The finite-state boundary rules are also valid for unsorted parameters on these families.
-    // Small-order P=2 boundaries need different pending-edge states, so keep the old geometric corona
-    // for them rather than admit duplicate or missing stars. A small-r non-P=2 corner is retained too.
-    const automatonCovers =
-      P === 2 ? Q !== 2 && R >= 5 : Q !== 2 && R >= 3 && !(P === 4 && Q === 3 && R === 3);
-    const I = [1, 0, 0, 1],
+    const twoType = P > 2 && Q > 2,
+      L = twoType ? 2 * R : R,
+      isA = (q) => (twoType ? q % 2 === 0 : Q === 2),
+      valence = (q) => (isA(q) ? P : Q),
+      genName = (q) => (isA(q) ? 1 : 2),
+      inSide = (q) => (twoType && !isA(q) ? 0 : L - 1),
+      outSide = (q) => (twoType && !isA(q) ? 1 : 0),
+      zExponent = (q) => (twoType ? Math.floor(q / 2) : q);
+
+    // The root star's exposed arc is its full polygon, with one inside star at
+    // every vertex. Every later generation reads only this finite boundary list.
+    let boundary = Array.from({ length: L }, (_, q) => ({ seq: [], q, i: 1 })),
+      total = 1;
+    const records = [[{ seq: [], parent: null, k: -1, a: 0, arcStart: 0, arcLen: L }]];
+    for (let n = 1; n < layerCount; n++) {
+      const m = boundary.length,
+        gaps = new Int32Array(m);
+      for (let k = 0; k < m; k++) {
+        gaps[k] = valence(boundary[k].q) - boundary[k].i;
+        if (gaps[k] < 1) throw Error('invalid boundary gap');
+      }
+      const stars = [],
+        indexOfA1 = new Int32Array(m).fill(-1);
+
+      // At a tail vertex with gap g=V-i, there are g outside stars. The fan
+      // C_a = W Z^ell G^(-a), a=1,...,g, runs from the outgoing side to the
+      // incoming side. Entry sides (g>1) own C_1; gap-1 exit sides emit none.
+      for (let k = 0; k < m; k++) {
+        const g = gaps[k];
+        if (g < 2) continue;
+        const e = boundary[k],
+          q = e.q,
+          type = genName(q),
+          order = valence(q),
+          l = zExponent(q);
+        for (let a = g - 1; a >= 1; a--) {
+          const power = (order - (a % order)) % order,
+            prefix = l ? e.seq.concat([[3, l]]) : e.seq,
+            seq = prefix.concat([[type, power]]),
+            internal = new Set([inSide(q), outSide(q)]);
+          if (a === 1) {
+            // C_1 contacts the old boundary edge. At each following vertex
+            // with gap 1, its next side is another old contact edge. The first
+            // gap>1 vertex ends this chain with a shared-new internal side.
+            let side = inSide(q),
+              next = (k + 1) % m,
+              nextGap = gaps[next],
+              guard = 0;
+            while (true) {
+              side = (side - 1 + L) % L;
+              internal.add(side);
+              if (nextGap > 1) break;
+              next = (next + 1) % m;
+              nextGap = gaps[next];
+              if (++guard > m) throw Error('gap-1 chain did not terminate');
+            }
+          }
+          const arcLen = L - internal.size;
+          let arcStart = 0;
+          if (arcLen > 0) {
+            arcStart = -1;
+            for (let side = 0; side < L; side++) {
+              const previous = (side - 1 + L) % L;
+              if (!internal.has(side) && internal.has(previous)) {
+                arcStart = side;
+                break;
+              }
+            }
+            if (arcStart < 0) throw Error('outer arc is not contiguous');
+          }
+          stars.push({ seq, parent: e.seq, k, a, arcStart, arcLen });
+          if (a === 1) indexOfA1[k] = stars.length - 1;
+        }
+      }
+
+      // R=2, valence-3 zero-arc correction: the two flanking stars share an
+      // edge at the zero star's opposite valence-3 vertex. Each loses one
+      // exposed side; the special zero arc adds no junction occupancy.
+      const specialZero = new Uint8Array(stars.length);
+      if (R === 2 && stars.length) {
+        const previous = new Int32Array(stars.length).fill(-1),
+          next = new Int32Array(stars.length).fill(-1);
+        let last = -1;
+        for (let i = 0; i < stars.length; i++) {
+          if (stars[i].arcLen > 0) last = i;
+          previous[i] = last;
+        }
+        if (last < 0) throw Error('no positive arc');
+        const final = last;
+        for (let i = 0; i < stars.length; i++) if (previous[i] < 0) previous[i] = final;
+        last = -1;
+        for (let i = stars.length - 1; i >= 0; i--) {
+          if (stars[i].arcLen > 0) last = i;
+          next[i] = last;
+        }
+        if (last < 0) throw Error('no positive arc');
+        const first = last;
+        for (let i = stars.length - 1; i >= 0; i--) if (next[i] < 0) next[i] = first;
+        for (let j = 0; j < m; j++) {
+          if (gaps[j] !== 1 || valence(boundary[j].q) !== 3) continue;
+          const k = (j - 1 + m) % m,
+            zi = indexOfA1[k];
+          if (zi < 0 || stars[zi].arcLen !== 0) throw Error('missing valence-3 zero arc');
+          specialZero[zi] = 1;
+          const left = previous[zi],
+            right = next[zi];
+          if (left === right) {
+            if (stars[left].arcLen < 2) throw Error('shared arc too short');
+            stars[left].arcLen -= 2;
+            stars[left].arcStart = (stars[left].arcStart + 1) % L;
+          } else {
+            if (stars[left].arcLen < 1 || stars[right].arcLen < 1)
+              throw Error('flanking arc too short');
+            stars[left].arcLen--;
+            stars[right].arcStart = (stars[right].arcStart + 1) % L;
+            stars[right].arcLen--;
+          }
+        }
+      }
+
+      // Internal vertices have occupancy 1. A junction has two flanking stars
+      // plus one star per ordinary intervening zero arc.
+      const nextBoundary = [];
+      let zeroRun = 0;
+      for (let si = 0; si < stars.length; si++) {
+        const star = stars[si];
+        if (star.arcLen === 0) {
+          if (!specialZero[si]) zeroRun++;
+          continue;
+        }
+        const junction = 2 + zeroRun;
+        zeroRun = 0;
+        for (let t = 0; t < star.arcLen; t++) {
+          nextBoundary.push({
+            seq: star.seq,
+            q: (star.arcStart + t) % L,
+            i: t === 0 ? junction : 1,
+          });
+        }
+      }
+      if (zeroRun > 0 && nextBoundary.length) nextBoundary[0].i += zeroRun;
+      total += stars.length;
+      if (total > 20000 || 2 * R * total > 200000)
+        throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
+      records.push(stars);
+      boundary = nextBoundary;
+    }
+    return { records, total };
+  }
+
+  function triangleTiling(P, Q, R, layers = 1, sort = true) {
+    P = Number(P);
+    Q = Number(Q);
+    R = Number(R);
+    const requestedP = P,
+      requestedQ = Q,
+      requestedR = R,
+      generated = coronaStarLayers(P, Q, R, layers),
+      I = [1, 0, 0, 1],
       mm = (a, b) => [
         a[0] * b[0] + a[1] * b[2],
         a[0] * b[1] + a[1] * b[3],
@@ -946,14 +1099,14 @@
     };
     const alpha = Math.PI / P,
       beta = Math.PI / Q,
-      gamma = Math.PI / R;
-    const a = acosh(
-      (Math.cos(alpha) + Math.cos(beta) * Math.cos(gamma)) / (Math.sin(beta) * Math.sin(gamma))
-    );
-    const b = acosh(
-      (Math.cos(beta) + Math.cos(alpha) * Math.cos(gamma)) / (Math.sin(alpha) * Math.sin(gamma))
-    );
-    const A = { x: 0, y: Math.exp(b) },
+      gamma = Math.PI / R,
+      a = acosh(
+        (Math.cos(alpha) + Math.cos(beta) * Math.cos(gamma)) / (Math.sin(beta) * Math.sin(gamma))
+      ),
+      b = acosh(
+        (Math.cos(beta) + Math.cos(alpha) * Math.cos(gamma)) / (Math.sin(alpha) * Math.sin(gamma))
+      ),
+      A = { x: 0, y: Math.exp(b) },
       B = apply(mm(rot(gamma), up(a)), { x: 0, y: 1 }),
       D = apply(mm(rot(-gamma), up(a)), { x: 0, y: 1 }),
       origin = { x: 0, y: 1 };
@@ -964,247 +1117,58 @@
     for (let k = 1; k < Q; k++)
       Y[k] = mm(mm(mm(mm(rot(gamma), up(a)), rot(2 * beta * k)), up(-a)), rot(-gamma));
     for (let k = 1; k < R; k++) Z[k] = rot(2 * gamma * k);
-    const seqAdd = (seq, ...xs) => seq.concat(xs.filter((x) => x[1])),
-      wordKey = (seq) => seq.map((x) => x.join(':')).join(';');
-    function child(parent, j, k, l) {
-      const preSeq = seqAdd(parent.seq, [1, j], [2, k]),
-        pre = mm(mm(parent.m, X[j]), Y[k]);
-      return {
-        seq: l ? [...preSeq, [3, l]] : preSeq,
-        m: mm(pre, Z[l]),
-        starKey: wordKey(preSeq),
-        starMatrix: pre,
-        state: null,
-      };
-    }
-    let parents = Array.from({ length: R }, (_, j) => ({
-      seq: j ? [[3, j]] : [],
-      m: Z[j],
-      starKey: '',
-      starMatrix: I,
-      state: P === 2 ? 'M' : 'MM',
-    }));
-    const records = [parents];
-    let total = parents.length;
-    while (records.length < layers) {
-      const children = [];
-      for (const parent of parents) {
-        if (P === 2) {
-          if (parent.state === 'M')
-            for (let k = 0; k < Q - 2; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k + 1, j + 1);
-                if (k === 0) {
-                  if (j === 2) ch.state = 'R';
-                  else if (j >= 3 && j < R - 2) ch.state = 'M';
-                  else if (j === R - 2) ch.state = 'L';
-                  else ch.state = 'I';
-                } else {
-                  if (j === 0 || j === R - 1) ch.state = 'I';
-                  else if (j === 1) ch.state = 'R';
-                  else if (j >= 2 && j < R - 2) ch.state = 'M';
-                  else if (j === R - 2) ch.state = 'L';
-                }
-                children.push(ch);
-              }
-          else if (parent.state === 'L')
-            for (let k = 0; k < Q - 2; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k + 1, j + 1);
-                if (Q > 3) {
-                  if (k === 0) {
-                    if (j === 2) ch.state = 'R';
-                    else if (j >= 3 && j < R - 2) ch.state = 'M';
-                    else if (j === R - 2) ch.state = 'L';
-                    else ch.state = 'I';
-                  } else if (k >= 1 && k < Q - 3) {
-                    if (j === 0 || j === R - 1) ch.state = 'I';
-                    else if (j === 1) ch.state = 'R';
-                    else if (j >= 2 && j < R - 2) ch.state = 'M';
-                    else if (j === R - 2) ch.state = 'L';
-                  } else if (k === Q - 3) {
-                    if (j === 0 || j === R - 1 || j === R - 2) ch.state = 'I';
-                    else if (j === 1) ch.state = 'R';
-                    else if (j >= 2 && j < R - 3) ch.state = 'M';
-                    else if (j === R - 3) ch.state = 'L';
-                  }
-                } else {
-                  if (j === 2) ch.state = 'R';
-                  else if (j >= 3 && j < R - 3) ch.state = 'M';
-                  else if (j === R - 3) ch.state = 'L';
-                  else ch.state = 'I';
-                }
-                children.push(ch);
-              }
-          else if (parent.state === 'R')
-            for (let k = 1; k < Q - 2; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k + 1, j + 1);
-                if (j === 0 || j === R - 1) ch.state = 'I';
-                else if (j === 1) ch.state = 'R';
-                else if (j >= 2 && j < R - 2) ch.state = 'M';
-                else if (j === R - 2) ch.state = 'L';
-                children.push(ch);
-              }
-        } else {
-          if (parent.state[1] === 'M')
-            for (let k = 1; k < P - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, k, 0, j);
-                if (k === 1) {
-                  if (j === 0) ch.state = 'II';
-                  else if (j === 1) ch.state = 'RI';
-                  else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'LM';
-                } else {
-                  if (j === 0) ch.state = 'II';
-                  else if (j === 1) ch.state = 'MR';
-                  else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'LM';
-                }
-                children.push(ch);
-              }
-          else if (parent.state[1] === 'R')
-            for (let k = 2; k < P - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, k, 0, j);
-                if (j === 0) ch.state = 'II';
-                else if (j === 1) ch.state = 'MR';
-                else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                else if (j === R - 1) ch.state = 'LM';
-                children.push(ch);
-              }
-          else if (parent.state[1] === 'L')
-            for (let k = 1; k < P - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, k, 0, j);
-                if (j === 0) ch.state = 'II';
-                else if (j === 1) ch.state = 'MR';
-                else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                else if (j === R - 1) ch.state = 'LM';
-                if (k === 1 && j === 1) ch.state = 'RI';
-                if (k === P - 2 && j === R - 1) ch.state = 'IL';
-                children.push(ch);
-              }
-          if (parent.state[0] === 'M')
-            for (let k = 1; k < Q - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k, j + 1);
-                if (Q === 3) {
-                  if (j === 0) ch.state = 'II';
-                  else if (j === 1) ch.state = 'MR';
-                  else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'IL';
-                } else if (k === 1) {
-                  if (j === 0) ch.state = 'II';
-                  else if (j === 1) ch.state = 'MR';
-                  else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'IL';
-                } else {
-                  if (j === 0) ch.state = 'RI';
-                  else if (j >= 1 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'IL';
-                }
-                children.push(ch);
-              }
-          else if (parent.state[0] === 'L')
-            for (let k = 1; k < Q - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k, j + 1);
-                if (Q === 3) {
-                  if (j === 0 || j === R - 1) ch.state = 'II';
-                  else if (j === 1) ch.state = 'MR';
-                  else if (j >= 2 && j < R - 2) ch.state = 'MM';
-                  else if (j === R - 2) ch.state = 'LM';
-                } else if (k === 1) {
-                  if (j === 0) ch.state = 'II';
-                  else if (j === 1) ch.state = 'MR';
-                  else if (j >= 2 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'IL';
-                } else if (k === Q - 2) {
-                  if (j === 0) ch.state = 'RI';
-                  else if (j >= 1 && j < R - 2) ch.state = 'MM';
-                  else if (j === R - 2) ch.state = 'LM';
-                  else if (j === R - 1) ch.state = 'II';
-                } else {
-                  if (j === 0) ch.state = 'RI';
-                  else if (j >= 1 && j < R - 1) ch.state = 'MM';
-                  else if (j === R - 1) ch.state = 'IL';
-                }
-                children.push(ch);
-              }
-          else if (parent.state[0] === 'R')
-            for (let k = 2; k < Q - 1; k++)
-              for (let j = 0; j < R; j++) {
-                const ch = child(parent, 0, k, j + 1);
-                if (j === 0) ch.state = 'RI';
-                else if (j >= 1 && j < R - 1) ch.state = 'MM';
-                else if (j === R - 1) ch.state = 'IL';
-                children.push(ch);
-              }
-        }
-        if (2 * (total + children.length) > triangleLimit)
-          throw Error(
-            `More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`
-          );
-      }
-      if (children.some((x) => !x.state))
-        throw Error('The triangle automaton reached an unclassified state.');
-      total += children.length;
-      parents = children;
-      records.push(parents);
-    }
+    const wordKey = (seq) => seq.map((x) => x.join(':')).join(';');
+
+    // Drawing starts here: rebuild matrices only from exact generator words.
+    const drawnStars = generated.records.map((layer) =>
+      layer.map((star) => {
+        let m = I;
+        for (const [type, power] of star.seq)
+          m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
+        return { ...star, m, starKey: wordKey(star.seq) };
+      })
+    );
+    const records = drawnStars.map((layer) =>
+      layer.flatMap((star) =>
+        Array.from({ length: R }, (_, j) => {
+          const m = mm(star.m, Z[j]);
+          return {
+            seq: j ? star.seq.concat([[3, j]]) : star.seq,
+            m,
+            starKey: star.starKey,
+            starMatrix: star.m,
+            parentKey: star.parent ? wordKey(star.parent) : null,
+          };
+        })
+      )
+    );
     let triangleLayers = records.map((layer) =>
-      layer.flatMap((e) => [
+      layer.flatMap((record) => [
         {
-          points: [disk(e.m, A), disk(e.m, B), disk(e.m, origin)],
+          points: [disk(record.m, A), disk(record.m, B), disk(record.m, origin)],
           shaded: false,
-          starKey: e.starKey,
+          starKey: record.starKey,
         },
         {
-          points: [disk(e.m, A), disk(e.m, origin), disk(e.m, D)],
+          points: [disk(record.m, A), disk(record.m, origin), disk(record.m, D)],
           shaded: true,
-          starKey: e.starKey,
+          starKey: record.starKey,
         },
       ])
     );
-    const polygonLayers = records.map((layer) => {
-      const stars = new Map();
-      for (const e of layer) if (!stars.has(e.starKey)) stars.set(e.starKey, e.starMatrix);
-      return [...stars].map(([starKey, m]) => {
+    const polygonLayers = drawnStars.map((layer) =>
+      layer.map((star) => {
         const points = [];
         for (let j = 0; j < R; j++) {
-          const z = mm(m, Z[j]);
+          const z = mm(star.m, Z[j]);
           if (P > 2) points.push(disk(z, A));
           points.push(disk(z, B));
         }
-        return { points, center: disk(m, origin), starKey };
-      });
-    });
-    // A general C-star fan begins at its requested centre. The record triangles are
-    // equivalent up to cyclic rotation, but the public fan order starts with that centre.
-    if (sort && automatonCovers && requestedR < Math.max(P, Q))
-      triangleLayers = coronaTriangleLayers(polygonLayers, false);
-    // Use the exact words when their boundary automaton covers this order. Otherwise retain
-    // geometric vertex coronas as a conservative fallback, with midpoint splitting for P=2 fans.
-    let requestedLayers = polygonLayers,
-      regularFan = false;
-    if (sort && !automatonCovers) {
-      const sortedR = [P, Q, R].slice().sort((a, b) => a - b)[2];
-      if (P === 2 && requestedR >= 3) {
-        // The geometric regular-polygon seed preserves the original canonical side lengths.
-        requestedLayers = regularCoronaTiling(requestedR, sortedR, layers, true);
-        regularFan = true;
-      } else
-        requestedLayers = tileCoronaLayers(
-          triangleTiling(requestedP, requestedQ, requestedR, 1, false).polygonLayers[0][0],
-          Array.from({ length: 2 * requestedR }, (_, i) => (i % 2 ? requestedQ : requestedP)),
-          layers
-        );
-      triangleLayers = coronaTriangleLayers(requestedLayers, regularFan);
-    }
-    if (requestedLayers.flat().length * 2 * requestedR > triangleLimit)
-      throw Error(`More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`);
+        return { points, center: disk(star.m, origin), starKey: star.starKey };
+      })
+    );
+    if (sort && requestedR < Math.max(P, Q))
+      triangleLayers = coronaTriangleLayers(polygonLayers, P === 2);
     const triangles = triangleLayers.flat(),
       colours = checkerTriangleColours(triangles);
     if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
@@ -1213,11 +1177,11 @@
       q: requestedQ,
       r: requestedR,
       triangleLayers,
-      polygonLayers: requestedLayers,
+      polygonLayers,
       triangles,
-      polygons: requestedLayers.flat(),
+      polygons: polygonLayers.flat(),
       automatonRecords: records,
-      generator: sort && !automatonCovers ? 'geometric-bfs' : 'automaton',
+      generator: 'automaton',
     };
   }
   function tileCentre(poly) {
@@ -1225,6 +1189,7 @@
   }
   // Rotating a seed around every displayed vertex gives the full vertex corona, including vertex-only
   // contacts. Centres travel with the polygons so their triangle fans are available without a second family.
+  // Independent geometric rotation-BFS test oracle; never called by the generator.
   function tileCoronaLayers(seed, orders, layers) {
     const eps = 1e-9,
       bins = new Map(),
@@ -1313,7 +1278,7 @@
     return {
       polygons: out.flat(),
       layers: out,
-      branch: triangle.generator === 'automaton' ? 'triangle-group' : 'geometric-bfs',
+      branch: 'triangle-group',
     };
   }
   // Checkerboard colours are the reflection parity, propagated across shared edges from
@@ -1471,6 +1436,7 @@
     polygonPerimeter,
     geodesicMidpoint,
     seedTessellation,
+    coronaStarLayers,
     triangleTiling,
     tileCoronaLayers,
     regularCoronaTiling,
