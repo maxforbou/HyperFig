@@ -330,11 +330,11 @@ const HINTS = {
   translate: 'Choose an object, then a geodesic; use exact quantity for the translation distance.',
   measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
   tiling: 'Choose {P,Q} or (p,q,r), then click to create the tiling.',
-  tessellation: 'Set P, Q and Coronas above, then click to create a regular tiling.',
+  tessellation: 'Set P, Q and an extent above, then click to create a regular tiling.',
   generalizedTriangle:
     'Enter the pattern and three data, Solve, then click to place the generalized triangle.',
   triangleTiling:
-    'Set p, q, r in any order—r selects the polygon family—plus Coronas, colouring and Draw, then click to tile.',
+    'Set p, q, r in any order—r selects the polygon family—then choose Extent, colouring and Draw and click to tile.',
   text: 'Click anywhere to place text; $...$ for formulas; Enter to finish.',
   fundamental:
     'Choose Known surface or Glue my own polygon. Use the Group tab for coronas, systoles, wrapping and orbits. Reflection tilings are in Tiling.',

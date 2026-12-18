@@ -294,6 +294,8 @@ function coronaError(message) {
   return { ok: false, reason: String(message || 'This corona cannot be changed.') };
 }
 function coronaCapacity(o, count) {
+  if (['tessellation', 'triangleTiling'].includes(o.type) && tilingExtentOf(o) === 'radius')
+    return coronaError('Switch Extent to Coronas before changing coronas.');
   // Validated lower coronas are already contained in the current construction. Do not rebuild them just to
   // report that their Remove command is available; only growth needs a fresh realizability check.
   if (count < coronaCount(o)) return { ok: true };
@@ -401,6 +403,26 @@ function changeCoronas(delta) {
     message(e.message, true);
     return false;
   }
+}
+function contextTilingExtentTarget() {
+  const objects = contextIds().map(objectById);
+  if (objects.length !== 1) return null;
+  const o = objects[0];
+  return o &&
+    ['tessellation', 'triangleTiling'].includes(o.type) &&
+    !o.triangleActionId &&
+    o.layers !== undefined
+    ? o
+    : null;
+}
+function setContextTilingExtent(extent) {
+  const o = contextTilingExtentTarget();
+  if (!o) return;
+  const before = snapshot();
+  o.extent = extent;
+  if (o.radius === undefined) o.radius = H.Num(DEFAULT_TILING_RADIUS);
+  coronaMenuSnapshot = null;
+  commit(before);
 }
 const CONTEXT_ITEMS = [
   () => coordinateGridContextItem(),
@@ -707,6 +729,22 @@ const CONTEXT_ITEMS = [
       ? { id: 'textmenu', label: 'Text', submenu: () => textSubmenu() }
       : null,
   { separator: 'Edit' },
+  {
+    id: 'extent-radius',
+    when: () =>
+      contextTilingExtentTarget() && tilingExtentOf(contextTilingExtentTarget()) !== 'radius',
+    label: 'Extent: radius',
+    title: 'Keep tiles meeting a ball of the given hyperbolic radius centred on the tiling centre.',
+    action: () => setContextTilingExtent('radius'),
+  },
+  {
+    id: 'extent-coronas',
+    when: () =>
+      contextTilingExtentTarget() && tilingExtentOf(contextTilingExtentTarget()) !== 'coronas',
+    label: 'Extent: coronas',
+    title: 'Show all tiles in the selected number of vertex coronas.',
+    action: () => setContextTilingExtent('coronas'),
+  },
   {
     id: 'add-corona',
     when: () => coronaTargets().length > 0,

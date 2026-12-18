@@ -8802,6 +8802,7 @@ else {
       await page.fill('#triP', '2');
       await page.fill('#triQ', '3');
       await page.fill('#triR', '6');
+      await round137UseCoronas(page, true);
       await page.fill('#triLayers', '1');
       assert(
         (await page.textContent('#triCount')).includes('1/p'),
@@ -8870,6 +8871,7 @@ else {
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.fill('#tessP', '3');
       await page.fill('#tessQ', '7');
+      await round137UseCoronas(page);
       await page.fill('#tessLayers', '4');
       assert(
         (await page.textContent('#tessCount')).startsWith('181 polygons'),
@@ -13600,6 +13602,7 @@ else {
       await page.click('#tilingTessellationMode');
       await page.fill('#tessP', '7');
       await page.fill('#tessQ', '3');
+      await round137UseCoronas(page);
       await page.fill('#tessLayers', '2');
       await page.click('#canvas', { position: { x: 450, y: 320 } });
       await page.waitForFunction(() =>
@@ -14429,6 +14432,7 @@ else {
         await tool('tessellation');
         await fill('tessP', cfg.p);
         await fill('tessQ', cfg.q);
+        await select('tessExtent', 'coronas');
         await fill('tessLayers', '2');
         await canvas();
         const domain = await page.evaluate(
@@ -22834,6 +22838,7 @@ else {
       );
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.click('[data-tool="tiling"]');
+      await round137UseCoronas(page);
       for (const [id, value] of [
         ['tessP', '5'],
         ['tessQ', '4'],
@@ -22843,6 +22848,7 @@ else {
       await page.click('#tessPlaceCentre');
       await page.click('[data-tool="tiling"]');
       await page.click('#tilingTrianglesMode');
+      await round137UseCoronas(page, true);
       for (const [id, value] of [
         ['triP', '2'],
         ['triQ', '4'],
@@ -23204,6 +23210,12 @@ else {
             'Group: Fuchsian (orientation-preserving) · orientable, genus 2.',
         'orientable genus is 1 − χ/2 = 1 + Area/(4π) = 2'
       );
+      await page.waitForFunction(() => {
+        const element = document.getElementById('groupTypeInfo');
+        return (
+          element && element.offsetParent !== null && element.getBoundingClientRect().height > 0
+        );
+      });
       const restoredVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
         visible: element.offsetParent !== null,
         height: element.getBoundingClientRect().height,
@@ -26130,6 +26142,7 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('[data-tool="tiling"]');
+    await round137UseCoronas(page);
     await page.click('#tessPlaceCentre');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
     await round104SettleView(page);
@@ -26682,6 +26695,7 @@ test('Round 115 {7,3} corona menu opens in under 200 ms from three through five 
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('[data-tool="tiling"]');
+    await round137UseCoronas(page);
     await page.click('#tessPlaceCentre');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
     await round104SettleView(page);
@@ -30104,6 +30118,7 @@ async function round124Tiling(page, layers = 2) {
   await page.click('#tilingTessellationMode');
   await page.fill('#tessP', '7');
   await page.fill('#tessQ', '3');
+  await round137UseCoronas(page);
   await page.fill('#tessLayers', String(layers));
   await round124Click(page, H.C(0.1, 0.02));
   const id = await page.evaluate(() => state.objects.find((o) => o.type === 'tessellation').id);
@@ -32532,6 +32547,7 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
     await round104SettleView(page);
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTrianglesMode');
+    await round137UseCoronas(page, true);
     await page.fill('#triLayers', '1');
     await round124Click(page, H.C());
     const setup = await page.evaluate(() => {
@@ -32903,6 +32919,7 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
     }
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTessellationMode');
+    await round137UseCoronas(page);
     await page.fill('#tessLayers', '1');
     await round124Click(page, H.C());
     assert(
@@ -32939,8 +32956,10 @@ test('Round 129 spinner previews update each step within typical frame budget an
       await page.evaluate(() => startNewAutosave());
       const id = kind === 'polar' ? 'gridK' : kind === 'regular' ? 'tessLayers' : 'triLayers';
       await page.click(kind === 'polar' ? '[data-tool="coordinateGrid"]' : '[data-tool="tiling"]');
-      if (kind !== 'polar')
+      if (kind !== 'polar') {
         await page.click(kind === 'regular' ? '#tilingTessellationMode' : '#tilingTrianglesMode');
+        await round137UseCoronas(page, kind === 'triangle');
+      }
       if (kind === 'regular') {
         await page.fill('#tessP', '7');
         await page.fill('#tessQ', '3');
@@ -33011,7 +33030,8 @@ test('Round 129 spinner previews update each step within typical frame budget an
           .calls.filter((c) => c[0] === (kind === 'regular' ? 'regularTiling' : 'triangleTiling'));
         const signatures = calls.map((c) => JSON.stringify(c));
         assert(
-          new Set(signatures).size === signatures.length && calls.some((c) => c.at(-1) === 4),
+          new Set(signatures).size === signatures.length &&
+            calls.some((c) => c[kind === 'regular' ? 3 : 4] === 4),
           kind + ' never recomputes an identical corona: ' + JSON.stringify(calls)
         );
       }
@@ -33841,6 +33861,520 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
   );
 });
 
+test('Round 137 radius selection keeps the exact automaton tiles before the first excluded layer', () => {
+  const tilePointText = (tile) =>
+    tile.points.map((point) => [point.x, point.y].map((v) => v.toFixed(9)).join(',')).join('|');
+  const record = (tile) =>
+    `${tile.starKey}:${tilePointText(tile)}:${tile.center.x},${tile.center.y}`;
+  const summary = [];
+  for (const { P, Q, R, regular } of [
+    { P: 2, Q: 3, R: 7 },
+    { P: 7, Q: 3, R: 2 },
+    { P: 4, Q: 4, R: 4 },
+    { P: 13, Q: 13, R: 13 },
+    { P: 2, Q: 7, R: 3, regular: [3, 7] },
+    { P: 2, Q: 3, R: 7, regular: [7, 3] },
+    { P: 2, Q: 4, R: 5, regular: [5, 4] },
+  ]) {
+    const defaultTimes = [];
+    for (const rho of [0.25, 1.5, 3.75, 4.5, 6]) {
+      let got, elapsed;
+      const started = performance.now();
+      try {
+        got = regular
+          ? H.regularTiling(regular[0], regular[1], 1, rho)
+          : H.triangleTiling(P, Q, R, 1, true, rho);
+      } catch (error) {
+        assert(/reduce Coronas/.test(error.message), `${P},${Q},${R} at ${rho}: ${error.message}`);
+        summary.push({ P, Q, R, rho, cap: true });
+        continue;
+      }
+      elapsed = performance.now() - started;
+      if (rho === 3.75) {
+        defaultTimes.push(elapsed);
+        for (let repeat = 0; repeat < 3; repeat++) {
+          const before = performance.now();
+          if (regular) H.regularTiling(regular[0], regular[1], 1, rho);
+          else H.triangleTiling(P, Q, R, 1, true, rho);
+          defaultTimes.push(performance.now() - before);
+        }
+      }
+      assert(got.stoppingCorona >= 2, `${P},${Q},${R}: invalid stopping corona`);
+      // Audit every centre, including the wholly excluded stopping layer, but
+      // do not build an exponential reference fan of discarded triangles.
+      const tileRadius = H.coronaRadiusCircumradius(
+          H.triangleTilingCoronas(P, Q, R, 1, true).polygonLayers[0][0]
+        ),
+        centre = { x: 0, y: 0 },
+        audits = [],
+        full = H.triangleTilingCoronas(
+          P,
+          Q,
+          R,
+          got.stoppingCorona,
+          true,
+          (star, sourceIndex, level) => {
+            const distance = H.dist(centre, star.center) - tileRadius;
+            (audits[level] ||= []).push({ distance, sourceIndex });
+            return distance < rho;
+          }
+        ),
+        source = regular ? got.layers : got.polygonLayers,
+        trianglesBefore = regular ? null : got.triangleLayers;
+      assert(
+        source.length === got.stoppingCorona - 1 && full.polygonLayers.at(-1).length === 0,
+        `${P},${Q},${R} at ${rho}: the wholly excluded corona must be omitted`
+      );
+      let flat = 0,
+        nonleadingGapChecked = false;
+      full.polygonLayers.slice(0, -1).forEach((layer, level) => {
+        const kept = audits[level]
+          .filter(({ distance }) => distance < rho)
+          .map((audit, index) => ({ tile: layer[index], index, ...audit }));
+        assert(
+          kept.length === source[level].length,
+          `${P},${Q},${R} at ${rho}: wrong kept count in corona ${level + 1}`
+        );
+        kept.forEach(({ tile, index, sourceIndex }) => {
+          if (index === 0 ? sourceIndex > 0 : sourceIndex > kept[index - 1].sourceIndex + 1)
+            nonleadingGapChecked = true;
+          const actual = source[level][index];
+          if (regular) {
+            assert(
+              tilePointText(tile) ===
+                actual
+                  .map((point) => [point.x, point.y].map((v) => v.toFixed(9)).join(','))
+                  .join('|'),
+              `{${regular}} at ${rho}: wrong retained regular polygon`
+            );
+          } else {
+            assert(
+              H.abs(H.sub(tile.center, actual.center)) < 1e-9 && record(tile) === record(actual),
+              `${P},${Q},${R} at ${rho}: wrong retained star in corona ${level + 1}`
+            );
+            for (let side = 0; side < R; side++)
+              assert(
+                got.automatonRecords[level][index * R + side].starKey === tile.starKey,
+                `${P},${Q},${R} at ${rho}: automaton record association diverges`
+              );
+            for (let side = 0; side < 2 * R; side++) {
+              const expectedTriangle = full.triangleLayers[level][2 * R * index + side],
+                actualTriangle = trianglesBefore[level][2 * R * index + side];
+              assert(
+                expectedTriangle.points.every(
+                  (point, j) => H.abs(H.sub(point, actualTriangle.points[j])) < 1e-9
+                ),
+                `${P},${Q},${R} at ${rho}: triangle association diverges after a removed polygon`
+              );
+            }
+          }
+        });
+        flat += kept.length;
+      });
+      if (P === 2 && Q === 3 && R === 7 && rho === 1.5)
+        assert(nonleadingGapChecked, 'the canonical sparse layer must test a non-leading gap');
+      assert(flat === got.polygons.length, 'kept polygons and flattened list agree');
+      if (audits.length > source.length)
+        assert(
+          audits.at(-1).every(({ distance }) => distance >= rho),
+          `${P},${Q},${R} at ${rho}: every emitted stopping star was excluded`
+        );
+      summary.push({ P, Q, R, rho, stopping: got.stoppingCorona, kept: got.polygons.length });
+    }
+    defaultTimes.sort((a, b) => a - b);
+    assert(defaultTimes.length === 4, 'four default-radius timings; repeat 1 serves as a warm-up');
+    assert(
+      defaultTimes[1] < 150,
+      `${P},${Q},${R}: default-radius median is too slow (${JSON.stringify(defaultTimes)} ms)`
+    );
+    summary
+      .filter((row) => row.P === P && row.Q === Q && row.R === R && !row.cap)
+      .at(-1).defaultMedianMs = defaultTimes[2];
+  }
+  for (const [P, Q, R, rho] of [
+    [2, 3, 7, 1.5],
+    [7, 3, 2, 1.5],
+    [4, 4, 4, 1.5],
+    [4, 4, 4, 3.75],
+    [2, 7, 3, 1.5],
+  ]) {
+    const got = H.triangleTiling(P, Q, R, 1, true, rho),
+      unpruned = H.triangleTilingCoronas(P, Q, R, got.stoppingCorona, true),
+      tileRadius = H.coronaRadiusCircumradius(unpruned.polygonLayers[0][0]),
+      centres = new Map(unpruned.polygons.map((tile) => [tile.starKey, tile.center]));
+    for (const record of unpruned.automatonRecords.flat())
+      if (record.parentKey)
+        assert(
+          H.abs(centres.get(record.starKey)) + 1e-12 >= H.abs(centres.get(record.parentKey)),
+          `${P},${Q},${R}: an exposed-arc child moved closer to the root`
+        );
+    for (let level = 0; level < got.stoppingCorona - 1; level++) {
+      const expected = unpruned.polygonLayers[level].filter(
+        (tile) => H.dist(unpruned.polygonLayers[0][0].center, tile.center) - tileRadius < rho
+      );
+      assert(expected.length === got.polygonLayers[level].length, 'pruning changed the kept count');
+      for (const [index, tile] of expected.entries()) {
+        assert(record(tile) === record(got.polygonLayers[level][index]), 'pruning changed a star');
+        for (let side = 0; side < 2 * R; side++) {
+          const sourceIndex = unpruned.polygonLayers[level].indexOf(tile),
+            expectedTriangle = unpruned.triangleLayers[level][sourceIndex * 2 * R + side],
+            actualTriangle = got.triangleLayers[level][index * 2 * R + side];
+          assert(
+            expectedTriangle.points.every(
+              (point, i) => H.abs(H.sub(point, actualTriangle.points[i])) < 1e-9
+            ),
+            'pruning changed the source-indexed fan association'
+          );
+        }
+      }
+    }
+  }
+  assert(summary.length === 35, 'five radii across seven triangle and regular families');
+  console.log('   Round 137 radius families: ' + JSON.stringify(summary));
+});
+
+test('Round 137 negative radius and regular extent validation stay explicit', () => {
+  for (const fn of [
+    () => H.triangleTiling(2, 3, 7, 1, true, -1),
+    () => H.regularTiling(3, 7, 1, -1),
+    () => H.regularTiling(3, 7, 0),
+  ]) {
+    let message = '';
+    try {
+      fn();
+    } catch (error) {
+      message = error.message;
+    }
+    assert(message.length > 0, 'invalid input must be rejected');
+  }
+});
+
+async function round137UseCoronas(page, triangle = false) {
+  const prefix = triangle ? 'tri' : 'tess';
+  await page.evaluate(() => setToolOptionsOpen(true));
+  await page.locator('#' + prefix + 'Extent').waitFor({ state: 'visible' });
+  if ((await page.locator('#' + prefix + 'Extent').inputValue()) !== 'coronas')
+    await page.selectOption('#' + prefix + 'Extent', 'coronas');
+  await waitForInteraction(page);
+}
+
+test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports', async () => {
+  const { browser, page, errors } = await round107Launch();
+  page.on('dialog', (dialog) => dialog.accept());
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('[data-tool="tiling"]');
+    await page.evaluate(() => setToolOptionsOpen(true));
+    await page.click('#tilingTessellationMode');
+    assert((await page.locator('#tessExtent').inputValue()) === 'radius', 'fresh P,Q uses radius');
+    assert((await page.locator('#tessRadius').inputValue()) === '3.75', 'default radius is 3.75');
+    assert(await page.locator('#tessLayers').isHidden(), 'corona input is hidden in radius mode');
+    await page.click('#tessPlaceCentre');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
+    let setup = await page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'tessellation');
+      return {
+        id: o.id,
+        extent: o.extent,
+        radius: val(o.radius),
+        layers: val(o.layers),
+        polygons: resolve(o.id).tessellation.polygons.length,
+      };
+    });
+    assert(
+      setup.extent === 'radius' &&
+        setup.radius === 3.75 &&
+        setup.layers === 3 &&
+        setup.polygons === 232,
+      'fresh regular tiling keeps its old layers and produces the default radius: ' +
+        JSON.stringify(setup)
+    );
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTessellationMode');
+    await round137UseCoronas(page);
+    assert(
+      await page.locator('#tessRadius').isHidden(),
+      'the radius field is hidden in corona mode'
+    );
+
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTrianglesMode');
+    await round137UseCoronas(page, true);
+    await page.fill('#triLayers', '2');
+    await page.selectOption('#triExtent', 'radius');
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('#triRadiusHint').textContent()) === '0.954045 of disk radius',
+      'the radius hint reports the radial fraction, not the hyperbolic distance'
+    );
+    await page.click('#triPlaceCentre');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'triangleTiling'));
+    assert(
+      await page.evaluate(() => {
+        const o = state.objects.find((o) => o.type === 'triangleTiling');
+        return o.extent === 'radius' && resolve(o.id).tiling.polygons.length === 232;
+      }),
+      'triangle defaults and its preserved legacy coronas are independent'
+    );
+
+    // Exact input is a tool action; exporting below inspects its resulting ordinary object.
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTrianglesMode');
+    await page.fill('#triRadius', 'log(2)');
+    await waitForInteraction(page);
+    assert(
+      (await page.locator('#triRadiusHint').textContent()) === '0.333333 of disk radius',
+      'tanh(log(2)/2) is displayed as 1/3 of the disk radius'
+    );
+    await page.click('#triPlaceCentre');
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'triangleTiling').length === 2
+    );
+    const exact = await page.evaluate(() => {
+      const o = state.objects.filter((o) => o.type === 'triangleTiling').at(-1);
+      return {
+        id: o.id,
+        radius: o.radius,
+        pretty: H.pretty(o.radius),
+        count: resolve(o.id).tiling.polygons.length,
+      };
+    });
+    assert(
+      exact.pretty === 'log 2' && exact.count === 8,
+      'exact radius survives as an expression: ' + JSON.stringify(exact)
+    );
+    const radiusScene = await page.evaluate(() => saveText());
+    const exportReport = await page.evaluate((id) => {
+      const o = objectById(id),
+        r = resolve(id),
+        items = exportItems(),
+        tiles = items.filter(
+          (item) => item.id.startsWith(id + '-triangle-') && !item.id.includes('-edge-')
+        );
+      return {
+        polygons: r.tiling.polygons.length,
+        triangles: r.tiling.triangles.length,
+        tiles: tiles.length,
+        indices: tiles.map((item) => item.id.slice(id.length + 10)),
+        records: [
+          ...r.tiling.automatonRecords
+            .flat()
+            .reduce((groups, record) => {
+              if (!groups.has(record.starKey)) groups.set(record.starKey, []);
+              groups.get(record.starKey).push(record.starKey);
+              return groups;
+            }, new Map())
+            .values(),
+        ],
+        keys: r.tiling.polygonLayers.flat().map((tile) => tile.starKey),
+        svg: exportSVG(),
+        tex: tikzExportSources(exportItems(), state.view.model, state.styles, {
+          output: 'standalone',
+          macros: 'inline',
+          size: 'width',
+          width: '10cm',
+        }).tex,
+        editable: exportEditableSVG(),
+      };
+    }, exact.id);
+    assert(exportReport.tiles === exportReport.triangles, 'only filtered triangles are exported');
+    assert(
+      exportReport.keys.every((key, i) =>
+        exportReport.records[i].every((record) => record === key)
+      ),
+      'ordinary automaton records still accompany their retained stars in export: ' +
+        JSON.stringify({
+          keys: exportReport.keys,
+          lengths: exportReport.records.map((records) => records.length),
+        })
+    );
+    assert(
+      new Set(exportReport.indices).size === exportReport.tiles,
+      'each exported triangle has a distinct ordinary record index: ' +
+        JSON.stringify(exportReport.indices)
+    );
+    assert(
+      exportReport.svg.includes('hyperfig') === false &&
+        exportReport.editable.includes('hyperfig:scene'),
+      'paper and editable SVG retain their formats'
+    );
+    assert(
+      exportReport.tex.includes('tik') && exportReport.tex.length > 100,
+      'TikZ export uses the filtered result'
+    );
+    const latexFile = testFile('round137-radius.tex');
+    fs.writeFileSync(latexFile, exportReport.tex);
+    const latex = spawnSync(
+      'pdflatex',
+      ['-interaction=nonstopmode', '-halt-on-error', path.basename(latexFile)],
+      { cwd: path.dirname(latexFile), encoding: 'utf8', timeout: 120000 }
+    );
+    assert(latex.status === 0, 'radius-filtered standalone TikZ compiles: ' + latex.stdout);
+
+    await page.click('#tab-selection');
+    await page.waitForSelector('#inspector #tilingExtent');
+    await page.selectOption('#inspector #tilingExtent', 'coronas');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
+        exact.id
+      ),
+      'Select switches radius to the preserved two coronas'
+    );
+    await page.click('#undoBtn');
+    await page.waitForFunction(
+      (id) => objectById(id).extent === 'radius' && resolve(id).tiling.polygons.length === 8,
+      exact.id
+    );
+    await page.click('#redoBtn');
+    await page.waitForFunction(
+      (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
+      exact.id
+    );
+    await page.evaluate((id) => {
+      selected = new Set([id]);
+      setTool('select');
+      $('tab-selection').click();
+      updateInspector();
+    }, exact.id);
+    await page.waitForSelector('#inspector #tilingExtent');
+    await page.selectOption('#inspector #tilingExtent', 'radius');
+    await page.locator('#inspector #tilingRadius').waitFor({ state: 'visible' });
+    await page.fill('#inspector #tilingRadius', 'log(2)');
+    await page.locator('#inspector #tilingRadius').press('Tab');
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate((id) => H.pretty(objectById(id).radius) === 'log 2', exact.id),
+      'the exact inspector editor keeps log(2)'
+    );
+    await page.click('#tab-selection');
+
+    await round111RightOnObject(page, exact.id);
+    await page.waitForSelector('[data-ctx="extent-coronas"]');
+    await page.click('[data-ctx="extent-coronas"]');
+    await page.waitForFunction((id) => objectById(id).extent === 'coronas', exact.id);
+    await round111RightOnObject(page, exact.id);
+    await page.click('[data-ctx="extent-radius"]');
+    await page.waitForFunction((id) => objectById(id).extent === 'radius', exact.id);
+    await page.click('#undoBtn');
+    await page.waitForFunction((id) => objectById(id).extent === 'coronas', exact.id);
+    await page.click('#redoBtn');
+    await page.waitForFunction((id) => objectById(id).extent === 'radius', exact.id);
+    await round111RightOnObject(page, exact.id);
+    assert(
+      (await page.locator('[data-ctx="add-corona"]').getAttribute('title')) ===
+        'Switch Extent to Coronas before changing coronas.' &&
+        (await page.locator('[data-ctx="add-corona"]').isDisabled()),
+      'radius corona actions explain the required switch instead of changing it silently'
+    );
+    await page.keyboard.press('Escape');
+    assert(
+      await page.evaluate((id) => objectById(id).extent === 'radius', exact.id),
+      'the disabled action leaves the extent unchanged'
+    );
+
+    await page.evaluate((text) => openSceneText(text, 'round137-radius.json'), radiusScene);
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'triangleTiling').length === 2
+    );
+    let loaded = await page.evaluate(() =>
+      state.objects
+        .filter((o) => ['tessellation', 'triangleTiling'].includes(o.type))
+        .map((o) => ({
+          type: o.type,
+          extent: o.extent,
+          radius: val(o.radius),
+          pretty: H.pretty(o.radius),
+          polygons:
+            o.type === 'tessellation'
+              ? resolve(o.id).tessellation.polygons.length
+              : resolve(o.id).tiling.polygons.length,
+        }))
+    );
+    assert(
+      loaded.every((o) => o.extent === 'radius' && o.polygons > 0),
+      'new JSON reopens both radius objects'
+    );
+    assert(
+      loaded[1].radius === 3.75 && loaded[2].pretty === 'log 2',
+      'new JSON retains both exact radius expressions: ' + JSON.stringify(loaded)
+    );
+    const coronaScene = await page.evaluate((id) => {
+      objectById(id).extent = 'coronas';
+      commit();
+      return saveText();
+    }, exact.id);
+    await page.evaluate((text) => openSceneText(text, 'round137-coronas.json'), coronaScene);
+    assert(
+      await page.evaluate(
+        (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
+        exact.id
+      ),
+      'corona JSON round-trips its legacy count and added mode'
+    );
+
+    const legacy = await page.evaluate((text) => {
+      const scene = JSON.parse(text);
+      scene.objects = scene.objects.filter((o) =>
+        ['tessellation', 'triangleTiling'].includes(o.type)
+      );
+      for (const o of scene.objects) {
+        delete o.extent;
+        delete o.radius;
+        o.layers = H.Num(o.type === 'tessellation' ? 3 : 2);
+      }
+      return JSON.stringify(scene);
+    }, coronaScene);
+    await page.evaluate((text) => openSceneText(text, 'round137-legacy.json'), legacy);
+    const old = await page.evaluate(() =>
+      state.objects
+        .filter((o) => ['tessellation', 'triangleTiling'].includes(o.type))
+        .map((o) => ({
+          type: o.type,
+          hasExtent: 'extent' in o,
+          hasRadius: 'radius' in o,
+          layers: val(o.layers),
+          count:
+            o.type === 'tessellation'
+              ? resolve(o.id).tessellation.polygons.length
+              : resolve(o.id).tiling.polygons.length,
+        }))
+    );
+    assert(
+      old.every((o) => !o.hasExtent && !o.hasRadius) &&
+        old[0].count === 29 &&
+        old[1].count === 8 &&
+        old[0].layers === 3 &&
+        old[1].layers === 2,
+      'old JSON without new keys remains in Coronas with its old layers: ' + JSON.stringify(old)
+    );
+
+    await page.click('[data-tool="tiling"]');
+    await page.click('#tilingTessellationMode');
+    await page.evaluate(() => setToolOptionsOpen(true));
+    await page.selectOption('#tessExtent', 'radius');
+    await page.fill('#tessRadius', '1000000');
+    await page.waitForFunction(() => $('tessCount').dataset.error === 'true');
+    assert(
+      (await page.textContent('#tessCount')).includes('reduce Coronas'),
+      'large radius keeps the normal cap error'
+    );
+    assert(!errors.length, errors.join(' | '));
+    console.log(
+      '   Round 137 export evidence: ' +
+        JSON.stringify({
+          polygons: exportReport.polygons,
+          triangles: exportReport.triangles,
+          exported: exportReport.tiles,
+          old,
+        })
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 136 fan colouring matches the independent checker', () => {
   for (const [P, Q, R] of [
     [2, 3, 7],
@@ -33995,12 +34529,14 @@ test('Round 134 placed-tiling rendering batches paths and reads canvas size once
             await page.locator('#triQ').fill(String(q));
             await page.locator('#triR').fill(String(r));
           }
+          await round137UseCoronas(page, true);
           await page.locator('#triLayers').fill(String(layers));
           await round104SettleView(page);
           await page.click('#triPlaceCentre');
         } else {
           await page.locator('#tessP').fill(String(p));
           await page.locator('#tessQ').fill(String(q));
+          await round137UseCoronas(page);
           await page.locator('#tessLayers').fill(String(layers));
           await round104SettleView(page);
           await page.click('#tessPlaceCentre');

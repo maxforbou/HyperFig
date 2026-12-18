@@ -315,12 +315,48 @@ function cachedTilingGeometry(kind, args, make) {
     tilingPreviewGeometryCache.delete(tilingPreviewGeometryCache.keys().next().value);
   return value;
 }
-function cachedRegularTiling(p, q, layers) {
-  return cachedTilingGeometry('regular', [p, q, layers], () => H.regularTiling(p, q, layers));
+const DEFAULT_TILING_RADIUS = 3.75;
+function tilingExtentOf(o) {
+  return o?.extent === 'radius' ? 'radius' : 'coronas';
 }
-function cachedTriangleTiling(p, q, r, layers) {
-  return cachedTilingGeometry('triangle', [p, q, r, layers], () =>
-    H.triangleTiling(p, q, r, layers)
+function tilingRadiusExpression(o) {
+  return o?.radius ?? H.Num(DEFAULT_TILING_RADIUS);
+}
+function tilingRadiusInputNumber(id) {
+  const radius = val(H.parseExpr($(id).value));
+  if (!Number.isFinite(radius) || radius < 0)
+    throw Error('Radius must be a finite nonnegative hyperbolic distance.');
+  return radius;
+}
+function tilingModeInputNumber(prefix) {
+  return tilingRadiusInputNumber(prefix + 'Radius');
+}
+function cachedRegularTiling(p, q, layers, extent = 'coronas', radius = DEFAULT_TILING_RADIUS) {
+  return cachedTilingGeometry(
+    'regular',
+    [p, q, extent, extent === 'radius' ? radius : layers],
+    () =>
+      H.regularTiling(
+        p,
+        q,
+        extent === 'radius' ? radius : layers,
+        extent === 'radius' ? radius : null
+      )
+  );
+}
+function cachedTriangleTiling(p, q, r, layers, extent = 'coronas', radius = DEFAULT_TILING_RADIUS) {
+  return cachedTilingGeometry(
+    'triangle',
+    [p, q, r, extent, extent === 'radius' ? radius : layers],
+    () =>
+      H.triangleTiling(
+        p,
+        q,
+        r,
+        extent === 'radius' ? radius : layers,
+        true,
+        extent === 'radius' ? radius : null
+      )
   );
 }
 function finishOneShotBuilder(o) {
@@ -333,23 +369,53 @@ function finishOneShotBuilder(o) {
   if (confirmation) toolInstruction(confirmation);
   schedule();
 }
+function syncTilingExtentControls() {
+  for (const prefix of ['tess', 'tri']) {
+    const select = $(prefix + 'Extent'),
+      radius = select ? select.value : 'radius';
+    for (const id of [prefix + 'Layers', prefix + 'LayersLabel']) {
+      const element = $(id);
+      if (element) element.hidden = radius === 'radius';
+    }
+    for (const id of [prefix + 'Radius', prefix + 'RadiusLabel', prefix + 'RadiusHint']) {
+      const element = $(id);
+      if (element) element.hidden = radius !== 'radius';
+    }
+    const hint = $(prefix + 'RadiusHint');
+    if (hint && radius === 'radius') {
+      try {
+        hint.textContent =
+          Math.tanh(tilingRadiusInputNumber(prefix + 'Radius') / 2).toFixed(6) + ' of disk radius';
+      } catch (error) {
+        hint.textContent = error.message;
+      }
+    }
+  }
+}
 function updateTilingOptions() {
+  syncTilingExtentControls();
   if (!$('tessCount') || !$('triCount')) return;
   try {
-    const p = tilingInputNumber('tessP'),
-      q = tilingInputNumber('tessQ'),
-      layers = tilingInputNumber('tessLayers'),
-      t = cachedRegularTiling(p, q, layers);
+    const t = cachedRegularTiling(
+      tilingInputNumber('tessP'),
+      tilingInputNumber('tessQ'),
+      tilingInputNumber('tessLayers'),
+      $('tessExtent').value,
+      tilingModeInputNumber('tess')
+    );
     tilingCount('tessCount', t.polygons.length.toLocaleString() + ' polygons');
   } catch (e) {
     tilingCount('tessCount', e.message, true);
   }
   try {
-    const p = tilingInputNumber('triP'),
-      q = tilingInputNumber('triQ'),
-      r = tilingInputNumber('triR'),
-      layers = tilingInputNumber('triLayers'),
-      t = cachedTriangleTiling(p, q, r, layers);
+    const t = cachedTriangleTiling(
+      tilingInputNumber('triP'),
+      tilingInputNumber('triQ'),
+      tilingInputNumber('triR'),
+      tilingInputNumber('triLayers'),
+      $('triExtent').value,
+      tilingModeInputNumber('tri')
+    );
     tilingCount(
       'triCount',
       t.triangles.length.toLocaleString() +

@@ -288,13 +288,17 @@ function constructionClick(ev) {
         const p = tilingInputExpr('tessP'),
           q = tilingInputExpr('tessQ'),
           layers = tilingInputExpr('tessLayers');
+        const extent = $('tessExtent').value,
+          radius = H.parseExpr($('tessRadius').value);
         try {
           const t = cachedRegularTiling(
             tilingInputNumber('tessP'),
             tilingInputNumber('tessQ'),
-            tilingInputNumber('tessLayers')
+            tilingInputNumber('tessLayers'),
+            extent,
+            tilingModeInputNumber('tess')
           );
-          addObject('tessellation', { parents: [], p, q, layers });
+          addObject('tessellation', { parents: [], p, q, layers, extent, radius });
           message(
             t.polygons.length.toLocaleString() +
               ' polygons in ' +
@@ -316,7 +320,9 @@ function constructionClick(ev) {
             tilingInputNumber('triP'),
             tilingInputNumber('triQ'),
             tilingInputNumber('triR'),
-            tilingInputNumber('triLayers')
+            tilingInputNumber('triLayers'),
+            $('triExtent').value,
+            tilingModeInputNumber('tri')
           );
           addObject('triangleTiling', {
             parents: [],
@@ -324,6 +330,8 @@ function constructionClick(ev) {
             q,
             r,
             layers,
+            extent: $('triExtent').value,
+            radius: H.parseExpr($('triRadius').value),
             colouring: $('triColour').value,
             draw: $('triDraw').value,
             shadeABC: $('triSwap').checked,

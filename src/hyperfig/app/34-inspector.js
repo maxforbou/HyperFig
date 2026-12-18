@@ -242,6 +242,36 @@ function updateInspector() {
     o.label = v;
     commit(b);
   });
+  if (['tessellation', 'triangleTiling'].includes(o.type) && !o.triangleActionId) {
+    const label = document.createElement('label');
+    label.textContent = 'Extent';
+    const select = document.createElement('select');
+    select.id = 'tilingExtent';
+    select.appendChild(new Option('Radius', 'radius'));
+    select.appendChild(new Option('Coronas', 'coronas'));
+    select.value = tilingExtentOf(o);
+    select.onchange = () => {
+      const before = snapshot();
+      o.extent = select.value;
+      if (o.radius === undefined) o.radius = H.Num(DEFAULT_TILING_RADIUS);
+      commit(before);
+    };
+    label.appendChild(select);
+    root.appendChild(label);
+    if (tilingExtentOf(o) === 'radius') {
+      const radiusEditor = exactField(
+        root,
+        'Radius (hyperbolic distance)',
+        tilingRadiusExpression(o),
+        (v) => {
+          const before = snapshot();
+          o.radius = v;
+          commit(before);
+        }
+      );
+      radiusEditor.id = 'tilingRadius';
+    }
+  }
   if (o.type === 'measure') {
     const row = document.createElement('label');
     row.textContent = 'Value display';

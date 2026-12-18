@@ -36,7 +36,14 @@ function triangleTilingResult(o) {
     r = objectNumber(o.r),
     tiling = o.triangleActionId
       ? HyperTriangle.kernelTiling(o.triangleActionId, objectNumber(o.layers))
-      : cachedTriangleTiling(p, q, r, objectNumber(o.layers));
+      : cachedTriangleTiling(
+          p,
+          q,
+          r,
+          objectNumber(o.layers),
+          tilingExtentOf(o),
+          objectNumber(tilingRadiusExpression(o))
+        );
   if (!o.triangleActionId) {
     const map = tilingPlacementTransform(o);
     return map ? transformResult({ kind: 'triangleTiling', tiling }, map).tiling : tiling;

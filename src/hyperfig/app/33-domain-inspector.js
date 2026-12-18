@@ -463,7 +463,9 @@ function renderGroupPanel() {
           ? ['p', 'q', 'layers']
           : ['p', 'q', 'depth']
         : ['p', 'q', 'r', 'layers'];
-    for (const key of keys)
+    const visibleKeys =
+      tilingExtentOf(o) === 'radius' ? keys.filter((key) => key !== 'layers') : keys;
+    for (const key of visibleKeys)
       field(
         root,
         o.type === 'triangleTiling' && o.triangleActionId && key === 'layers'
