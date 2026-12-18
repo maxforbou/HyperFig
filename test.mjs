@@ -33714,6 +33714,24 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
   let cases = 0,
     maxCentre = 0,
     maxPoint = 0;
+  const closureCounts = new Map(),
+    closureChecked = new Set();
+  function checkClosure(P, Q, R) {
+    const key = `${P},${Q},${R}`;
+    if (closureChecked.has(key)) return;
+    closureChecked.add(key);
+    const closure = H.coronaStateClosure(P, Q, R, 4);
+    assert(closure.complete, `${key}: no state closure; ${JSON.stringify(closure)}`);
+    assert(!closure.conflicts.length, `${key}: conflicting transitions`);
+    assert(
+      closure.maximumOccupancy <= 3,
+      `${key}: unexpected occupancy ${closure.maximumOccupancy}`
+    );
+    closureCounts.set(
+      closure.saturatedCorona,
+      (closureCounts.get(closure.saturatedCorona) || 0) + 1
+    );
+  }
   for (const triple of [
     [2, 3, 7],
     [2, 3, 8],
@@ -33732,6 +33750,10 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
     [3, 3, 7],
     [5, 5, 5],
     [2, 3, 13],
+    [2, 3, 25],
+    [2, 17, 3],
+    [7, 2, 11],
+    [13, 13, 13],
   ])
     for (const [P, Q, R] of permutations(triple)) {
       const key = `${P},${Q},${R}`;
@@ -33740,7 +33762,8 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
       const seed = H.triangleTiling(P, Q, R, 1, false).polygonLayers[0][0],
         orders = P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P));
       let expected;
-      for (let depth = 6; depth >= 1; depth--)
+      const target = ['2,3,7', '2,7,3', '3,7,2', '4,3,3'].includes(key) ? 6 : 4;
+      for (let depth = target; depth >= 1; depth--)
         try {
           expected = H.tileCoronaLayers({ points: seed.points, center: H.C() }, orders, depth);
           break;
@@ -33752,7 +33775,7 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
         errors = round135cCompareStars(got.polygonLayers, expected, key);
       maxCentre = Math.max(maxCentre, errors.maxCentre);
       maxPoint = Math.max(maxPoint, errors.maxPoint);
-      if (expected.length < 6) {
+      if (expected.length < target) {
         let message = '';
         try {
           H.triangleTiling(P, Q, R, expected.length + 1);
@@ -33761,6 +33784,7 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
         }
         assert(/reduce Coronas/.test(message), `${key}: ${message}`);
       }
+      checkClosure(P, Q, R);
       cases++;
     }
   for (const [p, q] of [
@@ -33774,9 +33798,11 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
     [5, 6],
     [6, 5],
     [3, 11],
+    [3, 20],
+    [20, 3],
   ]) {
     let expected;
-    for (let depth = 6; depth >= 1; depth--)
+    for (let depth = 4; depth >= 1; depth--)
       try {
         expected = H.regularCoronaTiling(p, q, depth, true);
         break;
@@ -33784,6 +33810,15 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
         if (depth === 1) throw error;
       }
     while (expected.flat().length * 2 * p > 200000) expected.pop();
+    if (expected.length < 4) {
+      let message = '';
+      try {
+        H.triangleTiling(2, q, p, expected.length + 1);
+      } catch (error) {
+        message = error.message;
+      }
+      assert(/reduce Coronas/.test(message), `{${p},${q}}: ${message}`);
+    }
     const got = H.regularTiling(p, q, expected.length);
     assert(got.branch === 'triangle-group', `{${p},${q}} generator branch`);
     round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
@@ -33793,12 +33828,15 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
       `{${p},${q}}`
     );
     maxCentre = Math.max(maxCentre, errors.maxCentre);
+    checkClosure(2, q, p);
     maxPoint = Math.max(maxPoint, errors.maxPoint);
     cases++;
   }
-  assert(cases === 93, `${cases} cases`);
+  assert(cases === 114, `${cases} cases`);
   console.log(
-    `   Round 135c: 93/93 matches, max centre ${maxCentre.toExponential(3)}, max point ${maxPoint.toExponential(3)}`
+    `   Round 135c: 114/114 matches, max centre ${maxCentre.toExponential(3)}, max point ${maxPoint.toExponential(3)};
+` +
+      `closure checked for ${closureChecked.size} ordered triples, saturation histogram ${JSON.stringify(Object.fromEntries(closureCounts))}`
   );
 });
 

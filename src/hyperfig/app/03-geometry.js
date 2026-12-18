@@ -904,7 +904,7 @@
   // of oriented polygon sides { seq, q, i }: the exact star word, the side index
   // and the number of inside stars at the tail vertex. No parameter-specific
   // transition table, coordinates, spatial hash, alias or merge pass is used.
-  function coronaStarLayers(P, Q, R, layerCount = 1) {
+  function coronaStarLayers(P, Q, R, layerCount = 1, includeStates = false, analysis = false) {
     P = Number(P);
     Q = Number(Q);
     R = Number(R);
@@ -926,9 +926,26 @@
     // every vertex. Every later generation reads only this finite boundary list.
     let boundary = Array.from({ length: L }, (_, q) => ({ seq: [], q, i: 1 })),
       total = 1;
-    const records = [[{ seq: [], parent: null, k: -1, a: 0, arcStart: 0, arcLen: L }]];
+    const records = [
+      [
+        {
+          seq: [],
+          parent: null,
+          k: -1,
+          a: 0,
+          arcStart: 0,
+          arcLen: L,
+          ...(includeStates
+            ? { parentSide: -1, parentState: null, state: [0, L, Array(L).fill(1)] }
+            : {}),
+        },
+      ],
+    ];
     for (let n = 1; n < layerCount; n++) {
-      const m = boundary.length,
+      const parentStates = includeStates
+          ? new Map(records.at(-1).map((star) => [JSON.stringify(star.seq), star.state]))
+          : null,
+        m = boundary.length,
         gaps = new Int32Array(m);
       for (let k = 0; k < m; k++) {
         gaps[k] = valence(boundary[k].q) - boundary[k].i;
@@ -983,7 +1000,15 @@
             }
             if (arcStart < 0) throw Error('outer arc is not contiguous');
           }
-          stars.push({ seq, parent: e.seq, k, a, arcStart, arcLen });
+          stars.push({
+            seq,
+            parent: e.seq,
+            k,
+            a,
+            arcStart,
+            arcLen,
+            ...(includeStates ? { parentSide: q, parentState: null, state: null } : {}),
+          });
           if (a === 1) indexOfA1[k] = stars.length - 1;
         }
       }
@@ -1055,12 +1080,92 @@
       }
       if (zeroRun > 0 && nextBoundary.length) nextBoundary[0].i += zeroRun;
       total += stars.length;
-      if (total > 20000 || 2 * R * total > 200000)
+      const polygonLimit = analysis ? 200000 : 20000,
+        triangleLimit = analysis ? 2000000 : 200000;
+      if (total > polygonLimit || 2 * R * total > triangleLimit)
         throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
+      if (includeStates) {
+        const indices = new Map(stars.map((star, index) => [JSON.stringify(star.seq), index])),
+          occupancies = stars.map(() => Array(L).fill(1));
+        for (const edge of nextBoundary) {
+          const index = indices.get(JSON.stringify(edge.seq));
+          if (index === undefined) throw Error('boundary word lost its star state');
+          occupancies[index][edge.q] = edge.i;
+        }
+        for (let index = 0; index < stars.length; index++) {
+          const star = stars[index];
+          star.state = [star.arcStart, star.arcLen, occupancies[index]];
+          star.parentState = parentStates.get(JSON.stringify(star.parent));
+          if (!star.parentState) throw Error('designated parent lost its state');
+        }
+      }
       records.push(stars);
       boundary = nextBoundary;
     }
     return { records, total };
+  }
+
+  // Exhaust the finite per-star boundary states at runtime. The root-to-second-
+  // corona transitions are the base case. Evaluate one generic step at a time,
+  // stopping as soon as no new state or conflicting transition appears.
+  function coronaStateClosure(P, Q, R, maxLayers = 4) {
+    if (!Number.isInteger(maxLayers) || maxLayers < 2)
+      throw Error('state closure needs at least two coronas');
+    const states = new Map(),
+      transitions = new Map(),
+      conflicts = [],
+      counts = [];
+    let saturatedCorona = null,
+      maximumOccupancy = 0,
+      capError = null;
+    for (let depth = 1; depth <= maxLayers; depth++) {
+      let traced;
+      try {
+        traced = coronaStarLayers(P, Q, R, depth, true, true);
+      } catch (error) {
+        if (!/reduce Coronas/.test(error.message)) throw error;
+        capError = error.message;
+        break;
+      }
+      const { records } = traced,
+        n = records.length - 1;
+      for (const star of records[n]) {
+        for (const occupancy of star.state[2])
+          maximumOccupancy = Math.max(maximumOccupancy, occupancy);
+        const key = JSON.stringify(star.state);
+        if (!states.has(key)) states.set(key, { corona: n + 1, state: star.state });
+      }
+      if (n >= 1) {
+        for (const star of records[n]) {
+          const key = JSON.stringify([star.parentState, star.parentSide, star.a]),
+            child = JSON.stringify(star.state);
+          if (transitions.has(key) && transitions.get(key) !== child)
+            conflicts.push({ key, first: transitions.get(key), second: child });
+          transitions.set(key, child);
+          if (!states.has(JSON.stringify(star.parentState)))
+            throw Error('transition starts from an unknown parent state');
+        }
+      }
+      const previous = counts.at(-1);
+      counts.push({ corona: n + 1, states: states.size, transitions: transitions.size });
+      if (previous && states.size === previous.states) {
+        saturatedCorona = n + 1;
+        break;
+      }
+    }
+    return {
+      p: P,
+      q: Q,
+      r: R,
+      complete: saturatedCorona !== null,
+      saturatedCorona,
+      capError,
+      states: states.size,
+      transitions: transitions.size,
+      counts,
+      conflicts,
+      maximumOccupancy,
+    };
   }
 
   function triangleTiling(P, Q, R, layers = 1, sort = true) {
@@ -1437,6 +1542,7 @@
     geodesicMidpoint,
     seedTessellation,
     coronaStarLayers,
+    coronaStateClosure,
     triangleTiling,
     tileCoronaLayers,
     regularCoronaTiling,
