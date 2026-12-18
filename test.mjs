@@ -377,16 +377,28 @@ function assertSameLayers(actual, expected, label) {
   }
 }
 function assertVertexTouch(layers, label) {
+  const eps = 1e-6;
   for (let n = 1; n < layers.length; n++) {
-    const vertices = new Set();
+    const bins = new Map();
     for (const poly0 of layers[n - 1])
-      for (const z of poly0.points || poly0)
-        vertices.add(Math.round(z.x * 1e6) + ',' + Math.round(z.y * 1e6));
+      for (const point of poly0.points || poly0) {
+        const x = Math.floor(point.x / eps),
+          y = Math.floor(point.y / eps),
+          key = x + ',' + y;
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key).push(point);
+      }
     for (const poly0 of layers[n])
       assert(
-        (poly0.points || poly0).some((z) =>
-          vertices.has(Math.round(z.x * 1e6) + ',' + Math.round(z.y * 1e6))
-        ),
+        (poly0.points || poly0).some((point) => {
+          const x = Math.floor(point.x / eps),
+            y = Math.floor(point.y / eps);
+          for (let a = x - 1; a <= x + 1; a++)
+            for (let b = y - 1; b <= y + 1; b++)
+              for (const previous of bins.get(a + ',' + b) || [])
+                if (H.abs(H.sub(point, previous)) <= eps) return true;
+          return false;
+        }),
         `${label}: layer ${n + 1} tile does not touch layer ${n}`
       );
   }
@@ -989,7 +1001,7 @@ test('regular {P,Q} vertex-corona layers match geometric rotation BFS through fo
     const got = H.regularTiling(p, q, 4),
       expected = coronaOracle([got.layers[0][0]], q, 4);
     assert(
-      got.branch === (q > p ? 'geometric-bfs' : 'triangle-group'),
+      got.branch === (q > p ? 'vertex-budget' : 'triangle-group'),
       `${p},${q}: wrong generator branch`
     );
     assertSameLayers(got.layers, expected, `{${p},${q}}`);
@@ -1224,7 +1236,7 @@ test('tiling parameters reject non-hyperbolic data and excessive layer counts in
     [() => H.triangleTiling(6, 3, 2, 1), /1\/p/],
     [() => H.triangleTiling(2, 3, 7, 0), /Layers|positive/],
     [() => H.triangleTiling(5, 5, 5, 5), /200,000/],
-    [() => H.regularTiling(3, 7, 12), /200,000/],
+    [() => H.regularTiling(3, 7, 12), /20,000 polygons/],
   ];
   for (const [fn, pattern] of checks) {
     let message = '';
@@ -25842,7 +25854,7 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
     for (const fixture of [
-      { p: 3, q: 7, layers: 7, limit: 'More than 200,000 triangles; reduce Coronas.' },
+      { p: 3, q: 7, layers: 8, limit: 'More than 20,000 polygons; reduce Coronas.' },
       { p: 7, q: 3, layers: 9, limit: 'More than 200,000 triangles; reduce Coronas.' },
     ]) {
       const source = await round111RegularFixture(page, fixture.p, fixture.q, fixture.layers);
@@ -33670,7 +33682,7 @@ test('Round 134 every requested unsorted corona chooses a verified generator and
     for (const [P, Q, R] of permutations(triple)) {
       const got = H.triangleTiling(P, Q, R, 5),
         key = `(${P},${Q},${R})`,
-        expectedGenerator = automatic.has(key) ? 'automaton' : 'geometric-bfs';
+        expectedGenerator = automatic.has(key) ? 'automaton' : 'vertex-budget';
       assertEqual(
         got.generator,
         expectedGenerator,
@@ -33688,19 +33700,140 @@ test('Round 134 every requested unsorted corona chooses a verified generator and
     }
   assertEqual(counts.get('automaton'), 19, JSON.stringify([...counts]));
   assertEqual(
-    counts.get('geometric-bfs'),
+    counts.get('vertex-budget'),
     17,
-    'seventeen deliberately retained small-order geometric boundaries'
+    'seventeen small-order boundaries use direct 2r-gon vertex budgets'
   );
   for (const [p, q, layers, expectedGenerator] of [
-    [3, 7, 5, 'geometric-bfs'],
-    [4, 5, 5, 'geometric-bfs'],
+    [3, 7, 5, 'vertex-budget'],
+    [4, 5, 5, 'vertex-budget'],
     [5, 4, 5, 'triangle-group'],
-    [3, 8, 5, 'geometric-bfs'],
+    [3, 8, 5, 'vertex-budget'],
   ]) {
     const got = H.regularTiling(p, q, layers),
       expected = H.regularCoronaTiling(p, q, layers, true);
     assertEqual(got.branch, expectedGenerator, `{${p},${q}} generator`);
+    round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
+  }
+});
+
+test('Round 135 all eight triangle families use 2r-gon budgets and match geometric coronas to the existing caps', () => {
+  const automatic = new Set([
+      '(2,3,7)',
+      '(2,4,5)',
+      '(2,3,8)',
+      '(2,4,6)',
+      '(2,5,5)',
+      '(3,3,4)',
+      '(3,4,3)',
+      '(4,3,5)',
+      '(4,5,3)',
+      '(5,3,4)',
+      '(5,4,3)',
+      '(3,4,5)',
+      '(3,5,4)',
+      '(4,4,4)',
+    ]),
+    requiredBudgetSix = new Set([
+      '(2,7,3)',
+      '(3,2,7)',
+      '(3,7,2)',
+      '(7,2,3)',
+      '(7,3,2)',
+      '(2,5,4)',
+      '(4,2,5)',
+      '(4,5,2)',
+      '(5,2,4)',
+      '(5,4,2)',
+      '(4,3,3)',
+      '(2,8,3)',
+      '(3,2,8)',
+      '(3,8,2)',
+      '(8,2,3)',
+      '(8,3,2)',
+    ]),
+    shallowest = new Map(),
+    cap = /\d{1,3},\d{3} polygons|200,000 triangles/;
+  function orders(triple) {
+    if (triple[0] === triple[2]) return [triple, triple.slice().reverse()];
+    const out = [];
+    for (let a = 0; a < 3; a++)
+      for (let b = 0; b < 3; b++) {
+        if (b === a) continue;
+        const c = 3 - a - b;
+        out.push([triple[a], triple[b], triple[c]]);
+      }
+    return out;
+  }
+  for (const triple of [
+    [2, 3, 7],
+    [2, 4, 5],
+    [2, 3, 8],
+    [2, 4, 6],
+    [2, 5, 5],
+    [3, 3, 4],
+    [3, 4, 5],
+    [4, 4, 4],
+  ])
+    for (const [P, Q, R] of orders(triple)) {
+      const key = `(${P},${Q},${R})`;
+      let got,
+        expected,
+        deepest = 0;
+      for (let count = 6; count >= 1; count--) {
+        try {
+          const candidate = H.triangleTiling(P, Q, R, count),
+            seed = candidate.polygonLayers[0][0];
+          expected = H.tileCoronaLayers(
+            { points: seed.points, center: H.C() },
+            P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P)),
+            count,
+            Math.floor(100000 / R)
+          );
+          got = candidate;
+          deepest = count;
+          break;
+        } catch (error) {
+          assert(cap.test(error.message), `${key}: unexpected corona-6 error: ${error.message}`);
+        }
+      }
+      assert(got && deepest >= 1, `${key}: no constructible root corona`);
+      assert(got.generator === (automatic.has(key) ? 'automaton' : 'vertex-budget'), key);
+      assert(
+        !requiredBudgetSix.has(key) || deepest === 6,
+        `${key}: eligible fallback did not reach corona 6 (${deepest})`
+      );
+      round134CompareTileLayers(got.polygonLayers, expected, key);
+      assertUniqueTiles(got.polygons, key);
+      assertVertexTouch(got.polygonLayers, key);
+      shallowest.set(deepest, (shallowest.get(deepest) || 0) + 1);
+    }
+  console.log('   Round 135 matrix deepest verified coronas:', JSON.stringify([...shallowest]));
+  for (const [p, q] of [
+    [3, 7],
+    [7, 3],
+    [4, 5],
+    [5, 4],
+    [3, 8],
+    [8, 3],
+    [4, 6],
+  ]) {
+    let got, expected;
+    for (let count = 6; count >= 1; count--) {
+      try {
+        const candidate = H.regularTiling(p, q, count);
+        expected = H.tileCoronaLayers(
+          H.triangleTiling(2, q, p, 1, false).polygonLayers[0][0],
+          q,
+          count
+        );
+        got = candidate;
+        break;
+      } catch (error) {
+        assert(cap.test(error.message), `{${p},${q}}: unexpected corona-6 error: ${error.message}`);
+      }
+    }
+    assert(got && expected, `{${p},${q}}: no constructible root corona`);
     round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
   }
 });

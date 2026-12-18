@@ -88,6 +88,7 @@ For future development, see [CONTRIBUTING.md](CONTRIBUTING.md): each round gets 
 **Triangle tilings.** The layers of the triangle tilings come from the finite-state generator of
 
 - Maxime Fortier Bourque, Émile Gruda-Mediavilla, Bram Petri and Mathieu Pineault, _Three counterexamples to a conjecture of Colin de Verdière on multiplicity_, [arXiv:2312.03504](https://arxiv.org/abs/2312.03504).
+- Yanick Thurn, Manuel Schrauth and Johanna Erdmenger, _Hyperbolic tiling neighborhoods in O(1) time_, [arXiv:2508.04765](https://arxiv.org/abs/2508.04765). The remaining small-order tilings adapt its local valence-budget idea to direct $2r$-gon vertex coronas.
 
 **Trigonometry.** HyperTrig's formulas for triangles and generalized triangles follow Thurston. Buser's general cosine and sine laws cover every generalized triangle, crossed ones included, and Fenchel writes out each case.
 

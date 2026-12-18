@@ -4689,7 +4689,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   }
   // Layered (p,q,r) tilings. The finite-state generator is described in arXiv:2312.03504.
   // This implementation replaces its interval matrices with doubles and retains exact words.
-  function triangleTiling(P, Q, R, layers = 1, sort = true) {
+  function triangleTiling(P, Q, R, layers = 1, sort = true, polygonLimit = Infinity) {
     const requestedP = Number(P),
       requestedQ = Number(Q),
       requestedR = Number(R);
@@ -4700,11 +4700,53 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     if (P * Q + Q * R + R * P >= P * Q * R)
       throw Error('A hyperbolic triangle tiling needs 1/p + 1/q + 1/r < 1.');
     const triangleLimit = 200000;
-    // The finite-state boundary rules are also valid for unsorted parameters on these families.
-    // Small-order P=2 boundaries need different pending-edge states, so keep the old geometric corona
-    // for them rather than admit duplicate or missing stars. A small-r non-P=2 corner is retained too.
+    // The restore path (sort=false) always retains exact words for quotient constructions.
+    // Choose the public sorted route before generating automaton records, so its triangle cap
+    // cannot pre-empt a cap-permitted direct vertex-budget corona.
     const automatonCovers =
       P === 2 ? Q !== 2 && R >= 5 : Q !== 2 && R >= 3 && !(P === 4 && Q === 3 && R === 3);
+    if (sort && !automatonCovers) {
+      const seed = triangleTiling(requestedP, requestedQ, requestedR, 1, false).polygonLayers[0][0],
+        orders = Array.from({ length: seed.points.length }, (_, i) =>
+          P === 2 ? Q : i % 2 ? Q : P
+        ),
+        cap = Math.min(Number(polygonLimit), Math.floor(triangleLimit / (2 * requestedR)));
+      if (cap < 1)
+        throw Error(
+          `More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`
+        );
+      const rawLayers = tileBudgetCoronaLayers(
+          seed,
+          orders,
+          layers,
+          cap,
+          Number.isFinite(cap)
+            ? `More than ${cap.toLocaleString('en-CA')} polygons; reduce Coronas.`
+            : 'More than 200,000 triangles; reduce Coronas.'
+        ),
+        polygonLayers = rawLayers.map((layer) =>
+          layer.map((tile) => {
+            const polygon = { points: tile.points, center: tile.center };
+            if ('starKey' in tile) polygon.starKey = tile.starKey;
+            return polygon;
+          })
+        ),
+        triangleLayers = coronaTriangleLayers(polygonLayers, P === 2),
+        triangles = triangleLayers.flat(),
+        colours = checkerTriangleColours(triangles);
+      if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
+      return {
+        p: requestedP,
+        q: requestedQ,
+        r: requestedR,
+        triangleLayers,
+        polygonLayers,
+        triangles,
+        polygons: polygonLayers.flat(),
+        automatonRecords: [],
+        generator: 'vertex-budget',
+      };
+    }
     const I = [1, 0, 0, 1],
       mm = (a, b) => [
         a[0] * b[0] + a[1] * b[2],
@@ -4972,24 +5014,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     // equivalent up to cyclic rotation, but the public fan order starts with that centre.
     if (sort && automatonCovers && requestedR < Math.max(P, Q))
       triangleLayers = coronaTriangleLayers(polygonLayers, false);
-    // Use the exact words when their boundary automaton covers this order. Otherwise retain
-    // geometric vertex coronas as a conservative fallback, with midpoint splitting for P=2 fans.
-    let requestedLayers = polygonLayers,
-      regularFan = false;
-    if (sort && !automatonCovers) {
-      const sortedR = [P, Q, R].slice().sort((a, b) => a - b)[2];
-      if (P === 2 && requestedR >= 3) {
-        // The geometric regular-polygon seed preserves the original canonical side lengths.
-        requestedLayers = regularCoronaTiling(requestedR, sortedR, layers, true);
-        regularFan = true;
-      } else
-        requestedLayers = tileCoronaLayers(
-          triangleTiling(requestedP, requestedQ, requestedR, 1, false).polygonLayers[0][0],
-          Array.from({ length: 2 * requestedR }, (_, i) => (i % 2 ? requestedQ : requestedP)),
-          layers
-        );
-      triangleLayers = coronaTriangleLayers(requestedLayers, regularFan);
-    }
+    const requestedLayers = polygonLayers;
     if (requestedLayers.flat().length * 2 * requestedR > triangleLimit)
       throw Error(`More than ${triangleLimit.toLocaleString('en-CA')} triangles; reduce Coronas.`);
     const triangles = triangleLayers.flat(),
@@ -5004,15 +5029,215 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       triangles,
       polygons: requestedLayers.flat(),
       automatonRecords: records,
-      generator: sort && !automatonCovers ? 'geometric-bfs' : 'automaton',
+      generator: sort && !automatonCovers ? 'vertex-budget' : 'automaton',
     };
   }
   function tileCentre(poly) {
     return scale(poly.reduce(add, C()), 1 / poly.length);
   }
+  // Direct r-polygon vertex coronas. Each vertex owns its open rotation slots: filling one
+  // creates the remaining polygons around that vertex, so all new cells on layer n+1 are
+  // exactly the polygons meeting layer n. Incidence records are joined at shared vertices,
+  // including vertex-only contacts; there is no global polygon-centre deduplication pass.
+  // The local budget construction is adapted from arXiv:2508.04765 and uses 2r-gons directly.
+  function tileBudgetCoronaLayers(
+    seed,
+    orders,
+    layers,
+    maxPolygons = 20000,
+    limitMessage = `More than ${maxPolygons.toLocaleString('en-CA')} polygons; reduce Coronas.`
+  ) {
+    const eps = 1e-9,
+      mod = (x, n) => ((x % n) + n) % n,
+      bins = new Map(),
+      aliases = [];
+    let nextId = 0;
+    const canonical = (tile) => {
+      while (tile.alias) tile = tile.alias;
+      return tile;
+    };
+    function canonicalAt(tile, index) {
+      while (tile.alias) {
+        index = tile.aliasMap[index];
+        tile = tile.alias;
+      }
+      return [tile, index];
+    }
+    const close = (a, b) => abs(sub(a, b)) <= eps;
+    function rotatedPolygonCentre(tile, index, k) {
+      if (!tile.centreRotations)
+        tile.centreRotations = Array.from({ length: tile.points.length }, () => []);
+      const cache = tile.centreRotations[index];
+      if (!cache[k])
+        cache[k] = rotatePoint(tile.center, tile.points[index], (TAU * k) / tile.orders[index]);
+      return cache[k];
+    }
+    function vertex(order, tile, index) {
+      return {
+        order,
+        anchor: tile,
+        index,
+        slots: Array.from({ length: order }, (_, i) => (i === 0 ? tile : null)),
+        uses: [{ tile, index }],
+        done: false,
+      };
+    }
+    const has = (V, tile) => V.slots.includes(tile);
+    function slotOf(V, tile) {
+      const index = V.slots.indexOf(tile);
+      if (index < 0) throw Error('Tile missing from a tiling vertex record.');
+      return index;
+    }
+    function mergeRecords(A, B, offset) {
+      if (A === B) return;
+      if (A.order !== B.order) throw Error('Tiling vertex orders do not agree.');
+      A.done = A.done || B.done;
+      for (let i = 0; i < B.order; i++) {
+        const tile = B.slots[i];
+        if (!tile) continue;
+        const at = mod(i + offset, A.order),
+          previous = A.slots[at];
+        if (previous && previous !== tile) {
+          if (abs(sub(previous.center, tile.center)) > 10 * eps)
+            throw Error('Different polygons share a tiling rotation slot.');
+          aliases.push([previous, tile]);
+        } else A.slots[at] = tile;
+      }
+      for (const use of B.uses) {
+        use.tile.vertices[use.index] = A;
+        A.uses.push(use);
+      }
+      B.slots.fill(null);
+      B.uses = [];
+    }
+    function resolveAliases() {
+      while (aliases.length) {
+        let keep = canonical(aliases[0][0]),
+          drop = canonical(aliases[0][1]);
+        aliases.shift();
+        if (keep === drop) continue;
+        if (keep.id > drop.id) [keep, drop] = [drop, keep];
+        drop.alias = keep;
+        const pairs = [];
+        for (let i = 0; i < keep.points.length; i++)
+          for (let j = 0; j < drop.points.length; j++)
+            if (abs(sub(keep.points[i], drop.points[j])) <= 10 * eps) pairs.push([i, j]);
+        if (pairs.length !== keep.points.length)
+          throw Error('Duplicate tiling polygons do not share a complete boundary.');
+        drop.aliasMap = Array(drop.points.length);
+        const aliasSources = new Set();
+        for (const [i, j] of pairs) {
+          if (aliasSources.has(i) || drop.aliasMap[j] !== undefined)
+            throw Error('Duplicate tiling polygon vertices are not a bijection.');
+          aliasSources.add(i);
+          drop.aliasMap[j] = i;
+        }
+        for (const V of drop.vertices)
+          if (V) for (let j = 0; j < V.order; j++) if (V.slots[j] === drop) V.slots[j] = keep;
+        for (const [i, j] of pairs) {
+          const A = keep.vertices[i],
+            B = drop.vertices[j];
+          if (A === B) continue;
+          const sa = has(A, keep) ? slotOf(A, keep) : has(B, keep) ? slotOf(B, keep) : 0,
+            sb = has(B, drop) ? slotOf(B, drop) : has(B, keep) ? slotOf(B, keep) : sa;
+          mergeRecords(A, B, mod(sa - sb, A.order));
+        }
+      }
+    }
+    // Point identity and emitted geometry use eps. Local centre rotations may have taken
+    // different parent paths, so their incidence relation has a small path-error allowance.
+    function register(tile) {
+      for (let i = 0; i < tile.points.length; i++) {
+        if (tile.alias) break;
+        let [t, at] = canonicalAt(tile, i),
+          point = t.points[at],
+          x = Math.floor(point.x / eps),
+          y = Math.floor(point.y / eps);
+        for (let a = x - 1; a <= x + 1; a++)
+          for (let b = y - 1; b <= y + 1; b++)
+            for (const old of bins.get(a + ',' + b) || []) {
+              const [u, v] = canonicalAt(old.tile, old.index);
+              if (!close(point, u.points[v])) continue;
+              let k = -1;
+              for (let d = 0; d < u.orders[v]; d++)
+                if (abs(sub(t.center, rotatedPolygonCentre(u, v, d))) <= 10 * eps) {
+                  k = d;
+                  break;
+                }
+              if (k < 0) continue;
+              const A = t.vertices[at],
+                B = u.vertices[v];
+              if (!has(A, t) || !has(B, u)) continue;
+              if (A !== B) mergeRecords(A, B, mod(slotOf(A, t) - slotOf(B, u) - k, A.order));
+              if (k === 0) aliases.push([t, u]);
+            }
+        resolveAliases();
+        if (tile.alias) break;
+        [t, at] = canonicalAt(tile, i);
+        point = t.points[at];
+        x = Math.floor(point.x / eps);
+        y = Math.floor(point.y / eps);
+        const key = x + ',' + y;
+        if (!bins.has(key)) bins.set(key, []);
+        if (!bins.get(key).some((e) => e.tile === tile && e.index === i))
+          bins.get(key).push({ tile, index: i, point });
+      }
+    }
+    orders = typeof orders === 'number' ? Array(seed.points.length).fill(orders) : orders;
+    const root = {
+      id: nextId++,
+      points: seed.points,
+      center: seed.center,
+      orders,
+      vertices: Array(seed.points.length),
+    };
+    for (let i = 0; i < orders.length; i++) root.vertices[i] = vertex(orders[i], root, i);
+    register(root);
+    const out = [[root]];
+    let front = [root],
+      totalPolygons = 1;
+    while (out.length < layers) {
+      const next = [];
+      let kept = 0;
+      for (const original of front) {
+        const parent = canonical(original);
+        for (let at = 0; at < parent.points.length; at++) {
+          const T = parent.vertices[at];
+          if (T.done || T.slots.every(Boolean)) continue;
+          for (let k = 0; k < T.order; k++) {
+            if (T.slots[k]) continue;
+            if (totalPolygons + kept >= maxPolygons) throw Error(limitMessage);
+            const slot = slotOf(T, parent),
+              z = parent.points[at],
+              angle = (TAU * (k - slot)) / T.order,
+              c = {
+                id: nextId++,
+                points: parent.points.map((point) => rotatePoint(point, z, angle)),
+                center: rotatePoint(parent.center, z, angle),
+                orders: parent.orders,
+                vertices: Array(parent.points.length),
+              };
+            for (let j = 0; j < c.points.length; j++)
+              if (j !== at) c.vertices[j] = vertex(c.orders[j], c, j);
+            c.vertices[at] = T;
+            T.slots[k] = c;
+            T.uses.push({ tile: c, index: at });
+            next.push(c);
+            register(c);
+            if (!c.alias) kept++;
+          }
+          T.done = true;
+        }
+      }
+      totalPolygons += kept;
+      front = next.filter((tile) => !tile.alias);
+      out.push(front);
+    }
+    return out;
+  }
   // Rotating a seed around every displayed vertex gives the full vertex corona, including vertex-only
   // contacts. Centres travel with the polygons so their triangle fans are available without a second family.
-  function tileCoronaLayers(seed, orders, layers) {
+  function tileCoronaLayers(seed, orders, layers, maxPolygons = 20000) {
     const eps = 1e-9,
       bins = new Map(),
       seen = [];
@@ -5055,8 +5280,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             if (addUnique(image)) next.push(image);
           }
         }
-      if (out.reduce((n, x) => n + x.length, 0) + next.length > 20000)
-        throw Error('More than 20,000 polygons; reduce Coronas.');
+      if (out.reduce((n, x) => n + x.length, 0) + next.length > maxPolygons)
+        throw Error(`More than ${maxPolygons.toLocaleString('en-CA')} polygons; reduce Coronas.`);
       front = next;
       out.push(front);
     }
@@ -5093,14 +5318,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     if (![p, q, layers].every(Number.isInteger) || p < 3 || q < 3 || layers < 1)
       throw Error('p and q must be integers at least 3, and Coronas a positive integer.');
     if ((p - 2) * (q - 2) <= 4) throw Error('A hyperbolic {P,Q} tiling needs (p−2)(q−2)>4.');
-    const triangle = triangleTiling(2, q, p, layers),
+    const triangle = triangleTiling(2, q, p, layers, true, 20000),
       out = triangle.polygonLayers.map((layer) => layer.map((x) => x.points));
     if (out.reduce((n, x) => n + x.length, 0) > 20000)
       throw Error('More than 20,000 polygons; reduce Coronas.');
     return {
       polygons: out.flat(),
       layers: out,
-      branch: triangle.generator === 'automaton' ? 'triangle-group' : 'geometric-bfs',
+      branch: triangle.generator === 'automaton' ? 'triangle-group' : 'vertex-budget',
     };
   }
   // Checkerboard colours are the reflection parity, propagated across shared edges from
@@ -5260,6 +5485,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     seedTessellation,
     triangleTiling,
     tileCoronaLayers,
+    tileBudgetCoronaLayers,
     regularCoronaTiling,
     regularTiling,
     bipartiteTileColours,
