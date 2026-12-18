@@ -924,12 +924,13 @@
 
     // The root star's exposed arc is its full polygon, with one inside star at
     // every vertex. Every later generation reads only this finite boundary list.
-    let boundary = Array.from({ length: L }, (_, q) => ({ seq: [], q, i: 1 })),
+    const rootSeq = [];
+    let boundary = Array.from({ length: L }, (_, q) => ({ seq: rootSeq, q, i: 1 })),
       total = 1;
     const records = [
       [
         {
-          seq: [],
+          seq: rootSeq,
           parent: null,
           k: -1,
           a: 0,
@@ -1224,59 +1225,114 @@
     for (let k = 1; k < R; k++) Z[k] = rot(2 * gamma * k);
     const wordKey = (seq) => seq.map((x) => x.join(':')).join(';');
 
-    // Drawing starts here: rebuild matrices only from exact generator words.
-    const drawnStars = generated.records.map((layer) =>
-      layer.map((star) => {
-        let m = I;
-        for (const [type, power] of star.seq)
-          m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
-        return { ...star, m, starKey: wordKey(star.seq) };
-      })
-    );
-    const records = drawnStars.map((layer) =>
+    // Drawing starts here. A child suffix has at most a Z move and one X/Y
+    // power, so multiply that suffix by its parent's matrix once. Object-keyed
+    // word identity avoids rescanning words or serializing them for lookup.
+    const rootWord = generated.records[0][0].seq,
+      parentMatrices = new Map([[rootWord, I]]),
+      drawnStars = generated.records.map((layer) =>
+        layer.map((star) => {
+          let m = I;
+          if (star.parent) {
+            m = parentMatrices.get(star.parent);
+            if (!m) throw Error('parent matrix missing');
+          }
+          const suffixStart = star.parent ? star.parent.length : 0;
+          for (let at = suffixStart; at < star.seq.length; at++) {
+            const [type, power] = star.seq[at];
+            m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
+          }
+          parentMatrices.set(star.seq, m);
+          return { ...star, m, starKey: wordKey(star.seq) };
+        })
+      );
+
+    // Evaluate each oriented kite once. Its A, B, D and centre points are
+    // shared by polygons and both triangle presentations without duplication.
+    const oriented = drawnStars.map((layer) =>
       layer.flatMap((star) =>
         Array.from({ length: R }, (_, j) => {
           const m = mm(star.m, Z[j]);
           return {
-            seq: j ? star.seq.concat([[3, j]]) : star.seq,
             m,
             starKey: star.starKey,
-            starMatrix: star.m,
-            parentKey: star.parent ? wordKey(star.parent) : null,
+            atA: disk(m, A),
+            atB: disk(m, B),
+            atD: disk(m, D),
+            atOrigin: disk(m, origin),
           };
         })
       )
     );
-    let triangleLayers = records.map((layer) =>
-      layer.flatMap((record) => [
-        {
-          points: [disk(record.m, A), disk(record.m, B), disk(record.m, origin)],
-          shaded: false,
-          starKey: record.starKey,
-        },
-        {
-          points: [disk(record.m, A), disk(record.m, origin), disk(record.m, D)],
-          shaded: true,
-          starKey: record.starKey,
-        },
-      ])
+    const records = drawnStars.map((layer, level) =>
+      layer.flatMap((star, index) =>
+        oriented[level].slice(index * R, (index + 1) * R).map((kite, j) => ({
+          seq: j ? star.seq.concat([[3, j]]) : star.seq,
+          m: kite.m,
+          starKey: star.starKey,
+          starMatrix: star.m,
+          parentKey: star.parent ? wordKey(star.parent) : null,
+        }))
+      )
     );
-    const polygonLayers = drawnStars.map((layer) =>
-      layer.map((star) => {
+    const polygonLayers = drawnStars.map((layer, level) =>
+      layer.map((star, index) => {
         const points = [];
-        for (let j = 0; j < R; j++) {
-          const z = mm(star.m, Z[j]);
-          if (P > 2) points.push(disk(z, A));
-          points.push(disk(z, B));
+        for (const kite of oriented[level].slice(index * R, (index + 1) * R)) {
+          if (P > 2) points.push(kite.atA);
+          points.push(kite.atB);
         }
-        return { points, center: disk(star.m, origin), starKey: star.starKey };
+        return {
+          points,
+          center: disk(star.m, origin),
+          starKey: star.starKey,
+        };
       })
     );
-    if (sort && requestedR < Math.max(P, Q))
-      triangleLayers = coronaTriangleLayers(polygonLayers, P === 2);
-    const triangles = triangleLayers.flat(),
-      colours = checkerTriangleColours(triangles);
-    if (colours) triangles.forEach((tile, i) => (tile.shaded = colours[i]));
+    const publicFan = sort && requestedR < Math.max(P, Q),
+      triangleLayers = publicFan
+        ? drawnStars.map((layer, level) =>
+            layer.flatMap((star, index) => {
+              const centre = disk(star.m, origin),
+                tiles = [];
+              for (let j = 0; j < R; j++) {
+                const kite = oriented[level][index * R + j],
+                  next = oriented[level][index * R + ((j + 1) % R)];
+                if (P === 2) {
+                  // Möbius translation by kite.atB maps next.atB to w on a
+                  // diameter. If rho=|w|, its midpoint is exactly
+                  // kite.atB + w/(1+sqrt(1-rho^2) in inverse Möbius coordinates.
+                  const displaced = mobiusMinus(next.atB, kite.atB),
+                    rho = abs(displaced),
+                    midpoint = mobiusPlus(
+                      kite.atB,
+                      scale(displaced, 1 / (1 + Math.sqrt((1 - rho) * (1 + rho))))
+                    );
+                  tiles.push(
+                    { points: [centre, kite.atB, midpoint], shaded: false },
+                    { points: [centre, midpoint, next.atB], shaded: false }
+                  );
+                } else {
+                  tiles.push(
+                    { points: [centre, kite.atA, kite.atB], shaded: false },
+                    { points: [centre, kite.atB, next.atA], shaded: true }
+                  );
+                }
+              }
+              return tiles;
+            })
+          )
+        : oriented.map((layer) =>
+            layer.flatMap((kite) => [
+              { points: [kite.atA, kite.atB, kite.atOrigin], shaded: false, starKey: kite.starKey },
+              { points: [kite.atA, kite.atOrigin, kite.atD], shaded: true, starKey: kite.starKey },
+            ])
+          );
+    // Each kite is one matched ABC/ACD pair: consecutive triangles therefore
+    // alternate. This is the same reflection parity as checkerTriangleColours,
+    // computed without a second, expensive geometric adjacency search.
+    const triangles = triangleLayers.flat();
+    triangles.forEach((tile, i) => (tile.shaded = i % 2 === 1));
     return {
       p: requestedP,
       q: requestedQ,

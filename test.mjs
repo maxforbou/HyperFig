@@ -33747,6 +33747,7 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
     [3, 5, 7],
     [4, 5, 6],
     [2, 5, 6],
+    [5, 2, 4],
     [3, 3, 7],
     [5, 5, 5],
     [2, 3, 13],
@@ -33834,10 +33835,28 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
   }
   assert(cases === 114, `${cases} cases`);
   console.log(
-    `   Round 135c: 114/114 matches, max centre ${maxCentre.toExponential(3)}, max point ${maxPoint.toExponential(3)};
+    `   Round 136: 114/114 matches, max centre ${maxCentre.toExponential(3)}, max point ${maxPoint.toExponential(3)};
 ` +
       `closure checked for ${closureChecked.size} ordered triples, saturation histogram ${JSON.stringify(Object.fromEntries(closureCounts))}`
   );
+});
+
+test('Round 136 fan colouring matches the independent checker', () => {
+  for (const [P, Q, R] of [
+    [2, 3, 7],
+    [3, 5, 7],
+    [13, 13, 13],
+  ]) {
+    const layers = R === 7 && P === 3 ? 3 : 2,
+      got = H.triangleTiling(P, Q, R, layers),
+      actual = got.triangles.map((tile) => tile.shaded),
+      independent = H.checkerTriangleColours(got.triangles);
+    assert(independent !== null, 'matched kite pairs should be bipartite');
+    assert(
+      JSON.stringify(actual) === JSON.stringify(independent),
+      `direct kite parity differs from checker at (${P},${Q},${R})`
+    );
+  }
 });
 
 test('Round 135c direct states carry exact parent words through corona seven for smaller families', () => {
