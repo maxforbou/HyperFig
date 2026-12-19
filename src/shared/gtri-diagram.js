@@ -1208,7 +1208,7 @@
         }
       return candidates;
     };
-    const globalCandidates = (label, local, relaxReach = false) => {
+    const globalCandidates = (label, local, relaxReach = false, nearbyOnly = false) => {
       if (!input.clipToBoundary || label.allowOutside) return [];
       const candidates = [],
         natural = label.stage === 4 ? label : variant(label, 4),
@@ -1271,9 +1271,15 @@
               y: sampled.point.y + normal.y * offset,
             });
         }
+      const targetPath = label.kind === 'angle' ? label.arc || [label.at] : label.path;
       if (relaxReach)
         for (let x = -0.98; x <= 0.98; x += 0.04)
-          for (let y = -0.98; y <= 0.98; y += 0.04) if (Math.hypot(x, y) < 1) append({ x, y });
+          for (let y = -0.98; y <= 0.98; y += 0.04)
+            if (
+              Math.hypot(x, y) < 1 &&
+              (!nearbyOnly || targetPath.some((q) => Math.hypot(x - q.x, y - q.y) <= 0.6))
+            )
+              append({ x, y });
       return candidates;
     };
     const rotatedLabel = (label) => ({
@@ -1352,13 +1358,15 @@
         if (!anchor) return entry;
         return { ...entry, leader: [anchor, boxEdgeToward(entry.box, anchor)] };
       },
-      recover = (maximumStage, relaxReach = false) => {
+      recover = (maximumStage, relaxReach = false, nearbyOnly = false) => {
         const sets = allCandidates
           .map((item) => ({
             ...item,
             candidates: candidatesToStage(item, maximumStage)
               .concat(
-                relaxReach ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true) : []
+                relaxReach
+                  ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true, nearbyOnly)
+                  : []
               )
               .sort(
                 (a, b) =>
@@ -1392,12 +1400,33 @@
           const byDestination = new Map();
           for (const destination of sets) {
             const masks = source.candidates.map(
-              () => new Uint32Array(Math.ceil(destination.candidates.length / 32))
-            );
-            for (const [i, candidate] of source.candidates.entries())
-              for (const [j, other] of destination.candidates.entries())
-                if (boxesOverlapInModels(candidate.box, other.box))
+                () => new Uint32Array(Math.ceil(destination.candidates.length / 32))
+              ),
+              byRight = destination.candidates
+                .map((candidate, index) => ({
+                  index,
+                  box: candidate.box.modelBoxes?.[0]?.box || candidate.box,
+                }))
+                .sort((a, b) => b.box.x1 - a.box.x1);
+            for (const [i, candidate] of source.candidates.entries()) {
+              const box = candidate.box.modelBoxes?.[0]?.box || candidate.box;
+              let low = 0,
+                high = byRight.length;
+              while (low < high) {
+                const middle = (low + high) >>> 1;
+                if (byRight[middle].box.x1 > box.x0 - 1e-10) low = middle + 1;
+                else high = middle;
+              }
+              for (let position = 0; position < low; position++) {
+                const { box: other, index: j } = byRight[position];
+                if (
+                  other.x0 < box.x1 + 1e-10 &&
+                  other.y1 > box.y0 - 1e-10 &&
+                  box.y1 > other.y0 - 1e-10
+                )
                   masks[i][j >> 5] |= 1 << (j % 32);
+              }
+            }
             byDestination.set(destination.original.key, masks);
           }
           conflicts.set(source.original.key, byDestination);
@@ -1465,6 +1494,7 @@
     // Generate the final exterior-leader fallback once. Its broader grid still requires
     // containment and non-overlap. Its final exterior fallback may relax only the
     // local-proximity preference; the tests independently measure actual distance.
+    if (!recovered) recovered = recover(4, true, true);
     if (!recovered) recovered = recover(4, true);
     if (recovered)
       for (const entry of recovered) {
