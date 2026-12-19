@@ -994,7 +994,8 @@
         vertices: vertices.map(map),
       };
     });
-    const domains = [{ key: 'disk', map: (z) => z, segments, tracks, vertices }, ...charts];
+    const domains =
+      charts.length > 0 ? charts : [{ key: 'disk', map: (z) => z, segments, tracks, vertices }];
     const modelBoxes = (label, p) =>
       charts.map((chart) => ({
         key: chart.key,
