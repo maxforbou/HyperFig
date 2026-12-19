@@ -25108,6 +25108,7 @@ function gtriLabelLayout(o, d, tex) {
       .filter((x) => x.show && x.visible && layerOK(x))
       .every((x) => !String(x.label || '').trim()),
     key = JSON.stringify({
+      fontStatus: document.fonts?.status,
       stageOneGrid,
       model: state.view.model,
       crossed: !!controller.crossed,
