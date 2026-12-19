@@ -1613,6 +1613,7 @@ function layoutLabelLayer() {
   const layer = $('labelLayer');
   if (!layer || !layer.children.length) return;
   for (const div of layer.children) {
+    if (div.classList.contains('gtri-metric-probe')) continue;
     if (div.dataset.measure === '1') {
       // a measurement annotation: at the point it was drawn at
       const x = +div.dataset.sx,
@@ -1624,9 +1625,11 @@ function layoutLabelLayer() {
       div.style.display = '';
       div.style.left = x + 'px';
       div.style.top = y + 'px';
-      div.style.transform = div.dataset.labelAnchor
-        ? `translate(${div.dataset.labelTranslateX},${div.dataset.labelTranslateY})`
-        : 'translate(0,-100%)';
+      div.style.transform =
+        (div.dataset.labelAnchor
+          ? `translate(${div.dataset.labelTranslateX},${div.dataset.labelTranslateY})`
+          : 'translate(0,-100%)') +
+        (div.dataset.labelRotation ? `rotate(${div.dataset.labelRotation}deg)` : '');
       continue;
     }
     if (div.dataset.fs !== undefined) {
@@ -1964,7 +1967,8 @@ function texBoxGroup(item) {
     if (!src) return null;
     const disp =
       src.mode === 'text'
-        ? katexDisplayHTML(item.text, false) || katexRender(src.tex, false).html
+        ? katexDisplayHTML(item.annotation ? item.screenTex || item.text : item.text, false) ||
+          katexRender(src.tex, false).html
         : katexRender(src.tex, false).html;
     html = disp;
     px = (TEXT_SIZES[item.fs] || TEXT_SIZES.normal).px;
@@ -1987,8 +1991,16 @@ function texBoxGroup(item) {
   const liveBox =
     live && live.length ? live.find((d) => d.dataset.text !== undefined) || live[0] : null;
   const liveRect = liveBox ? liveBox.getBoundingClientRect() : null;
-  const boxW = liveRect && liveRect.width > 0 ? liveRect.width : box.width,
-    boxH = liveRect && liveRect.height > 0 ? liveRect.height : box.height;
+  const boxW = item.rotation
+      ? box.width
+      : liveRect && liveRect.width > 0
+        ? liveRect.width
+        : box.width,
+    boxH = item.rotation
+      ? box.height
+      : liveRect && liveRect.height > 0
+        ? liveRect.height
+        : box.height;
   const align = isLabel
     ? Math.cos(item.angle) > 0.35
       ? 'left'
@@ -2006,7 +2018,7 @@ function texBoxGroup(item) {
         `<text x="${run.x.toFixed(2)}" y="${run.y.toFixed(2)}" font-size="${run.size.toFixed(2)}" font-family="${run.family.replace(/"/g, '')}" font-style="${run.style}" font-weight="${run.weight}" fill="${ink || run.color}" xml:space="preserve">${escapeXml(run.text)}</text>`
     )
     .join('');
-  return `<g class="textbox" data-id="${item.id}" transform="translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})"><g transform="translate(${left.toFixed(2)} -${boxH.toFixed(2)})">${out}</g></g>`;
+  return `<g class="textbox" data-id="${item.id}" transform="translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})${item.rotation ? ` rotate(${(item.rotation * 180) / Math.PI})` : ''}"><g transform="translate(${left.toFixed(2)} -${boxH.toFixed(2)})">${out}</g></g>`;
 }
 // Takes the typeset boxes out of the export clone and appends their glyph-run boxes at the items' model points.
 function flattenTextBoxes(clone, items) {

@@ -12,6 +12,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Generalized-triangle labels now keep every finite automatic or named value inside the model, clear of drawn geometry and other labels, with staged relocation, 90%/80% font sizing, compact two-line values, and thin leaders with optional quarter-turn placement. Placement is shared by canvas, SVG and TikZ, preserves dragged labels and infinite-value exterior positions, and keeps labels within hyperbolic distance 2 of their sampled targets. Early stages retain the 0.6 mm gap; the final leader fallback reduces it only to positive non-crossing clearance.
+
 - Radius-bounded tilings now keep exactly the tiles whose minimum hyperbolic distance from the tiling centre is less than the chosen radius, using convex tile geometry and sound expanded-parent pruning. Visibility-dependent inspector selectors refresh their fields immediately, including Extent, isometry matrix chart and coordinate-grid mode.
 
 - Large tilings render with cached canvas measurements and batched canvas fills and strokes. Every hyperbolic triangle and regular tiling in every parameter order uses one exact-word combinatorial boundary-state construction, with no precomputed tables or geometric-search fallback. Matrix and fan drawing reuse cached kite points and matched-kite parity instead of repeated geodesic and adjacency work. The triangle cap is now 200,000.

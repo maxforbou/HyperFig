@@ -1963,6 +1963,10 @@ function tikzStyleOptions(it, preset) {
     const n = dashOptionName(effective('dash'));
     if (n) opts.push(n);
   }
+  if (textLike && Number.isFinite(it.fontScale) && it.fontScale !== 1)
+    opts.push(`scale=${tikzNumber(it.fontScale, 2)}`);
+  if (textLike && Number.isFinite(it.rotation) && it.rotation)
+    opts.push(`rotate=${tikzNumber((it.rotation * 180) / Math.PI, 2)}`);
   // 'palette' is the UI's polygon-fill marker; polygonExportFill writes its resolved fill separately.
   opts.push(...tikzCurveDecorationOptions(it, preset));
   const fill = fillable ? effective('fill') : null;

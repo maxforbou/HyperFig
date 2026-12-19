@@ -308,13 +308,33 @@ function gtriAngleLegLengths(o, at) {
   });
   return value;
 }
-const gtriLabelPlacementCaches = new WeakMap(),
+const GTRI_LABEL_TARGET_LIMIT = 2,
+  gtriLabelPlacementCaches = new WeakMap(),
   gtriTextMetricCache = new Map();
+function gtriLabelTargetDistance(p, path) {
+  if (!path?.length) return 0;
+  let best = Infinity;
+  for (const q of path) best = Math.min(best, H.dist(p, q));
+  return best;
+}
+function gtriLabelWithinReach(p, path) {
+  if (!path?.length) return true;
+  // Poincare distance is never smaller than the Euclidean chord distance. Use
+  // the cheap lower bound before the full hyperbolic sample scan.
+  let squared = Infinity;
+  for (const q of path) squared = Math.min(squared, (p.x - q.x) ** 2 + (p.y - q.y) ** 2);
+  return squared > GTRI_LABEL_TARGET_LIMIT ** 2
+    ? false
+    : gtriLabelTargetDistance(p, path) <= GTRI_LABEL_TARGET_LIMIT;
+}
 let gtriTextMetricProbe = null;
-function gtriTextMetrics(o, custom, d, font, scale) {
+function gtriTextMetrics(o, custom, d, font, scale, fontScale = 1, wrapped = false) {
   const text = custom?.text || gtriPlainMeasurement(o, d),
-    tex = custom?.tex || gtriTexMeasurement(o, d),
-    key = JSON.stringify([tex, text, font, document.fonts?.status]);
+    tex =
+      (wrapped && o.gtriName ? gtriWrappedMeasurement(o, d) : null) ||
+      custom?.tex ||
+      gtriTexMeasurement(o, d),
+    key = JSON.stringify([tex, text, font, fontScale, document.fonts?.status]);
   if (gtriTextMetricCache.has(key)) {
     const size = gtriTextMetricCache.get(key);
     return { width: size.width / scale, height: size.height / scale };
@@ -325,12 +345,12 @@ function gtriTextMetrics(o, custom, d, font, scale) {
     gtriTextMetricProbe.className = 'tex-overlay gtri-metric-probe';
     gtriTextMetricProbe.setAttribute('aria-hidden', 'true');
     gtriTextMetricProbe.style.cssText =
-      'left:0;top:0;visibility:hidden;pointer-events:none;transform:none';
+      'position:absolute;display:inline-block;white-space:nowrap;left:0;top:0;visibility:hidden;pointer-events:none;transform:none';
     layer.appendChild(gtriTextMetricProbe);
   }
   // Measure under exactly the visible overlay's scoped font rules. A body-level probe misses
   // #labelLayer's inherited KaTeX size and line height and reports a different box.
-  gtriTextMetricProbe.style.fontSize = font + 'px';
+  gtriTextMetricProbe.style.fontSize = font * fontScale + 'px';
   applyKatex(gtriTextMetricProbe, { tex });
   const box = gtriTextMetricProbe.getBoundingClientRect(),
     // TeX's math-font side bearings differ slightly from KaTeX's. Keep one pixel on
@@ -340,6 +360,19 @@ function gtriTextMetrics(o, custom, d, font, scale) {
   if (gtriTextMetricCache.size > 300)
     gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
   return { width: size.width / scale, height: size.height / scale };
+}
+
+function gtriWrappedMeasurement(o, d) {
+  const [name, value] = gtriTexMeasurement(o, d).slice(1, -1).split(' = ');
+  return (
+    '$' +
+    String.raw`{\def\arraystretch{0.4}\begin{array}{c}\mkern-10mu ` +
+    name +
+    String.raw`\mkern-10mu\\\mkern-10mu ` +
+    value +
+    String.raw`\mkern-10mu\end{array}` +
+    '}$'
+  );
 }
 
 function gtriLabelLayout(o, d, tex) {
@@ -355,7 +388,9 @@ function gtriLabelLayout(o, d, tex) {
     labels = [];
   for (const x of measures) {
     const data = measureData(x);
-    if (data.path?.length > 1) boundary.push(data.path);
+    // Borrowed finite paths are covered by their complete carrier below. Counting
+    // both would do duplicate collision work without adding a geometric obstacle.
+    if (data.kind !== 'length' && data.path?.length > 1) boundary.push(data.path);
     if (data.kind === 'angle' && x.show && x.visible && layerOK(x))
       for (const path of angleDecorationPaths(
         data,
@@ -384,6 +419,7 @@ function gtriLabelLayout(o, d, tex) {
       at: data.at,
       tangents: data.tangents,
       arcRadius: data.arcRadius,
+      arc: data.arc?.[0] || null,
       path: data.path,
       width: Math.max(metrics.width, paperMetrics.width),
       height: Math.max(metrics.height, paperMetrics.height),
@@ -393,6 +429,27 @@ function gtriLabelLayout(o, d, tex) {
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
       allowOutside: data.value === Infinity,
+      targetDistance:
+        data.value !== Infinity && !position
+          ? (p) => gtriLabelTargetDistance(p, data.kind === 'angle' ? data.arc?.[0] : data.path)
+          : null,
+      withinReach:
+        data.value !== Infinity && !position
+          ? (p) => gtriLabelWithinReach(p, data.kind === 'angle' ? data.arc?.[0] : data.path)
+          : null,
+      resize: (fontScale, wrap) => {
+        const wrapped = wrap && !custom,
+          screen = gtriTextMetrics(x, custom, data, font, scale, fontScale, wrapped),
+          paper = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2, fontScale, wrapped);
+        return {
+          fontScale,
+          wrapped,
+          width: Math.max(screen.width, paper.width),
+          height: Math.max(screen.height, paper.height),
+          paperWidth: paper.width,
+          paperHeight: paper.height,
+        };
+      },
     });
   }
   for (const marker of state.objects.filter(
@@ -412,12 +469,19 @@ function gtriLabelLayout(o, d, tex) {
     ))
       if (path.length > 1) boundary.push(path);
   }
-  // Default, explicitly named sheet labels stay in the model. Long automatic equations and
-  // user-enlarged arcs retain their exterior fallback when the disk cannot contain their layout.
-  const bounded = measures
-      .filter((x) => x.show && x.visible && layerOK(x))
-      .every((x) => String(x.label || '').trim() && x.arcRadius == null),
+  // Carrier geodesics are visible construction lines too, not just the measured
+  // portions of their sides. Every finite label must clear the whole carrier.
+  for (const carrier of state.objects.filter(
+    (x) => x.groupId === controller.id && x.type === 'geodesic' && x.visible && layerOK(x)
+  )) {
+    const geo = resolve(carrier.id)?.geo;
+    if (geo) boundary.push(H.sampleGeodesic(geo, 64));
+  }
+  // All finite automatic labels are bounded. An infinite measurement or a
+  // deliberate user position keeps its established unconstrained behaviour.
+  const bounded = true,
     key = JSON.stringify({
+      model: state.view.model,
       crossed: !!controller.crossed,
       labels,
       boundary,
@@ -446,6 +510,8 @@ function gtriLabelLayout(o, d, tex) {
         crossed: !!controller.crossed,
         clipToBoundary: bounded,
         bounded,
+        skipPathCrossings: true,
+        charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
         labels,
         boundary,
         vertices,
@@ -460,10 +526,14 @@ function gtriLabelLayout(o, d, tex) {
     const screen = gtriLabelLayout(o, d, false),
       positions = { ...screen.positions },
       boxes = {};
-    for (const label of labels) {
-      const centre = positions[label.key];
+    for (const entry of screen.placed) {
+      const centre = positions[entry.label.key];
       if (centre)
-        boxes[label.key] = GTRIDiagram.labelBox(centre, label.paperWidth, label.paperHeight);
+        boxes[entry.label.key] = GTRIDiagram.labelBox(
+          centre,
+          entry.label.paperWidth,
+          entry.label.paperHeight
+        );
     }
     return {
       ...screen,
@@ -471,7 +541,17 @@ function gtriLabelLayout(o, d, tex) {
       boxes,
       placed: screen.placed.map((entry) =>
         boxes[entry.label.key]
-          ? { ...entry, p: positions[entry.label.key], box: boxes[entry.label.key] }
+          ? {
+              ...entry,
+              p: positions[entry.label.key],
+              box: boxes[entry.label.key],
+              leader: entry.leader
+                ? [
+                    entry.leader[0],
+                    GTRIDiagram.boxEdgeToward(boxes[entry.label.key], entry.leader[0]),
+                  ]
+                : null,
+            }
           : entry
       ),
     };
@@ -759,7 +839,12 @@ function offsetPast(o, anchor) {
   return H.C(anchor.x + dir.x * step, anchor.y + dir.y * step);
 }
 function drawAnnotation(o, group, d) {
-  const paint = annotationPaint(o);
+  const paint = annotationPaint(o),
+    gtriPlacement =
+      o.gtriName && !o.labelOffset && !o.labelPosition
+        ? gtriLabelLayout(o, d, false)?.placed.find((entry) => entry.label.key === o.partKey)
+        : null,
+    gtriFontScale = gtriPlacement?.fontScale || 1;
   const ink = paint.stroke,
     w = paint['stroke-width'] || 0.6; // a measurement's own mark is not a pick target: it spans what it measures, and a click there is a click on that object
   const attrs = {
@@ -800,7 +885,8 @@ function drawAnnotation(o, group, d) {
         'text-anchor': placement?.textAnchor,
         'dominant-baseline': placement?.baseline,
         fill: ink,
-        'font-size': paint.labelSize || 12,
+        'font-size': (paint.labelSize || 12) * gtriFontScale,
+        transform: gtriPlacement?.rotation ? `rotate(90 ${s.x} ${s.y})` : undefined,
         class: 'label annotation-label measure-label',
         'data-id': o.id,
         'data-owner': o.id,
@@ -825,7 +911,8 @@ function drawAnnotation(o, group, d) {
         div.dataset.labelTranslateX = placement.translateX;
         div.dataset.labelTranslateY = placement.translateY;
       }
-      div.style.fontSize = (paint.labelSize || 12) + 'px';
+      div.style.fontSize = (paint.labelSize || 12) * gtriFontScale + 'px';
+      if (gtriPlacement?.rotation) div.dataset.labelRotation = '90';
       div.style.color = ink;
       div.title = 'Drag to move the value; double-click to reset its position';
       if (applyKatex(div, { tex: txt.tex != null ? txt.tex : String(txt), color: ink }) === null) {
@@ -881,12 +968,26 @@ function drawAnnotation(o, group, d) {
         group
       );
   }
+  if (gtriPlacement?.leader)
+    el(
+      'path',
+      {
+        ...attrs,
+        d: pathD(gtriPlacement.leader, false, state.view.model === 'klein'),
+        class: 'annotation gtri-label-leader',
+        'stroke-width': 0.3,
+      },
+      group
+    );
   if (o.type !== 'rightAngleMarker')
     labelAt(
       measurementLabelPoint(o, d, state.view.model, false, true),
       measurementCustomLabel(o, d) ||
         (o.gtriName
-          ? { text: gtriPlainMeasurement(o, d), tex: gtriTexMeasurement(o, d) }
+          ? {
+              text: gtriPlainMeasurement(o, d),
+              tex: gtriPlacement?.wrapped ? gtriWrappedMeasurement(o, d) : gtriTexMeasurement(o, d),
+            }
           : {
               text: annotationText(
                 null,
