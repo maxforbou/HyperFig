@@ -1401,7 +1401,6 @@
         generated.sort(
           (a, b) =>
             a.stage - b.stage ||
-            (a.stage === 1 && input.stageOneGrid ? b.value - a.value : 0) ||
             targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
             b.value - a.value
         );
