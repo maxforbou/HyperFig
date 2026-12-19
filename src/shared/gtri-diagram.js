@@ -1539,8 +1539,19 @@
           recoveryAttempts.push({ maximumStage, relaxReach, infeasible: true });
           return null;
         }
-        for (const item of sets)
+        const rightOrdered = new Map();
+        for (const item of sets) {
           for (const [index, candidate] of item.candidates.entries()) candidate.index = index;
+          rightOrdered.set(
+            item.original.key,
+            item.candidates
+              .map((candidate, index) => ({
+                index,
+                box: candidate.box.modelBoxes?.[0]?.box || candidate.box,
+              }))
+              .sort((a, b) => b.box.x1 - a.box.x1)
+          );
+        }
         const conflicts = new Map();
         for (const source of sets) {
           const byDestination = new Map();
@@ -1548,12 +1559,7 @@
             const masks = source.candidates.map(
                 () => new Uint32Array(Math.ceil(destination.candidates.length / 32))
               ),
-              byRight = destination.candidates
-                .map((candidate, index) => ({
-                  index,
-                  box: candidate.box.modelBoxes?.[0]?.box || candidate.box,
-                }))
-                .sort((a, b) => b.box.x1 - a.box.x1);
+              byRight = rightOrdered.get(destination.original.key);
             for (const [i, candidate] of source.candidates.entries()) {
               const box = candidate.box.modelBoxes?.[0]?.box || candidate.box;
               let low = 0,
