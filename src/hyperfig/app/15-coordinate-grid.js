@@ -18,6 +18,7 @@ function coordinateGridInspector(root, o) {
   title.textContent = 'Coordinate grid';
   root.appendChild(title);
   const select = document.createElement('select');
+  select.id = 'coordinateGridMode';
   for (const mode of ['polar', 'fermi', 'horocyclic']) {
     const op = document.createElement('option');
     op.value = mode;
@@ -30,6 +31,7 @@ function coordinateGridInspector(root, o) {
     o.mode = select.value;
     o.parents = o.parents.slice(0, 1);
     commit(b);
+    refreshInspectorForSelect('coordinateGridMode');
   };
   root.appendChild(select);
   const words = gridOptionLabels(o.mode);

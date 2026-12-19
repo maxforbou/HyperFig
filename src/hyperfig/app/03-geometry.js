@@ -641,6 +641,52 @@
     const foot = f.inv(C(t, 0));
     return { distance: dist(z, C(t, 0)), foot };
   }
+  // Smallest distance in the disk from a point to a closed geodesic segment.
+  // The orthogonal projection is used only when it lies between the endpoints.
+  function distanceToGeodesicSegment(point, a, b) {
+    if (samePoint(a, b)) return dist(point, a);
+    const g = geodesicFromPoints(a, b),
+      f = canonical(g),
+      projection = pointToGeodesic(point, g),
+      xa = f.phi(a).x,
+      xb = f.phi(b).x,
+      // foot is in disk coordinates. Compare it with the endpoints in the
+      // geodesic's canonical coordinate system, not in that disk coordinate.
+      xf = f.phi(projection.foot).x,
+      tolerance = 1e-10;
+    if (xf >= Math.min(xa, xb) - tolerance && xf <= Math.max(xa, xb) + tolerance)
+      return projection.distance;
+    return Math.min(dist(point, a), dist(point, b));
+  }
+
+  // Exact distance to a convex geodesic polygon. The conformal half-plane chart
+  // turns geodesics into straight lines, so its ordinary half-plane tests decide
+  // whether the point is inside; otherwise minimize over the tile's edges.
+  function distanceToTilingPolygon(point, polygon) {
+    const vertices = polygon.points || polygon,
+      projected = [point, ...vertices].map(uhp);
+    if (projected.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+      const centre = projected[0];
+      let positive = false,
+        negative = false;
+      for (let i = 1; i < projected.length; i++) {
+        const a = projected[i],
+          b = projected[i === projected.length - 1 ? 1 : i + 1],
+          side = (b.x - a.x) * (centre.y - a.y) - (b.y - a.y) * (centre.x - a.x);
+        if (side > 0) positive = true;
+        if (side < 0) negative = true;
+      }
+      if (!(positive && negative)) return 0;
+    }
+    let result = Infinity;
+    for (let i = 0; i < vertices.length; i++)
+      result = Math.min(
+        result,
+        distanceToGeodesicSegment(point, vertices[i], vertices[(i + 1) % vertices.length])
+      );
+    return result;
+  }
+
   function commonPerpendicular(g, h) {
     const meet = geodesicIntersection(g, h),
       asymptotic = sharedIdeal(g, h);
@@ -932,6 +978,12 @@
 
     // The root star's exposed arc is its full polygon, with one inside star at
     // every vertex. Every later generation reads only this finite boundary list.
+    const suffixCache = [null, new Map(), new Map(), new Map()];
+    function generatorPair(type, power) {
+      const cache = suffixCache[type];
+      if (!cache.has(power)) cache.set(power, [type, power]);
+      return cache.get(power);
+    }
     const rootSeq = [];
     let boundary = Array.from({ length: L }, (_, q) => ({ seq: rootSeq, q, i: 1 })),
       total = 1;
@@ -976,47 +1028,28 @@
         const q = e.q,
           type = genName(q),
           order = valence(q),
-          l = zExponent(q);
+          l = zExponent(q),
+          prefix = l ? e.seq.concat([generatorPair(3, l)]) : e.seq;
         for (let a = g - 1; a >= 1; a--) {
           const power = (order - (a % order)) % order,
-            prefix = l ? e.seq.concat([[3, l]]) : e.seq,
-            seq = prefix.concat([[type, power]]),
-            internal = new Set([inSide(q), outSide(q)]);
+            seq = prefix.concat([generatorPair(type, power)]);
+          // The internal sides always form one cyclic chain, so no temporary
+          // set is needed. a=1 additionally follows gap-1 continuations.
+          let continuations = 0;
           if (a === 1) {
-            // C_1 contacts the old boundary edge. At each following vertex
-            // with gap 1, its next side is another old contact edge. The first
-            // gap>1 vertex ends this chain with a shared-new internal side.
-            let side = inSide(q),
-              next = (k + 1) % m,
+            let next = (k + 1) % m,
               nextGap = gaps[next],
               guard = 0;
             while (true) {
-              side = (side - 1 + L) % L;
-              internal.add(side);
+              continuations++;
               if (nextGap > 1) break;
               next = (next + 1) % m;
               nextGap = gaps[next];
               if (++guard > m) throw Error('gap-1 chain did not terminate');
             }
           }
-          const arcLen = L - internal.size;
-          let arcStart = 0;
-          if (arcLen > 0) {
-            arcStart = -1;
-            for (let side = 0; side < L; side++) {
-              const previous = (side - 1 + L) % L;
-              if (!internal.has(side) && internal.has(previous)) {
-                arcStart = side;
-                break;
-              }
-            }
-            if (arcStart < 0) throw Error('outer arc is not contiguous');
-          }
-          if (
-            total + stars.length + 1 > polygonLimit ||
-            2 * R * (total + stars.length + 1) > triangleLimit
-          )
-            throw Error('More than 20,000 polygons or 200,000 triangles; reduce Coronas.');
+          const arcLen = L - 2 - continuations,
+            arcStart = arcLen > 0 ? (outSide(q) + 1) % L : 0;
           stars.push({
             seq,
             parent: e.seq,
@@ -1080,7 +1113,10 @@
       // plus one star per ordinary intervening zero arc.
       const nextBoundary = [];
       let zeroRun = 0;
-      for (let si = 0; si < stars.length; si++) {
+      // The final record is used directly. Only a later generation needs
+      // the much larger boundary adjacency list, so skip just that list.
+      const buildBoundary = n + 1 !== layerCount || includeStates;
+      for (let si = 0; buildBoundary && si < stars.length; si++) {
         const star = stars[si];
         if (star.arcLen === 0) {
           if (!specialZero[si]) zeroRun++;
@@ -1116,7 +1152,7 @@
         }
       }
       records.push(stars);
-      boundary = nextBoundary;
+      boundary = buildBoundary ? nextBoundary : [];
     }
     return { records, total };
   }
@@ -1245,12 +1281,21 @@
       branchMatrices.set(seq, m);
       return m;
     }
-    // Exposed boundary sides point away from the root star: a child star on
-    // one is no closer to the root centre than its designated parent. Radius
-    // filtering can therefore prune all descendants of an already excluded
-    // parent. This is a geometric extent test, not a corona-generation alias.
+    function radiusPointsForStar() {
+      if (this.radiusPoints) return this.radiusPoints;
+      const points = [];
+      for (let j = 0; j < R; j++) {
+        const kiteMatrix = mm(this.m, Z[j]);
+        if (P > 2) points.push(disk(kiteMatrix, A));
+        points.push(disk(kiteMatrix, B));
+      }
+      this.radiusPoints = points;
+      return points;
+    }
+    // Radius expansion and exact output membership use different tests. The
+    // parent callback needs only a cheap expanded-radius circumradius bound.
     const parentFilter = starFilter
-        ? (seq) => starFilter({ center: disk(branchMatrix(seq), origin) })
+        ? (seq) => starFilter({ center: disk(branchMatrix(seq), origin), boundaryParent: true })
         : null,
       generated = coronaStarLayers(P, Q, R, layers, false, Boolean(starFilter), parentFilter);
     const wordKey = (seq) => seq.map((x) => x.join(':')).join(';');
@@ -1261,20 +1306,23 @@
     const rootWord = generated.records[0][0].seq,
       parentMatrices = new Map([[rootWord, I]]),
       drawnStars = generated.records.map((layer) =>
-        layer.map((star) => {
+        layer.map((drawn) => {
           let m = I;
-          if (star.parent) {
-            m = parentMatrices.get(star.parent);
+          if (drawn.parent) {
+            m = parentMatrices.get(drawn.parent);
             if (!m) throw Error('parent matrix missing');
           }
-          const suffixStart = star.parent ? star.parent.length : 0;
-          for (let at = suffixStart; at < star.seq.length; at++) {
-            const [type, power] = star.seq[at];
+          const suffixStart = drawn.parent ? drawn.parent.length : 0;
+          for (let at = suffixStart; at < drawn.seq.length; at++) {
+            const [type, power] = drawn.seq[at];
             m = mm(m, (type === 1 ? X : type === 2 ? Y : Z)[power]);
           }
-          parentMatrices.set(star.seq, m);
-          const drawn = { ...star, m };
-          if (starFilter) drawn.center = disk(m, origin);
+          parentMatrices.set(drawn.seq, m);
+          drawn.m = m;
+          if (starFilter) {
+            drawn.center = disk(m, origin);
+            drawn.pointsForRadius = radiusPointsForStar;
+          }
           return drawn;
         })
       );
@@ -1324,10 +1372,12 @@
     const polygonLayers = visibleStars.map((layer, level) =>
       layer.map((star, index) => {
         const points = [];
-        for (const kite of oriented[level].slice(index * R, (index + 1) * R)) {
-          if (P > 2) points.push(kite.atA);
-          points.push(kite.atB);
-        }
+        if (star.pointsForRadius) points.push(...star.pointsForRadius());
+        else
+          for (const kite of oriented[level].slice(index * R, (index + 1) * R)) {
+            if (P > 2) points.push(kite.atA);
+            points.push(kite.atB);
+          }
         return {
           points,
           center: star.center || disk(star.m, origin),
@@ -1391,25 +1441,27 @@
       generator: 'automaton',
     };
   }
-  // Radius selection uses the exact automaton but prunes excluded outward
-  // branches. Each star is inscribed in a hyperbolic circle centred at its
-  // own star centre, with a tile-size constant circumradius.
+  // Radius output uses exact distance to each convex star polygon. Its parent's
+  // expanded-radius circumradius test is only a sound branch-pruning bound.
+  // Each star has the same circumradius under the triangle group.
   function coronaRadiusCircumradius(tile) {
     return tile.points.reduce((radius, point) => Math.max(radius, dist(tile.center, point)), 0);
   }
+  // If a child meets the ball, a geodesic from its centre to that child
+  // meets a previous-corona tile T adjacent to it. The designated parent P
+  // touches that child as well. Hence dist(c,P) <= dist(c,T) + diam(child)
+  // < rho + 2R. We expand every such parent, then use exact distance for output.
   function triangleTilingRadiusResult(P, Q, R, sort, radius) {
     const rootTile = triangleTilingCoronas(P, Q, R, 1, sort).polygonLayers[0][0],
       centre = rootTile.center,
       tileRadius = coronaRadiusCircumradius(rootTile);
     for (let corona = 1; ; corona++) {
-      const result = triangleTilingCoronas(
-        P,
-        Q,
-        R,
-        corona,
-        sort,
-        (star) => dist(centre, star.center) - tileRadius < radius
-      );
+      const result = triangleTilingCoronas(P, Q, R, corona, sort, (star) => {
+        const lowerBound = dist(centre, star.center) - tileRadius;
+        if (star.boundaryParent) return lowerBound < radius + 2 * tileRadius;
+        if (lowerBound >= radius) return false;
+        return distanceToTilingPolygon(centre, star.pointsForRadius()) < radius;
+      });
       if (result.polygonLayers.at(-1).length) continue;
       result.polygonLayers.pop();
       result.triangleLayers.pop();
@@ -1439,7 +1491,7 @@
   // Rotating a seed around every displayed vertex gives the full vertex corona, including vertex-only
   // contacts. Centres travel with the polygons so their triangle fans are available without a second family.
   // Independent geometric rotation-BFS test oracle; never called by the generator.
-  function tileCoronaLayers(seed, orders, layers) {
+  function tileCoronaLayers(seed, orders, layers, limit = 20000) {
     const eps = 1e-9,
       bins = new Map(),
       seen = [];
@@ -1463,7 +1515,8 @@
       bins.get(key).push(n);
       return true;
     };
-    let front = [seed];
+    let front = [seed],
+      total = 1;
     addUnique(seed);
     const out = [front];
     while (out.length < layers) {
@@ -1479,11 +1532,14 @@
                 points,
                 center: rotatePoint(tile.center, tile.points[i], (TAU * k) / order),
               };
-            if (addUnique(image)) next.push(image);
+            if (addUnique(image)) {
+              if (total + next.length + 1 > limit)
+                throw Error('More than 20,000 polygons; reduce Coronas.');
+              next.push(image);
+            }
           }
         }
-      if (out.reduce((n, x) => n + x.length, 0) + next.length > 20000)
-        throw Error('More than 20,000 polygons; reduce Coronas.');
+      total += next.length;
       front = next;
       out.push(front);
     }
@@ -1674,6 +1730,8 @@
     geodesicSegmentSamples,
     tangentAt,
     pointToGeodesic,
+    distanceToGeodesicSegment,
+    distanceToTilingPolygon,
     commonPerpendicular,
     crossRatioDistance,
     hyperbolicCircle,
