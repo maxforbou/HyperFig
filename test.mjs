@@ -33861,177 +33861,156 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
   );
 });
 
-test('Round 137 radius selection keeps the exact automaton tiles before the first excluded layer', () => {
-  const tilePointText = (tile) =>
-    tile.points.map((point) => [point.x, point.y].map((v) => v.toFixed(9)).join(',')).join('|');
-  const record = (tile) =>
-    `${tile.starKey}:${tilePointText(tile)}:${tile.center.x},${tile.center.y}`;
-  const summary = [];
-  for (const { P, Q, R, regular } of [
-    { P: 2, Q: 3, R: 7 },
-    { P: 7, Q: 3, R: 2 },
-    { P: 4, Q: 4, R: 4 },
-    { P: 13, Q: 13, R: 13 },
-    { P: 2, Q: 7, R: 3, regular: [3, 7] },
-    { P: 2, Q: 3, R: 7, regular: [7, 3] },
-    { P: 2, Q: 4, R: 5, regular: [5, 4] },
-  ]) {
-    const defaultTimes = [];
-    for (const rho of [0.25, 1.5, 3.75, 4.5, 6]) {
-      let got, elapsed;
-      const started = performance.now();
-      try {
-        got = regular
+function round138RegularCentre(points) {
+  function bisector(a, b) {
+    const carrier = H.geodesicFromPoints(a, b),
+      midpoint = H.geodesicMidpoint(carrier, a, b),
+      normalPoint = H.rotatePoint(carrier.endpoints[0], midpoint, Math.PI / 2);
+    return H.geodesicFromPoints(midpoint, normalPoint);
+  }
+  const second = Math.max(1, Math.round(points.length / 3)),
+    third = Math.max(second + 1, Math.round((2 * points.length) / 3)),
+    centre = H.geodesicIntersection(
+      bisector(points[0], points[second]),
+      bisector(points[second], points[third])
+    );
+  assert(centre, 'a regular polygon has a bisector intersection at its hyperbolic centre');
+  return centre;
+}
+
+test('Round 138 exact polygon distance distinguishes full geodesics from edges', () => {
+  const segmentA = H.C(0.2709597367419339, 0.1304873319336851),
+    segmentB = H.C(0.06692152840391205, 0.29320237339850147),
+    sampledGeodesic = H.geodesicFromPoints(segmentA, segmentB),
+    sampledFoot = H.pointToGeodesic(H.C(), sampledGeodesic).foot;
+  assert(
+    sampledFoot.x > segmentB.x && sampledFoot.x < segmentA.x,
+    'the projection must be inside this edge: ' + JSON.stringify(sampledFoot)
+  );
+  close(H.distanceToGeodesicSegment(H.C(), segmentA, segmentB), H.dist(H.C(), sampledFoot), 1e-13);
+
+  const root = H.triangleTiling(2, 3, 7, 1, true).polygons[0],
+    neighbour = H.triangleTilingCoronas(2, 3, 7, 2, true).polygonLayers[1][0],
+    tileRadius = H.coronaRadiusCircumradius(root);
+  assert(
+    H.distanceToTilingPolygon(root.center, root) === 0,
+    'the tiling centre is inside the root'
+  );
+  const d = H.distanceToTilingPolygon(root.center, neighbour),
+    lower = H.dist(root.center, neighbour.center) - tileRadius;
+  assert(
+    lower < 0.5 && d > 0.5,
+    `circumcircle-only counterexample: ${JSON.stringify({ lower, d })}`
+  );
+  assert(
+    !H.triangleTiling(2, 3, 7, 1, true, 0.5).polygons.some(
+      (tile) => tile.starKey === neighbour.starKey
+    )
+  );
+  const zero = H.triangleTiling(2, 3, 7, 1, true, 0);
+  assert(
+    zero.polygons.length === 0 && zero.stoppingCorona === 1,
+    'strict distance admits no tile at radius zero'
+  );
+});
+
+for (const { P, Q, R, regular, family } of [
+  { P: 2, Q: 3, R: 7, family: '(2,3,7)' },
+  { P: 7, Q: 3, R: 2, family: '(7,3,2)' },
+  { P: 3, Q: 4, R: 5, family: '(3,4,5)' },
+  { P: 4, Q: 4, R: 4, family: '(4,4,4)' },
+  { P: 2, Q: 3, R: 11, family: '(2,3,11)' },
+  { P: 13, Q: 13, R: 13, family: '(13,13,13)' },
+  { P: 3, Q: 7, R: 9, family: '(3,7,9)' },
+  { P: 2, Q: 7, R: 3, regular: [3, 7], family: '{3,7}' },
+  { P: 2, Q: 3, R: 7, regular: [7, 3], family: '{7,3}' },
+  { P: 2, Q: 4, R: 5, regular: [5, 4], family: '{5,4}' },
+]) {
+  test(`Round 138 exact radius and stopping for ${family}`, () => {
+    const summary = [],
+      samples = [];
+    for (const rho of [0.5, 1.5, 2.5, 3.75, 4.5]) {
+      const make = () =>
+        regular
           ? H.regularTiling(regular[0], regular[1], 1, rho)
           : H.triangleTiling(P, Q, R, 1, true, rho);
+      let got;
+      try {
+        if (rho === 3.75) make();
+        got = make();
       } catch (error) {
-        assert(/reduce Coronas/.test(error.message), `${P},${Q},${R} at ${rho}: ${error.message}`);
-        summary.push({ P, Q, R, rho, cap: true });
+        assert(/reduce Coronas/.test(error.message), family + ': ' + error.message);
+        summary.push({ rho, cap: error.message });
         continue;
       }
-      elapsed = performance.now() - started;
       if (rho === 3.75) {
-        defaultTimes.push(elapsed);
+        const timings = [];
         for (let repeat = 0; repeat < 3; repeat++) {
           const before = performance.now();
-          if (regular) H.regularTiling(regular[0], regular[1], 1, rho);
-          else H.triangleTiling(P, Q, R, 1, true, rho);
-          defaultTimes.push(performance.now() - before);
+          make();
+          timings.push(performance.now() - before);
         }
+        timings.sort((a, b) => a - b);
+        samples.push(timings[1]);
+        assert(timings[1] < 150, `${family}: default-radius median ${JSON.stringify(timings)} ms`);
       }
-      assert(got.stoppingCorona >= 2, `${P},${Q},${R}: invalid stopping corona`);
-      // Audit every centre, including the wholly excluded stopping layer, but
-      // do not build an exponential reference fan of discarded triangles.
-      const tileRadius = H.coronaRadiusCircumradius(
-          H.triangleTilingCoronas(P, Q, R, 1, true).polygonLayers[0][0]
-        ),
-        centre = { x: 0, y: 0 },
-        audits = [],
-        full = H.triangleTilingCoronas(
-          P,
-          Q,
-          R,
-          got.stoppingCorona,
-          true,
-          (star, sourceIndex, level) => {
-            const distance = H.dist(centre, star.center) - tileRadius;
-            (audits[level] ||= []).push({ distance, sourceIndex });
-            return distance < rho;
-          }
-        ),
-        source = regular ? got.layers : got.polygonLayers,
-        trianglesBefore = regular ? null : got.triangleLayers;
-      assert(
-        source.length === got.stoppingCorona - 1 && full.polygonLayers.at(-1).length === 0,
-        `${P},${Q},${R} at ${rho}: the wholly excluded corona must be omitted`
-      );
-      let flat = 0,
-        nonleadingGapChecked = false;
-      full.polygonLayers.slice(0, -1).forEach((layer, level) => {
-        const kept = audits[level]
-          .filter(({ distance }) => distance < rho)
-          .map((audit, index) => ({ tile: layer[index], index, ...audit }));
-        assert(
-          kept.length === source[level].length,
-          `${P},${Q},${R} at ${rho}: wrong kept count in corona ${level + 1}`
-        );
-        kept.forEach(({ tile, index, sourceIndex }) => {
-          if (index === 0 ? sourceIndex > 0 : sourceIndex > kept[index - 1].sourceIndex + 1)
-            nonleadingGapChecked = true;
-          const actual = source[level][index];
-          if (regular) {
-            assert(
-              tilePointText(tile) ===
-                actual
-                  .map((point) => [point.x, point.y].map((v) => v.toFixed(9)).join(','))
-                  .join('|'),
-              `{${regular}} at ${rho}: wrong retained regular polygon`
-            );
-          } else {
-            assert(
-              H.abs(H.sub(tile.center, actual.center)) < 1e-9 && record(tile) === record(actual),
-              `${P},${Q},${R} at ${rho}: wrong retained star in corona ${level + 1}`
-            );
-            for (let side = 0; side < R; side++)
-              assert(
-                got.automatonRecords[level][index * R + side].starKey === tile.starKey,
-                `${P},${Q},${R} at ${rho}: automaton record association diverges`
-              );
-            for (let side = 0; side < 2 * R; side++) {
-              const expectedTriangle = full.triangleLayers[level][2 * R * index + side],
-                actualTriangle = trianglesBefore[level][2 * R * index + side];
-              assert(
-                expectedTriangle.points.every(
-                  (point, j) => H.abs(H.sub(point, actualTriangle.points[j])) < 1e-9
-                ),
-                `${P},${Q},${R} at ${rho}: triangle association diverges after a removed polygon`
-              );
-            }
-          }
-        });
-        flat += kept.length;
-      });
-      if (P === 2 && Q === 3 && R === 7 && rho === 1.5)
-        assert(nonleadingGapChecked, 'the canonical sparse layer must test a non-leading gap');
-      assert(flat === got.polygons.length, 'kept polygons and flattened list agree');
-      if (audits.length > source.length)
-        assert(
-          audits.at(-1).every(({ distance }) => distance >= rho),
-          `${P},${Q},${R} at ${rho}: every emitted stopping star was excluded`
-        );
-      summary.push({ P, Q, R, rho, stopping: got.stoppingCorona, kept: got.polygons.length });
-    }
-    defaultTimes.sort((a, b) => a - b);
-    assert(defaultTimes.length === 4, 'four default-radius timings; repeat 1 serves as a warm-up');
-    assert(
-      defaultTimes[1] < 150,
-      `${P},${Q},${R}: default-radius median is too slow (${JSON.stringify(defaultTimes)} ms)`
-    );
-    summary
-      .filter((row) => row.P === P && row.Q === Q && row.R === R && !row.cap)
-      .at(-1).defaultMedianMs = defaultTimes[2];
-  }
-  for (const [P, Q, R, rho] of [
-    [2, 3, 7, 1.5],
-    [7, 3, 2, 1.5],
-    [4, 4, 4, 1.5],
-    [4, 4, 4, 3.75],
-    [2, 7, 3, 1.5],
-  ]) {
-    const got = H.triangleTiling(P, Q, R, 1, true, rho),
-      unpruned = H.triangleTilingCoronas(P, Q, R, got.stoppingCorona, true),
-      tileRadius = H.coronaRadiusCircumradius(unpruned.polygonLayers[0][0]),
-      centres = new Map(unpruned.polygons.map((tile) => [tile.starKey, tile.center]));
-    for (const record of unpruned.automatonRecords.flat())
-      if (record.parentKey)
-        assert(
-          H.abs(centres.get(record.starKey)) + 1e-12 >= H.abs(centres.get(record.parentKey)),
-          `${P},${Q},${R}: an exposed-arc child moved closer to the root`
-        );
-    for (let level = 0; level < got.stoppingCorona - 1; level++) {
-      const expected = unpruned.polygonLayers[level].filter(
-        (tile) => H.dist(unpruned.polygonLayers[0][0].center, tile.center) - tileRadius < rho
-      );
-      assert(expected.length === got.polygonLayers[level].length, 'pruning changed the kept count');
-      for (const [index, tile] of expected.entries()) {
-        assert(record(tile) === record(got.polygonLayers[level][index]), 'pruning changed a star');
-        for (let side = 0; side < 2 * R; side++) {
-          const sourceIndex = unpruned.polygonLayers[level].indexOf(tile),
-            expectedTriangle = unpruned.triangleLayers[level][sourceIndex * 2 * R + side],
-            actualTriangle = got.triangleLayers[level][index * 2 * R + side];
+      const root = H.triangleTilingCoronas(P, Q, R, 1, false).polygonLayers[0][0],
+        tileRadius = H.coronaRadiusCircumradius(root),
+        orders = P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P));
+      let oracle;
+      try {
+        oracle = H.tileCoronaLayers(root, orders, got.stoppingCorona + 1, 100000);
+      } catch (error) {
+        assert(/reduce Coronas/.test(error.message), family + ': ' + error.message);
+        summary.push({ rho, oracleCap: true, kept: got.polygons.length });
+        continue;
+      }
+      const exactLayers = [],
+        oldExtra = [];
+      for (const [level, layer] of oracle.entries()) {
+        const old = layer.filter((tile) => H.dist(root.center, tile.center) - tileRadius < rho),
+          exact = layer.filter((tile) => H.distanceToTilingPolygon(root.center, tile) < rho);
+        oldExtra.push(old.length - exact.length);
+        assert(oldExtra.at(-1) >= 0, 'circumradius is only a rejection prefilter');
+        exactLayers.push(exact);
+        if (level + 1 >= got.stoppingCorona)
           assert(
-            expectedTriangle.points.every(
-              (point, i) => H.abs(H.sub(point, actualTriangle.points[i])) < 1e-9
-            ),
-            'pruning changed the source-indexed fan association'
+            exact.length === 0,
+            `${family} at ${rho}: next corona ${level + 1} meets the ball`
           );
-        }
       }
+      const centreOf = regular ? round138RegularCentre : (tile) => tile.center,
+        key = (point) => [point.x, point.y].map((v) => Math.round(v * 1e8)).join(','),
+        actualLayers = regular ? got.layers : got.polygonLayers;
+      for (const [level, layer] of actualLayers.entries()) {
+        const actual = (regular ? got.layers[level] : layer).map((tile) =>
+            key(regular ? centreOf(tile) : tile.center)
+          ),
+          expected = exactLayers[level].map((tile) => key(tile.center));
+        actual.sort();
+        expected.sort();
+        assert(
+          JSON.stringify(actual) === JSON.stringify(expected),
+          `${family} at ${rho}, corona ${level + 1}: kept sets differ by rounded centre`
+        );
+      }
+      for (const tile of oracle[0])
+        for (const point of regular ? got.layers[0] : got.polygonLayers[0])
+          close(H.dist(regular ? centreOf(point) : point.center, root.center), 0, 1e-8);
+      const drops = oldExtra.reduce((sum, n) => sum + n, 0);
+      summary.push({
+        rho,
+        kept: got.polygons.length,
+        round137Extra: drops,
+        stopping: got.stoppingCorona,
+      });
     }
-  }
-  assert(summary.length === 35, 'five radii across seven triangle and regular families');
-  console.log('   Round 137 radius families: ' + JSON.stringify(summary));
-});
+    console.log(
+      `   ${family}: exact radius cases and medians ${JSON.stringify({ summary, samples })}`
+    );
+    assert(summary.length === 5 && samples.length === 1, 'five radii and a default timing median');
+  });
+}
 
 test('Round 137 negative radius and regular extent validation stay explicit', () => {
   for (const fn of [
@@ -34046,6 +34025,129 @@ test('Round 137 negative radius and regular extent validation stay explicit', ()
       message = error.message;
     }
     assert(message.length > 0, 'invalid input must be rejected');
+  }
+});
+
+test('Round 138 inspector selects refresh dependent fields while focused', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await page.evaluate(() => {
+      const tiling = HyperFig.newObject('triangleTiling', {
+        parents: [],
+        p: H.Num(2),
+        q: H.Num(3),
+        r: H.Num(7),
+        layers: H.Num(2),
+        extent: 'coronas',
+      });
+      const isometry = HyperFig.newObject('isometry', {
+        parents: [],
+        mode: 'matrix',
+        matrix: [
+          [H.Num(2), H.Num(0)],
+          [H.Num(0), H.Num(0.5)],
+        ],
+        matrixChart: 'uhp',
+      });
+      const centre = HyperFig.constructPoint(H.C()),
+        grid = HyperFig.newObject('coordinateGrid', {
+          parents: [centre.id],
+          mode: 'polar',
+          ...gridOptions('polar'),
+        });
+      return { tiling: tiling.id, isometry: isometry.id, grid: grid.id };
+    });
+    async function selectObject(id, selector) {
+      await page.evaluate((id) => {
+        selected = new Set([id]);
+        setTool('select');
+        $('tab-selection').click();
+        updateInspector();
+      }, id);
+      await page.locator(selector).waitFor({ state: 'visible' });
+      await page.locator(selector).focus();
+    }
+    const labels = () =>
+      page
+        .locator('#inspector label')
+        .evaluateAll((nodes) => nodes.map((node) => node.firstChild.textContent));
+    await selectObject(fixture.tiling, '#inspector #tilingExtent');
+    await page.selectOption('#inspector #tilingExtent', 'radius');
+    await page.waitForSelector('#inspector #tilingRadius', { state: 'visible' });
+    assert(
+      (await page.evaluate(() => document.activeElement.id)) === 'tilingExtent',
+      'Extent can remain focused while Radius appears immediately'
+    );
+    await page.selectOption('#inspector #tilingExtent', 'coronas');
+    await page.waitForFunction(() => !document.getElementById('tilingRadius'));
+    assert(
+      (await page.evaluate(() => document.activeElement.id)) === 'tilingExtent',
+      'Coronas removes Radius without any other click'
+    );
+
+    await selectObject(fixture.isometry, '#inspector #isometryMatrixChart');
+    assert(
+      (await labels()).includes('Matrix [1,1] (half-plane)'),
+      'half-plane matrix fields are shown'
+    );
+    await page.selectOption('#inspector #isometryMatrixChart', 'disk');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#inspector label')].some(
+        (label) => label.firstChild.textContent === 'Im a (disk)'
+      )
+    );
+    assert((await labels()).includes('Re a (disk)'), 'disk matrix fields appear immediately');
+    assert(
+      await page.evaluate(() =>
+        state.objects
+          .find((o) => o.id === 'o2')
+          .matrixImag.flat()
+          .every((e) => H.isNumericExpr(e))
+      ),
+      'imaginary entries are valid persistent expression nodes'
+    );
+    assert(
+      (await page.evaluate(() => document.activeElement.id)) === 'isometryMatrixChart',
+      'matrix chart refresh preserves focus'
+    );
+    await page.selectOption('#inspector #isometryMatrixChart', 'uhp');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#inspector label')].some(
+        (label) => label.firstChild.textContent === 'Matrix [1,1] (half-plane)'
+      )
+    );
+    assert(!(await labels()).includes('Re a (disk)'), 'half-plane fields replace disk fields');
+
+    await selectObject(fixture.grid, '#inspector #coordinateGridMode');
+    assert(
+      (await labels()).some((text) => text.startsWith('Start angle')),
+      'polar shows its start angle'
+    );
+    await page.selectOption('#inspector #coordinateGridMode', 'fermi');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#inspector label')].some(
+        (label) => label.firstChild.textContent === 'Step along axis'
+      )
+    );
+    assert(
+      !(await labels()).some((text) => text.startsWith('Start angle')),
+      'Fermi removes the polar start angle'
+    );
+    assert(
+      (await page.evaluate(() => document.activeElement.id)) === 'coordinateGridMode',
+      'coordinate-grid mode preserves focus'
+    );
+    await page.selectOption('#inspector #coordinateGridMode', 'polar');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#inspector label')].some((label) =>
+        label.firstChild.textContent.startsWith('Start angle')
+      )
+    );
+    assert(!(await labels()).includes('Step along axis'), 'polar hides the Fermi-only field');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
   }
 });
 

@@ -12,6 +12,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Radius-bounded tilings now keep exactly the tiles whose minimum hyperbolic distance from the tiling centre is less than the chosen radius, using convex tile geometry and sound expanded-parent pruning. Visibility-dependent inspector selectors refresh their fields immediately, including Extent, isometry matrix chart and coordinate-grid mode.
+
 - Large tilings render with cached canvas measurements and batched canvas fills and strokes. Every hyperbolic triangle and regular tiling in every parameter order uses one exact-word combinatorial boundary-state construction, with no precomputed tables or geometric-search fallback. Matrix and fan drawing reuse cached kite points and matched-kite parity instead of repeated geodesic and adjacency work. The triangle cap is now 200,000.
 
 - Geodesic guide arrowheads now point in the defining direction in disk, Klein, half-plane and band, including both click orders and translation, distance and isometry tools. TikZ width mode lets its bounding box include paper-sized labels instead of clipping them with a separately scaled model box. Generalized-triangle labels prefer nearby non-overlapping positions inside the model, with a carrier-local search before moving further away; only infinite side labels may use ideal exterior positions. HyperTrig simplifies crossed sign substitutions into compact documented identities and prints elementary trig/hyperbolic powers as $\cos^2$ and $\cosh^2$.

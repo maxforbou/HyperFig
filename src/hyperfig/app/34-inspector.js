@@ -48,6 +48,7 @@ function isometryInspector(root, o) {
     const row = document.createElement('label');
     row.textContent = 'Matrix chart';
     const chart = document.createElement('select');
+    chart.id = 'isometryMatrixChart';
     for (const [value, text] of [
       ['uhp', 'SL(2,R) / PGL(2,R), half-plane'],
       ['disk', 'PSL(2,C), disk SU(1,1)'],
@@ -62,10 +63,20 @@ function isometryInspector(root, o) {
       const b = snapshot();
       o.matrixChart = chart.value;
       commit(b);
+      refreshInspectorForSelect('isometryMatrixChart');
     };
     row.appendChild(chart);
     root.appendChild(row);
     if (o.matrixChart === 'disk') {
+      // The disk editor needs expression nodes even before an imaginary part
+      // was supplied by a half-plane-only or numerically decoded matrix.
+      const imaginary = o.matrixImag || [
+        [0, 0],
+        [0, 0],
+      ];
+      o.matrixImag = imaginary.map((row) =>
+        row.map((value) => (typeof value === 'number' ? H.Num(value) : value))
+      );
       for (const [index, name] of [
         [0, 'a'],
         [1, 'b'],
@@ -170,6 +181,13 @@ function blurPanelEditors(target = null) {
   }
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
+function refreshInspectorForSelect(id) {
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#inspector')) active.blur();
+  updateInspector();
+  const select = document.getElementById(id);
+  if (select) select.focus({ preventScroll: true });
+}
 let lastSelectionForTab = '';
 function updateInspector() {
   const root = $('inspector');
@@ -255,6 +273,7 @@ function updateInspector() {
       o.extent = select.value;
       if (o.radius === undefined) o.radius = H.Num(DEFAULT_TILING_RADIUS);
       commit(before);
+      refreshInspectorForSelect('tilingExtent');
     };
     label.appendChild(select);
     root.appendChild(label);
