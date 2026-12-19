@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir -p .scratch/node/bin
           ln -s "$(command -v node)" .scratch/node/bin/node
-          npm install --prefix .scratch/browser --no-save playwright
+          npm install --prefix .scratch/browser --no-save playwright@1.51.1
           ./.scratch/browser/node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run HyperFig tests

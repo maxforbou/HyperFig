@@ -512,6 +512,26 @@
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
+  function pointSegmentDistance(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy;
+    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
+    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+  }
+  function segmentIntersection(a, b, c, d) {
+    const x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      den = x * v - y * u;
+    if (Math.abs(den) < 1e-13) return null;
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
+      ? { x: a.x + t * x, y: a.y + t * y }
+      : null;
+  }
   function boxSegmentDistance(box, a, b) {
     const cs = [
       { x: box.x0, y: box.y0 },
@@ -1381,16 +1401,27 @@
         ],
         cache: new Map(),
       }));
-    const candidatesToStage = (item, maximumStage) => {
+    const candidatesToStage = (item, maximumStage, deferDenseGrid = false) => {
       for (const stage of [1, 2, 3, 4]) {
-        if (stage > maximumStage || item.cache.has(stage)) continue;
+        if (stage > maximumStage) continue;
+        if (stage === 1 && input.stageOneGrid && !deferDenseGrid && !item.denseGrid) {
+          const generated = item.cache.get(stage) || [];
+          generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
+          generated.sort(
+            (a, b) =>
+              a.stage - b.stage ||
+              targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+              b.value - a.value
+          );
+          item.denseGrid = true;
+          item.cache.set(stage, generated);
+        }
+        if (item.cache.has(stage)) continue;
         const generated = [];
-        if (stage < 4) {
+        if (stage < 4)
           for (const label of item.variants.filter((variant) => variant.stage === stage))
             generated.push(...localCandidates(item.original, label));
-          if (stage === 1 && input.stageOneGrid)
-            generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
-        } else if (item.original.resize || input.clipToBoundary)
+        else if (item.original.resize || input.clipToBoundary)
           generated.push(
             ...globalCandidates(
               { ...item.variants.at(-1), stage: 4 },
@@ -1470,11 +1501,11 @@
         if (!anchor) return entry;
         return { ...entry, leader: [anchor, boxEdgeToward(entry.box, anchor)] };
       },
-      recover = (maximumStage, relaxReach = false, nearbyOnly = false) => {
+      recover = (maximumStage, relaxReach = false, nearbyOnly = false, deferDenseGrid = false) => {
         const sets = allCandidates
           .map((item) => ({
             ...item,
-            candidates: candidatesToStage(item, maximumStage)
+            candidates: candidatesToStage(item, maximumStage, deferDenseGrid)
               .concat(
                 relaxReach
                   ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true, nearbyOnly)
@@ -1611,7 +1642,7 @@
         });
         return solution ? selected : null;
       };
-    let recovered = null;
+    let recovered = recover(1, false, false, true);
     for (let stage = 1; stage <= 4 && !recovered; stage++) recovered = recover(stage);
 
     // Generate the final exterior-leader fallback once. Its broader grid still requires
