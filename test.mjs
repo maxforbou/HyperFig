@@ -51,11 +51,14 @@ let passed = 0,
 const pendingTests = [],
   testConcurrency =
     process.env.HF_TEST_CONCURRENCY === undefined
-      ? 2
+      ? process.env.GITHUB_ACTIONS
+        ? 1
+        : 2
       : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0),
   testContext = new AsyncLocalStorage(),
   testPages = new Map();
-// Default to two concurrent tests to avoid exhausting shared CI runners. Set HF_TEST_CONCURRENCY=0 to opt into unbounded runs, or to a positive limit explicitly.
+// Serialize browser tests on CI so a render/timing check is the sole heavy browser workload.
+// Local runs default to two. Use HF_TEST_CONCURRENCY=0 for unbounded runs or a positive limit explicitly.
 async function pageFailureDetails(page) {
   if (!page) return null;
   if (typeof page.isClosed !== 'function') return page;
