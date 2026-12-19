@@ -2395,15 +2395,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     };
   }
   function boxOutsideUnitCircle(box) {
-    return (
-      Math.max(
-        Math.hypot(box.x0, box.y0),
-        Math.hypot(box.x0, box.y1),
-        Math.hypot(box.x1, box.y0),
-        Math.hypot(box.x1, box.y1)
-      ) >
-      1 - 1e-10
-    );
+    const x0 = box.x0 ** 2,
+      x1 = box.x1 ** 2,
+      y0 = box.y0 ** 2,
+      y1 = box.y1 ** 2,
+      radius = (1 - 1e-10) ** 2;
+    return Math.max(x0 + y0, x0 + y1, x1 + y0, x1 + y1) > radius;
   }
   function indexSampledPaths(paths) {
     const segments = [],
