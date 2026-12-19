@@ -1515,7 +1515,7 @@
                 (a, b) =>
                   a.stage - b.stage || targetDistance(a.label, a.p) - targetDistance(b.label, b.p)
               )
-              .slice(0, maximumStage === 4 ? Infinity : 96)
+              .slice(0, maximumStage === 4 ? Infinity : 80)
               .map((candidate) => ({
                 ...evaluate(
                   candidate.label,
