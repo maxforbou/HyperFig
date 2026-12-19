@@ -12,7 +12,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
-- Generalized-triangle labels now keep every finite automatic or named value inside the model, clear of drawn geometry and other labels, with staged relocation, 90%/80% font sizing, compact two-line values, and thin leaders with optional quarter-turn placement. Placement is shared by canvas, SVG and TikZ, preserves dragged labels and infinite-value exterior positions, and keeps labels within hyperbolic distance 2 of their sampled targets. Early stages retain the 0.6 mm gap; the final leader fallback reduces it only to positive non-crossing clearance.
+- Generalized-triangle labels now keep every finite automatic or named value inside the model, without rotation or covering drawn geometry or another label. Relocation precedes 90%/80% font sizing and compact two-line values. Full-carrier geodesics are soft obstacles rather than forbidden placements; finite sides, perpendiculars, angle arcs and right-angle marks remain exact obstacles. Screen, SVG and TikZ share one search, preserve dragged labels and infinite-value exterior positions, and keep labels within hyperbolic distance 2 of their sampled targets. The 0.6 mm offset calculation uses correct units, and any rare leader is short, straight and does not cross the drawn sides.
 
 - Radius-bounded tilings now keep exactly the tiles whose minimum hyperbolic distance from the tiling centre is less than the chosen radius, using convex tile geometry and sound expanded-parent pruning. Visibility-dependent inspector selectors refresh their fields immediately, including Extent, isometry matrix chart and coordinate-grid mode.
 

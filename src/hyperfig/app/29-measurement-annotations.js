@@ -385,12 +385,14 @@ function gtriLabelLayout(o, d, tex) {
     ),
     area = state.objects.find((x) => x.groupId === controller.id && x.partKey === 'area'),
     boundary = [],
+    softBoundary = [],
     labels = [];
   for (const x of measures) {
     const data = measureData(x);
-    // Borrowed finite paths are covered by their complete carrier below. Counting
-    // both would do duplicate collision work without adding a geometric obstacle.
-    if (data.kind !== 'length' && data.path?.length > 1) boundary.push(data.path);
+    // Only the drawn figure itself is a hard obstacle. In particular, a side's
+    // unbounded carrier may cross an ordinary label beside that side.
+    if (data.path?.length > 1) boundary.push(data.path);
+    if (data.segments) for (const path of data.segments) if (path.length > 1) boundary.push(path);
     if (data.kind === 'angle' && x.show && x.visible && layerOK(x))
       for (const path of angleDecorationPaths(
         data,
@@ -425,7 +427,7 @@ function gtriLabelLayout(o, d, tex) {
       height: Math.max(metrics.height, paperMetrics.height),
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
-      gap: Math.max((0.6 * 96) / 2.54 / scale, (0.6 * 96) / 2.54 / ((3 * 96) / 2.54 / 2)),
+      gap: Math.max((0.6 * 96) / 25.4 / scale, (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
       allowOutside: data.value === Infinity,
@@ -469,22 +471,27 @@ function gtriLabelLayout(o, d, tex) {
     ))
       if (path.length > 1) boundary.push(path);
   }
-  // Carrier geodesics are visible construction lines too, not just the measured
-  // portions of their sides. Every finite label must clear the whole carrier.
+  // Prefer avoiding the thin carrier extensions, but do not sacrifice an ordinary
+  // full-size position beside a side merely because its carrier continues onwards.
   for (const carrier of state.objects.filter(
     (x) => x.groupId === controller.id && x.type === 'geodesic' && x.visible && layerOK(x)
   )) {
     const geo = resolve(carrier.id)?.geo;
-    if (geo) boundary.push(H.sampleGeodesic(geo, 64));
+    if (geo) softBoundary.push(H.sampleGeodesic(geo, 64));
   }
   // All finite automatic labels are bounded. An infinite measurement or a
   // deliberate user position keeps its established unconstrained behaviour.
   const bounded = true,
+    stageOneGrid = measures
+      .filter((x) => x.show && x.visible && layerOK(x))
+      .every((x) => !String(x.label || '').trim()),
     key = JSON.stringify({
+      stageOneGrid,
       model: state.view.model,
       crossed: !!controller.crossed,
       labels,
       boundary,
+      softBoundary,
       bounded,
     });
   let cached = gtriLabelPlacementCaches.get(controller);
@@ -510,12 +517,15 @@ function gtriLabelLayout(o, d, tex) {
         crossed: !!controller.crossed,
         clipToBoundary: bounded,
         bounded,
+        shortLeaders: stageOneGrid,
+        stageOneGrid,
         skipPathCrossings: true,
         charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
         labels,
         boundary,
+        softBoundary,
         vertices,
-        crossings: carrierCrossings,
+        crossings: [],
       }),
     };
     gtriLabelPlacementCaches.set(controller, cached);

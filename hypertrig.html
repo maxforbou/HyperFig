@@ -2806,9 +2806,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   function placeLabels(input) {
     if (input.bounded === false) return placeLabelsLegacy(input);
     const boundary = input.boundary || [],
+      softBoundary = input.softBoundary || [],
       indexedPaths = indexSampledPaths(boundary),
+      indexedSoftPaths = indexSampledPaths(softBoundary),
       segments = indexedPaths.segments,
-      tracks = indexedPaths.tracks;
+      tracks = indexedPaths.tracks,
+      softTracks = indexedSoftPaths.tracks,
+      stageOneRejections = { containment: 0, reach: 0, label: 0, vertex: 0, path: 0 };
     const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
     for (let i = 0; !input.skipPathCrossings && i < boundary.length; i++)
       for (let j = i + 1; j < boundary.length; j++)
@@ -2830,21 +2834,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       const map = chart.map,
         indexedPaths = indexSampledPaths(boundary.map((path) => path.map(map))),
         segments = indexedPaths.segments,
-        tracks = indexedPaths.tracks;
+        tracks = indexedPaths.tracks,
+        softTracks = indexSampledPaths(softBoundary.map((path) => path.map(map))).tracks;
       return {
         key: chart.key ?? index,
         map,
         segments,
         tracks,
+        softTracks,
         vertices: vertices.map(map),
       };
     });
     const domains =
-      charts.length > 0 ? charts : [{ key: 'disk', map: (z) => z, segments, tracks, vertices }];
-    const modelBoxes = (label, p) =>
-      charts.map((chart) => ({
+      charts.length > 0
+        ? charts
+        : [{ key: 'disk', map: (z) => z, segments, tracks, softTracks, vertices }];
+    const modelBoxes = (label, p, mapped) =>
+      charts.map((chart, index) => ({
         key: chart.key,
-        box: labelBox(chart.map(p), label.width, label.height),
+        box: labelBox(
+          index === domains.length - 1 ? mapped : chart.map(p),
+          label.width,
+          label.height
+        ),
       }));
     const centre =
       input.centre ||
@@ -2871,31 +2883,44 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const boxes = {};
     const placed = [];
     const evaluate = (label, p, prior, outside, stage = 1, relaxReach = false) => {
-      const box = labelBox(p, label.width, label.height);
-      if (input.clipToBoundary && !label.allowOutside && boxOutsideUnitCircle(box))
-        return { p, box, outside, stage, value: -1e9 };
+      const box = labelBox(p, label.width, label.height),
+        deny = (result, reason, obstacle = null) => {
+          if (stage === 1 && stageOneRejections[reason] !== undefined) stageOneRejections[reason]++;
+          return reason ? { ...result, reason, obstacle } : result;
+        };
+      if (
+        (!charts.length || input.stageOneGrid) &&
+        input.clipToBoundary &&
+        !label.allowOutside &&
+        boxOutsideUnitCircle(box)
+      )
+        return deny({ p, box, outside, stage, value: -1e9 }, 'containment');
       if (!relaxReach && label.withinReach && !label.allowOutside) {
         const key = `${label.key}:${p.x},${p.y}`;
         if (!reachValues.has(key)) reachValues.set(key, label.withinReach(p));
-        if (!reachValues.get(key)) return { p, box, outside, stage, value: -2e9 };
+        if (!reachValues.get(key)) return deny({ p, box, outside, stage, value: -2e9 }, 'reach');
       }
       for (const other of prior)
-        if (boxesOverlapInModels(box, other)) return { p, box, outside, stage, value: -1e8 };
-      let score = Infinity;
+        if (boxesOverlapInModels(box, other))
+          return deny({ p, box, outside, stage, value: -1e8 }, 'label');
+      let score = Infinity,
+        softContacts = 0,
+        mapped;
       for (const domain of domains) {
-        const domainBox = labelBox(domain.map(p), label.width, label.height);
+        mapped = domain.map(p);
+        const domainBox = labelBox(mapped, label.width, label.height);
         if (input.clipToBoundary && !label.allowOutside && boxOutsideUnitCircle(domainBox))
-          return { p, box, outside, stage, value: -1e9 };
-        for (const q of stage === 4 ? [] : domain.vertices)
+          return deny({ p, box, outside, stage, value: -1e9 }, 'containment');
+        for (const q of domain.vertices)
           if (
             q.x >= domainBox.x0 - 1e-10 &&
             q.x <= domainBox.x1 + 1e-10 &&
             q.y >= domainBox.y0 - 1e-10 &&
             q.y <= domainBox.y1 + 1e-10
           )
-            return { p, box, outside, stage, value: -1e8 };
-        const gap = stage === 4 ? 1e-10 : label.gap || 0;
-        for (const track of domain.tracks) {
+            return deny({ p, box, outside, stage, value: -1e8 }, 'vertex');
+        const gap = stage === 4 ? 1e-10 : input.stageOneGrid ? 1e-7 : label.gap || 0;
+        for (const [trackIndex, track] of domain.tracks.entries()) {
           if (
             track.x1 < domainBox.x0 - gap ||
             track.x0 > domainBox.x1 + gap ||
@@ -2912,9 +2937,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             )
               continue;
             const d = boxSegmentDistance(domainBox, segment.a, segment.b);
-            if (d < gap) return { p, box, outside, stage, value: -1e5 * (1 + gap - d) };
+            if (d < gap)
+              return deny(
+                { p, box, outside, stage, value: -1e5 * (1 + gap - d) },
+                'path',
+                trackIndex
+              );
             score = Math.min(score, d);
           }
+        }
+        // Carrier extensions are soft obstacles. A cheap whole-path proximity bias
+        // prefers other slots, while the sampled finite figure stays exact above.
+        for (const track of domain.softTracks) {
+          if (
+            track.x1 < domainBox.x0 ||
+            track.x0 > domainBox.x1 ||
+            track.y1 < domainBox.y0 ||
+            track.y0 > domainBox.y1
+          )
+            continue;
+          softContacts++;
         }
       }
       for (const other of prior) score = Math.min(score, boxDistance(box, other));
@@ -2922,13 +2964,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       // Beyond a small painted-box margin, farther is not better: preserve the requested
       // nearby arc/normal placement instead of drifting to infinitely distant clear space.
       const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
-      box.modelBoxes = modelBoxes(label, p);
+      box.modelBoxes = modelBoxes(label, p, mapped);
       return {
         p,
         box,
         outside,
         stage,
-        value: clearance + (outside ? 1e-7 : 0),
+        softContacts,
+        value:
+          clearance -
+          Math.min(clearance / 2, softContacts * label.gap * 0.05) +
+          (outside ? 1e-7 : 0),
       };
     };
     const variant = (label, stage, fontScale = null, wrapped = null) => {
@@ -3011,15 +3057,46 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         outsideSign =
           normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
         const offset =
-          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
+          (Math.abs(normal.x) * label.width + Math.abs(normal.y) * label.height) / 2 +
+          (label.gap || 0) +
+          0.004;
         base = {
           x: basePoint.x + normal.x * outsideSign * offset,
           y: basePoint.y + normal.y * outsideSign * offset,
         };
       }
       append(base, true, true);
-      const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9, 0.02, 0.98],
-        factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
+      if (label.kind !== 'angle' && input.stageOneGrid) {
+        const radial = unit(basePoint.x - centre.x, basePoint.y - centre.y);
+        for (const distance of [0.025, 0.05, 0.075, 0.1, 0.15, 0.22, 0.32, 0.45])
+          for (const sign of [1, -1])
+            append(
+              {
+                x: basePoint.x + radial.x * sign * distance,
+                y: basePoint.y + radial.y * sign * distance,
+              },
+              sign > 0
+            );
+      }
+      if (label.kind === 'angle' && input.stageOneGrid) {
+        const r = label.arcRadius ?? input.arcRadius ?? 0.1,
+          mid = a0 + delta / 2;
+        // A horizontal text box need not fit inside a narrow angular wedge. Search
+        // both sides of the arc, including the exterior of the vertex and the
+        // carrier extensions, while keeping every finite drawn path forbidden.
+        for (let k = 0; k < 24; k++)
+          for (const distance of [r + label.height, r + 0.025, 0.1, 0.18, 0.28, 0.42, 0.62]) {
+            const angle = mid + Math.PI / 2 + (k * Math.PI) / 12;
+            append({
+              x: label.at.x + Math.cos(angle) * distance,
+              y: label.at.y + Math.sin(angle) * distance,
+            });
+          }
+      }
+      const ts = [0.5, 0.44, 0.56, 0.36, 0.64, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9, 0.02, 0.98],
+        factors = [
+          1, 1.04, 1.08, 1.12, 1.18, 1.25, 1.35, 1.5, 1.75, 2.1, 2.6, 3.2, 4.25, 5.5, 7, 9, 12, 16,
+        ];
       for (const factor of factors)
         for (const t of ts) {
           if (label.kind === 'angle') {
@@ -3039,7 +3116,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             const sampled = samplePath(label.path, t),
               n = { x: -sampled.tangent.y, y: sampled.tangent.x },
               offset =
-                (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
+                ((Math.abs(n.x) * label.width + Math.abs(n.y) * label.height) / 2 +
+                  (label.gap || 0) +
+                  0.004) *
                 factor;
             for (const sign of [outsideSign, -outsideSign])
               append(
@@ -3053,11 +3132,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         }
       return candidates;
     };
-    const globalCandidates = (label, local, relaxReach = false, nearbyOnly = false) => {
+    const globalCandidates = (
+      label,
+      local,
+      relaxReach = false,
+      nearbyOnly = false,
+      denseGrid = relaxReach
+    ) => {
       if (!input.clipToBoundary || label.allowOutside) return [];
       const candidates = [],
-        natural = label.stage === 4 ? label : variant(label, 4),
-        oriented = [natural, rotatedLabel(natural)],
+        natural = label,
+        oriented = [natural],
         seen = new Set(local.map((candidate) => `${candidate.p.x},${candidate.p.y}`)),
         spatial = new Set();
       const append = (p) => {
@@ -3071,7 +3156,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             Math.round(p.y / 0.1) +
             128;
           if (spatial.has(spatialKey)) continue;
-          const next = evaluate(last, p, [], false, 4, relaxReach);
+          const next = evaluate(last, p, [], false, last.stage, relaxReach);
           if (next.value >= 0) spatial.add(spatialKey);
           if (next.value >= 0)
             candidates.push({
@@ -3084,7 +3169,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             });
         }
       };
-      for (let ring = 0; !relaxReach && ring <= 12; ring++) {
+      for (let ring = 0; !relaxReach && !input.stageOneGrid && ring <= 12; ring++) {
         const radius = ring / 13,
           count = radius ? Math.ceil(48 * radius) : 1;
         for (let j = 0; j < count; j++) {
@@ -3117,7 +3202,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             });
         }
       const targetPath = label.kind === 'angle' ? label.arc || [label.at] : label.path;
-      if (relaxReach)
+      if (denseGrid)
         for (let x = -0.98; x <= 0.98; x += 0.04)
           for (let y = -0.98; y <= 0.98; y += 0.04)
             if (
@@ -3127,14 +3212,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               append({ x, y });
       return candidates;
     };
-    const rotatedLabel = (label) => ({
-      ...label,
-      width: label.height,
-      height: label.width,
-      paperWidth: label.paperHeight,
-      paperHeight: label.paperWidth,
-      rotation: Math.PI / 2,
-    });
     const allCandidates = order
       .filter((label) => !label.position)
       .map((original) => ({
@@ -3153,10 +3230,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       for (const stage of [1, 2, 3, 4]) {
         if (stage > maximumStage || item.cache.has(stage)) continue;
         const generated = [];
-        if (stage < 4)
+        if (stage < 4) {
           for (const label of item.variants.filter((variant) => variant.stage === stage))
             generated.push(...localCandidates(item.original, label));
-        else if (item.original.resize || input.clipToBoundary)
+          if (stage === 1 && input.stageOneGrid)
+            generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
+        } else if (item.original.resize || input.clipToBoundary)
           generated.push(
             ...globalCandidates(
               { ...item.variants.at(-1), stage: 4 },
@@ -3167,6 +3246,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         generated.sort(
           (a, b) =>
             a.stage - b.stage ||
+            (a.stage === 1 && input.stageOneGrid ? b.value - a.value : 0) ||
             targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
             b.value - a.value
         );
@@ -3192,7 +3272,40 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       boxes[original.key] = chosen.box;
       placed.push({ label: original, ...chosen });
     }
-    const fixedBoxes = placed.map((entry) => entry.box),
+    const recoveryAttempts = [];
+    const leaderFor = (entry) => {
+        if (entry.stage !== 4 || entry.custom) return null;
+        const label = entry.label,
+          anchor =
+            label.kind === 'angle'
+              ? samplePath(label.arc, 0.5)?.point
+              : samplePath(label.path, 0.5)?.point;
+        if (!anchor) return null;
+        return [anchor, boxEdgeToward(entry.box, anchor)];
+      },
+      leaderAllowed = (entry) => {
+        if (entry.stage !== 4 || !input.shortLeaders) return true;
+        const leader = leaderFor(entry);
+        if (!leader || !entry.label.width) return false;
+        const [a, b] = leader;
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 1.1 * entry.label.width) return false;
+        for (const domain of domains) {
+          const start = domain.map(a);
+          let previous = start;
+          for (let i = 1; i <= 8; i++) {
+            const p = domain.map({
+              x: a.x + ((b.x - a.x) * i) / 8,
+              y: a.y + ((b.y - a.y) * i) / 8,
+            });
+            for (const track of domain.tracks)
+              for (const segment of track.segments)
+                if (segmentIntersection(previous, p, segment.a, segment.b)) return false;
+            previous = p;
+          }
+        }
+        return true;
+      },
+      fixedBoxes = placed.map((entry) => entry.box),
       decorateLeader = (entry) => {
         if (entry.stage !== 4 || entry.custom) return entry;
         const label = entry.label,
@@ -3234,10 +3347,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 relaxedReach: candidate.relaxedReach,
                 rotation: candidate.rotation,
               }))
-              .filter((candidate) => candidate.value >= 0),
+              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate)),
           }))
           .filter((item) => item.candidates.length);
-        if (sets.length !== allCandidates.length) return null;
+        if (sets.length !== allCandidates.length) {
+          recoveryAttempts.push({ maximumStage, relaxReach, infeasible: true });
+          return null;
+        }
         for (const item of sets)
           for (const [index, candidate] of item.candidates.entries()) candidate.index = index;
         const conflicts = new Map();
@@ -3331,6 +3447,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             return false;
           };
         const solution = search(sets);
+        recoveryAttempts.push({
+          maximumStage,
+          relaxReach,
+          nearbyOnly,
+          visits,
+          recovered: !!solution,
+          candidates: sets.map((item) => item.candidates.length),
+        });
         return solution ? selected : null;
       };
     let recovered = null;
@@ -3354,12 +3478,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       vertices,
       crossings,
       boundary,
+      softBoundary,
       chartBoundary: charts.map((chart) => ({
         key: chart.key,
         paths: boundary.map((path) => path.map(chart.map)),
       })),
       diagnostics: {
         recovered: !!recovered,
+        stageOneRejections,
+        recoveryAttempts,
         candidates: allCandidates.map((item) => ({
           key: item.original.key,
           counts: [...item.cache.entries()].map(([stage, candidates]) => [

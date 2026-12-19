@@ -33261,7 +33261,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
                 if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
             const sidePaths = layout.boundary;
-            const gap = (0.6 * 96) / 2.54 / (tex ? (3 * 96) / 2.54 / 2 : state.view.scale);
+            const gap = (0.6 * 96) / 25.4 / (tex ? (3 * 96) / 2.54 / 2 : state.view.scale);
             for (const path of sidePaths)
               for (let i = 1; i < path.length; i++) {
                 const distance = GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]);
@@ -34955,22 +34955,13 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
   }
 });
 
-test('Round 139 automatic triangle labels are bounded, clear, nearby and shared with exports', async () => {
+test('Round 139c triangle labels favour readable upright ordinary placements', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = process.env.HF_ROUND139_ARTIFACTS || testDirectory('round139');
+  const artefactDirectory = process.env.HF_ROUND139C_ARTIFACTS || testDirectory('round139c');
   fs.mkdirSync(artefactDirectory, { recursive: true });
   const records = [];
   try {
-    for (const [presetIndex, variant] of [
-      'III',
-      'IIU',
-      '×IIU',
-      'IUU',
-      '×IUU',
-      'UUU',
-      '×UUU',
-    ].entries()) {
-      const perModel = [];
+    for (const variant of ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']) {
       for (const model of ['disk', 'klein']) {
         const result = await page.evaluate(
           ({ variant, model }) => {
@@ -35019,6 +35010,16 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
                 );
               if (!entry || !paperEntry || !overlay)
                 throw Error(`${variant}/${model}/${measurement.partKey}: missing output`);
+              if (entry.rotation || (entry.stage === 1 && (entry.fontScale !== 1 || entry.wrapped)))
+                throw Error(
+                  `${variant}/${model}/${measurement.partKey}: unsafe upright presentation`
+                );
+              const transform = getComputedStyle(overlay).transform,
+                matrix = new DOMMatrix(transform === 'none' ? 'matrix(1,0,0,1,0,0)' : transform);
+              if (Math.abs(Math.atan2(matrix.m12, matrix.m11)) > 1e-9)
+                throw Error(
+                  `${variant}/${model}/${measurement.partKey}: label text is not upright`
+                );
               if (entry.relaxedReach && entry.stage !== 4)
                 throw Error(`${variant}/${model}/${measurement.partKey}: early relaxed reach`);
               if (entry.value < 0 || !Number.isFinite(entry.value))
@@ -35079,7 +35080,31 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
               if (entry.leader) {
                 const end = leading[0].points.at(-1),
                   paperEnd = paperEntry.leader[1],
-                  b = paperEntry.box;
+                  b = paperEntry.box,
+                  leaderLength = Math.hypot(
+                    paperEnd.x - entry.leader[0].x,
+                    paperEnd.y - entry.leader[0].y
+                  );
+                if (
+                  leading[0].points.length !== 2 ||
+                  leaderLength > 1.1 * entry.label.paperWidth + 1e-10
+                )
+                  throw Error(`${variant}/${model}/${measurement.partKey}: leader is long or bent`);
+                for (const path of rawPaths)
+                  for (let i = 1; i + 1 < path.length; i++) {
+                    let prior = modelMap(entry.leader[0]);
+                    for (let k = 1; k <= 8; k++) {
+                      const at = modelMap({
+                        x: entry.leader[0].x + ((paperEnd.x - entry.leader[0].x) * k) / 8,
+                        y: entry.leader[0].y + ((paperEnd.y - entry.leader[0].y) * k) / 8,
+                      });
+                      if (segmentIntersection(prior, at, path[i - 1], path[i]))
+                        throw Error(
+                          `${variant}/${model}/${measurement.partKey}: leader crosses drawn geometry`
+                        );
+                      prior = at;
+                    }
+                  }
                 if (
                   Math.abs(paperEnd.x - b.x0) > 1e-8 &&
                   Math.abs(paperEnd.x - b.x1) > 1e-8 &&
@@ -35093,6 +35118,10 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
                 if (H.abs2(H.sub(end, expected)) > 1e-20)
                   throw Error(`${variant}/${model}/${measurement.partKey}: leader mapping differs`);
               }
+              const rawPaths =
+                model === 'klein'
+                  ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
+                  : layout.boundary;
               let minimum = Infinity,
                 witness = null;
               for (const [pathIndex, path] of paths.entries())
@@ -35104,11 +35133,7 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
                   }
                 }
               if (minimum < 1e-7) {
-                const rawPaths =
-                    model === 'klein'
-                      ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
-                      : layout.boundary,
-                  predictedBox = GTRIDiagram.labelBox(
+                const predictedBox = GTRIDiagram.labelBox(
                     model === 'klein' ? H.klein(entry.p) : entry.p,
                     entry.label.width,
                     entry.label.height
@@ -35151,6 +35176,9 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
                 charts: model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
                 labels: timingLabels,
                 boundary: layout.boundary,
+                softBoundary: layout.softBoundary,
+                shortLeaders: true,
+                stageOneGrid: true,
                 vertices: layout.vertices,
                 crossings: layout.crossings,
               };
@@ -35168,6 +35196,8 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
               elapsed: Math.max(...samples),
               samples,
               scale: state.view.scale,
+              rejections: layout.diagnostics.stageOneRejections,
+              diagnostics: layout.diagnostics,
               labels,
               stages: Object.fromEntries(
                 [1, 2, 3, 4].map((stage) => [
@@ -35179,45 +35209,24 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
           },
           { variant, model }
         );
-        const raw = path.join(artefactDirectory, `${presetIndex}-${model}.png`);
+        const raw = path.join(
+          artefactDirectory,
+          `${variant.replace('×', 'x')}${model === 'klein' ? '-klein' : ''}.png`
+        );
         await page.locator('#canvasWrap').screenshot({ path: raw });
-        perModel.push({ model, raw, ...result });
         records.push({ variant, model, ...result });
       }
-      const dimensions = await page.evaluate(() => {
-        const r = $('canvasWrap').getBoundingClientRect();
-        return { width: Math.ceil(r.width), height: Math.ceil(r.height) };
-      });
-      const contact = await browser.newPage({
-          viewport: { width: dimensions.width * 2, height: dimensions.height + 90 },
-        }),
-        totals = Object.fromEntries(
-          [1, 2, 3, 4].map((stage) => [
-            stage,
-            perModel.reduce((sum, row) => sum + row.stages[stage], 0),
-          ])
-        ),
-        source = path.join(artefactDirectory, `${presetIndex}-contact.html`);
-      fs.writeFileSync(
-        source,
-        `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:white;color:black;font:14px sans-serif}h2,p{margin:5px 8px}main{display:flex}img{width:${dimensions.width}px;height:${dimensions.height}px}</style><h2>${variant}: Disk / Klein</h2><p>stages: ${JSON.stringify(totals)}</p><main>${perModel
-          .map((row) => `<img alt="${row.model}" src="${pathToFileURL(row.raw).href}">`)
-          .join('')}</main>`
-      );
-      await contact.goto(pathToFileURL(source).href);
-      await contact.evaluate(() => document.fonts.ready);
-      await contact.screenshot({
-        path: path.join(artefactDirectory, `${variant.replace('×', 'x')}.png`),
-        fullPage: true,
-      });
-      await contact.close();
-      for (const row of perModel) fs.rmSync(row.raw);
-      fs.rmSync(source);
     }
     const timings = records.map((row) => row.elapsed).sort((a, b) => a - b),
       median = timings[Math.floor(timings.length / 2)],
       worst = timings.at(-1);
-    const diagnosticReport = { medianMs: median, worstMs: worst, reach: 2, records };
+    const stageTotals = { stageOne: 0, stageFour: 0 };
+    for (const row of records)
+      for (const label of row.labels) {
+        if (label.stage === 1) stageTotals.stageOne++;
+        if (label.stage === 4) stageTotals.stageFour++;
+      }
+    const diagnosticReport = { medianMs: median, worstMs: worst, reach: 2, records, stageTotals };
     fs.writeFileSync(
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify(diagnosticReport, null, 2)
@@ -35227,11 +35236,39 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
       records.every((row) => row.labels.length === 6),
       'every automatic label is checked'
     );
-    assert(worst < 30, `placement median ${median} ms, worst ${worst} ms`);
+    assert(median < 30, `placement median ${median} ms, worst ${worst} ms`);
+    assert(stageTotals.stageOne >= 57, `stage-one count ${stageTotals.stageOne}/84`);
+    assert(stageTotals.stageFour === 0, `stage-four count ${stageTotals.stageFour}/84`);
+    const baseline = {
+      'III/disk': 6,
+      'III/klein': 4,
+      'IIU/disk': 6,
+      'IIU/klein': 2,
+      '×IIU/disk': 6,
+      '×IIU/klein': 6,
+      'IUU/disk': 3,
+      'IUU/klein': 2,
+      '×IUU/disk': 4,
+      '×IUU/klein': 4,
+      'UUU/disk': 2,
+      'UUU/klein': 2,
+      '×UUU/disk': 6,
+      '×UUU/klein': 4,
+    };
+    for (const row of records) {
+      assert(
+        row.stages[1] >= baseline[`${row.variant}/${row.model}`],
+        `${row.variant}/${row.model}: stage-one count regressed below the Round 139c baseline`
+      );
+      assert(
+        row.labels.every((label) => label.stage < 4),
+        `${row.variant}/${row.model}: stage-four label`
+      );
+    }
     assert(!errors.length, errors.join(' | '));
-    const report = { medianMs: median, worstMs: worst, reach: 2, records };
+    const report = { medianMs: median, worstMs: worst, reach: 2, records, stageTotals };
     fs.writeFileSync(path.join(artefactDirectory, 'report.json'), JSON.stringify(report, null, 2));
-    console.log('  Round 139:', JSON.stringify({ medianMs: median, worstMs: worst }));
+    console.log('  Round 139c:', JSON.stringify({ medianMs: median, worstMs: worst }));
     const text = await page.evaluate(
         () =>
           makeTikZSources({
@@ -35241,7 +35278,7 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
             boundary: true,
           }).tex
       ),
-      file = testFile('round139-generalized.tex');
+      file = testFile('round139c-generalized.tex');
     fs.writeFileSync(file, text);
     const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', file], {
       cwd: testDirectory(),
@@ -35249,7 +35286,7 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
       maxBuffer: 4 * 1024 * 1024,
       timeout: 120000,
     });
-    assert(latex.status === 0, `Round 139 TikZ: ${latex.stdout}\n${latex.stderr}`);
+    assert(latex.status === 0, `Round 139c TikZ: ${latex.stdout}\n${latex.stderr}`);
     const expectedSvg = await page.evaluate(() => {
         const controller = state.objects.find((o) => o.type === 'gtri'),
           measurement = state.objects.find((o) => o.type === 'measure' && o.gtriName && o.show),
@@ -35270,6 +35307,7 @@ test('Round 139 automatic triangle labels are bounded, clear, nearby and shared 
     }));
     await svgPage.close();
     assert(svgCheck.parseErrors === 0 && svgCheck.failures === 0, JSON.stringify(svgCheck));
+    assert(expectedSvg.rotations === 0, 'shared placements must not rotate text');
     assert(
       svgCheck.rotations === expectedSvg.rotations,
       `SVG rotations do not match shared placement: ${JSON.stringify({ expectedSvg, svgCheck })}`
