@@ -3852,21 +3852,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const positions = {};
     const boxes = {};
     const placed = [];
-    let scoreAmbiguity = false,
-      scoreCarrier = false;
-    const betterCandidate = (a, b) => {
-      const stage = a.stage - b.stage;
-      if (stage) return stage;
-      if (scoreCarrier) {
-        const crossings =
-          (a.screenEvidence?.crossingCount || 0) - (b.screenEvidence?.crossingCount || 0);
-        if (crossings) return crossings;
-        const depth =
-          (a.screenEvidence?.nearestEdge ?? Infinity) - (b.screenEvidence?.nearestEdge ?? Infinity);
-        if (depth) return depth;
-      }
-      return targetDistance(a.label, a.p) - targetDistance(b.label, b.p) || b.value - a.value;
-    };
+    let scoreReview = false;
+    const betterCandidate = (a, b) =>
+      a.stage - b.stage ||
+      targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+      b.value - a.value;
     const evaluate = (label, p, prior, outside, stage = 1, relaxReach = false) => {
       const box = labelBox(p, label.width, label.height),
         deny = (result, reason, obstacle = null) => {
@@ -3885,6 +3875,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         if (!reachValues.has(key)) reachValues.set(key, label.withinReach(p));
         if (!reachValues.get(key)) return deny({ p, box, outside, stage, value: -2e9 }, 'reach');
       }
+      console.log(
+        '139e predicate',
+        JSON.stringify({
+          p,
+          width: label.width,
+          height: label.height,
+          charts: charts.length,
+          prior: prior.map((other) => ({
+            overlap: boxesOverlapInModels(box, other),
+            rawOverlap: boxesOverlap(box.modelBoxes[0].box, other.modelBoxes[0].box),
+            box: other,
+          })),
+        })
+      );
       for (const other of prior)
         if (boxesOverlapInModels(box, other))
           return deny({ p, box, outside, stage, value: -1e8 }, 'label');
@@ -4333,17 +4337,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               }))
               .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate))
               .map((candidate) => {
-                if (!scoreAmbiguity && !scoreCarrier) return candidate;
+                if (!scoreReview) return candidate;
                 const screenEvidence = screenMetrics(candidate.label, candidate.p);
                 return { ...candidate, screenEvidence, ambiguous: !!screenEvidence?.ambiguous };
               });
-            if (scoreAmbiguity) {
-              candidates = candidates.filter((candidate) => !candidate.ambiguous);
-              // No new search for this label. Reinsert only its unmodified
-              // original candidate, with its original stage, size and wrapping.
-              if (!candidates.length && fallback139c.has(item.original.key))
-                candidates = [{ ...fallback139c.get(item.original.key), fallback: true }];
-            }
             return { ...item, candidates };
           })
           .filter((item) => item.candidates.length);
@@ -4469,57 +4466,104 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     };
     let recovered = runRecovery();
     for (const entry of recovered || []) {
-      const screenEvidence = screenMetrics(entry.label, entry.p);
+      const metrics = screenMetrics(entry.label, entry.p);
       fallback139c.set(entry.label.key, {
         ...entry,
-        screenEvidence,
-        ambiguous: !!screenEvidence?.ambiguous,
+        screenEvidence: metrics,
+        ambiguous: !!metrics?.ambiguous,
       });
     }
-    if (fallback139c.size) recovered = [...fallback139c.values()];
-    // Refining an existing selection does not create candidates or fallback stages.
-    // Apply it only to 139c's automatic name-value layout, not custom label cases.
-    scoreAmbiguity = Boolean(
+    const originalChoices = new Map(fallback139c);
+    if (originalChoices.size) recovered = [...originalChoices.values()];
+    scoreReview = Boolean(
       input.stageOneGrid &&
-      fallback139c.size &&
-      [...fallback139c.values()].some((entry) => entry.ambiguous)
+      recovered?.some((entry) => entry.ambiguous || entry.screenEvidence?.crossingCount)
     );
-    scoreCarrier = Boolean(
-      input.stageOneGrid &&
-      fallback139c.size &&
-      [...fallback139c.values()].some((entry) => entry.screenEvidence?.crossingCount)
-    );
-    if (recovered && (scoreAmbiguity || scoreCarrier)) {
-      const maximumStage = [...fallback139c.values()].reduce(
-        (highest, entry) => Math.max(highest, entry.stage || 1),
-        1
-      );
-      const originalStages = [1, 2, 3, 4].map(
-        (stage) => [...fallback139c.values()].filter((entry) => entry.stage === stage).length
-      );
-      const stageOne = originalStages[0];
-      const improved = runRecovery(maximumStage);
-      if (improved)
-        for (const entry of improved) {
-          if (entry.fallback && fallback139c.has(entry.label.key)) {
-            const original = fallback139c.get(entry.label.key);
-            entry.screenEvidence = original.screenEvidence;
-            entry.ambiguous = original.ambiguous;
-          }
+    if (recovered && scoreReview) {
+      for (const item of allCandidates) {
+        const original = originalChoices.get(item.original.key);
+        if (
+          !original ||
+          original.label.position ||
+          original.label.allowOutside ||
+          original.stage === 4
+        )
+          continue;
+        const occupied = [...fallback139c.values()]
+            .filter((entry) => entry.label.key !== item.original.key)
+            .map((entry) => entry.box),
+          alternatives = [
+            original,
+            ...[...item.cache.values()]
+              .flat()
+              .filter(
+                (candidate) =>
+                  candidate.stage === original.stage &&
+                  candidate.fontScale === original.fontScale &&
+                  candidate.wrapped === original.wrapped
+              ),
+          ]
+            .map((candidate) => ({
+              ...candidate,
+              screenEvidence: screenMetrics(candidate.label, candidate.p),
+            }))
+            .filter((candidate) => candidate.screenEvidence && !candidate.screenEvidence.ambiguous)
+            .sort(
+              (a, b) =>
+                a.screenEvidence.crossingCount - b.screenEvidence.crossingCount ||
+                a.screenEvidence.nearestEdge - b.screenEvidence.nearestEdge ||
+                targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+                b.value - a.value
+            );
+        let chosen = null;
+        for (const candidate of alternatives) {
+          const evaluated = evaluate(
+            candidate.label,
+            candidate.p,
+            occupied,
+            candidate.outside,
+            candidate.stage,
+            candidate.relaxedReach
+          );
+          if (evaluated.value < 0 || !leaderAllowed(evaluated)) continue;
+          // Per-label replacement must independently preserve label non-overlap.
+          if (occupied.some((box) => boxesOverlap(evaluated.box, box))) continue;
+          chosen = {
+            ...candidate,
+            ...evaluated,
+            ambiguous: !!candidate.screenEvidence?.ambiguous,
+            screenEvidence: candidate.screenEvidence,
+          };
+          break;
         }
-      const crossingsOf = (choices) =>
-          choices.reduce((total, entry) => total + (entry.screenEvidence?.crossingCount || 0), 0),
-        originalCrossings = crossingsOf([...fallback139c.values()]);
-      // An infeasible refinement, a new stage 4, a lower stage-one floor or more
-      // carrier crossings all return the entire original packing, never a mixture
-      // that might have duplicate centres or new label collisions.
-      if (
-        improved &&
-        improved.filter((entry) => entry.stage === 1).length >= Math.min(55, stageOne) &&
-        improved.filter((entry) => entry.stage === 4).length <= originalStages[3] &&
-        crossingsOf(improved) <= originalCrossings
-      )
-        recovered = improved;
+        if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
+        console.log(
+          '139e occupied',
+          item.original.key,
+          JSON.stringify(
+            [...fallback139c.values()].map((entry) => ({
+              key: entry.label.key,
+              p: entry.p,
+              box: entry.box,
+            }))
+          )
+        );
+        console.log(
+          '139e candidate',
+          item.original.key,
+          original.p,
+          chosen.p,
+          occupied.map((box) => ({
+            x0: box.x0,
+            x1: box.x1,
+            y0: box.y0,
+            y1: box.y1,
+            boxes: box.modelBoxes,
+          }))
+        );
+        if (chosen) fallback139c.set(item.original.key, chosen);
+      }
+      recovered = allCandidates.map((item) => fallback139c.get(item.original.key));
     }
     if (recovered)
       for (const entry of recovered) {
@@ -4542,10 +4586,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       })),
       diagnostics: {
         recovered: !!recovered,
-        originalStages: [...fallback139c.values()].map((entry) => entry.stage),
-        originalChoices: Object.fromEntries(
-          [...fallback139c.values()].map((entry) => [entry.label.key, entry])
-        ),
+        originalStages: [...originalChoices.values()].map((entry) => entry.stage),
+        originalChoices: Object.fromEntries(originalChoices),
         fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed

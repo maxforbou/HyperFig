@@ -35261,7 +35261,7 @@ test('Round 139c and 139e triangle labels avoid ambiguity and carrier crossings'
               for (let j = i + 1; j < actualBoxes.length; j++)
                 if (GTRIDiagram.boxesOverlap(actualBoxes[i].box, actualBoxes[j].box))
                   throw Error(
-                    `${variant}/${model}: label overlap ${actualBoxes[i].key}/${actualBoxes[j].key}`
+                    `${variant}/${model}: label overlap ${actualBoxes[i].key}/${actualBoxes[j].key} ${JSON.stringify({ first: actualBoxes[i], second: actualBoxes[j], placements: layout.placed.map((entry) => ({ key: entry.label.key, p: entry.p, stage: entry.stage })) })}`
                   );
             const timingLabels = layout.placed.map((entry) => ({
                 ...entry.label,
