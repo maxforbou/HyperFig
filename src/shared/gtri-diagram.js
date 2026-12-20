@@ -1643,12 +1643,7 @@
                 relaxedReach: candidate.relaxedReach,
                 rotation: candidate.rotation,
               }))
-              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate))
-              .map((candidate) => {
-                if (!scoreReview) return candidate;
-                const screenEvidence = screenMetrics(candidate.label, candidate.p);
-                return { ...candidate, screenEvidence, ambiguous: !!screenEvidence?.ambiguous };
-              });
+              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate));
             return { ...item, candidates };
           })
           .filter((item) => item.candidates.length);
@@ -1811,11 +1806,27 @@
                   candidate.wrapped === original.wrapped
               ),
           ]
-            .map((candidate) => ({
-              ...candidate,
-              screenEvidence: screenMetrics(candidate.label, candidate.p),
-            }))
-            .filter((candidate) => candidate.screenEvidence && !candidate.screenEvidence.ambiguous)
+            .map((candidate) => {
+              // Revalidate first: no screen-space work belongs to a candidate already
+              // excluded by containment, painted paths, reach or current label boxes.
+              const evaluated = evaluate(
+                candidate.label,
+                candidate.p,
+                occupied,
+                candidate.outside,
+                candidate.stage,
+                candidate.relaxedReach
+              );
+              if (evaluated.value < 0 || !leaderAllowed(evaluated)) return null;
+              // Per-label replacement must independently preserve label non-overlap.
+              if (occupied.some((box) => boxesOverlap(evaluated.box, box))) return null;
+              return {
+                ...candidate,
+                ...evaluated,
+                screenEvidence: screenMetrics(candidate.label, candidate.p),
+              };
+            })
+            .filter((candidate) => candidate?.screenEvidence && !candidate.screenEvidence.ambiguous)
             .sort(
               (a, b) =>
                 a.screenEvidence.crossingCount - b.screenEvidence.crossingCount ||
@@ -1823,27 +1834,7 @@
                 targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
                 b.value - a.value
             );
-        let chosen = null;
-        for (const candidate of alternatives) {
-          const evaluated = evaluate(
-            candidate.label,
-            candidate.p,
-            occupied,
-            candidate.outside,
-            candidate.stage,
-            candidate.relaxedReach
-          );
-          if (evaluated.value < 0 || !leaderAllowed(evaluated)) continue;
-          // Per-label replacement must independently preserve label non-overlap.
-          if (occupied.some((box) => boxesOverlap(evaluated.box, box))) continue;
-          chosen = {
-            ...candidate,
-            ...evaluated,
-            ambiguous: !!candidate.screenEvidence?.ambiguous,
-            screenEvidence: candidate.screenEvidence,
-          };
-          break;
-        }
+        let chosen = alternatives[0] || null;
         if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
         if (chosen) fallback139c.set(item.original.key, chosen);
       }
