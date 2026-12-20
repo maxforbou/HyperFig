@@ -512,6 +512,26 @@
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
+  function pointSegmentDistance(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy;
+    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
+    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+  }
+  function segmentIntersection(a, b, c, d) {
+    const x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      den = x * v - y * u;
+    if (Math.abs(den) < 1e-13) return null;
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
+      ? { x: a.x + t * x, y: a.y + t * y }
+      : null;
+  }
   function boxSegmentDistance(box, a, b) {
     const cs = [
       { x: box.x0, y: box.y0 },
@@ -549,7 +569,54 @@
       tangent: unit(b.x - a.x, b.y - a.y),
     };
   }
-  function placeLabels(input) {
+  function boxOutsideUnitCircle(box) {
+    const x0 = box.x0 ** 2,
+      x1 = box.x1 ** 2,
+      y0 = box.y0 ** 2,
+      y1 = box.y1 ** 2,
+      radius = (1 - 1e-10) ** 2;
+    return Math.max(x0 + y0, x0 + y1, x1 + y0, x1 + y1) > radius;
+  }
+  function indexSampledPaths(paths) {
+    const segments = [],
+      tracks = [];
+    for (const path of paths) {
+      const track = {
+        x0: Math.min(...path.map((q) => q.x)),
+        x1: Math.max(...path.map((q) => q.x)),
+        y0: Math.min(...path.map((q) => q.y)),
+        y1: Math.max(...path.map((q) => q.y)),
+        segments: [],
+      };
+      for (let i = 0; i + 1 < path.length; i++) {
+        const a = path[i],
+          b = path[i + 1],
+          segment = {
+            a,
+            b,
+            x0: Math.min(a.x, b.x),
+            x1: Math.max(a.x, b.x),
+            y0: Math.min(a.y, b.y),
+            y1: Math.max(a.y, b.y),
+          };
+        track.segments.push(segment);
+        segments.push(segment);
+      }
+      tracks.push(track);
+    }
+    return { segments, tracks };
+  }
+  function boxEdgeToward(box, p) {
+    const at = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 },
+      dx = at.x - p.x,
+      dy = at.y - p.y;
+    if (!dx && !dy) return at;
+    const tx = dx > 0 ? (box.x1 - p.x) / dx : dx < 0 ? (box.x0 - p.x) / dx : Infinity,
+      ty = dy > 0 ? (box.y1 - p.y) / dy : dy < 0 ? (box.y0 - p.y) / dy : Infinity,
+      t = Math.min(tx, ty);
+    return { x: p.x + dx * t, y: p.y + dy * t };
+  }
+  function placeLabelsLegacy(input) {
     const boundary = input.boundary || [],
       segments = [];
     for (const path of boundary)
@@ -911,6 +978,717 @@
     }
     return { positions, boxes, placed, vertices, crossings, boundary };
   }
+  function placeLabels(input) {
+    if (input.bounded === false) return placeLabelsLegacy(input);
+    const boundary = input.boundary || [],
+      softBoundary = input.softBoundary || [],
+      indexedPaths = indexSampledPaths(boundary),
+      indexedSoftPaths = indexSampledPaths(softBoundary),
+      segments = indexedPaths.segments,
+      tracks = indexedPaths.tracks,
+      softTracks = indexedSoftPaths.tracks,
+      stageOneRejections = { containment: 0, reach: 0, label: 0, vertex: 0, path: 0 };
+    const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
+    for (let i = 0; !input.skipPathCrossings && i < boundary.length; i++)
+      for (let j = i + 1; j < boundary.length; j++)
+        for (let a = 0; a + 1 < boundary[i].length; a++)
+          for (let b = 0; b + 1 < boundary[j].length; b++) {
+            const q = segmentIntersection(
+              boundary[i][a],
+              boundary[i][a + 1],
+              boundary[j][b],
+              boundary[j][b + 1]
+            );
+            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
+              crossings.push(q);
+          }
+    const targetDistances = new Map(),
+      reachValues = new Map(),
+      vertices = (input.vertices || []).concat(crossings);
+    const charts = (input.charts || []).map((chart, index) => {
+      const map = chart.map,
+        indexedPaths = indexSampledPaths(boundary.map((path) => path.map(map))),
+        segments = indexedPaths.segments,
+        tracks = indexedPaths.tracks,
+        softTracks = indexSampledPaths(softBoundary.map((path) => path.map(map))).tracks;
+      return {
+        key: chart.key ?? index,
+        map,
+        segments,
+        tracks,
+        softTracks,
+        vertices: vertices.map(map),
+      };
+    });
+    const domains =
+      charts.length > 0
+        ? charts
+        : [{ key: 'disk', map: (z) => z, segments, tracks, softTracks, vertices }];
+    const modelBoxes = (label, p, mapped) =>
+      charts.map((chart, index) => ({
+        key: chart.key,
+        box: labelBox(
+          index === domains.length - 1 ? mapped : chart.map(p),
+          label.width,
+          label.height
+        ),
+      }));
+    const centre =
+      input.centre ||
+      (() => {
+        const all = boundary.flat();
+        return all.length
+          ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+              x: 0,
+              y: 0,
+            })
+          : { x: 0, y: 0 };
+      })();
+    const labels = (input.labels || []).filter(
+      (l) =>
+        l.visible !== false &&
+        Number.isFinite(l.width) &&
+        Number.isFinite(l.height) &&
+        (l.kind === 'angle' ? l.at : l.path?.length)
+    );
+    const order = labels
+      .slice()
+      .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1));
+    const positions = {};
+    const boxes = {};
+    const placed = [];
+    const evaluate = (label, p, prior, outside, stage = 1, relaxReach = false) => {
+      const box = labelBox(p, label.width, label.height),
+        deny = (result, reason, obstacle = null) => {
+          if (stage === 1 && stageOneRejections[reason] !== undefined) stageOneRejections[reason]++;
+          return reason ? { ...result, reason, obstacle } : result;
+        };
+      if (
+        (!charts.length || input.stageOneGrid) &&
+        input.clipToBoundary &&
+        !label.allowOutside &&
+        boxOutsideUnitCircle(box)
+      )
+        return deny({ p, box, outside, stage, value: -1e9 }, 'containment');
+      if (!relaxReach && label.withinReach && !label.allowOutside) {
+        const key = `${label.key}:${p.x},${p.y}`;
+        if (!reachValues.has(key)) reachValues.set(key, label.withinReach(p));
+        if (!reachValues.get(key)) return deny({ p, box, outside, stage, value: -2e9 }, 'reach');
+      }
+      for (const other of prior)
+        if (boxesOverlapInModels(box, other))
+          return deny({ p, box, outside, stage, value: -1e8 }, 'label');
+      let score = Infinity,
+        softContacts = 0,
+        mapped;
+      for (const domain of domains) {
+        mapped = domain.map(p);
+        const domainBox = labelBox(mapped, label.width, label.height);
+        if (input.clipToBoundary && !label.allowOutside && boxOutsideUnitCircle(domainBox))
+          return deny({ p, box, outside, stage, value: -1e9 }, 'containment');
+        for (const q of domain.vertices)
+          if (
+            q.x >= domainBox.x0 - 1e-10 &&
+            q.x <= domainBox.x1 + 1e-10 &&
+            q.y >= domainBox.y0 - 1e-10 &&
+            q.y <= domainBox.y1 + 1e-10
+          )
+            return deny({ p, box, outside, stage, value: -1e8 }, 'vertex');
+        const gap = stage === 4 ? 1e-10 : input.stageOneGrid ? 1e-7 : label.gap || 0;
+        for (const [trackIndex, track] of domain.tracks.entries()) {
+          if (
+            track.x1 < domainBox.x0 - gap ||
+            track.x0 > domainBox.x1 + gap ||
+            track.y1 < domainBox.y0 - gap ||
+            track.y0 > domainBox.y1 + gap
+          )
+            continue;
+          for (const segment of track.segments) {
+            if (
+              segment.x1 < domainBox.x0 - gap ||
+              segment.x0 > domainBox.x1 + gap ||
+              segment.y1 < domainBox.y0 - gap ||
+              segment.y0 > domainBox.y1 + gap
+            )
+              continue;
+            const d = boxSegmentDistance(domainBox, segment.a, segment.b);
+            if (d < gap)
+              return deny(
+                { p, box, outside, stage, value: -1e5 * (1 + gap - d) },
+                'path',
+                trackIndex
+              );
+            score = Math.min(score, d);
+          }
+        }
+        // Carrier extensions are soft obstacles. A cheap whole-path proximity bias
+        // prefers other slots, while the sampled finite figure stays exact above.
+        for (const track of domain.softTracks) {
+          if (
+            track.x1 < domainBox.x0 ||
+            track.x0 > domainBox.x1 ||
+            track.y1 < domainBox.y0 ||
+            track.y0 > domainBox.y1
+          )
+            continue;
+          softContacts++;
+        }
+      }
+      for (const other of prior) score = Math.min(score, boxDistance(box, other));
+      if (!Number.isFinite(score)) score = 1;
+      // Beyond a small painted-box margin, farther is not better: preserve the requested
+      // nearby arc/normal placement instead of drifting to infinitely distant clear space.
+      const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
+      box.modelBoxes = modelBoxes(label, p, mapped);
+      return {
+        p,
+        box,
+        outside,
+        stage,
+        softContacts,
+        value:
+          clearance -
+          Math.min(clearance / 2, softContacts * label.gap * 0.05) +
+          (outside ? 1e-7 : 0),
+      };
+    };
+    const variant = (label, stage, fontScale = null, wrapped = null) => {
+      if (label.allowOutside) return { ...label, stage: 1, fontScale: 1, wrapped: false };
+      const options = [
+          [1, 1, false],
+          [2, 0.9, false],
+          [2, 0.8, false],
+          [3, 1, true],
+        ][Math.min(stage, 3) - 1],
+        resized = label.resize ? label.resize(fontScale ?? options[1], wrapped ?? options[2]) : {};
+      return {
+        ...label,
+        ...resized,
+        stage,
+        fontScale: resized.fontScale ?? 1,
+        wrapped: resized.wrapped ?? false,
+      };
+    };
+    const targetDistance = (label, p) => {
+      const key = `${label.key}:${p.x},${p.y}`;
+      if (targetDistances.has(key)) return targetDistances.get(key);
+      const value = label.targetDistance
+        ? label.targetDistance(p)
+        : Math.hypot(
+            p.x - (label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point).x,
+            p.y - (label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point).y
+          );
+      targetDistances.set(key, value);
+      return value;
+    };
+    const localCandidates = (original, label) => {
+      const candidates = [],
+        append = (p, outside = false, initial = false) => {
+          const radius = Math.hypot(p.x, p.y);
+          if (input.clipToBoundary && !label.allowOutside && radius > 1)
+            p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
+          if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
+          const next = evaluate(label, p, [], outside, label.stage);
+          if (next.value >= 0)
+            candidates.push({
+              ...next,
+              label,
+              fontScale: label.fontScale,
+              wrapped: label.wrapped,
+              relocated: label.stage === 1 && !initial,
+            });
+        };
+      let base = null,
+        sharp = false,
+        delta = 0,
+        a0 = 0,
+        required = 0,
+        basePoint = null,
+        outsideSign = 1;
+      if (label.kind === 'angle') {
+        const u = unit(label.tangents[0].x, label.tangents[0].y),
+          v = unit(label.tangents[1].x, label.tangents[1].y);
+        a0 = Math.atan2(u.y, u.x);
+        delta = Math.atan2(
+          Math.sin(Math.atan2(v.y, v.x) - a0),
+          Math.cos(Math.atan2(v.y, v.x) - a0)
+        );
+        const theta = Math.abs(delta),
+          r = label.arcRadius ?? input.arcRadius ?? 0.1;
+        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
+        const distance = Math.max(r + label.height, required);
+        sharp = distance > 1.5 * (r + label.height);
+        label.sharp = sharp;
+        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
+        base = {
+          x: label.at.x + Math.cos(mid) * (sharp ? r + label.height : distance),
+          y: label.at.y + Math.sin(mid) * (sharp ? r + label.height : distance),
+        };
+      } else {
+        const sampled = samplePath(label.path, 0.5);
+        basePoint = sampled.point;
+        const tangent = sampled.tangent,
+          normal = { x: -tangent.y, y: tangent.x };
+        outsideSign =
+          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
+        const offset =
+          (Math.abs(normal.x) * label.width + Math.abs(normal.y) * label.height) / 2 +
+          (label.gap || 0) +
+          0.004;
+        base = {
+          x: basePoint.x + normal.x * outsideSign * offset,
+          y: basePoint.y + normal.y * outsideSign * offset,
+        };
+      }
+      append(base, true, true);
+      if (label.kind !== 'angle' && input.stageOneGrid) {
+        const radial = unit(basePoint.x - centre.x, basePoint.y - centre.y);
+        for (const distance of [0.025, 0.05, 0.075, 0.1, 0.15, 0.22, 0.32, 0.45])
+          for (const sign of [1, -1])
+            append(
+              {
+                x: basePoint.x + radial.x * sign * distance,
+                y: basePoint.y + radial.y * sign * distance,
+              },
+              sign > 0
+            );
+      }
+      if (label.kind === 'angle' && input.stageOneGrid) {
+        const r = label.arcRadius ?? input.arcRadius ?? 0.1,
+          mid = a0 + delta / 2;
+        // A horizontal text box need not fit inside a narrow angular wedge. Search
+        // both sides of the arc, including the exterior of the vertex and the
+        // carrier extensions, while keeping every finite drawn path forbidden.
+        for (let k = 0; k < 24; k++)
+          for (const distance of [r + label.height, r + 0.025, 0.1, 0.18, 0.28, 0.42, 0.62]) {
+            const angle = mid + Math.PI / 2 + (k * Math.PI) / 12;
+            append({
+              x: label.at.x + Math.cos(angle) * distance,
+              y: label.at.y + Math.sin(angle) * distance,
+            });
+          }
+      }
+      const ts = [0.5, 0.44, 0.56, 0.36, 0.64, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9, 0.02, 0.98],
+        factors = [
+          1, 1.04, 1.08, 1.12, 1.18, 1.25, 1.35, 1.5, 1.75, 2.1, 2.6, 3.2, 4.25, 5.5, 7, 9, 12, 16,
+        ];
+      for (const factor of factors)
+        for (const t of ts) {
+          if (label.kind === 'angle') {
+            const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
+              r = label.arcRadius ?? input.arcRadius ?? 0.1,
+              distance = sharp
+                ? (r + label.height) * factor
+                : Math.max(r + label.height * factor, required);
+            append(
+              {
+                x: label.at.x + Math.cos(angle) * distance,
+                y: label.at.y + Math.sin(angle) * distance,
+              },
+              true
+            );
+          } else {
+            const sampled = samplePath(label.path, t),
+              n = { x: -sampled.tangent.y, y: sampled.tangent.x },
+              offset =
+                ((Math.abs(n.x) * label.width + Math.abs(n.y) * label.height) / 2 +
+                  (label.gap || 0) +
+                  0.004) *
+                factor;
+            for (const sign of [outsideSign, -outsideSign])
+              append(
+                {
+                  x: sampled.point.x + n.x * sign * offset,
+                  y: sampled.point.y + n.y * sign * offset,
+                },
+                sign === outsideSign
+              );
+          }
+        }
+      return candidates;
+    };
+    const globalCandidates = (
+      label,
+      local,
+      relaxReach = false,
+      nearbyOnly = false,
+      denseGrid = relaxReach
+    ) => {
+      if (!input.clipToBoundary || label.allowOutside) return [];
+      const candidates = [],
+        natural = label,
+        oriented = [natural],
+        seen = new Set(local.map((candidate) => `${candidate.p.x},${candidate.p.y}`)),
+        spatial = new Set();
+      const append = (p) => {
+        const key = `${p.x},${p.y}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        for (const last of oriented) {
+          const spatialKey =
+            (last.rotation || 0) * 1048576 +
+            ((Math.round(p.x / 0.1) + 128) << 16) +
+            Math.round(p.y / 0.1) +
+            128;
+          if (spatial.has(spatialKey)) continue;
+          const next = evaluate(last, p, [], false, last.stage, relaxReach);
+          if (next.value >= 0) spatial.add(spatialKey);
+          if (next.value >= 0)
+            candidates.push({
+              ...next,
+              label: last,
+              fontScale: last.fontScale,
+              wrapped: last.wrapped,
+              rotation: last.rotation || 0,
+              relaxedReach: relaxReach,
+            });
+        }
+      };
+      for (let ring = 0; !relaxReach && !input.stageOneGrid && ring <= 12; ring++) {
+        const radius = ring / 13,
+          count = radius ? Math.ceil(48 * radius) : 1;
+        for (let j = 0; j < count; j++) {
+          const angle = (2 * Math.PI * j) / count;
+          append({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+        }
+      }
+      if (!relaxReach && label.kind === 'angle') {
+        const a0 = Math.atan2(label.tangents[0].y, label.tangents[0].x),
+          delta = Math.atan2(
+            Math.sin(Math.atan2(label.tangents[1].y, label.tangents[1].x) - a0),
+            Math.cos(Math.atan2(label.tangents[1].y, label.tangents[1].x) - a0)
+          );
+        for (let i = 0; i <= 12; i++)
+          for (const distance of [0.12, 0.2, 0.32, 0.5, 0.75, 1.1]) {
+            const angle = a0 + delta * (i / 12) + (label.sharp ? Math.PI : 0);
+            append({
+              x: label.at.x + Math.cos(angle) * distance,
+              y: label.at.y + Math.sin(angle) * distance,
+            });
+          }
+      } else if (!relaxReach)
+        for (let i = 0; i <= 12; i++) {
+          const sampled = samplePath(label.path, i / 12),
+            normal = { x: -sampled.tangent.y, y: sampled.tangent.x };
+          for (const offset of [-0.42, -0.28, -0.18, -0.1, -0.05, 0.05, 0.1, 0.18, 0.28, 0.42])
+            append({
+              x: sampled.point.x + normal.x * offset,
+              y: sampled.point.y + normal.y * offset,
+            });
+        }
+      const targetPath = label.kind === 'angle' ? label.arc || [label.at] : label.path;
+      if (denseGrid)
+        for (let x = -0.98; x <= 0.98; x += 0.04)
+          for (let y = -0.98; y <= 0.98; y += 0.04)
+            if (
+              Math.hypot(x, y) < 1 &&
+              (!nearbyOnly || targetPath.some((q) => Math.hypot(x - q.x, y - q.y) <= 0.6))
+            )
+              append({ x, y });
+      return candidates;
+    };
+    const allCandidates = order
+      .filter((label) => !label.position)
+      .map((original) => ({
+        original,
+        variants: [
+          variant(original, 1),
+          variant(original, 2, 0.9),
+          variant(original, 2, 0.8),
+          variant(original, 3, 1, true),
+          variant(original, 3, 0.9, true),
+          variant(original, 3, 0.8, true),
+        ],
+        cache: new Map(),
+      }));
+    const candidatesToStage = (item, maximumStage, deferDenseGrid = false) => {
+      for (const stage of [1, 2, 3, 4]) {
+        if (stage > maximumStage) continue;
+        if (stage === 1 && input.stageOneGrid && !deferDenseGrid && !item.denseGrid) {
+          const generated = item.cache.get(stage) || [];
+          generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
+          generated.sort(
+            (a, b) =>
+              a.stage - b.stage ||
+              targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+              b.value - a.value
+          );
+          item.denseGrid = true;
+          item.cache.set(stage, generated);
+        }
+        if (item.cache.has(stage)) continue;
+        const generated = [];
+        if (stage < 4)
+          for (const label of item.variants.filter((variant) => variant.stage === stage))
+            generated.push(...localCandidates(item.original, label));
+        else if (item.original.resize || input.clipToBoundary)
+          generated.push(
+            ...globalCandidates(
+              { ...item.variants.at(-1), stage: 4 },
+              [...item.cache.values()].flat(),
+              false
+            )
+          );
+        generated.sort(
+          (a, b) =>
+            a.stage - b.stage ||
+            targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+            b.value - a.value
+        );
+        item.cache.set(stage, generated);
+      }
+      return [...item.cache.values()].flat().filter((candidate) => candidate.stage <= maximumStage);
+    };
+    const boxesOverlapInModels = (a, b) =>
+      charts.length
+        ? boxesOverlap(a.modelBoxes?.[0]?.box || a, b.modelBoxes?.[0]?.box || b)
+        : boxesOverlap(a, b);
+    for (const original of order.filter((label) => label.position)) {
+      const chosen = {
+        p: original.position,
+        box: labelBox(original.position, original.width, original.height),
+        custom: true,
+        stage: 1,
+        fontScale: 1,
+        wrapped: false,
+      };
+      chosen.box.modelBoxes = modelBoxes(original, original.position);
+      positions[original.key] = chosen.p;
+      boxes[original.key] = chosen.box;
+      placed.push({ label: original, ...chosen });
+    }
+    const recoveryAttempts = [];
+    const leaderFor = (entry) => {
+        if (entry.stage !== 4 || entry.custom) return null;
+        const label = entry.label,
+          anchor =
+            label.kind === 'angle'
+              ? samplePath(label.arc, 0.5)?.point
+              : samplePath(label.path, 0.5)?.point;
+        if (!anchor) return null;
+        return [anchor, boxEdgeToward(entry.box, anchor)];
+      },
+      leaderAllowed = (entry) => {
+        if (entry.stage !== 4 || !input.shortLeaders) return true;
+        const leader = leaderFor(entry);
+        if (!leader || !entry.label.width) return false;
+        const [a, b] = leader;
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 1.1 * entry.label.width) return false;
+        for (const domain of domains) {
+          const start = domain.map(a);
+          let previous = start;
+          for (let i = 1; i <= 8; i++) {
+            const p = domain.map({
+              x: a.x + ((b.x - a.x) * i) / 8,
+              y: a.y + ((b.y - a.y) * i) / 8,
+            });
+            for (const track of domain.tracks)
+              for (const segment of track.segments)
+                if (segmentIntersection(previous, p, segment.a, segment.b)) return false;
+            previous = p;
+          }
+        }
+        return true;
+      },
+      fixedBoxes = placed.map((entry) => entry.box),
+      decorateLeader = (entry) => {
+        if (entry.stage !== 4 || entry.custom) return entry;
+        const label = entry.label,
+          anchor =
+            label.kind === 'angle'
+              ? samplePath(label.arc, 0.5)?.point
+              : samplePath(label.path, 0.5)?.point;
+        if (!anchor) return entry;
+        return { ...entry, leader: [anchor, boxEdgeToward(entry.box, anchor)] };
+      },
+      recover = (maximumStage, relaxReach = false, nearbyOnly = false, deferDenseGrid = false) => {
+        const sets = allCandidates
+          .map((item) => ({
+            ...item,
+            candidates: candidatesToStage(item, maximumStage, deferDenseGrid)
+              .concat(
+                relaxReach
+                  ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true, nearbyOnly)
+                  : []
+              )
+              .sort(
+                (a, b) =>
+                  a.stage - b.stage || targetDistance(a.label, a.p) - targetDistance(b.label, b.p)
+              )
+              .slice(0, maximumStage === 4 ? Infinity : 80)
+              .map((candidate) => ({
+                ...evaluate(
+                  candidate.label,
+                  candidate.p,
+                  fixedBoxes,
+                  candidate.outside,
+                  candidate.stage,
+                  relaxReach
+                ),
+                label: candidate.label,
+                fontScale: candidate.fontScale,
+                wrapped: candidate.wrapped,
+                relocated: candidate.relocated,
+                relaxedReach: candidate.relaxedReach,
+                rotation: candidate.rotation,
+              }))
+              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate)),
+          }))
+          .filter((item) => item.candidates.length);
+        if (sets.length !== allCandidates.length) {
+          recoveryAttempts.push({ maximumStage, relaxReach, infeasible: true });
+          return null;
+        }
+        const rightOrdered = new Map();
+        for (const item of sets) {
+          for (const [index, candidate] of item.candidates.entries()) candidate.index = index;
+          rightOrdered.set(
+            item.original.key,
+            item.candidates
+              .map((candidate, index) => ({
+                index,
+                box: candidate.box.modelBoxes?.[0]?.box || candidate.box,
+              }))
+              .sort((a, b) => b.box.x1 - a.box.x1)
+          );
+        }
+        const conflicts = new Map();
+        for (const source of sets) {
+          const byDestination = new Map();
+          for (const destination of sets) {
+            const masks = source.candidates.map(
+                () => new Uint32Array(Math.ceil(destination.candidates.length / 32))
+              ),
+              byRight = rightOrdered.get(destination.original.key);
+            for (const [i, candidate] of source.candidates.entries()) {
+              const box = candidate.box.modelBoxes?.[0]?.box || candidate.box;
+              let low = 0,
+                high = byRight.length;
+              while (low < high) {
+                const middle = (low + high) >>> 1;
+                if (byRight[middle].box.x1 > box.x0 - 1e-10) low = middle + 1;
+                else high = middle;
+              }
+              for (let position = 0; position < low; position++) {
+                const { box: other, index: j } = byRight[position];
+                if (
+                  other.x0 < box.x1 + 1e-10 &&
+                  other.y1 > box.y0 - 1e-10 &&
+                  box.y1 > other.y0 - 1e-10
+                )
+                  masks[i][j >> 5] |= 1 << (j % 32);
+              }
+            }
+            byDestination.set(destination.original.key, masks);
+          }
+          conflicts.set(source.original.key, byDestination);
+        }
+        const blocked = new Map(
+            sets.map((item) => [
+              item.original.key,
+              new Uint32Array(Math.ceil(item.candidates.length / 32)),
+            ])
+          ),
+          selected = [],
+          dead = new Set();
+        let visits = 0;
+        const availableIndices = (item) => {
+            const mask = blocked.get(item.original.key),
+              indices = [];
+            for (let i = 0; i < item.candidates.length; i++)
+              if (!(mask[i >> 5] & (1 << (i % 32)))) indices.push(i);
+            return indices;
+          },
+          search = (remaining) => {
+            if (!remaining.length) return true;
+            const signature = remaining
+              .map((item) => item.original.key)
+              .sort()
+              .map((key) => `${key}:${Array.from(blocked.get(key)).join(',')}`)
+              .join('|');
+            if (dead.has(signature)) return false;
+            if (++visits > (relaxReach ? 2000000 : 100000)) return false;
+            const item = remaining
+              .map((option) => ({ option, indices: availableIndices(option) }))
+              .sort((a, b) => a.indices.length - b.indices.length)[0];
+            if (!item.indices.length) {
+              dead.add(signature);
+              return false;
+            }
+            const source = item.option;
+            for (const index of item.indices) {
+              const candidate = source.candidates[index],
+                saved = [];
+              for (const destination of remaining)
+                if (destination !== source) {
+                  const key = destination.original.key,
+                    previous = blocked.get(key),
+                    mask = conflicts.get(source.original.key).get(key)[index];
+                  saved.push([key, previous]);
+                  const next = new Uint32Array(previous.length);
+                  for (let i = 0; i < next.length; i++) next[i] = previous[i] | mask[i];
+                  blocked.set(key, next);
+                }
+              selected.push({ label: source.original, ...candidate });
+              if (search(remaining.filter((other) => other !== source))) return true;
+              selected.pop();
+              for (const [key, previous] of saved) blocked.set(key, previous);
+            }
+            dead.add(signature);
+            return false;
+          };
+        const solution = search(sets);
+        recoveryAttempts.push({
+          maximumStage,
+          relaxReach,
+          nearbyOnly,
+          visits,
+          recovered: !!solution,
+          candidates: sets.map((item) => item.candidates.length),
+        });
+        return solution ? selected : null;
+      };
+    let recovered = recover(1, false, false, true);
+    for (let stage = 1; stage <= 4 && !recovered; stage++) recovered = recover(stage);
+
+    // Generate the final exterior-leader fallback once. Its broader grid still requires
+    // containment and non-overlap. Its final exterior fallback may relax only the
+    // local-proximity preference; the tests independently measure actual distance.
+    if (!recovered) recovered = recover(4, true, true);
+    if (!recovered) recovered = recover(4, true);
+    if (recovered)
+      for (const entry of recovered) {
+        positions[entry.label.key] = entry.p;
+        boxes[entry.label.key] = entry.box;
+        placed.push(decorateLeader(entry));
+      }
+    return {
+      positions,
+      boxes,
+      placed,
+      vertices,
+      crossings,
+      boundary,
+      softBoundary,
+      chartBoundary: charts.map((chart) => ({
+        key: chart.key,
+        paths: boundary.map((path) => path.map(chart.map)),
+      })),
+      diagnostics: {
+        recovered: !!recovered,
+        stageOneRejections,
+        recoveryAttempts,
+        candidates: allCandidates.map((item) => ({
+          key: item.original.key,
+          counts: [...item.cache.entries()].map(([stage, candidates]) => [
+            stage,
+            candidates.length,
+          ]),
+          sizes: item.variants.map((label) => [label.width, label.height, label.fontScale]),
+        })),
+      },
+    };
+  }
   function placementGeoSamples(g, a, b, count = 64) {
     if (!a || !b) return [];
     if (g.diameter)
@@ -1098,6 +1876,8 @@
     bind,
     rightAngleMarks,
     rightAngleFeet: rightAngleMarks,
+    samplePath,
+    boxEdgeToward,
     placeLabels,
     figureLabelPlacement,
     labelBox,
