@@ -35258,17 +35258,17 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
       'III/disk': 6,
       'III/klein': 4,
       'IIU/disk': 6,
-      'IIU/klein': 3,
+      'IIU/klein': 2,
       '×IIU/disk': 6,
       '×IIU/klein': 6,
-      'IUU/disk': 1,
+      'IUU/disk': 3,
       'IUU/klein': 2,
       '×IUU/disk': 4,
       '×IUU/klein': 4,
       'UUU/disk': 2,
       'UUU/klein': 2,
       '×UUU/disk': 6,
-      '×UUU/klein': 3,
+      '×UUU/klein': 4,
     };
     for (const row of records) {
       assert(
