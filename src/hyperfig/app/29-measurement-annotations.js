@@ -522,6 +522,7 @@ function gtriLabelLayout(o, d, tex) {
           stage: entry.stage,
           fontScale: entry.fontScale,
           wrapped: entry.wrapped,
+          leader: entry.leader || null,
         };
   }
   const cacheKey = preferred ? JSON.stringify({ key, preferred }) : key;
@@ -552,6 +553,7 @@ function gtriLabelLayout(o, d, tex) {
         bounded,
         shortLeaders: stageOneGrid,
         stageOneGrid,
+        pathGapPx: 0.05,
         skipPathCrossings: true,
         charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
         labels,

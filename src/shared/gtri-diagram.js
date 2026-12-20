@@ -1228,7 +1228,10 @@
             q.y <= domainBox.y1 + 1e-10
           )
             return deny({ p, box, outside, stage, value: -1e8 }, 'vertex');
-        const gap = stage === 4 ? 1e-10 : input.stageOneGrid ? 1e-7 : label.gap || 0;
+        const ordinaryGap = input.stageOneGrid
+            ? Math.max(1e-7, (input.pathGapPx || 0) / state.view.scale)
+            : label.gap || 0,
+          gap = stage === 4 ? 1e-10 : ordinaryGap;
         for (const [trackIndex, track] of domain.tracks.entries()) {
           if (
             track.x1 < domainBox.x0 - gap ||
@@ -1609,10 +1612,13 @@
       }
       const chosen = {
         ...entry,
-        label: item.original,
+        label,
         stage: label.stage,
         fontScale: label.fontScale,
         wrapped: label.wrapped,
+        leader: preferred.leader
+          ? [preferred.leader[0], boxEdgeToward(entry.box, preferred.leader[0])]
+          : null,
         pinned: true,
       };
       positions[item.original.key] = chosen.p;
@@ -1834,6 +1840,8 @@
       recovered?.some((entry) => entry.ambiguous || entry.screenEvidence?.crossingCount)
     );
     if (recovered && scoreReview) {
+      const ambiguityBudget = 41;
+      let ambiguousTotal = recovered.filter((entry) => entry.ambiguous).length;
       for (const item of allCandidates) {
         const original = originalChoices.get(item.original.key);
         if (
@@ -1843,9 +1851,14 @@
           original.stage === 4
         )
           continue;
-        const occupied = [...fallback139c.values()]
-            .filter((entry) => entry.label.key !== item.original.key)
-            .map((entry) => entry.box),
+        const originalEvidence = original.screenEvidence;
+        if (!original.ambiguous && !originalEvidence?.crossingCount) continue;
+        const occupied = [
+            ...fixedBoxes,
+            ...[...fallback139c.values()]
+              .filter((entry) => entry.label.key !== item.original.key)
+              .map((entry) => entry.box),
+          ],
           alternatives = [
             original,
             ...[...item.cache.values()]
@@ -1877,17 +1890,34 @@
                 screenEvidence: screenMetrics(candidate.label, candidate.p),
               };
             })
-            .filter((candidate) => candidate?.screenEvidence && !candidate.screenEvidence.ambiguous)
+            .filter((candidate) => {
+              if (!candidate?.screenEvidence) return false;
+              const evidence = candidate.screenEvidence,
+                crossing = evidence.crossingCount < originalEvidence.crossingCount,
+                clearer =
+                  evidence.crossingCount === originalEvidence.crossingCount &&
+                  Number(!!evidence.ambiguous) < Number(!!original.ambiguous);
+              // Crossings can be reduced by choosing an imperfect but still admissible
+              // neighbour. Keep that trade within the whole-layout ambiguity budget.
+              return (
+                (crossing || clearer) &&
+                (!evidence.ambiguous || original.ambiguous || ambiguousTotal < ambiguityBudget)
+              );
+            })
             .sort(
               (a, b) =>
                 a.screenEvidence.crossingCount - b.screenEvidence.crossingCount ||
+                Number(!!a.screenEvidence.ambiguous) - Number(!!b.screenEvidence.ambiguous) ||
                 a.screenEvidence.nearestEdge - b.screenEvidence.nearestEdge ||
                 targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
                 b.value - a.value
             );
         let chosen = alternatives[0] || null;
         if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
-        if (chosen) fallback139c.set(item.original.key, chosen);
+        if (chosen) {
+          ambiguousTotal += Number(!!chosen.ambiguous) - Number(!!original.ambiguous);
+          fallback139c.set(item.original.key, chosen);
+        }
       }
       recovered = allCandidates.map((item) => fallback139c.get(item.original.key));
     }
