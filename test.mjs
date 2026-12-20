@@ -35234,6 +35234,18 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify(diagnosticReport, null, 2)
     );
+    githubTestAnnotation(
+      'notice',
+      'Round 139c presets',
+      JSON.stringify(
+        records.map((row) => ({
+          variant: row.variant,
+          model: row.model,
+          stages: row.stages,
+          elapsed: row.elapsed,
+        }))
+      )
+    );
     assert(timings.length === 14, 'all seven presets in both models');
     assert(
       records.every((row) => row.labels.length === 6),
