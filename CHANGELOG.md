@@ -12,6 +12,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Generalized-triangle labels now compare existing candidates in screen space and prefer the one closest to its own side, perpendicular or vertex. When every such candidate is ambiguous, the original 139c choice is retained and reported. Carrier extensions receive a stronger penalty, preferring fewer crossings and crossings closest to a label-box edge. Refinements retain the original candidate set, fallback stages and stage-one floor, and are accepted only when they preserve containment, non-overlap and the original carrier-crossing ceiling; otherwise the original packing is used unchanged.
+
 - Generalized-triangle labels now keep every finite automatic or named value inside the model, without rotation or covering drawn geometry or another label. Relocation precedes 90%/80% font sizing and compact two-line values. Full-carrier geodesics are soft obstacles rather than forbidden placements; finite sides, perpendiculars, angle arcs and right-angle marks remain exact obstacles. Screen, SVG and TikZ share one search, preserve dragged labels and infinite-value exterior positions, and keep labels within hyperbolic distance 2 of their sampled targets. The 0.6 mm offset calculation uses correct units, and any rare leader is short, straight and does not cross the drawn sides.
 
 - Radius-bounded tilings now keep exactly the tiles whose minimum hyperbolic distance from the tiling centre is less than the chosen radius, using convex tile geometry and sound expanded-parent pruning. Visibility-dependent inspector selectors refresh their fields immediately, including Extent, isometry matrix chart and coordinate-grid mode.
@@ -120,7 +122,7 @@ review preceded it.
 - Opening a context menu during a right-button press cancels the pan and releases pointer capture without moving the view or closing the menu.
 - Centre at cursor reports its target correctly rather than saying Centre on selection.
 - Turning off Move plane no longer leaves its hint in the status bar or overwrites a newer message.
-- Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh unused point when another edit or undo/redo has changed the history tail.
+- Removing a polygon vertex with Backspace no longer undoes unrelated later edits, including edits made while the undo history is full; it deletes only the fresh point when another edit or undo/redo has changed the history tail.
 - Measure no longer carries pending picks or a remembered angle polygon when the tool, mode or scene changes; deleting or replacing a stale target no longer swallows a new angle pick.
 - Trim to segment and Trim to ray now accept existing defining points, independent points and shared polygon vertices as either endpoint, even when those points lie between curve samples.
 - Selection, undo and scene changes now commit pending Selection, Group and isometry edits before replacing their focused controls, preventing edits from being applied to the next selected object.

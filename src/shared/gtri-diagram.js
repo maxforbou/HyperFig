@@ -532,24 +532,67 @@
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
-  function boxSegmentDistance(box, a, b) {
-    const cs = [
+  function boxSegmentDistance(box, a, b, suppliedCorners = null) {
+    const cs = suppliedCorners || [
       { x: box.x0, y: box.y0 },
       { x: box.x1, y: box.y0 },
       { x: box.x1, y: box.y1 },
       { x: box.x0, y: box.y1 },
     ];
-    if (cs.some((q) => pointSegmentDistance(q, a, b) < 1e-12)) return 0;
+    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
+    if (distances.some((distance) => distance < 1e-12)) return 0;
     for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
     const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
     if (inside(a) || inside(b)) return 0;
     let best = Infinity;
-    for (const q of cs) best = Math.min(best, pointSegmentDistance(q, a, b));
+    for (const distance of distances) best = Math.min(best, distance);
     for (let i = 0; i < 4; i++) {
       best = Math.min(best, pointSegmentDistance(a, cs[i], cs[(i + 1) % 4]));
       best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
     }
     return best;
+  }
+  function boxSegmentPenetration(box, a, b, corners = null) {
+    if (
+      Math.max(a.x, b.x) < box.x0 ||
+      Math.min(a.x, b.x) > box.x1 ||
+      Math.max(a.y, b.y) < box.y0 ||
+      Math.min(a.y, b.y) > box.y1
+    )
+      return null;
+    if (boxSegmentDistance(box, a, b, corners) > 1e-12) return null;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      parameters = [0, 1];
+    for (const [start, delta, lower, upper, otherStart, otherLower, otherUpper, otherDelta] of [
+      [a.x, dx, box.x0, box.x1, a.y, box.y0, box.y1, dy],
+      [a.y, dy, box.y0, box.y1, a.x, box.x0, box.x1, dx],
+    ])
+      if (Math.abs(delta) > 1e-13)
+        for (const edge of [lower, upper]) {
+          const t = (edge - start) / delta,
+            q = otherStart + otherDelta * t;
+          if (t > 1e-10 && t < 1 - 1e-10 && q >= otherLower - 1e-10 && q <= otherUpper + 1e-10)
+            parameters.push(t);
+        }
+    parameters.sort((x, y) => x - y);
+    let best = Infinity;
+    for (let i = 0; i + 1 < parameters.length; i++) {
+      const t = (parameters[i] + parameters[i + 1]) / 2,
+        x = a.x + dx * t,
+        y = a.y + dy * t;
+      if (x < box.x0 - 1e-10 || x > box.x1 + 1e-10 || y < box.y0 - 1e-10 || y > box.y1 + 1e-10)
+        continue;
+      if (
+        Math.hypot(
+          dx * (parameters[i + 1] - parameters[i]),
+          dy * (parameters[i + 1] - parameters[i])
+        ) < 1e-11
+      )
+        continue;
+      best = Math.min(best, x - box.x0, box.x1 - x, y - box.y0, box.y1 - y);
+    }
+    return Number.isFinite(best) ? Math.max(0, best) : 0;
   }
   function boxDistance(a, b) {
     const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
@@ -1033,17 +1076,103 @@
           label.height
         ),
       }));
-    const centre =
-      input.centre ||
-      (() => {
-        const all = boundary.flat();
-        return all.length
-          ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
-              x: 0,
-              y: 0,
-            })
-          : { x: 0, y: 0 };
-      })();
+    const screenTargets = (input.screenTargets || []).map((target) => ({
+        ...target,
+        track: target.path?.length > 1 ? indexSampledPaths([target.path]).tracks[0] : null,
+      })),
+      screenCarriers = indexSampledPaths(input.screenCarriers || []).tracks,
+      screenMetricCache = new WeakMap(),
+      screenMetrics = (label, p) => {
+        const target = screenTargets.find((candidate) => candidate.key === label.targetKey);
+        if (!target || !input.screenBox || label.allowOutside || label.position) return null;
+        let cached = screenMetricCache.get(label);
+        if (!cached) {
+          cached = new Map();
+          screenMetricCache.set(label, cached);
+        }
+        const cacheKey = `${p.x},${p.y}`;
+        if (cached.has(cacheKey)) return cached.get(cacheKey);
+        const box = input.screenBox(p, label),
+          corners = [
+            { x: box.x0, y: box.y0 },
+            { x: box.x1, y: box.y0 },
+            { x: box.x1, y: box.y1 },
+            { x: box.x0, y: box.y1 },
+          ],
+          toTrack = (track, bestSoFar = Infinity) => {
+            if (!track) return bestSoFar;
+            // A track farther than the best competitor cannot change the minimum.
+            // This bound skips arithmetic only; it never rejects a label candidate.
+            const outsideX = Math.max(track.x0 - box.x1, box.x0 - track.x1, 0),
+              outsideY = Math.max(track.y0 - box.y1, box.y0 - track.y1, 0);
+            if (Math.hypot(outsideX, outsideY) >= bestSoFar) return bestSoFar;
+            let best = bestSoFar;
+            for (const segment of track.segments) {
+              if (best < Infinity) {
+                const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
+                  y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                if (x * x + y * y >= best * best) continue;
+              }
+              best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+            }
+            return best;
+          },
+          toVertex = (at) =>
+            at ? boxDistance(box, { x0: at.x, x1: at.x, y0: at.y, y1: at.y }) : Infinity;
+        let own =
+            target.kind === 'angle'
+              ? Math.min(toTrack(target.track, toVertex(target.at)), toVertex(target.at))
+              : toTrack(target.track),
+          other = Infinity,
+          otherKey = null,
+          crossingCount = 0,
+          nearestEdge = Infinity;
+        for (const candidate of screenTargets) {
+          if (candidate.key === target.key || candidate.kind !== target.kind) continue;
+          const distance =
+            target.kind === 'angle'
+              ? Math.min(toTrack(candidate.track, other), toVertex(candidate.at))
+              : toTrack(candidate.track, other);
+          if (distance < other) {
+            other = distance;
+            otherKey = candidate.key;
+          }
+        }
+        for (const track of screenCarriers) {
+          if (track.x1 < box.x0 || track.x0 > box.x1 || track.y1 < box.y0 || track.y0 > box.y1)
+            continue;
+          let trackDepth = Infinity;
+          for (const segment of track.segments) {
+            const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
+            if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+          }
+          if (trackDepth !== Infinity) {
+            crossingCount++;
+            nearestEdge = Math.min(nearestEdge, trackDepth);
+          }
+        }
+        const metrics = {
+          own,
+          other,
+          otherKey,
+          crossingCount,
+          nearestEdge,
+          ambiguous: own > other + 1e-6,
+        };
+        cached.set(cacheKey, metrics);
+        return metrics;
+      },
+      centre =
+        input.centre ||
+        (() => {
+          const all = boundary.flat();
+          return all.length
+            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+                x: 0,
+                y: 0,
+              })
+            : { x: 0, y: 0 };
+        })();
     const labels = (input.labels || []).filter(
       (l) =>
         l.visible !== false &&
@@ -1057,6 +1186,11 @@
     const positions = {};
     const boxes = {};
     const placed = [];
+    let scoreReview = false;
+    const betterCandidate = (a, b) =>
+      a.stage - b.stage ||
+      targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+      b.value - a.value;
     const evaluate = (label, p, prior, outside, stage = 1, relaxReach = false) => {
       const box = labelBox(p, label.width, label.height),
         deny = (result, reason, obstacle = null) => {
@@ -1146,6 +1280,8 @@
         outside,
         stage,
         softContacts,
+        ambiguous: false,
+        screenEvidence: null,
         value:
           clearance -
           Math.min(clearance / 2, softContacts * label.gap * 0.05) +
@@ -1407,12 +1543,7 @@
         if (stage === 1 && input.stageOneGrid && !deferDenseGrid && !item.denseGrid) {
           const generated = item.cache.get(stage) || [];
           generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
-          generated.sort(
-            (a, b) =>
-              a.stage - b.stage ||
-              targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
-              b.value - a.value
-          );
+          generated.sort(betterCandidate);
           item.denseGrid = true;
           item.cache.set(stage, generated);
         }
@@ -1429,12 +1560,7 @@
               false
             )
           );
-        generated.sort(
-          (a, b) =>
-            a.stage - b.stage ||
-            targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
-            b.value - a.value
-        );
+        generated.sort(betterCandidate);
         item.cache.set(stage, generated);
       }
       return [...item.cache.values()].flat().filter((candidate) => candidate.stage <= maximumStage);
@@ -1457,7 +1583,8 @@
       boxes[original.key] = chosen.box;
       placed.push({ label: original, ...chosen });
     }
-    const recoveryAttempts = [];
+    const recoveryAttempts = [],
+      fallback139c = new Map();
     const leaderFor = (entry) => {
         if (entry.stage !== 4 || entry.custom) return null;
         const label = entry.label,
@@ -1503,18 +1630,14 @@
       },
       recover = (maximumStage, relaxReach = false, nearbyOnly = false, deferDenseGrid = false) => {
         const sets = allCandidates
-          .map((item) => ({
-            ...item,
-            candidates: candidatesToStage(item, maximumStage, deferDenseGrid)
+          .map((item) => {
+            let candidates = candidatesToStage(item, maximumStage, deferDenseGrid)
               .concat(
                 relaxReach
                   ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true, nearbyOnly)
                   : []
               )
-              .sort(
-                (a, b) =>
-                  a.stage - b.stage || targetDistance(a.label, a.p) - targetDistance(b.label, b.p)
-              )
+              .sort(betterCandidate)
               .slice(0, maximumStage === 4 ? Infinity : 80)
               .map((candidate) => ({
                 ...evaluate(
@@ -1532,8 +1655,9 @@
                 relaxedReach: candidate.relaxedReach,
                 rotation: candidate.rotation,
               }))
-              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate)),
-          }))
+              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate));
+            return { ...item, candidates };
+          })
           .filter((item) => item.candidates.length);
         if (sets.length !== allCandidates.length) {
           recoveryAttempts.push({ maximumStage, relaxReach, infeasible: true });
@@ -1648,14 +1772,86 @@
         });
         return solution ? selected : null;
       };
-    let recovered = recover(1, false, false, true);
-    for (let stage = 1; stage <= 4 && !recovered; stage++) recovered = recover(stage);
-
-    // Generate the final exterior-leader fallback once. Its broader grid still requires
-    // containment and non-overlap. Its final exterior fallback may relax only the
-    // local-proximity preference; the tests independently measure actual distance.
-    if (!recovered) recovered = recover(4, true, true);
-    if (!recovered) recovered = recover(4, true);
+    const runRecovery = (maximumStage = 4) => {
+      let result = recover(1, false, false, true);
+      for (let stage = 1; !result && stage <= maximumStage; stage++) result = recover(stage);
+      if (maximumStage === 4 && !result) result = recover(4, true, true);
+      if (maximumStage === 4 && !result) result = recover(4, true);
+      return result;
+    };
+    let recovered = runRecovery();
+    for (const entry of recovered || []) {
+      const metrics = screenMetrics(entry.label, entry.p);
+      fallback139c.set(entry.label.key, {
+        ...entry,
+        screenEvidence: metrics,
+        ambiguous: !!metrics?.ambiguous,
+      });
+    }
+    const originalChoices = new Map(fallback139c);
+    if (originalChoices.size) recovered = [...originalChoices.values()];
+    scoreReview = Boolean(
+      input.stageOneGrid &&
+      recovered?.some((entry) => entry.ambiguous || entry.screenEvidence?.crossingCount)
+    );
+    if (recovered && scoreReview) {
+      for (const item of allCandidates) {
+        const original = originalChoices.get(item.original.key);
+        if (
+          !original ||
+          original.label.position ||
+          original.label.allowOutside ||
+          original.stage === 4
+        )
+          continue;
+        const occupied = [...fallback139c.values()]
+            .filter((entry) => entry.label.key !== item.original.key)
+            .map((entry) => entry.box),
+          alternatives = [
+            original,
+            ...[...item.cache.values()]
+              .flat()
+              .filter(
+                (candidate) =>
+                  candidate.stage === original.stage &&
+                  candidate.fontScale === original.fontScale &&
+                  candidate.wrapped === original.wrapped
+              ),
+          ]
+            .map((candidate) => {
+              // Revalidate first: no screen-space work belongs to a candidate already
+              // excluded by containment, painted paths, reach or current label boxes.
+              const evaluated = evaluate(
+                candidate.label,
+                candidate.p,
+                occupied,
+                candidate.outside,
+                candidate.stage,
+                candidate.relaxedReach
+              );
+              if (evaluated.value < 0 || !leaderAllowed(evaluated)) return null;
+              // Per-label replacement must independently preserve label non-overlap.
+              if (occupied.some((box) => boxesOverlap(evaluated.box, box))) return null;
+              return {
+                ...candidate,
+                ...evaluated,
+                screenEvidence: screenMetrics(candidate.label, candidate.p),
+              };
+            })
+            .filter((candidate) => candidate?.screenEvidence && !candidate.screenEvidence.ambiguous)
+            .sort(
+              (a, b) =>
+                a.screenEvidence.crossingCount - b.screenEvidence.crossingCount ||
+                a.screenEvidence.nearestEdge - b.screenEvidence.nearestEdge ||
+                targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
+                b.value - a.value
+            );
+        let chosen = alternatives[0] || null;
+        if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
+        if (chosen) fallback139c.set(item.original.key, chosen);
+      }
+      recovered = allCandidates.map((item) => fallback139c.get(item.original.key));
+    }
     if (recovered)
       for (const entry of recovered) {
         positions[entry.label.key] = entry.p;
@@ -1670,12 +1866,24 @@
       crossings,
       boundary,
       softBoundary,
+      screenTargets,
       chartBoundary: charts.map((chart) => ({
         key: chart.key,
         paths: boundary.map((path) => path.map(chart.map)),
       })),
       diagnostics: {
         recovered: !!recovered,
+        originalStages: [...originalChoices.values()].map((entry) => entry.stage),
+        originalChoices: Object.fromEntries(originalChoices),
+        fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
+        ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
+        crossings: placed
+          .filter((entry) => entry.screenEvidence?.crossingCount)
+          .map((entry) => ({
+            key: entry.label.key,
+            count: entry.screenEvidence.crossingCount,
+            edgeDepth: entry.screenEvidence.nearestEdge,
+          })),
         stageOneRejections,
         recoveryAttempts,
         candidates: allCandidates.map((item) => ({
@@ -1883,6 +2091,7 @@
     labelBox,
     boxesOverlap,
     boxSegmentDistance,
+    boxSegmentPenetration,
     placementGeoSamples,
     diskCarrierTangent,
   };

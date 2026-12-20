@@ -386,7 +386,8 @@ function gtriLabelLayout(o, d, tex) {
     area = state.objects.find((x) => x.groupId === controller.id && x.partKey === 'area'),
     boundary = [],
     softBoundary = [],
-    labels = [];
+    labels = [],
+    screenTargets = [];
   for (const x of measures) {
     const data = measureData(x);
     // Only the drawn figure itself is a hard obstacle. In particular, a side's
@@ -406,6 +407,7 @@ function gtriLabelLayout(o, d, tex) {
       font = annotationPaint(x).labelSize || 12,
       metrics = gtriTextMetrics(x, custom, data, font, scale),
       paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2),
+      screenMetrics = gtriTextMetrics(x, custom, data, font, state.view.scale),
       position = x.labelOffset
         ? (() => {
             const f = measurementLabelFrame(x, data);
@@ -415,8 +417,13 @@ function gtriLabelLayout(o, d, tex) {
             );
           })()
         : x.labelPosition || null;
+    if (data.kind === 'length' && Number.isFinite(data.value) && data.path?.length > 1)
+      screenTargets.push({ key: x.partKey, kind: 'length', path: data.path });
+    if (data.kind === 'angle' && Number.isFinite(data.value))
+      screenTargets.push({ key: x.partKey, kind: 'angle', path: data.arc?.[0] || [], at: data.at });
     labels.push({
       key: x.partKey,
+      targetKey: x.partKey,
       kind: data.kind === 'angle' ? 'angle' : 'length',
       at: data.at,
       tangents: data.tangents,
@@ -427,6 +434,8 @@ function gtriLabelLayout(o, d, tex) {
       height: Math.max(metrics.height, paperMetrics.height),
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
+      screenWidth: screenMetrics.width,
+      screenHeight: screenMetrics.height,
       gap: Math.max((0.6 * 96) / 25.4 / scale, (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
@@ -450,6 +459,8 @@ function gtriLabelLayout(o, d, tex) {
           height: Math.max(screen.height, paper.height),
           paperWidth: paper.width,
           paperHeight: paper.height,
+          screenWidth: screen.width,
+          screenHeight: screen.height,
         };
       },
     });
@@ -525,6 +536,23 @@ function gtriLabelLayout(o, d, tex) {
         labels,
         boundary,
         softBoundary,
+        screenTargets: screenTargets.map((target) => ({
+          ...target,
+          path: target.path?.map(toScreen),
+          at: target.at ? toScreen(target.at) : null,
+        })),
+        screenCarriers: softBoundary.map((path) => path.map(toScreen)),
+        screenBox: (p, label) => {
+          const at = toScreen(p),
+            width = (label.screenWidth ?? label.width) * state.view.scale,
+            height = (label.screenHeight ?? label.height) * state.view.scale;
+          return {
+            x0: at.x - width / 2,
+            x1: at.x + width / 2,
+            y0: at.y - height / 2,
+            y1: at.y + height / 2,
+          };
+        },
         vertices,
         crossings: [],
       }),
