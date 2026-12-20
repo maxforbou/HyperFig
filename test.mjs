@@ -13667,6 +13667,8 @@ else {
   test('Round 71 clicking one group member selects and duplicates the outermost group', async () => {
     const { browser, page, errors } = await launch();
     const clickMember = async (id, modifiers = []) => {
+      // Derive the real click position after the viewport's pending render settles.
+      await round104SettleView(page);
       const q = await page.evaluate((id) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
           v = resolve(id),
