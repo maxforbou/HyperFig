@@ -34960,23 +34960,38 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
   }
 });
 
-test('Round 139c triangle labels favour readable upright ordinary placements', async () => {
+test('Round 139c and 139e triangle labels avoid ambiguity and carrier crossings', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = process.env.HF_ROUND139C_ARTIFACTS || testDirectory('round139c');
+  const artefactDirectory =
+    process.env.HF_ROUND139E_ARTIFACTS ||
+    process.env.HF_ROUND139C_ARTIFACTS ||
+    testDirectory('round139e');
   fs.mkdirSync(artefactDirectory, { recursive: true });
   const records = [];
   try {
-    for (const variant of ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']) {
+    for (const labelVariant of [
+      'III',
+      'IIU',
+      '×IIU',
+      'IUU',
+      '×IUU',
+      'UUU',
+      '×UUU',
+      'III09',
+      'UUU09',
+    ]) {
+      const variant = labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
         const result = await page.evaluate(
-          ({ variant, model }) => {
+          ({ variant, model, nine }) => {
             state.objects = [];
             state.nextId = 1;
             renderCache.clear();
             setModel('disk');
             gtriChooseVariant(variant);
-            const config = gtriRead(variant, 'gtQ'),
-              placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            const config = gtriRead(variant, 'gtQ');
+            if (nine) for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
             if (!placed.ok) throw Error(`${variant}: ${placed.error}`);
             setModel(model);
             fitView();
@@ -35070,7 +35085,11 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
                 throw Error(`${variant}/${model}/${measurement.partKey}: paper wrap mismatch`);
               if (Math.abs(paperItem.fontScale - entry.fontScale) > 1e-12)
                 throw Error(`${variant}/${model}/${measurement.partKey}: export font scale`);
-              const leading = annotationItems(measurement, model, true).filter(
+              const rawPaths =
+                  model === 'klein'
+                    ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
+                    : layout.boundary,
+                leading = annotationItems(measurement, model, true).filter(
                   (item) => item.id === measurement.id + '-label-leader'
                 ),
                 canvasLeaders = document.querySelectorAll('.gtri-label-leader').length,
@@ -35123,10 +35142,84 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
                 if (H.abs2(H.sub(end, expected)) > 1e-20)
                   throw Error(`${variant}/${model}/${measurement.partKey}: leader mapping differs`);
               }
-              const rawPaths =
-                model === 'klein'
-                  ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
-                  : layout.boundary;
+
+              const targets =
+                  layout.screenTargets ||
+                  measurements.map((measurement) => {
+                    const data = measureData(measurement);
+                    return {
+                      key: measurement.partKey,
+                      kind: data.kind,
+                      path: (data.kind === 'angle' ? data.arc?.[0] || [] : data.path || []).map(
+                        toScreen
+                      ),
+                      at: data.at ? toScreen(data.at) : null,
+                    };
+                  }),
+                ownerKey = measurement.partKey,
+                boxDistance = (target) => {
+                  if (!target) return Infinity;
+                  let best = Infinity;
+                  for (let i = 1; i < (target.path || []).length; i++)
+                    best = Math.min(
+                      best,
+                      GTRIDiagram.boxSegmentDistance(box, target.path[i - 1], target.path[i])
+                    );
+                  if (target.kind === 'angle' && target.at) {
+                    const dx = Math.max(box.x0 - target.at.x, target.at.x - box.x1, 0);
+                    const dy = Math.max(box.y0 - target.at.y, target.at.y - box.y1, 0);
+                    best = Math.min(best, Math.hypot(dx, dy));
+                  }
+                  return best;
+                },
+                ownBoxDistance = boxDistance(
+                  targets.find((target) => target.key === ownerKey && target.kind === data.kind)
+                ),
+                otherBoxDistance = Math.min(
+                  Infinity,
+                  ...targets
+                    .filter((target) => target.key !== ownerKey && target.kind === data.kind)
+                    .map(boxDistance)
+                ),
+                actuallyAmbiguous = ownBoxDistance > otherBoxDistance + 1e-6,
+                originalChoice = layout.diagnostics.originalChoices?.[ownerKey];
+              let carrierCrossings = 0,
+                carrierDepth = Infinity;
+              for (const path of layout.softBoundary) {
+                const screenPath = path.map(toScreen);
+                let hit = false;
+                for (let i = 1; i < screenPath.length; i++) {
+                  const depth = GTRIDiagram.boxSegmentPenetration
+                    ? GTRIDiagram.boxSegmentPenetration(box, screenPath[i - 1], screenPath[i])
+                    : GTRIDiagram.boxSegmentDistance(box, screenPath[i - 1], screenPath[i]) < 1e-12
+                      ? 0
+                      : null;
+                  if (depth !== null) {
+                    hit = true;
+                    carrierDepth = Math.min(carrierDepth, depth);
+                  }
+                }
+                if (hit) carrierCrossings++;
+              }
+              const labelEvidence = {
+                ambiguous: actuallyAmbiguous,
+                carrierCrossings,
+                carrierDepth,
+                fallback: !!entry.fallback,
+                before: originalChoice || {
+                  stage: entry.stage,
+                  wrapped: entry.wrapped,
+                  ambiguous: actuallyAmbiguous,
+                  screenEvidence: {
+                    own: ownBoxDistance,
+                    other: otherBoxDistance,
+                    crossingCount: carrierCrossings,
+                  },
+                },
+                box: entry.box,
+                own: entry.screenEvidence?.own,
+                other: entry.screenEvidence?.other,
+              };
               let minimum = Infinity,
                 witness = null;
               for (const [pathIndex, path] of paths.entries())
@@ -35161,6 +35254,7 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
                 rotation: entry.rotation || 0,
                 distance,
                 pathClearance: minimum,
+                ...labelEvidence,
               });
             }
             for (let i = 0; i < actualBoxes.length; i++)
@@ -35182,6 +35276,19 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
                 labels: timingLabels,
                 boundary: layout.boundary,
                 softBoundary: layout.softBoundary,
+                screenTargets: layout.screenTargets,
+                screenCarriers: layout.softBoundary.map((path) => path.map(toScreen)),
+                screenBox: (p, label) => {
+                  const at = toScreen(p),
+                    width = (label.screenWidth ?? label.width) * state.view.scale,
+                    height = (label.screenHeight ?? label.height) * state.view.scale;
+                  return {
+                    x0: at.x - width / 2,
+                    x1: at.x + width / 2,
+                    y0: at.y - height / 2,
+                    y1: at.y + height / 2,
+                  };
+                },
                 shortLeaders: true,
                 stageOneGrid: true,
                 vertices: layout.vertices,
@@ -35212,26 +35319,82 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
               ),
             };
           },
-          { variant, model }
+          { variant, model, nine: labelVariant.endsWith('09') }
         );
         const raw = path.join(
           artefactDirectory,
           `${variant.replace('×', 'x')}${model === 'klein' ? '-klein' : ''}.png`
         );
         await page.locator('#canvasWrap').screenshot({ path: raw });
-        records.push({ variant, model, ...result });
+        records.push({ variant: labelVariant, model, ...result });
       }
     }
-    const timings = records.map((row) => row.elapsed).sort((a, b) => a - b),
+    const defaultRecords = records.filter((row) => !row.variant.endsWith('09')),
+      timings = records.map((row) => row.elapsed).sort((a, b) => a - b),
       median = timings[Math.floor(timings.length / 2)],
       worst = timings.at(-1);
     const stageTotals = { stageOne: 0, stageFour: 0 };
-    for (const row of records)
+    for (const row of defaultRecords)
       for (const label of row.labels) {
         if (label.stage === 1) stageTotals.stageOne++;
         if (label.stage === 4) stageTotals.stageFour++;
       }
-    const diagnosticReport = { medianMs: median, worstMs: worst, reach: 2, records, stageTotals };
+    const comparison = {
+      beforeAmbiguous: records.reduce(
+        (total, row) => total + row.labels.filter((label) => label.before?.ambiguous).length,
+        0
+      ),
+      afterAmbiguous: records.reduce(
+        (total, row) => total + row.labels.filter((label) => label.ambiguous).length,
+        0
+      ),
+      beforeCrossings: records.reduce(
+        (total, row) =>
+          total +
+          row.labels.reduce(
+            (sum, label) => sum + (label.before?.screenEvidence?.crossingCount || 0),
+            0
+          ),
+        0
+      ),
+      afterCrossings: records.reduce(
+        (total, row) => total + row.labels.reduce((sum, label) => sum + label.carrierCrossings, 0),
+        0
+      ),
+      fallbacks: records.flatMap((row) =>
+        row.labels
+          .filter((label) => label.fallback)
+          .map((label) => `${row.variant}/${row.model}/${label.key}`)
+      ),
+      wrapped: records.reduce(
+        (total, row) => total + row.labels.filter((label) => label.wrapped).length,
+        0
+      ),
+      crossingIncreases: records.flatMap((row) =>
+        row.labels
+          .filter(
+            (label) => label.carrierCrossings > (label.before?.screenEvidence?.crossingCount || 0)
+          )
+          .map((label) => ({
+            variant: row.variant,
+            model: row.model,
+            key: label.key,
+            before: label.before.screenEvidence.crossingCount,
+            after: label.carrierCrossings,
+            edgeDepth: label.carrierDepth,
+            ambiguous: label.ambiguous,
+            fallback: label.fallback,
+          }))
+      ),
+    };
+    const diagnosticReport = {
+      medianMs: median,
+      worstMs: worst,
+      reach: 2,
+      records,
+      stageTotals,
+      comparison,
+    };
     fs.writeFileSync(
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify(diagnosticReport, null, 2)
@@ -35248,12 +35411,13 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
         }))
       )
     );
-    assert(timings.length === 14, 'all seven presets in both models');
+    assert(timings.length === 18, 'seven presets in both models and two special figures');
     assert(
       records.every((row) => row.labels.length === 6),
       'every automatic label is checked'
     );
     assert(median < 30, `placement median ${median} ms, worst ${worst} ms`);
+    assert(process.env.GITHUB_ACTIONS || worst < 60, `local placement worst ${worst} ms`);
     assert(stageTotals.stageOne >= 55, `stage-one count ${stageTotals.stageOne}/84`);
     assert(stageTotals.stageFour === 0, `stage-four count ${stageTotals.stageFour}/84`);
     // CI font metrics can choose a different feasible layout. Keep the stronger
@@ -35277,7 +35441,7 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
     };
     for (const row of records) {
       assert(
-        row.stages[1] >= baseline[`${row.variant}/${row.model}`],
+        row.variant.endsWith('09') || row.stages[1] >= baseline[`${row.variant}/${row.model}`],
         `${row.variant}/${row.model}: stage-one count regressed below the Round 139c baseline`
       );
       assert(
@@ -35286,7 +35450,26 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
       );
     }
     assert(!errors.length, errors.join(' | '));
-    const report = { medianMs: median, worstMs: worst, reach: 2, records, stageTotals };
+    assert(comparison.afterAmbiguous <= comparison.beforeAmbiguous, JSON.stringify(comparison));
+    const targetA = records
+      .find((row) => row.variant === 'UUU' && row.model === 'disk')
+      .labels.find((label) => label.key === 'measure-side0');
+    if (!process.env.HF_ROUND139E_BASELINE) {
+      assert(
+        targetA.before.ambiguous && (!targetA.ambiguous || targetA.fallback),
+        'UUU/Disk a must move to its own side or keep its documented original fallback'
+      );
+      const targetIII = records.find((row) => row.variant === 'III09' && row.model === 'disk');
+      assert(
+        targetIII.labels.every(
+          (label) => label.carrierCrossings <= (label.before?.screenEvidence?.crossingCount || 0)
+        ),
+        'III at 0.9 must not gain carrier crossings'
+      );
+    }
+    githubTestAnnotation('notice', 'Round 139e label comparison', JSON.stringify(comparison));
+    console.log('  Round 139e comparison:', JSON.stringify(comparison));
+    const report = { medianMs: median, worstMs: worst, reach: 2, records, stageTotals, comparison };
     fs.writeFileSync(path.join(artefactDirectory, 'report.json'), JSON.stringify(report, null, 2));
     console.log('  Round 139c:', JSON.stringify({ medianMs: median, worstMs: worst }));
     const text = await page.evaluate(

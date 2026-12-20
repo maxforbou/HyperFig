@@ -2377,8 +2377,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
-  function boxSegmentDistance(box, a, b) {
-    const cs = [
+  function boxSegmentDistance(box, a, b, suppliedCorners = null) {
+    const cs = suppliedCorners || [
       { x: box.x0, y: box.y0 },
       { x: box.x1, y: box.y0 },
       { x: box.x1, y: box.y1 },
@@ -2395,6 +2395,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
     }
     return best;
+  }
+  function boxSegmentPenetration(box, a, b, corners = null) {
+    if (
+      Math.max(a.x, b.x) < box.x0 ||
+      Math.min(a.x, b.x) > box.x1 ||
+      Math.max(a.y, b.y) < box.y0 ||
+      Math.min(a.y, b.y) > box.y1
+    )
+      return null;
+    if (boxSegmentDistance(box, a, b, corners) > 1e-12) return null;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      parameters = [0, 1];
+    for (const [start, delta, lower, upper, otherStart, otherLower, otherUpper, otherDelta] of [
+      [a.x, dx, box.x0, box.x1, a.y, box.y0, box.y1, dy],
+      [a.y, dy, box.y0, box.y1, a.x, box.x0, box.x1, dx],
+    ])
+      if (Math.abs(delta) > 1e-13)
+        for (const edge of [lower, upper]) {
+          const t = (edge - start) / delta,
+            q = otherStart + otherDelta * t;
+          if (t > 1e-10 && t < 1 - 1e-10 && q >= otherLower - 1e-10 && q <= otherUpper + 1e-10)
+            parameters.push(t);
+        }
+    parameters.sort((x, y) => x - y);
+    let best = Infinity;
+    for (let i = 0; i + 1 < parameters.length; i++) {
+      const t = (parameters[i] + parameters[i + 1]) / 2,
+        x = a.x + dx * t,
+        y = a.y + dy * t;
+      if (x < box.x0 - 1e-10 || x > box.x1 + 1e-10 || y < box.y0 - 1e-10 || y > box.y1 + 1e-10)
+        continue;
+      if (
+        Math.hypot(
+          dx * (parameters[i + 1] - parameters[i]),
+          dy * (parameters[i + 1] - parameters[i])
+        ) < 1e-11
+      )
+        continue;
+      best = Math.min(best, x - box.x0, box.x1 - x, y - box.y0, box.y1 - y);
+    }
+    return Number.isFinite(best) ? Math.max(0, best) : 0;
   }
   function boxDistance(a, b) {
     const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
@@ -2878,17 +2920,92 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           label.height
         ),
       }));
-    const centre =
-      input.centre ||
-      (() => {
-        const all = boundary.flat();
-        return all.length
-          ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
-              x: 0,
-              y: 0,
-            })
-          : { x: 0, y: 0 };
-      })();
+    const screenTargets = (input.screenTargets || []).map((target) => ({
+        ...target,
+        track: target.path?.length > 1 ? indexSampledPaths([target.path]).tracks[0] : null,
+      })),
+      screenCarriers = indexSampledPaths(input.screenCarriers || []).tracks,
+      screenMetricCache = new WeakMap(),
+      screenMetrics = (label, p) => {
+        const target = screenTargets.find((candidate) => candidate.key === label.targetKey);
+        if (!target || !input.screenBox || label.allowOutside || label.position) return null;
+        let cached = screenMetricCache.get(label);
+        if (!cached) {
+          cached = new Map();
+          screenMetricCache.set(label, cached);
+        }
+        const cacheKey = `${p.x},${p.y}`;
+        if (cached.has(cacheKey)) return cached.get(cacheKey);
+        const box = input.screenBox(p, label),
+          corners = [
+            { x: box.x0, y: box.y0 },
+            { x: box.x1, y: box.y0 },
+            { x: box.x1, y: box.y1 },
+            { x: box.x0, y: box.y1 },
+          ],
+          toTrack = (track) => {
+            let best = Infinity;
+            if (track)
+              for (const segment of track.segments)
+                best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+            return best;
+          },
+          toVertex = (at) =>
+            at ? boxDistance(box, { x0: at.x, x1: at.x, y0: at.y, y1: at.y }) : Infinity;
+        let own =
+            target.kind === 'angle'
+              ? Math.min(toTrack(target.track), toVertex(target.at))
+              : toTrack(target.track),
+          other = Infinity,
+          otherKey = null,
+          crossingCount = 0,
+          nearestEdge = Infinity;
+        for (const candidate of screenTargets) {
+          if (candidate.key === target.key || candidate.kind !== target.kind) continue;
+          const distance =
+            target.kind === 'angle'
+              ? Math.min(toTrack(candidate.track), toVertex(candidate.at))
+              : toTrack(candidate.track);
+          if (distance < other) {
+            other = distance;
+            otherKey = candidate.key;
+          }
+        }
+        for (const track of screenCarriers) {
+          if (track.x1 < box.x0 || track.x0 > box.x1 || track.y1 < box.y0 || track.y0 > box.y1)
+            continue;
+          let trackDepth = Infinity;
+          for (const segment of track.segments) {
+            const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
+            if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+          }
+          if (trackDepth !== Infinity) {
+            crossingCount++;
+            nearestEdge = Math.min(nearestEdge, trackDepth);
+          }
+        }
+        const metrics = {
+          own,
+          other,
+          otherKey,
+          crossingCount,
+          nearestEdge,
+          ambiguous: own > other + 1e-6,
+        };
+        cached.set(cacheKey, metrics);
+        return metrics;
+      },
+      centre =
+        input.centre ||
+        (() => {
+          const all = boundary.flat();
+          return all.length
+            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+                x: 0,
+                y: 0,
+              })
+            : { x: 0, y: 0 };
+        })();
     const labels = (input.labels || []).filter(
       (l) =>
         l.visible !== false &&
@@ -2902,6 +3019,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const positions = {};
     const boxes = {};
     const placed = [];
+    let scoreAmbiguity = false,
+      scoreCarrier = false;
+    const betterCandidate = (a, b) => {
+      const stage = a.stage - b.stage;
+      if (stage) return stage;
+      if (scoreCarrier) {
+        const crossings =
+          (a.screenEvidence?.crossingCount || 0) - (b.screenEvidence?.crossingCount || 0);
+        if (crossings) return crossings;
+        const depth =
+          (a.screenEvidence?.nearestEdge ?? Infinity) - (b.screenEvidence?.nearestEdge ?? Infinity);
+        if (depth) return depth;
+      }
+      return targetDistance(a.label, a.p) - targetDistance(b.label, b.p) || b.value - a.value;
+    };
     const evaluate = (label, p, prior, outside, stage = 1, relaxReach = false) => {
       const box = labelBox(p, label.width, label.height),
         deny = (result, reason, obstacle = null) => {
@@ -2991,6 +3123,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         outside,
         stage,
         softContacts,
+        ambiguous: false,
+        screenEvidence: null,
         value:
           clearance -
           Math.min(clearance / 2, softContacts * label.gap * 0.05) +
@@ -3252,12 +3386,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         if (stage === 1 && input.stageOneGrid && !deferDenseGrid && !item.denseGrid) {
           const generated = item.cache.get(stage) || [];
           generated.push(...globalCandidates(item.variants[0], generated, false, false, true));
-          generated.sort(
-            (a, b) =>
-              a.stage - b.stage ||
-              targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
-              b.value - a.value
-          );
+          generated.sort(betterCandidate);
           item.denseGrid = true;
           item.cache.set(stage, generated);
         }
@@ -3274,12 +3403,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               false
             )
           );
-        generated.sort(
-          (a, b) =>
-            a.stage - b.stage ||
-            targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
-            b.value - a.value
-        );
+        generated.sort(betterCandidate);
         item.cache.set(stage, generated);
       }
       return [...item.cache.values()].flat().filter((candidate) => candidate.stage <= maximumStage);
@@ -3302,7 +3426,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       boxes[original.key] = chosen.box;
       placed.push({ label: original, ...chosen });
     }
-    const recoveryAttempts = [];
+    const recoveryAttempts = [],
+      fallback139c = new Map();
     const leaderFor = (entry) => {
         if (entry.stage !== 4 || entry.custom) return null;
         const label = entry.label,
@@ -3348,18 +3473,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       },
       recover = (maximumStage, relaxReach = false, nearbyOnly = false, deferDenseGrid = false) => {
         const sets = allCandidates
-          .map((item) => ({
-            ...item,
-            candidates: candidatesToStage(item, maximumStage, deferDenseGrid)
+          .map((item) => {
+            let candidates = candidatesToStage(item, maximumStage, deferDenseGrid)
               .concat(
                 relaxReach
                   ? globalCandidates({ ...item.variants.at(-1), stage: 4 }, [], true, nearbyOnly)
                   : []
               )
-              .sort(
-                (a, b) =>
-                  a.stage - b.stage || targetDistance(a.label, a.p) - targetDistance(b.label, b.p)
-              )
+              .sort(betterCandidate)
               .slice(0, maximumStage === 4 ? Infinity : 80)
               .map((candidate) => ({
                 ...evaluate(
@@ -3377,8 +3498,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 relaxedReach: candidate.relaxedReach,
                 rotation: candidate.rotation,
               }))
-              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate)),
-          }))
+              .filter((candidate) => candidate.value >= 0 && leaderAllowed(candidate))
+              .map((candidate) => {
+                if (!scoreAmbiguity && !scoreCarrier) return candidate;
+                const screenEvidence = screenMetrics(candidate.label, candidate.p);
+                return { ...candidate, screenEvidence, ambiguous: !!screenEvidence?.ambiguous };
+              });
+            if (scoreAmbiguity) {
+              candidates = candidates.filter((candidate) => !candidate.ambiguous);
+              // No new search for this label. Reinsert only its unmodified
+              // original candidate, with its original stage, size and wrapping.
+              if (!candidates.length && fallback139c.has(item.original.key))
+                candidates = [{ ...fallback139c.get(item.original.key), fallback: true }];
+            }
+            return { ...item, candidates };
+          })
           .filter((item) => item.candidates.length);
         if (sets.length !== allCandidates.length) {
           recoveryAttempts.push({ maximumStage, relaxReach, infeasible: true });
@@ -3493,14 +3627,67 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         });
         return solution ? selected : null;
       };
-    let recovered = recover(1, false, false, true);
-    for (let stage = 1; stage <= 4 && !recovered; stage++) recovered = recover(stage);
-
-    // Generate the final exterior-leader fallback once. Its broader grid still requires
-    // containment and non-overlap. Its final exterior fallback may relax only the
-    // local-proximity preference; the tests independently measure actual distance.
-    if (!recovered) recovered = recover(4, true, true);
-    if (!recovered) recovered = recover(4, true);
+    const runRecovery = (maximumStage = 4) => {
+      let result = recover(1, false, false, true);
+      for (let stage = 1; !result && stage <= maximumStage; stage++) result = recover(stage);
+      if (maximumStage === 4 && !result) result = recover(4, true, true);
+      if (maximumStage === 4 && !result) result = recover(4, true);
+      return result;
+    };
+    let recovered = runRecovery();
+    for (const entry of recovered || []) {
+      const screenEvidence = screenMetrics(entry.label, entry.p);
+      fallback139c.set(entry.label.key, {
+        ...entry,
+        screenEvidence,
+        ambiguous: !!screenEvidence?.ambiguous,
+      });
+    }
+    if (fallback139c.size) recovered = [...fallback139c.values()];
+    // Refining an existing selection does not create candidates or fallback stages.
+    // Apply it only to 139c's automatic name-value layout, not custom label cases.
+    scoreAmbiguity = Boolean(
+      input.stageOneGrid &&
+      fallback139c.size &&
+      [...fallback139c.values()].some((entry) => entry.ambiguous)
+    );
+    scoreCarrier = Boolean(
+      input.stageOneGrid &&
+      fallback139c.size &&
+      [...fallback139c.values()].some((entry) => entry.screenEvidence?.crossingCount)
+    );
+    if (recovered && (scoreAmbiguity || scoreCarrier)) {
+      const maximumStage = [...fallback139c.values()].reduce(
+        (highest, entry) => Math.max(highest, entry.stage || 1),
+        1
+      );
+      const originalStages = [1, 2, 3, 4].map(
+        (stage) => [...fallback139c.values()].filter((entry) => entry.stage === stage).length
+      );
+      const stageOne = originalStages[0];
+      const improved = runRecovery(maximumStage);
+      if (improved)
+        for (const entry of improved) {
+          if (entry.fallback && fallback139c.has(entry.label.key)) {
+            const original = fallback139c.get(entry.label.key);
+            entry.screenEvidence = original.screenEvidence;
+            entry.ambiguous = original.ambiguous;
+          }
+        }
+      const crossingsOf = (choices) =>
+          choices.reduce((total, entry) => total + (entry.screenEvidence?.crossingCount || 0), 0),
+        originalCrossings = crossingsOf([...fallback139c.values()]);
+      // An infeasible refinement, a new stage 4, a lower stage-one floor or more
+      // carrier crossings all return the entire original packing, never a mixture
+      // that might have duplicate centres or new label collisions.
+      if (
+        improved &&
+        improved.filter((entry) => entry.stage === 1).length >= Math.min(55, stageOne) &&
+        improved.filter((entry) => entry.stage === 4).length <= originalStages[3] &&
+        crossingsOf(improved) <= originalCrossings
+      )
+        recovered = improved;
+    }
     if (recovered)
       for (const entry of recovered) {
         positions[entry.label.key] = entry.p;
@@ -3515,12 +3702,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       crossings,
       boundary,
       softBoundary,
+      screenTargets,
       chartBoundary: charts.map((chart) => ({
         key: chart.key,
         paths: boundary.map((path) => path.map(chart.map)),
       })),
       diagnostics: {
         recovered: !!recovered,
+        originalStages: [...fallback139c.values()].map((entry) => entry.stage),
+        originalChoices: Object.fromEntries(
+          [...fallback139c.values()].map((entry) => [entry.label.key, entry])
+        ),
+        fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
+        ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
+        crossings: placed
+          .filter((entry) => entry.screenEvidence?.crossingCount)
+          .map((entry) => ({
+            key: entry.label.key,
+            count: entry.screenEvidence.crossingCount,
+            edgeDepth: entry.screenEvidence.nearestEdge,
+          })),
         stageOneRejections,
         recoveryAttempts,
         candidates: allCandidates.map((item) => ({
@@ -3728,6 +3929,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     labelBox,
     boxesOverlap,
     boxSegmentDistance,
+    boxSegmentPenetration,
     placementGeoSamples,
     diskCarrierTangent,
   };
