@@ -32401,10 +32401,55 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
           const canvas = measurementLabelPoint(m, measureData(m), state.view.model, false),
             x = Number(parsed[i][1]),
             y = Number(parsed[i][2]);
-          if (Math.hypot(x - canvas.x, y - canvas.y) > 1e-6)
+          const data = measureData(m),
+            paper = gtriLabelLayout(m, data, true),
+            entry = paper.placed.find((item) => item.label.key === m.partKey);
+          if (!entry) throw Error(`${cname}/${m.partKey}: missing paper placement`);
+          if (entry.pinned && Math.hypot(x - canvas.x, y - canvas.y) > 1e-6)
             throw Error(
-              `${cname}/${m.partKey}: canvas ${JSON.stringify(canvas)} != export ${JSON.stringify({ x, y })}`
+              `${cname}/${m.partKey}: pinned canvas ${JSON.stringify(canvas)} != export ${JSON.stringify({ x, y })}`
             );
+          if (
+            !!entry.pinned !== !!paper.diagnostics.pinned?.includes(m.partKey) ||
+            (!entry.pinned && !paper.diagnostics.unpinned?.includes(m.partKey))
+          )
+            throw Error(`${cname}/${m.partKey}: inconsistent paper diagnostics`);
+          if (entry.value < 0 || !Number.isFinite(entry.value))
+            throw Error(`${cname}/${m.partKey}: unsafe paper placement`);
+          const paperBox =
+            state.view.model === 'klein' ? entry.box.modelBoxes?.[0]?.box || entry.box : entry.box;
+          if (
+            Number.isFinite(data.value) &&
+            [
+              [paperBox.x0, paperBox.y0],
+              [paperBox.x0, paperBox.y1],
+              [paperBox.x1, paperBox.y0],
+              [paperBox.x1, paperBox.y1],
+            ].some(([qx, qy]) => Math.hypot(qx, qy) > 1 + 1e-8)
+          )
+            throw Error(`${cname}/${m.partKey}: paper box outside disk`);
+          const paperPaths =
+              state.view.model === 'klein'
+                ? paper.chartBoundary.find((chart) => chart.key === 'klein').paths
+                : paper.boundary,
+            paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2);
+          for (const path of paperPaths)
+            for (let j = 1; j < path.length; j++) {
+              const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
+              if (entry.stage < 4 && distance < paperGap - 1e-12)
+                throw Error(
+                  `${cname}/${m.partKey}: paper path collision ${JSON.stringify({ distance, paperGap, model: state.view.model, stage: entry.stage, pinned: entry.pinned, p: entry.p, box: paperBox, value: entry.value, a: path[j - 1], b: path[j] })}`
+                );
+            }
+          for (const other of paper.placed)
+            if (entry.label.key < other.label.key) {
+              const otherBox =
+                state.view.model === 'klein'
+                  ? other.box.modelBoxes?.[0]?.box || other.box
+                  : other.box;
+              if (GTRIDiagram.boxesOverlap(paperBox, otherBox))
+                throw Error(`${cname}/${m.partKey}: paper overlap with ${other.label.key}`);
+            }
           if (
             (state.view.model === 'disk' || state.view.model === 'klein') &&
             Math.hypot(x, y) >= 1 + 1e-9 &&
@@ -32418,6 +32463,9 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
           key: m.partKey,
           canvas: measurementLabelPoint(m, measureData(m), state.view.model, false),
           exported: { x: Number(parsed[i][1]), y: Number(parsed[i][2]) },
+          pinned: !!gtriLabelLayout(m, measureData(m), true).placed.find(
+            (entry) => entry.label.key === m.partKey
+          )?.pinned,
         }));
       };
       for (const [pattern, given, crossed, right] of cases) {
@@ -32541,6 +32589,18 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
       'plain/crossed PNG fill pixel mismatch: ' + JSON.stringify(report.fills)
     );
     console.log('  Round 128b fill evidence:', JSON.stringify(report.fills));
+    const pinned = report.results.reduce(
+        (sum, result) => sum + result.labels.filter((label) => label.pinned).length,
+        0
+      ),
+      unpinned = report.results.reduce((sum, result) => sum + result.labels.length, 0) - pinned;
+    assert(pinned + unpinned === 960, 'all four model and width-mode label centres are checked');
+    console.log('  Round 140 TikZ centre placements:', JSON.stringify({ pinned, unpinned }));
+    githubTestAnnotation(
+      'notice',
+      'Round 140 TikZ centre placements',
+      JSON.stringify({ pinned, unpinned })
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
