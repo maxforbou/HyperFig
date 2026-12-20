@@ -539,12 +539,13 @@
       { x: box.x1, y: box.y1 },
       { x: box.x0, y: box.y1 },
     ];
-    if (cs.some((q) => pointSegmentDistance(q, a, b) < 1e-12)) return 0;
+    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
+    if (distances.some((distance) => distance < 1e-12)) return 0;
     for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
     const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
     if (inside(a) || inside(b)) return 0;
     let best = Infinity;
-    for (const q of cs) best = Math.min(best, pointSegmentDistance(q, a, b));
+    for (const distance of distances) best = Math.min(best, distance);
     for (let i = 0; i < 4; i++) {
       best = Math.min(best, pointSegmentDistance(a, cs[i], cs[(i + 1) % 4]));
       best = Math.min(best, pointSegmentDistance(b, cs[i], cs[(i + 1) % 4]));
@@ -1098,18 +1099,29 @@
             { x: box.x1, y: box.y1 },
             { x: box.x0, y: box.y1 },
           ],
-          toTrack = (track) => {
-            let best = Infinity;
-            if (track)
-              for (const segment of track.segments)
-                best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+          toTrack = (track, bestSoFar = Infinity) => {
+            if (!track) return bestSoFar;
+            // A track farther than the best competitor cannot change the minimum.
+            // This bound skips arithmetic only; it never rejects a label candidate.
+            const outsideX = Math.max(track.x0 - box.x1, box.x0 - track.x1, 0),
+              outsideY = Math.max(track.y0 - box.y1, box.y0 - track.y1, 0);
+            if (Math.hypot(outsideX, outsideY) >= bestSoFar) return bestSoFar;
+            let best = bestSoFar;
+            for (const segment of track.segments) {
+              if (best < Infinity) {
+                const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
+                  y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                if (x * x + y * y >= best * best) continue;
+              }
+              best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+            }
             return best;
           },
           toVertex = (at) =>
             at ? boxDistance(box, { x0: at.x, x1: at.x, y0: at.y, y1: at.y }) : Infinity;
         let own =
             target.kind === 'angle'
-              ? Math.min(toTrack(target.track), toVertex(target.at))
+              ? Math.min(toTrack(target.track, toVertex(target.at)), toVertex(target.at))
               : toTrack(target.track),
           other = Infinity,
           otherKey = null,
@@ -1119,8 +1131,8 @@
           if (candidate.key === target.key || candidate.kind !== target.kind) continue;
           const distance =
             target.kind === 'angle'
-              ? Math.min(toTrack(candidate.track), toVertex(candidate.at))
-              : toTrack(candidate.track);
+              ? Math.min(toTrack(candidate.track, other), toVertex(candidate.at))
+              : toTrack(candidate.track, other);
           if (distance < other) {
             other = distance;
             otherKey = candidate.key;
