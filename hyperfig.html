@@ -3906,7 +3906,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             q.y <= domainBox.y1 + 1e-10
           )
             return deny({ p, box, outside, stage, value: -1e8 }, 'vertex');
-        const gap = stage === 4 ? 1e-10 : input.stageOneGrid ? 1e-7 : label.gap || 0;
+        const ordinaryGap = input.stageOneGrid
+            ? Math.max(1e-7, (input.pathGapPx || 0) / state.view.scale)
+            : label.gap || 0,
+          gap = stage === 4 ? 1e-10 : ordinaryGap;
         for (const [trackIndex, track] of domain.tracks.entries()) {
           if (
             track.x1 < domainBox.x0 - gap ||
@@ -4201,7 +4204,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               append({ x, y });
       return candidates;
     };
-    const allCandidates = order
+    let allCandidates = order
       .filter((label) => !label.position)
       .map((original) => ({
         original,
@@ -4261,6 +4264,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       boxes[original.key] = chosen.box;
       placed.push({ label: original, ...chosen });
     }
+    // Preferred centres (the TikZ export passes the screen layout): keep a label there when
+    // its own-size box passes every placement check; search afresh only for those that fail.
+    const pinned = [],
+      unpinned = [];
+    for (const item of allCandidates) {
+      const preferred = input.preferred?.[item.original.key];
+      if (!preferred) continue;
+      const label = variant(
+          item.original,
+          preferred.stage || 1,
+          preferred.fontScale ?? 1,
+          preferred.wrapped ?? false
+        ),
+        entry = evaluate(
+          label,
+          preferred.p,
+          placed.map((other) => other.box),
+          false,
+          label.stage
+        );
+      if (entry.value < 0 || placed.some((other) => boxesOverlapInModels(entry.box, other.box))) {
+        unpinned.push(item.original.key);
+        continue;
+      }
+      const chosen = {
+        ...entry,
+        label,
+        stage: label.stage,
+        fontScale: label.fontScale,
+        wrapped: label.wrapped,
+        leader: preferred.leader
+          ? [preferred.leader[0], boxEdgeToward(entry.box, preferred.leader[0])]
+          : null,
+        pinned: true,
+      };
+      positions[item.original.key] = chosen.p;
+      boxes[item.original.key] = chosen.box;
+      placed.push(chosen);
+      pinned.push(item.original.key);
+    }
+    if (pinned.length)
+      allCandidates = allCandidates.filter((item) => !pinned.includes(item.original.key));
     const recoveryAttempts = [],
       fallback139c = new Map();
     const leaderFor = (entry) => {
@@ -4473,6 +4518,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       recovered?.some((entry) => entry.ambiguous || entry.screenEvidence?.crossingCount)
     );
     if (recovered && scoreReview) {
+      const ambiguityBudget = 41;
+      let ambiguousTotal = recovered.filter((entry) => entry.ambiguous).length;
       for (const item of allCandidates) {
         const original = originalChoices.get(item.original.key);
         if (
@@ -4482,9 +4529,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           original.stage === 4
         )
           continue;
-        const occupied = [...fallback139c.values()]
-            .filter((entry) => entry.label.key !== item.original.key)
-            .map((entry) => entry.box),
+        const originalEvidence = original.screenEvidence;
+        if (!original.ambiguous && !originalEvidence?.crossingCount) continue;
+        const occupied = [
+            ...fixedBoxes,
+            ...[...fallback139c.values()]
+              .filter((entry) => entry.label.key !== item.original.key)
+              .map((entry) => entry.box),
+          ],
           alternatives = [
             original,
             ...[...item.cache.values()]
@@ -4516,17 +4568,34 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 screenEvidence: screenMetrics(candidate.label, candidate.p),
               };
             })
-            .filter((candidate) => candidate?.screenEvidence && !candidate.screenEvidence.ambiguous)
+            .filter((candidate) => {
+              if (!candidate?.screenEvidence) return false;
+              const evidence = candidate.screenEvidence,
+                crossing = evidence.crossingCount < originalEvidence.crossingCount,
+                clearer =
+                  evidence.crossingCount === originalEvidence.crossingCount &&
+                  Number(!!evidence.ambiguous) < Number(!!original.ambiguous);
+              // Crossings can be reduced by choosing an imperfect but still admissible
+              // neighbour. Keep that trade within the whole-layout ambiguity budget.
+              return (
+                (crossing || clearer) &&
+                (!evidence.ambiguous || original.ambiguous || ambiguousTotal < ambiguityBudget)
+              );
+            })
             .sort(
               (a, b) =>
                 a.screenEvidence.crossingCount - b.screenEvidence.crossingCount ||
+                Number(!!a.screenEvidence.ambiguous) - Number(!!b.screenEvidence.ambiguous) ||
                 a.screenEvidence.nearestEdge - b.screenEvidence.nearestEdge ||
                 targetDistance(a.label, a.p) - targetDistance(b.label, b.p) ||
                 b.value - a.value
             );
         let chosen = alternatives[0] || null;
         if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
-        if (chosen) fallback139c.set(item.original.key, chosen);
+        if (chosen) {
+          ambiguousTotal += Number(!!chosen.ambiguous) - Number(!!original.ambiguous);
+          fallback139c.set(item.original.key, chosen);
+        }
       }
       recovered = allCandidates.map((item) => fallback139c.get(item.original.key));
     }
@@ -4554,6 +4623,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         originalStages: [...originalChoices.values()].map((entry) => entry.stage),
         originalChoices: Object.fromEntries(originalChoices),
         fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
+        pinned,
+        unpinned,
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed
           .filter((entry) => entry.screenEvidence?.crossingCount)
@@ -25298,13 +25369,16 @@ function gtriLabelLayout(o, d, tex) {
       arcRadius: data.arcRadius,
       arc: data.arc?.[0] || null,
       path: data.path,
-      width: Math.max(metrics.width, paperMetrics.width),
-      height: Math.max(metrics.height, paperMetrics.height),
+      // Each output is searched at its own size: the 3 cm paper disk makes text about four
+      // times larger relative to the disk than the screen does, and reserving the paper box on
+      // screen left no room beside the sides.
+      width: metrics.width,
+      height: metrics.height,
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
       screenWidth: screenMetrics.width,
       screenHeight: screenMetrics.height,
-      gap: Math.max((0.6 * 96) / 25.4 / scale, (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2)),
+      gap: (0.6 * 96) / 25.4 / scale,
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
       allowOutside: data.value === Infinity,
@@ -25323,8 +25397,8 @@ function gtriLabelLayout(o, d, tex) {
         return {
           fontScale,
           wrapped,
-          width: Math.max(screen.width, paper.width),
-          height: Math.max(screen.height, paper.height),
+          width: screen.width,
+          height: screen.height,
           paperWidth: paper.width,
           paperHeight: paper.height,
           screenWidth: screen.width,
@@ -25374,8 +25448,27 @@ function gtriLabelLayout(o, d, tex) {
       softBoundary,
       bounded,
     });
-  let cached = gtriLabelPlacementCaches.get(controller);
-  if (!cached || cached.key !== key) {
+  // The export keeps each label where the screen shows it whenever its paper-size box fits
+  // there; only labels that do not fit at paper size are placed afresh.
+  let preferred = null;
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false);
+    preferred = {};
+    for (const entry of screen?.placed || [])
+      if (!entry.custom && !entry.label.position)
+        preferred[entry.label.key] = {
+          p: entry.p,
+          stage: entry.stage,
+          fontScale: entry.fontScale,
+          wrapped: entry.wrapped,
+          leader: entry.leader || null,
+        };
+  }
+  const cacheKey = preferred ? JSON.stringify({ key, preferred }) : key;
+  let perMode = gtriLabelPlacementCaches.get(controller);
+  if (!perMode) gtriLabelPlacementCaches.set(controller, (perMode = {}));
+  let cached = perMode[tex ? 'paper' : 'screen'];
+  if (!cached || cached.key !== cacheKey) {
     const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
       carrierCrossings = [],
       carriers = [0, 1, 2].map((i) => {
@@ -25392,13 +25485,14 @@ function gtriLabelLayout(o, d, tex) {
           carrierCrossings.push(q);
       }
     cached = {
-      key,
+      key: cacheKey,
       layout: GTRIDiagram.placeLabels({
         crossed: !!controller.crossed,
         clipToBoundary: bounded,
         bounded,
         shortLeaders: stageOneGrid,
         stageOneGrid,
+        pathGapPx: 0.05,
         skipPathCrossings: true,
         charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
         labels,
@@ -25411,9 +25505,10 @@ function gtriLabelLayout(o, d, tex) {
         })),
         screenCarriers: softBoundary.map((path) => path.map(toScreen)),
         screenBox: (p, label) => {
+          // The searched size in screen pixels (paper boxes scaled alike for TikZ).
           const at = toScreen(p),
-            width = (label.screenWidth ?? label.width) * state.view.scale,
-            height = (label.screenHeight ?? label.height) * state.view.scale;
+            width = label.width * state.view.scale,
+            height = label.height * state.view.scale;
           return {
             x0: at.x - width / 2,
             x1: at.x + width / 2,
@@ -25423,45 +25518,10 @@ function gtriLabelLayout(o, d, tex) {
         },
         vertices,
         crossings: [],
+        preferred,
       }),
     };
-    gtriLabelPlacementCaches.set(controller, cached);
-  }
-  // One conservative search owns both views. It uses the larger of the actual canvas and
-  // paper extents, then returns each output's true box at the very same model centre.
-  if (tex) {
-    const screen = gtriLabelLayout(o, d, false),
-      positions = { ...screen.positions },
-      boxes = {};
-    for (const entry of screen.placed) {
-      const centre = positions[entry.label.key];
-      if (centre)
-        boxes[entry.label.key] = GTRIDiagram.labelBox(
-          centre,
-          entry.label.paperWidth,
-          entry.label.paperHeight
-        );
-    }
-    return {
-      ...screen,
-      positions,
-      boxes,
-      placed: screen.placed.map((entry) =>
-        boxes[entry.label.key]
-          ? {
-              ...entry,
-              p: positions[entry.label.key],
-              box: boxes[entry.label.key],
-              leader: entry.leader
-                ? [
-                    entry.leader[0],
-                    GTRIDiagram.boxEdgeToward(boxes[entry.label.key], entry.leader[0]),
-                  ]
-                : null,
-            }
-          : entry
-      ),
-    };
+    perMode[tex ? 'paper' : 'screen'] = cached;
   }
   return cached.layout;
 }
