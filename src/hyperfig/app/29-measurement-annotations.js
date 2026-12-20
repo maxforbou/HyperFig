@@ -509,10 +509,26 @@ function gtriLabelLayout(o, d, tex) {
       softBoundary,
       bounded,
     });
+  // The export keeps each label where the screen shows it whenever its paper-size box fits
+  // there; only labels that do not fit at paper size are placed afresh.
+  let preferred = null;
+  if (tex) {
+    const screen = gtriLabelLayout(o, d, false);
+    preferred = {};
+    for (const entry of screen?.placed || [])
+      if (!entry.custom && !entry.label.position)
+        preferred[entry.label.key] = {
+          p: entry.p,
+          stage: entry.stage,
+          fontScale: entry.fontScale,
+          wrapped: entry.wrapped,
+        };
+  }
+  const cacheKey = preferred ? JSON.stringify({ key, preferred }) : key;
   let perMode = gtriLabelPlacementCaches.get(controller);
   if (!perMode) gtriLabelPlacementCaches.set(controller, (perMode = {}));
   let cached = perMode[tex ? 'paper' : 'screen'];
-  if (!cached || cached.key !== key) {
+  if (!cached || cached.key !== cacheKey) {
     const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
       carrierCrossings = [],
       carriers = [0, 1, 2].map((i) => {
@@ -529,7 +545,7 @@ function gtriLabelLayout(o, d, tex) {
           carrierCrossings.push(q);
       }
     cached = {
-      key,
+      key: cacheKey,
       layout: GTRIDiagram.placeLabels({
         crossed: !!controller.crossed,
         clipToBoundary: bounded,
@@ -561,6 +577,7 @@ function gtriLabelLayout(o, d, tex) {
         },
         vertices,
         crossings: [],
+        preferred,
       }),
     };
     perMode[tex ? 'paper' : 'screen'] = cached;

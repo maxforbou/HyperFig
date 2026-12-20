@@ -1523,7 +1523,7 @@
               append({ x, y });
       return candidates;
     };
-    const allCandidates = order
+    let allCandidates = order
       .filter((label) => !label.position)
       .map((original) => ({
         original,
@@ -1583,6 +1583,45 @@
       boxes[original.key] = chosen.box;
       placed.push({ label: original, ...chosen });
     }
+    // Preferred centres (the TikZ export passes the screen layout): keep a label there when
+    // its own-size box passes every placement check; search afresh only for those that fail.
+    const pinned = [],
+      unpinned = [];
+    for (const item of allCandidates) {
+      const preferred = input.preferred?.[item.original.key];
+      if (!preferred) continue;
+      const label = variant(
+          item.original,
+          preferred.stage || 1,
+          preferred.fontScale ?? 1,
+          preferred.wrapped ?? false
+        ),
+        entry = evaluate(
+          label,
+          preferred.p,
+          placed.map((other) => other.box),
+          false,
+          label.stage
+        );
+      if (entry.value < 0 || placed.some((other) => boxesOverlapInModels(entry.box, other.box))) {
+        unpinned.push(item.original.key);
+        continue;
+      }
+      const chosen = {
+        ...entry,
+        label: item.original,
+        stage: label.stage,
+        fontScale: label.fontScale,
+        wrapped: label.wrapped,
+        pinned: true,
+      };
+      positions[item.original.key] = chosen.p;
+      boxes[item.original.key] = chosen.box;
+      placed.push(chosen);
+      pinned.push(item.original.key);
+    }
+    if (pinned.length)
+      allCandidates = allCandidates.filter((item) => !pinned.includes(item.original.key));
     const recoveryAttempts = [],
       fallback139c = new Map();
     const leaderFor = (entry) => {
@@ -1876,6 +1915,8 @@
         originalStages: [...originalChoices.values()].map((entry) => entry.stage),
         originalChoices: Object.fromEntries(originalChoices),
         fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
+        pinned,
+        unpinned,
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed
           .filter((entry) => entry.screenEvidence?.crossingCount)
