@@ -430,13 +430,16 @@ function gtriLabelLayout(o, d, tex) {
       arcRadius: data.arcRadius,
       arc: data.arc?.[0] || null,
       path: data.path,
-      width: Math.max(metrics.width, paperMetrics.width),
-      height: Math.max(metrics.height, paperMetrics.height),
+      // Each output is searched at its own size: the 3 cm paper disk makes text about four
+      // times larger relative to the disk than the screen does, and reserving the paper box on
+      // screen left no room beside the sides.
+      width: metrics.width,
+      height: metrics.height,
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
       screenWidth: screenMetrics.width,
       screenHeight: screenMetrics.height,
-      gap: Math.max((0.6 * 96) / 25.4 / scale, (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2)),
+      gap: (0.6 * 96) / 25.4 / scale,
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,
       allowOutside: data.value === Infinity,
@@ -455,8 +458,8 @@ function gtriLabelLayout(o, d, tex) {
         return {
           fontScale,
           wrapped,
-          width: Math.max(screen.width, paper.width),
-          height: Math.max(screen.height, paper.height),
+          width: screen.width,
+          height: screen.height,
           paperWidth: paper.width,
           paperHeight: paper.height,
           screenWidth: screen.width,
@@ -506,7 +509,9 @@ function gtriLabelLayout(o, d, tex) {
       softBoundary,
       bounded,
     });
-  let cached = gtriLabelPlacementCaches.get(controller);
+  let perMode = gtriLabelPlacementCaches.get(controller);
+  if (!perMode) gtriLabelPlacementCaches.set(controller, (perMode = {}));
+  let cached = perMode[tex ? 'paper' : 'screen'];
   if (!cached || cached.key !== key) {
     const vertices = area ? resolve(area.id).points.filter((q) => H.abs(q) < 1 - 1e-8) : [],
       carrierCrossings = [],
@@ -543,9 +548,10 @@ function gtriLabelLayout(o, d, tex) {
         })),
         screenCarriers: softBoundary.map((path) => path.map(toScreen)),
         screenBox: (p, label) => {
+          // The searched size in screen pixels (paper boxes scaled alike for TikZ).
           const at = toScreen(p),
-            width = (label.screenWidth ?? label.width) * state.view.scale,
-            height = (label.screenHeight ?? label.height) * state.view.scale;
+            width = label.width * state.view.scale,
+            height = label.height * state.view.scale;
           return {
             x0: at.x - width / 2,
             x1: at.x + width / 2,
@@ -557,43 +563,7 @@ function gtriLabelLayout(o, d, tex) {
         crossings: [],
       }),
     };
-    gtriLabelPlacementCaches.set(controller, cached);
-  }
-  // One conservative search owns both views. It uses the larger of the actual canvas and
-  // paper extents, then returns each output's true box at the very same model centre.
-  if (tex) {
-    const screen = gtriLabelLayout(o, d, false),
-      positions = { ...screen.positions },
-      boxes = {};
-    for (const entry of screen.placed) {
-      const centre = positions[entry.label.key];
-      if (centre)
-        boxes[entry.label.key] = GTRIDiagram.labelBox(
-          centre,
-          entry.label.paperWidth,
-          entry.label.paperHeight
-        );
-    }
-    return {
-      ...screen,
-      positions,
-      boxes,
-      placed: screen.placed.map((entry) =>
-        boxes[entry.label.key]
-          ? {
-              ...entry,
-              p: positions[entry.label.key],
-              box: boxes[entry.label.key],
-              leader: entry.leader
-                ? [
-                    entry.leader[0],
-                    GTRIDiagram.boxEdgeToward(boxes[entry.label.key], entry.leader[0]),
-                  ]
-                : null,
-            }
-          : entry
-      ),
-    };
+    perMode[tex ? 'paper' : 'screen'] = cached;
   }
   return cached.layout;
 }
