@@ -407,6 +407,7 @@ function gtriLabelLayout(o, d, tex) {
       font = annotationPaint(x).labelSize || 12,
       metrics = gtriTextMetrics(x, custom, data, font, scale),
       paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2),
+      screenMetrics = gtriTextMetrics(x, custom, data, font, state.view.scale),
       position = x.labelOffset
         ? (() => {
             const f = measurementLabelFrame(x, data);
@@ -433,8 +434,8 @@ function gtriLabelLayout(o, d, tex) {
       height: Math.max(metrics.height, paperMetrics.height),
       paperWidth: paperMetrics.width,
       paperHeight: paperMetrics.height,
-      screenWidth: metrics.width,
-      screenHeight: metrics.height,
+      screenWidth: screenMetrics.width,
+      screenHeight: screenMetrics.height,
       gap: Math.max((0.6 * 96) / 25.4 / scale, (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2)),
       visible: !!(x.show && x.visible && layerOK(x) && data.kind !== 'unsupported'),
       position,

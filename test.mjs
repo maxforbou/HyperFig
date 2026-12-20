@@ -35002,6 +35002,11 @@ test('Round 139c and 139e triangle labels avoid ambiguity and carrier crossings'
               );
             const layout = gtriLabelLayout(measurements[0], measureData(measurements[0]), false),
               paperLayout = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
+              reopenedScreenLayout = gtriLabelLayout(
+                measurements[0],
+                measureData(measurements[0]),
+                false
+              ),
               canvas = $('canvas').getBoundingClientRect(),
               modelMap = (z) => modelPoint(z),
               screen = (z) => toScreen(modelMap(z)),
@@ -35012,6 +35017,8 @@ test('Round 139c and 139e triangle labels avoid ambiguity and carrier crossings'
                       .paths.map((path) => path.map(screenFromModel))
                   : layout.boundary.map((path) => path.map(screen)),
               labels = [];
+            if (reopenedScreenLayout !== layout)
+              throw Error(`${variant}/${model}: paper lookup invalidated the screen layout cache`);
             if (!layout.diagnostics.recovered)
               throw Error(`${variant}/${model}: no packing ${JSON.stringify(layout.diagnostics)}`);
             if (layout.placed.length !== measurements.length)
