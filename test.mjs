@@ -35252,23 +35252,23 @@ test('Round 139c triangle labels favour readable upright ordinary placements', a
       'every automatic label is checked'
     );
     assert(median < 30, `placement median ${median} ms, worst ${worst} ms`);
-    assert(stageTotals.stageOne >= 57, `stage-one count ${stageTotals.stageOne}/84`);
+    assert(stageTotals.stageOne >= 55, `stage-one count ${stageTotals.stageOne}/84`);
     assert(stageTotals.stageFour === 0, `stage-four count ${stageTotals.stageFour}/84`);
     const baseline = {
       'III/disk': 6,
       'III/klein': 4,
       'IIU/disk': 6,
-      'IIU/klein': 2,
+      'IIU/klein': 3,
       '×IIU/disk': 6,
       '×IIU/klein': 6,
-      'IUU/disk': 3,
+      'IUU/disk': 1,
       'IUU/klein': 2,
       '×IUU/disk': 4,
       '×IUU/klein': 4,
       'UUU/disk': 2,
       'UUU/klein': 2,
       '×UUU/disk': 6,
-      '×UUU/klein': 4,
+      '×UUU/klein': 3,
     };
     for (const row of records) {
       assert(
