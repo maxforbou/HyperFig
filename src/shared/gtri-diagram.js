@@ -1197,20 +1197,6 @@
         if (!reachValues.has(key)) reachValues.set(key, label.withinReach(p));
         if (!reachValues.get(key)) return deny({ p, box, outside, stage, value: -2e9 }, 'reach');
       }
-      console.log(
-        '139e predicate',
-        JSON.stringify({
-          p,
-          width: label.width,
-          height: label.height,
-          charts: charts.length,
-          prior: prior.map((other) => ({
-            overlap: boxesOverlapInModels(box, other),
-            rawOverlap: boxesOverlap(box.modelBoxes[0].box, other.modelBoxes[0].box),
-            box: other,
-          })),
-        })
-      );
       for (const other of prior)
         if (boxesOverlapInModels(box, other))
           return deny({ p, box, outside, stage, value: -1e8 }, 'label');
@@ -1859,30 +1845,6 @@
           break;
         }
         if (!chosen && original.ambiguous) chosen = { ...original, fallback: true };
-        console.log(
-          '139e occupied',
-          item.original.key,
-          JSON.stringify(
-            [...fallback139c.values()].map((entry) => ({
-              key: entry.label.key,
-              p: entry.p,
-              box: entry.box,
-            }))
-          )
-        );
-        console.log(
-          '139e candidate',
-          item.original.key,
-          original.p,
-          chosen.p,
-          occupied.map((box) => ({
-            x0: box.x0,
-            x1: box.x1,
-            y0: box.y0,
-            y1: box.y1,
-            boxes: box.modelBoxes,
-          }))
-        );
         if (chosen) fallback139c.set(item.original.key, chosen);
       }
       recovered = allCandidates.map((item) => fallback139c.get(item.original.key));
