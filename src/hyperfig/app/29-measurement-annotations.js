@@ -508,6 +508,7 @@ function gtriLabelLayout(o, d, tex) {
       boundary,
       softBoundary,
       bounded,
+      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -580,6 +581,8 @@ function gtriLabelLayout(o, d, tex) {
         vertices,
         crossings: [],
         preferred,
+        orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
+        orbitalGap: (0.6 * 96) / 25.4 / scale,
       }),
     };
     perMode[tex ? 'paper' : 'screen'] = cached;

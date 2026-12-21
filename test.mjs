@@ -32419,6 +32419,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
           const paperBox =
             state.view.model === 'klein' ? entry.box.modelBoxes?.[0]?.box || entry.box : entry.box;
           if (
+            !entry.orbital &&
             Number.isFinite(data.value) &&
             [
               [paperBox.x0, paperBox.y0],
@@ -32452,6 +32453,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
             }
           if (
             (state.view.model === 'disk' || state.view.model === 'klein') &&
+            !entry.orbital &&
             Math.hypot(x, y) >= 1 + 1e-9 &&
             !gtriLabelLayout(m, measureData(m), false).placed.find(
               (entry) => entry.label.key === m.partKey
@@ -34983,6 +34985,7 @@ async function round133GtriExport(page, name, given, crossed = false) {
         labelChecks,
         documents: [3, 4.2, 8].map((width) => ({
           width,
+          orbitalRing: exportItems().some((item) => item.orbital),
           tex: tikzExportSources(exportItems(), 'disk', state.styles, {
             output: 'standalone',
             macros: 'inline',
@@ -35033,7 +35036,39 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
             `${crossed ? 'crossed ' : ''}${name}/${label.name}: label box exceeds the model: ${JSON.stringify(label)}`
           );
       }
-      for (const { width, tex } of documents) {
+      if (name === 'III' && !crossed) {
+        const noBoundary = await page.evaluate(
+          () =>
+            makeTikZSources({
+              output: 'standalone',
+              macros: 'inline',
+              size: 'width',
+              width: '8cm',
+              boundary: false,
+            }).tex
+        );
+        assert(
+          noBoundary.includes('[xshift=-0.5*(8cm)') &&
+            noBoundary.includes('[xshift=0.5*(8cm)') &&
+            !noBoundary.includes('xshift=-0.5*(8cm)-2*(2mm)'),
+          'boundary-off bounds centre the content with the configured margin'
+        );
+        fs.writeFileSync(testFile('round141-boundary-off-8cm.tex'), noBoundary);
+        const uncropped = spawnSync(
+          'pdflatex',
+          ['-interaction=nonstopmode', '-halt-on-error', 'round141-boundary-off-8cm.tex'],
+          {
+            cwd: testDirectory(),
+            encoding: 'utf8',
+            timeout: 120000,
+          }
+        );
+        assert(
+          uncropped.status === 0,
+          `Round 141 boundary-off TikZ: ${uncropped.stdout}\n${uncropped.stderr}`
+        );
+      }
+      for (const { width, tex, orbitalRing } of documents) {
         const base = `round133-${crossed ? 'crossed-' : ''}${name}-${width}`;
         fs.writeFileSync(testFile(base + '.tex'), tex);
         const compiled = spawnSync(
@@ -35054,6 +35089,11 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
         assert(pageMatch, base + ': no page extent in pdftotext -bbox output');
         const [pageWidth, pageHeight] = pageMatch.slice(1).map(Number),
           out = [];
+        if (orbitalRing)
+          assert(
+            Math.abs(pageWidth - (width * 72) / 2.54) < 0.01,
+            `${base}: full-ring width ${pageWidth}bp, expected ${(width * 72) / 2.54}bp`
+          );
         for (const match of bbox.stdout.matchAll(
           /<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)<\/word>/g
         )) {
@@ -35109,6 +35149,29 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
             const controller = state.objects.find((o) => o.type === 'gtri'),
               measurements = state.objects.filter(
                 (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+              );
+            if (
+              GTRIDiagram.segmentsMeetBeyondOrigin(
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 0, y: 0 },
+                { x: 1, y: 1 }
+              ) ||
+              !GTRIDiagram.segmentsMeetBeyondOrigin(
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 0.5, y: 0 },
+                { x: 1.5, y: 0 }
+              ) ||
+              !GTRIDiagram.segmentsMeetBeyondOrigin(
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 0.5, y: 0 },
+                { x: 0.5, y: 1 }
+              )
+            )
+              throw Error(
+                'leader contact predicate mishandles shared origins, collinearity or touching'
               );
             const layout = gtriLabelLayout(measurements[0], measureData(measurements[0]), false),
               paperLayout = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
@@ -35216,7 +35279,22 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   : paperEntry.box;
               if (paperEntry.value < 0 || !Number.isFinite(paperEntry.value))
                 throw Error(`${variant}/${model}/${measurement.partKey}: unsafe paper placement`);
-              if (
+              const paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2),
+                outsideX = Math.max(paperGeometryBox.x0, -paperGeometryBox.x1, 0),
+                outsideY = Math.max(paperGeometryBox.y0, -paperGeometryBox.y1, 0),
+                ringClearance = Math.hypot(outsideX, outsideY) - 1;
+              if (paperEntry.orbital) {
+                if (ringClearance < paperGap - 1e-8)
+                  throw Error(
+                    `${variant}/${model}/${measurement.partKey}: ring gap ${ringClearance}, expected ${paperGap}`
+                  );
+                if (paperEntry.stage !== 1 || paperEntry.fontScale !== 1 || paperEntry.wrapped)
+                  throw Error(
+                    `${variant}/${model}/${measurement.partKey}: orbital text was reduced`
+                  );
+                if (!paperEntry.leader)
+                  throw Error(`${variant}/${model}/${measurement.partKey}: missing orbital leader`);
+              } else if (
                 Number.isFinite(data.value) &&
                 [
                   [paperGeometryBox.x0, paperGeometryBox.y0],
@@ -35225,7 +35303,15 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   [paperGeometryBox.x1, paperGeometryBox.y1],
                 ].some(([x, y]) => Math.hypot(x, y) > 1 + 1e-8)
               )
-                throw Error(`${variant}/${model}/${measurement.partKey}: paper box outside disk`);
+                throw Error(
+                  `${variant}/${model}/${measurement.partKey}: inside paper box outside disk`
+                );
+              if (!paperEntry.pinned && !paperEntry.orbital) {
+                if (paperEntry.stage > 2 || paperEntry.wrapped || paperEntry.ambiguous)
+                  throw Error(
+                    `${variant}/${model}/${measurement.partKey}: unsafe inside placement`
+                  );
+              }
               if (paperEntry.stage === 1 && (paperEntry.fontScale !== 1 || paperEntry.wrapped))
                 throw Error(`${variant}/${model}/${measurement.partKey}: reduced stage-one paper`);
               if (
@@ -35238,10 +35324,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   `${variant}/${model}/${measurement.partKey}: unwrapped stage-three paper`
                 );
               const rawPaths =
-                  model === 'klein'
-                    ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
-                    : layout.boundary,
-                paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2);
+                model === 'klein'
+                  ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
+                  : layout.boundary;
               for (const path of rawPaths)
                 for (let i = 1; i < path.length; i++) {
                   const distance = GTRIDiagram.boxSegmentDistance(
@@ -35263,14 +35348,18 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 throw Error(`${variant}/${model}/${measurement.partKey}: paper wrap mismatch`);
               if (Math.abs(paperItem.fontScale - paperEntry.fontScale) > 1e-12)
                 throw Error(`${variant}/${model}/${measurement.partKey}: export font scale`);
+              if (paperEntry.orbital && H.abs2(H.sub(paperItem.point, paperEntry.p)) > 1e-20)
+                throw Error(
+                  `${variant}/${model}/${measurement.partKey}: orbital text centre differs from its ring centre`
+                );
               const leading = annotationItems(measurement, model, true).filter(
                   (item) => item.id === measurement.id + '-label-leader'
                 ),
                 canvasLeaders = document.querySelectorAll('.gtri-label-leader').length,
                 expectedLeaders = layout.placed.filter((item) => !!item.leader).length;
               if (
-                (entry.stage === 4) !== !!entry.leader ||
-                leading.length !== (entry.leader ? 1 : 0)
+                (paperEntry.orbital || paperEntry.stage === 4) !== !!paperEntry.leader ||
+                leading.length !== (paperEntry.leader ? 1 : 0)
               )
                 throw Error(`${variant}/${model}/${measurement.partKey}: missing leader`);
               if (canvasLeaders !== expectedLeaders)
@@ -35278,24 +35367,32 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
               if (entry.leader) {
                 const end = leading[0].points.at(-1),
                   paperEnd = paperEntry.leader[1],
-                  b = paperEntry.box,
-                  leaderLength = Math.hypot(
-                    paperEnd.x - entry.leader[0].x,
-                    paperEnd.y - entry.leader[0].y
-                  );
+                  paperAnchor = paperEntry.orbital
+                    ? paperEntry.leader[0]
+                    : modelMap(paperEntry.leader[0]),
+                  b = paperGeometryBox,
+                  leaderLength = Math.hypot(paperEnd.x - paperAnchor.x, paperEnd.y - paperAnchor.y);
                 if (
                   leading[0].points.length !== 2 ||
-                  leaderLength > 1.1 * entry.label.paperWidth + 1e-10
+                  (!paperEntry.orbital && leaderLength > 1.1 * entry.label.paperWidth + 1e-10)
                 )
                   throw Error(`${variant}/${model}/${measurement.partKey}: leader is long or bent`);
+                if (leading[0].override.width !== 0.3 || leading[0].override.color !== '#808080')
+                  throw Error(
+                    `${variant}/${model}/${measurement.partKey}: leader style is not thin grey`
+                  );
+                if (paperEntry.orbital && !leading[0].outsideBoundary)
+                  throw Error(
+                    `${variant}/${model}/${measurement.partKey}: orbital leader would be clipped by the disk`
+                  );
                 for (const path of rawPaths)
-                  for (let i = 1; i + 1 < path.length; i++) {
-                    let prior = modelMap(entry.leader[0]);
+                  for (let i = 1; i < path.length; i++) {
+                    let prior = paperAnchor;
                     for (let k = 1; k <= 8; k++) {
-                      const at = modelMap({
-                        x: entry.leader[0].x + ((paperEnd.x - entry.leader[0].x) * k) / 8,
-                        y: entry.leader[0].y + ((paperEnd.y - entry.leader[0].y) * k) / 8,
-                      });
+                      const at = {
+                        x: paperAnchor.x + ((paperEnd.x - paperAnchor.x) * k) / 8,
+                        y: paperAnchor.y + ((paperEnd.y - paperAnchor.y) * k) / 8,
+                      };
                       if (segmentIntersection(prior, at, path[i - 1], path[i]))
                         throw Error(
                           `${variant}/${model}/${measurement.partKey}: leader crosses drawn geometry`
@@ -35312,7 +35409,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   throw Error(
                     `${variant}/${model}/${measurement.partKey}: leader misses paper box`
                   );
-                const expected = modelMap(paperEnd);
+                const expected = paperEntry.orbital ? paperEnd : modelMap(paperEnd);
                 if (H.abs2(H.sub(end, expected)) > 1e-20)
                   throw Error(`${variant}/${model}/${measurement.partKey}: leader mapping differs`);
               }
@@ -35447,6 +35544,50 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                       `${variant}/${model}: paper labels ${a.label.key}/${b.label.key} overlap ${JSON.stringify({ a: { p: a.p, box: a.box, stage: a.stage, pinned: a.pinned, width: a.label.width, height: a.label.height, value: a.value }, b: { p: b.p, box: b.box, stage: b.stage, pinned: b.pinned, width: b.label.width, height: b.label.height, value: b.value }, pinned: paperLayout.diagnostics.pinned, unpinned: paperLayout.diagnostics.unpinned, recovered: paperLayout.diagnostics.recovered })}`
                     );
                 }
+            for (const a of paperLayout.placed.filter((entry) => entry.leader)) {
+              const aPoints = a.orbital ? a.leader : a.leader.map(modelMap);
+              for (const b of paperLayout.placed.filter((entry) => entry.leader)) {
+                if (a.label.key < b.label.key) {
+                  const bPoints = b.orbital ? b.leader : b.leader.map(modelMap);
+                  if (GTRIDiagram.segmentsMeetBeyondOrigin(...aPoints, ...bPoints))
+                    throw Error(`${variant}/${model}: leaders cross ${a.label.key}/${b.label.key}`);
+                }
+              }
+              for (const other of paperLayout.placed) {
+                if (other.label.key === a.label.key) continue;
+                const otherBox = other.box.modelBoxes?.[0]?.box || other.box;
+                if (GTRIDiagram.boxSegmentDistance(otherBox, ...aPoints) < 1e-12)
+                  throw Error(
+                    `${variant}/${model}: ${a.label.key} leader crosses ${other.label.key}`
+                  );
+              }
+            }
+            const orbitalAngles = paperLayout.placed
+              .filter((entry) => entry.orbital)
+              .map((entry) => Math.atan2(entry.leader[0].y, entry.leader[0].x));
+            let angularWraps = 0;
+            for (let i = 1; i < orbitalAngles.length; i++) {
+              if (orbitalAngles[i] < orbitalAngles[i - 1] - 1e-9) angularWraps++;
+              if (angularWraps > 1)
+                throw Error(
+                  `${variant}/${model}: non-cyclic feature angles ${JSON.stringify(orbitalAngles)}`
+                );
+            }
+            const leaderCost = paperLayout.placed
+              .filter((entry) => entry.orbital)
+              .reduce(
+                (sum, entry) =>
+                  sum +
+                  Math.hypot(
+                    entry.leader[1].x - entry.leader[0].x,
+                    entry.leader[1].y - entry.leader[0].y
+                  ),
+                0
+              );
+            if (Math.abs(leaderCost - paperLayout.diagnostics.orbitalLeaderLength) > 1e-10)
+              throw Error(
+                `${variant}/${model}: leader cost bookkeeping ${leaderCost} != ${paperLayout.diagnostics.orbitalLeaderLength}`
+              );
             const timingLabels = layout.placed.map((entry) => ({
                 ...entry.label,
                 ...entry.label.resize(1, false),
@@ -35501,6 +35642,8 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
               ...timingInput,
               labels: paperTimingLabels,
               preferred,
+              orbitalBoundary: true,
+              orbitalGap: (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2),
             };
             // unrelated JIT startup makes the first scene look slower than the algorithm.
             GTRIDiagram.placeLabels(timingInput);
@@ -35526,6 +35669,11 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
               paperSamples,
               pinned: paperLayout.diagnostics.pinned || [],
               unpinned: paperLayout.diagnostics.unpinned || [],
+              inside: paperLayout.diagnostics.inside || [],
+              outside: paperLayout.diagnostics.outside || [],
+              orbitalRows: paperLayout.diagnostics.orbitalRows,
+              orbitalVisits: paperLayout.diagnostics.orbitalVisits,
+              orbitalLeaderLength: paperLayout.diagnostics.orbitalLeaderLength,
               scale: state.view.scale,
               rejections: layout.diagnostics.stageOneRejections,
               diagnostics: layout.diagnostics,
@@ -35609,6 +35757,29 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
           }))
       ),
     };
+    const orbitalSummary = records.map((row) => ({
+      variant: row.variant,
+      model: row.model,
+      inside: row.inside.length,
+      outside: row.outside.length,
+      pinned: row.pinned.length,
+      rows: row.orbitalRows,
+      leaderLength: row.orbitalLeaderLength,
+      visits: row.orbitalVisits,
+    }));
+    assert(
+      defaultRecords.every((row) => row.stages[1] === 6),
+      '84/84 stage-one labels are unchanged'
+    );
+    assert(
+      records.every((row) => row.inside.length + row.outside.length + row.pinned.length === 6),
+      'inside/outside/pinned accounts for every label'
+    );
+    assert(
+      defaultRecords.every((row) => row.outside.length > 0),
+      'every Disk/Klein preset exercises orbital labels'
+    );
+    console.log('  Round 141 orbital placements:', JSON.stringify(orbitalSummary));
     const diagnosticReport = {
       medianMs: median,
       worstMs: worst,
@@ -35625,13 +35796,16 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     );
     githubTestAnnotation(
       'notice',
-      'Round 139c presets',
+      'Round 141 orbital placements',
       JSON.stringify(
         records.map((row) => ({
           variant: row.variant,
           model: row.model,
           stages: row.stages,
           elapsed: row.elapsed,
+          inside: row.inside.length,
+          outside: row.outside.length,
+          leaderLength: row.orbitalLeaderLength,
         }))
       )
     );
@@ -35642,14 +35816,14 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     );
     assert(median < 30, `placement median ${median} ms, worst ${worst} ms`);
     assert(process.env.GITHUB_ACTIONS || worst < 60, `local placement worst ${worst} ms`);
-    assert(stageTotals.stageOne >= 70, `stage-one count ${stageTotals.stageOne}/84`);
+    assert(stageTotals.stageOne === 84, `stage-one count ${stageTotals.stageOne}/84`);
     assert(
-      comparison.afterAmbiguous <= 41,
-      `ambiguous labels exceed Round 139e CI: ${comparison.afterAmbiguous}`
+      comparison.afterAmbiguous === 8,
+      `ambiguous labels differ from Round 140: ${comparison.afterAmbiguous}`
     );
     assert(
-      comparison.afterCrossings <= 3,
-      `carrier crossings exceed Round 139e CI: ${comparison.afterCrossings}`
+      comparison.afterCrossings === 2,
+      `carrier crossings differ from Round 140: ${comparison.afterCrossings}`
     );
     assert(stageTotals.stageFour === 0, `stage-four count ${stageTotals.stageFour}/84`);
     // CI font metrics can choose a different feasible layout. Keep the stronger
@@ -35730,6 +35904,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
         carrierCrossings: comparison.afterCrossings,
         pinned: records.reduce((sum, row) => sum + row.pinned.length, 0),
         unpinned: records.reduce((sum, row) => sum + row.unpinned.length, 0),
+        orbital: orbitalSummary,
       })
     );
     const text = await page.evaluate(
@@ -35742,6 +35917,12 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
           }).tex
       ),
       file = testFile('round139c-generalized.tex');
+    const clipEnd = text.indexOf('\\end{scope}'),
+      firstLeader = text.indexOf(' measurement label leader');
+    assert(
+      clipEnd >= 0 && firstLeader >= 0 && clipEnd < firstLeader,
+      'every orbital leader is emitted after the model-geometry clip'
+    );
     fs.writeFileSync(file, text);
     const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', file], {
       cwd: testDirectory(),

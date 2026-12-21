@@ -3337,6 +3337,290 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       t = Math.min(tx, ty);
     return { x: p.x + dx * t, y: p.y + dy * t };
   }
+  // A leader may touch its own anchor, including at a vertex shared with another leader,
+  // but no overlap or contact further along either segment is permitted.
+  function segmentsMeetBeyondOrigin(a, b, c, d, epsilon = 1e-9) {
+    const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) <= epsilon,
+      x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      sharedOrigin = near(a, c) || near(a, d),
+      denominator = x * v - y * u;
+    if (Math.abs(denominator) <= epsilon) {
+      const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
+        crossD = (d.x - a.x) * y - (d.y - a.y) * x;
+      if (Math.abs(crossC) > epsilon || Math.abs(crossD) > epsilon) return false;
+      const length2 = x * x + y * y;
+      if (length2 <= epsilon * epsilon) return false;
+      const projection = (q) => ((q.x - a.x) * x + (q.y - a.y) * y) / length2,
+        lower = Math.max(0, Math.min(projection(c), projection(d))),
+        upper = Math.min(1, Math.max(projection(c), projection(d)));
+      if (upper < lower - epsilon) return false;
+      return !sharedOrigin || upper > epsilon;
+    }
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
+    if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
+    return !(sharedOrigin && t <= epsilon && (s <= epsilon || s >= 1 - epsilon));
+  }
+  // Paper-only orbital labels for a circular disk boundary. Every candidate is checked against
+  // the actual finite obstacle paths and the current label boxes before the shortest ring search.
+  function orbitalPaperLayout(input, entries, metricsOf) {
+    const inside = [],
+      outside = [];
+    for (const entry of entries) {
+      const evidence = metricsOf(entry.label, entry.p),
+        preserve =
+          entry.pinned ||
+          entry.custom ||
+          entry.label.position ||
+          entry.label.allowOutside ||
+          !evidence,
+        insideGuard =
+          !!evidence &&
+          entry.stage <= 2 &&
+          !entry.wrapped &&
+          !evidence.ambiguous &&
+          !evidence.crossingCount;
+      if (preserve || insideGuard) {
+        inside.push(entry);
+        continue;
+      }
+      const feature =
+        entry.label.kind === 'angle'
+          ? [...(entry.label.arc || []), ...(entry.label.at ? [entry.label.at] : [])]
+          : entry.label.path;
+      if (feature?.length) outside.push({ ...entry, feature });
+    }
+    if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
+    const chart = input.charts?.[0],
+      map = (z) => {
+        if (chart?.key !== 'klein') return z;
+        const r2 = z.x * z.x + z.y * z.y;
+        return r2 > 1 ? z : chart.map(z);
+      },
+      mapPath = (path) => path.map(map),
+      mapBox = (box) => {
+        const corners = [
+          { x: box.x0, y: box.y0 },
+          { x: box.x1, y: box.y0 },
+          { x: box.x1, y: box.y1 },
+          { x: box.x0, y: box.y1 },
+        ].map(map);
+        return {
+          x0: Math.min(...corners.map((q) => q.x)),
+          x1: Math.max(...corners.map((q) => q.x)),
+          y0: Math.min(...corners.map((q) => q.y)),
+          y1: Math.max(...corners.map((q) => q.y)),
+        };
+      },
+      gap = input.orbitalGap || 0.04,
+      slots = 72,
+      tau = 2 * Math.PI,
+      pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) }),
+      ordinary = inside.map((entry) => ({
+        key: entry.label.key,
+        box: entry.box.modelBoxes?.[0]?.box || entry.box,
+      })),
+      finitePaths = input.boundary.map(mapPath),
+      carriers = input.softBoundary.map(mapPath),
+      sorted = outside
+        .map((entry) => ({
+          ...entry,
+          angle: (() => {
+            const q = map(samplePath(entry.feature, 0.5)?.point || entry.feature[0]);
+            return Math.atan2(q.y, q.x);
+          })(),
+        }))
+        .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
+      cache = new Map();
+    function candidate(entry, row, slot) {
+      const key = `${entry.label.key}/${row}/${slot}`;
+      if (cache.has(key)) return cache.get(key);
+      const label = entry.label,
+        width = label.paperWidth ?? label.width,
+        height = label.paperHeight ?? label.height,
+        radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
+        theta = (slot / slots) * tau,
+        radial = pole(theta),
+        p = { x: radial.x * radius, y: radial.y * radius },
+        box = labelBox(p, width, height);
+      box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
+      const chartBox = box.modelBoxes[0]?.box || box;
+      let best = null;
+      const anchors = entry.feature
+        .map((at) => {
+          const anchor = map(at),
+            end = boxEdgeToward(chartBox, anchor);
+          return { anchor, end, length: Math.hypot(end.x - anchor.x, end.y - anchor.y) };
+        })
+        .sort((a, b) => a.length - b.length);
+      // The nearest clear feature point nearly always succeeds. Trying it first avoids
+      // rescanning every finite side and carrier for every distant point on the feature.
+      for (const { anchor, end, length } of anchors) {
+        if (best && length > best.length + 1e-12) break;
+        let forbidden = false,
+          carrierCrossings = 0;
+        for (const path of finitePaths) {
+          for (let i = 1; i < path.length; i++)
+            if (segmentsMeetBeyondOrigin(anchor, end, path[i - 1], path[i])) {
+              forbidden = true;
+              break;
+            }
+          if (forbidden) break;
+        }
+        if (forbidden) continue;
+        for (const other of ordinary)
+          if (
+            other.key !== label.key &&
+            (boxesOverlap(chartBox, other.box) ||
+              boxSegmentDistance(other.box, anchor, end) < 1e-12)
+          ) {
+            forbidden = true;
+            break;
+          }
+        if (forbidden) continue;
+        for (const path of carriers)
+          for (let i = 1; i < path.length; i++)
+            if (segmentIntersection(anchor, end, path[i - 1], path[i])) {
+              carrierCrossings++;
+              break;
+            }
+        if (
+          !best ||
+          length < best.length - 1e-12 ||
+          (Math.abs(length - best.length) < 1e-12 && carrierCrossings < best.carrierCrossings)
+        )
+          best = { length, carrierCrossings, leader: [anchor, end], row, slot };
+      }
+      if (best) {
+        best.entry = {
+          ...entry,
+          p,
+          box,
+          stage: 1,
+          fontScale: 1,
+          wrapped: false,
+          rotation: 0,
+          leader: best.leader,
+          value: 1,
+          ambiguous: false,
+          screenEvidence: null,
+          orbital: true,
+        };
+        best.box = box;
+        best.mappedLeader = best.leader;
+      }
+      cache.set(key, best);
+      return best;
+    }
+    function compatible(a, b) {
+      if (a === b) return true;
+      if (!a || !b) return false;
+      const aBox = a.box.modelBoxes?.[0]?.box || a.box,
+        bBox = b.box.modelBoxes?.[0]?.box || b.box;
+      if (boxesOverlap(aBox, bBox)) return false;
+      if (segmentsMeetBeyondOrigin(...a.mappedLeader, ...b.mappedLeader)) return false;
+      if (boxSegmentDistance(aBox, b.mappedLeader[0], b.mappedLeader[1]) < 1e-12) return false;
+      if (boxSegmentDistance(bBox, a.mappedLeader[0], a.mappedLeader[1]) < 1e-12) return false;
+      return true;
+    }
+    function hasCyclicOrder(chosen) {
+      const ordered = [...chosen].sort((a, b) => {
+        const aa = Math.atan2(a.leader[0].y, a.leader[0].x),
+          ab = Math.atan2(b.leader[0].y, b.leader[0].x);
+        return Math.abs(aa - ab) > 1e-9 ? aa - ab : a.slot - b.slot;
+      });
+      for (let start = 0; start < chosen.length; start++)
+        if (ordered.every((entry, i) => chosen[(start + i) % chosen.length] === entry)) return true;
+      return false;
+    }
+    function search(row, order = sorted, incumbent = null) {
+      const n = order.length;
+      let best = incumbent,
+        visits = 0;
+      function visit(index, start, chosen, cost, carrierCost) {
+        visits++;
+        if (index === n) {
+          if (!incumbent) return [...chosen];
+          if (hasCyclicOrder(chosen)) {
+            if (
+              cost < best.cost - 1e-12 ||
+              (cost < best.cost + 1e-12 && carrierCost < best.carrierCost)
+            )
+              best = { cost, carrierCost, entries: [...chosen], visits };
+          }
+          return null;
+        }
+        const lastSlot = index ? chosen[0].slot + 2 * slots : slots;
+        for (let slot = start; slot < lastSlot; slot++) {
+          if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
+          const next = candidate(order[index], row, slot);
+          if (!next || !chosen.every((other) => compatible(next, other))) continue;
+          if (index === n - 1 && chosen.length && !compatible(next, chosen[0])) continue;
+          const nextCost = cost + next.length;
+          if (incumbent && nextCost > best.cost + 1e-12) continue;
+          const complete = visit(
+            index + 1,
+            slot + 1,
+            [...chosen, next],
+            nextCost,
+            carrierCost + next.carrierCrossings
+          );
+          if (complete) return complete;
+        }
+        return null;
+      }
+      const result = visit(0, 0, [], 0, 0);
+      if (Array.isArray(result))
+        return {
+          cost: result.reduce((sum, entry) => sum + entry.length, 0),
+          carrierCost: result.reduce((sum, entry) => sum + entry.carrierCrossings, 0),
+          entries: result,
+          visits,
+        };
+      if (best && !best.visits) best.visits = visits;
+      return best;
+    }
+    function* permutations(items, start = 0) {
+      if (start === items.length - 1) {
+        yield [...items];
+        return;
+      }
+      for (let i = start; i < items.length; i++) {
+        [items[start], items[i]] = [items[i], items[start]];
+        yield* permutations(items, start + 1);
+        [items[start], items[i]] = [items[i], items[start]];
+      }
+    }
+    let solution = null;
+    for (let row = 0; row < 2 && !solution; row++) {
+      for (const order of permutations([...sorted])) {
+        const first = search(row, order);
+        if (!first || !hasCyclicOrder(first.entries)) continue;
+        solution =
+          search(
+            row,
+            first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
+            first
+          ) || first;
+        break;
+      }
+    }
+    if (!solution)
+      throw Error(
+        'No two-row orbital label layout clears the finite sides, label boxes and leaders for ' +
+          sorted.map((entry) => entry.label.key).join(', ')
+      );
+    return {
+      inside,
+      outside: solution.entries.map((entry) => entry.entry),
+      rows: Math.max(...solution.entries.map((entry) => entry.row)) + 1,
+      leaderLength: solution.cost,
+      visits: solution.visits,
+    };
+  }
   function placeLabelsLegacy(input) {
     const boundary = input.boundary || [],
       segments = [];
@@ -4605,6 +4889,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         boxes[entry.label.key] = entry.box;
         placed.push(decorateLeader(entry));
       }
+    let orbital = null;
+    if (input.orbitalBoundary && Object.keys(positions).length) {
+      orbital = orbitalPaperLayout(input, placed, screenMetrics);
+      placed.splice(0, placed.length, ...orbital.inside, ...orbital.outside);
+      for (const key of Object.keys(positions)) delete positions[key];
+      for (const key of Object.keys(boxes)) delete boxes[key];
+      for (const entry of placed) {
+        positions[entry.label.key] = entry.p;
+        boxes[entry.label.key] = entry.box;
+      }
+    }
     return {
       positions,
       boxes,
@@ -4625,6 +4920,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
         pinned,
         unpinned,
+        inside: orbital?.inside.map((entry) => entry.label.key) || [],
+        outside: orbital?.outside.map((entry) => entry.label.key) || [],
+        orbitalLeaderLength: orbital?.leaderLength || 0,
+        orbitalRows: orbital?.rows || 0,
+        orbitalVisits: orbital?.visits || 0,
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed
           .filter((entry) => entry.screenEvidence?.crossingCount)
@@ -4840,6 +5140,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     labelBox,
     boxesOverlap,
     boxSegmentDistance,
+    segmentsMeetBeyondOrigin,
     boxSegmentPenetration,
     placementGeoSamples,
     diskCarrierTangent,
@@ -7495,10 +7796,11 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     tikzAppendPath(lines, nesting, `\\draw[${boundaryStyle}] `, `(-5,${hi}) -- (5,${hi})`);
     tikzPush(lines, nesting, `\\clip (-5,${lo}) rectangle (5,${hi});`);
   }
+  const outsideGeometry = (it) => it.kind === 'text' || it.kind === 'label' || it.outsideBoundary;
   for (const it of items
-    .filter((it) => it.kind !== 'text' && it.kind !== 'label')
-    .concat(items.filter((it) => it.kind === 'text' || it.kind === 'label'))) {
-    if (scopeOpen && (it.kind === 'text' || it.kind === 'label')) {
+    .filter((it) => !outsideGeometry(it))
+    .concat(items.filter(outsideGeometry))) {
+    if (scopeOpen && outsideGeometry(it)) {
       nesting = 2;
       scopeOpen = false;
       tikzPush(lines, 2, String.raw`\end{scope}`);
@@ -7857,7 +8159,7 @@ function tikzExportContentBox(model, boundary) {
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {
-        const p = M(z);
+        const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
@@ -7924,26 +8226,41 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
   }
   if (size === 'width') {
     const box = tikzExportContentBox(model, boundary),
-      span = box.x1 - box.x0;
+      span = box.x1 - box.x0,
+      hasOrbitalRing = ['disk', 'klein'].includes(model) && exportItems().some((it) => it.orbital);
     if (!(span > 0)) throw Error('The figure needs a nonzero width for width mode.');
-    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span)}*1cm)`;
+    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span, 9)}*1cm${hasOrbitalRing && boundary ? '+2*(0.5mm)' : ''})`;
     const metrics =
       [
         '\\pgfmathsetmacro{\\hypWidthScale}{' + scale + '}',
-        '\\pgfmathsetmacro{\\hypBoxXa}{(' + tikzNumber(box.x0) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYa}{(' + tikzNumber(box.y0) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxXb}{(' + tikzNumber(box.x1) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXa}{(' + tikzNumber(box.x0, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYa}{(' + tikzNumber(box.y0, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXb}{(' + tikzNumber(box.x1, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1, 9) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
+    if (hasOrbitalRing) {
+      const requestedWidth = `(${width})`,
+        lowerMargin = boundary ? '0.5mm' : margin,
+        midX = tikzNumber((box.x0 + box.x1) / 2, 9);
+      picture = picture.replace(
+        /\\begin\{tikzpicture\}[^\n]*\n/,
+        (start) =>
+          start +
+          `\\pgfmathsetmacro{\\hypBoxMidX}{(${midX})*\\hypWidthScale}` +
+          '\n' +
+          `\\path[reset cm,use as bounding box] ([xshift=-0.5*${requestedWidth},yshift=-${lowerMargin}]\\hypBoxMidX,\\hypBoxYa) rectangle ([xshift=0.5*${requestedWidth},yshift=${lowerMargin}]\\hypBoxMidX,\\hypBoxYb);` +
+          '\n'
+      );
+    }
     // In boundary-off width mode this replaces the natural-size crop path just added.
     if (!boundary)
       picture = picture.replace(
         /\\pgfresetboundingbox\n\\path\[reset cm,use as bounding box\][\s\S]*?;\n(?=\\end\{tikzpicture\})/,
         ''
       );
-    // The hard box would scale the model while leaving paper-sized labels
-    // outside the PDF. Let TikZ measure the complete picture instead.
+    // Enforce the complete content width, including every paper-sized ring label,
+    // instead of relying on TikZ's tighter measured glyph extents.
   }
   const usage = tikzUsage(items, preset, picture),
     needsDecorations = usage.libraries.has('decorations.markings'),
@@ -25447,6 +25764,7 @@ function gtriLabelLayout(o, d, tex) {
       boundary,
       softBoundary,
       bounded,
+      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -25519,6 +25837,8 @@ function gtriLabelLayout(o, d, tex) {
         vertices,
         crossings: [],
         preferred,
+        orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
+        orbitalGap: (0.6 * 96) / 25.4 / scale,
       }),
     };
     perMode[tex ? 'paper' : 'screen'] = cached;
@@ -32636,7 +32956,13 @@ function annotationItems(o, model, tex) {
     gtriFontScale = gtriPlacement?.fontScale || 1,
     annotationLabels = annotationLabelsForMeasurement(o),
     items = [];
-  const M = modelPoint;
+  const M = (z) => {
+    if (gtriPlacement?.orbital && model === 'klein') {
+      const r2 = H.abs2(z);
+      return r2 > 1 ? z : H.klein(z);
+    }
+    return modelPoint(z);
+  };
   const formattedAngle =
     d.kind === 'angle'
       ? annotationText(
@@ -32673,7 +32999,7 @@ function annotationItems(o, model, tex) {
       gtriBox = o.gtriName && tex ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
       metadata =
         custom || o.gtriName
-          ? extra
+          ? { orbital: !!gtriPlacement?.orbital, ...extra }
           : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
     return items.push({
       id: o.id + '-annotation',
@@ -32788,9 +33114,13 @@ function annotationItems(o, model, tex) {
       kind: 'path',
       mark: true,
       comment: `${o.id} measurement label leader`,
-      points: gtriPlacement.leader.map((z) => M(z)),
+      points: gtriPlacement.leader.map((z) =>
+        gtriPlacement.orbital && model === 'klein' ? z : M(z)
+      ),
+      chartPoints: gtriPlacement.orbital && model === 'klein',
+      outsideBoundary: !!gtriPlacement.orbital,
       styleName: 'measurement',
-      override: { ...(o.override || {}), width: 0.3 },
+      override: { ...(o.override || {}), width: 0.3, color: '#808080' },
     });
   const plainAngleValue = o.gtriName
     ? d.kind === 'angle'
@@ -32806,7 +33136,9 @@ function annotationItems(o, model, tex) {
           ? exactValue(d.value) || Number(d.value).toFixed(state.decimals)
           : Number(d.value).toFixed(state.decimals);
   label(
-    measurementLabelPoint(o, d, model, tex),
+    o.gtriName && gtriPlacement?.orbital
+      ? gtriPlacement.p
+      : measurementLabelPoint(o, d, model, tex),
     customLabel
       ? customLabel.tex
       : tex && gtriPlacement?.wrapped
