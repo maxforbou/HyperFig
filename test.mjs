@@ -36187,7 +36187,9 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
                   entry = paper.placed.find(
                     (candidate) =>
                       candidate.label.key === measurement.partKey &&
-                      H.abs(H.sub(candidate.orbital ? candidate.p : map(candidate.p), label.point)) < 1e-12
+                      H.abs(
+                        H.sub(candidate.orbital ? candidate.p : map(candidate.p), label.point)
+                      ) < 1e-12
                   ),
                   feature =
                     data.kind === 'angle'
