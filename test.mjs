@@ -35955,9 +35955,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
   }
 });
 
-test('Round 141c TikZ labels keep strict ownership and finite anchors', async () => {
+test('Round 141d TikZ labels stay upright with strict ownership and finite anchors', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = testDirectory('round141c-tikz');
+  const artefactDirectory = testDirectory('round141d-tikz');
   const records = [];
   const point = (x, y) => ({ x, y });
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36128,7 +36128,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
         ? '×IIU'
         : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
-        console.log(`  Round 141c contract: ${labelVariant}/${model}`);
+        console.log(`  Round 141d contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
           ({ variant, model, nine, limited, hard }) => {
             state.objects = [];
@@ -36182,11 +36182,13 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
               map = (z) => (model === 'klein' ? H.klein(z) : z),
               entries = measurements.map((measurement) => {
                 const data = measureData(measurement),
-                  entry = paper.placed.find(
-                    (candidate) => candidate.label.key === measurement.partKey
-                  ),
                   items = annotationItems(measurement, model, true),
                   label = items.find((item) => item.kind === 'label'),
+                  entry = paper.placed.find(
+                    (candidate) =>
+                      candidate.label.key === measurement.partKey &&
+                      H.abs(H.sub(candidate.orbital ? candidate.p : map(candidate.p), label.point)) < 1e-12
+                  ),
                   feature =
                     data.kind === 'angle'
                       ? entry.label.angleAnchorPath || data.arc?.[0] || []
@@ -36315,6 +36317,22 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
             ];
           assert(rawBoxes.length === 4 * data.entries.length, `${context}: TeX box count`);
           assert(labelCalls.length === data.entries.length, `${context}: emitted label count`);
+          for (const call of labelCalls) {
+            const options = /\\hypLabelA\[([\s\S]*)\]\s*\{-?/.exec(call[0])?.[1];
+            assert(options != null, `${context}: label options could not be isolated`);
+            assert(
+              !/\brotate\s*=|\bsloped\b|\btransform\b/.test(options),
+              `${context}: measurement label node is not upright: ${options}`
+            );
+          }
+          assert(
+            data.entries.every((entry) => entry.fontScale >= 0.7 && entry.fontScale <= 1),
+            `${context}: every label respects the 70% minimum font scale`
+          );
+          assert(
+            data.entries.every((entry) => entry.rotation === 0),
+            `${context}: every shared screen/paper placement has rotation zero`
+          );
           assert(
             leaderCalls.length === (source.match(/measurement label leader/g) || []).length,
             `${context}: every leader is one plain straight grey segment`
@@ -36425,7 +36443,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
               }
             }
             if (!entry.exception)
-              for (const [pathIndex, path] of [...data.finitePaths, ...data.softPaths].entries())
+              for (const [pathIndex, path] of data.finitePaths.entries())
                 for (let i = 1; i < path.length; i++) {
                   const interval = segmentBoxInterval(path[i - 1], path[i], box);
                   assert(
@@ -36586,7 +36604,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
       `unexpected full-size placement exceptions: ${JSON.stringify(exceptions)}`
     );
     assert(
-      exceptions.length === 6,
+      exceptions.length === 2,
       `the complete exception list must be explicit: ${JSON.stringify(exceptions)}`
     );
     assert(
@@ -36614,8 +36632,8 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify({ summary, records }, null, 2)
     );
-    console.log('  Round 141c emitted TikZ:', JSON.stringify(summary));
-    githubTestAnnotation('notice', 'Round 141c emitted TikZ', JSON.stringify(summary));
+    console.log('  Round 141d emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 141d emitted TikZ', JSON.stringify(summary));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
