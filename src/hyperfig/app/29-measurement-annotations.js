@@ -366,7 +366,7 @@ function gtriTextMetrics(o, custom, d, font, scale, fontScale = 1, wrapped = fal
       : // One pixel on either side covers small KaTeX/TeX side-bearing differences.
         { width: Math.max(1, box.width + 2), height: Math.max(1, box.height) };
   gtriTextMetricCache.set(key, size);
-  if (gtriTextMetricCache.size > 300)
+  if (gtriTextMetricCache.size > 2000)
     gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
   return { width: size.width / scale, height: size.height / scale };
 }
@@ -439,21 +439,17 @@ function gtriLabelLayout(o, d, tex) {
       arcRadius: data.arcRadius,
       arc: data.arc?.[0] || null,
       path: data.path,
-      carrierPath: (() => {
-        if (data.kind === 'length' && data.path?.length > 1) {
-          const a = data.path[0],
-            b = data.path.at(-1);
-          return H.abs2(H.sub(a, b)) > 1e-20
-            ? H.sampleGeodesic(H.geodesicFromPoints(a, b), 64)
-            : data.path;
-        }
-        if (data.kind === 'angle' && data.at && data.tangents?.length) {
-          const direction = H.unit(data.tangents[0]),
-            b = H.add(data.at, H.scale(direction, 0.01));
-          return H.sampleGeodesic(H.geodesicFromPoints(data.at, b), 64);
-        }
-        return null;
-      })(),
+      angleAnchorPath:
+        data.kind === 'angle'
+          ? angleDecorationPaths(
+              data,
+              x.rightAngleMark,
+              usesRightAngleSquare(x, data),
+              gtriRightAngleHidden(x, data)
+            )[0] ||
+            data.arc?.[0] ||
+            null
+          : null,
       // Each output is searched at its own size: the 3 cm paper disk makes text about four
       // times larger relative to the disk than the screen does, and reserving the paper box on
       // screen left no room beside the sides.
@@ -482,6 +478,7 @@ function gtriLabelLayout(o, d, tex) {
         return {
           fontScale,
           wrapped,
+          rotation: 0,
           width: screen.width,
           height: screen.height,
           paperWidth: paper.width,
@@ -593,8 +590,9 @@ function gtriLabelLayout(o, d, tex) {
         screenBox: (p, label) => {
           // The searched size in screen pixels (paper boxes scaled alike for TikZ).
           const at = toScreen(p),
-            width = label.width * state.view.scale,
-            height = label.height * state.view.scale;
+            safety = tex ? 0.003 * state.view.scale : 0,
+            width = label.width * state.view.scale + 2 * safety,
+            height = label.height * state.view.scale + 2 * safety;
           return {
             x0: at.x - width / 2,
             x1: at.x + width / 2,

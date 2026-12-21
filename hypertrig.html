@@ -2534,7 +2534,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       y = b.y - a.y,
       u = d.x - c.x,
       v = d.y - c.y,
-      sharedOrigin = near(a, c) || near(a, d),
+      sharedOrigin = near(a, c) || near(a, d) || pointSegmentDistance(a, c, d) <= 0.0002,
       denominator = x * v - y * u;
     if (Math.abs(denominator) <= epsilon) {
       const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
@@ -2551,7 +2551,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
       s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
     if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
-    return !(sharedOrigin && t <= epsilon && (s <= epsilon || s >= 1 - epsilon));
+    return !(sharedOrigin && t <= epsilon);
   }
   // Paper-only orbital labels for a circular disk boundary. Every candidate is checked against
   // the actual finite obstacle paths and current label boxes before a bounded nearest-angle search.
@@ -2561,106 +2561,357 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     metricsOf,
     candidatePool = [],
     denseInsideCandidates = null,
-    allowDenseRescue = true
+    rescueStage = 0,
+    requiredInside = null
   ) {
     const inside = [],
       outside = [],
+      boxSafety = input.orbitalBoxSafety ?? 0.003,
+      geometrySafety = input.orbitalGeometrySafety ?? 0.02,
+      expandBox = (box, amount = boxSafety) => ({
+        x0: box.x0 - amount,
+        x1: box.x1 + amount,
+        y0: box.y0 - amount,
+        y1: box.y1 + amount,
+      }),
       chartBox = (box) => box.modelBoxes?.[0]?.box || box,
       boxesCrowd = (a, b) => {
         const expand = (box) => ({
-          x0: box.x0 - 0.01,
-          x1: box.x1 + 0.01,
-          y0: box.y0 - 0.01,
-          y1: box.y1 + 0.01,
+          x0: box.x0 - 0.001,
+          x1: box.x1 + 0.001,
+          y0: box.y0 - 0.001,
+          y1: box.y1 + 0.001,
         });
         return boxesOverlap(expand(chartBox(a)), expand(chartBox(b)));
-      };
-    for (const entry of entries) {
-      const evidence = metricsOf(entry.label, entry.p),
-        preserve = entry.custom || entry.label.position || entry.label.allowOutside || !evidence,
-        insideGuard =
-          !!evidence &&
-          Number.isFinite(entry.value) &&
-          entry.value >= 0 &&
-          entry.stage <= 2 &&
-          !entry.wrapped &&
-          !evidence.ambiguous &&
-          !evidence.crossingCount &&
-          inside.every((other) => !boxesCrowd(other.box, entry.box));
-      if (preserve || insideGuard) {
-        inside.push(entry);
-        continue;
-      }
-      const preferredFeature =
-          entry.label.kind === 'angle'
-            ? [...(entry.label.arc || []), ...(entry.label.at ? [entry.label.at] : [])]
-            : entry.label.path,
-        // A finite measurement can end far inside the disk. Its own full geodesic
-        // carrier is still an unambiguous leader target and avoids an artificial
-        // long leader from the interior segment to an exterior label.
-        feature = entry.label.carrierPath || preferredFeature;
-      if (feature?.length) {
-        const denseFeature = [feature[0]];
-        for (let i = 1; i < feature.length; i++)
-          for (let part = 1; part <= 4; part++)
-            denseFeature.push({
-              x: feature[i - 1].x + ((feature[i].x - feature[i - 1].x) * part) / 4,
-              y: feature[i - 1].y + ((feature[i].y - feature[i - 1].y) * part) / 4,
-            });
-        outside.push({ ...entry, feature: denseFeature, preferredFeature });
-      }
-    }
-    // A recovered choice can be ambiguous even though another already-generated
-    // stage-one/two candidate is not. Keep such a label inside when it also clears
-    // every retained paper box; otherwise its exterior leader may be needlessly long.
-    for (let i = outside.length - 1; i >= 0; i--) {
-      const entry = outside[i],
-        item = candidatePool.find((candidate) => candidate.original.key === entry.label.key),
-        alternatives = item
-          ? [...item.cache.values()]
-              .flat()
-              .filter(
-                (candidate) => candidate.stage <= 2 && !candidate.wrapped && candidate.value >= 0
-              )
-              .map((candidate) => ({
-                candidate,
-                evidence: metricsOf(candidate.label, candidate.p),
-              }))
-              .filter(
-                ({ candidate, evidence }) =>
-                  evidence &&
-                  !evidence.ambiguous &&
-                  !evidence.crossingCount &&
-                  inside.every((other) => !boxesCrowd(candidate.box, other.box))
-              )
-              .sort(
-                (a, b) =>
-                  b.evidence.other - b.evidence.own - (a.evidence.other - a.evidence.own) ||
-                  Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
-                    Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
-              )
-          : [];
-      if (!alternatives.length) continue;
-      const chosen = alternatives[0];
-      inside.push({
-        ...chosen.candidate,
-        ambiguous: false,
-        screenEvidence: chosen.evidence,
-        pinned: false,
-        leader: null,
-        orbital: false,
-      });
-      outside.splice(i, 1);
-    }
-    if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
-    const chart = input.charts?.[0],
+      },
+      chart = input.charts?.[0],
       map = (z) => {
         if (chart?.key !== 'klein') return z;
         const r2 = z.x * z.x + z.y * z.y;
         return r2 > 1 ? z : chart.map(z);
       },
       mapPath = (path) => path.map(map),
-      mapBox = (box) => {
+      featureFor = (label) =>
+        label.kind === 'angle' ? label.angleAnchorPath || label.arc || [] : label.path || [],
+      mappedBoundary = input.boundary.map(mapPath),
+      carrierCache = new Map(),
+      carrierFor = (label) => {
+        if (!carrierCache.has(label.key)) {
+          const path = featureFor(label),
+            carrier =
+              label.kind === 'length' && path.length > 1
+                ? H.sampleGeodesic(H.geodesicFromPoints(path[0], path.at(-1)), 64)
+                : path;
+          carrierCache.set(label.key, carrier.map(map));
+        }
+        return carrierCache.get(label.key);
+      },
+      featureDistance = (at, path) => {
+        let best = Infinity;
+        for (let i = 1; i < path.length; i++)
+          best = Math.min(best, pointSegmentDistance(at, path[i - 1], path[i]));
+        return best;
+      },
+      clearGeometry = (entry) => {
+        const box = expandBox(chartBox(entry.box), geometrySafety);
+        if (
+          [
+            [box.x0, box.y0],
+            [box.x0, box.y1],
+            [box.x1, box.y0],
+            [box.x1, box.y1],
+          ].some(([x, y]) => Math.hypot(x, y) > 0.999)
+        )
+          return false;
+        return mappedBoundary.every((path) => {
+          for (let i = 1; i < path.length; i++)
+            if (boxSegmentDistance(box, path[i - 1], path[i]) <= 1e-10) return false;
+          return true;
+        });
+      },
+      ownership = (label, p) => {
+        if (label.kind !== 'length') return { near: true, clear: true };
+        const at = map(p),
+          own = featureDistance(at, carrierFor(label)),
+          other = Math.min(
+            Infinity,
+            ...entries
+              .filter(
+                (candidate) =>
+                  candidate.label.key !== label.key && candidate.label.kind === label.kind
+              )
+              .map((candidate) => featureDistance(at, carrierFor(candidate.label)))
+          );
+        return {
+          own,
+          other,
+          near: own <= 1.5 * label.height + 1e-12,
+          clear: own <= 0.625 * other + 1e-12,
+        };
+      };
+    // Side labels get first choice of the finite interior: an interior side can be
+    // too far from the exterior ring, while angle labels can still use their marks.
+    for (const entry of [...entries].sort(
+      (a, b) =>
+        Number(a.label.kind !== 'length') - Number(b.label.kind !== 'length') ||
+        a.label.key.localeCompare(b.label.key)
+    )) {
+      const evidence = metricsOf(entry.label, entry.p),
+        owned = ownership(entry.label, entry.p),
+        preserve = entry.custom || entry.label.position || entry.label.allowOutside || !evidence,
+        insideGuard =
+          !!evidence &&
+          owned.near &&
+          owned.clear &&
+          clearGeometry(entry) &&
+          entry.stage <= 2 &&
+          !entry.wrapped &&
+          (entry.label.kind === 'length' || !evidence.ambiguous) &&
+          !evidence.crossingCount &&
+          inside.every((other) => !boxesCrowd(other.box, entry.box));
+      if (preserve || insideGuard) {
+        if (insideGuard && !preserve) {
+          const preferred = input.preferred?.[entry.label.key],
+            pinned =
+              !!entry.pinned ||
+              (!!preferred &&
+                Math.hypot(preferred.p.x - entry.p.x, preferred.p.y - entry.p.y) < 1e-12);
+          inside.push({ ...entry, ambiguous: false, pinned });
+        } else inside.push(entry);
+        continue;
+      }
+      const preferredFeature = featureFor(entry.label);
+      // Exterior leaders attach only to the finite drawn side or angle mark,
+      // never to an extended carrier or a bare polygon vertex.
+      if (preferredFeature.length > 1)
+        outside.push({ ...entry, feature: preferredFeature, preferredFeature });
+    }
+    // Prefer another already-generated stage-one/two candidate when it keeps
+    // the label inside and clears every retained paper box. This can avoid an
+    // unnecessarily long exterior leader.
+    if (rescueStage === 0)
+      for (let i = outside.length - 1; i >= 0; i--) {
+        const entry = outside[i],
+          item = candidatePool.find((candidate) => candidate.original.key === entry.label.key),
+          alternatives = item
+            ? [...item.cache.values()]
+                .flat()
+                .flatMap((candidate) => {
+                  if (candidate.stage > 2 || candidate.wrapped) return [];
+                  const owned = ownership(candidate.label, candidate.p);
+                  if (!owned.near || !owned.clear || !clearGeometry(candidate)) return [];
+                  if (inside.some((other) => boxesCrowd(candidate.box, other.box))) return [];
+                  const evidence = metricsOf(candidate.label, candidate.p);
+                  if (
+                    !evidence ||
+                    (candidate.label.kind !== 'length' && evidence.ambiguous) ||
+                    evidence.crossingCount
+                  )
+                    return [];
+                  return [{ candidate, evidence }];
+                })
+                .sort(
+                  (a, b) =>
+                    b.evidence.other - b.evidence.own - (a.evidence.other - a.evidence.own) ||
+                    Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
+                      Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
+                )
+            : [];
+        if (!alternatives.length) continue;
+        const chosen = alternatives[0];
+        inside.push({
+          ...chosen.candidate,
+          value: 1,
+          ambiguous: false,
+          screenEvidence: chosen.evidence,
+          pinned: false,
+          leader: null,
+          orbital: false,
+        });
+        outside.splice(i, 1);
+      }
+    const gap = input.orbitalGap || 0.04,
+      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
+      slots = 144,
+      tau = 2 * Math.PI,
+      pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
+    // Rescue only labels that cannot use the exterior ring. A mixed assignment
+    // must not force an exterior-capable side inside while rescuing its neighbour.
+    let rescueDiagnostic = null,
+      rescueVisits = 0;
+    if (requiredInside && outside.length && candidatePool.length) {
+      const required = entries.filter((entry) => requiredInside.includes(entry.label.key)),
+        options = required.map((entry) => {
+          const item = candidatePool.find(
+              (candidate) => candidate.original.key === entry.label.key
+            ),
+            preferred = input.preferred?.[entry.label.key],
+            preferredCandidate = preferred
+              ? (() => {
+                  const width = entry.label.paperWidth ?? entry.label.width,
+                    height = entry.label.paperHeight ?? entry.label.height,
+                    box = labelBox(preferred.p, width, height);
+                  box.modelBoxes = (input.charts || []).map((chart) => ({
+                    key: chart.key,
+                    box: labelBox(chart.map(preferred.p), width, height),
+                  }));
+                  return {
+                    ...entry,
+                    p: preferred.p,
+                    box,
+                    stage: preferred.stage || 1,
+                    fontScale: preferred.fontScale ?? 1,
+                    wrapped: preferred.wrapped ?? false,
+                  };
+                })()
+              : entry,
+            pool = [preferredCandidate, ...(item ? [...item.cache.values()].flat() : [])],
+            seen = new Set(),
+            candidates = [];
+          const nearMisses = [];
+          for (const candidate of pool) {
+            if (candidates.length >= (rescueStage >= 2 ? 200 : 50)) break;
+            const key = `${candidate.p.x},${candidate.p.y}/${candidate.stage}/${candidate.fontScale ?? candidate.label?.fontScale}/${candidate.wrapped ?? candidate.label?.wrapped}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const owned = ownership(candidate.label, candidate.p),
+              both = owned.near && owned.clear,
+              geometry = both && clearGeometry(candidate),
+              evidence = geometry && metricsOf(candidate.label, candidate.p),
+              evidenceOK =
+                evidence &&
+                (candidate.label.kind === 'length' || !evidence.ambiguous) &&
+                !evidence.crossingCount;
+            if (geometry && evidence)
+              nearMisses.push({
+                p: candidate.p,
+                scale: candidate.label.fontScale,
+                owned,
+                evidence,
+                box: candidate.box,
+                source: candidate,
+              });
+            if (
+              candidate.stage > 2 ||
+              candidate.wrapped ||
+              !evidenceOK ||
+              !owned.near ||
+              !owned.clear ||
+              !geometry ||
+              (candidate.label.withinReach && !candidate.label.withinReach(candidate.p))
+            )
+              continue;
+            candidates.push({ candidate, evidence, owned });
+          }
+          nearMisses.sort(
+            (a, b) =>
+              a.evidence.crossingCount - b.evidence.crossingCount ||
+              Number(a.evidence.ambiguous) - Number(b.evidence.ambiguous) ||
+              a.evidence.own / a.evidence.other - b.evidence.own / b.evidence.other ||
+              a.owned.own - b.owned.own
+          );
+          if (!candidates.length)
+            for (const seed of nearMisses.slice(0, 2)) {
+              const base = seed.source,
+                label = base.label;
+              for (let dx = -0.021; dx <= 0.0210001; dx += 0.001)
+                for (let dy = -0.021; dy <= 0.0210001; dy += 0.001) {
+                  const p = { x: seed.p.x + dx, y: seed.p.y + dy },
+                    key = `${p.x},${p.y}/${base.stage}/${label.fontScale}/${base.wrapped}`;
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  const box = labelBox(p, label.width, label.height);
+                  box.modelBoxes = (input.charts || []).map((chart) => ({
+                    key: chart.key,
+                    box: labelBox(chart.map(p), label.width, label.height),
+                  }));
+                  const candidate = { ...base, p, box },
+                    evidence = metricsOf(label, p),
+                    owned = ownership(label, p),
+                    geometry = clearGeometry(candidate);
+                  if (
+                    evidence &&
+                    (label.kind === 'length' || !evidence.ambiguous) &&
+                    !evidence.crossingCount &&
+                    owned.near &&
+                    owned.clear &&
+                    geometry &&
+                    (!label.withinReach || label.withinReach(p))
+                  ) {
+                    candidates.push({ candidate, evidence, owned });
+                  }
+                }
+            }
+          candidates.sort(
+            (a, b) =>
+              a.candidate.stage - b.candidate.stage ||
+              b.candidate.label.fontScale - a.candidate.label.fontScale ||
+              b.owned.other - b.owned.own - (a.owned.other - a.owned.own) ||
+              Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
+                Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
+          );
+          return { entry, candidates };
+        });
+      let visits = 0;
+      const retained = inside.filter(
+          (entry) => entry.custom || entry.label.position || entry.label.allowOutside
+        ),
+        selected = [...retained];
+      function rescue(remaining) {
+        if (!remaining.length) return [];
+        if (++visits > 20000) return null;
+        const available = remaining.map((item) => ({
+          ...item,
+          options: item.candidates.filter(
+            ({ candidate }) => !selected.some((other) => boxesCrowd(candidate.box, other.box))
+          ),
+        }));
+        available.sort((a, b) => a.options.length - b.options.length);
+        const [{ entry, options: choices }, ...rest] = available;
+        for (const choice of choices) {
+          const final = {
+            ...choice.candidate,
+            value: 1,
+            ambiguous: false,
+            screenEvidence: choice.evidence,
+            pinned: false,
+            leader: null,
+            orbital: false,
+          };
+          selected.push(final);
+          const result = rescue(rest);
+          if (result) return [final, ...result];
+          selected.pop();
+        }
+        return null;
+      }
+      const rescued = rescue(options);
+      rescueVisits = visits;
+      rescueDiagnostic = options.map((item) => ({
+        key: item.entry.label.key,
+        candidates: item.candidates.length,
+      }));
+      if (rescued) {
+        const rescuedKeys = new Set(rescued.map((entry) => entry.label.key)),
+          displaced = inside.filter(
+            (entry) =>
+              !rescuedKeys.has(entry.label.key) &&
+              !entry.custom &&
+              !entry.label.position &&
+              !entry.label.allowOutside
+          );
+        for (const entry of displaced) {
+          const preferredFeature = featureFor(entry.label);
+          if (preferredFeature.length > 1)
+            outside.push({ ...entry, feature: preferredFeature, preferredFeature });
+        }
+        inside.splice(0, inside.length, ...retained, ...rescued);
+        for (let i = outside.length - 1; i >= 0; i--)
+          if (rescuedKeys.has(outside[i].label.key)) outside.splice(i, 1);
+      }
+    }
+    if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
+    const mapBox = (box) => {
         const corners = [
           { x: box.x0, y: box.y0 },
           { x: box.x1, y: box.y0 },
@@ -2674,14 +2925,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           y1: Math.max(...corners.map((q) => q.y)),
         };
       },
-      gap = input.orbitalGap || 0.04,
-      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
-      slots = 144,
-      tau = 2 * Math.PI,
-      pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) }),
       ordinary = inside.map((entry) => ({
         key: entry.label.key,
-        box: entry.box.modelBoxes?.[0]?.box || entry.box,
+        box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box),
       })),
       finitePaths = input.boundary.map(mapPath),
       carriers = input.softBoundary.map(mapPath),
@@ -2697,12 +2943,51 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         }))
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
       cache = new Map();
-    function candidate(entry, row, slot) {
-      const key = `${entry.label.key}/${row}/${slot}`;
+    function interiorAnchors(path) {
+      const lengths = [];
+      let total = 0;
+      for (let i = 1; i < path.length; i++) {
+        const length = Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+        lengths.push(length);
+        total += length;
+      }
+      if (!(total > 0)) return [];
+      const at = (fraction) => {
+        let remaining = fraction * total;
+        for (let i = 1; i < path.length; i++) {
+          const length = lengths[i - 1];
+          if (remaining <= length || i === path.length - 1) {
+            const t = length ? Math.min(1, remaining / length) : 0;
+            return {
+              x: path[i - 1].x + (path[i].x - path[i - 1].x) * t,
+              y: path[i - 1].y + (path[i].y - path[i - 1].y) * t,
+              fraction,
+            };
+          }
+          remaining -= length;
+        }
+        return null;
+      };
+      // Midpoint first, then symmetric 1% steps. Restrict both ends so an
+      // exterior side label cannot attach at a vertex or on an extended carrier.
+      const anchors = [];
+      for (let step = 0; step <= 35; step++) {
+        const offset = step / 100;
+        for (const fraction of step ? [0.5 - offset, 0.5 + offset] : [0.5])
+          if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
+      }
+      return anchors.filter(Boolean);
+    }
+    function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
+      const key = `${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
-      const label = entry.label,
-        width = label.paperWidth ?? label.width,
-        height = label.paperHeight ?? label.height,
+      const baseLabel = entry.baseLabel || entry.label,
+        label =
+          fontScale === 1 || !baseLabel.resize
+            ? baseLabel
+            : { ...baseLabel, ...baseLabel.resize(fontScale, false) },
+        width = (label.paperWidth ?? label.width) + 2 * boxSafety,
+        height = (label.paperHeight ?? label.height) + 2 * boxSafety,
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
         radial = pole(theta),
@@ -2711,23 +2996,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
       let best = null;
-      const anchors = entry.feature
-        .map((at) => {
-          const anchor = map(at),
-            end = boxEdgeToward(chartBox, anchor);
-          return { anchor, end, length: Math.hypot(end.x - anchor.x, end.y - anchor.y) };
+      const rawAnchors = interiorAnchors(mapPath(entry.feature))
+        .map(({ fraction, ...anchor }) => {
+          const end = boxEdgeToward(chartBox, anchor);
+          return {
+            anchor,
+            end,
+            preference: Math.abs(fraction - 0.5),
+            length: Math.hypot(end.x - anchor.x, end.y - anchor.y),
+          };
         })
-        .filter((candidate) => candidate.length <= leaderLimit + 1e-12)
-        .sort((a, b) => a.length - b.length);
+        .sort((a, b) => a.preference - b.preference || a.length - b.length);
+      const anchors = rawAnchors.filter((candidate) => candidate.length <= leaderLimit + 1e-12);
       // The nearest clear feature point nearly always succeeds. Trying it first avoids
       // rescanning every finite side and carrier for every distant point on the feature.
-      for (const { anchor, end, length } of anchors) {
-        if (best && length > best.length + 1e-12) break;
+      for (const { anchor, end, length, preference } of anchors) {
+        if (best && preference > best.preference + 1e-12) break;
         const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
           radialDeviation = Math.abs(
             Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
           );
-        if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
+        if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) {
+          continue;
+        }
         let forbidden = false,
           carrierCrossings = 0;
         for (const path of finitePaths) {
@@ -2738,6 +3029,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             }
           if (forbidden) break;
         }
+        // Check the coordinates that TikZ actually receives. Rounding an anchor
+        // onto the other side of its own curved side can otherwise create a tiny
+        // emitted intersection even when the unrounded leader is clear.
+        const emittedAnchor = {
+            x: Math.round(anchor.x * 10000) / 10000,
+            y: Math.round(anchor.y * 10000) / 10000,
+          },
+          emittedEnd = {
+            x: Math.round(end.x * 10000) / 10000,
+            y: Math.round(end.y * 10000) / 10000,
+          };
+        if (!forbidden)
+          for (const path of finitePaths) {
+            for (let i = 1; i < path.length; i++)
+              if (segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, path[i - 1], path[i], 1e-7)) {
+                forbidden = true;
+                break;
+              }
+            if (forbidden) break;
+          }
         if (forbidden) continue;
         for (const other of ordinary)
           if (
@@ -2756,18 +3067,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             }
         if (
           !best ||
-          length < best.length - 1e-12 ||
-          (Math.abs(length - best.length) < 1e-12 && carrierCrossings < best.carrierCrossings)
+          preference < best.preference - 1e-12 ||
+          (Math.abs(preference - best.preference) < 1e-12 &&
+            (length < best.length - 1e-12 ||
+              (Math.abs(length - best.length) < 1e-12 && carrierCrossings < best.carrierCrossings)))
         )
-          best = { length, carrierCrossings, leader: [anchor, end], row, slot };
+          best = { length, preference, carrierCrossings, leader: [anchor, end], row, slot };
       }
       if (best) {
         best.entry = {
           ...entry,
+          label,
+          baseLabel,
+          baseFontScale: fontScale,
           p,
           box,
-          stage: 1,
-          fontScale: 1,
+          stage: fontScale === 1 ? 1 : 2,
+          fontScale,
           wrapped: false,
           rotation: 0,
           leader: best.leader,
@@ -2789,6 +3105,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       const aBox = a.box.modelBoxes?.[0]?.box || a.box,
         bBox = b.box.modelBoxes?.[0]?.box || b.box;
       if (boxesCrowd(aBox, bBox)) return false;
+      // At the natural 3 cm disk scale, 0.0502 model units is just over
+      // 1.5 mm. Four-decimal TikZ rounding then remains above 1.499 mm.
+      if (
+        Math.hypot(
+          a.mappedLeader[0].x - b.mappedLeader[0].x,
+          a.mappedLeader[0].y - b.mappedLeader[0].y
+        ) < 0.0502
+      )
+        return false;
       if (segmentsMeetBeyondOrigin(...a.mappedLeader, ...b.mappedLeader)) return false;
       if (boxSegmentDistance(aBox, b.mappedLeader[0], b.mappedLeader[1]) < 1e-12) return false;
       if (boxSegmentDistance(bBox, a.mappedLeader[0], a.mappedLeader[1]) < 1e-12) return false;
@@ -2837,9 +3162,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             .sort((a, b) => distance(a) - distance(b) || a - b);
         for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
-          const next = candidate(order[index], row, slot);
-          if (!next || !chosen.every((other) => compatible(next, other))) continue;
-          if (index === n - 1 && chosen.length && !compatible(next, chosen[0])) continue;
+          let next = null;
+          for (const fontScale of [1, 0.9, 0.8, 0.7, 0.6]) {
+            const alternative = candidate(order[index], row, slot, fontScale);
+            if (alternative && chosen.every((other) => compatible(alternative, other))) {
+              next = alternative;
+              break;
+            }
+          }
+          if (!next || (index === n - 1 && chosen.length && !compatible(next, chosen[0]))) continue;
           const nextCost = cost + next.length;
           if (incumbent && nextCost > best.cost + 1e-12) continue;
           const complete = visit(
@@ -2896,18 +3227,47 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         break;
       }
     }
-    if (!solution && allowDenseRescue && denseInsideCandidates) {
-      const expanded = [...candidatePool];
+    if (!solution) {
+      const unreachable = entries
+        .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+        .map((entry) => ({ ...entry, feature: featureFor(entry.label) }))
+        .filter((entry) => {
+          for (let row = 0; row < 2; row++)
+            for (let slot = 0; slot < slots; slot++)
+              for (const fontScale of [1, 0.9, 0.8, 0.7, 0.6])
+                if (candidate(entry, row, slot, fontScale)) return false;
+          return true;
+        })
+        .map((entry) => entry.label.key);
+      const expandedRequired = [...new Set([...(requiredInside || []), ...unreachable])];
+      if (expandedRequired.length > (requiredInside?.length || 0))
+        return orbitalPaperLayout(
+          input,
+          entries,
+          metricsOf,
+          candidatePool,
+          denseInsideCandidates,
+          rescueStage,
+          expandedRequired
+        );
+    }
+    if (!solution && rescueStage < 3 && denseInsideCandidates) {
+      const expanded = [...candidatePool],
+        denseEntries = requiredInside
+          ? entries.filter((entry) => requiredInside.includes(entry.label.key))
+          : outside;
       let additions = 0;
-      for (const entry of outside) {
-        const generated = denseInsideCandidates(entry);
+      for (const entry of denseEntries) {
+        const generated = denseInsideCandidates(entry, rescueStage);
         if (!generated.length) continue;
         let item = expanded.find((candidate) => candidate.original.key === entry.label.key);
         if (!item) {
           item = { original: entry.label, cache: new Map() };
           expanded.push(item);
         }
-        item.cache.set('orbital-rescue', generated);
+        // Earlier stages have already rejected their candidates. Do not rescan
+        // that accumulated pool before trying this stage's new points.
+        item.cache = new Map([['orbital-rescue', generated]]);
         additions += generated.length;
       }
       if (additions)
@@ -2917,14 +3277,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           metricsOf,
           expanded,
           denseInsideCandidates,
-          false
+          rescueStage + 1
         );
     }
-    if (!solution)
+    if (!solution) {
+      const diagnostic = sorted.map((entry) => {
+        const counts = [0, 0];
+        let minimum = Infinity;
+        for (let row = 0; row < 2; row++)
+          for (let slot = 0; slot < slots; slot++) {
+            const result = candidate(entry, row, slot);
+            if (result) {
+              counts[row]++;
+              minimum = Math.min(minimum, result.length);
+            }
+          }
+        return { key: entry.label.key, counts, minimum };
+      });
       throw Error(
-        'No two-row orbital label layout clears the finite sides, label boxes and leaders for ' +
-          sorted.map((entry) => entry.label.key).join(', ')
+        'No two-row orbital label layout clears the finite sides, label boxes and leaders: ' +
+          JSON.stringify({ outside: diagnostic, inside: rescueDiagnostic, rescueVisits })
       );
+    }
     return {
       inside,
       outside: solution.entries.map((entry) => entry.entry),
@@ -3365,7 +3739,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           cached = new Map();
           screenMetricCache.set(label, cached);
         }
-        const cacheKey = `${p.x},${p.y}`;
+        // Paper font-scale variants share centres but not boxes. Include their
+        // dimensions without changing the established screen-cache behaviour.
+        const cacheKey = `${p.x},${p.y}${input.orbitalBoundary ? `/${label.width},${label.height}` : ''}`;
         if (cached.has(cacheKey)) return cached.get(cacheKey);
         const box = input.screenBox(p, label),
           corners = [
@@ -3732,7 +4108,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       relaxReach = false,
       nearbyOnly = false,
       denseGrid = relaxReach,
-      gridStep = 0.04
+      gridStep = 0.04,
+      gridCentre = null,
+      gridRadius = 0.98,
+      submargin = false
     ) => {
       if (!input.clipToBoundary || label.allowOutside) return [];
       const candidates = [],
@@ -3745,15 +4124,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         if (seen.has(key)) return;
         seen.add(key);
         for (const last of oriented) {
-          const spatialKey =
-            (last.rotation || 0) * 1048576 +
-            ((Math.round(p.x / 0.1) + 128) << 16) +
-            Math.round(p.y / 0.1) +
-            128;
+          const spatialUnit = gridCentre ? Math.max(0.005, gridStep * 4) : 0.1,
+            spatialKey =
+              (last.rotation || 0) * 1048576 +
+              ((Math.round(p.x / spatialUnit) + 128) << 16) +
+              Math.round(p.y / spatialUnit) +
+              128;
           if (spatial.has(spatialKey)) continue;
           const next = evaluate(last, p, [], false, last.stage, relaxReach);
-          if (next.value >= 0) spatial.add(spatialKey);
-          if (next.value >= 0)
+          if (next.value >= 0 || (submargin && next.reason === 'path')) spatial.add(spatialKey);
+          if (next.value >= 0 || (submargin && next.reason === 'path'))
             candidates.push({
               ...next,
               label: last,
@@ -3797,14 +4177,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             });
         }
       const targetPath = label.kind === 'angle' ? label.arc || [label.at] : label.path;
-      if (denseGrid)
-        for (let x = -0.98; x <= 0.98; x += gridStep)
-          for (let y = -0.98; y <= 0.98; y += gridStep)
+      if (denseGrid) {
+        const minX = gridCentre ? gridCentre.x - gridRadius : -0.98,
+          maxX = gridCentre ? gridCentre.x + gridRadius : 0.98,
+          minY = gridCentre ? gridCentre.y - gridRadius : -0.98,
+          maxY = gridCentre ? gridCentre.y + gridRadius : 0.98;
+        for (let x = minX; x <= maxX + 1e-12; x += gridStep)
+          for (let y = minY; y <= maxY + 1e-12; y += gridStep)
             if (
               Math.hypot(x, y) < 1 &&
+              (!gridCentre ||
+                Math.hypot(x - gridCentre.x, y - gridCentre.y) <= gridRadius + 1e-12) &&
               (!nearbyOnly || targetPath.some((q) => Math.hypot(x - q.x, y - q.y) <= 0.6))
             )
               append({ x, y });
+      }
       return candidates;
     };
     let allCandidates = order
@@ -3907,6 +4294,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       placed.push(chosen);
       pinned.push(item.original.key);
     }
+    const orbitalCandidates = allCandidates;
     if (pinned.length)
       allCandidates = allCandidates.filter((item) => !pinned.includes(item.original.key));
     const recoveryAttempts = [],
@@ -4210,18 +4598,148 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     let orbital = null;
     if (input.orbitalBoundary && Object.keys(positions).length) {
-      orbital = orbitalPaperLayout(input, placed, screenMetrics, allCandidates, (entry) => {
-        const item = allCandidates.find((candidate) => candidate.original.key === entry.label.key);
-        if (!item) return [];
-        const local = [...item.cache.values()].flat();
-        return item.variants
-          .filter((label) => label.stage <= 2)
-          .flatMap((label) => globalCandidates(label, local, false, false, true, 0.02));
-      });
+      const completeOrbitalCandidates = [...orbitalCandidates];
+      for (const entry of placed)
+        if (
+          !completeOrbitalCandidates.some((candidate) => candidate.original.key === entry.label.key)
+        )
+          completeOrbitalCandidates.push({
+            original: entry.label,
+            variants: [
+              variant(entry.label, 1),
+              variant(entry.label, 2, 0.9),
+              variant(entry.label, 2, 0.8),
+              variant(entry.label, 3, 1, true),
+              variant(entry.label, 3, 0.9, true),
+              variant(entry.label, 3, 0.8, true),
+            ],
+            cache: new Map(),
+          });
+      orbital = orbitalPaperLayout(
+        input,
+        placed,
+        screenMetrics,
+        completeOrbitalCandidates,
+        (entry, stage) => {
+          const item = completeOrbitalCandidates.find(
+            (candidate) => candidate.original.key === entry.label.key
+          ) || {
+            original: entry.label,
+            variants: [
+              variant(entry.label, 1),
+              variant(entry.label, 2, 0.9),
+              variant(entry.label, 2, 0.8),
+              variant(entry.label, 3, 1, true),
+              variant(entry.label, 3, 0.9, true),
+              variant(entry.label, 3, 0.8, true),
+            ],
+          };
+          const preferred = input.preferred?.[entry.label.key]?.p || null;
+          const upright = [
+              ...item.variants.filter((label) => label.stage <= 2),
+              ...(stage
+                ? [
+                    variant(item.original, 2, 0.7),
+                    variant(item.original, 2, 0.6),
+                    variant(item.original, 2, 0.55),
+                    variant(item.original, 2, 0.5),
+                    variant(item.original, 2, 0.45),
+                    variant(item.original, 2, 0.4),
+                    variant(item.original, 2, 0.3),
+                    variant(item.original, 2, 0.25),
+                    variant(item.original, 2, 0.5),
+                  ]
+                : []),
+            ],
+            rotate = (label, rotation) => {
+              const c = Math.abs(Math.cos(rotation)),
+                s = Math.abs(Math.sin(rotation));
+              return {
+                ...label,
+                width: c * label.width + s * label.height,
+                height: s * label.width + c * label.height,
+                screenWidth: c * label.screenWidth + s * label.screenHeight,
+                screenHeight: s * label.screenWidth + c * label.screenHeight,
+                rotation,
+              };
+            },
+            rotated =
+              item.original.kind === 'length'
+                ? [
+                    ...upright.map((label) => rotate(label, Math.PI / 2)),
+                    ...(stage
+                      ? upright
+                          .slice(0, 1)
+                          .flatMap((label) =>
+                            [
+                              Math.PI / 12,
+                              Math.PI / 6,
+                              Math.PI / 4,
+                              Math.PI / 3,
+                              (5 * Math.PI) / 12,
+                            ].map((angle) => rotate(label, angle))
+                          )
+                      : []),
+                  ]
+                : [];
+          const variants = [...upright, ...rotated].sort(
+            (a, b) =>
+              a.fontScale - b.fontScale ||
+              Number(Boolean(b.rotation)) - Number(Boolean(a.rotation)) ||
+              (a.rotation || 0) - (b.rotation || 0)
+          );
+          return variants.flatMap((label) => {
+            const direct = [],
+              points = [];
+            // Try the preferred side's neighbourhood, then a coarse polar disk,
+            // and only then pay for an exhaustive Cartesian grid.
+            if (!stage && preferred)
+              for (let dx = -0.5; dx <= 0.5000001; dx += 0.01)
+                for (let dy = -0.5; dy <= 0.5000001; dy += 0.01)
+                  points.push({ x: preferred.x + dx, y: preferred.y + dy });
+            else if (stage === 1) {
+              points.push({ x: 0, y: 0 });
+              for (const radius of [0.25, 0.5, 0.65, 0.75, 0.85, 0.95])
+                for (let degree = 0; degree < 360; degree += 5) {
+                  const angle = (degree * Math.PI) / 180;
+                  points.push({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+                }
+            } else
+              for (let x = -0.99; x <= 0.9900001; x += 0.02)
+                for (let y = -0.99; y <= 0.9900001; y += 0.02) points.push({ x, y });
+            for (const p of points) {
+              const box = labelBox(p, label.width, label.height);
+              box.modelBoxes = (input.charts || []).map((chart) => ({
+                key: chart.key,
+                box: labelBox(chart.map(p), label.width, label.height),
+              }));
+              direct.push({
+                p,
+                box,
+                stage: label.stage,
+                value: 0,
+                outside: false,
+                label,
+                fontScale: label.fontScale,
+                wrapped: label.wrapped,
+                rotation: label.rotation || 0,
+              });
+            }
+            return direct;
+          });
+        }
+      );
       placed.splice(0, placed.length, ...orbital.inside, ...orbital.outside);
       for (const key of Object.keys(positions)) delete positions[key];
       for (const key of Object.keys(boxes)) delete boxes[key];
       for (const entry of placed) {
+        const preferred = input.preferred?.[entry.label.key];
+        if (
+          !entry.orbital &&
+          preferred &&
+          Math.hypot(preferred.p.x - entry.p.x, preferred.p.y - entry.p.y) < 1e-12
+        )
+          entry.pinned = true;
         positions[entry.label.key] = entry.p;
         boxes[entry.label.key] = entry.box;
       }

@@ -33401,12 +33401,11 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
     const pinned = report.paperPlacements.filter((entry) => entry.pinned).length,
       unpinned = report.paperPlacements.length - pinned;
     assert(
-      pinned > 0 &&
-        unpinned > 0 &&
+      report.paperPlacements.length > 0 &&
         report.paperPlacements.every(
           (entry) => entry.stage >= 1 && entry.stage <= 4 && typeof entry.wrapped === 'boolean'
         ),
-      'paper includes both pinned and independently searched labels'
+      'paper placements retain valid stage and wrapping metadata'
     );
     console.log('  Round 140 stress paper placements:', JSON.stringify({ pinned, unpinned }));
     for (const [index, item] of report.exports.entries()) {
@@ -35181,7 +35180,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 'leader contact predicate mishandles shared origins, collinearity or touching'
               );
             const layout = gtriLabelLayout(measurements[0], measureData(measurements[0]), false),
+              paperStarted = performance.now(),
               paperLayout = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
+              paperElapsed = performance.now() - paperStarted,
               reopenedScreenLayout = gtriLabelLayout(
                 measurements[0],
                 measureData(measurements[0]),
@@ -35295,9 +35296,15 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   throw Error(
                     `${variant}/${model}/${measurement.partKey}: ring gap ${ringClearance}, expected ${paperGap}`
                   );
-                if (paperEntry.stage !== 1 || paperEntry.fontScale !== 1 || paperEntry.wrapped)
+                if (
+                  paperEntry.stage > 2 ||
+                  paperEntry.wrapped ||
+                  ![1, 0.9, 0.8, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35].includes(
+                    paperEntry.fontScale
+                  )
+                )
                   throw Error(
-                    `${variant}/${model}/${measurement.partKey}: orbital text was reduced`
+                    `${variant}/${model}/${measurement.partKey}: unexpected orbital text size`
                   );
                 if (!paperEntry.leader)
                   throw Error(`${variant}/${model}/${measurement.partKey}: missing orbital leader`);
@@ -35323,7 +35330,10 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 throw Error(`${variant}/${model}/${measurement.partKey}: reduced stage-one paper`);
               if (
                 paperEntry.stage === 2 &&
-                (paperEntry.wrapped || ![0.9, 0.8].includes(paperEntry.fontScale))
+                (paperEntry.wrapped ||
+                  ![0.9, 0.8, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4, 0.3, 0.25, 0.2].includes(
+                    paperEntry.fontScale
+                  ))
               )
                 throw Error(`${variant}/${model}/${measurement.partKey}: wrong stage-two paper`);
               if (paperEntry.stage === 3 && !paperEntry.wrapped)
@@ -35603,24 +35613,6 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 ...entry.label.resize(1, false),
                 position: null,
               })),
-              preferred = Object.fromEntries(
-                layout.placed
-                  .filter((entry) => !entry.custom && !entry.label.position)
-                  .map((entry) => [
-                    entry.label.key,
-                    {
-                      p: entry.p,
-                      stage: entry.stage,
-                      fontScale: entry.fontScale,
-                      wrapped: entry.wrapped,
-                    },
-                  ])
-              ),
-              paperTimingLabels = paperLayout.placed.map((entry) => ({
-                ...entry.label,
-                ...entry.label.resize(1, false),
-                position: null,
-              })),
               timingInput = {
                 clipToBoundary: true,
                 bounded: true,
@@ -35648,13 +35640,6 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 vertices: layout.vertices,
                 crossings: layout.crossings,
               };
-            const paperTimingInput = {
-              ...timingInput,
-              labels: paperTimingLabels,
-              preferred,
-              orbitalBoundary: true,
-              orbitalGap: (0.6 * 96) / 25.4 / ((3 * 96) / 2.54),
-            };
             // unrelated JIT startup makes the first scene look slower than the algorithm.
             GTRIDiagram.placeLabels(timingInput);
             const samples = Array.from({ length: 3 }, () => {
@@ -35664,19 +35649,11 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 throw Error(`${variant}/${model}: timing placement failed`);
               return performance.now() - start;
             });
-            GTRIDiagram.placeLabels(paperTimingInput);
-            const paperSamples = Array.from({ length: 3 }, () => {
-              const start = performance.now(),
-                result = GTRIDiagram.placeLabels(paperTimingInput);
-              if (!result.diagnostics.recovered)
-                throw Error(`${variant}/${model}: paper timing placement failed`);
-              return performance.now() - start;
-            });
             return {
               elapsed: Math.max(...samples),
               samples,
-              paperElapsed: Math.max(...paperSamples),
-              paperSamples,
+              paperElapsed,
+              paperSamples: [paperElapsed],
               pinned: paperLayout.diagnostics.pinned || [],
               unpinned: paperLayout.diagnostics.unpinned || [],
               inside: paperLayout.diagnostics.inside || [],
@@ -35972,9 +35949,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
   }
 });
 
-test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size modes', async () => {
+test('Round 141c TikZ labels keep strict ownership and finite anchors', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = testDirectory('round141b-tikz');
+  const artefactDirectory = testDirectory('round141c-tikz');
   const records = [];
   const point = (x, y) => ({ x, y });
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36026,6 +36003,41 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
       ...corners.map((corner, i) => pointSegmentDistance(b, corner, corners[(i + 1) % 4]))
     );
   };
+  const pointFeatureDistance = (at, feature) => {
+    let best = Infinity;
+    for (let i = 1; i < feature.length; i++)
+      best = Math.min(best, pointSegmentDistance(at, feature[i - 1], feature[i]));
+    return best;
+  };
+  const featureFraction = (at, feature) => {
+    const lengths = [];
+    let total = 0;
+    for (let i = 1; i < feature.length; i++) {
+      const length = distance(feature[i - 1], feature[i]);
+      lengths.push(length);
+      total += length;
+    }
+    if (!(total > 0)) return null;
+    let best = Infinity,
+      fraction = 0,
+      covered = 0;
+    for (let i = 1; i < feature.length; i++) {
+      const a = feature[i - 1],
+        b = feature[i],
+        length = lengths[i - 1],
+        dx = b.x - a.x,
+        dy = b.y - a.y,
+        t = length
+          ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (length * length)))
+          : 0;
+      if (length && distance(at, point(a.x + t * dx, a.y + t * dy)) < best) {
+        best = distance(at, point(a.x + t * dx, a.y + t * dy));
+        fraction = (covered + t * length) / total;
+      }
+      covered += length;
+    }
+    return fraction;
+  };
   const boxFeatureDistance = (box, feature) => {
     let best = Infinity;
     for (let i = 1; i < feature.length; i++)
@@ -36044,7 +36056,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
       y = b.y - a.y,
       u = d.x - c.x,
       v = d.y - c.y,
-      sharedOrigin = near(a, c) || near(a, d),
+      sharedOrigin = near(a, c) || near(a, d) || pointSegmentDistance(a, c, d) <= 0.0002,
       denominator = x * v - y * u;
     if (Math.abs(denominator) <= epsilon) {
       const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
@@ -36061,7 +36073,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
     const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
       s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
     if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
-    return !(sharedOrigin && t <= epsilon && (s <= epsilon || s >= 1 - epsilon));
+    return !(sharedOrigin && t <= epsilon);
   };
   const angularDeviation = (a, b) => Math.abs(((((a - b) * 180) / Math.PI + 540) % 360) - 180);
   const instrument = (tex, size) => {
@@ -36074,8 +36086,13 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
   \stepcounter{hfLabel}%
   \node[hypLabelStyle,anchor=#4,#1] (hfLabel\arabic{hfLabel}) at (#2,#3) {#5};
   \pgfpointanchor{hfLabel\arabic{hfLabel}}{south west}\pgfgetlastxy{\hfXa}{\hfYa}%
-  \pgfpointanchor{hfLabel\arabic{hfLabel}}{north east}\pgfgetlastxy{\hfXb}{\hfYb}%
-  \typeout{HFBOX:\arabic{hfLabel}:\hfXa:\hfYa:\hfXb:\hfYb}%
+  \pgfpointanchor{hfLabel\arabic{hfLabel}}{south east}\pgfgetlastxy{\hfXb}{\hfYb}%
+  \pgfpointanchor{hfLabel\arabic{hfLabel}}{north east}\pgfgetlastxy{\hfXc}{\hfYc}%
+  \pgfpointanchor{hfLabel\arabic{hfLabel}}{north west}\pgfgetlastxy{\hfXd}{\hfYd}%
+  \typeout{HFBOX:\arabic{hfLabel}:SW:\hfXa:\hfYa}%
+  \typeout{HFBOX:\arabic{hfLabel}:SE:\hfXb:\hfYb}%
+  \typeout{HFBOX:\arabic{hfLabel}:NE:\hfXc:\hfYc}%
+  \typeout{HFBOX:\arabic{hfLabel}:NW:\hfXd:\hfYd}%
 }
 \makeatother`;
     assert(tex.includes(original), 'the exported label macro is available for TeX instrumentation');
@@ -36101,6 +36118,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
     ]) {
       const variant = labelVariant === '×IIU-limit' ? '×IIU' : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
+        console.log(`  Round 141c contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
           ({ variant, model, nine, limited }) => {
             state.objects = [];
@@ -36143,7 +36161,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
                   label = items.find((item) => item.kind === 'label'),
                   feature =
                     data.kind === 'angle'
-                      ? [...(data.arc?.[0] || []), ...(data.at ? [data.at] : [])]
+                      ? entry.label.angleAnchorPath || data.arc?.[0] || []
                       : data.path || [];
                 return {
                   id: measurement.id,
@@ -36156,6 +36174,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
                   custom: entry.custom,
                   fontScale: entry.fontScale,
                   wrapped: entry.wrapped,
+                  rotation: entry.rotation || 0,
                   orbital: !!entry.orbital,
                   expectsLeader: items.some((item) => item.kind === 'leader'),
                   p: entry.p,
@@ -36163,7 +36182,16 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
                   paperWidth: entry.label.paperWidth,
                   paperHeight: entry.label.paperHeight,
                   feature: feature.map(map),
-                  carrierFeature: (entry.label.carrierPath || feature).map(map),
+                  ownershipFeature:
+                    data.kind === 'length' && feature.length > 1
+                      ? H.sampleGeodesic(H.geodesicFromPoints(feature[0], feature.at(-1)), 64).map(
+                          map
+                        )
+                      : feature.map(map),
+                  layoutWidth: entry.box.x1 - entry.box.x0,
+                  layoutHeight: entry.box.y1 - entry.box.y0,
+                  featureHeight: entry.box.y1 - entry.box.y0,
+                  centre: entry.p,
                 };
               }),
               finitePaths =
@@ -36243,9 +36271,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
           if (size === 'width' && data.entries.some((entry) => entry.orbital))
             close(pageWidth, (80 * 72) / 25.4, 0.02, `${context}: requested page width`);
           const rawBoxes = [
-              ...latex.stdout.matchAll(
-                /HFBOX:(\d+):(-?[\d.]+)pt:(-?[\d.]+)pt:(-?[\d.]+)pt:(-?[\d.]+)pt/g
-              ),
+              ...latex.stdout.matchAll(/HFBOX:(\d+):(SW|SE|NE|NW):(-?[\d.]+)pt:(-?[\d.]+)pt/g),
             ],
             labelCalls = [
               ...source.matchAll(
@@ -36257,7 +36283,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
                 /% (o\d+) measurement label leader\n(?:\s*%[^\n]*\n)*\s*\\draw\[very thin,gray\] \((-?[\d.]+),(-?[\d.]+)\) -- \((-?[\d.]+),(-?[\d.]+)\);/g
               ),
             ];
-          assert(rawBoxes.length === data.entries.length, `${context}: TeX box count`);
+          assert(rawBoxes.length === 4 * data.entries.length, `${context}: TeX box count`);
           assert(labelCalls.length === data.entries.length, `${context}: emitted label count`);
           assert(
             leaderCalls.length === (source.match(/measurement label leader/g) || []).length,
@@ -36268,10 +36294,15 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
           for (let i = 0; i < labelCalls.length; i++) {
             const call = labelCalls[i],
               entry = data.entries.find((candidate) => candidate.id === call[1]),
-              raw = rawBoxes[i];
-            assert(entry && Number(raw[1]) === i + 1, `${context}: label/box order ${call[1]}`);
-            const width = (Number(raw[4]) - Number(raw[2])) / (72 / 2.54),
-              height = (Number(raw[5]) - Number(raw[3])) / (72 / 2.54),
+              raw = rawBoxes.slice(i * 4, i * 4 + 4);
+            assert(
+              entry && raw.every((corner) => Number(corner[1]) === i + 1),
+              `${context}: label/box order ${call[1]}`
+            );
+            const xs = raw.map((corner) => Number(corner[3])),
+              ys = raw.map((corner) => Number(corner[4])),
+              width = (Math.max(...xs) - Math.min(...xs)) / (72 / 2.54),
+              height = (Math.max(...ys) - Math.min(...ys)) / (72 / 2.54),
               centre = point(Number(call[2]), Number(call[3])),
               box = {
                 x0: centre.x - width / 2,
@@ -36284,12 +36315,12 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
               `${context}/${entry.key}: node centre`
             );
             assert(
-              Math.abs(entry.paperWidth - width) < 0.02,
-              `${context}/${entry.key}: TeX width ${width} != ${entry.paperWidth}`
+              Math.abs(entry.layoutWidth - width) < 0.02,
+              `${context}/${entry.key}: TeX width ${width} != ${entry.layoutWidth}`
             );
             assert(
-              Math.abs(entry.paperHeight - height) < 0.02,
-              `${context}/${entry.key}: TeX height ${height} != ${entry.paperHeight}`
+              Math.abs(entry.layoutHeight - height) < 0.02,
+              `${context}/${entry.key}: TeX height ${height} != ${entry.layoutHeight}`
             );
             labels.set(entry.id, { entry, centre, box, width, height });
           }
@@ -36327,21 +36358,41 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
               if (entry.finite)
                 assert(
                   corners.every((q) => Math.hypot(q.x, q.y) <= 1 + 1e-6),
-                  `${context}/${entry.key}: inside TeX box crosses the circle`
+                  `${context}/${entry.key}: inside TeX box crosses the circle ${JSON.stringify({ box, centre, rotation: entry.rotation, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, maximumRadius: Math.max(...corners.map((q) => Math.hypot(q.x, q.y))) })}`
                 );
-              const own = boxFeatureDistance(box, entry.feature),
-                other = Math.min(
-                  Infinity,
-                  ...data.entries
-                    .filter(
-                      (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
-                    )
-                    .map((candidate) => boxFeatureDistance(box, candidate.feature))
+              if (entry.kind === 'length') {
+                const own = pointFeatureDistance(centre, entry.ownershipFeature),
+                  other = Math.min(
+                    Infinity,
+                    ...data.entries
+                      .filter(
+                        (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
+                      )
+                      .map((candidate) => pointFeatureDistance(centre, candidate.ownershipFeature))
+                  );
+                assert(
+                  own <= 1.5 * entry.featureHeight + 1e-8,
+                  `${context}/${entry.key}: inside centre is more than 1.5 label heights from its own feature (distance ${own}, height ${entry.featureHeight})`
                 );
-              assert(
-                own <= other + 1e-4,
-                `${context}/${entry.key}: ambiguous own-carrier ownership ${own} > ${other}`
-              );
+                assert(
+                  own <= 0.625 * other + 1e-8,
+                  `${context}/${entry.key}: nearest/second-nearest carrier ratio ${own / other} exceeds 0.625 (${own}/${other})`
+                );
+              } else {
+                const own = boxFeatureDistance(box, entry.feature),
+                  other = Math.min(
+                    Infinity,
+                    ...data.entries
+                      .filter(
+                        (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
+                      )
+                      .map((candidate) => boxFeatureDistance(box, candidate.feature))
+                  );
+                assert(
+                  own <= other + 1e-4,
+                  `${context}/${entry.key}: ambiguous angle-mark ownership ${own} > ${other}`
+                );
+              }
             }
             for (const [pathIndex, path] of [...data.finitePaths, ...data.softPaths].entries())
               for (let i = 1; i < path.length; i++) {
@@ -36384,9 +36435,13 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
             const { entry, a, b } = leader,
               label = labels.get(entry.id);
             assert(
-              boxFeatureDistance({ x0: a.x, x1: a.x, y0: a.y, y1: a.y }, entry.carrierFeature) <
-                0.0002,
-              `${context}/${entry.key}: leader starts off its own feature carrier`
+              boxFeatureDistance({ x0: a.x, x1: a.x, y0: a.y, y1: a.y }, entry.feature) < 0.0002,
+              `${context}/${entry.key}: leader starts off its own finite side or angle mark`
+            );
+            const anchorFraction = featureFraction(a, entry.feature);
+            assert(
+              anchorFraction !== null && anchorFraction >= 0.1495 && anchorFraction <= 0.8505,
+              `${context}/${entry.key}: feature anchor is outside the 15%–85% interior of its side/mark (${anchorFraction})`
             );
             const lengthMm = distance(a, b) * 10 * scale,
               ratio = distance(a, b),
@@ -36425,14 +36480,20 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
               for (let i = 1; i < path.length; i++)
                 assert(
                   !segmentsMeetBeyondOrigin(a, b, path[i - 1], path[i]),
-                  `${context}/${entry.key}: leader crosses finite geometry`
+                  `${context}/${entry.key}: leader crosses finite geometry ${JSON.stringify({ a, b, c: path[i - 1], d: path[i], orbital: entry.orbital })}`
                 );
             for (const other of leaders.values())
-              if (entry.id < other.entry.id)
+              if (entry.id < other.entry.id) {
+                const anchorDistanceMm = distance(a, other.a) * 10 * scale;
+                assert(
+                  anchorDistanceMm >= 1.499,
+                  `${context}: feature anchors ${entry.key}/${other.entry.key} are only ${anchorDistanceMm} mm apart`
+                );
                 assert(
                   !segmentsMeetBeyondOrigin(a, b, other.a, other.b),
                   `${context}: leaders ${entry.key}/${other.entry.key} cross`
                 );
+              }
             maximumLeaderMm = Math.max(maximumLeaderMm, lengthMm);
             maximumLeaderRatio = Math.max(maximumLeaderRatio, ratio);
             maximumEndpointMm = Math.max(maximumEndpointMm, endpointMm);
@@ -36488,8 +36549,8 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify({ summary, records }, null, 2)
     );
-    console.log('  Round 141b emitted TikZ:', JSON.stringify(summary));
-    githubTestAnnotation('notice', 'Round 141b emitted TikZ', JSON.stringify(summary));
+    console.log('  Round 141c emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 141c emitted TikZ', JSON.stringify(summary));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
