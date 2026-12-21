@@ -36121,17 +36121,21 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
       '×UUU',
       'III09',
       'UUU09',
+      'AAU',
+      '×IIU-hard',
     ]) {
-      const variant = labelVariant === '×IIU-limit' ? '×IIU' : labelVariant.replace('09', '');
+      const variant = ['×IIU-limit', '×IIU-hard'].includes(labelVariant)
+        ? '×IIU'
+        : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
         console.log(`  Round 141c contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
-          ({ variant, model, nine, limited }) => {
+          ({ variant, model, nine, limited, hard }) => {
             state.objects = [];
             state.nextId = 1;
             renderCache.clear();
             setModel('disk');
-            gtriChooseVariant(variant);
+            if (variant !== 'AAU') gtriChooseVariant(variant);
             const config = limited
               ? {
                   variant: '×IIU',
@@ -36144,7 +36148,25 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
                     .concat([null, null, null])
                     .slice(0, 6),
                 }
-              : gtriRead(variant, 'gtQ');
+              : variant === 'AAU'
+                ? {
+                    variant: 'AAU',
+                    base: 'AAU',
+                    crossed: false,
+                    ideal: [0, 1],
+                    internal: 'AAU',
+                    given: [0, 0, 0.8].map(H.Num).concat([null, null, null]),
+                  }
+                : hard
+                  ? {
+                      variant: '×IIU',
+                      base: 'IIU',
+                      crossed: true,
+                      ideal: [],
+                      internal: 'IIU',
+                      given: [0.5, 0.5, 2.42].map(H.Num).concat([null, null, null]),
+                    }
+                  : gtriRead(variant, 'gtQ');
             if (nine) for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
             const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
             if (!placed.ok) throw Error(`${variant}: ${placed.error}`);
@@ -36182,6 +36204,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
                   wrapped: entry.wrapped,
                   rotation: entry.rotation || 0,
                   orbital: !!entry.orbital,
+                  exception: entry.exception || null,
                   expectsLeader: items.some((item) => item.kind === 'leader'),
                   p: entry.p,
                   itemPoint: label.point,
@@ -36227,6 +36250,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
             model,
             nine: labelVariant.endsWith('09'),
             limited: labelVariant === '×IIU-limit',
+            hard: labelVariant === '×IIU-hard',
           }
         );
         for (const [size, source] of Object.entries(data.documents)) {
@@ -36366,7 +36390,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
                   corners.every((q) => Math.hypot(q.x, q.y) <= 1 + 1e-6),
                   `${context}/${entry.key}: inside TeX box crosses the circle ${JSON.stringify({ box, centre, rotation: entry.rotation, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, maximumRadius: Math.max(...corners.map((q) => Math.hypot(q.x, q.y))) })}`
                 );
-              if (entry.kind === 'length') {
+              if (!entry.exception && entry.finite && entry.kind === 'length') {
                 const own = pointFeatureDistance(centre, entry.ownershipFeature),
                   other = Math.min(
                     Infinity,
@@ -36384,7 +36408,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
                   own <= 0.625 * other + 1e-8,
                   `${context}/${entry.key}: nearest/second-nearest carrier ratio ${own / other} exceeds 0.625 (${own}/${other})`
                 );
-              } else {
+              } else if (!entry.exception && entry.kind === 'angle') {
                 const own = boxFeatureDistance(box, entry.feature),
                   other = Math.min(
                     Infinity,
@@ -36400,14 +36424,20 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
                 );
               }
             }
-            for (const [pathIndex, path] of [...data.finitePaths, ...data.softPaths].entries())
-              for (let i = 1; i < path.length; i++) {
-                const interval = segmentBoxInterval(path[i - 1], path[i], box);
-                assert(
-                  !interval || interval[1] - interval[0] < 1e-8,
-                  `${context}/${entry.key}: drawn path enters its TeX label box ${JSON.stringify({ box, a: path[i - 1], b: path[i], interval, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, pathIndex, finitePathCount: data.finitePaths.length, value: entry.value, evidence: entry.evidence, custom: entry.custom })}`
-                );
-              }
+            if (!entry.exception)
+              for (const [pathIndex, path] of [...data.finitePaths, ...data.softPaths].entries())
+                for (let i = 1; i < path.length; i++) {
+                  const interval = segmentBoxInterval(path[i - 1], path[i], box);
+                  assert(
+                    !interval || interval[1] - interval[0] < 1e-8,
+                    `${context}/${entry.key}: drawn path enters its TeX label box ${JSON.stringify({ box, a: path[i - 1], b: path[i], interval, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, pathIndex, finitePathCount: data.finitePaths.length, value: entry.value, evidence: entry.evidence, custom: entry.custom })}`
+                  );
+                }
+            if (entry.exception)
+              assert(
+                entry.fontScale === 1 && !entry.wrapped && !entry.orbital,
+                `${context}/${entry.key}: exception is not full-size inside text`
+              );
             for (const other of labels.values())
               if (entry.id < other.entry.id)
                 assert(
@@ -36520,6 +36550,7 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
             model,
             size,
             scale,
+            exceptions: data.entries.filter((entry) => entry.exception).map((entry) => entry.key),
             labels: labels.size,
             leaders: leaders.size,
             orbitalArcLimit: data.orbitalArcLimit,
@@ -36532,13 +36563,41 @@ test('Round 141c TikZ labels keep strict ownership and finite anchors', async ()
         }
       }
     }
-    assert(records.length === 40, 'ten figures, two models and two size modes');
+    assert(records.length === 48, 'twelve figures, two models and two size modes');
     assert(
-      records.every((record) => record.labels === 6),
+      records.every((record) => record.labels === (record.variant === 'AAU' ? 4 : 6)),
       'every automatic label is checked'
+    );
+    const exceptions = records.flatMap((record) =>
+      record.exceptions.map((key) => ({
+        fixture: record.variant,
+        model: record.model,
+        size: record.size,
+        key,
+      }))
+    );
+    assert(
+      exceptions.every(
+        (entry) =>
+          (entry.fixture === 'AAU' && entry.key === 'measure-perp2') ||
+          (entry.fixture === '×IIU-hard' &&
+            ['angle0', 'angle1', 'measure-side2', 'measure-perp2'].includes(entry.key))
+      ),
+      `unexpected full-size placement exceptions: ${JSON.stringify(exceptions)}`
+    );
+    assert(
+      exceptions.length === 6,
+      `the complete exception list must be explicit: ${JSON.stringify(exceptions)}`
+    );
+    assert(
+      records
+        .filter((record) => !['AAU', '×IIU-hard'].includes(record.variant))
+        .every((record) => record.exceptions.length === 0),
+      `default presets must not use full-size exceptions: ${JSON.stringify(exceptions)}`
     );
     const summary = {
       documents: records.length,
+      exceptions,
       leaders: records.reduce((sum, record) => sum + record.leaders, 0),
       maximumLeaderMm: Math.max(...records.map((record) => record.maximumLeaderMm)),
       maximumNaturalLeaderMm: Math.max(

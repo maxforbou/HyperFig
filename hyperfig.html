@@ -3996,7 +3996,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
           let next = null;
-          for (const fontScale of [1, 0.9, 0.8, 0.7, 0.6]) {
+          for (const fontScale of [1, 0.9, 0.8, 0.7]) {
             const alternative = candidate(order[index], row, slot, fontScale);
             if (alternative && chosen.every((other) => compatible(alternative, other))) {
               next = alternative;
@@ -4041,25 +4041,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     let solution = null,
       usedArcLimit = slots;
-    for (const arcLimit of [4, 12, slots]) {
-      for (let row = 0; row < 2 && !solution; row++) {
-        for (const order of permutations([...sorted])) {
-          const first = search(row, order, null, arcLimit);
-          if (!first || !hasCyclicOrder(first.entries)) continue;
-          solution =
-            search(
-              row,
-              first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
-              first
-            ) || first;
+    function findRingSolution() {
+      for (const arcLimit of [4, 12, slots]) {
+        for (let row = 0; row < 2 && !solution; row++) {
+          for (const order of permutations([...sorted])) {
+            const first = search(row, order, null, arcLimit);
+            if (!first || !hasCyclicOrder(first.entries)) continue;
+            solution =
+              search(
+                row,
+                first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
+                first
+              ) || first;
+            break;
+          }
+        }
+        if (solution) {
+          usedArcLimit = arcLimit;
           break;
         }
       }
-      if (solution) {
-        usedArcLimit = arcLimit;
-        break;
-      }
     }
+    findRingSolution();
     if (!solution) {
       const unreachable = entries
         .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
@@ -4067,7 +4070,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         .filter((entry) => {
           for (let row = 0; row < 2; row++)
             for (let slot = 0; slot < slots; slot++)
-              for (const fontScale of [1, 0.9, 0.8, 0.7, 0.6])
+              for (const fontScale of [1, 0.9, 0.8, 0.7])
                 if (candidate(entry, row, slot, fontScale)) return false;
           return true;
         })
@@ -4112,6 +4115,97 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           denseInsideCandidates,
           rescueStage + 1
         );
+    }
+    if (!solution && requiredInside?.length) {
+      const exceptionKeys = [],
+        occupied = inside.map((entry) => entry.box),
+        compareRank = (a, b) => {
+          for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+          return 0;
+        };
+      for (const key of requiredInside) {
+        const original = entries.find((entry) => entry.label.key === key),
+          item = candidatePool.find((candidate) => candidate.original.key === key),
+          pool = [original, ...(item ? [...item.cache.values()].flat() : [])];
+        let best = null;
+        for (const candidate of pool) {
+          if (!candidate) continue;
+          const fontScale = candidate.label.fontScale ?? candidate.fontScale ?? 1;
+          if (fontScale !== 1 || candidate.wrapped || candidate.stage > 2) continue;
+          const owned = ownership(candidate.label, candidate.p),
+            geometry = clearGeometry(candidate),
+            evidence = metricsOf(candidate.label, candidate.p),
+            crowded = occupied.some((box) => boxesCrowd(candidate.box, box)),
+            rank = [
+              Number(crowded),
+              Number(!geometry),
+              Number(!owned.near || !owned.clear),
+              evidence?.crossingCount ?? 100,
+              Number(!!evidence?.ambiguous),
+              owned.other ? owned.own / owned.other : 0,
+              candidate.label.targetDistance
+                ? candidate.label.targetDistance(candidate.p)
+                : Math.hypot(
+                    candidate.p.x -
+                      (candidate.label.kind === 'angle'
+                        ? candidate.label.at.x
+                        : samplePath(featureFor(candidate.label), 0.5).point.x),
+                    candidate.p.y -
+                      (candidate.label.kind === 'angle'
+                        ? candidate.label.at.y
+                        : samplePath(featureFor(candidate.label), 0.5).point.y)
+                  ),
+            ];
+          if (!best || compareRank(rank, best.rank) < 0)
+            best = { candidate, owned, evidence, rank };
+        }
+        if (!best) break;
+        const { candidate, evidence } = best;
+        occupied.push(candidate.box);
+        inside.push({
+          ...candidate,
+          stage: candidate.stage || 1,
+          fontScale: 1,
+          wrapped: false,
+          value: 1,
+          ambiguous: false,
+          screenEvidence: evidence,
+          pinned: false,
+          leader: null,
+          orbital: false,
+          exception: 'full-size-inside',
+        });
+        exceptionKeys.push(key);
+      }
+      if (exceptionKeys.length === requiredInside.length) {
+        for (let i = outside.length - 1; i >= 0; i--)
+          if (requiredInside.includes(outside[i].label.key)) outside.splice(i, 1);
+        ordinary.splice(
+          0,
+          ordinary.length,
+          ...inside.map((entry) => ({
+            key: entry.label.key,
+            box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box),
+          }))
+        );
+        sorted.splice(
+          0,
+          sorted.length,
+          ...sorted.filter((entry) => !requiredInside.includes(entry.label.key))
+        );
+        cache.clear();
+        findRingSolution();
+        if (outside.length === 0 || solution)
+          return {
+            inside,
+            outside: solution ? solution.entries.map((entry) => entry.entry) : [],
+            rows: solution ? Math.max(...solution.entries.map((entry) => entry.row)) + 1 : 0,
+            leaderLength: solution?.cost || 0,
+            visits: solution?.visits || 0,
+            arcLimit: usedArcLimit,
+            exceptions: exceptionKeys,
+          };
+      }
     }
     if (!solution) {
       const diagnostic = sorted.map((entry) => {
@@ -5474,12 +5568,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 ? [
                     variant(item.original, 2, 0.7),
                     variant(item.original, 2, 0.6),
-                    variant(item.original, 2, 0.55),
-                    variant(item.original, 2, 0.5),
-                    variant(item.original, 2, 0.45),
-                    variant(item.original, 2, 0.4),
-                    variant(item.original, 2, 0.3),
-                    variant(item.original, 2, 0.25),
                     variant(item.original, 2, 0.5),
                   ]
                 : []),
@@ -5603,6 +5691,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         orbitalRows: orbital?.rows || 0,
         orbitalVisits: orbital?.visits || 0,
         orbitalArcLimit: orbital?.arcLimit || 0,
+        orbitalExceptions: orbital?.exceptions || [],
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed
           .filter((entry) => entry.screenEvidence?.crossingCount)
