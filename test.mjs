@@ -36091,6 +36091,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
       'III',
       'IIU',
       '×IIU',
+      '×IIU-limit',
       'IUU',
       '×IUU',
       'UUU',
@@ -36098,21 +36099,34 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
       'III09',
       'UUU09',
     ]) {
-      const variant = labelVariant.replace('09', '');
+      const variant = labelVariant === '×IIU-limit' ? '×IIU' : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
         const data = await page.evaluate(
-          ({ variant, model, nine }) => {
+          ({ variant, model, nine, limited }) => {
             state.objects = [];
             state.nextId = 1;
             renderCache.clear();
             setModel('disk');
             gtriChooseVariant(variant);
-            const config = gtriRead(variant, 'gtQ');
+            const config = limited
+              ? {
+                  variant: '×IIU',
+                  base: 'IIU',
+                  crossed: true,
+                  ideal: [],
+                  internal: 'IIU',
+                  given: [0.9484137640859333, 0.5280696046195387, 1.377275444257306]
+                    .map(H.Num)
+                    .concat([null, null, null])
+                    .slice(0, 6),
+                }
+              : gtriRead(variant, 'gtQ');
             if (nine) for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
             const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
             if (!placed.ok) throw Error(`${variant}: ${placed.error}`);
             setModel(model);
             fitView();
+            if (limited) state.view.scale = 217.85;
             render();
             const controller = state.objects.find((o) => o.type === 'gtri'),
               measurements = state.objects.filter(
@@ -36174,7 +36188,12 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
               orbitalArcLimit: paper.diagnostics.orbitalArcLimit,
             };
           },
-          { variant, model, nine: labelVariant.endsWith('09') }
+          {
+            variant,
+            model,
+            nine: labelVariant.endsWith('09'),
+            limited: labelVariant === '×IIU-limit',
+          }
         );
         for (const [size, source] of Object.entries(data.documents)) {
           const context = `${labelVariant}/${model}/${size}`,
@@ -36446,7 +36465,7 @@ test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size mod
         }
       }
     }
-    assert(records.length === 36, 'nine figures, two models and two size modes');
+    assert(records.length === 40, 'ten figures, two models and two size modes');
     assert(
       records.every((record) => record.labels === 6),
       'every automatic label is checked'

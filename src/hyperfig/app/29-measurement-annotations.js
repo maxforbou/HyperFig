@@ -439,16 +439,21 @@ function gtriLabelLayout(o, d, tex) {
       arcRadius: data.arcRadius,
       arc: data.arc?.[0] || null,
       path: data.path,
-      carrierPath:
-        data.kind === 'length' && data.path?.length > 1
-          ? (() => {
-              const a = data.path[0],
-                b = data.path.at(-1);
-              return H.abs2(H.sub(a, b)) > 1e-20
-                ? H.sampleGeodesic(H.geodesicFromPoints(a, b), 64)
-                : data.path;
-            })()
-          : null,
+      carrierPath: (() => {
+        if (data.kind === 'length' && data.path?.length > 1) {
+          const a = data.path[0],
+            b = data.path.at(-1);
+          return H.abs2(H.sub(a, b)) > 1e-20
+            ? H.sampleGeodesic(H.geodesicFromPoints(a, b), 64)
+            : data.path;
+        }
+        if (data.kind === 'angle' && data.at && data.tangents?.length) {
+          const direction = H.unit(data.tangents[0]),
+            b = H.add(data.at, H.scale(direction, 0.01));
+          return H.sampleGeodesic(H.geodesicFromPoints(data.at, b), 64);
+        }
+        return null;
+      })(),
       // Each output is searched at its own size: the 3 cm paper disk makes text about four
       // times larger relative to the disk than the screen does, and reserving the paper box on
       // screen left no room beside the sides.

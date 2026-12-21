@@ -753,10 +753,7 @@
         // A finite measurement can end far inside the disk. Its own full geodesic
         // carrier is still an unambiguous leader target and avoids an artificial
         // long leader from the interior segment to an exterior label.
-        feature =
-          entry.label.kind === 'length'
-            ? entry.label.carrierPath || preferredFeature
-            : preferredFeature;
+        feature = entry.label.carrierPath || preferredFeature;
       if (feature?.length) {
         const denseFeature = [feature[0]];
         for (let i = 1; i < feature.length; i++)
