@@ -864,6 +864,10 @@
         visits = 0;
       function visit(index, start, chosen, cost, carrierCost) {
         visits++;
+        // Each permutation gets a bounded first-feasible search. A different
+        // ordering may find a good ring immediately; an unproductive one must not
+        // turn a six-label export into millions of recursive calls.
+        if (!incumbent && visits > 200) return null;
         if (index === n) {
           if (!incumbent) return [...chosen];
           if (hasCyclicOrder(chosen)) {
