@@ -1311,7 +1311,10 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
   if (size === 'width') {
     const box = tikzExportContentBox(model, boundary),
       span = box.x1 - box.x0,
-      hasOrbitalRing = ['disk', 'klein'].includes(model) && exportItems().some((it) => it.orbital);
+      hasOrbitalRing =
+        ['disk', 'klein'].includes(model) &&
+        typeof exportItems === 'function' &&
+        exportItems().some((it) => it.orbital);
     if (!(span > 0)) throw Error('The figure needs a nonzero width for width mode.');
     const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span, 9)}*1cm${hasOrbitalRing && boundary ? '+2*(0.5mm)' : ''})`;
     const metrics =
