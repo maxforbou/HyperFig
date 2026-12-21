@@ -1071,6 +1071,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       }
     } else if (it.kind === 'horocycle') {
       if (named) tikzCall(lines, nesting, 'hypHorocycle', s, names);
+    } else if (it.kind === 'leader') {
+      const [a, b] = it.points;
+      if (a && b && [a.x, a.y, b.x, b.y].every(Number.isFinite))
+        tikzPush(
+          lines,
+          nesting,
+          `\\draw[very thin,gray] (${tikzNumber(a.x)},${tikzNumber(a.y)}) -- (${tikzNumber(b.x)},${tikzNumber(b.y)});`
+        );
     } else if (it.kind === 'path') {
       if (!it.mark && it.points.length <= 10)
         tikzCall(lines, nesting, 'hypArc', s, [tikzCoordinates(it.points)]);
@@ -1083,7 +1091,22 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         );
     } else if (it.kind === 'label' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
       const hasOffset = it.direction !== undefined && it.shift !== undefined,
-        at = registry.at(def);
+        at = registry.at(def),
+        labelStyle = it.paperNodeSize
+          ? [
+              s,
+              'inner sep=0pt',
+              'outer sep=0pt',
+              paperScale
+                ? `minimum width={${tikzNumber(it.paperNodeSize.width, 6)}mm*\\hypWidthScale/3}`
+                : `minimum width=${tikzNumber(it.paperNodeSize.width, 6)}mm`,
+              paperScale
+                ? `minimum height={${tikzNumber(it.paperNodeSize.height, 6)}mm*\\hypWidthScale/3}`
+                : `minimum height=${tikzNumber(it.paperNodeSize.height, 6)}mm`,
+            ]
+              .filter(Boolean)
+              .join(',')
+          : s;
       let point = it.point;
       if (it.paperFixedLabel && it.vertex && paperScale) {
         for (const [axis, value] of [
@@ -1099,15 +1122,16 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       }
       if (at && point === it.point) {
         if (hasOffset)
-          tikzCall(lines, nesting, 'hypLabelDAt', s, [
+          tikzCall(lines, nesting, 'hypLabelDAt', labelStyle, [
             at,
             it.anchor || 'west',
             it.text,
             it.direction,
             it.shift,
           ]);
-        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
-        else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
+        else if (it.anchor)
+          tikzCall(lines, nesting, 'hypLabelAAt', labelStyle, [at, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabelAt', labelStyle, [at, it.text]);
       } else {
         const x =
             typeof point.x === 'number'
@@ -1118,7 +1142,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
               ? tikzNumber(point.y, it.preciseCoordinates ? 9 : 4)
               : point.y;
         if (hasOffset)
-          tikzCall(lines, nesting, 'hypLabelD', s, [
+          tikzCall(lines, nesting, 'hypLabelD', labelStyle, [
             x,
             y,
             it.anchor || 'west',
@@ -1126,8 +1150,9 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             it.direction,
             it.shift,
           ]);
-        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelA', s, [x, y, it.anchor, it.text]);
-        else tikzCall(lines, nesting, 'hypLabel', s, [x, y, it.text]);
+        else if (it.anchor)
+          tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabel', labelStyle, [x, y, it.text]);
       }
     } else if (it.kind === 'text' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))
       tikzPushText(lines, nesting, it, s);

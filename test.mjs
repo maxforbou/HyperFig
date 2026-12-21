@@ -32433,7 +32433,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
               state.view.model === 'klein'
                 ? paper.chartBoundary.find((chart) => chart.key === 'klein').paths
                 : paper.boundary,
-            paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2);
+            paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54);
           for (const path of paperPaths)
             for (let j = 1; j < path.length; j++) {
               const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
@@ -33342,7 +33342,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
                 if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
             const sidePaths = layout.boundary;
-            const gap = (0.6 * 96) / 25.4 / (tex ? (3 * 96) / 2.54 / 2 : state.view.scale);
+            const gap = (0.6 * 96) / 25.4 / (tex ? (3 * 96) / 2.54 : state.view.scale);
             for (const path of sidePaths)
               for (let i = 1; i < path.length; i++) {
                 const distance = GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]);
@@ -35047,12 +35047,19 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
               boundary: false,
             }).tex
         );
-        assert(
-          noBoundary.includes('[xshift=-0.5*(8cm)') &&
-            noBoundary.includes('[xshift=0.5*(8cm)') &&
-            !noBoundary.includes('xshift=-0.5*(8cm)-2*(2mm)'),
-          'boundary-off bounds centre the content with the configured margin'
-        );
+        if (noBoundary.includes('\\hypBoxMidX'))
+          assert(
+            noBoundary.includes('[xshift=-0.5*(8cm)') &&
+              noBoundary.includes('[xshift=0.5*(8cm)') &&
+              !noBoundary.includes('xshift=-0.5*(8cm)-2*(2mm)'),
+            'boundary-off orbital bounds centre the content with the configured margin'
+          );
+        else
+          assert(
+            noBoundary.includes('\\pgfmathsetmacro{\\hypWidthScale}{((8cm)-2*(2mm))/') &&
+              !noBoundary.includes('xshift=-0.5*(8cm)'),
+            'boundary-off ordinary crop uses its content width and two margins'
+          );
         fs.writeFileSync(testFile('round141-boundary-off-8cm.tex'), noBoundary);
         const uncropped = spawnSync(
           'pdflatex',
@@ -35279,7 +35286,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   : paperEntry.box;
               if (paperEntry.value < 0 || !Number.isFinite(paperEntry.value))
                 throw Error(`${variant}/${model}/${measurement.partKey}: unsafe paper placement`);
-              const paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2),
+              const paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54),
                 outsideX = Math.max(paperGeometryBox.x0, -paperGeometryBox.x1, 0),
                 outsideY = Math.max(paperGeometryBox.y0, -paperGeometryBox.y1, 0),
                 ringClearance = Math.hypot(outsideX, outsideY) - 1;
@@ -35401,10 +35408,10 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                     }
                   }
                 if (
-                  Math.abs(paperEnd.x - b.x0) > 1e-8 &&
-                  Math.abs(paperEnd.x - b.x1) > 1e-8 &&
-                  Math.abs(paperEnd.y - b.y0) > 1e-8 &&
-                  Math.abs(paperEnd.y - b.y1) > 1e-8
+                  Math.abs(paperEnd.x - b.x0) > 0.0050001 &&
+                  Math.abs(paperEnd.x - b.x1) > 0.0050001 &&
+                  Math.abs(paperEnd.y - b.y0) > 0.0050001 &&
+                  Math.abs(paperEnd.y - b.y1) > 0.0050001
                 )
                   throw Error(
                     `${variant}/${model}/${measurement.partKey}: leader misses paper box`
@@ -35479,6 +35486,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 fallback: !!entry.fallback,
                 before: originalChoice || {
                   stage: entry.stage,
+                  value: entry.value,
+                  evidence: entry.screenEvidence,
+                  custom: entry.custom,
                   wrapped: entry.wrapped,
                   ambiguous: actuallyAmbiguous,
                   screenEvidence: {
@@ -35643,7 +35653,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
               labels: paperTimingLabels,
               preferred,
               orbitalBoundary: true,
-              orbitalGap: (0.6 * 96) / 25.4 / ((3 * 96) / 2.54 / 2),
+              orbitalGap: (0.6 * 96) / 25.4 / ((3 * 96) / 2.54),
             };
             // unrelated JIT startup makes the first scene look slower than the algorithm.
             GTRIDiagram.placeLabels(timingInput);
@@ -35772,12 +35782,13 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       '84/84 stage-one labels are unchanged'
     );
     assert(
-      records.every((row) => row.inside.length + row.outside.length + row.pinned.length === 6),
-      'inside/outside/pinned accounts for every label'
+      records.every((row) => row.inside.length + row.outside.length === 6),
+      'inside/outside accounts for every label'
     );
     assert(
-      defaultRecords.every((row) => row.outside.length > 0),
-      'every Disk/Klein preset exercises orbital labels'
+      defaultRecords.some((row) => row.outside.length > 0) &&
+        defaultRecords.every((row) => row.inside.length > 0),
+      'the Disk/Klein matrix exercises orbital labels without forcing them on clear inside layouts'
     );
     console.log('  Round 141 orbital placements:', JSON.stringify(orbitalSummary));
     const diagnosticReport = {
@@ -35956,6 +35967,511 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       svgCheck.rotations === expectedSvg.rotations,
       `SVG rotations do not match shared placement: ${JSON.stringify({ expectedSvg, svgCheck })}`
     );
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 141b emitted TikZ leaders meet real TeX label boxes in both size modes', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const artefactDirectory = testDirectory('round141b-tikz');
+  const records = [];
+  const point = (x, y) => ({ x, y });
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const insideBox = (p, box, strict = false) =>
+    strict
+      ? p.x > box.x0 && p.x < box.x1 && p.y > box.y0 && p.y < box.y1
+      : p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
+  const overlap = (a, b) => !(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0);
+  const segmentBoxInterval = (a, b, box) => {
+    let lower = 0,
+      upper = 1;
+    for (const [start, delta, minimum, maximum] of [
+      [a.x, b.x - a.x, box.x0, box.x1],
+      [a.y, b.y - a.y, box.y0, box.y1],
+    ]) {
+      if (Math.abs(delta) < 1e-14) {
+        if (start < minimum || start > maximum) return null;
+        continue;
+      }
+      let first = (minimum - start) / delta,
+        second = (maximum - start) / delta;
+      if (first > second) [first, second] = [second, first];
+      lower = Math.max(lower, first);
+      upper = Math.min(upper, second);
+      if (lower > upper) return null;
+    }
+    return [lower, upper];
+  };
+  const pointSegmentDistance = (p, a, b) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      denominator = dx * dx + dy * dy,
+      t = denominator
+        ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator))
+        : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  const boxSegmentDistance = (box, a, b) => {
+    if (segmentBoxInterval(a, b, box)) return 0;
+    const corners = [
+      point(box.x0, box.y0),
+      point(box.x1, box.y0),
+      point(box.x1, box.y1),
+      point(box.x0, box.y1),
+    ];
+    return Math.min(
+      ...corners.map((corner) => pointSegmentDistance(corner, a, b)),
+      ...corners.map((corner, i) => pointSegmentDistance(a, corner, corners[(i + 1) % 4])),
+      ...corners.map((corner, i) => pointSegmentDistance(b, corner, corners[(i + 1) % 4]))
+    );
+  };
+  const boxFeatureDistance = (box, feature) => {
+    let best = Infinity;
+    for (let i = 1; i < feature.length; i++)
+      best = Math.min(best, boxSegmentDistance(box, feature[i - 1], feature[i]));
+    if (feature.length === 1) {
+      const q = feature[0],
+        dx = Math.max(box.x0 - q.x, 0, q.x - box.x1),
+        dy = Math.max(box.y0 - q.y, 0, q.y - box.y1);
+      best = Math.hypot(dx, dy);
+    }
+    return best;
+  };
+  const segmentsMeetBeyondOrigin = (a, b, c, d, epsilon = 1e-7) => {
+    const near = (p, q) => distance(p, q) <= epsilon,
+      x = b.x - a.x,
+      y = b.y - a.y,
+      u = d.x - c.x,
+      v = d.y - c.y,
+      sharedOrigin = near(a, c) || near(a, d),
+      denominator = x * v - y * u;
+    if (Math.abs(denominator) <= epsilon) {
+      const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
+        crossD = (d.x - a.x) * y - (d.y - a.y) * x;
+      if (Math.abs(crossC) > epsilon || Math.abs(crossD) > epsilon) return false;
+      const length2 = x * x + y * y;
+      if (length2 <= epsilon * epsilon) return false;
+      const projection = (q) => ((q.x - a.x) * x + (q.y - a.y) * y) / length2,
+        lower = Math.max(0, Math.min(projection(c), projection(d))),
+        upper = Math.min(1, Math.max(projection(c), projection(d)));
+      if (upper < lower - epsilon) return false;
+      return !sharedOrigin || upper > epsilon;
+    }
+    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
+      s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
+    if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
+    return !(sharedOrigin && t <= epsilon && (s <= epsilon || s >= 1 - epsilon));
+  };
+  const angularDeviation = (a, b) => Math.abs(((((a - b) * 180) / Math.PI + 540) % 360) - 180);
+  const instrument = (tex, size) => {
+    const original = String.raw`\providecommand{\hypLabelA}[5][]{%
+  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+}`;
+    const replacement = String.raw`\makeatletter
+\newcounter{hfLabel}
+\providecommand{\hypLabelA}[5][]{%
+  \stepcounter{hfLabel}%
+  \node[hypLabelStyle,anchor=#4,#1] (hfLabel\arabic{hfLabel}) at (#2,#3) {#5};
+  \pgfpointanchor{hfLabel\arabic{hfLabel}}{south west}\pgfgetlastxy{\hfXa}{\hfYa}%
+  \pgfpointanchor{hfLabel\arabic{hfLabel}}{north east}\pgfgetlastxy{\hfXb}{\hfYb}%
+  \typeout{HFBOX:\arabic{hfLabel}:\hfXa:\hfYa:\hfXb:\hfYb}%
+}
+\makeatother`;
+    assert(tex.includes(original), 'the exported label macro is available for TeX instrumentation');
+    return tex
+      .replace(original, replacement)
+      .replace(
+        '\\begin{tikzpicture}',
+        `\\typeout{HFSCALE:${size === 'natural' ? '3' : '\\hypWidthScale'}}\n\\begin{tikzpicture}`
+      );
+  };
+  try {
+    for (const labelVariant of [
+      'III',
+      'IIU',
+      '×IIU',
+      'IUU',
+      '×IUU',
+      'UUU',
+      '×UUU',
+      'III09',
+      'UUU09',
+    ]) {
+      const variant = labelVariant.replace('09', '');
+      for (const model of ['disk', 'klein']) {
+        const data = await page.evaluate(
+          ({ variant, model, nine }) => {
+            state.objects = [];
+            state.nextId = 1;
+            renderCache.clear();
+            setModel('disk');
+            gtriChooseVariant(variant);
+            const config = gtriRead(variant, 'gtQ');
+            if (nine) for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            if (!placed.ok) throw Error(`${variant}: ${placed.error}`);
+            setModel(model);
+            fitView();
+            render();
+            const controller = state.objects.find((o) => o.type === 'gtri'),
+              measurements = state.objects.filter(
+                (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+              ),
+              paper = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
+              map = (z) => (model === 'klein' ? H.klein(z) : z),
+              entries = measurements.map((measurement) => {
+                const data = measureData(measurement),
+                  entry = paper.placed.find(
+                    (candidate) => candidate.label.key === measurement.partKey
+                  ),
+                  items = annotationItems(measurement, model, true),
+                  label = items.find((item) => item.kind === 'label'),
+                  feature =
+                    data.kind === 'angle'
+                      ? [...(data.arc?.[0] || []), ...(data.at ? [data.at] : [])]
+                      : data.path || [];
+                return {
+                  id: measurement.id,
+                  key: measurement.partKey,
+                  kind: data.kind,
+                  finite: Number.isFinite(data.value),
+                  stage: entry.stage,
+                  value: entry.value,
+                  evidence: entry.screenEvidence,
+                  custom: entry.custom,
+                  fontScale: entry.fontScale,
+                  wrapped: entry.wrapped,
+                  orbital: !!entry.orbital,
+                  expectsLeader: items.some((item) => item.kind === 'leader'),
+                  p: entry.p,
+                  itemPoint: label.point,
+                  paperWidth: entry.label.paperWidth,
+                  paperHeight: entry.label.paperHeight,
+                  feature: feature.map(map),
+                  carrierFeature: (entry.label.carrierPath || feature).map(map),
+                };
+              }),
+              finitePaths =
+                model === 'klein'
+                  ? paper.chartBoundary.find((chart) => chart.key === 'klein').paths
+                  : paper.boundary,
+              softPaths = paper.softBoundary.map((path) => path.map(map)),
+              documents = {};
+            for (const size of ['natural', 'width'])
+              documents[size] = tikzExportSources(exportItems(), model, state.styles, {
+                output: 'standalone',
+                macros: 'inline',
+                size,
+                width: '8cm',
+                boundary: true,
+              }).tex;
+            return {
+              entries,
+              finitePaths,
+              softPaths,
+              documents,
+              orbitalArcLimit: paper.diagnostics.orbitalArcLimit,
+            };
+          },
+          { variant, model, nine: labelVariant.endsWith('09') }
+        );
+        for (const [size, source] of Object.entries(data.documents)) {
+          const context = `${labelVariant}/${model}/${size}`,
+            stem = `${labelVariant.replace('×', 'x')}-${model}-${size}`,
+            tex = instrument(source, size);
+          fs.writeFileSync(path.join(artefactDirectory, stem + '.tex'), tex);
+          const latex = spawnSync(
+            'pdflatex',
+            ['-interaction=nonstopmode', '-halt-on-error', stem + '.tex'],
+            { cwd: artefactDirectory, encoding: 'utf8', timeout: 120000 }
+          );
+          assert(latex.status === 0, `${context}: ${latex.stdout}\n${latex.stderr}`);
+          const scale = Number(/HFSCALE:([\d.]+)/.exec(latex.stdout)?.[1]);
+          assert(Number.isFinite(scale) && scale > 0, `${context}: actual TikZ scale is missing`);
+          if (size === 'natural') close(scale, 3, 1e-12, `${context}: natural scale`);
+          else {
+            const expression =
+              /\\pgfmathsetmacro\{\\hypWidthScale\}\{\(\(8cm\)\)\/\(([\d.]+)\*1cm(\+2\*\(0\.5mm\))?\)\}/.exec(
+                source
+              );
+            assert(expression, `${context}: width-scale expression not found`);
+            const expected = 80 / (10 * Number(expression[1]) + (expression[2] ? 1 : 0));
+            close(scale, expected, 0.00002, `${context}: actual hypWidthScale`);
+          }
+          const bbox = spawnSync(
+              'pdftotext',
+              ['-bbox', path.join(artefactDirectory, stem + '.pdf'), '-'],
+              {
+                encoding: 'utf8',
+              }
+            ),
+            pageMatch = /<page width="([\d.]+)" height="([\d.]+)">/.exec(bbox.stdout);
+          assert(bbox.status === 0 && pageMatch, `${context}: no rendered text bounds`);
+          const [pageWidth, pageHeight] = pageMatch.slice(1).map(Number),
+            escapedGlyphs = [];
+          for (const match of bbox.stdout.matchAll(
+            /<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)<\/word>/g
+          )) {
+            const [x0, y0, x1, y1] = match.slice(1, 5).map(Number);
+            if (x0 < -0.05 || y0 < -0.05 || x1 > pageWidth + 0.05 || y1 > pageHeight + 0.05)
+              escapedGlyphs.push({ text: match[5], x0, y0, x1, y1 });
+          }
+          assert(
+            !escapedGlyphs.length,
+            `${context}: glyphs outside PDF: ${JSON.stringify(escapedGlyphs)}`
+          );
+          if (size === 'width' && data.entries.some((entry) => entry.orbital))
+            close(pageWidth, (80 * 72) / 25.4, 0.02, `${context}: requested page width`);
+          const rawBoxes = [
+              ...latex.stdout.matchAll(
+                /HFBOX:(\d+):(-?[\d.]+)pt:(-?[\d.]+)pt:(-?[\d.]+)pt:(-?[\d.]+)pt/g
+              ),
+            ],
+            labelCalls = [
+              ...source.matchAll(
+                /% (o\d+) measurement label\n\s*\\hypLabelA\[[\s\S]*?\]\s*\{(-?[\d.]+)\}\s*\{(-?[\d.]+)\}\s*\{center\}/g
+              ),
+            ],
+            leaderCalls = [
+              ...source.matchAll(
+                /% (o\d+) measurement label leader\n(?:\s*%[^\n]*\n)*\s*\\draw\[very thin,gray\] \((-?[\d.]+),(-?[\d.]+)\) -- \((-?[\d.]+),(-?[\d.]+)\);/g
+              ),
+            ];
+          assert(rawBoxes.length === data.entries.length, `${context}: TeX box count`);
+          assert(labelCalls.length === data.entries.length, `${context}: emitted label count`);
+          assert(
+            leaderCalls.length === (source.match(/measurement label leader/g) || []).length,
+            `${context}: every leader is one plain straight grey segment`
+          );
+          const labels = new Map(),
+            leaders = new Map();
+          for (let i = 0; i < labelCalls.length; i++) {
+            const call = labelCalls[i],
+              entry = data.entries.find((candidate) => candidate.id === call[1]),
+              raw = rawBoxes[i];
+            assert(entry && Number(raw[1]) === i + 1, `${context}: label/box order ${call[1]}`);
+            const width = (Number(raw[4]) - Number(raw[2])) / (72 / 2.54),
+              height = (Number(raw[5]) - Number(raw[3])) / (72 / 2.54),
+              centre = point(Number(call[2]), Number(call[3])),
+              box = {
+                x0: centre.x - width / 2,
+                x1: centre.x + width / 2,
+                y0: centre.y - height / 2,
+                y1: centre.y + height / 2,
+              };
+            assert(
+              entry.itemPoint && distance(entry.itemPoint, centre) < 1e-8,
+              `${context}/${entry.key}: node centre`
+            );
+            assert(
+              Math.abs(entry.paperWidth - width) < 0.02,
+              `${context}/${entry.key}: TeX width ${width} != ${entry.paperWidth}`
+            );
+            assert(
+              Math.abs(entry.paperHeight - height) < 0.02,
+              `${context}/${entry.key}: TeX height ${height} != ${entry.paperHeight}`
+            );
+            labels.set(entry.id, { entry, centre, box, width, height });
+          }
+          for (const call of leaderCalls) {
+            const entry = data.entries.find((candidate) => candidate.id === call[1]);
+            assert(entry, `${context}: leader for unknown label ${call[1]}`);
+            leaders.set(entry.id, {
+              entry,
+              a: point(Number(call[2]), Number(call[3])),
+              b: point(Number(call[4]), Number(call[5])),
+            });
+          }
+          for (const entry of data.entries)
+            assert(
+              entry.expectsLeader === leaders.has(entry.id),
+              `${context}/${entry.key}: expected leader=${entry.expectsLeader}`
+            );
+          for (const { entry, centre, box } of labels.values()) {
+            const corners = [
+              point(box.x0, box.y0),
+              point(box.x1, box.y0),
+              point(box.x1, box.y1),
+              point(box.x0, box.y1),
+            ];
+            if (entry.orbital)
+              assert(
+                corners.every((q) => Math.hypot(q.x, q.y) > 1 - 1e-6),
+                `${context}/${entry.key}: exterior TeX box is not fully outside the circle`
+              );
+            else {
+              assert(
+                entry.stage <= 2 && !entry.wrapped,
+                `${context}/${entry.key}: inside stage ${entry.stage}`
+              );
+              if (entry.finite)
+                assert(
+                  corners.every((q) => Math.hypot(q.x, q.y) <= 1 + 1e-6),
+                  `${context}/${entry.key}: inside TeX box crosses the circle`
+                );
+              const own = boxFeatureDistance(box, entry.feature),
+                other = Math.min(
+                  Infinity,
+                  ...data.entries
+                    .filter(
+                      (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
+                    )
+                    .map((candidate) => boxFeatureDistance(box, candidate.feature))
+                );
+              assert(
+                own <= other + 1e-4,
+                `${context}/${entry.key}: ambiguous own-carrier ownership ${own} > ${other}`
+              );
+            }
+            for (const [pathIndex, path] of [...data.finitePaths, ...data.softPaths].entries())
+              for (let i = 1; i < path.length; i++) {
+                const interval = segmentBoxInterval(path[i - 1], path[i], box);
+                assert(
+                  !interval || interval[1] - interval[0] < 1e-8,
+                  `${context}/${entry.key}: drawn path enters its TeX label box ${JSON.stringify({ box, a: path[i - 1], b: path[i], interval, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, pathIndex, finitePathCount: data.finitePaths.length, value: entry.value, evidence: entry.evidence, custom: entry.custom })}`
+                );
+              }
+            for (const other of labels.values())
+              if (entry.id < other.entry.id)
+                assert(
+                  !overlap(box, other.box),
+                  `${context}: labels ${entry.key}/${other.entry.key} overlap`
+                );
+            if (entry.orbital) {
+              const leader = leaders.get(entry.id);
+              assert(leader, `${context}/${entry.key}: exterior label has no leader`);
+              const featureAngle = Math.atan2(leader.a.y, leader.a.x),
+                labelAngle = Math.atan2(centre.y, centre.x),
+                leaderAngle = Math.atan2(leader.b.y - leader.a.y, leader.b.x - leader.a.x),
+                deviation = angularDeviation(labelAngle, featureAngle),
+                radialDeviation = angularDeviation(leaderAngle, labelAngle);
+              assert(
+                deviation <= 60,
+                `${context}/${entry.key}: feature-angle deviation ${deviation}`
+              );
+              assert(
+                radialDeviation <= 45,
+                `${context}/${entry.key}: non-radial leader ${radialDeviation}`
+              );
+            }
+          }
+          let maximumLeaderMm = 0,
+            maximumLeaderRatio = 0,
+            maximumEndpointMm = 0,
+            maximumAngleDeviation = 0,
+            maximumRadialDeviation = 0;
+          for (const leader of leaders.values()) {
+            const { entry, a, b } = leader,
+              label = labels.get(entry.id);
+            assert(
+              boxFeatureDistance({ x0: a.x, x1: a.x, y0: a.y, y1: a.y }, entry.carrierFeature) <
+                0.0002,
+              `${context}/${entry.key}: leader starts off its own feature carrier`
+            );
+            const lengthMm = distance(a, b) * 10 * scale,
+              ratio = distance(a, b),
+              dx = Math.max(label.box.x0 - b.x, 0, b.x - label.box.x1),
+              dy = Math.max(label.box.y0 - b.y, 0, b.y - label.box.y1),
+              outside = Math.hypot(dx, dy),
+              endpointMm =
+                (outside ||
+                  Math.min(
+                    Math.abs(b.x - label.box.x0),
+                    Math.abs(b.x - label.box.x1),
+                    Math.abs(b.y - label.box.y0),
+                    Math.abs(b.y - label.box.y1)
+                  )) *
+                10 *
+                scale;
+            assert(ratio <= 0.6 + 0.0002, `${context}/${entry.key}: leader is ${ratio} disk radii`);
+            assert(
+              endpointMm <= 0.5,
+              `${context}/${entry.key}: endpoint is ${endpointMm} mm from its real TeX box ${JSON.stringify({ a, b, box: label.box, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight })}`
+            );
+            const ownInterval = segmentBoxInterval(a, b, label.box);
+            assert(
+              !ownInterval || ownInterval[0] >= 1 - 1e-5,
+              `${context}/${entry.key}: leader enters its own label before the endpoint ${JSON.stringify({ a, b, box: label.box, ownInterval })}`
+            );
+            for (const other of labels.values()) {
+              if (other.entry.id === entry.id) continue;
+              const interval = segmentBoxInterval(a, b, other.box);
+              assert(
+                !interval || interval[1] - interval[0] < 1e-8,
+                `${context}/${entry.key}: leader enters ${other.entry.key}`
+              );
+            }
+            for (const path of data.finitePaths)
+              for (let i = 1; i < path.length; i++)
+                assert(
+                  !segmentsMeetBeyondOrigin(a, b, path[i - 1], path[i]),
+                  `${context}/${entry.key}: leader crosses finite geometry`
+                );
+            for (const other of leaders.values())
+              if (entry.id < other.entry.id)
+                assert(
+                  !segmentsMeetBeyondOrigin(a, b, other.a, other.b),
+                  `${context}: leaders ${entry.key}/${other.entry.key} cross`
+                );
+            maximumLeaderMm = Math.max(maximumLeaderMm, lengthMm);
+            maximumLeaderRatio = Math.max(maximumLeaderRatio, ratio);
+            maximumEndpointMm = Math.max(maximumEndpointMm, endpointMm);
+            maximumAngleDeviation = Math.max(
+              maximumAngleDeviation,
+              angularDeviation(Math.atan2(label.centre.y, label.centre.x), Math.atan2(a.y, a.x))
+            );
+            maximumRadialDeviation = Math.max(
+              maximumRadialDeviation,
+              angularDeviation(
+                Math.atan2(b.y - a.y, b.x - a.x),
+                Math.atan2(label.centre.y, label.centre.x)
+              )
+            );
+          }
+          records.push({
+            variant: labelVariant,
+            model,
+            size,
+            scale,
+            labels: labels.size,
+            leaders: leaders.size,
+            orbitalArcLimit: data.orbitalArcLimit,
+            maximumLeaderMm,
+            maximumLeaderRatio,
+            maximumEndpointMm,
+            maximumAngleDeviation,
+            maximumRadialDeviation,
+          });
+        }
+      }
+    }
+    assert(records.length === 36, 'nine figures, two models and two size modes');
+    assert(
+      records.every((record) => record.labels === 6),
+      'every automatic label is checked'
+    );
+    const summary = {
+      documents: records.length,
+      leaders: records.reduce((sum, record) => sum + record.leaders, 0),
+      maximumLeaderMm: Math.max(...records.map((record) => record.maximumLeaderMm)),
+      maximumNaturalLeaderMm: Math.max(
+        ...records
+          .filter((record) => record.size === 'natural')
+          .map((record) => record.maximumLeaderMm)
+      ),
+      maximumLeaderRatio: Math.max(...records.map((record) => record.maximumLeaderRatio)),
+      maximumEndpointMm: Math.max(...records.map((record) => record.maximumEndpointMm)),
+      maximumAngleDeviation: Math.max(...records.map((record) => record.maximumAngleDeviation)),
+      maximumRadialDeviation: Math.max(...records.map((record) => record.maximumRadialDeviation)),
+    };
+    fs.writeFileSync(
+      path.join(artefactDirectory, 'report.json'),
+      JSON.stringify({ summary, records }, null, 2)
+    );
+    console.log('  Round 141b emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 141b emitted TikZ', JSON.stringify(summary));
+    assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }

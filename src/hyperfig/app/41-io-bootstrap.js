@@ -387,6 +387,12 @@ function annotationItems(o, model, tex) {
             ];
           })()
         : undefined,
+      paperNodeSize: gtriPlacement
+        ? {
+            width: (30 * gtriPlacement.label.paperWidth) / gtriFontScale,
+            height: (30 * gtriPlacement.label.paperHeight) / gtriFontScale,
+          }
+        : undefined,
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
       fontScale: gtriPlacement?.custom ? 1 : gtriFontScale,
@@ -466,7 +472,7 @@ function annotationItems(o, model, tex) {
   if (gtriPlacement?.leader)
     items.push({
       id: o.id + '-label-leader',
-      kind: 'path',
+      kind: 'leader',
       mark: true,
       comment: `${o.id} measurement label leader`,
       points: gtriPlacement.leader.map((z) =>

@@ -654,10 +654,32 @@
       dx = at.x - p.x,
       dy = at.y - p.y;
     if (!dx && !dy) return at;
-    const tx = dx > 0 ? (box.x1 - p.x) / dx : dx < 0 ? (box.x0 - p.x) / dx : Infinity,
-      ty = dy > 0 ? (box.y1 - p.y) / dy : dy < 0 ? (box.y0 - p.y) / dy : Infinity,
-      t = Math.min(tx, ty);
-    return { x: p.x + dx * t, y: p.y + dy * t };
+    const tx = dx > 0 ? (box.x0 - p.x) / dx : dx < 0 ? (box.x1 - p.x) / dx : Infinity,
+      ty = dy > 0 ? (box.y0 - p.y) / dy : dy < 0 ? (box.y1 - p.y) / dy : Infinity,
+      // Reject faces behind the anchor and axis intersections beyond the finite
+      // face segment. The ray to the centre always has a valid rectangle exit.
+      t = Math.min(
+        ...[tx, ty]
+          .filter((value) => value >= 0 && Number.isFinite(value))
+          .filter((value) => {
+            const x = p.x + dx * value,
+              y = p.y + dy * value;
+            return (
+              x >= box.x0 - 1e-12 &&
+              x <= box.x1 + 1e-12 &&
+              y >= box.y0 - 1e-12 &&
+              y <= box.y1 + 1e-12
+            );
+          })
+      );
+    if (!Number.isFinite(t)) return at;
+    const end = { x: p.x + dx * t, y: p.y + dy * t },
+      length = Math.hypot(end.x - p.x, end.y - p.y),
+      // Stop 0.15 mm before the natural paper box (less for a tiny leader),
+      // covering PGF rounding and the four decimals emitted for leader coordinates.
+      clearance = Math.min(0.005, length / 50),
+      parameter = length ? Math.max(0, t - clearance / length) : 0;
+    return { x: p.x + dx * parameter, y: p.y + dy * parameter };
   }
   // A leader may touch its own anchor, including at a vertex shared with another leader,
   // but no overlap or contact further along either segment is permitted.
@@ -687,33 +709,106 @@
     return !(sharedOrigin && t <= epsilon && (s <= epsilon || s >= 1 - epsilon));
   }
   // Paper-only orbital labels for a circular disk boundary. Every candidate is checked against
-  // the actual finite obstacle paths and the current label boxes before the shortest ring search.
-  function orbitalPaperLayout(input, entries, metricsOf) {
+  // the actual finite obstacle paths and current label boxes before a bounded nearest-angle search.
+  function orbitalPaperLayout(
+    input,
+    entries,
+    metricsOf,
+    candidatePool = [],
+    denseInsideCandidates = null,
+    allowDenseRescue = true
+  ) {
     const inside = [],
-      outside = [];
+      outside = [],
+      chartBox = (box) => box.modelBoxes?.[0]?.box || box,
+      boxesCrowd = (a, b) => {
+        const expand = (box) => ({
+          x0: box.x0 - 0.01,
+          x1: box.x1 + 0.01,
+          y0: box.y0 - 0.01,
+          y1: box.y1 + 0.01,
+        });
+        return boxesOverlap(expand(chartBox(a)), expand(chartBox(b)));
+      };
     for (const entry of entries) {
       const evidence = metricsOf(entry.label, entry.p),
-        preserve =
-          entry.pinned ||
-          entry.custom ||
-          entry.label.position ||
-          entry.label.allowOutside ||
-          !evidence,
+        preserve = entry.custom || entry.label.position || entry.label.allowOutside || !evidence,
         insideGuard =
           !!evidence &&
+          Number.isFinite(entry.value) &&
+          entry.value >= 0 &&
           entry.stage <= 2 &&
           !entry.wrapped &&
           !evidence.ambiguous &&
-          !evidence.crossingCount;
+          !evidence.crossingCount &&
+          inside.every((other) => !boxesCrowd(other.box, entry.box));
       if (preserve || insideGuard) {
         inside.push(entry);
         continue;
       }
-      const feature =
-        entry.label.kind === 'angle'
-          ? [...(entry.label.arc || []), ...(entry.label.at ? [entry.label.at] : [])]
-          : entry.label.path;
-      if (feature?.length) outside.push({ ...entry, feature });
+      const preferredFeature =
+          entry.label.kind === 'angle'
+            ? [...(entry.label.arc || []), ...(entry.label.at ? [entry.label.at] : [])]
+            : entry.label.path,
+        // A finite measurement can end far inside the disk. Its own full geodesic
+        // carrier is still an unambiguous leader target and avoids an artificial
+        // long leader from the interior segment to an exterior label.
+        feature =
+          entry.label.kind === 'length'
+            ? entry.label.carrierPath || preferredFeature
+            : preferredFeature;
+      if (feature?.length) {
+        const denseFeature = [feature[0]];
+        for (let i = 1; i < feature.length; i++)
+          for (let part = 1; part <= 4; part++)
+            denseFeature.push({
+              x: feature[i - 1].x + ((feature[i].x - feature[i - 1].x) * part) / 4,
+              y: feature[i - 1].y + ((feature[i].y - feature[i - 1].y) * part) / 4,
+            });
+        outside.push({ ...entry, feature: denseFeature, preferredFeature });
+      }
+    }
+    // A recovered choice can be ambiguous even though another already-generated
+    // stage-one/two candidate is not. Keep such a label inside when it also clears
+    // every retained paper box; otherwise its exterior leader may be needlessly long.
+    for (let i = outside.length - 1; i >= 0; i--) {
+      const entry = outside[i],
+        item = candidatePool.find((candidate) => candidate.original.key === entry.label.key),
+        alternatives = item
+          ? [...item.cache.values()]
+              .flat()
+              .filter(
+                (candidate) => candidate.stage <= 2 && !candidate.wrapped && candidate.value >= 0
+              )
+              .map((candidate) => ({
+                candidate,
+                evidence: metricsOf(candidate.label, candidate.p),
+              }))
+              .filter(
+                ({ candidate, evidence }) =>
+                  evidence &&
+                  !evidence.ambiguous &&
+                  !evidence.crossingCount &&
+                  inside.every((other) => !boxesCrowd(candidate.box, other.box))
+              )
+              .sort(
+                (a, b) =>
+                  b.evidence.other - b.evidence.own - (a.evidence.other - a.evidence.own) ||
+                  Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
+                    Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
+              )
+          : [];
+      if (!alternatives.length) continue;
+      const chosen = alternatives[0];
+      inside.push({
+        ...chosen.candidate,
+        ambiguous: false,
+        screenEvidence: chosen.evidence,
+        pinned: false,
+        leader: null,
+        orbital: false,
+      });
+      outside.splice(i, 1);
     }
     if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
     const chart = input.charts?.[0],
@@ -738,7 +833,8 @@
         };
       },
       gap = input.orbitalGap || 0.04,
-      slots = 72,
+      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
+      slots = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) }),
       ordinary = inside.map((entry) => ({
@@ -751,7 +847,9 @@
         .map((entry) => ({
           ...entry,
           angle: (() => {
-            const q = map(samplePath(entry.feature, 0.5)?.point || entry.feature[0]);
+            const q = map(
+              samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
+            );
             return Math.atan2(q.y, q.x);
           })(),
         }))
@@ -777,11 +875,17 @@
             end = boxEdgeToward(chartBox, anchor);
           return { anchor, end, length: Math.hypot(end.x - anchor.x, end.y - anchor.y) };
         })
+        .filter((candidate) => candidate.length <= leaderLimit + 1e-12)
         .sort((a, b) => a.length - b.length);
       // The nearest clear feature point nearly always succeeds. Trying it first avoids
       // rescanning every finite side and carrier for every distant point on the feature.
       for (const { anchor, end, length } of anchors) {
         if (best && length > best.length + 1e-12) break;
+        const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
+          radialDeviation = Math.abs(
+            Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
+          );
+        if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
         let forbidden = false,
           carrierCrossings = 0;
         for (const path of finitePaths) {
@@ -796,8 +900,7 @@
         for (const other of ordinary)
           if (
             other.key !== label.key &&
-            (boxesOverlap(chartBox, other.box) ||
-              boxSegmentDistance(other.box, anchor, end) < 1e-12)
+            (boxesCrowd(chartBox, other.box) || boxSegmentDistance(other.box, anchor, end) < 1e-12)
           ) {
             forbidden = true;
             break;
@@ -830,6 +933,7 @@
           ambiguous: false,
           screenEvidence: null,
           orbital: true,
+          pinned: false,
         };
         best.box = box;
         best.mappedLeader = best.leader;
@@ -842,7 +946,7 @@
       if (!a || !b) return false;
       const aBox = a.box.modelBoxes?.[0]?.box || a.box,
         bBox = b.box.modelBoxes?.[0]?.box || b.box;
-      if (boxesOverlap(aBox, bBox)) return false;
+      if (boxesCrowd(aBox, bBox)) return false;
       if (segmentsMeetBeyondOrigin(...a.mappedLeader, ...b.mappedLeader)) return false;
       if (boxSegmentDistance(aBox, b.mappedLeader[0], b.mappedLeader[1]) < 1e-12) return false;
       if (boxSegmentDistance(bBox, a.mappedLeader[0], a.mappedLeader[1]) < 1e-12) return false;
@@ -858,7 +962,7 @@
         if (ordered.every((entry, i) => chosen[(start + i) % chosen.length] === entry)) return true;
       return false;
     }
-    function search(row, order = sorted, incumbent = null) {
+    function search(row, order = sorted, incumbent = null, arcLimit = slots) {
       const n = order.length;
       let best = incumbent,
         visits = 0;
@@ -880,7 +984,16 @@
           return null;
         }
         const lastSlot = index ? chosen[0].slot + 2 * slots : slots;
-        for (let slot = start; slot < lastSlot; slot++) {
+        const preferredSlot =
+            ((Math.round((order[index].angle / (2 * Math.PI)) * slots) % slots) + slots) % slots,
+          distance = (slot) => {
+            const difference = Math.abs(slot - preferredSlot) % slots;
+            return Math.min(difference, slots - difference);
+          },
+          directions = Array.from({ length: lastSlot - start }, (_, i) => start + i)
+            .filter((slot) => incumbent || distance(slot) <= arcLimit)
+            .sort((a, b) => distance(a) - distance(b) || a - b);
+        for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
           const next = candidate(order[index], row, slot);
           if (!next || !chosen.every((other) => compatible(next, other))) continue;
@@ -920,19 +1033,50 @@
         [items[start], items[i]] = [items[i], items[start]];
       }
     }
-    let solution = null;
-    for (let row = 0; row < 2 && !solution; row++) {
-      for (const order of permutations([...sorted])) {
-        const first = search(row, order);
-        if (!first || !hasCyclicOrder(first.entries)) continue;
-        solution =
-          search(
-            row,
-            first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
-            first
-          ) || first;
+    let solution = null,
+      usedArcLimit = slots;
+    for (const arcLimit of [4, 12, slots]) {
+      for (let row = 0; row < 2 && !solution; row++) {
+        for (const order of permutations([...sorted])) {
+          const first = search(row, order, null, arcLimit);
+          if (!first || !hasCyclicOrder(first.entries)) continue;
+          solution =
+            search(
+              row,
+              first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
+              first
+            ) || first;
+          break;
+        }
+      }
+      if (solution) {
+        usedArcLimit = arcLimit;
         break;
       }
+    }
+    if (!solution && allowDenseRescue && denseInsideCandidates) {
+      const expanded = [...candidatePool];
+      let additions = 0;
+      for (const entry of outside) {
+        const generated = denseInsideCandidates(entry);
+        if (!generated.length) continue;
+        let item = expanded.find((candidate) => candidate.original.key === entry.label.key);
+        if (!item) {
+          item = { original: entry.label, cache: new Map() };
+          expanded.push(item);
+        }
+        item.cache.set('orbital-rescue', generated);
+        additions += generated.length;
+      }
+      if (additions)
+        return orbitalPaperLayout(
+          input,
+          entries,
+          metricsOf,
+          expanded,
+          denseInsideCandidates,
+          false
+        );
     }
     if (!solution)
       throw Error(
@@ -945,6 +1089,7 @@
       rows: Math.max(...solution.entries.map((entry) => entry.row)) + 1,
       leaderLength: solution.cost,
       visits: solution.visits,
+      arcLimit: usedArcLimit,
     };
   }
   function placeLabelsLegacy(input) {
@@ -1516,9 +1661,14 @@
             q.y <= domainBox.y1 + 1e-10
           )
             return deny({ p, box, outside, stage, value: -1e8 }, 'vertex');
-        const ordinaryGap = input.stageOneGrid
-            ? Math.max(1e-7, (input.pathGapPx || 0) / state.view.scale)
-            : label.gap || 0,
+        const ordinaryGap = input.orbitalBoundary
+            ? Math.max(
+                label.gap || 0,
+                input.stageOneGrid ? Math.max(1e-7, (input.pathGapPx || 0) / state.view.scale) : 0
+              )
+            : input.stageOneGrid
+              ? Math.max(1e-7, (input.pathGapPx || 0) / state.view.scale)
+              : label.gap || 0,
           gap = stage === 4 ? 1e-10 : ordinaryGap;
         for (const [trackIndex, track] of domain.tracks.entries()) {
           if (
@@ -1739,7 +1889,8 @@
       local,
       relaxReach = false,
       nearbyOnly = false,
-      denseGrid = relaxReach
+      denseGrid = relaxReach,
+      gridStep = 0.04
     ) => {
       if (!input.clipToBoundary || label.allowOutside) return [];
       const candidates = [],
@@ -1805,8 +1956,8 @@
         }
       const targetPath = label.kind === 'angle' ? label.arc || [label.at] : label.path;
       if (denseGrid)
-        for (let x = -0.98; x <= 0.98; x += 0.04)
-          for (let y = -0.98; y <= 0.98; y += 0.04)
+        for (let x = -0.98; x <= 0.98; x += gridStep)
+          for (let y = -0.98; y <= 0.98; y += gridStep)
             if (
               Math.hypot(x, y) < 1 &&
               (!nearbyOnly || targetPath.some((q) => Math.hypot(x - q.x, y - q.y) <= 0.6))
@@ -2217,7 +2368,14 @@
       }
     let orbital = null;
     if (input.orbitalBoundary && Object.keys(positions).length) {
-      orbital = orbitalPaperLayout(input, placed, screenMetrics);
+      orbital = orbitalPaperLayout(input, placed, screenMetrics, allCandidates, (entry) => {
+        const item = allCandidates.find((candidate) => candidate.original.key === entry.label.key);
+        if (!item) return [];
+        const local = [...item.cache.values()].flat();
+        return item.variants
+          .filter((label) => label.stage <= 2)
+          .flatMap((label) => globalCandidates(label, local, false, false, true, 0.02));
+      });
       placed.splice(0, placed.length, ...orbital.inside, ...orbital.outside);
       for (const key of Object.keys(positions)) delete positions[key];
       for (const key of Object.keys(boxes)) delete boxes[key];
@@ -2244,13 +2402,14 @@
         originalStages: [...originalChoices.values()].map((entry) => entry.stage),
         originalChoices: Object.fromEntries(originalChoices),
         fallbacks: placed.filter((entry) => entry.fallback).map((entry) => entry.label.key),
-        pinned,
-        unpinned,
+        pinned: placed.filter((entry) => entry.pinned).map((entry) => entry.label.key),
+        unpinned: placed.filter((entry) => !entry.pinned).map((entry) => entry.label.key),
         inside: orbital?.inside.map((entry) => entry.label.key) || [],
         outside: orbital?.outside.map((entry) => entry.label.key) || [],
         orbitalLeaderLength: orbital?.leaderLength || 0,
         orbitalRows: orbital?.rows || 0,
         orbitalVisits: orbital?.visits || 0,
+        orbitalArcLimit: orbital?.arcLimit || 0,
         ambiguous: placed.filter((entry) => entry.ambiguous).map((entry) => entry.label.key),
         crossings: placed
           .filter((entry) => entry.screenEvidence?.crossingCount)
