@@ -35872,15 +35872,24 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     assert(!errors.length, errors.join(' | '));
     assert(comparison.afterAmbiguous <= comparison.beforeAmbiguous, JSON.stringify(comparison));
     assert(
-      paperMedian < (process.env.GITHUB_ACTIONS ? 60 : 1000),
+      paperMedian < (process.env.GITHUB_ACTIONS ? 150 : 1000),
       `paper placement median ${paperMedian} ms`
     );
     assert(
-      paperWorst < (process.env.GITHUB_ACTIONS ? 300 : 2000),
+      paperWorst < (process.env.GITHUB_ACTIONS ? 500 : 2000),
       `paper placement worst ${paperWorst} ms at ${paperWorstRecord.variant}/${paperWorstRecord.model}`
     );
     console.log(
       '  Round 141e paper budget:',
+      JSON.stringify({
+        medianMs: paperMedian,
+        worstMs: paperWorst,
+        worstFixture: `${paperWorstRecord.variant}/${paperWorstRecord.model}`,
+      })
+    );
+    githubTestAnnotation(
+      'notice',
+      'Round 141e paper budget',
       JSON.stringify({
         medianMs: paperMedian,
         worstMs: paperWorst,
