@@ -1087,7 +1087,8 @@
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
     let slots = slotCount,
-      anchorStep = 5;
+      anchorStep = 5,
+      fontScales = input.allOutside ? [1] : [1, 0.9, 0.8, 0.7];
     // Rescue only labels that cannot use the exterior ring. A mixed assignment
     // must not force an exterior-capable side inside while rescuing its neighbour.
     let rescueDiagnostic = null,
@@ -1759,7 +1760,7 @@
           for (const candidateRow of input.allOutside && input.crossed
             ? Array.from({ length: ringRows }, (_, index) => index)
             : [row])
-            for (const fontScale of input.allOutside ? [1] : [1, 0.9, 0.8, 0.7]) {
+            for (const fontScale of fontScales) {
               const alternative = candidate(order[index], candidateRow, slot, fontScale);
               if (alternative && chosen.every((other) => compatible(alternative, other))) {
                 next = alternative;
@@ -2148,6 +2149,10 @@
             exceptions: exceptionKeys,
           };
       }
+    }
+    if (!solution && input.allOutside && input.crossed && !requiredInside) {
+      fontScales = [1, 0.9];
+      findRingSolution(2000000, true);
     }
     if (!solution) {
       const allRequired = entries
