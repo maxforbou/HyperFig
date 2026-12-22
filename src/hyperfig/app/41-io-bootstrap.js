@@ -311,7 +311,13 @@ function annotationItems(o, model, tex) {
     gtriFontScale = gtriPlacement?.fontScale || 1,
     annotationLabels = annotationLabelsForMeasurement(o),
     items = [];
-  const M = modelPoint;
+  const M = (z) => {
+    if (gtriPlacement?.orbital && model === 'klein') {
+      const r2 = H.abs2(z);
+      return r2 > 1 ? z : H.klein(z);
+    }
+    return modelPoint(z);
+  };
   const formattedAngle =
     d.kind === 'angle'
       ? annotationText(
@@ -348,7 +354,7 @@ function annotationItems(o, model, tex) {
       gtriBox = o.gtriName && tex ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
       metadata =
         custom || o.gtriName
-          ? extra
+          ? { orbital: !!gtriPlacement?.orbital, ...extra }
           : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
     return items.push({
       id: o.id + '-annotation',
@@ -380,6 +386,12 @@ function annotationItems(o, model, tex) {
               { x: gtriBox.x0 - px, y: gtriBox.y1 + py },
             ];
           })()
+        : undefined,
+      paperNodeSize: gtriPlacement
+        ? {
+            width: (30 * gtriPlacement.label.paperWidth) / gtriFontScale,
+            height: (30 * gtriPlacement.label.paperHeight) / gtriFontScale,
+          }
         : undefined,
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
@@ -460,12 +472,16 @@ function annotationItems(o, model, tex) {
   if (gtriPlacement?.leader)
     items.push({
       id: o.id + '-label-leader',
-      kind: 'path',
+      kind: 'leader',
       mark: true,
       comment: `${o.id} measurement label leader`,
-      points: gtriPlacement.leader.map((z) => M(z)),
+      points: gtriPlacement.leader.map((z) =>
+        gtriPlacement.orbital && model === 'klein' ? z : M(z)
+      ),
+      chartPoints: gtriPlacement.orbital && model === 'klein',
+      outsideBoundary: !!gtriPlacement.orbital,
       styleName: 'measurement',
-      override: { ...(o.override || {}), width: 0.3 },
+      override: { ...(o.override || {}), width: 0.3, color: '#808080' },
     });
   const plainAngleValue = o.gtriName
     ? d.kind === 'angle'
@@ -481,7 +497,9 @@ function annotationItems(o, model, tex) {
           ? exactValue(d.value) || Number(d.value).toFixed(state.decimals)
           : Number(d.value).toFixed(state.decimals);
   label(
-    measurementLabelPoint(o, d, model, tex),
+    o.gtriName && gtriPlacement?.orbital
+      ? gtriPlacement.p
+      : measurementLabelPoint(o, d, model, tex),
     customLabel
       ? customLabel.tex
       : tex && gtriPlacement?.wrapped

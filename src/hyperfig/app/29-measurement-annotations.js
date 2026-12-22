@@ -328,13 +328,13 @@ function gtriLabelWithinReach(p, path) {
     : gtriLabelTargetDistance(p, path) <= GTRI_LABEL_TARGET_LIMIT;
 }
 let gtriTextMetricProbe = null;
-function gtriTextMetrics(o, custom, d, font, scale, fontScale = 1, wrapped = false) {
+function gtriTextMetrics(o, custom, d, font, scale, fontScale = 1, wrapped = false, paper = false) {
   const text = custom?.text || gtriPlainMeasurement(o, d),
     tex =
       (wrapped && o.gtriName ? gtriWrappedMeasurement(o, d) : null) ||
       custom?.tex ||
       gtriTexMeasurement(o, d),
-    key = JSON.stringify([tex, text, font, fontScale, document.fonts?.status]);
+    key = JSON.stringify([tex, text, font, fontScale, paper, document.fonts?.status]);
   if (gtriTextMetricCache.has(key)) {
     const size = gtriTextMetricCache.get(key);
     return { width: size.width / scale, height: size.height / scale };
@@ -353,11 +353,20 @@ function gtriTextMetrics(o, custom, d, font, scale, fontScale = 1, wrapped = fal
   gtriTextMetricProbe.style.fontSize = font * fontScale + 'px';
   applyKatex(gtriTextMetricProbe, { tex });
   const box = gtriTextMetricProbe.getBoundingClientRect(),
-    // TeX's math-font side bearings differ slightly from KaTeX's. Keep one pixel on
-    // either side so the same model centre is non-overlapping in both typesetters.
-    size = { width: Math.max(1, box.width + 2), height: Math.max(1, box.height) };
+    // TikZ uses a 10 pt font and its default 3.333 pt inner separation. Convert the
+    // CSS measurement to that physical size; the matching minimum node dimensions in
+    // the exporter make this reserved box the actual TeX node boundary.
+    paperScale = 40 / (3 * font),
+    paperInnerSeparation = (2 * (10 / 3) * 96) / 72,
+    size = paper
+      ? {
+          width: Math.max(1, box.width * paperScale + 5 + paperInnerSeparation),
+          height: Math.max(1, box.height * paperScale + 2),
+        }
+      : // One pixel on either side covers small KaTeX/TeX side-bearing differences.
+        { width: Math.max(1, box.width + 2), height: Math.max(1, box.height) };
   gtriTextMetricCache.set(key, size);
-  if (gtriTextMetricCache.size > 300)
+  if (gtriTextMetricCache.size > 2000)
     gtriTextMetricCache.delete(gtriTextMetricCache.keys().next().value);
   return { width: size.width / scale, height: size.height / scale };
 }
@@ -379,7 +388,7 @@ function gtriLabelLayout(o, d, tex) {
   if (!o.gtriName || !o.groupId) return null;
   const controller = objectById(o.groupId);
   if (!controller || controller.type !== 'gtri') return null;
-  const scale = tex ? (3 * 96) / 2.54 / 2 : state.view.scale,
+  const scale = tex ? (3 * 96) / 2.54 : state.view.scale,
     measures = state.objects.filter(
       (x) => x.groupId === controller.id && x.type === 'measure' && x.gtriName
     ),
@@ -405,8 +414,8 @@ function gtriLabelLayout(o, d, tex) {
     const custom = measurementCustomLabel(x, data),
       text = custom?.text || gtriPlainMeasurement(x, data),
       font = annotationPaint(x).labelSize || 12,
-      metrics = gtriTextMetrics(x, custom, data, font, scale),
-      paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2),
+      paperMetrics = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54, 1, false, true),
+      metrics = tex ? paperMetrics : gtriTextMetrics(x, custom, data, font, scale),
       screenMetrics = gtriTextMetrics(x, custom, data, font, state.view.scale),
       position = x.labelOffset
         ? (() => {
@@ -430,6 +439,17 @@ function gtriLabelLayout(o, d, tex) {
       arcRadius: data.arcRadius,
       arc: data.arc?.[0] || null,
       path: data.path,
+      angleAnchorPath:
+        data.kind === 'angle'
+          ? angleDecorationPaths(
+              data,
+              x.rightAngleMark,
+              usesRightAngleSquare(x, data),
+              gtriRightAngleHidden(x, data)
+            )[0] ||
+            data.arc?.[0] ||
+            null
+          : null,
       // Each output is searched at its own size: the 3 cm paper disk makes text about four
       // times larger relative to the disk than the screen does, and reserving the paper box on
       // screen left no room beside the sides.
@@ -453,11 +473,12 @@ function gtriLabelLayout(o, d, tex) {
           : null,
       resize: (fontScale, wrap) => {
         const wrapped = wrap && !custom,
-          screen = gtriTextMetrics(x, custom, data, font, scale, fontScale, wrapped),
-          paper = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54 / 2, fontScale, wrapped);
+          paper = gtriTextMetrics(x, custom, data, font, (3 * 96) / 2.54, fontScale, wrapped, true),
+          screen = tex ? paper : gtriTextMetrics(x, custom, data, font, scale, fontScale, wrapped);
         return {
           fontScale,
           wrapped,
+          rotation: 0,
           width: screen.width,
           height: screen.height,
           paperWidth: paper.width,
@@ -508,6 +529,7 @@ function gtriLabelLayout(o, d, tex) {
       boundary,
       softBoundary,
       bounded,
+      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -568,8 +590,9 @@ function gtriLabelLayout(o, d, tex) {
         screenBox: (p, label) => {
           // The searched size in screen pixels (paper boxes scaled alike for TikZ).
           const at = toScreen(p),
-            width = label.width * state.view.scale,
-            height = label.height * state.view.scale;
+            safety = tex ? 0.003 * state.view.scale : 0,
+            width = label.width * state.view.scale + 2 * safety,
+            height = label.height * state.view.scale + 2 * safety;
           return {
             x0: at.x - width / 2,
             x1: at.x + width / 2,
@@ -580,6 +603,8 @@ function gtriLabelLayout(o, d, tex) {
         vertices,
         crossings: [],
         preferred,
+        orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
+        orbitalGap: (0.6 * 96) / 25.4 / scale,
       }),
     };
     perMode[tex ? 'paper' : 'screen'] = cached;

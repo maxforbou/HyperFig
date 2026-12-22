@@ -880,10 +880,11 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
     tikzAppendPath(lines, nesting, `\\draw[${boundaryStyle}] `, `(-5,${hi}) -- (5,${hi})`);
     tikzPush(lines, nesting, `\\clip (-5,${lo}) rectangle (5,${hi});`);
   }
+  const outsideGeometry = (it) => it.kind === 'text' || it.kind === 'label' || it.outsideBoundary;
   for (const it of items
-    .filter((it) => it.kind !== 'text' && it.kind !== 'label')
-    .concat(items.filter((it) => it.kind === 'text' || it.kind === 'label'))) {
-    if (scopeOpen && (it.kind === 'text' || it.kind === 'label')) {
+    .filter((it) => !outsideGeometry(it))
+    .concat(items.filter(outsideGeometry))) {
+    if (scopeOpen && outsideGeometry(it)) {
       nesting = 2;
       scopeOpen = false;
       tikzPush(lines, 2, String.raw`\end{scope}`);
@@ -1070,6 +1071,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       }
     } else if (it.kind === 'horocycle') {
       if (named) tikzCall(lines, nesting, 'hypHorocycle', s, names);
+    } else if (it.kind === 'leader') {
+      const [a, b] = it.points;
+      if (a && b && [a.x, a.y, b.x, b.y].every(Number.isFinite))
+        tikzPush(
+          lines,
+          nesting,
+          `\\draw[very thin,gray] (${tikzNumber(a.x)},${tikzNumber(a.y)}) -- (${tikzNumber(b.x)},${tikzNumber(b.y)});`
+        );
     } else if (it.kind === 'path') {
       if (!it.mark && it.points.length <= 10)
         tikzCall(lines, nesting, 'hypArc', s, [tikzCoordinates(it.points)]);
@@ -1082,7 +1091,22 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         );
     } else if (it.kind === 'label' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
       const hasOffset = it.direction !== undefined && it.shift !== undefined,
-        at = registry.at(def);
+        at = registry.at(def),
+        labelStyle = it.paperNodeSize
+          ? [
+              s,
+              'inner sep=0pt',
+              'outer sep=0pt',
+              paperScale
+                ? `minimum width={${tikzNumber(it.paperNodeSize.width, 6)}mm*\\hypWidthScale/3}`
+                : `minimum width=${tikzNumber(it.paperNodeSize.width, 6)}mm`,
+              paperScale
+                ? `minimum height={${tikzNumber(it.paperNodeSize.height, 6)}mm*\\hypWidthScale/3}`
+                : `minimum height=${tikzNumber(it.paperNodeSize.height, 6)}mm`,
+            ]
+              .filter(Boolean)
+              .join(',')
+          : s;
       let point = it.point;
       if (it.paperFixedLabel && it.vertex && paperScale) {
         for (const [axis, value] of [
@@ -1098,15 +1122,16 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       }
       if (at && point === it.point) {
         if (hasOffset)
-          tikzCall(lines, nesting, 'hypLabelDAt', s, [
+          tikzCall(lines, nesting, 'hypLabelDAt', labelStyle, [
             at,
             it.anchor || 'west',
             it.text,
             it.direction,
             it.shift,
           ]);
-        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelAAt', s, [at, it.anchor, it.text]);
-        else tikzCall(lines, nesting, 'hypLabelAt', s, [at, it.text]);
+        else if (it.anchor)
+          tikzCall(lines, nesting, 'hypLabelAAt', labelStyle, [at, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabelAt', labelStyle, [at, it.text]);
       } else {
         const x =
             typeof point.x === 'number'
@@ -1117,7 +1142,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
               ? tikzNumber(point.y, it.preciseCoordinates ? 9 : 4)
               : point.y;
         if (hasOffset)
-          tikzCall(lines, nesting, 'hypLabelD', s, [
+          tikzCall(lines, nesting, 'hypLabelD', labelStyle, [
             x,
             y,
             it.anchor || 'west',
@@ -1125,8 +1150,9 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             it.direction,
             it.shift,
           ]);
-        else if (it.anchor) tikzCall(lines, nesting, 'hypLabelA', s, [x, y, it.anchor, it.text]);
-        else tikzCall(lines, nesting, 'hypLabel', s, [x, y, it.text]);
+        else if (it.anchor)
+          tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, it.anchor, it.text]);
+        else tikzCall(lines, nesting, 'hypLabel', labelStyle, [x, y, it.text]);
       }
     } else if (it.kind === 'text' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))
       tikzPushText(lines, nesting, it, s);
@@ -1242,7 +1268,7 @@ function tikzExportContentBox(model, boundary) {
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {
-        const p = M(z);
+        const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
@@ -1309,26 +1335,44 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
   }
   if (size === 'width') {
     const box = tikzExportContentBox(model, boundary),
-      span = box.x1 - box.x0;
+      span = box.x1 - box.x0,
+      hasOrbitalRing =
+        ['disk', 'klein'].includes(model) &&
+        typeof exportItems === 'function' &&
+        exportItems().some((it) => it.orbital);
     if (!(span > 0)) throw Error('The figure needs a nonzero width for width mode.');
-    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span)}*1cm)`;
+    const scale = `((${width})${boundary ? '' : '-2*(' + margin + ')'})/(${tikzNumber(span, 9)}*1cm${hasOrbitalRing && boundary ? '+2*(0.5mm)' : ''})`;
     const metrics =
       [
         '\\pgfmathsetmacro{\\hypWidthScale}{' + scale + '}',
-        '\\pgfmathsetmacro{\\hypBoxXa}{(' + tikzNumber(box.x0) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYa}{(' + tikzNumber(box.y0) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxXb}{(' + tikzNumber(box.x1) + ')*\\hypWidthScale}',
-        '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXa}{(' + tikzNumber(box.x0, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYa}{(' + tikzNumber(box.y0, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxXb}{(' + tikzNumber(box.x1, 9) + ')*\\hypWidthScale}',
+        '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1, 9) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
+    if (hasOrbitalRing) {
+      const requestedWidth = `(${width})`,
+        lowerMargin = boundary ? '0.5mm' : margin,
+        midX = tikzNumber((box.x0 + box.x1) / 2, 9);
+      picture = picture.replace(
+        /\\begin\{tikzpicture\}[^\n]*\n/,
+        (start) =>
+          start +
+          `\\pgfmathsetmacro{\\hypBoxMidX}{(${midX})*\\hypWidthScale}` +
+          '\n' +
+          `\\path[reset cm,use as bounding box] ([xshift=-0.5*${requestedWidth},yshift=-${lowerMargin}]\\hypBoxMidX,\\hypBoxYa) rectangle ([xshift=0.5*${requestedWidth},yshift=${lowerMargin}]\\hypBoxMidX,\\hypBoxYb);` +
+          '\n'
+      );
+    }
     // In boundary-off width mode this replaces the natural-size crop path just added.
     if (!boundary)
       picture = picture.replace(
         /\\pgfresetboundingbox\n\\path\[reset cm,use as bounding box\][\s\S]*?;\n(?=\\end\{tikzpicture\})/,
         ''
       );
-    // The hard box would scale the model while leaving paper-sized labels
-    // outside the PDF. Let TikZ measure the complete picture instead.
+    // Enforce the complete content width, including every paper-sized ring label,
+    // instead of relying on TikZ's tighter measured glyph extents.
   }
   const usage = tikzUsage(items, preset, picture),
     needsDecorations = usage.libraries.has('decorations.markings'),
