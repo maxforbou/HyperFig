@@ -1,0 +1,789 @@
+{
+  "version": 1,
+  "orientedGeodesics": true,
+  "name": "Untitled",
+  "objects": [
+    {
+      "id": "o1",
+      "type": "fundamental",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [],
+      "preset": "triangleSurface",
+      "kind": "surface",
+      "layers": 1,
+      "sideLabels": "numbers",
+      "genus": 3,
+      "regularPreset": "standard",
+      "triangleFamily": null,
+      "triangleId": "T3.1",
+      "triangleCentre": "r",
+      "arrowClass": 1,
+      "orientation": "reverse",
+      "p": 7,
+      "q": 3,
+      "r": 7,
+      "generators": [],
+      "override": {
+        "fill": "palette",
+        "color": "#555555",
+        "fillOpacity": 0.06
+      }
+    },
+    {
+      "id": "o2",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.6479484716198907,
+          "y": -1.7567593946498556
+        },
+        "b": {
+          "x": 3.067503802764391,
+          "y": -2.4462526530001814
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o3",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.647948471619894,
+          "y": 1.7567593946498592
+        },
+        "b": {
+          "x": 1.7023361805530375,
+          "y": -3.534937503077609
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o4",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716198947,
+          "y": 1.7567593946498565
+        },
+        "b": {
+          "x": -3.825114676372968,
+          "y": -0.8730574636761217
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o5",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716198827,
+          "y": -1.7567593946498512
+        },
+        "b": {
+          "x": -3.8251146763729547,
+          "y": 0.8730574636761189
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o6",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.6479484716198742,
+          "y": -1.7567593946498492
+        },
+        "b": {
+          "x": 1.7023361805530264,
+          "y": 3.5349375030775887
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o7",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.647948471619875,
+          "y": -1.756759394649848
+        },
+        "b": {
+          "x": -3.067503802764378,
+          "y": -2.4462526530001685
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o8",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.6479484716199053,
+          "y": 1.756759394649862
+        },
+        "b": {
+          "x": -2.220446049250319e-16,
+          "y": 3.9234846275071034
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o9",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716199644,
+          "y": -6.138045662184793
+        },
+        "b": {
+          "x": -5.527450856926104,
+          "y": -4.407994966753804
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o10",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.647948471619682,
+          "y": 19.496225332681455
+        },
+        "b": {
+          "x": 8.594954659689895,
+          "y": 17.84760725341516
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o11",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716199213,
+          "y": 19.496225332682698
+        },
+        "b": {
+          "x": 19.312687815200825,
+          "y": 4.407994966753746
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o12",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.647948471619908,
+          "y": -6.1380456621847115
+        },
+        "b": {
+          "x": 3.552713678800526e-15,
+          "y": -7.069875006155242
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o13",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716197823,
+          "y": -19.49622533268198
+        },
+        "b": {
+          "x": 8.594954659690126,
+          "y": -17.847607253415642
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o14",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.647948471619885,
+          "y": 6.138045662184683
+        },
+        "b": {
+          "x": -5.527450856925997,
+          "y": 4.407994966753718
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o15",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716200035,
+          "y": -19.496225332683156
+        },
+        "b": {
+          "x": 19.31268781520128,
+          "y": -4.407994966753853
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o16",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716198303,
+          "y": 15.982706543382633
+        },
+        "b": {
+          "x": 1.70233618055302,
+          "y": 16.27441206409189
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o17",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716198862,
+          "y": -8.08790148654831
+        },
+        "b": {
+          "x": -3.825114676372956,
+          "y": -7.942932469831304
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o18",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.647948471619745,
+          "y": 15.98270654338218
+        },
+        "b": {
+          "x": -1.7023361805529524,
+          "y": 16.274412064091436
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o19",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.647948471620048,
+          "y": 15.982706543383527
+        },
+        "b": {
+          "x": 15.487573138828377,
+          "y": -5.281052430430067
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o20",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.647948471619981,
+          "y": 8.087901486548596
+        },
+        "b": {
+          "x": 8.594954659690659,
+          "y": 1.961742313753607
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o21",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": 3.647948471620048,
+          "y": -15.982706543383495
+        },
+        "b": {
+          "x": 11.662458462455245,
+          "y": -11.477869972909376
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    },
+    {
+      "id": "o22",
+      "type": "wrappedGeodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "accent",
+      "parents": [
+        "o1",
+        "o1"
+      ],
+      "mode": "matrixAxis",
+      "matrix": {
+        "a": {
+          "x": -3.6479484716199555,
+          "y": -15.982706543383173
+        },
+        "b": {
+          "x": -13.785236958274963,
+          "y": -8.815989933507622
+        },
+        "reflection": false
+      },
+      "cap": 200,
+      "axisFallback": true,
+      "showLength": false,
+      "override": {
+        "color": "#c0392b",
+        "width": 1.2
+      }
+    }
+  ],
+  "parameters": [],
+  "nextId": 23,
+  "activeLayer": "Layer 1",
+  "layers": [
+    {
+      "name": "Layer 1",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "styles": {
+    "preset": "plain",
+    "label": "Plain",
+    "palette": [
+      "black",
+      "red",
+      "blue",
+      "green!60!black",
+      "orange",
+      "violet",
+      "gray",
+      "white"
+    ],
+    "styles": {
+      "main": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.12,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "construction": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "accent": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "measure": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "measurement": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.08,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 12,
+        "labelVisible": true,
+        "arcRadius": 6
+      }
+    }
+  },
+  "view": {
+    "model": "disk",
+    "cx": 0,
+    "cy": 0,
+    "scale": 264.02
+  },
+  "grid": "none",
+  "gridStep": 0.25,
+  "snap": true,
+  "angleSnap": 0,
+  "decimals": 2,
+  "angleUnit": "radians",
+  "theme": "light",
+  "valueLabels": "exact",
+  "latex": {
+    "preamble": "",
+    "macros": ""
+  },
+  "dirty": true,
+  "format": "HyperFig"
+}
