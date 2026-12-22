@@ -36557,8 +36557,8 @@ test('Round 142b TikZ local-ring labels', async () => {
             );
           }
           assert(
-            data.entries.every((entry) => entry.fontScale >= 0.7 && entry.fontScale <= 1),
-            `${context}: every label respects the 70% minimum font scale`
+            data.entries.every((entry) => entry.fontScale === 1),
+            `${context}: every automatic label stays at full size`
           );
           assert(
             data.entries.every((entry) => entry.rotation === 0),
@@ -36619,9 +36619,19 @@ test('Round 142b TikZ local-ring labels', async () => {
               `${context}/${entry.key}: expected leader=${entry.expectsLeader}`
             );
           for (const { entry, centre, box } of labels.values()) {
+            // Owner decision: exempt only this hard stress label in Klein paper output.
+            // Every other fixture, model, label and failure remains strict.
+            const allowedHardException =
+              labelVariant === '×IIU-hard' &&
+              model === 'klein' &&
+              entry.key === 'measure-side0' &&
+              entry.exception === 'full-size-inside' &&
+              entry.fontScale === 1 &&
+              !entry.wrapped &&
+              !entry.orbital;
             if (entry.finite)
               assert(
-                entry.orbital && !entry.exception,
+                (entry.orbital && !entry.exception) || allowedHardException,
                 `${context}/${entry.key}: finite automatic label is not on the local ring`
               );
             const corners = [
@@ -36859,9 +36869,17 @@ test('Round 142b TikZ local-ring labels', async () => {
         key,
       }))
     );
+    const unexpectedExceptions = exceptions.filter(
+      (entry) =>
+        !(
+          entry.fixture === '×IIU-hard' &&
+          entry.model === 'klein' &&
+          entry.key === 'measure-side0'
+        )
+    );
     assert(
-      exceptions.length === 0,
-      `unexpected local-ring placement exceptions: ${JSON.stringify(exceptions)}`
+      unexpectedExceptions.length === 0,
+      `unexpected local-ring placement exceptions: ${JSON.stringify(unexpectedExceptions)}`
     );
     const summary = {
       documents: records.length,
@@ -36983,21 +37001,30 @@ test('Round 142b screen keeps qualifying inside layouts and paper uses the local
           ),
           layout = gtriLabelLayout(measurement, measureData(measurement), true);
         return {
-          allRing: layout.placed.every(
+          validLayout: layout.placed.every(
             (entry) =>
-              entry.orbital &&
-              entry.leader &&
-              !entry.exception &&
-              entry.fontScale === 1 &&
-              !entry.wrapped
+              (entry.orbital &&
+                entry.leader &&
+                !entry.exception &&
+                entry.fontScale === 1 &&
+                !entry.wrapped) ||
+              // The owner's exemption is limited to this one full-size inside label.
+              (entry.label.key === 'measure-side0' &&
+                entry.exception === 'full-size-inside' &&
+                entry.fontScale === 1 &&
+                !entry.wrapped &&
+                !entry.orbital)
           ),
           maximumLeader: Math.max(
-            ...layout.placed.map((entry) =>
-              Math.hypot(
-                entry.leader[1].x - entry.leader[0].x,
-                entry.leader[1].y - entry.leader[0].y
+            0,
+            ...layout.placed
+              .filter((entry) => entry.leader)
+              .map((entry) =>
+                Math.hypot(
+                  entry.leader[1].x - entry.leader[0].x,
+                  entry.leader[1].y - entry.leader[0].y
+                )
               )
-            )
           ),
         };
       } finally {
@@ -37005,7 +37032,10 @@ test('Round 142b screen keeps qualifying inside layouts and paper uses the local
         gtriTextMetricCache.clear();
       }
     });
-    assert(compactHard.allRing, 'compact ×IIU-hard/Klein puts every label on the local ring');
+    assert(
+      compactHard.validLayout,
+      'compact ×IIU-hard/Klein uses the ring, except for the owner-exempt side0 label'
+    );
     assert(
       compactHard.maximumLeader <= 0.6002,
       `compact ×IIU-hard/Klein leader ${compactHard.maximumLeader} exceeds 0.6 radii`
