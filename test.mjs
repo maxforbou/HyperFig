@@ -36871,11 +36871,7 @@ test('Round 142b TikZ local-ring labels', async () => {
     );
     const unexpectedExceptions = exceptions.filter(
       (entry) =>
-        !(
-          entry.fixture === '×IIU-hard' &&
-          entry.model === 'klein' &&
-          entry.key === 'measure-side0'
-        )
+        !(entry.fixture === '×IIU-hard' && entry.model === 'klein' && entry.key === 'measure-side0')
     );
     assert(
       unexpectedExceptions.length === 0,
