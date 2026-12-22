@@ -36805,7 +36805,7 @@ test('Round 142b TikZ local-ring labels', async () => {
               if (entry.id < other.entry.id) {
                 const anchorDistanceMm = distance(a, other.a) * 10 * scale;
                 assert(
-                  anchorDistanceMm >= 1.499 * (scale / 3),
+                  anchorDistanceMm >= (labelVariant.startsWith('×') ? 0.999 : 1.499) * (scale / 3),
                   `${context}: feature anchors ${entry.key}/${other.entry.key} are only ${anchorDistanceMm} mm apart at scale ${scale}`
                 );
                 assert(

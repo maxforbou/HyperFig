@@ -1691,7 +1691,7 @@
         Math.hypot(
           a.mappedLeader[0].x - b.mappedLeader[0].x,
           a.mappedLeader[0].y - b.mappedLeader[0].y
-        ) < 0.0502
+        ) < (input.crossed ? 0.0334 : 0.0502)
       )
         return false;
       if (segmentsMeetBeyondOrigin(...a.mappedLeader, ...b.mappedLeader)) return false;
