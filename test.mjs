@@ -36802,7 +36802,7 @@ test('Round 141e TikZ labels own finite features and angle wedges', async () => 
       ],
       'IIU/klein': ['angle0', 'angle1'],
       '×IIU/disk': ['angle0', 'angle1', 'measure-perp2'],
-      '×IIU/klein': ['angle0', 'angle1'],
+      '×IIU/klein': ['angle0', 'angle1', 'measure-perp2'],
       '×IIU-limit/disk': ['angle0', 'angle1', 'measure-perp2', 'measure-side1', 'measure-side2'],
       '×IIU-limit/klein': ['angle0', 'angle1', 'measure-perp2'],
       'IUU/disk': ['angle0', 'measure-perp1', 'measure-side1', 'measure-side2'],
