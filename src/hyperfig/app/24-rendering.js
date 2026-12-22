@@ -1964,7 +1964,7 @@ function texBoxGroup(item) {
   scratch.remove();
   // the on-screen overlay of the same content gives the box as the reader saw it (a stretched glyph is wider than its
   // flattened text, and a text object may wrap); the run positions are taken from the scratch box's own left/top
-  const measurementId = item.annotation ? item.id.replace(/-annotation$/, '') : null;
+  const measurementId = item.centreLabel ? item.id.replace(/-annotation$/, '') : null;
   const live =
     $('labelLayer') &&
     [...$('labelLayer').children].filter(
@@ -2003,7 +2003,7 @@ function texBoxGroup(item) {
   const top = item.centreLabel ? -boxH / 2 : -boxH;
   let dx = 0,
     dy = 0;
-  if (liveRect && !item.rotation) {
+  if (liveRect && item.centreLabel && !item.rotation) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('width', size().w);
     svg.setAttribute('height', size().h);
