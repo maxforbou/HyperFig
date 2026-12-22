@@ -645,6 +645,17 @@
         track.segments.push(segment);
         segments.push(segment);
       }
+      track.groups = [];
+      for (let i = 0; i < track.segments.length; i += 8) {
+        const segments = track.segments.slice(i, i + 8);
+        track.groups.push({
+          x0: Math.min(...segments.map((segment) => segment.x0)),
+          x1: Math.max(...segments.map((segment) => segment.x1)),
+          y0: Math.min(...segments.map((segment) => segment.y0)),
+          y1: Math.max(...segments.map((segment) => segment.y1)),
+          segments,
+        });
+      }
       tracks.push(track);
     }
     return { segments, tracks };
@@ -721,7 +732,7 @@
     ringCache = new Map()
   ) {
     const profileStart = performance.now(),
-      insideOverBudget = () => performance.now() - profileStart > 20,
+      insideOverBudget = () => performance.now() - profileStart > 5,
       inside = [],
       outside = [],
       boxSafety = input.orbitalBoxSafety ?? 0.003,
@@ -756,8 +767,20 @@
       finiteFeatureFor = (label) => {
         if (!finiteFeatureCache.has(label.key)) {
           const path = featureFor(label).map(map);
+          let covered = 0;
+          const segments = path.slice(1).map((b, i) => {
+            const a = path[i],
+              dx = b.x - a.x,
+              dy = b.y - a.y,
+              length = Math.hypot(dx, dy),
+              segment = { a, b, dx, dy, length, length2: length * length, covered };
+            covered += length;
+            return segment;
+          });
           finiteFeatureCache.set(label.key, {
             path,
+            segments,
+            total: covered,
             x0: Math.min(...path.map((q) => q.x)),
             x1: Math.max(...path.map((q) => q.x)),
             y0: Math.min(...path.map((q) => q.y)),
@@ -767,40 +790,38 @@
         return finiteFeatureCache.get(label.key);
       },
       angleWedgeCache = new Map(),
-      featureDistance = (at, path) => {
+      ownershipCache = new Map(),
+      geometryCache = new Map(),
+      featureDistance = (at, feature) => {
         let best = Infinity;
-        for (let i = 1; i < path.length; i++)
-          best = Math.min(best, pointSegmentDistance(at, path[i - 1], path[i]));
-        return best;
-      },
-      featureProjection = (at, path) => {
-        let best = Infinity,
-          fraction = null,
-          covered = 0;
-        const total = path
-          .slice(1)
-          .reduce((sum, q, i) => sum + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
-        for (let i = 1; i < path.length; i++) {
-          const a = path[i - 1],
-            b = path[i],
-            dx = b.x - a.x,
-            dy = b.y - a.y,
-            length = Math.hypot(dx, dy),
-            t = length
-              ? Math.max(
-                  0,
-                  Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (length * length))
-                )
+        for (const segment of feature.segments) {
+          const { a, dx, dy, length2 } = segment,
+            t = length2
+              ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length2))
               : 0,
-            q = { x: a.x + t * dx, y: a.y + t * dy },
-            distance = Math.hypot(at.x - q.x, at.y - q.y);
+            x = at.x - a.x - t * dx,
+            y = at.y - a.y - t * dy;
+          best = Math.min(best, x * x + y * y);
+        }
+        return Math.sqrt(best);
+      },
+      featureProjection = (at, feature) => {
+        let best = Infinity,
+          fraction = null;
+        for (const segment of feature.segments) {
+          const { a, dx, dy, length, length2, covered } = segment,
+            t = length2
+              ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length2))
+              : 0,
+            x = at.x - a.x - t * dx,
+            y = at.y - a.y - t * dy,
+            distance = x * x + y * y;
           if (distance < best) {
             best = distance;
-            fraction = total ? (covered + t * length) / total : null;
+            fraction = feature.total ? (covered + t * length) / feature.total : null;
           }
-          covered += length;
         }
-        return { distance: best, fraction };
+        return { distance: Math.sqrt(best), fraction };
       },
       inAngleWedge = (label, at) => {
         if (!angleWedgeCache.has(label.key)) {
@@ -829,8 +850,24 @@
           ? relative >= -1e-10 && relative <= wedge.delta + 1e-10
           : relative <= 1e-10 && relative >= wedge.delta - 1e-10;
       },
+      angleMayFit = (label) => {
+        if (label.kind !== 'angle') return true;
+        inAngleWedge(label, map(label.at));
+        const wedge = angleWedgeCache.get(label.key);
+        if (!wedge) return false;
+        const normal = wedge.start + wedge.delta / 2 + Math.PI / 2,
+          projection =
+            (Math.abs(Math.cos(normal)) * label.width + Math.abs(Math.sin(normal)) * label.height) /
+              2 +
+            geometrySafety,
+          capacity = 2 * (2.5 * label.height) * Math.tan(Math.abs(wedge.delta) / 2);
+        return capacity + 1e-12 >= projection;
+      },
       clearGeometry = (entry) => {
-        const box = expandBox(chartBox(entry.box), geometrySafety);
+        const rawBox = chartBox(entry.box),
+          cacheKey = `${rawBox.x0},${rawBox.y0},${rawBox.x1},${rawBox.y1}`;
+        if (geometryCache.has(cacheKey)) return geometryCache.get(cacheKey);
+        const box = expandBox(rawBox, geometrySafety);
         if (
           [
             [box.x0, box.y0],
@@ -840,26 +877,32 @@
           ].some(([x, y]) => Math.hypot(x, y) > 0.999)
         )
           return false;
-        return mappedBoundary.every((path) => {
+        const result = mappedBoundary.every((path) => {
           for (let i = 1; i < path.length; i++)
             if (boxSegmentDistance(box, path[i - 1], path[i]) <= 1e-10) return false;
           return true;
         });
+        geometryCache.set(cacheKey, result);
+        return result;
       },
       ownership = (label, p) => {
+        const cacheKey = `${label.key}/${p.x},${p.y}/${label.height}`;
+        if (ownershipCache.has(cacheKey)) return ownershipCache.get(cacheKey);
         const at = map(p);
         if (label.kind === 'angle') {
           const vertex = map(label.at),
             own = Math.hypot(at.x - vertex.x, at.y - vertex.y);
-          return {
+          const result = {
             own,
             other: Infinity,
             wedge: inAngleWedge(label, at),
             near: inAngleWedge(label, at) && own <= 2.5 * label.height + 1e-12,
             clear: true,
           };
+          ownershipCache.set(cacheKey, result);
+          return result;
         }
-        const projection = featureProjection(at, finiteFeatureFor(label).path),
+        const projection = featureProjection(at, finiteFeatureFor(label)),
           own = projection.distance;
         let other = Infinity;
         for (const candidate of entries) {
@@ -868,9 +911,9 @@
             dx = Math.max(feature.x0 - at.x, 0, at.x - feature.x1),
             dy = Math.max(feature.y0 - at.y, 0, at.y - feature.y1);
           if (Math.hypot(dx, dy) >= other) continue;
-          other = Math.min(other, featureDistance(at, feature.path));
+          other = Math.min(other, featureDistance(at, feature));
         }
-        return {
+        const result = {
           own,
           other,
           fraction: projection.fraction,
@@ -881,6 +924,8 @@
             own <= 1.5 * label.height + 1e-12,
           clear: own <= 0.625 * other + 1e-12,
         };
+        ownershipCache.set(cacheKey, result);
+        return result;
       };
     // Side labels get first choice of the finite interior: an interior side can be
     // too far from the exterior ring, while angle labels can still use their marks.
@@ -969,13 +1014,15 @@
       }
     const gap = input.orbitalGap || 0.04,
       leaderLimit = input.orbitalLeaderLimit ?? 0.6,
-      slots = 144,
+      slotCount = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
+    let slots = slotCount;
     // Rescue only labels that cannot use the exterior ring. A mixed assignment
     // must not force an exterior-capable side inside while rescuing its neighbour.
     let rescueDiagnostic = null,
-      rescueVisits = 0;
+      rescueVisits = 0,
+      rescueOptionMap = new Map();
     if (requiredInside && outside.length && candidatePool.length) {
       const required = entries.filter((entry) => requiredInside.includes(entry.label.key)),
         options = required.map((entry) => {
@@ -1018,6 +1065,7 @@
             );
           const nearMisses = [];
           for (const candidate of pool) {
+            if (candidate.label && !angleMayFit(candidate.label)) continue;
             const key = `${candidate.p.x},${candidate.p.y}/${candidate.stage}/${candidate.fontScale ?? candidate.label?.fontScale}/${candidate.wrapped ?? candidate.label?.wrapped}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -1110,6 +1158,7 @@
             });
           return { entry, candidates: balanced };
         });
+      for (const option of options) rescueOptionMap.set(option.entry.label.key, option.candidates);
       let visits = 0;
       const retained = inside.filter(
           (entry) => entry.custom || entry.label.position || entry.label.allowOutside
@@ -1255,16 +1304,17 @@
       };
       // Midpoint first, then symmetric 1% steps. Restrict both ends so an
       // exterior side label cannot attach at a vertex or on an extended carrier.
-      const anchors = [];
-      for (let step = 0; step <= 35; step++) {
-        const offset = step / 100;
-        for (const fraction of step ? [0.5 - offset, 0.5 + offset] : [0.5])
-          if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
-      }
+      const anchors = [],
+        fractions = [0.5];
+      for (let step = 5; step <= 35; step += 5) fractions.push(0.5 - step / 100, 0.5 + step / 100);
+      for (let step = 1; step < 35; step++)
+        if (step % 5) fractions.push(0.5 - step / 100, 0.5 + step / 100);
+      for (const fraction of fractions)
+        if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
       return anchors.filter(Boolean);
     }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
-      const key = `${ordinarySignature}/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const key = `${ordinarySignature}/${slots}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
       const baseLabel = entry.baseLabel || entry.label,
         label =
@@ -1292,7 +1342,7 @@
           };
         })
         .sort((a, b) => a.preference - b.preference || a.length - b.length);
-      const anchorKey = `anchors/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const anchorKey = `anchors/${slots}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       let anchors = cache.get(anchorKey);
       if (!anchors) {
         anchors = [];
@@ -1515,38 +1565,59 @@
       ringBudget = 2000,
       ringExhausted = false;
     function findRingSolution(budget = 500, allowPermutations = false) {
-      ringExhausted = false;
-      ringBudget = budget;
-      for (const arcLimit of [4, 12, slots]) {
-        for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
-          for (const [orderIndex, order] of (allowPermutations
-            ? [[...sorted], ...[...permutations([...sorted])].slice(1)]
-            : [[...sorted]]
-          ).entries()) {
-            if (orderIndex === 1) {
-              ringBudget = budget;
-              ringExhausted = false;
+      for (const slotCount of [72, 144]) {
+        slots = slotCount;
+        ringExhausted = false;
+        ringBudget = budget;
+        for (const arcLimit of [4, 12, slots]) {
+          for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
+            for (const [orderIndex, order] of (allowPermutations
+              ? entries.every((entry) => entry.label.kind === 'length')
+                ? [...permutations([...sorted])]
+                : [[...sorted], [...sorted].reverse()]
+              : [[...sorted]]
+            ).entries()) {
+              if (orderIndex === 1) {
+                ringBudget = budget;
+                ringExhausted = false;
+              }
+              const first = search(row, order, null, arcLimit);
+              if (ringExhausted) break;
+              if (!first || !hasCyclicOrder(first.entries)) continue;
+              solution =
+                search(
+                  row,
+                  first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
+                  first
+                ) || first;
+              break;
             }
-            const first = search(row, order, null, arcLimit);
-            if (ringExhausted) break;
-            if (!first || !hasCyclicOrder(first.entries)) continue;
-            solution =
-              search(
-                row,
-                first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
-                first
-              ) || first;
+          }
+          if (ringExhausted && !solution) break;
+          if (solution) {
+            usedArcLimit = arcLimit;
             break;
           }
         }
-        if (ringExhausted && !solution) break;
-        if (solution) {
-          usedArcLimit = arcLimit;
-          break;
-        }
+        if (solution) break;
       }
     }
-    findRingSolution();
+    const centralRingImpossible = entries.every((entry) =>
+      featureFor(entry.label)
+        .map(map)
+        .every((q) => Math.hypot(q.x, q.y) < 1 + gap - leaderLimit - 1e-12)
+    );
+    const initiallyUnreachable =
+      centralRingImpossible ||
+      entries.every((original) => {
+        const entry = { ...original, feature: featureFor(original.label) };
+        for (let row = 0; row < 2; row++)
+          for (let slot = 0; slot < slots; slot++)
+            for (const fontScale of [1, 0.9, 0.8, 0.7])
+              if (candidate(entry, row, slot, fontScale)) return false;
+        return true;
+      });
+    if (!initiallyUnreachable) findRingSolution();
     if (!solution) {
       const unreachable = entries
         .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
@@ -1572,7 +1643,7 @@
           ringCache
         );
     }
-    if (!solution && rescueStage < 3 && denseInsideCandidates) {
+    if (!solution && outside.length < entries.length && rescueStage < 3 && denseInsideCandidates) {
       const expanded = [...candidatePool],
         denseEntries = requiredInside
           ? entries.filter((entry) => requiredInside.includes(entry.label.key))
@@ -1615,13 +1686,21 @@
           for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
           return 0;
         };
+      const originalOnlyExceptions = alreadyInside.size === 0 && outside.length === entries.length;
       for (const key of requiredInside) {
         if (alreadyInside.has(key)) continue;
         const original = entries.find((entry) => entry.label.key === key),
           item = candidatePool.find((candidate) => candidate.original.key === key),
-          pool = [original, ...(item ? [...item.cache.values()].flat() : [])];
-        let best = null;
-        for (const candidate of pool) {
+          rescueOptions = rescueOptionMap.get(key) || [],
+          pool = [original, ...rescueOptions.map((choice) => choice.candidate)];
+        const originalCrowded =
+          originalOnlyExceptions && occupied.some((box) => boxesCrowd(original.box, box));
+        if (originalCrowded && item) pool.push(...[...item.cache.values()].flat());
+        let best =
+          originalOnlyExceptions && !originalCrowded
+            ? { candidate: original, evidence: metricsOf(original.label, original.p), rank: [0] }
+            : null;
+        for (const candidate of originalOnlyExceptions && !originalCrowded ? [] : pool) {
           if (!candidate) continue;
           const fontScale = candidate.label.fontScale ?? candidate.fontScale ?? 1;
           if (fontScale !== 1 || candidate.wrapped || candidate.stage > 2) continue;
@@ -1652,6 +1731,53 @@
             ];
           if (!best || compareRank(rank, best.rank) < 0)
             best = { candidate, owned, evidence, rank };
+        }
+        if (best?.rank?.[0]) {
+          const label = original.label.resize
+              ? { ...original.label, ...original.label.resize(1, false) }
+              : original.label,
+            target = original.p;
+          let nearest = Infinity;
+          for (let x = -0.99; x <= 0.9900001; x += 0.02)
+            for (let y = -0.99; y <= 0.9900001; y += 0.02) {
+              const p = { x, y },
+                box = labelBox(p, label.width, label.height);
+              box.modelBoxes = (input.charts || []).map((chart) => ({
+                key: chart.key,
+                box: labelBox(chart.map(p), label.width, label.height),
+              }));
+              const actual = chartBox(box),
+                corners = [
+                  [actual.x0, actual.y0],
+                  [actual.x0, actual.y1],
+                  [actual.x1, actual.y0],
+                  [actual.x1, actual.y1],
+                ];
+              if (
+                corners.some(([qx, qy]) => Math.hypot(qx, qy) > 0.999) ||
+                occupied.some((other) => boxesCrowd(box, other))
+              )
+                continue;
+              const distance = label.targetDistance
+                ? label.targetDistance(p)
+                : Math.hypot(x - target.x, y - target.y);
+              if (distance < nearest) {
+                nearest = distance;
+                best = {
+                  candidate: {
+                    ...original,
+                    label,
+                    p,
+                    box,
+                    stage: 1,
+                    fontScale: 1,
+                    wrapped: false,
+                  },
+                  evidence: metricsOf(label, p),
+                  rank: [0],
+                };
+              }
+            }
         }
         if (!best && original) {
           const label = original.label.resize
@@ -2258,13 +2384,20 @@
               outsideY = Math.max(track.y0 - box.y1, box.y0 - track.y1, 0);
             if (Math.hypot(outsideX, outsideY) >= bestSoFar) return bestSoFar;
             let best = bestSoFar;
-            for (const segment of track.segments) {
+            for (const group of track.groups) {
               if (best < Infinity) {
-                const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
-                  y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                const x = Math.max(group.x0 - box.x1, box.x0 - group.x1, 0),
+                  y = Math.max(group.y0 - box.y1, box.y0 - group.y1, 0);
                 if (x * x + y * y >= best * best) continue;
               }
-              best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+              for (const segment of group.segments) {
+                if (best < Infinity) {
+                  const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
+                    y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                  if (x * x + y * y >= best * best) continue;
+                }
+                best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+              }
             }
             return best;
           },
@@ -2293,9 +2426,13 @@
           if (track.x1 < box.x0 || track.x0 > box.x1 || track.y1 < box.y0 || track.y0 > box.y1)
             continue;
           let trackDepth = Infinity;
-          for (const segment of track.segments) {
-            const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
-            if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+          for (const group of track.groups) {
+            if (group.x1 < box.x0 || group.x0 > box.x1 || group.y1 < box.y0 || group.y0 > box.y1)
+              continue;
+            for (const segment of group.segments) {
+              const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
+              if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+            }
           }
           if (trackDepth !== Infinity) {
             crossingCount++;
@@ -3176,7 +3313,7 @@
                 rotation: label.rotation || 0,
               });
             }
-            return direct;
+            return direct.slice(0, stage >= 2 ? 200 : 50);
           });
         }
       );
