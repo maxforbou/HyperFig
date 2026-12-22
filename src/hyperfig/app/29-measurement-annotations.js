@@ -529,7 +529,8 @@ function gtriLabelLayout(o, d, tex) {
       boundary,
       softBoundary,
       bounded,
-      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
+      allOutside: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -567,46 +568,46 @@ function gtriLabelLayout(o, d, tex) {
         if (q && H.abs(q) < 1 - 1e-8 && !carrierCrossings.some((p) => H.abs2(H.sub(p, q)) < 1e-18))
           carrierCrossings.push(q);
       }
-    cached = {
-      key: cacheKey,
-      layout: GTRIDiagram.placeLabels({
-        crossed: !!controller.crossed,
-        clipToBoundary: bounded,
-        bounded,
-        shortLeaders: stageOneGrid,
-        stageOneGrid,
-        pathGapPx: 0.05,
-        skipPathCrossings: true,
-        charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
-        labels,
-        boundary,
-        softBoundary,
-        screenTargets: screenTargets.map((target) => ({
-          ...target,
-          path: target.path?.map(toScreen),
-          at: target.at ? toScreen(target.at) : null,
-        })),
-        screenCarriers: softBoundary.map((path) => path.map(toScreen)),
-        screenBox: (p, label) => {
-          // The searched size in screen pixels (paper boxes scaled alike for TikZ).
-          const at = toScreen(p),
-            safety = tex ? 0.003 * state.view.scale : 0,
-            width = label.width * state.view.scale + 2 * safety,
-            height = label.height * state.view.scale + 2 * safety;
-          return {
-            x0: at.x - width / 2,
-            x1: at.x + width / 2,
-            y0: at.y - height / 2,
-            y1: at.y + height / 2,
-          };
-        },
-        vertices,
-        crossings: [],
-        preferred,
-        orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
-        orbitalGap: (0.6 * 96) / 25.4 / scale,
-      }),
+    const placementInput = {
+      crossed: !!controller.crossed,
+      clipToBoundary: bounded,
+      bounded,
+      shortLeaders: stageOneGrid,
+      stageOneGrid,
+      pathGapPx: 0.05,
+      skipPathCrossings: true,
+      charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
+      labels,
+      boundary,
+      softBoundary,
+      screenTargets: screenTargets.map((target) => ({
+        ...target,
+        path: target.path?.map(toScreen),
+        at: target.at ? toScreen(target.at) : null,
+      })),
+      screenCarriers: softBoundary.map((path) => path.map(toScreen)),
+      screenBox: (p, label) => {
+        // The searched size in screen pixels (paper boxes scaled alike for TikZ).
+        const at = toScreen(p),
+          safety = tex ? 0.003 * state.view.scale : 0,
+          width = label.width * state.view.scale + 2 * safety,
+          height = label.height * state.view.scale + 2 * safety;
+        return {
+          x0: at.x - width / 2,
+          x1: at.x + width / 2,
+          y0: at.y - height / 2,
+          y1: at.y + height / 2,
+        };
+      },
+      vertices,
+      crossings: [],
+      preferred,
+      allOutside: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
+      orbitalPaper: tex,
+      orbitalGap: (0.6 * 96) / 25.4 / scale,
     };
+    cached = { key: cacheKey, layout: GTRIDiagram.placeLabels(placementInput) };
     perMode[tex ? 'paper' : 'screen'] = cached;
   }
   return cached.layout;
@@ -1026,7 +1027,14 @@ function drawAnnotation(o, group, d) {
       'path',
       {
         ...attrs,
-        d: pathD(gtriPlacement.leader, false, state.view.model === 'klein'),
+        d: gtriPlacement.orbital
+          ? gtriPlacement.leader
+              .map((p, i) => {
+                const s = screenFromModel(p);
+                return `${i ? 'L' : 'M'}${s.x.toFixed(2)} ${s.y.toFixed(2)}`;
+              })
+              .join(' ')
+          : pathD(gtriPlacement.leader, false, state.view.model === 'klein'),
         class: 'annotation gtri-label-leader',
         'stroke-width': 0.3,
       },
@@ -1310,6 +1318,11 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
+  const orbital =
+    o.gtriName && !o.labelOffset && !o.labelPosition
+      ? gtriLabelLayout(o, d, tex)?.placed.find((entry) => entry.label.key === o.partKey)
+      : null;
+  if (orbital?.orbital) return screen ? screenFromModel(orbital.p) : orbital.p;
   let p = defaultMeasurementLabelPoint(o, d, tex);
   if (!o.gtriName) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {

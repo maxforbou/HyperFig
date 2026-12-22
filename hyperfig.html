@@ -3373,7 +3373,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       // Stop 0.15 mm before the natural paper box (less for a tiny leader),
       // covering PGF rounding and the four decimals emitted for leader coordinates.
       clearance = Math.min(0.005, length / 50),
-      parameter = length ? Math.max(0, t - clearance / length) : 0;
+      parameter = length ? Math.max(0, t * (1 - clearance / length)) : 0;
     return { x: p.x + dx * parameter, y: p.y + dy * parameter };
   }
   // A leader may touch its own anchor, including at a vertex shared with another leader,
@@ -3402,9 +3402,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
       s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
     if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
-    return !(sharedOrigin && t <= epsilon);
+    if (sharedOrigin) {
+      const intersection = { x: a.x + t * x, y: a.y + t * y };
+      if (t <= epsilon || Math.hypot(intersection.x - a.x, intersection.y - a.y) <= 0.0002)
+        return false;
+    }
+    return true;
   }
-  // Paper-only orbital labels for a circular disk boundary. Every candidate is checked against
+  // Exterior orbital labels for a circular disk boundary. Every candidate is checked against
   // the actual finite obstacle paths and current label boxes before a bounded nearest-angle search.
   function orbitalPaperLayout(
     input,
@@ -3637,6 +3642,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           owned.clear &&
           clearGeometry(entry) &&
           entry.stage <= 2 &&
+          (!input.allOutside || entry.fontScale === 1) &&
           !entry.wrapped &&
           (entry.label.kind === 'length' || !evidence.ambiguous) &&
           !evidence.crossingCount &&
@@ -3658,10 +3664,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       if (preferredFeature.length > 1)
         outside.push({ ...entry, feature: preferredFeature, preferredFeature });
     }
+    if (input.allOutside && outside.length) {
+      const retained = inside.filter(
+        (entry) => entry.custom || entry.label.position || entry.label.allowOutside
+      );
+      inside.splice(0, inside.length, ...retained);
+      outside.splice(
+        0,
+        outside.length,
+        ...entries
+          .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+          .map((entry) => {
+            const feature = featureFor(entry.label);
+            return { ...entry, feature, preferredFeature: feature };
+          })
+      );
+    }
     // Prefer another already-generated stage-one/two candidate when it keeps
     // the label inside and clears every retained paper box. This can avoid an
     // unnecessarily long exterior leader.
-    if (rescueStage === 0)
+    if (rescueStage === 0 && !input.allOutside)
       for (let i = outside.length - 1; i >= 0; i--) {
         const entry = outside[i],
           item = candidatePool.find((candidate) => candidate.original.key === entry.label.key),
@@ -3707,7 +3729,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         outside.splice(i, 1);
       }
     const gap = input.orbitalGap || 0.04,
-      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
+      leaderLimit = input.orbitalLeaderLimit ?? (input.allOutside ? 2 : 0.6),
+      ringRows = input.allOutside ? 3 : 2,
       slotCount = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
@@ -4009,6 +4032,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
       return anchors.filter(Boolean);
     }
+    function angleExteriorAnchors(label) {
+      if (!input.allOutside || label.kind !== 'angle' || !label.at || !label.arc?.length) return [];
+      return [
+        { ...map(label.at), fraction: 0.5 },
+        { ...map(label.arc[0]), fraction: 0 },
+        { ...map(label.arc.at(-1)), fraction: 1 },
+      ];
+    }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
       const key = `${ordinarySignature}/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
@@ -4017,8 +4048,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           fontScale === 1 || !baseLabel.resize
             ? baseLabel
             : { ...baseLabel, ...baseLabel.resize(fontScale, false) },
-        width = (label.paperWidth ?? label.width) + 2 * boxSafety,
-        height = (label.paperHeight ?? label.height) + 2 * boxSafety,
+        width =
+          ((input.orbitalPaper ? label.paperWidth : label.screenWidth) ?? label.width) +
+          2 * boxSafety,
+        height =
+          ((input.orbitalPaper ? label.paperHeight : label.screenHeight) ?? label.height) +
+          2 * boxSafety,
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
         featureAngle = (() => {
@@ -4033,7 +4068,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         angularDifference = Math.abs(
           Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
         );
-      if (angularDifference > (11 * Math.PI) / 36) {
+      if (!input.allOutside && angularDifference > (11 * Math.PI) / 36) {
         cache.set(key, null);
         return null;
       }
@@ -4056,8 +4091,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           `${entry.label.key}/${anchorStep}`,
           interiorAnchors(finiteFeatureFor(entry.label).path)
         );
-      const rawAnchors = baseAnchorCache
-        .get(`${entry.label.key}/${anchorStep}`)
+      const rawAnchors = angleExteriorAnchors(entry.label)
+        .concat(baseAnchorCache.get(`${entry.label.key}/${anchorStep}`))
         .filter((anchor) => {
           const dx = p.x - anchor.x,
             dy = p.y - anchor.y;
@@ -4066,7 +4101,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             deviation = Math.abs(
               Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
             );
-          return deviation <= Math.PI / 3;
+          return input.allOutside || deviation <= Math.PI / 3;
         })
         .map(({ fraction, ...anchor }) => {
           const end = boxEdgeToward(chartBox, anchor);
@@ -4089,7 +4124,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             radialDeviation = Math.abs(
               Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
             );
-          if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
+          if (!input.allOutside && length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
           let forbidden = false,
             carrierCrossings = 0;
           for (const [pathIndex, path] of finitePaths.entries()) {
@@ -4283,7 +4318,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
           let next = null;
-          for (const fontScale of [1, 0.9, 0.8, 0.7]) {
+          for (const fontScale of input.allOutside ? [1] : [1, 0.9, 0.8, 0.7]) {
             const alternative = candidate(order[index], row, slot, fontScale);
             if (alternative && chosen.every((other) => compatible(alternative, other))) {
               next = alternative;
@@ -4330,14 +4365,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       usedArcLimit = slots,
       ringBudget = 2000,
       ringExhausted = false;
-    function findRingSolution(budget = 500, allowPermutations = false) {
+    function findRingSolution(budget = input.allOutside ? 50000 : 500, allowPermutations = false) {
       for (const step of input.crossed ? [1] : [5, 1]) {
         anchorStep = step;
         slots = 102;
         ringExhausted = false;
         ringBudget = budget;
         for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
-          for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
+          for (let row = 0; row < ringRows && !solution && !ringExhausted; row++) {
             for (const [orderIndex, order] of (allowPermutations
               ? entries.every((entry) => entry.label.kind === 'length')
                 ? [...permutations([...sorted])]
@@ -4350,7 +4385,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               }
               const first = search(row, order, null, arcLimit);
               if (ringExhausted) break;
-              if (!first || !hasCyclicOrder(first.entries)) continue;
+              if (!first || (!input.allOutside && !hasCyclicOrder(first.entries))) continue;
               solution = input.crossed
                 ? search(
                     row,
@@ -4382,7 +4417,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       centralRingImpossible ||
       entries.every((original) => {
         const entry = { ...original, feature: featureFor(original.label) };
-        for (let row = 0; row < 2; row++)
+        for (let row = 0; row < ringRows; row++)
           for (let slot = 0; slot < slots; slot++)
             for (const fontScale of [1, 0.9, 0.8, 0.7])
               if (candidate(entry, row, slot, fontScale)) return false;
@@ -4394,7 +4429,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
         .map((entry) => ({ ...entry, feature: featureFor(entry.label) }))
         .filter((entry) => {
-          for (let row = 0; row < 2; row++)
+          for (let row = 0; row < ringRows; row++)
             for (let slot = 0; slot < slots; slot++)
               for (const fontScale of [1, 0.9, 0.8, 0.7])
                 if (candidate(entry, row, slot, fontScale)) return false;
@@ -4609,7 +4644,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           sorted.length,
           ...sorted.filter((entry) => !requiredInside.includes(entry.label.key))
         );
-        findRingSolution(5000, true);
+        findRingSolution(input.allOutside ? 2000000 : 5000, true);
         if (solution)
           for (const exceptional of inside.filter((entry) => entry.exception)) {
             const collisions = solution.entries.filter(
@@ -4682,7 +4717,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       const diagnostic = sorted.map((entry) => {
         const counts = [0, 0];
         let minimum = Infinity;
-        for (let row = 0; row < 2; row++)
+        for (let row = 0; row < ringRows; row++)
           for (let slot = 0; slot < slots; slot++) {
             const result = candidate(entry, row, slot);
             if (result) {
@@ -4693,7 +4728,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         return { key: entry.label.key, counts, minimum };
       });
       throw Error(
-        'No two-row orbital label layout clears the finite sides, label boxes and leaders: ' +
+        'No orbital label layout clears the finite sides, label boxes and leaders: ' +
           JSON.stringify({ outside: diagnostic, inside: rescueDiagnostic, rescueVisits })
       );
     }
@@ -9478,7 +9513,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
     if (hasOrbitalRing) {
       const requestedWidth = `(${width})`,
-        lowerMargin = boundary ? '0.5mm' : margin,
+        lowerMargin = boundary ? '1mm' : margin,
         midX = tikzNumber((box.x0 + box.x1) / 2, 9);
       picture = picture.replace(
         /\\begin\{tikzpicture\}[^\n]*\n/,
@@ -10407,11 +10442,7 @@ function exactRational(v) {
   for (let d = 1; d <= 64; d++) {
     const n = v * d;
     if (Math.abs(n - Math.round(n)) < 1e-9 && Math.abs(v) > 1e-12)
-      return Math.round(n) === 1
-        ? `1/${d}`
-        : d === 1
-          ? String(Math.round(n))
-          : `${Math.round(n)}/${d}`;
+      return d === 1 ? String(Math.round(n)) : `${Math.round(n)}/${d}`;
   }
   return v === 0 ? '0' : null;
 }
@@ -27024,7 +27055,8 @@ function gtriLabelLayout(o, d, tex) {
       boundary,
       softBoundary,
       bounded,
-      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
+      allOutside: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -27062,46 +27094,46 @@ function gtriLabelLayout(o, d, tex) {
         if (q && H.abs(q) < 1 - 1e-8 && !carrierCrossings.some((p) => H.abs2(H.sub(p, q)) < 1e-18))
           carrierCrossings.push(q);
       }
-    cached = {
-      key: cacheKey,
-      layout: GTRIDiagram.placeLabels({
-        crossed: !!controller.crossed,
-        clipToBoundary: bounded,
-        bounded,
-        shortLeaders: stageOneGrid,
-        stageOneGrid,
-        pathGapPx: 0.05,
-        skipPathCrossings: true,
-        charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
-        labels,
-        boundary,
-        softBoundary,
-        screenTargets: screenTargets.map((target) => ({
-          ...target,
-          path: target.path?.map(toScreen),
-          at: target.at ? toScreen(target.at) : null,
-        })),
-        screenCarriers: softBoundary.map((path) => path.map(toScreen)),
-        screenBox: (p, label) => {
-          // The searched size in screen pixels (paper boxes scaled alike for TikZ).
-          const at = toScreen(p),
-            safety = tex ? 0.003 * state.view.scale : 0,
-            width = label.width * state.view.scale + 2 * safety,
-            height = label.height * state.view.scale + 2 * safety;
-          return {
-            x0: at.x - width / 2,
-            x1: at.x + width / 2,
-            y0: at.y - height / 2,
-            y1: at.y + height / 2,
-          };
-        },
-        vertices,
-        crossings: [],
-        preferred,
-        orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
-        orbitalGap: (0.6 * 96) / 25.4 / scale,
-      }),
+    const placementInput = {
+      crossed: !!controller.crossed,
+      clipToBoundary: bounded,
+      bounded,
+      shortLeaders: stageOneGrid,
+      stageOneGrid,
+      pathGapPx: 0.05,
+      skipPathCrossings: true,
+      charts: state.view.model === 'klein' ? [{ key: 'klein', map: H.klein }] : [],
+      labels,
+      boundary,
+      softBoundary,
+      screenTargets: screenTargets.map((target) => ({
+        ...target,
+        path: target.path?.map(toScreen),
+        at: target.at ? toScreen(target.at) : null,
+      })),
+      screenCarriers: softBoundary.map((path) => path.map(toScreen)),
+      screenBox: (p, label) => {
+        // The searched size in screen pixels (paper boxes scaled alike for TikZ).
+        const at = toScreen(p),
+          safety = tex ? 0.003 * state.view.scale : 0,
+          width = label.width * state.view.scale + 2 * safety,
+          height = label.height * state.view.scale + 2 * safety;
+        return {
+          x0: at.x - width / 2,
+          x1: at.x + width / 2,
+          y0: at.y - height / 2,
+          y1: at.y + height / 2,
+        };
+      },
+      vertices,
+      crossings: [],
+      preferred,
+      allOutside: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
+      orbitalPaper: tex,
+      orbitalGap: (0.6 * 96) / 25.4 / scale,
     };
+    cached = { key: cacheKey, layout: GTRIDiagram.placeLabels(placementInput) };
     perMode[tex ? 'paper' : 'screen'] = cached;
   }
   return cached.layout;
@@ -27521,7 +27553,14 @@ function drawAnnotation(o, group, d) {
       'path',
       {
         ...attrs,
-        d: pathD(gtriPlacement.leader, false, state.view.model === 'klein'),
+        d: gtriPlacement.orbital
+          ? gtriPlacement.leader
+              .map((p, i) => {
+                const s = screenFromModel(p);
+                return `${i ? 'L' : 'M'}${s.x.toFixed(2)} ${s.y.toFixed(2)}`;
+              })
+              .join(' ')
+          : pathD(gtriPlacement.leader, false, state.view.model === 'klein'),
         class: 'annotation gtri-label-leader',
         'stroke-width': 0.3,
       },
@@ -27805,6 +27844,11 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
+  const orbital =
+    o.gtriName && !o.labelOffset && !o.labelPosition
+      ? gtriLabelLayout(o, d, tex)?.placed.find((entry) => entry.label.key === o.partKey)
+      : null;
+  if (orbital?.orbital) return screen ? screenFromModel(orbital.p) : orbital.p;
   let p = defaultMeasurementLabelPoint(o, d, tex);
   if (!o.gtriName) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {

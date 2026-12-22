@@ -1353,7 +1353,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
     if (hasOrbitalRing) {
       const requestedWidth = `(${width})`,
-        lowerMargin = boundary ? '0.5mm' : margin,
+        lowerMargin = boundary ? '1mm' : margin,
         midX = tikzNumber((box.x0 + box.x1) / 2, 9);
       picture = picture.replace(
         /\\begin\{tikzpicture\}[^\n]*\n/,
@@ -2282,11 +2282,7 @@ function exactRational(v) {
   for (let d = 1; d <= 64; d++) {
     const n = v * d;
     if (Math.abs(n - Math.round(n)) < 1e-9 && Math.abs(v) > 1e-12)
-      return Math.round(n) === 1
-        ? `1/${d}`
-        : d === 1
-          ? String(Math.round(n))
-          : `${Math.round(n)}/${d}`;
+      return d === 1 ? String(Math.round(n)) : `${Math.round(n)}/${d}`;
   }
   return v === 0 ? '0' : null;
 }

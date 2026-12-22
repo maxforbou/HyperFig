@@ -695,7 +695,7 @@
       // Stop 0.15 mm before the natural paper box (less for a tiny leader),
       // covering PGF rounding and the four decimals emitted for leader coordinates.
       clearance = Math.min(0.005, length / 50),
-      parameter = length ? Math.max(0, t - clearance / length) : 0;
+      parameter = length ? Math.max(0, t * (1 - clearance / length)) : 0;
     return { x: p.x + dx * parameter, y: p.y + dy * parameter };
   }
   // A leader may touch its own anchor, including at a vertex shared with another leader,
@@ -724,9 +724,14 @@
     const t = ((c.x - a.x) * v - (c.y - a.y) * u) / denominator,
       s = ((c.x - a.x) * y - (c.y - a.y) * x) / denominator;
     if (t < -epsilon || t > 1 + epsilon || s < -epsilon || s > 1 + epsilon) return false;
-    return !(sharedOrigin && t <= epsilon);
+    if (sharedOrigin) {
+      const intersection = { x: a.x + t * x, y: a.y + t * y };
+      if (t <= epsilon || Math.hypot(intersection.x - a.x, intersection.y - a.y) <= 0.0002)
+        return false;
+    }
+    return true;
   }
-  // Paper-only orbital labels for a circular disk boundary. Every candidate is checked against
+  // Exterior orbital labels for a circular disk boundary. Every candidate is checked against
   // the actual finite obstacle paths and current label boxes before a bounded nearest-angle search.
   function orbitalPaperLayout(
     input,
@@ -959,6 +964,7 @@
           owned.clear &&
           clearGeometry(entry) &&
           entry.stage <= 2 &&
+          (!input.allOutside || entry.fontScale === 1) &&
           !entry.wrapped &&
           (entry.label.kind === 'length' || !evidence.ambiguous) &&
           !evidence.crossingCount &&
@@ -980,10 +986,26 @@
       if (preferredFeature.length > 1)
         outside.push({ ...entry, feature: preferredFeature, preferredFeature });
     }
+    if (input.allOutside && outside.length) {
+      const retained = inside.filter(
+        (entry) => entry.custom || entry.label.position || entry.label.allowOutside
+      );
+      inside.splice(0, inside.length, ...retained);
+      outside.splice(
+        0,
+        outside.length,
+        ...entries
+          .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+          .map((entry) => {
+            const feature = featureFor(entry.label);
+            return { ...entry, feature, preferredFeature: feature };
+          })
+      );
+    }
     // Prefer another already-generated stage-one/two candidate when it keeps
     // the label inside and clears every retained paper box. This can avoid an
     // unnecessarily long exterior leader.
-    if (rescueStage === 0)
+    if (rescueStage === 0 && !input.allOutside)
       for (let i = outside.length - 1; i >= 0; i--) {
         const entry = outside[i],
           item = candidatePool.find((candidate) => candidate.original.key === entry.label.key),
@@ -1029,7 +1051,8 @@
         outside.splice(i, 1);
       }
     const gap = input.orbitalGap || 0.04,
-      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
+      leaderLimit = input.orbitalLeaderLimit ?? (input.allOutside ? 2 : 0.6),
+      ringRows = input.allOutside ? 3 : 2,
       slotCount = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
@@ -1331,6 +1354,14 @@
         if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
       return anchors.filter(Boolean);
     }
+    function angleExteriorAnchors(label) {
+      if (!input.allOutside || label.kind !== 'angle' || !label.at || !label.arc?.length) return [];
+      return [
+        { ...map(label.at), fraction: 0.5 },
+        { ...map(label.arc[0]), fraction: 0 },
+        { ...map(label.arc.at(-1)), fraction: 1 },
+      ];
+    }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
       const key = `${ordinarySignature}/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
@@ -1339,8 +1370,12 @@
           fontScale === 1 || !baseLabel.resize
             ? baseLabel
             : { ...baseLabel, ...baseLabel.resize(fontScale, false) },
-        width = (label.paperWidth ?? label.width) + 2 * boxSafety,
-        height = (label.paperHeight ?? label.height) + 2 * boxSafety,
+        width =
+          ((input.orbitalPaper ? label.paperWidth : label.screenWidth) ?? label.width) +
+          2 * boxSafety,
+        height =
+          ((input.orbitalPaper ? label.paperHeight : label.screenHeight) ?? label.height) +
+          2 * boxSafety,
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
         featureAngle = (() => {
@@ -1355,7 +1390,7 @@
         angularDifference = Math.abs(
           Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
         );
-      if (angularDifference > (11 * Math.PI) / 36) {
+      if (!input.allOutside && angularDifference > (11 * Math.PI) / 36) {
         cache.set(key, null);
         return null;
       }
@@ -1378,8 +1413,8 @@
           `${entry.label.key}/${anchorStep}`,
           interiorAnchors(finiteFeatureFor(entry.label).path)
         );
-      const rawAnchors = baseAnchorCache
-        .get(`${entry.label.key}/${anchorStep}`)
+      const rawAnchors = angleExteriorAnchors(entry.label)
+        .concat(baseAnchorCache.get(`${entry.label.key}/${anchorStep}`))
         .filter((anchor) => {
           const dx = p.x - anchor.x,
             dy = p.y - anchor.y;
@@ -1388,7 +1423,7 @@
             deviation = Math.abs(
               Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
             );
-          return deviation <= Math.PI / 3;
+          return input.allOutside || deviation <= Math.PI / 3;
         })
         .map(({ fraction, ...anchor }) => {
           const end = boxEdgeToward(chartBox, anchor);
@@ -1411,7 +1446,7 @@
             radialDeviation = Math.abs(
               Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
             );
-          if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
+          if (!input.allOutside && length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
           let forbidden = false,
             carrierCrossings = 0;
           for (const [pathIndex, path] of finitePaths.entries()) {
@@ -1605,7 +1640,7 @@
         for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
           let next = null;
-          for (const fontScale of [1, 0.9, 0.8, 0.7]) {
+          for (const fontScale of input.allOutside ? [1] : [1, 0.9, 0.8, 0.7]) {
             const alternative = candidate(order[index], row, slot, fontScale);
             if (alternative && chosen.every((other) => compatible(alternative, other))) {
               next = alternative;
@@ -1652,14 +1687,14 @@
       usedArcLimit = slots,
       ringBudget = 2000,
       ringExhausted = false;
-    function findRingSolution(budget = 500, allowPermutations = false) {
+    function findRingSolution(budget = input.allOutside ? 50000 : 500, allowPermutations = false) {
       for (const step of input.crossed ? [1] : [5, 1]) {
         anchorStep = step;
         slots = 102;
         ringExhausted = false;
         ringBudget = budget;
         for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
-          for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
+          for (let row = 0; row < ringRows && !solution && !ringExhausted; row++) {
             for (const [orderIndex, order] of (allowPermutations
               ? entries.every((entry) => entry.label.kind === 'length')
                 ? [...permutations([...sorted])]
@@ -1672,7 +1707,7 @@
               }
               const first = search(row, order, null, arcLimit);
               if (ringExhausted) break;
-              if (!first || !hasCyclicOrder(first.entries)) continue;
+              if (!first || (!input.allOutside && !hasCyclicOrder(first.entries))) continue;
               solution = input.crossed
                 ? search(
                     row,
@@ -1704,7 +1739,7 @@
       centralRingImpossible ||
       entries.every((original) => {
         const entry = { ...original, feature: featureFor(original.label) };
-        for (let row = 0; row < 2; row++)
+        for (let row = 0; row < ringRows; row++)
           for (let slot = 0; slot < slots; slot++)
             for (const fontScale of [1, 0.9, 0.8, 0.7])
               if (candidate(entry, row, slot, fontScale)) return false;
@@ -1716,7 +1751,7 @@
         .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
         .map((entry) => ({ ...entry, feature: featureFor(entry.label) }))
         .filter((entry) => {
-          for (let row = 0; row < 2; row++)
+          for (let row = 0; row < ringRows; row++)
             for (let slot = 0; slot < slots; slot++)
               for (const fontScale of [1, 0.9, 0.8, 0.7])
                 if (candidate(entry, row, slot, fontScale)) return false;
@@ -1931,7 +1966,7 @@
           sorted.length,
           ...sorted.filter((entry) => !requiredInside.includes(entry.label.key))
         );
-        findRingSolution(5000, true);
+        findRingSolution(input.allOutside ? 2000000 : 5000, true);
         if (solution)
           for (const exceptional of inside.filter((entry) => entry.exception)) {
             const collisions = solution.entries.filter(
@@ -2004,7 +2039,7 @@
       const diagnostic = sorted.map((entry) => {
         const counts = [0, 0];
         let minimum = Infinity;
-        for (let row = 0; row < 2; row++)
+        for (let row = 0; row < ringRows; row++)
           for (let slot = 0; slot < slots; slot++) {
             const result = candidate(entry, row, slot);
             if (result) {
@@ -2015,7 +2050,7 @@
         return { key: entry.label.key, counts, minimum };
       });
       throw Error(
-        'No two-row orbital label layout clears the finite sides, label boxes and leaders: ' +
+        'No orbital label layout clears the finite sides, label boxes and leaders: ' +
           JSON.stringify({ outside: diagnostic, inside: rescueDiagnostic, rescueVisits })
       );
     }
