@@ -36409,7 +36409,11 @@ test('Round 142b TikZ local-ring labels', async () => {
               measurements = state.objects.filter(
                 (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
               ),
-              paper = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
+              paper = (() => {
+                globalThis.HF_RING_DEBUG = [];
+                return gtriLabelLayout(measurements[0], measureData(measurements[0]), true);
+              })(),
+              ringDebug = globalThis.HF_RING_DEBUG,
               map = (z) => (model === 'klein' ? H.klein(z) : z),
               entries = measurements.map((measurement) => {
                 const data = measureData(measurement),
@@ -36475,6 +36479,7 @@ test('Round 142b TikZ local-ring labels', async () => {
               finitePaths,
               softPaths,
               documents,
+              ringDebug,
               orbitalArcLimit: paper.diagnostics.orbitalArcLimit,
             };
           },
@@ -36486,6 +36491,22 @@ test('Round 142b TikZ local-ring labels', async () => {
             hard: labelVariant === '×IIU-hard',
           }
         );
+        if (labelVariant === '×IIU-hard' && model === 'klein')
+          githubTestAnnotation(
+            'notice',
+            'Round 142b hard ring candidates',
+            JSON.stringify({
+              entries: data.entries.map((entry) => ({
+                key: entry.key,
+                width: entry.paperWidth,
+                height: entry.paperHeight,
+                orbital: entry.orbital,
+                exception: entry.exception,
+                p: entry.p,
+              })),
+              debug: data.ringDebug,
+            }).slice(0, 24000)
+          );
         for (const [size, source] of Object.entries(data.documents)) {
           const context = `${labelVariant}/${model}/${size}`,
             stem = `${labelVariant.replace('×', 'x')}-${model}-${size}`,

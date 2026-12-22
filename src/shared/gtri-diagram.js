@@ -1828,6 +1828,32 @@
                 ringExhausted = false;
               }
               const first = search(row, order, null, arcLimit);
+              if (Array.isArray(globalThis.HF_RING_DEBUG))
+                globalThis.HF_RING_DEBUG.push({
+                  event: 'search',
+                  budget,
+                  allowPermutations,
+                  step,
+                  arcLimit,
+                  row,
+                  orderIndex,
+                  order: order.map((entry) => entry.label.key),
+                  visits: first?.visits || null,
+                  exhausted: ringExhausted,
+                  remainingBudget: ringBudget,
+                  first: first?.entries.map((entry) => ({
+                    key: entry.entry.label.key,
+                    slot: entry.slot,
+                    row: entry.row,
+                    length: entry.length,
+                  })) || null,
+                  candidates: order.map((entry) => ({
+                    key: entry.label.key,
+                    count: Array.from({ length: slots }, (_, slot) =>
+                      candidate(entry, row, slot)
+                    ).filter(Boolean).length,
+                  })),
+                });
               if (ringExhausted) break;
               if (
                 !first ||
@@ -1856,6 +1882,17 @@
         if (solution) break;
       }
     }
+    if (Array.isArray(globalThis.HF_RING_DEBUG))
+      globalThis.HF_RING_DEBUG.push({
+        event: 'attempt',
+        crossed: input.crossed,
+        allOutside: input.allOutside,
+        rescueStage,
+        requiredInside,
+        inside: inside.map((entry) => entry.label.key),
+        outside: outside.map((entry) => entry.label.key),
+        sorted: sorted.map((entry) => entry.label.key),
+      });
     const centralRingImpossible =
       !input.allOutside &&
       entries.every((entry) =>
