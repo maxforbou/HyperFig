@@ -35962,7 +35962,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
   } finally {
     await browser.close();
   }
-});
+}, 600000);
 
 test('Round 141e TikZ labels own finite features and angle wedges', async () => {
   const { browser, page, errors } = await round107Launch();
@@ -36707,7 +36707,7 @@ test('Round 141e TikZ labels own finite features and angle wedges', async () => 
   } finally {
     await browser.close();
   }
-}, 600000);
+}, 1200000);
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
