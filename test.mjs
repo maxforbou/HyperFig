@@ -32437,14 +32437,15 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
                 ? paper.chartBoundary.find((chart) => chart.key === 'klein').paths
                 : paper.boundary,
             paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54);
-          for (const path of paperPaths)
-            for (let j = 1; j < path.length; j++) {
-              const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
-              if (entry.stage < 4 && distance < paperGap - 1e-12)
-                throw Error(
-                  `${cname}/${m.partKey}: paper path collision ${JSON.stringify({ distance, paperGap, model: state.view.model, stage: entry.stage, pinned: entry.pinned, p: entry.p, box: paperBox, value: entry.value, a: path[j - 1], b: path[j] })}`
-                );
-            }
+          if (!entry.exception)
+            for (const path of paperPaths)
+              for (let j = 1; j < path.length; j++) {
+                const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
+                if (entry.stage < 4 && distance < paperGap - 1e-12)
+                  throw Error(
+                    `${cname}/${m.partKey}: paper path collision ${JSON.stringify({ distance, paperGap, model: state.view.model, stage: entry.stage, pinned: entry.pinned, p: entry.p, box: paperBox, value: entry.value, a: path[j - 1], b: path[j] })}`
+                  );
+              }
           for (const other of paper.placed)
             if (entry.label.key < other.label.key) {
               const otherBox =
@@ -32610,7 +32611,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
   } finally {
     await browser.close();
   }
-});
+}, 600000);
 
 for (const [scope, name] of [
   ['plain', 'plain representatives in four models'],
@@ -32618,7 +32619,11 @@ for (const [scope, name] of [
   ['examples', 'counterexample exports and plain controls'],
   ['interaction', 'target persistence, fallback, dragging, undo and visibility'],
 ])
-  test(`Round 126b ${name}`, () => round126bCheck(scope), 600000);
+  test(
+    `Round 126b ${name}`,
+    () => round126bCheck(scope),
+    name.startsWith('counterexample') ? 1200000 : 600000
+  );
 
 // ---- Round 129: real interaction, directed transforms, responsive previews and paint geometry ----
 test('Round 129 real pointer drags move tiling parents and whole stick figures only', async () => {

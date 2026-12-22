@@ -749,6 +749,21 @@
       featureFor = (label) =>
         label.kind === 'angle' ? label.angleAnchorPath || label.arc || [] : label.path || [],
       mappedBoundary = input.boundary.map(mapPath),
+      finiteFeatureCache = new Map(),
+      finiteFeatureFor = (label) => {
+        if (!finiteFeatureCache.has(label.key)) {
+          const path = featureFor(label).map(map);
+          finiteFeatureCache.set(label.key, {
+            path,
+            x0: Math.min(...path.map((q) => q.x)),
+            x1: Math.max(...path.map((q) => q.x)),
+            y0: Math.min(...path.map((q) => q.y)),
+            y1: Math.max(...path.map((q) => q.y)),
+          });
+        }
+        return finiteFeatureCache.get(label.key);
+      },
+      angleWedgeCache = new Map(),
       featureDistance = (at, path) => {
         let best = Infinity;
         for (let i = 1; i < path.length; i++)
@@ -785,17 +800,31 @@
         return { distance: best, fraction };
       },
       inAngleWedge = (label, at) => {
-        const arc = (label.arc || []).map(map);
-        if (!label.at || arc.length < 2) return false;
-        const vertex = map(label.at),
-          start = Math.atan2(arc[0].y - vertex.y, arc[0].x - vertex.x),
-          end = Math.atan2(arc.at(-1).y - vertex.y, arc.at(-1).x - vertex.x),
-          delta = Math.atan2(Math.sin(end - start), Math.cos(end - start)),
-          direction = Math.atan2(at.y - vertex.y, at.x - vertex.x),
-          relative = Math.atan2(Math.sin(direction - start), Math.cos(direction - start));
-        return delta >= 0
-          ? relative >= -1e-10 && relative <= delta + 1e-10
-          : relative <= 1e-10 && relative >= delta - 1e-10;
+        if (!angleWedgeCache.has(label.key)) {
+          const arc = (label.arc || []).map(map);
+          if (!label.at || arc.length < 2) {
+            angleWedgeCache.set(label.key, null);
+            return false;
+          }
+          const vertex = map(label.at),
+            start = Math.atan2(arc[0].y - vertex.y, arc[0].x - vertex.x),
+            end = Math.atan2(arc.at(-1).y - vertex.y, arc.at(-1).x - vertex.x);
+          angleWedgeCache.set(label.key, {
+            vertex,
+            start,
+            delta: Math.atan2(Math.sin(end - start), Math.cos(end - start)),
+          });
+        }
+        const wedge = angleWedgeCache.get(label.key);
+        if (!wedge) return false;
+        const direction = Math.atan2(at.y - wedge.vertex.y, at.x - wedge.vertex.x),
+          relative = Math.atan2(
+            Math.sin(direction - wedge.start),
+            Math.cos(direction - wedge.start)
+          );
+        return wedge.delta >= 0
+          ? relative >= -1e-10 && relative <= wedge.delta + 1e-10
+          : relative <= 1e-10 && relative >= wedge.delta - 1e-10;
       },
       clearGeometry = (entry) => {
         const box = expandBox(chartBox(entry.box), geometrySafety);
@@ -827,14 +856,17 @@
             clear: true,
           };
         }
-        const projection = featureProjection(at, featureFor(label).map(map)),
-          own = projection.distance,
-          other = Math.min(
-            Infinity,
-            ...entries
-              .filter((candidate) => candidate.label.key !== label.key)
-              .map((candidate) => featureDistance(at, featureFor(candidate.label).map(map)))
-          );
+        const projection = featureProjection(at, finiteFeatureFor(label).path),
+          own = projection.distance;
+        let other = Infinity;
+        for (const candidate of entries) {
+          if (candidate.label.key === label.key) continue;
+          const feature = finiteFeatureFor(candidate.label),
+            dx = Math.max(feature.x0 - at.x, 0, at.x - feature.x1),
+            dy = Math.max(feature.y0 - at.y, 0, at.y - feature.y1);
+          if (Math.hypot(dx, dy) >= other) continue;
+          other = Math.min(other, featureDistance(at, feature.path));
+        }
         return {
           own,
           other,
@@ -1555,6 +1587,28 @@
           if (!best || compareRank(rank, best.rank) < 0)
             best = { candidate, owned, evidence, rank };
         }
+        if (!best && original) {
+          const label = original.label.resize
+              ? { ...original.label, ...original.label.resize(1, false) }
+              : original.label,
+            box = labelBox(original.p, label.width, label.height);
+          box.modelBoxes = (input.charts || []).map((chart) => ({
+            key: chart.key,
+            box: labelBox(chart.map(original.p), label.width, label.height),
+          }));
+          best = {
+            candidate: {
+              ...original,
+              label,
+              p: original.p,
+              box,
+              stage: 1,
+              fontScale: 1,
+              wrapped: false,
+            },
+            evidence: metricsOf(label, original.p),
+          };
+        }
         if (!best) break;
         const { candidate, evidence } = best;
         occupied.push(candidate.box);
@@ -1604,6 +1658,19 @@
       }
     }
     if (!solution) {
+      const allRequired = entries
+        .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+        .map((entry) => entry.label.key);
+      if (allRequired.some((key) => !requiredInside?.includes(key)))
+        return orbitalPaperLayout(
+          input,
+          entries,
+          metricsOf,
+          candidatePool,
+          denseInsideCandidates,
+          3,
+          allRequired
+        );
       const diagnostic = sorted.map((entry) => {
         const counts = [0, 0];
         let minimum = Infinity;
