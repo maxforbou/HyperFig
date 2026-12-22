@@ -603,6 +603,11 @@
     }
     return Number.isFinite(best) ? Math.max(0, best) : 0;
   }
+  function boxDistanceSquared(a, b) {
+    const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
+      dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
+    return dx * dx + dy * dy;
+  }
   function boxDistance(a, b) {
     const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
       dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
@@ -1277,6 +1282,7 @@
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
       cache = ringCache,
       baseAnchorCache = new Map(),
+      featureAngleCache = new Map(),
       ordinarySignature = ordinary
         .map(
           (entry) => `${entry.key}:${entry.box.x0},${entry.box.y0},${entry.box.x1},${entry.box.y1}`
@@ -1338,10 +1344,13 @@
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
         featureAngle = (() => {
-          const q = map(
-            samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
-          );
-          return Math.atan2(q.y, q.x);
+          if (!featureAngleCache.has(entry.label.key)) {
+            const q = map(
+              samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
+            );
+            featureAngleCache.set(entry.label.key, Math.atan2(q.y, q.x));
+          }
+          return featureAngleCache.get(entry.label.key);
         })(),
         angularDifference = Math.abs(
           Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
@@ -1356,7 +1365,7 @@
       box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
       if (
-        boxDistance(chartBox, finiteFeatureFor(entry.label)) > leaderLimit + 1e-12 ||
+        boxDistanceSquared(chartBox, finiteFeatureFor(entry.label)) > (leaderLimit + 1e-12) ** 2 ||
         (!input.crossed &&
           ordinary.some((other) => other.key !== label.key && boxesCrowd(chartBox, other.box)))
       ) {
