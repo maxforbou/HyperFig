@@ -544,7 +544,7 @@ function gtriLabelLayout(o, d, tex) {
       softBoundary,
       bounded,
       allOutside: ['disk', 'klein'].includes(state.view.model),
-      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
     });
   // The export keeps each label where the screen shows it whenever its paper-size box fits
   // there; only labels that do not fit at paper size are placed afresh.
@@ -617,31 +617,11 @@ function gtriLabelLayout(o, d, tex) {
       crossings: [],
       preferred,
       allOutside: ['disk', 'klein'].includes(state.view.model),
-      orbitalBoundary: ['disk', 'klein'].includes(state.view.model),
+      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
       orbitalPaper: tex,
       orbitalGap: (0.6 * 96) / 25.4 / scale,
     };
-    const legacyLayout = GTRIDiagram.placeLabels({
-      ...placementInput,
-      allOutside: false,
-      orbitalBoundary: tex && ['disk', 'klein'].includes(state.view.model),
-    });
-    const fitsInside = legacyLayout.placed.every((entry) => {
-      if (entry.custom || entry.label.position) return true;
-      if (entry.orbital || entry.leader || entry.exception || entry.wrapped) return false;
-      if (entry.stage > 2 || entry.fontScale !== 1) return false;
-      const box = entry.box.modelBoxes?.[0]?.box || entry.box;
-      return [
-        [box.x0, box.y0],
-        [box.x0, box.y1],
-        [box.x1, box.y0],
-        [box.x1, box.y1],
-      ].every(([x, y]) => Math.hypot(x, y) <= 1 + 1e-8);
-    });
-    cached = {
-      key: cacheKey,
-      layout: fitsInside ? legacyLayout : GTRIDiagram.placeLabels(placementInput),
-    };
+    cached = { key: cacheKey, layout: GTRIDiagram.placeLabels(placementInput) };
     perMode[tex ? 'paper' : 'screen'] = cached;
   }
   return cached.layout;

@@ -2831,6 +2831,38 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       if (preferredFeature.length > 1)
         outside.push({ ...entry, feature: preferredFeature, preferredFeature });
     }
+    if (
+      input.allOutside &&
+      !input.orbitalPaper &&
+      entries.every((entry) => {
+        if (entry.custom || entry.label.position) return true;
+        if (entry.orbital || entry.leader || entry.exception || entry.wrapped) return false;
+        if (entry.stage > 2 || entry.fontScale !== 1) return false;
+        const box = chartBox(entry.box);
+        return [
+          [box.x0, box.y0],
+          [box.x0, box.y1],
+          [box.x1, box.y0],
+          [box.x1, box.y1],
+        ].every(([x, y]) => Math.hypot(x, y) <= 1 + 1e-8);
+      })
+    )
+      return { inside: entries, outside: [], rows: 0, leaderLength: 0, visits: 0 };
+    if (input.allOutside && !outside.length) {
+      const fitsInside = inside.every((entry) => {
+        if (entry.custom || entry.label.position) return true;
+        if (entry.orbital || entry.leader || entry.exception || entry.wrapped) return false;
+        if (entry.stage > 2 || entry.fontScale !== 1) return false;
+        const box = chartBox(entry.box);
+        return [
+          [box.x0, box.y0],
+          [box.x0, box.y1],
+          [box.x1, box.y0],
+          [box.x1, box.y1],
+        ].every(([x, y]) => Math.hypot(x, y) <= 1 + 1e-8);
+      });
+      if (fitsInside) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
+    }
     if (input.allOutside && outside.length) {
       const retained = inside.filter((entry) => entry.custom || entry.label.position);
       inside.splice(0, inside.length, ...retained);
@@ -3329,6 +3361,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         .filter((anchor) => {
           const dx = p.x - anchor.x,
             dy = p.y - anchor.y;
+          if (
+            input.allOutside &&
+            Math.hypot(dx, dy) > leaderLimit + Math.hypot(width / 2, height / 2)
+          )
+            return false;
           if (Math.hypot(dx, dy) < 0.1) return true;
           const direction = Math.atan2(dy, dx),
             deviation = Math.abs(
@@ -3617,7 +3654,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     function findRingSolution(budget = input.allOutside ? 50000 : 500, allowPermutations = false) {
       for (const step of input.crossed ? [1] : [5, 1]) {
         anchorStep = step;
-        slots = input.allOutside ? 144 : 102;
+        slots = input.allOutside && input.crossed ? 144 : 102;
         ringExhausted = false;
         ringBudget = budget;
         for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
@@ -5297,7 +5334,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         placed.push(decorateLeader(entry));
       }
     let orbital = null;
-    if (input.orbitalBoundary && Object.keys(positions).length) {
+    if ((input.orbitalBoundary || input.allOutside) && Object.keys(positions).length) {
       const completeOrbitalCandidates = [...orbitalCandidates];
       for (const entry of placed)
         if (
