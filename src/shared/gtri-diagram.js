@@ -1819,7 +1819,9 @@
                 entries.every((entry) => entry.label.kind === 'length')
                 ? [...permutations([...sorted])]
                 : [[...sorted], [...sorted].reverse()]
-              : [[...sorted]]
+              : input.allOutside && input.crossed
+                ? [[...sorted], [...sorted].reverse()]
+                : [[...sorted]]
             ).entries()) {
               if (orderIndex === 1) {
                 ringBudget = budget;
