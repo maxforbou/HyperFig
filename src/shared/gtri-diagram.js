@@ -1772,7 +1772,7 @@
     function findRingSolution(budget = input.allOutside ? 50000 : 500, allowPermutations = false) {
       for (const step of input.crossed ? [1] : [5, 1]) {
         anchorStep = step;
-        slots = 102;
+        slots = input.allOutside ? 144 : 102;
         ringExhausted = false;
         ringBudget = budget;
         for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
