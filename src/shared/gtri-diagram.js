@@ -987,15 +987,13 @@
         outside.push({ ...entry, feature: preferredFeature, preferredFeature });
     }
     if (input.allOutside && outside.length) {
-      const retained = inside.filter(
-        (entry) => entry.custom || entry.label.position || entry.label.allowOutside
-      );
+      const retained = inside.filter((entry) => entry.custom || entry.label.position);
       inside.splice(0, inside.length, ...retained);
       outside.splice(
         0,
         outside.length,
         ...entries
-          .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+          .filter((entry) => !entry.custom && !entry.label.position)
           .map((entry) => {
             const feature = featureFor(entry.label);
             return { ...entry, feature, preferredFeature: feature };
@@ -1051,7 +1049,7 @@
         outside.splice(i, 1);
       }
     const gap = input.orbitalGap || 0.04,
-      leaderLimit = input.orbitalLeaderLimit ?? (input.allOutside ? 2 : 0.6),
+      leaderLimit = input.orbitalLeaderLimit ?? 0.6,
       ringRows = input.allOutside ? 3 : 2,
       slotCount = 144,
       tau = 2 * Math.PI,
@@ -1290,6 +1288,16 @@
         y1: Math.max(...path.map((q) => q.y)),
       }),
       finiteBounds = finitePaths.map(pathBounds),
+      figureCentre = {
+        x:
+          (Math.min(...finiteBounds.map((bounds) => bounds.x0)) +
+            Math.max(...finiteBounds.map((bounds) => bounds.x1))) /
+          2,
+        y:
+          (Math.min(...finiteBounds.map((bounds) => bounds.y0)) +
+            Math.max(...finiteBounds.map((bounds) => bounds.y1))) /
+          2,
+      },
       carriers = input.softBoundary.map(mapPath),
       carrierBounds = carriers.map(pathBounds),
       sorted = outside
@@ -1299,7 +1307,9 @@
             const q = map(
               samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
             );
-            return Math.atan2(q.y, q.x);
+            return input.allOutside
+              ? Math.atan2(q.y - figureCentre.y, q.x - figureCentre.x)
+              : Math.atan2(q.y, q.x);
           })(),
         }))
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
@@ -1318,6 +1328,26 @@
         Math.max(a.y, b.y) < bounds.y0 ||
         Math.min(a.y, b.y) > bounds.y1
       );
+    }
+    function runsAlongCarrier(a, b, c, d) {
+      if (!input.allOutside) return false;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        length = Math.hypot(dx, dy);
+      if (length <= 1e-9) return false;
+      const ux = dx / length,
+        uy = dy / length,
+        vx = d.x - c.x,
+        vy = d.y - c.y,
+        carrierLength = Math.hypot(vx, vy);
+      if (carrierLength <= 1e-9) return false;
+      const parallel = Math.abs(ux * vx + uy * vy) / carrierLength;
+      if (parallel < Math.cos(Math.PI / 18)) return false;
+      const projection = (q) => ((q.x - a.x) * ux + (q.y - a.y) * uy) / length,
+        lower = Math.max(0, Math.min(projection(c), projection(d))),
+        upper = Math.min(1, Math.max(projection(c), projection(d)));
+      if (upper - lower <= 0.05 / length) return false;
+      return pointSegmentDistance(c, a, b) <= 0.025 && pointSegmentDistance(d, a, b) <= 0.025;
     }
     function interiorAnchors(path) {
       const lengths = [];
@@ -1376,7 +1406,19 @@
         height =
           ((input.orbitalPaper ? label.paperHeight : label.screenHeight) ?? label.height) +
           2 * boxSafety,
-        radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
+        radius =
+          (input.allOutside
+            ? (() => {
+                const q = map(
+                  samplePath(entry.preferredFeature || entry.feature, 0.5)?.point ||
+                    entry.feature[0]
+                );
+                return input.crossed ? 0 : Math.hypot(q.x - figureCentre.x, q.y - figureCentre.y);
+              })()
+            : 1) +
+          gap +
+          Math.hypot(width / 2, height / 2) +
+          row * (height + gap),
         theta = (slot / slots) * tau,
         featureAngle = (() => {
           if (!featureAngleCache.has(entry.label.key)) {
@@ -1395,11 +1437,27 @@
         return null;
       }
       const radial = pole(theta),
-        p = { x: radial.x * radius, y: radial.y * radius },
+        centre = input.allOutside
+          ? input.crossed
+            ? map(
+                samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
+              )
+            : figureCentre
+          : { x: 0, y: 0 },
+        p = { x: centre.x + radial.x * radius, y: centre.y + radial.y * radius },
         box = labelBox(p, width, height);
-      box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
+      box.modelBoxes = chart ? [{ key: chart.key, box: input.allOutside ? box : mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
+      const geometryBox = expandBox(chartBox, geometrySafety),
+        boxHitsGeometry =
+          input.allOutside &&
+          finitePaths.some((path) => {
+            for (let i = 1; i < path.length; i++)
+              if (boxSegmentDistance(geometryBox, path[i - 1], path[i]) <= 1e-10) return true;
+            return false;
+          });
       if (
+        boxHitsGeometry ||
         boxDistanceSquared(chartBox, finiteFeatureFor(entry.label)) > (leaderLimit + 1e-12) ** 2 ||
         (!input.crossed &&
           ordinary.some((other) => other.key !== label.key && boxesCrowd(chartBox, other.box)))
@@ -1512,6 +1570,10 @@
                 Math.min(anchor.y, end.y) > Math.max(c.y, d.y)
               )
                 continue;
+              if (runsAlongCarrier(anchor, end, c, d)) {
+                forbidden = true;
+                break;
+              }
               if (segmentIntersection(anchor, end, c, d)) {
                 carrierCrossings++;
                 break;
@@ -1594,8 +1656,13 @@
     }
     function hasCyclicOrder(chosen) {
       const ordered = [...chosen].sort((a, b) => {
-        const aa = Math.atan2(a.leader[0].y, a.leader[0].x),
-          ab = Math.atan2(b.leader[0].y, b.leader[0].x);
+        const centre = input.allOutside ? figureCentre : { x: 0, y: 0 },
+          aa = input.allOutside
+            ? Math.atan2(a.entry.p.y - centre.y, a.entry.p.x - centre.x)
+            : Math.atan2(a.leader[0].y, a.leader[0].x),
+          ab = input.allOutside
+            ? Math.atan2(b.entry.p.y - centre.y, b.entry.p.x - centre.x)
+            : Math.atan2(b.leader[0].y, b.leader[0].x);
         return Math.abs(aa - ab) > 1e-9 ? aa - ab : a.slot - b.slot;
       });
       for (let start = 0; start < chosen.length; start++)
@@ -1615,9 +1682,13 @@
         // Each permutation gets a bounded first-feasible search. A different
         // ordering may find a good ring immediately; an unproductive one must not
         // turn a six-label export into millions of recursive calls.
-        if (!incumbent && visits > 200) return null;
+        if (!incumbent && visits > (input.crossed ? 200 : input.allOutside ? 2000 : 200))
+          return null;
         if (index === n) {
-          if (!incumbent) return [...chosen];
+          if (!incumbent)
+            return input.allOutside && !input.crossed && !hasCyclicOrder(chosen)
+              ? null
+              : [...chosen];
           if (hasCyclicOrder(chosen)) {
             if (
               cost < best.cost - 1e-12 ||
@@ -1640,13 +1711,16 @@
         for (const slot of directions) {
           if (incumbent && Math.abs(slot - order[index].slot) > 2) continue;
           let next = null;
-          for (const fontScale of input.allOutside ? [1] : [1, 0.9, 0.8, 0.7]) {
-            const alternative = candidate(order[index], row, slot, fontScale);
-            if (alternative && chosen.every((other) => compatible(alternative, other))) {
-              next = alternative;
-              break;
+          for (const candidateRow of input.allOutside && input.crossed
+            ? Array.from({ length: ringRows }, (_, index) => index)
+            : [row])
+            for (const fontScale of input.allOutside ? [1] : [1, 0.9, 0.8, 0.7]) {
+              const alternative = candidate(order[index], candidateRow, slot, fontScale);
+              if (alternative && chosen.every((other) => compatible(alternative, other))) {
+                next = alternative;
+                break;
+              }
             }
-          }
           if (!next || (index === n - 1 && chosen.length && !compatible(next, chosen[0]))) continue;
           const nextCost = cost + next.length;
           if (incumbent && nextCost > best.cost + 1e-12) continue;
@@ -1696,7 +1770,8 @@
         for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
           for (let row = 0; row < ringRows && !solution && !ringExhausted; row++) {
             for (const [orderIndex, order] of (allowPermutations
-              ? entries.every((entry) => entry.label.kind === 'length')
+              ? (input.allOutside && input.crossed) ||
+                entries.every((entry) => entry.label.kind === 'length')
                 ? [...permutations([...sorted])]
                 : [[...sorted], [...sorted].reverse()]
               : [[...sorted]]
@@ -1707,7 +1782,11 @@
               }
               const first = search(row, order, null, arcLimit);
               if (ringExhausted) break;
-              if (!first || (!input.allOutside && !hasCyclicOrder(first.entries))) continue;
+              if (
+                !first ||
+                ((!input.allOutside || !input.crossed) && !hasCyclicOrder(first.entries))
+              )
+                continue;
               solution = input.crossed
                 ? search(
                     row,
@@ -1730,11 +1809,13 @@
         if (solution) break;
       }
     }
-    const centralRingImpossible = entries.every((entry) =>
-      featureFor(entry.label)
-        .map(map)
-        .every((q) => Math.hypot(q.x, q.y) < 1 + gap - leaderLimit - 1e-12)
-    );
+    const centralRingImpossible =
+      !input.allOutside &&
+      entries.every((entry) =>
+        featureFor(entry.label)
+          .map(map)
+          .every((q) => Math.hypot(q.x, q.y) < 1 + gap - leaderLimit - 1e-12)
+      );
     const initiallyUnreachable =
       centralRingImpossible ||
       entries.every((original) => {

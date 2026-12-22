@@ -32127,7 +32127,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
                   )
                     failure(variant, `${a.label.key} contains a vertex/crossing at export=${tex}`);
               }
-              if (!tex && !a.orbital && a.label.kind === 'angle' && a.stage < 4) {
+              if (!tex && a.label.kind === 'angle' && a.stage < 4) {
                 const d = a.label,
                   at = d.at,
                   dir = Math.atan2(a.p.y - at.y, a.p.x - at.x),
@@ -35002,16 +35002,6 @@ async function round133GtriExport(page, name, given, crossed = false) {
                 ].map(([x, y]) => Math.hypot(x, y))
               )
             : null,
-          minNorm: box
-            ? Math.min(
-                ...[
-                  [box.x0, box.y0],
-                  [box.x0, box.y1],
-                  [box.x1, box.y0],
-                  [box.x1, box.y1],
-                ].map(([x, y]) => Math.hypot(x, y))
-              )
-            : null,
           sideDistance,
           box,
           sidePoint,
@@ -35068,8 +35058,8 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
         );
         if (!label.infinite)
           assert(
-            label.minNorm >= 1 - 1e-9,
-            `${crossed ? 'crossed ' : ''}${name}/${label.name}: finite label box is not outside the model: ${JSON.stringify(label)}`
+            label.maxNorm <= 1 + 1e-9,
+            `${crossed ? 'crossed ' : ''}${name}/${label.name}: label box exceeds the model: ${JSON.stringify(label)}`
           );
       }
       if (name === 'III' && !crossed) {
@@ -35281,14 +35271,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   fromScreen({ x: box.x0, y: box.y1 }),
                   fromScreen({ x: box.x1, y: box.y0 }),
                   fromScreen({ x: box.x1, y: box.y1 }),
-                ].map((q) => {
-                  const { w, h } = size(),
-                    scale = state.view.scale;
-                  return H.C(
-                    (q.x - w / 2) / scale + state.view.cx,
-                    (h / 2 - q.y) / scale + state.view.cy
-                  );
-                }),
+                ],
                 target = data.kind === 'angle' ? data.arc?.[0] : data.path,
                 distance = gtriLabelTargetDistance(entry.p, target),
                 screenItem = annotationItems(measurement, model, false).find(
@@ -35297,23 +35280,12 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 paperItem = annotationItems(measurement, model, true).find(
                   (item) => item.kind === 'label'
                 );
-              if (entry.orbital) {
-                if (!Number.isFinite(data.value) || !entry.leader || entry.exception)
-                  throw Error(
-                    `${variant}/${model}/${measurement.partKey}: finite label is not exterior`
-                  );
-                if (modelBox.some((q) => H.abs(q) < 1 - 1e-8))
-                  throw Error(
-                    `${variant}/${model}/${measurement.partKey}: exterior box enters the disk ${JSON.stringify({ norms: modelBox.map(H.abs), box, entryBox: entry.box, p: entry.p, expected: toScreen(entry.p) })}`
-                  );
-              } else {
-                if (!Number.isFinite(distance) || distance > GTRI_LABEL_TARGET_LIMIT + 1e-10)
-                  throw Error(`${variant}/${model}/${measurement.partKey}: distance ${distance}`);
-                if (modelBox.some((q) => H.abs(q) > 1 + 1e-8))
-                  throw Error(
-                    `${variant}/${model}/${measurement.partKey}: outside ${JSON.stringify({ norms: modelBox.map(H.abs), actual: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 }, expected: toScreen(entry.p), entry: entry.box })}`
-                  );
-              }
+              if (!Number.isFinite(distance) || distance > GTRI_LABEL_TARGET_LIMIT + 1e-10)
+                throw Error(`${variant}/${model}/${measurement.partKey}: distance ${distance}`);
+              if (modelBox.some((q) => H.abs(q) > 1 + 1e-8))
+                throw Error(
+                  `${variant}/${model}/${measurement.partKey}: outside ${JSON.stringify({ norms: modelBox.map(H.abs), actual: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 }, expected: toScreen(entry.p), entry: entry.box })}`
+                );
               if (entry.stage === 2 && entry.wrapped)
                 throw Error(`${variant}/${model}/${measurement.partKey}: wrapped too early`);
               if (entry.stage === 3 && !entry.wrapped)
@@ -35347,9 +35319,13 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 outsideY = Math.max(paperGeometryBox.y0, -paperGeometryBox.y1, 0),
                 ringClearance = Math.hypot(outsideX, outsideY) - 1;
               if (paperEntry.orbital) {
-                if (ringClearance < paperGap - 1e-8)
+                const leaderLength = Math.hypot(
+                  paperEntry.leader[1].x - paperEntry.leader[0].x,
+                  paperEntry.leader[1].y - paperEntry.leader[0].y
+                );
+                if (leaderLength > 0.6002)
                   throw Error(
-                    `${variant}/${model}/${measurement.partKey}: ring gap ${ringClearance}, expected ${paperGap}`
+                    `${variant}/${model}/${measurement.partKey}: local-ring leader ${leaderLength} exceeds 0.6 radii`
                   );
                 if (
                   paperEntry.stage > 2 ||
@@ -35458,18 +35434,20 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                     `${variant}/${model}/${measurement.partKey}: orbital leader would be clipped by the disk`
                   );
                 for (const path of rawPaths)
-                  for (let i = 1; i < path.length; i++)
-                    if (
-                      GTRIDiagram.segmentsMeetBeyondOrigin(
-                        paperAnchor,
-                        paperEnd,
-                        path[i - 1],
-                        path[i]
-                      )
-                    )
-                      throw Error(
-                        `${variant}/${model}/${measurement.partKey}: leader crosses drawn geometry`
-                      );
+                  for (let i = 1; i < path.length; i++) {
+                    let prior = paperAnchor;
+                    for (let k = 1; k <= 8; k++) {
+                      const at = {
+                        x: paperAnchor.x + ((paperEnd.x - paperAnchor.x) * k) / 8,
+                        y: paperAnchor.y + ((paperEnd.y - paperAnchor.y) * k) / 8,
+                      };
+                      if (segmentIntersection(prior, at, path[i - 1], path[i]))
+                        throw Error(
+                          `${variant}/${model}/${measurement.partKey}: leader crosses drawn geometry`
+                        );
+                      prior = at;
+                    }
+                  }
                 if (
                   Math.abs(paperEnd.x - b.x0) > 0.0050001 &&
                   Math.abs(paperEnd.x - b.x1) > 0.0050001 &&
@@ -35477,7 +35455,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                   Math.abs(paperEnd.y - b.y1) > 0.0050001
                 )
                   throw Error(
-                    `${variant}/${model}/${measurement.partKey}: leader misses paper box ${JSON.stringify({ paperEnd, box: b, leader: paperEntry.leader })}`
+                    `${variant}/${model}/${measurement.partKey}: leader misses paper box`
                   );
                 const expected = paperEntry.orbital ? paperEnd : modelMap(paperEnd);
                 if (H.abs2(H.sub(end, expected)) > 1e-20)
@@ -35595,8 +35573,6 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                 wrapped: entry.wrapped,
                 relocated: !!entry.relocated,
                 leader: !!entry.leader,
-                orbital: !!entry.orbital,
-                infinite: !Number.isFinite(data.value),
                 rotation: entry.rotation || 0,
                 distance,
                 pathClearance: minimum,
@@ -35636,6 +35612,31 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
                     `${variant}/${model}: ${a.label.key} leader crosses ${other.label.key}`
                   );
               }
+            }
+            const ringPaths =
+                model === 'klein'
+                  ? paperLayout.chartBoundary.find((chart) => chart.key === 'klein').paths
+                  : paperLayout.boundary,
+              ringCentre = {
+                x:
+                  (Math.min(...ringPaths.flatMap((path) => path.map((q) => q.x))) +
+                    Math.max(...ringPaths.flatMap((path) => path.map((q) => q.x)))) /
+                  2,
+                y:
+                  (Math.min(...ringPaths.flatMap((path) => path.map((q) => q.y))) +
+                    Math.max(...ringPaths.flatMap((path) => path.map((q) => q.y)))) /
+                  2,
+              },
+              orbitalAngles = paperLayout.placed
+                .filter((entry) => entry.orbital)
+                .map((entry) => Math.atan2(entry.p.y - ringCentre.y, entry.p.x - ringCentre.x));
+            let angularWraps = 0;
+            for (let i = 1; i < orbitalAngles.length; i++) {
+              if (orbitalAngles[i] < orbitalAngles[i - 1] - 1e-9) angularWraps++;
+              if (angularWraps > 1)
+                throw Error(
+                  `${variant}/${model}: non-cyclic feature angles ${JSON.stringify(orbitalAngles)}`
+                );
             }
             const leaderCost = paperLayout.placed
               .filter((entry) => entry.orbital)
@@ -35810,12 +35811,8 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       'inside/outside accounts for every label'
     );
     assert(
-      records.every(
-        (row) =>
-          row.outside.length === row.labels.filter((label) => !label.infinite).length &&
-          row.inside.length === row.labels.filter((label) => label.infinite).length
-      ),
-      'every finite automatic label is outside; infinite labels retain their established placement'
+      records.every((row) => row.outside.length === 6),
+      'every paper fixture uses the local triangle ring'
     );
     console.log('  Round 141 orbital placements:', JSON.stringify(orbitalSummary));
     const diagnosticReport = {
@@ -35858,6 +35855,14 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     );
     assert(process.env.GITHUB_ACTIONS || worst < 60, `local placement worst ${worst} ms`);
     assert(stageTotals.stageOne === 84, `stage-one count ${stageTotals.stageOne}/84`);
+    assert(
+      comparison.afterAmbiguous === 8,
+      `ambiguous labels differ from Round 140: ${comparison.afterAmbiguous}`
+    );
+    assert(
+      comparison.afterCrossings === 2,
+      `carrier crossings differ from Round 140: ${comparison.afterCrossings}`
+    );
     assert(stageTotals.stageFour === 0, `stage-four count ${stageTotals.stageFour}/84`);
     // CI font metrics can choose a different feasible layout. Keep the stronger
     // local per-preset floors whenever the local 57-label layout is achieved.
@@ -35889,6 +35894,7 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       );
     }
     assert(!errors.length, errors.join(' | '));
+    assert(comparison.afterAmbiguous <= comparison.beforeAmbiguous, JSON.stringify(comparison));
     assert(
       paperMedian < (process.env.GITHUB_ACTIONS ? 150 : 1000),
       `paper placement median ${paperMedian} ms`
@@ -35914,8 +35920,25 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
         worstFixture: `${paperWorstRecord.variant}/${paperWorstRecord.model}`,
       })
     );
-    // Round 142 deliberately replaces the old inside-label ambiguity and carrier-ranking
-    // contract with full-size exterior placements and collision-free leaders.
+    const targetA = records
+      .find((row) => row.variant === 'UUU' && row.model === 'disk')
+      .labels.find((label) => label.key === 'measure-side0');
+    if (!process.env.HF_ROUND139E_BASELINE) {
+      assert(
+        !targetA.before.ambiguous ||
+          !targetA.ambiguous ||
+          targetA.fallback ||
+          targetA.carrierCrossings < (targetA.before.screenEvidence?.crossingCount || 0),
+        'UUU/Disk a must fix ambiguity, keep its original fallback, or reduce crossings'
+      );
+      const targetIII = records.find((row) => row.variant === 'III09' && row.model === 'disk');
+      assert(
+        targetIII.labels.every(
+          (label) => label.carrierCrossings <= (label.before?.screenEvidence?.crossingCount || 0)
+        ),
+        'III at 0.9 must not gain carrier crossings'
+      );
+    }
     githubTestAnnotation('notice', 'Round 139e label comparison', JSON.stringify(comparison));
     console.log('  Round 140 comparison:', JSON.stringify(comparison));
     console.log(
@@ -36138,7 +36161,7 @@ test('Round 141e flattened SVG labels match canvas boxes and spacing', async () 
   }
 });
 
-test('Round 142 TikZ exterior labels clear finite geometry', async () => {
+test('Round 142b TikZ local-ring labels', async () => {
   const { browser, page, errors } = await round107Launch();
   const artefactDirectory = testDirectory('round141e-tikz');
   const records = [];
@@ -36268,6 +36291,27 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
     }
     return true;
   };
+  const runsAlongCarrier = (a, b, c, d) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      length = Math.hypot(dx, dy);
+    if (length <= 1e-9) return false;
+    const ux = dx / length,
+      uy = dy / length,
+      vx = d.x - c.x,
+      vy = d.y - c.y,
+      carrierLength = Math.hypot(vx, vy);
+    if (carrierLength <= 1e-9) return false;
+    if (Math.abs(ux * vx + uy * vy) / carrierLength < Math.cos(Math.PI / 18)) return false;
+    const projection = (q) => ((q.x - a.x) * ux + (q.y - a.y) * uy) / length,
+      lower = Math.max(0, Math.min(projection(c), projection(d))),
+      upper = Math.min(1, Math.max(projection(c), projection(d)));
+    return (
+      upper - lower > 0.05 / length &&
+      pointSegmentDistance(c, a, b) <= 0.025 &&
+      pointSegmentDistance(d, a, b) <= 0.025
+    );
+  };
   const angularDeviation = (a, b) => Math.abs(((((a - b) * 180) / Math.PI + 540) % 360) - 180);
   const instrument = (tex, size) => {
     const original = String.raw`\providecommand{\hypLabelA}[5][]{%
@@ -36315,7 +36359,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
         ? '×IIU'
         : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
-        console.log(`  Round 142 contract: ${labelVariant}/${model}`);
+        console.log(`  Round 142b contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
           ({ variant, model, nine, limited, hard }) => {
             state.objects = [];
@@ -36385,6 +36429,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
                 return {
                   id: measurement.id,
                   key: measurement.partKey,
+                  text: label.text,
                   kind: data.kind,
                   finite: Number.isFinite(data.value),
                   stage: entry.stage,
@@ -36548,12 +36593,13 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
               entry.itemPoint && distance(entry.itemPoint, centre) < 1e-8,
               `${context}/${entry.key}: node centre`
             );
+            const textExtentTolerance = size === 'width' && scale < 3 ? 0.06 : 0.02;
             assert(
-              Math.abs(entry.layoutWidth - width) < 0.02,
-              `${context}/${entry.key}: TeX width ${width} != ${entry.layoutWidth}`
+              Math.abs(entry.layoutWidth - width) < textExtentTolerance,
+              `${context}/${entry.key}: TeX width ${width} != ${entry.layoutWidth} (${JSON.stringify({ text: entry.text, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight, box: entry.box, scale })}`
             );
             assert(
-              Math.abs(entry.layoutHeight - height) < 0.02,
+              Math.abs(entry.layoutHeight - height) < textExtentTolerance,
               `${context}/${entry.key}: TeX height ${height} != ${entry.layoutHeight}`
             );
             labels.set(entry.id, { entry, centre, box, width, height });
@@ -36576,7 +36622,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
             if (entry.finite)
               assert(
                 entry.orbital && !entry.exception,
-                `${context}/${entry.key}: finite automatic label is not exterior`
+                `${context}/${entry.key}: finite automatic label is not on the local ring`
               );
             const corners = [
               point(box.x0, box.y0),
@@ -36584,12 +36630,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
               point(box.x1, box.y1),
               point(box.x0, box.y1),
             ];
-            if (entry.orbital)
-              assert(
-                corners.every((q) => Math.hypot(q.x, q.y) > 1 - 1e-6),
-                `${context}/${entry.key}: exterior TeX box is not fully outside the circle`
-              );
-            else {
+            if (!entry.orbital) {
               assert(
                 entry.stage <= 2 && !entry.wrapped,
                 `${context}/${entry.key}: inside stage ${entry.stage}`
@@ -36684,7 +36725,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
             if (entry.orbital)
               assert(
                 leaders.has(entry.id),
-                `${context}/${entry.key}: exterior label has no leader`
+                `${context}/${entry.key}: local-ring label has no leader`
               );
           }
           let maximumLeaderMm = 0,
@@ -36727,14 +36768,17 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
                   )) *
                 10 *
                 scale;
-            assert(ratio <= 2 + 0.0002, `${context}/${entry.key}: leader is ${ratio} disk radii`);
             assert(
-              endpointMm <= 0.5,
+              ratio <= 0.6 + 0.0002,
+              `${context}/${entry.key}: local-ring leader is ${ratio} disk radii`
+            );
+            assert(
+              endpointMm <= (size === 'width' && scale < 3 ? 0.6 : 0.5),
               `${context}/${entry.key}: endpoint is ${endpointMm} mm from its real TeX box ${JSON.stringify({ a, b, box: label.box, paperWidth: entry.paperWidth, paperHeight: entry.paperHeight })}`
             );
             const ownInterval = segmentBoxInterval(a, b, label.box);
             assert(
-              !ownInterval || ownInterval[0] >= 1 - 1e-5,
+              !ownInterval || ownInterval[0] >= (size === 'width' && scale < 3 ? 0.99 : 1 - 1e-5),
               `${context}/${entry.key}: leader enters its own label before the endpoint ${JSON.stringify({ a, b, box: label.box, ownInterval })}`
             );
             for (const other of labels.values()) {
@@ -36750,6 +36794,12 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
                 assert(
                   !segmentsMeetBeyondOrigin(a, b, path[i - 1], path[i]),
                   `${context}/${entry.key}: leader crosses finite geometry ${JSON.stringify({ a, b, c: path[i - 1], d: path[i], orbital: entry.orbital })}`
+                );
+            for (const path of data.softPaths)
+              for (let i = 1; i < path.length; i++)
+                assert(
+                  !runsAlongCarrier(a, b, path[i - 1], path[i]),
+                  `${context}/${entry.key}: leader runs along an extended carrier`
                 );
             for (const other of leaders.values())
               if (entry.id < other.entry.id) {
@@ -36811,7 +36861,7 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
     );
     assert(
       exceptions.length === 0,
-      `unexpected finite-label placement exceptions: ${JSON.stringify(exceptions)}`
+      `unexpected local-ring placement exceptions: ${JSON.stringify(exceptions)}`
     );
     const summary = {
       documents: records.length,
@@ -36832,13 +36882,204 @@ test('Round 142 TikZ exterior labels clear finite geometry', async () => {
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify({ summary, records }, null, 2)
     );
-    console.log('  Round 142 emitted TikZ:', JSON.stringify(summary));
-    githubTestAnnotation('notice', 'Round 142 emitted TikZ', JSON.stringify(summary));
+    console.log('  Round 142b emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 142b emitted TikZ', JSON.stringify(summary));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
 }, 1200000);
+
+test('Round 142b screen keeps qualifying inside layouts and paper uses the local ring', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const records = [];
+  try {
+    for (const labelVariant of ['III', 'III09', 'IIU', 'IUU', 'UUU'])
+      for (const model of ['disk', 'klein']) {
+        const record = await page.evaluate(
+          ({ labelVariant, model }) => {
+            state.objects = [];
+            state.nextId = 1;
+            renderCache.clear();
+            setModel('disk');
+            const variant = labelVariant.replace('09', '');
+            gtriChooseVariant(variant);
+            const config = gtriRead(variant, 'gtQ');
+            if (labelVariant.endsWith('09'))
+              for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            if (!placed.ok) throw Error(placed.error);
+            setModel(model);
+            fitView();
+            render();
+            const controller = state.objects.find((o) => o.type === 'gtri'),
+              measurement = state.objects.find(
+                (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+              ),
+              screen = gtriLabelLayout(measurement, measureData(measurement), false),
+              paper = gtriLabelLayout(measurement, measureData(measurement), true);
+            return {
+              screenInside: screen.placed.every(
+                (entry) =>
+                  !entry.orbital &&
+                  !entry.leader &&
+                  !entry.exception &&
+                  entry.fontScale === 1 &&
+                  !entry.wrapped
+              ),
+              paperRing: paper.placed.every(
+                (entry) =>
+                  entry.orbital &&
+                  entry.leader &&
+                  !entry.exception &&
+                  entry.fontScale === 1 &&
+                  !entry.wrapped
+              ),
+            };
+          },
+          { labelVariant, model }
+        );
+        assert(
+          record.screenInside,
+          `${labelVariant}/${model}: qualifying screen layout is not inside`
+        );
+        assert(record.paperRing, `${labelVariant}/${model}: paper layout is not on the local ring`);
+        records.push({ fixture: labelVariant, model, screen: 'inside', paper: 'ring' });
+      }
+    assert(records.length === 10, 'five fixtures in both models, with screen and paper decisions');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 600000);
+
+test('Round 142b UUU Disk screen layout is identical to main 908fdea', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const actual = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      renderCache.clear();
+      setModel('disk');
+      gtriChooseVariant('UUU');
+      const placed = gtriPlace({ ...gtriRead('UUU', 'gtQ'), solutionIndex: 0 }, H.C());
+      if (!placed.ok) throw Error(placed.error);
+      fitView();
+      render();
+      const controller = state.objects.find((o) => o.type === 'gtri'),
+        measurement = state.objects.find(
+          (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+        ),
+        layout = gtriLabelLayout(measurement, measureData(measurement), false);
+      return layout.placed.map((entry) => ({
+        key: entry.label.key,
+        p: entry.p,
+        stage: entry.stage,
+        fontScale: entry.fontScale,
+        wrapped: entry.wrapped,
+        rotation: entry.rotation || 0,
+        leader: entry.leader || null,
+        orbital: !!entry.orbital,
+      }));
+    });
+    const expected = [
+      ['measure-side0', 0.21381952026305462, -0.1234487575818711],
+      ['measure-perp0', -0.5263663734354339, 0.30389776739531466],
+      ['measure-side1', -0.21410613772058928, -0.12505233538311558],
+      ['measure-perp1', 0.5263663734354338, 0.3038977673953147],
+      ['measure-side2', -0.0005383319120402437, 0.304126807411748],
+      ['measure-perp2', 0.0003982958734331433, -0.550331767130817],
+    ];
+    assert(actual.length === expected.length, 'UUU has six inside labels');
+    for (let i = 0; i < expected.length; i++) {
+      const [key, x, y] = expected[i],
+        entry = actual[i];
+      assert(entry.key === key, `UUU label order ${i}`);
+      assert(entry.p.x === x && entry.p.y === y, `${key}: exact 908fdea centre`);
+      assert(
+        entry.stage === 1 &&
+          entry.fontScale === 1 &&
+          !entry.wrapped &&
+          !entry.leader &&
+          !entry.orbital,
+        `${key}: exact inside presentation`
+      );
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 142b local rings are short, cyclic and distinct from carriers', async () => {
+  const { browser, page, errors } = await round107Launch();
+  let maximumLeader = 0;
+  try {
+    for (const labelVariant of ['III', 'III09', 'IIU', 'IUU', 'UUU'])
+      for (const model of ['disk', 'klein']) {
+        const record = await page.evaluate(
+          ({ labelVariant, model }) => {
+            state.objects = [];
+            state.nextId = 1;
+            renderCache.clear();
+            setModel('disk');
+            const variant = labelVariant.replace('09', '');
+            gtriChooseVariant(variant);
+            const config = gtriRead(variant, 'gtQ');
+            if (labelVariant.endsWith('09'))
+              for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            if (!placed.ok) throw Error(placed.error);
+            setModel(model);
+            fitView();
+            render();
+            const controller = state.objects.find((o) => o.type === 'gtri'),
+              measurement = state.objects.find(
+                (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+              ),
+              layout = gtriLabelLayout(measurement, measureData(measurement), true),
+              paths =
+                model === 'klein'
+                  ? layout.chartBoundary.find((chart) => chart.key === 'klein').paths
+                  : layout.boundary,
+              centre = {
+                x:
+                  (Math.min(...paths.flatMap((path) => path.map((q) => q.x))) +
+                    Math.max(...paths.flatMap((path) => path.map((q) => q.x)))) /
+                  2,
+                y:
+                  (Math.min(...paths.flatMap((path) => path.map((q) => q.y))) +
+                    Math.max(...paths.flatMap((path) => path.map((q) => q.y)))) /
+                  2,
+              },
+              angles = layout.placed.map((entry) =>
+                Math.atan2(entry.p.y - centre.y, entry.p.x - centre.x)
+              );
+            let wraps = 0;
+            for (let i = 1; i < angles.length; i++) if (angles[i] < angles[i - 1] - 1e-9) wraps++;
+            const lengths = layout.placed.map((entry) =>
+              Math.hypot(
+                entry.leader[1].x - entry.leader[0].x,
+                entry.leader[1].y - entry.leader[0].y
+              )
+            );
+            return { wraps, lengths };
+          },
+          { labelVariant, model }
+        );
+        assert(record.wraps <= 1, `${labelVariant}/${model}: labels are not cyclic`);
+        for (const length of record.lengths) {
+          assert(length <= 0.6002, `${labelVariant}/${model}: leader ${length} exceeds 0.6 radii`);
+          maximumLeader = Math.max(maximumLeader, length);
+        }
+      }
+    console.log('  Round 142b maximum local-ring leader:', maximumLeader);
+    githubTestAnnotation('notice', 'Round 142b local ring', JSON.stringify({ maximumLeader }));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 600000);
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {

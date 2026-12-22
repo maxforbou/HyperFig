@@ -1297,6 +1297,76 @@ function tikzExportContentBox(model, boundary) {
   }
   return { x0, y0, x1, y1 };
 }
+function adjustComputedWidthLeaders(items, model, boundary, width) {
+  const match = /^(\d+(?:\.\d+)?)cm$/.exec(width);
+  if (!match) return;
+  const box = tikzExportContentBox(model, boundary),
+    span = box.x1 - box.x0;
+  if (!(span > 0)) return;
+  const hasOrbitalRing =
+      ['disk', 'klein'].includes(model) &&
+      typeof exportItems === 'function' &&
+      exportItems().some((item) => item.orbital),
+    scale = Number(match[1]) / (span + (hasOrbitalRing && boundary ? 0.1 : 0));
+  if (!(scale > 0)) return;
+  const labels = new Map(
+    items.filter((item) => item.kind === 'label').map((item) => [item.id, item])
+  );
+  for (const leader of items) {
+    if (leader.kind !== 'leader' || !leader.outsideBoundary || leader.points?.length !== 2)
+      continue;
+    const label = labels.get(leader.id.replace(/-label-leader$/, '-annotation')),
+      metrics = label?.paperNodeSize;
+    if (!label?.point || !metrics?.textWidth || !metrics?.textHeight) continue;
+    const [anchor] = leader.points,
+      centre = label.point,
+      dx = centre.x - anchor.x,
+      dy = centre.y - anchor.y,
+      length = Math.hypot(dx, dy),
+      bounds = label.labelBounds,
+      reservedWidth = bounds
+        ? Math.max(...bounds.map((q) => q.x)) - Math.min(...bounds.map((q) => q.x))
+        : metrics.width / 30,
+      reservedHeight = bounds
+        ? Math.max(...bounds.map((q) => q.y)) - Math.min(...bounds.map((q) => q.y))
+        : metrics.height / 30,
+      width = Math.max(reservedWidth, (metrics.textWidth * 3) / scale + 0.01),
+      height = Math.max(reservedHeight, (metrics.textHeight * 3) / scale + 0.01),
+      intersection = (halfWidth, halfHeight) => {
+        let best = Infinity;
+        const tx =
+            dx > 0
+              ? (centre.x - halfWidth - anchor.x) / dx
+              : dx < 0
+                ? (centre.x + halfWidth - anchor.x) / dx
+                : Infinity,
+          ty =
+            dy > 0
+              ? (centre.y - halfHeight - anchor.y) / dy
+              : dy < 0
+                ? (centre.y + halfHeight - anchor.y) / dy
+                : Infinity;
+        for (const t of [tx, ty]) {
+          if (!(t >= 0) || !Number.isFinite(t)) continue;
+          const q = { x: anchor.x + t * dx, y: anchor.y + t * dy };
+          if (
+            q.x >= centre.x - halfWidth - 1e-12 &&
+            q.x <= centre.x + halfWidth + 1e-12 &&
+            q.y >= centre.y - halfHeight - 1e-12 &&
+            q.y <= centre.y + halfHeight + 1e-12
+          )
+            best = Math.min(best, t);
+        }
+        return best;
+      },
+      original = intersection(reservedWidth / 2, reservedHeight / 2),
+      expanded = intersection(width / 2, height / 2);
+    if (!(expanded < original) || !Number.isFinite(expanded)) continue;
+    const t = Math.min(0.599 / length, Math.max(0, expanded - 0.0005 / length));
+    leader.points = [anchor, { x: anchor.x + t * dx, y: anchor.y + t * dy }];
+  }
+}
+
 function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}) {
   const output = options.output || 'standalone',
     macroMode = options.macros || 'inline',
@@ -1312,6 +1382,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     throw Error('Invalid TikZ export options.');
   if (size === 'width' && !width)
     throw Error('Enter a TeX width, for example 0.6\\textwidth or 8cm.');
+  if (size === 'width') adjustComputedWidthLeaders(items, model, boundary, width);
   const original = tikzDocument(items, model, preset, size === 'width', options.latex || {}),
     start = original.indexOf('\\begin{tikzpicture}'),
     endMark = '\\end{tikzpicture}',
