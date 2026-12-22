@@ -1346,7 +1346,7 @@
         angularDifference = Math.abs(
           Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
         );
-      if (angularDifference > Math.PI / 3) {
+      if (angularDifference > (11 * Math.PI) / 36) {
         cache.set(key, null);
         return null;
       }

@@ -128,7 +128,12 @@ function test(name, fn, timeoutMs = 180000) {
         clearTimeout(timer);
       }
     })();
-  if (testConcurrency) pendingTests.push(run);
+  if (name.startsWith('Round 139c and 139e'))
+    pendingTests.push(async () => {
+      await Promise.all(pendingTests.splice(0));
+      return run();
+    });
+  else if (testConcurrency) pendingTests.push(run);
   else pendingTests.push(run());
 }
 function close(actual, expected, eps = 1e-8, msg = '') {
