@@ -1,5 +1,20 @@
 # Contributing to HyperFig
 
+## Outside contributions
+
+Bug reports and ideas are welcome as [issues](https://github.com/maxforbou/HyperFig/issues).
+Please include the steps to reproduce a problem, the browser, and, where it helps, the scene
+file (File → Save) or an exported figure.
+
+For a code change, please open an issue first so we can agree on the approach. Then fork the
+repository, make the change on a branch of your fork, and open a pull request into `main`.
+Keep it to one topic, follow the source and formatting rules below, and run both test suites
+(`node test.mjs` and `node hypertrig.test.mjs`). CI runs on the pull request; the owner
+reviews it and decides whether to merge.
+
+The source and formatting rules below apply to every change; the round workflow at the end is
+for the project's own development rounds.
+
 ## Source and generated files
 
 Edit HyperFig through `src/hyperfig/manifest.mjs` and the source files it lists in order.
@@ -59,7 +74,9 @@ writing with `npm run format:check`; the main test suite enforces this check. Fo
 surface data and preserves every generated icon region verbatim, so those generated regions
 must still be changed only through their established generators.
 
-## Round workflow
+## Round workflow (project rounds)
+
+The project builder works in numbered rounds, from a brief, directly in this repository.
 
 1. Pull `main` and make sure it is current before creating a branch.
 2. Start each round from `main` on a new branch named `round-N` (for example, `round-99`).
