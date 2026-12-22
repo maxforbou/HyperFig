@@ -36409,11 +36409,7 @@ test('Round 142b TikZ local-ring labels', async () => {
               measurements = state.objects.filter(
                 (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
               ),
-              paper = (() => {
-                globalThis.HF_RING_DEBUG = [];
-                return gtriLabelLayout(measurements[0], measureData(measurements[0]), true);
-              })(),
-              ringDebug = globalThis.HF_RING_DEBUG,
+              paper = gtriLabelLayout(measurements[0], measureData(measurements[0]), true),
               map = (z) => (model === 'klein' ? H.klein(z) : z),
               entries = measurements.map((measurement) => {
                 const data = measureData(measurement),
@@ -36479,7 +36475,6 @@ test('Round 142b TikZ local-ring labels', async () => {
               finitePaths,
               softPaths,
               documents,
-              ringDebug,
               orbitalArcLimit: paper.diagnostics.orbitalArcLimit,
             };
           },
@@ -36491,22 +36486,6 @@ test('Round 142b TikZ local-ring labels', async () => {
             hard: labelVariant === '×IIU-hard',
           }
         );
-        if (labelVariant === '×IIU-hard' && model === 'klein')
-          githubTestAnnotation(
-            'notice',
-            'Round 142b hard ring candidates',
-            JSON.stringify({
-              entries: data.entries.map((entry) => ({
-                key: entry.key,
-                width: entry.paperWidth,
-                height: entry.paperHeight,
-                orbital: entry.orbital,
-                exception: entry.exception,
-                p: entry.p,
-              })),
-              debug: data.ringDebug,
-            }).slice(0, 24000)
-          );
         for (const [size, source] of Object.entries(data.documents)) {
           const context = `${labelVariant}/${model}/${size}`,
             stem = `${labelVariant.replace('×', 'x')}-${model}-${size}`,
@@ -36967,6 +36946,70 @@ test('Round 142b screen keeps qualifying inside layouts and paper uses the local
         assert(record.paperRing, `${labelVariant}/${model}: paper layout is not on the local ring`);
         records.push({ fixture: labelVariant, model, screen: 'inside', paper: 'ring' });
       }
+    const compactHard = await page.evaluate(() => {
+      const original = gtriTextMetrics,
+        referenceHeight = 0.16845751350308644;
+      // Normalize to the smaller text boxes measured on the GitHub Ubuntu runner.
+      // This keeps the crossed-row regression exercised on every local installation too.
+      globalThis.gtriTextMetrics = (...args) => {
+        const result = original(...args);
+        if (!args.at(-1)) return result;
+        const factor = referenceHeight / result.height;
+        return { ...result, width: result.width * factor, height: referenceHeight };
+      };
+      gtriTextMetricCache.clear();
+      try {
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        setModel('disk');
+        gtriChooseVariant('×IIU');
+        const config = {
+          variant: '×IIU',
+          base: 'IIU',
+          crossed: true,
+          ideal: [],
+          internal: 'IIU',
+          given: [0.5, 0.5, 2.42].map(H.Num).concat([null, null, null]),
+        };
+        const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+        if (!placed.ok) throw Error(placed.error);
+        setModel('klein');
+        fitView();
+        render();
+        const controller = state.objects.find((o) => o.type === 'gtri'),
+          measurement = state.objects.find(
+            (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+          ),
+          layout = gtriLabelLayout(measurement, measureData(measurement), true);
+        return {
+          allRing: layout.placed.every(
+            (entry) =>
+              entry.orbital &&
+              entry.leader &&
+              !entry.exception &&
+              entry.fontScale === 1 &&
+              !entry.wrapped
+          ),
+          maximumLeader: Math.max(
+            ...layout.placed.map((entry) =>
+              Math.hypot(
+                entry.leader[1].x - entry.leader[0].x,
+                entry.leader[1].y - entry.leader[0].y
+              )
+            )
+          ),
+        };
+      } finally {
+        globalThis.gtriTextMetrics = original;
+        gtriTextMetricCache.clear();
+      }
+    });
+    assert(compactHard.allRing, 'compact ×IIU-hard/Klein puts every label on the local ring');
+    assert(
+      compactHard.maximumLeader <= 0.6002,
+      `compact ×IIU-hard/Klein leader ${compactHard.maximumLeader} exceeds 0.6 radii`
+    );
     assert(records.length === 10, 'five fixtures in both models, with screen and paper decisions');
     assert(!errors.length, errors.join(' | '));
   } finally {
