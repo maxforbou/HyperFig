@@ -717,9 +717,12 @@
     candidatePool = [],
     denseInsideCandidates = null,
     rescueStage = 0,
-    requiredInside = null
+    requiredInside = null,
+    ringCache = new Map()
   ) {
-    const inside = [],
+    const profileStart = performance.now(),
+      insideOverBudget = () => performance.now() - profileStart > 20,
+      inside = [],
       outside = [],
       boxSafety = input.orbitalBoxSafety ?? 0.003,
       geometrySafety = input.orbitalGeometrySafety ?? 0.02,
@@ -1165,6 +1168,12 @@
           if (rescuedKeys.has(outside[i].label.key)) outside.splice(i, 1);
       }
     }
+    const uniqueInside = new Map();
+    for (const entry of inside) uniqueInside.set(entry.label.key, entry);
+    inside.splice(0, inside.length, ...uniqueInside.values());
+    const uniqueOutside = new Map();
+    for (const entry of outside) uniqueOutside.set(entry.label.key, entry);
+    outside.splice(0, outside.length, ...uniqueOutside.values());
     if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
     const mapBox = (box) => {
         const corners = [
@@ -1182,10 +1191,18 @@
       },
       ordinary = inside.map((entry) => ({
         key: entry.label.key,
-        box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box),
+        box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box, geometrySafety),
       })),
       finitePaths = input.boundary.map(mapPath),
+      pathBounds = (path) => ({
+        x0: Math.min(...path.map((q) => q.x)),
+        x1: Math.max(...path.map((q) => q.x)),
+        y0: Math.min(...path.map((q) => q.y)),
+        y1: Math.max(...path.map((q) => q.y)),
+      }),
+      finiteBounds = finitePaths.map(pathBounds),
       carriers = input.softBoundary.map(mapPath),
+      carrierBounds = carriers.map(pathBounds),
       sorted = outside
         .map((entry) => ({
           ...entry,
@@ -1197,7 +1214,20 @@
           })(),
         }))
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
-      cache = new Map();
+      cache = ringCache,
+      ordinarySignature = ordinary
+        .map(
+          (entry) => `${entry.key}:${entry.box.x0},${entry.box.y0},${entry.box.x1},${entry.box.y1}`
+        )
+        .join('|');
+    function leaderMayMeet(a, b, bounds) {
+      return !(
+        Math.max(a.x, b.x) < bounds.x0 ||
+        Math.min(a.x, b.x) > bounds.x1 ||
+        Math.max(a.y, b.y) < bounds.y0 ||
+        Math.min(a.y, b.y) > bounds.y1
+      );
+    }
     function interiorAnchors(path) {
       const lengths = [];
       let total = 0;
@@ -1234,7 +1264,7 @@
       return anchors.filter(Boolean);
     }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
-      const key = `${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const key = `${ordinarySignature}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
       const baseLabel = entry.baseLabel || entry.label,
         label =
@@ -1262,49 +1292,70 @@
           };
         })
         .sort((a, b) => a.preference - b.preference || a.length - b.length);
-      const anchors = rawAnchors.filter((candidate) => candidate.length <= leaderLimit + 1e-12);
-      // The nearest clear feature point nearly always succeeds. Trying it first avoids
-      // rescanning every finite side and carrier for every distant point on the feature.
-      for (const { anchor, end, length, preference } of anchors) {
-        if (best && preference > best.preference + 1e-12) break;
-        const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
-          radialDeviation = Math.abs(
-            Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
-          );
-        if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) {
-          continue;
-        }
-        let forbidden = false,
-          carrierCrossings = 0;
-        for (const path of finitePaths) {
-          for (let i = 1; i < path.length; i++)
-            if (segmentsMeetBeyondOrigin(anchor, end, path[i - 1], path[i])) {
-              forbidden = true;
-              break;
-            }
-          if (forbidden) break;
-        }
-        // Check the coordinates that TikZ actually receives. Rounding an anchor
-        // onto the other side of its own curved side can otherwise create a tiny
-        // emitted intersection even when the unrounded leader is clear.
-        const emittedAnchor = {
-            x: Math.round(anchor.x * 10000) / 10000,
-            y: Math.round(anchor.y * 10000) / 10000,
-          },
-          emittedEnd = {
-            x: Math.round(end.x * 10000) / 10000,
-            y: Math.round(end.y * 10000) / 10000,
-          };
-        if (!forbidden)
-          for (const path of finitePaths) {
+      const anchorKey = `anchors/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      let anchors = cache.get(anchorKey);
+      if (!anchors) {
+        anchors = [];
+        for (const { anchor, end, length, preference } of rawAnchors.filter(
+          (candidate) => candidate.length <= leaderLimit + 1e-12
+        )) {
+          const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
+            radialDeviation = Math.abs(
+              Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
+            );
+          if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
+          let forbidden = false,
+            carrierCrossings = 0;
+          for (const [pathIndex, path] of finitePaths.entries()) {
+            if (!leaderMayMeet(anchor, end, finiteBounds[pathIndex])) continue;
             for (let i = 1; i < path.length; i++)
-              if (segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, path[i - 1], path[i], 1e-7)) {
+              if (segmentsMeetBeyondOrigin(anchor, end, path[i - 1], path[i])) {
                 forbidden = true;
                 break;
               }
             if (forbidden) break;
           }
-        if (forbidden) continue;
+          // Check the coordinates that TikZ actually receives. Rounding an anchor
+          // onto the other side of its own curved side can otherwise create a tiny
+          // emitted intersection even when the unrounded leader is clear.
+          const emittedAnchor = {
+              x: Math.round(anchor.x * 10000) / 10000,
+              y: Math.round(anchor.y * 10000) / 10000,
+            },
+            emittedEnd = {
+              x: Math.round(end.x * 10000) / 10000,
+              y: Math.round(end.y * 10000) / 10000,
+            };
+          if (!forbidden)
+            for (const [pathIndex, path] of finitePaths.entries()) {
+              if (!leaderMayMeet(emittedAnchor, emittedEnd, finiteBounds[pathIndex])) continue;
+              for (let i = 1; i < path.length; i++)
+                if (
+                  segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, path[i - 1], path[i], 1e-7)
+                ) {
+                  forbidden = true;
+                  break;
+                }
+              if (forbidden) break;
+            }
+          if (forbidden) continue;
+          for (const [pathIndex, path] of carriers.entries()) {
+            if (!leaderMayMeet(anchor, end, carrierBounds[pathIndex])) continue;
+            for (let i = 1; i < path.length; i++)
+              if (segmentIntersection(anchor, end, path[i - 1], path[i])) {
+                carrierCrossings++;
+                break;
+              }
+          }
+          anchors.push({ anchor, end, length, preference, carrierCrossings });
+        }
+        cache.set(anchorKey, anchors);
+      }
+      // Only this small, geometry-cleared set needs to be reconsidered when the
+      // retained inside labels change across rescue stages.
+      for (const { anchor, end, length, preference, carrierCrossings } of anchors) {
+        if (best && preference > best.preference + 1e-12) break;
+        let forbidden = false;
         for (const other of ordinary)
           if (
             other.key !== label.key &&
@@ -1314,12 +1365,6 @@
             break;
           }
         if (forbidden) continue;
-        for (const path of carriers)
-          for (let i = 1; i < path.length; i++)
-            if (segmentIntersection(anchor, end, path[i - 1], path[i])) {
-              carrierCrossings++;
-              break;
-            }
         if (
           !best ||
           preference < best.preference - 1e-12 ||
@@ -1389,6 +1434,10 @@
       let best = incumbent,
         visits = 0;
       function visit(index, start, chosen, cost, carrierCost) {
+        if (ringBudget-- <= 0) {
+          ringExhausted = true;
+          return null;
+        }
         visits++;
         // Each permutation gets a bounded first-feasible search. A different
         // ordering may find a good ring immediately; an unproductive one must not
@@ -1448,7 +1497,7 @@
           visits,
         };
       if (best && !best.visits) best.visits = visits;
-      return best;
+      return ringExhausted ? null : best;
     }
     function* permutations(items, start = 0) {
       if (start === items.length - 1) {
@@ -1462,12 +1511,24 @@
       }
     }
     let solution = null,
-      usedArcLimit = slots;
-    function findRingSolution() {
+      usedArcLimit = slots,
+      ringBudget = 2000,
+      ringExhausted = false;
+    function findRingSolution(budget = 500, allowPermutations = false) {
+      ringExhausted = false;
+      ringBudget = budget;
       for (const arcLimit of [4, 12, slots]) {
-        for (let row = 0; row < 2 && !solution; row++) {
-          for (const order of permutations([...sorted])) {
+        for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
+          for (const [orderIndex, order] of (allowPermutations
+            ? [[...sorted], ...[...permutations([...sorted])].slice(1)]
+            : [[...sorted]]
+          ).entries()) {
+            if (orderIndex === 1) {
+              ringBudget = budget;
+              ringExhausted = false;
+            }
             const first = search(row, order, null, arcLimit);
+            if (ringExhausted) break;
             if (!first || !hasCyclicOrder(first.entries)) continue;
             solution =
               search(
@@ -1478,6 +1539,7 @@
             break;
           }
         }
+        if (ringExhausted && !solution) break;
         if (solution) {
           usedArcLimit = arcLimit;
           break;
@@ -1506,7 +1568,8 @@
           candidatePool,
           denseInsideCandidates,
           rescueStage,
-          expandedRequired
+          expandedRequired,
+          ringCache
         );
     }
     if (!solution && rescueStage < 3 && denseInsideCandidates) {
@@ -1535,7 +1598,9 @@
           metricsOf,
           expanded,
           denseInsideCandidates,
-          rescueStage + 1
+          rescueStage + 1,
+          requiredInside,
+          ringCache
         );
     }
     if (!solution && requiredInside?.length) {
@@ -1560,10 +1625,11 @@
           if (!candidate) continue;
           const fontScale = candidate.label.fontScale ?? candidate.fontScale ?? 1;
           if (fontScale !== 1 || candidate.wrapped || candidate.stage > 2) continue;
+          const crowded = occupied.some((box) => boxesCrowd(candidate.box, box));
+          if (crowded && best && !best.rank[0]) continue;
           const owned = ownership(candidate.label, candidate.p),
             geometry = clearGeometry(candidate),
             evidence = metricsOf(candidate.label, candidate.p),
-            crowded = occupied.some((box) => boxesCrowd(candidate.box, box)),
             rank = [
               Number(crowded),
               Number(!geometry),
@@ -1611,6 +1677,9 @@
         }
         if (!best) break;
         const { candidate, evidence } = best;
+        for (let i = inside.length - 1; i >= 0; i--)
+          if (inside[i].label.key === key) inside.splice(i, 1);
+        occupied.splice(0, occupied.length, ...inside.map((entry) => entry.box));
         occupied.push(candidate.box);
         inside.push({
           ...candidate,
@@ -1643,8 +1712,48 @@
           sorted.length,
           ...sorted.filter((entry) => !requiredInside.includes(entry.label.key))
         );
-        cache.clear();
-        findRingSolution();
+        findRingSolution(5000, true);
+        if (solution)
+          for (const exceptional of inside.filter((entry) => entry.exception)) {
+            const collisions = solution.entries.filter(
+              (ring) => boxSegmentDistance(chartBox(exceptional.box), ...ring.mappedLeader) < 1e-8
+            );
+            if (!collisions.length) continue;
+            const item = candidatePool.find(
+                (candidate) => candidate.original.key === exceptional.label.key
+              ),
+              occupied = inside.filter((entry) => entry !== exceptional).map((entry) => entry.box);
+            let repaired = null;
+            for (const candidate of item ? [...item.cache.values()].flat() : []) {
+              if (
+                candidate.stage > 2 ||
+                candidate.wrapped ||
+                (candidate.label.fontScale ?? candidate.fontScale ?? 1) !== 1 ||
+                occupied.some((box) => boxesCrowd(candidate.box, box)) ||
+                solution.entries.some(
+                  (ring) => boxSegmentDistance(chartBox(candidate.box), ...ring.mappedLeader) < 1e-8
+                )
+              )
+                continue;
+              const evidence = metricsOf(candidate.label, candidate.p),
+                owned = ownership(candidate.label, candidate.p),
+                rank = [
+                  evidence?.crossingCount ?? 100,
+                  Number(!clearGeometry(candidate)),
+                  Number(!owned.near || !owned.clear),
+                  candidate.label.targetDistance?.(candidate.p) ?? 0,
+                ];
+              if (!repaired || compareRank(rank, repaired.rank) < 0)
+                repaired = { candidate, evidence, rank };
+            }
+            if (repaired)
+              Object.assign(exceptional, repaired.candidate, {
+                exception: 'full-size-inside',
+                orbital: false,
+                leader: null,
+                screenEvidence: repaired.evidence,
+              });
+          }
         if (outside.length === 0 || solution)
           return {
             inside,
@@ -1669,7 +1778,8 @@
           candidatePool,
           denseInsideCandidates,
           3,
-          allRequired
+          allRequired,
+          ringCache
         );
       const diagnostic = sorted.map((entry) => {
         const counts = [0, 0];
@@ -3070,7 +3180,10 @@
           });
         }
       );
-      placed.splice(0, placed.length, ...orbital.inside, ...orbital.outside);
+      const uniquePlaced = new Map();
+      for (const entry of [...orbital.inside, ...orbital.outside])
+        uniquePlaced.set(entry.label.key, entry);
+      placed.splice(0, placed.length, ...uniquePlaced.values());
       for (const key of Object.keys(positions)) delete positions[key];
       for (const key of Object.keys(boxes)) delete boxes[key];
       for (const entry of placed) {

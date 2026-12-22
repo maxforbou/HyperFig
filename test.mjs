@@ -35701,7 +35701,10 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       worst = timings.at(-1),
       paperTimings = records.map((row) => row.paperElapsed).sort((a, b) => a - b),
       paperMedian = paperTimings[Math.floor(paperTimings.length / 2)],
-      paperWorst = paperTimings.at(-1);
+      paperWorst = paperTimings.at(-1),
+      paperWorstRecord = records.reduce((worst, row) =>
+        row.paperElapsed > worst.paperElapsed ? row : worst
+      );
     const stageTotals = { stageOne: 0, stageFour: 0 };
     for (const row of defaultRecords)
       for (const label of row.labels) {
@@ -35860,6 +35863,22 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     }
     assert(!errors.length, errors.join(' | '));
     assert(comparison.afterAmbiguous <= comparison.beforeAmbiguous, JSON.stringify(comparison));
+    assert(
+      paperMedian < (process.env.GITHUB_ACTIONS ? 60 : 1000),
+      `paper placement median ${paperMedian} ms`
+    );
+    assert(
+      paperWorst < (process.env.GITHUB_ACTIONS ? 300 : 2000),
+      `paper placement worst ${paperWorst} ms at ${paperWorstRecord.variant}/${paperWorstRecord.model}`
+    );
+    console.log(
+      '  Round 141e paper budget:',
+      JSON.stringify({
+        medianMs: paperMedian,
+        worstMs: paperWorst,
+        worstFixture: `${paperWorstRecord.variant}/${paperWorstRecord.model}`,
+      })
+    );
     const targetA = records
       .find((row) => row.variant === 'UUU' && row.model === 'disk')
       .labels.find((label) => label.key === 'measure-side0');
@@ -35963,6 +35982,143 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     await browser.close();
   }
 }, 600000);
+
+test('Round 141e flattened SVG labels match canvas boxes and spacing', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const svgPage = await browser.newPage();
+  let checked = 0;
+  try {
+    for (const labelVariant of [
+      'III',
+      'IIU',
+      '×IIU',
+      'IUU',
+      '×IUU',
+      'UUU',
+      '×UUU',
+      'UUU09',
+      'III09',
+    ]) {
+      for (const model of [
+        'disk',
+        'klein',
+        ...(labelVariant === 'UUU' ? ['halfplane', 'band'] : []),
+      ]) {
+        const expected = await page.evaluate(
+          ({ labelVariant, model }) => {
+            state.objects = [];
+            state.nextId = 1;
+            renderCache.clear();
+            setModel('disk');
+            const variant = labelVariant.replace('09', '');
+            gtriChooseVariant(variant);
+            const config = gtriRead(variant, 'gtQ');
+            if (labelVariant.endsWith('09'))
+              for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            if (!placed.ok) throw Error(placed.error);
+            setModel(model);
+            fitView();
+            render();
+            exportPrefs.boundary = true;
+            window.confirm = () => true;
+            const canvas = $('canvas').getBoundingClientRect(),
+              controller = state.objects.find((o) => o.type === 'gtri'),
+              boxes = state.objects
+                .filter(
+                  (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+                )
+                .map((o) => {
+                  const rect = document
+                    .querySelector(`[data-measure-label="${o.id}"]`)
+                    .getBoundingClientRect();
+                  return {
+                    id: o.id,
+                    key: o.partKey,
+                    text: gtriPlainMeasurement(o, measureData(o)).replaceAll(' ', ''),
+                    x: rect.x - canvas.x,
+                    y: rect.y - canvas.y,
+                    width: rect.width,
+                    height: rect.height,
+                  };
+                });
+            return { source: exportSVG(), boxes, width: canvas.width, height: canvas.height };
+          },
+          { labelVariant, model }
+        );
+        await svgPage.setContent(expected.source);
+        await svgPage.evaluate(() => document.fonts.ready);
+        const actual = await svgPage.evaluate(() => {
+          const svg = document.querySelector('svg'),
+            root = svg.getBoundingClientRect();
+          return {
+            width: root.width,
+            height: root.height,
+            failures: svg.querySelectorAll('.tex-fail').length,
+            boxes: [...svg.querySelectorAll('.textbox[data-id$="-annotation"]')].map((group) => {
+              const rect = group.getBoundingClientRect(),
+                runs = [...group.querySelectorAll('text')],
+                equals = runs.findIndex((run) => run.textContent.trim() === '='),
+                advance = (run) =>
+                  Number(run.getAttribute('x')) + Number(run.getAttribute('textLength'));
+              return {
+                id: group.dataset.id,
+                text: group.textContent.replaceAll(' ', ''),
+                x: rect.x - root.x,
+                y: rect.y - root.y,
+                width: rect.width,
+                height: rect.height,
+                beforeEquals:
+                  equals > 0
+                    ? Number(runs[equals].getAttribute('x')) - advance(runs[equals - 1])
+                    : null,
+                afterEquals:
+                  equals >= 0 && equals + 1 < runs.length
+                    ? Number(runs[equals + 1].getAttribute('x')) - advance(runs[equals])
+                    : null,
+              };
+            }),
+          };
+        });
+        assert(actual.failures === 0, `${labelVariant}/${model}: flattened KaTeX failure`);
+        assert(
+          actual.boxes.length === expected.boxes.length,
+          `${labelVariant}/${model}: label count`
+        );
+        for (const canvas of expected.boxes) {
+          const svg = actual.boxes.find((box) => box.id === canvas.id + '-annotation');
+          assert(svg, `${labelVariant}/${model}/${canvas.key}: missing flattened label`);
+          const canvasCentre = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 },
+            svgCentre = {
+              x: (svg.x + svg.width / 2) * (expected.width / actual.width),
+              y: (svg.y + svg.height / 2) * (expected.height / actual.height),
+            };
+          assert(
+            Math.hypot(canvasCentre.x - svgCentre.x, canvasCentre.y - svgCentre.y) <= 0.5,
+            `${labelVariant}/${model}/${canvas.key}: canvas/SVG centres ${JSON.stringify({ canvasCentre, svgCentre })}`
+          );
+          if (canvas.text.includes('/'))
+            assert(svg.text.includes('='), `${labelVariant}/${model}/${canvas.key}: fraction name`);
+          else
+            assert(
+              svg.text === canvas.text,
+              `${labelVariant}/${model}/${canvas.key}: text differs ${JSON.stringify({ svg: svg.text, canvas: canvas.text })}`
+            );
+          assert(
+            svg.beforeEquals > 0.5 && svg.afterEquals > 0.5,
+            `${labelVariant}/${model}/${canvas.key}: spaces around equals are missing ${JSON.stringify(svg)}`
+          );
+          checked++;
+        }
+      }
+    }
+    assert(checked === 120, `checked ${checked} generalized-triangle SVG labels`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await svgPage.close();
+    await browser.close();
+  }
+});
 
 test('Round 141e TikZ labels own finite features and angle wedges', async () => {
   const { browser, page, errors } = await round107Launch();
@@ -36563,7 +36719,7 @@ test('Round 141e TikZ labels own finite features and angle wedges', async () => 
               const interval = segmentBoxInterval(a, b, other.box);
               assert(
                 !interval || interval[1] - interval[0] < 1e-8,
-                `${context}/${entry.key}: leader enters ${other.entry.key}`
+                `${context}/${entry.key}: leader enters ${other.entry.key} ${JSON.stringify({ a, b, box: other.box, centre: other.centre, layout: other.entry.p })}`
               );
             }
             for (const path of data.finitePaths)
