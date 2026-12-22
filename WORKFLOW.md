@@ -66,6 +66,8 @@ re-checked by someone else, and that caught most of the real problems.
 5. One branch per round (`round-N`), merged into `main` by pull request after review. Long-lived side branches by
    different tools diverged and had to be merged by hand. Branch protection (require a pull request and green CI)
    is free on public repositories; on a private one it needs a paid plan, so until then it is a convention.
+   A project with a single owner and one builder can skip the pull request: the builder pushes `round-N`, CI runs on
+   the branch, and the reviewer merges it into `main` after the owner approves (HyperFig works this way).
 
 ### Open Math OS
 1. Create a team and one **project** for the software, private, with model training **off**.
