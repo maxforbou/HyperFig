@@ -79,11 +79,12 @@ must still be changed only through their established generators.
    simplification, but express on-screen behaviour at screen-pixel precision.
    `HF_TEST_CONCURRENCY=2` is the default browser-test limit; on a small machine retain it
    rather than making unrelated timing changes to the tests.
-5. Commit and push the `round-N` branch. Open a pull request into `main` titled
-   `Round N: …`, with the brief's items and the local test counts in its body.
-   The CI workflow runs on pull requests into `main`.
-6. Then wait: the outside reviewer or the owner merges the pull request.
-   Do not merge your own round from the builder chat.
+5. Commit as `Round N: …` and push the `round-N` branch; do not open a pull request. The CI
+   workflow runs on every push to a `round-*` branch. Report the commit hash, the CI run and its
+   result, the local test counts, and anything not done.
+6. Then wait: the outside reviewer checks the round and, with the owner's approval, merges the
+   branch into `main` with a merge commit. Do not merge your own round from the builder chat,
+   and never push to `main`.
 
 ## Releases
 
