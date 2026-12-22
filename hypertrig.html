@@ -2520,23 +2520,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       dy = at.y - p.y;
     if (!dx && !dy) return at;
     const tx = dx > 0 ? (box.x0 - p.x) / dx : dx < 0 ? (box.x1 - p.x) / dx : Infinity,
-      ty = dy > 0 ? (box.y0 - p.y) / dy : dy < 0 ? (box.y1 - p.y) / dy : Infinity,
-      // Reject faces behind the anchor and axis intersections beyond the finite
-      // face segment. The ray to the centre always has a valid rectangle exit.
-      t = Math.min(
-        ...[tx, ty]
-          .filter((value) => value >= 0 && Number.isFinite(value))
-          .filter((value) => {
-            const x = p.x + dx * value,
-              y = p.y + dy * value;
-            return (
-              x >= box.x0 - 1e-12 &&
-              x <= box.x1 + 1e-12 &&
-              y >= box.y0 - 1e-12 &&
-              y <= box.y1 + 1e-12
-            );
-          })
-      );
+      ty = dy > 0 ? (box.y0 - p.y) / dy : dy < 0 ? (box.y1 - p.y) / dy : Infinity;
+    let t = Infinity;
+    for (const value of [tx, ty]) {
+      if (value < 0 || !Number.isFinite(value)) continue;
+      const x = p.x + dx * value,
+        y = p.y + dy * value;
+      if (x >= box.x0 - 1e-12 && x <= box.x1 + 1e-12 && y >= box.y0 - 1e-12 && y <= box.y1 + 1e-12)
+        t = Math.min(t, value);
+    }
     if (!Number.isFinite(t)) return at;
     const end = { x: p.x + dx * t, y: p.y + dy * t },
       length = Math.hypot(end.x - p.x, end.y - p.y),
@@ -3129,6 +3121,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         }))
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
       cache = ringCache,
+      baseAnchorCache = new Map(),
       ordinarySignature = ordinary
         .map(
           (entry) => `${entry.key}:${entry.box.x0},${entry.box.y0},${entry.box.x1},${entry.box.y1}`
@@ -3207,12 +3200,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         box = labelBox(p, width, height);
       box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
-      if (boxDistance(chartBox, finiteFeatureFor(entry.label)) > leaderLimit + 1e-12) {
+      if (
+        boxDistance(chartBox, finiteFeatureFor(entry.label)) > leaderLimit + 1e-12 ||
+        (!input.crossed &&
+          ordinary.some((other) => other.key !== label.key && boxesCrowd(chartBox, other.box)))
+      ) {
         cache.set(key, null);
         return null;
       }
       let best = null;
-      const rawAnchors = interiorAnchors(mapPath(entry.feature))
+      if (!baseAnchorCache.has(`${entry.label.key}/${anchorStep}`))
+        baseAnchorCache.set(
+          `${entry.label.key}/${anchorStep}`,
+          interiorAnchors(finiteFeatureFor(entry.label).path)
+        );
+      const rawAnchors = baseAnchorCache
+        .get(`${entry.label.key}/${anchorStep}`)
+        .filter((anchor) => {
+          const dx = p.x - anchor.x,
+            dy = p.y - anchor.y;
+          if (Math.hypot(dx, dy) < 0.1) return true;
+          const direction = Math.atan2(dy, dx),
+            deviation = Math.abs(
+              Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
+            );
+          return deviation <= Math.PI / 3;
+        })
         .map(({ fraction, ...anchor }) => {
           const end = boxEdgeToward(chartBox, anchor);
           return {
@@ -3318,7 +3331,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         for (const other of ordinary)
           if (
             other.key !== label.key &&
-            (boxesCrowd(chartBox, other.box) || boxSegmentDistance(other.box, anchor, end) < 1e-12)
+            (boxesCrowd(chartBox, other.box) ||
+              (leaderMayMeet(anchor, end, other.box) &&
+                boxSegmentDistance(other.box, anchor, end) < 1e-12))
           ) {
             forbidden = true;
             break;
@@ -3476,10 +3491,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     function findRingSolution(budget = 500, allowPermutations = false) {
       for (const step of input.crossed ? [1] : [5, 1]) {
         anchorStep = step;
-        slots = 144;
+        slots = 102;
         ringExhausted = false;
         ringBudget = budget;
-        for (const arcLimit of [4, 12, slots]) {
+        for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
           for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
             for (const [orderIndex, order] of (allowPermutations
               ? entries.every((entry) => entry.label.kind === 'length')
@@ -3494,12 +3509,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               const first = search(row, order, null, arcLimit);
               if (ringExhausted) break;
               if (!first || !hasCyclicOrder(first.entries)) continue;
-              solution =
-                search(
-                  row,
-                  first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
-                  first
-                ) || first;
+              solution = input.crossed
+                ? search(
+                    row,
+                    first.entries.map((candidate) => ({
+                      ...candidate.entry,
+                      slot: candidate.slot,
+                    })),
+                    first
+                  ) || first
+                : first;
               break;
             }
           }
