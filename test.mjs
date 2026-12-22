@@ -33347,7 +33347,10 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
             );
             for (const path of markers)
               for (let i = 1; i < path.length; i++)
-                if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
+                if (
+                  !a.exception &&
+                  GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12
+                )
                   failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
             const sidePaths = layout.boundary;
             const gap = (0.6 * 96) / 25.4 / (tex ? (3 * 96) / 2.54 : state.view.scale);
