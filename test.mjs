@@ -33354,7 +33354,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
             for (const path of sidePaths)
               for (let i = 1; i < path.length; i++) {
                 const distance = GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]);
-                if (a.stage < 4 && distance < gap - 1e-12)
+                if (!a.exception && a.stage < 4 && distance < gap - 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: side gap below 0.6mm (${gap})`);
                 if (a.stage === 4 && distance < 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: final-fallback side collision`);

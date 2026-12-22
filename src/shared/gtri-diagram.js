@@ -885,6 +885,15 @@
         geometryCache.set(cacheKey, result);
         return result;
       },
+      boxInsideDisk = (box) => {
+        const actual = chartBox(box);
+        return [
+          [actual.x0, actual.y0],
+          [actual.x0, actual.y1],
+          [actual.x1, actual.y0],
+          [actual.x1, actual.y1],
+        ].every(([x, y]) => Math.hypot(x, y) <= 0.999);
+      },
       ownership = (label, p) => {
         const cacheKey = `${label.key}/${p.x},${p.y}/${label.height}`;
         if (ownershipCache.has(cacheKey)) return ownershipCache.get(cacheKey);
@@ -1697,11 +1706,11 @@
           originalOnlyExceptions && occupied.some((box) => boxesCrowd(original.box, box));
         if (originalCrowded && item) pool.push(...[...item.cache.values()].flat());
         let best =
-          originalOnlyExceptions && !originalCrowded
+          originalOnlyExceptions && !originalCrowded && boxInsideDisk(original.box)
             ? { candidate: original, evidence: metricsOf(original.label, original.p), rank: [0] }
             : null;
         for (const candidate of originalOnlyExceptions && !originalCrowded ? [] : pool) {
-          if (!candidate) continue;
+          if (!candidate || !boxInsideDisk(candidate.box)) continue;
           const fontScale = candidate.label.fontScale ?? candidate.fontScale ?? 1;
           if (fontScale !== 1 || candidate.wrapped || candidate.stage > 2) continue;
           const crowded = occupied.some((box) => boxesCrowd(candidate.box, box));
@@ -1732,7 +1741,7 @@
           if (!best || compareRank(rank, best.rank) < 0)
             best = { candidate, owned, evidence, rank };
         }
-        if (best?.rank?.[0]) {
+        if (original && (!best || best.rank?.[0])) {
           const label = original.label.resize
               ? { ...original.label, ...original.label.resize(1, false) }
               : original.label,
@@ -1853,6 +1862,7 @@
             for (const candidate of item ? [...item.cache.values()].flat() : []) {
               if (
                 candidate.stage > 2 ||
+                !boxInsideDisk(candidate.box) ||
                 candidate.wrapped ||
                 (candidate.label.fontScale ?? candidate.fontScale ?? 1) !== 1 ||
                 occupied.some((box) => boxesCrowd(candidate.box, box)) ||
