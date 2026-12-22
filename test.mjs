@@ -34336,6 +34336,8 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
     await page.click('#tilingTrianglesMode');
     await round137UseCoronas(page, true);
     await page.fill('#triLayers', '2');
+    await page.locator('#triLayers').press('Tab');
+    await waitForInteraction(page);
     await page.selectOption('#triExtent', 'radius');
     await waitForInteraction(page);
     assert(
