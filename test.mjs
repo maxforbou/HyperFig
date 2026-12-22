@@ -34473,6 +34473,8 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
     }, exact.id);
     await page.waitForSelector('#inspector #tilingExtent');
     await page.selectOption('#inspector #tilingExtent', 'radius');
+    await page.locator('#inspector #tilingExtent').press('Tab');
+    await waitForInteraction(page);
     await page.locator('#inspector #tilingRadius').waitFor({ state: 'visible' });
     await page.fill('#inspector #tilingRadius', 'log(2)');
     await page.locator('#inspector #tilingRadius').press('Tab');
