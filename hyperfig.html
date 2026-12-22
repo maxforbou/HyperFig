@@ -3427,23 +3427,53 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       featureFor = (label) =>
         label.kind === 'angle' ? label.angleAnchorPath || label.arc || [] : label.path || [],
       mappedBoundary = input.boundary.map(mapPath),
-      carrierCache = new Map(),
-      carrierFor = (label) => {
-        if (!carrierCache.has(label.key)) {
-          const path = featureFor(label),
-            carrier =
-              label.kind === 'length' && path.length > 1
-                ? H.sampleGeodesic(H.geodesicFromPoints(path[0], path.at(-1)), 64)
-                : path;
-          carrierCache.set(label.key, carrier.map(map));
-        }
-        return carrierCache.get(label.key);
-      },
       featureDistance = (at, path) => {
         let best = Infinity;
         for (let i = 1; i < path.length; i++)
           best = Math.min(best, pointSegmentDistance(at, path[i - 1], path[i]));
         return best;
+      },
+      featureProjection = (at, path) => {
+        let best = Infinity,
+          fraction = null,
+          covered = 0;
+        const total = path
+          .slice(1)
+          .reduce((sum, q, i) => sum + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
+        for (let i = 1; i < path.length; i++) {
+          const a = path[i - 1],
+            b = path[i],
+            dx = b.x - a.x,
+            dy = b.y - a.y,
+            length = Math.hypot(dx, dy),
+            t = length
+              ? Math.max(
+                  0,
+                  Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (length * length))
+                )
+              : 0,
+            q = { x: a.x + t * dx, y: a.y + t * dy },
+            distance = Math.hypot(at.x - q.x, at.y - q.y);
+          if (distance < best) {
+            best = distance;
+            fraction = total ? (covered + t * length) / total : null;
+          }
+          covered += length;
+        }
+        return { distance: best, fraction };
+      },
+      inAngleWedge = (label, at) => {
+        const arc = (label.arc || []).map(map);
+        if (!label.at || arc.length < 2) return false;
+        const vertex = map(label.at),
+          start = Math.atan2(arc[0].y - vertex.y, arc[0].x - vertex.x),
+          end = Math.atan2(arc.at(-1).y - vertex.y, arc.at(-1).x - vertex.x),
+          delta = Math.atan2(Math.sin(end - start), Math.cos(end - start)),
+          direction = Math.atan2(at.y - vertex.y, at.x - vertex.x),
+          relative = Math.atan2(Math.sin(direction - start), Math.cos(direction - start));
+        return delta >= 0
+          ? relative >= -1e-10 && relative <= delta + 1e-10
+          : relative <= 1e-10 && relative >= delta - 1e-10;
       },
       clearGeometry = (entry) => {
         const box = expandBox(chartBox(entry.box), geometrySafety);
@@ -3463,22 +3493,35 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         });
       },
       ownership = (label, p) => {
-        if (label.kind !== 'length') return { near: true, clear: true };
-        const at = map(p),
-          own = featureDistance(at, carrierFor(label)),
+        const at = map(p);
+        if (label.kind === 'angle') {
+          const vertex = map(label.at),
+            own = Math.hypot(at.x - vertex.x, at.y - vertex.y);
+          return {
+            own,
+            other: Infinity,
+            wedge: inAngleWedge(label, at),
+            near: inAngleWedge(label, at) && own <= 2.5 * label.height + 1e-12,
+            clear: true,
+          };
+        }
+        const projection = featureProjection(at, featureFor(label).map(map)),
+          own = projection.distance,
           other = Math.min(
             Infinity,
             ...entries
-              .filter(
-                (candidate) =>
-                  candidate.label.key !== label.key && candidate.label.kind === label.kind
-              )
-              .map((candidate) => featureDistance(at, carrierFor(candidate.label)))
+              .filter((candidate) => candidate.label.key !== label.key)
+              .map((candidate) => featureDistance(at, featureFor(candidate.label).map(map)))
           );
         return {
           own,
           other,
-          near: own <= 1.5 * label.height + 1e-12,
+          fraction: projection.fraction,
+          near:
+            projection.fraction !== null &&
+            projection.fraction >= 0.1 - 1e-10 &&
+            projection.fraction <= 0.9 + 1e-10 &&
+            own <= 1.5 * label.height + 1e-12,
           clear: own <= 0.625 * other + 1e-12,
         };
       };
@@ -3602,12 +3645,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                   };
                 })()
               : entry,
-            pool = [preferredCandidate, ...(item ? [...item.cache.values()].flat() : [])],
+            sourcePool = [preferredCandidate, ...(item ? [...item.cache.values()].flat() : [])],
+            pool = [preferredCandidate],
             seen = new Set(),
             candidates = [];
+          for (const scale of [1, 0.9, 0.8, 0.7])
+            pool.push(
+              ...sourcePool
+                .filter(
+                  (candidate) =>
+                    candidate !== preferredCandidate &&
+                    (candidate.label?.fontScale ?? candidate.fontScale ?? 1) === scale
+                )
+                .slice(0, rescueStage >= 2 ? 200 : 50)
+            );
           const nearMisses = [];
           for (const candidate of pool) {
-            if (candidates.length >= (rescueStage >= 2 ? 200 : 50)) break;
             const key = `${candidate.p.x},${candidate.p.y}/${candidate.stage}/${candidate.fontScale ?? candidate.label?.fontScale}/${candidate.wrapped ?? candidate.label?.wrapped}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -3689,7 +3742,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
                 Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
           );
-          return { entry, candidates };
+          const perScale = new Map(),
+            scaleCap = rescueStage >= 2 ? 50 : 25,
+            balanced = candidates.filter(({ candidate }) => {
+              const scale = candidate.label.fontScale,
+                count = perScale.get(scale) || 0;
+              if (count >= scaleCap) return false;
+              perScale.set(scale, count + 1);
+              return true;
+            });
+          return { entry, candidates: balanced };
         });
       let visits = 0;
       const retained = inside.filter(
@@ -4123,13 +4185,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         );
     }
     if (!solution && requiredInside?.length) {
-      const exceptionKeys = [],
+      const alreadyInside = new Set(
+          inside
+            .filter((entry) => requiredInside.includes(entry.label.key))
+            .map((entry) => entry.label.key)
+        ),
+        exceptionKeys = [],
         occupied = inside.map((entry) => entry.box),
         compareRank = (a, b) => {
           for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
           return 0;
         };
       for (const key of requiredInside) {
+        if (alreadyInside.has(key)) continue;
         const original = entries.find((entry) => entry.label.key === key),
           item = candidatePool.find((candidate) => candidate.original.key === key),
           pool = [original, ...(item ? [...item.cache.values()].flat() : [])];
@@ -4183,7 +4251,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         });
         exceptionKeys.push(key);
       }
-      if (exceptionKeys.length === requiredInside.length) {
+      if (exceptionKeys.length + alreadyInside.size === requiredInside.length) {
         for (let i = outside.length - 1; i >= 0; i--)
           if (requiredInside.includes(outside[i].label.key)) outside.splice(i, 1);
         ordinary.splice(

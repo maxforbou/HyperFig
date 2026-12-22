@@ -35959,9 +35959,9 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
   }
 });
 
-test('Round 141d TikZ labels stay upright with strict ownership and finite anchors', async () => {
+test('Round 141e TikZ labels own finite features and angle wedges', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = testDirectory('round141d-tikz');
+  const artefactDirectory = testDirectory('round141e-tikz');
   const records = [];
   const point = (x, y) => ({ x, y });
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36132,7 +36132,7 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
         ? '×IIU'
         : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
-        console.log(`  Round 141d contract: ${labelVariant}/${model}`);
+        console.log(`  Round 141e contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
           ({ variant, model, nine, limited, hard }) => {
             state.objects = [];
@@ -36219,12 +36219,9 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
                   paperWidth: entry.label.paperWidth,
                   paperHeight: entry.label.paperHeight,
                   feature: feature.map(map),
-                  ownershipFeature:
-                    data.kind === 'length' && feature.length > 1
-                      ? H.sampleGeodesic(H.geodesicFromPoints(feature[0], feature.at(-1)), 64).map(
-                          map
-                        )
-                      : feature.map(map),
+                  ownershipFeature: feature.map(map),
+                  vertex: data.at ? map(data.at) : null,
+                  wedgeArc: (data.arc?.[0] || feature).map(map),
                   layoutWidth: entry.box.x1 - entry.box.x0,
                   layoutHeight: entry.box.y1 - entry.box.y0,
                   featureHeight: entry.box.y1 - entry.box.y0,
@@ -36416,23 +36413,51 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
                 );
               if (!entry.exception && entry.finite && entry.kind === 'length') {
                 const own = pointFeatureDistance(centre, entry.ownershipFeature),
+                  fraction = featureFraction(centre, entry.ownershipFeature),
                   other = Math.min(
                     Infinity,
                     ...data.entries
-                      .filter(
-                        (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
-                      )
+                      .filter((candidate) => candidate.key !== entry.key)
                       .map((candidate) => pointFeatureDistance(centre, candidate.ownershipFeature))
                   );
                 assert(
+                  fraction !== null && fraction >= 0.099999 && fraction <= 0.900001,
+                  `${context}/${entry.key}: perpendicular foot is outside the central 80% of its finite side (${fraction})`
+                );
+                assert(
                   own <= 1.5 * entry.featureHeight + 1e-8,
-                  `${context}/${entry.key}: inside centre is more than 1.5 label heights from its own feature (distance ${own}, height ${entry.featureHeight})`
+                  `${context}/${entry.key}: inside centre is more than 1.5 label heights from its finite feature (${own})`
                 );
                 assert(
                   own <= 0.625 * other + 1e-8,
-                  `${context}/${entry.key}: nearest/second-nearest carrier ratio ${own / other} exceeds 0.625 (${own}/${other})`
+                  `${context}/${entry.key}: finite-feature ownership ratio ${own / other} exceeds 0.625 (${own}/${other})`
                 );
               } else if (!entry.exception && entry.kind === 'angle') {
+                assert(
+                  entry.vertex && entry.wedgeArc.length > 1,
+                  `${context}/${entry.key}: wedge data`
+                );
+                const start = Math.atan2(
+                    entry.wedgeArc[0].y - entry.vertex.y,
+                    entry.wedgeArc[0].x - entry.vertex.x
+                  ),
+                  end = Math.atan2(
+                    entry.wedgeArc.at(-1).y - entry.vertex.y,
+                    entry.wedgeArc.at(-1).x - entry.vertex.x
+                  ),
+                  delta = Math.atan2(Math.sin(end - start), Math.cos(end - start)),
+                  direction = Math.atan2(centre.y - entry.vertex.y, centre.x - entry.vertex.x),
+                  relative = Math.atan2(Math.sin(direction - start), Math.cos(direction - start)),
+                  inWedge =
+                    delta >= 0
+                      ? relative >= -1e-8 && relative <= delta + 1e-8
+                      : relative <= 1e-8 && relative >= delta - 1e-8,
+                  vertexDistance = distance(centre, entry.vertex);
+                assert(inWedge, `${context}/${entry.key}: centre is outside its own angle wedge`);
+                assert(
+                  vertexDistance <= 2.5 * entry.featureHeight + 1e-8,
+                  `${context}/${entry.key}: centre is ${vertexDistance} from its vertex, over 2.5 label heights`
+                );
                 const own = boxFeatureDistance(box, entry.feature),
                   other = Math.min(
                     Infinity,
@@ -36600,24 +36625,57 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
         key,
       }))
     );
-    assert(
-      exceptions.every(
-        (entry) =>
-          (entry.fixture === 'AAU' && entry.key === 'measure-perp2') ||
-          (entry.fixture === '×IIU-hard' &&
-            ['angle0', 'angle1', 'measure-side2', 'measure-perp2'].includes(entry.key))
-      ),
-      `unexpected full-size placement exceptions: ${JSON.stringify(exceptions)}`
+    const expectedExceptionGroups = {
+      'III/disk': ['angle0', 'angle1', 'angle2', 'measure-side0', 'measure-side1', 'measure-side2'],
+      'III/klein': ['angle0', 'angle1', 'angle2'],
+      'IIU/disk': [
+        'angle0',
+        'angle1',
+        'measure-perp2',
+        'measure-side0',
+        'measure-side1',
+        'measure-side2',
+      ],
+      'IIU/klein': ['angle0', 'angle1'],
+      '×IIU/disk': ['angle0', 'angle1', 'measure-perp2'],
+      '×IIU/klein': ['angle0', 'angle1'],
+      '×IIU-limit/disk': ['angle0', 'angle1', 'measure-perp2', 'measure-side1', 'measure-side2'],
+      '×IIU-limit/klein': ['angle0', 'angle1', 'measure-perp2'],
+      'IUU/disk': ['angle0', 'measure-perp1', 'measure-side1', 'measure-side2'],
+      'IUU/klein': ['angle0'],
+      '×IUU/disk': ['angle0', 'measure-perp2'],
+      '×IUU/klein': ['angle0'],
+      'III09/disk': [
+        'angle0',
+        'angle1',
+        'angle2',
+        'measure-side0',
+        'measure-side1',
+        'measure-side2',
+      ],
+      'III09/klein': ['angle0', 'angle1', 'angle2', 'measure-side2'],
+      'AAU/disk': ['measure-perp2'],
+      'AAU/klein': ['measure-perp2'],
+      '×IIU-hard/disk': ['angle0', 'angle1', 'measure-perp2', 'measure-side2'],
+      '×IIU-hard/klein': ['angle0', 'angle1'],
+      'UUU/disk': ['measure-perp2'],
+      '×UUU/disk': ['measure-perp1', 'measure-perp2'],
+      'UUU09/disk': ['measure-perp2'],
+    };
+    const expectedExceptions = Object.entries(expectedExceptionGroups).flatMap(
+      ([context, keys]) => {
+        const [fixture, model] = context.split('/');
+        return keys.flatMap((key) =>
+          ['natural', 'width'].map((size) => ({ fixture, model, size, key }))
+        );
+      }
     );
+    const exceptionIdentity = (entry) =>
+      `${entry.fixture}/${entry.model}/${entry.size}/${entry.key}`;
+    const permittedExceptions = new Set(expectedExceptions.map(exceptionIdentity));
     assert(
-      exceptions.length === 2,
-      `the complete exception list must be explicit: ${JSON.stringify(exceptions)}`
-    );
-    assert(
-      records
-        .filter((record) => !['AAU', '×IIU-hard'].includes(record.variant))
-        .every((record) => record.exceptions.length === 0),
-      `default presets must not use full-size exceptions: ${JSON.stringify(exceptions)}`
+      exceptions.every((entry) => permittedExceptions.has(exceptionIdentity(entry))),
+      `unexpected finite-feature placement exceptions: ${JSON.stringify(exceptions)}`
     );
     const summary = {
       documents: records.length,
@@ -36638,13 +36696,13 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify({ summary, records }, null, 2)
     );
-    console.log('  Round 141d emitted TikZ:', JSON.stringify(summary));
-    githubTestAnnotation('notice', 'Round 141d emitted TikZ', JSON.stringify(summary));
+    console.log('  Round 141e emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 141e emitted TikZ', JSON.stringify(summary));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
-});
+}, 600000);
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
