@@ -512,6 +512,15 @@
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
+  function pointSegmentDistanceSquared(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy,
+      t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0,
+      x = q.x - a.x - t * dx,
+      y = q.y - a.y - t * dy;
+    return x * x + y * y;
+  }
   function pointSegmentDistance(q, a, b) {
     const dx = b.x - a.x,
       dy = b.y - a.y,
@@ -539,11 +548,11 @@
       { x: box.x1, y: box.y1 },
       { x: box.x0, y: box.y1 },
     ];
-    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
-    if (distances.some((distance) => distance < 1e-12)) return 0;
-    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
     const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
     if (inside(a) || inside(b)) return 0;
+    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
+    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
+    if (distances.some((distance) => distance < 1e-12)) return 0;
     let best = Infinity;
     for (const distance of distances) best = Math.min(best, distance);
     for (let i = 0; i < 4; i++) {
@@ -700,7 +709,8 @@
       y = b.y - a.y,
       u = d.x - c.x,
       v = d.y - c.y,
-      sharedOrigin = near(a, c) || near(a, d) || pointSegmentDistance(a, c, d) <= 0.0002,
+      sharedOrigin =
+        near(a, c) || near(a, d) || pointSegmentDistanceSquared(a, c, d) <= 0.0002 ** 2,
       denominator = x * v - y * u;
     if (Math.abs(denominator) <= epsilon) {
       const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
@@ -732,7 +742,7 @@
     ringCache = new Map()
   ) {
     const profileStart = performance.now(),
-      insideOverBudget = () => performance.now() - profileStart > 5,
+      insideOverBudget = () => performance.now() - profileStart > (input.crossed ? 5 : 0),
       inside = [],
       outside = [],
       boxSafety = input.orbitalBoxSafety ?? 0.003,
@@ -1026,7 +1036,8 @@
       slotCount = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
-    let slots = slotCount;
+    let slots = slotCount,
+      anchorStep = 5;
     // Rescue only labels that cannot use the exterior ring. A mixed assignment
     // must not force an exterior-capable side inside while rescuing its neighbour.
     let rescueDiagnostic = null,
@@ -1315,15 +1326,14 @@
       // exterior side label cannot attach at a vertex or on an extended carrier.
       const anchors = [],
         fractions = [0.5];
-      for (let step = 5; step <= 35; step += 5) fractions.push(0.5 - step / 100, 0.5 + step / 100);
-      for (let step = 1; step < 35; step++)
-        if (step % 5) fractions.push(0.5 - step / 100, 0.5 + step / 100);
+      for (let step = anchorStep; step <= 35; step += anchorStep)
+        fractions.push(0.5 - step / 100, 0.5 + step / 100);
       for (const fraction of fractions)
         if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
       return anchors.filter(Boolean);
     }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
-      const key = `${ordinarySignature}/${slots}/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const key = `${ordinarySignature}/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
       const baseLabel = entry.baseLabel || entry.label,
         label =
@@ -1334,11 +1344,28 @@
         height = (label.paperHeight ?? label.height) + 2 * boxSafety,
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
-        radial = pole(theta),
+        featureAngle = (() => {
+          const q = map(
+            samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
+          );
+          return Math.atan2(q.y, q.x);
+        })(),
+        angularDifference = Math.abs(
+          Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
+        );
+      if (angularDifference > Math.PI / 3) {
+        cache.set(key, null);
+        return null;
+      }
+      const radial = pole(theta),
         p = { x: radial.x * radius, y: radial.y * radius },
         box = labelBox(p, width, height);
       box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
+      if (boxDistance(chartBox, finiteFeatureFor(entry.label)) > leaderLimit + 1e-12) {
+        cache.set(key, null);
+        return null;
+      }
       let best = null;
       const rawAnchors = interiorAnchors(mapPath(entry.feature))
         .map(({ fraction, ...anchor }) => {
@@ -1351,7 +1378,7 @@
           };
         })
         .sort((a, b) => a.preference - b.preference || a.length - b.length);
-      const anchorKey = `anchors/${slots}/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const anchorKey = `anchors/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       let anchors = cache.get(anchorKey);
       if (!anchors) {
         anchors = [];
@@ -1367,11 +1394,21 @@
             carrierCrossings = 0;
           for (const [pathIndex, path] of finitePaths.entries()) {
             if (!leaderMayMeet(anchor, end, finiteBounds[pathIndex])) continue;
-            for (let i = 1; i < path.length; i++)
-              if (segmentsMeetBeyondOrigin(anchor, end, path[i - 1], path[i])) {
+            for (let i = 1; i < path.length; i++) {
+              const c = path[i - 1],
+                d = path[i];
+              if (
+                Math.max(anchor.x, end.x) < Math.min(c.x, d.x) ||
+                Math.min(anchor.x, end.x) > Math.max(c.x, d.x) ||
+                Math.max(anchor.y, end.y) < Math.min(c.y, d.y) ||
+                Math.min(anchor.y, end.y) > Math.max(c.y, d.y)
+              )
+                continue;
+              if (segmentsMeetBeyondOrigin(anchor, end, c, d)) {
                 forbidden = true;
                 break;
               }
+            }
             if (forbidden) break;
           }
           // Check the coordinates that TikZ actually receives. Rounding an anchor
@@ -1388,23 +1425,41 @@
           if (!forbidden)
             for (const [pathIndex, path] of finitePaths.entries()) {
               if (!leaderMayMeet(emittedAnchor, emittedEnd, finiteBounds[pathIndex])) continue;
-              for (let i = 1; i < path.length; i++)
+              for (let i = 1; i < path.length; i++) {
+                const c = path[i - 1],
+                  d = path[i];
                 if (
-                  segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, path[i - 1], path[i], 1e-7)
-                ) {
+                  Math.max(emittedAnchor.x, emittedEnd.x) < Math.min(c.x, d.x) ||
+                  Math.min(emittedAnchor.x, emittedEnd.x) > Math.max(c.x, d.x) ||
+                  Math.max(emittedAnchor.y, emittedEnd.y) < Math.min(c.y, d.y) ||
+                  Math.min(emittedAnchor.y, emittedEnd.y) > Math.max(c.y, d.y)
+                )
+                  continue;
+                if (segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, c, d, 1e-7)) {
                   forbidden = true;
                   break;
                 }
+              }
               if (forbidden) break;
             }
           if (forbidden) continue;
           for (const [pathIndex, path] of carriers.entries()) {
             if (!leaderMayMeet(anchor, end, carrierBounds[pathIndex])) continue;
-            for (let i = 1; i < path.length; i++)
-              if (segmentIntersection(anchor, end, path[i - 1], path[i])) {
+            for (let i = 1; i < path.length; i++) {
+              const c = path[i - 1],
+                d = path[i];
+              if (
+                Math.max(anchor.x, end.x) < Math.min(c.x, d.x) ||
+                Math.min(anchor.x, end.x) > Math.max(c.x, d.x) ||
+                Math.max(anchor.y, end.y) < Math.min(c.y, d.y) ||
+                Math.min(anchor.y, end.y) > Math.max(c.y, d.y)
+              )
+                continue;
+              if (segmentIntersection(anchor, end, c, d)) {
                 carrierCrossings++;
                 break;
               }
+            }
           }
           anchors.push({ anchor, end, length, preference, carrierCrossings });
         }
@@ -1574,8 +1629,9 @@
       ringBudget = 2000,
       ringExhausted = false;
     function findRingSolution(budget = 500, allowPermutations = false) {
-      for (const slotCount of [72, 144]) {
-        slots = slotCount;
+      for (const step of input.crossed ? [1] : [5, 1]) {
+        anchorStep = step;
+        slots = 144;
         ringExhausted = false;
         ringBudget = budget;
         for (const arcLimit of [4, 12, slots]) {
