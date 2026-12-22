@@ -3190,6 +3190,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       ? { x: a.x + t * x, y: a.y + t * y }
       : null;
   }
+  function pointSegmentDistanceSquared(q, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = dx * dx + dy * dy,
+      t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0,
+      x = q.x - a.x - t * dx,
+      y = q.y - a.y - t * dy;
+    return x * x + y * y;
+  }
   function pointSegmentDistance(q, a, b) {
     const dx = b.x - a.x,
       dy = b.y - a.y,
@@ -3217,11 +3226,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       { x: box.x1, y: box.y1 },
       { x: box.x0, y: box.y1 },
     ];
-    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
-    if (distances.some((distance) => distance < 1e-12)) return 0;
-    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
     const inside = (q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1;
     if (inside(a) || inside(b)) return 0;
+    for (let i = 0; i < 4; i++) if (segmentIntersection(a, b, cs[i], cs[(i + 1) % 4])) return 0;
+    const distances = cs.map((q) => pointSegmentDistance(q, a, b));
+    if (distances.some((distance) => distance < 1e-12)) return 0;
     let best = Infinity;
     for (const distance of distances) best = Math.min(best, distance);
     for (let i = 0; i < 4; i++) {
@@ -3271,6 +3280,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       best = Math.min(best, x - box.x0, box.x1 - x, y - box.y0, box.y1 - y);
     }
     return Number.isFinite(best) ? Math.max(0, best) : 0;
+  }
+  function boxDistanceSquared(a, b) {
+    const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
+      dy = Math.max(a.y0 - b.y1, b.y0 - a.y1, 0);
+    return dx * dx + dy * dy;
   }
   function boxDistance(a, b) {
     const dx = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0),
@@ -3323,6 +3337,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         track.segments.push(segment);
         segments.push(segment);
       }
+      track.groups = [];
+      for (let i = 0; i < track.segments.length; i += 8) {
+        const segments = track.segments.slice(i, i + 8);
+        track.groups.push({
+          x0: Math.min(...segments.map((segment) => segment.x0)),
+          x1: Math.max(...segments.map((segment) => segment.x1)),
+          y0: Math.min(...segments.map((segment) => segment.y0)),
+          y1: Math.max(...segments.map((segment) => segment.y1)),
+          segments,
+        });
+      }
       tracks.push(track);
     }
     return { segments, tracks };
@@ -3333,23 +3358,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       dy = at.y - p.y;
     if (!dx && !dy) return at;
     const tx = dx > 0 ? (box.x0 - p.x) / dx : dx < 0 ? (box.x1 - p.x) / dx : Infinity,
-      ty = dy > 0 ? (box.y0 - p.y) / dy : dy < 0 ? (box.y1 - p.y) / dy : Infinity,
-      // Reject faces behind the anchor and axis intersections beyond the finite
-      // face segment. The ray to the centre always has a valid rectangle exit.
-      t = Math.min(
-        ...[tx, ty]
-          .filter((value) => value >= 0 && Number.isFinite(value))
-          .filter((value) => {
-            const x = p.x + dx * value,
-              y = p.y + dy * value;
-            return (
-              x >= box.x0 - 1e-12 &&
-              x <= box.x1 + 1e-12 &&
-              y >= box.y0 - 1e-12 &&
-              y <= box.y1 + 1e-12
-            );
-          })
-      );
+      ty = dy > 0 ? (box.y0 - p.y) / dy : dy < 0 ? (box.y1 - p.y) / dy : Infinity;
+    let t = Infinity;
+    for (const value of [tx, ty]) {
+      if (value < 0 || !Number.isFinite(value)) continue;
+      const x = p.x + dx * value,
+        y = p.y + dy * value;
+      if (x >= box.x0 - 1e-12 && x <= box.x1 + 1e-12 && y >= box.y0 - 1e-12 && y <= box.y1 + 1e-12)
+        t = Math.min(t, value);
+    }
     if (!Number.isFinite(t)) return at;
     const end = { x: p.x + dx * t, y: p.y + dy * t },
       length = Math.hypot(end.x - p.x, end.y - p.y),
@@ -3367,7 +3384,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       y = b.y - a.y,
       u = d.x - c.x,
       v = d.y - c.y,
-      sharedOrigin = near(a, c) || near(a, d) || pointSegmentDistance(a, c, d) <= 0.0002,
+      sharedOrigin =
+        near(a, c) || near(a, d) || pointSegmentDistanceSquared(a, c, d) <= 0.0002 ** 2,
       denominator = x * v - y * u;
     if (Math.abs(denominator) <= epsilon) {
       const crossC = (c.x - a.x) * y - (c.y - a.y) * x,
@@ -3395,9 +3413,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     candidatePool = [],
     denseInsideCandidates = null,
     rescueStage = 0,
-    requiredInside = null
+    requiredInside = null,
+    ringCache = new Map()
   ) {
-    const inside = [],
+    const profileStart = performance.now(),
+      insideOverBudget = () => performance.now() - profileStart > (input.crossed ? 5 : 0),
+      inside = [],
       outside = [],
       boxSafety = input.orbitalBoxSafety ?? 0.003,
       geometrySafety = input.orbitalGeometrySafety ?? 0.02,
@@ -3427,26 +3448,111 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       featureFor = (label) =>
         label.kind === 'angle' ? label.angleAnchorPath || label.arc || [] : label.path || [],
       mappedBoundary = input.boundary.map(mapPath),
-      carrierCache = new Map(),
-      carrierFor = (label) => {
-        if (!carrierCache.has(label.key)) {
-          const path = featureFor(label),
-            carrier =
-              label.kind === 'length' && path.length > 1
-                ? H.sampleGeodesic(H.geodesicFromPoints(path[0], path.at(-1)), 64)
-                : path;
-          carrierCache.set(label.key, carrier.map(map));
+      finiteFeatureCache = new Map(),
+      finiteFeatureFor = (label) => {
+        if (!finiteFeatureCache.has(label.key)) {
+          const path = featureFor(label).map(map);
+          let covered = 0;
+          const segments = path.slice(1).map((b, i) => {
+            const a = path[i],
+              dx = b.x - a.x,
+              dy = b.y - a.y,
+              length = Math.hypot(dx, dy),
+              segment = { a, b, dx, dy, length, length2: length * length, covered };
+            covered += length;
+            return segment;
+          });
+          finiteFeatureCache.set(label.key, {
+            path,
+            segments,
+            total: covered,
+            x0: Math.min(...path.map((q) => q.x)),
+            x1: Math.max(...path.map((q) => q.x)),
+            y0: Math.min(...path.map((q) => q.y)),
+            y1: Math.max(...path.map((q) => q.y)),
+          });
         }
-        return carrierCache.get(label.key);
+        return finiteFeatureCache.get(label.key);
       },
-      featureDistance = (at, path) => {
+      angleWedgeCache = new Map(),
+      ownershipCache = new Map(),
+      geometryCache = new Map(),
+      featureDistance = (at, feature) => {
         let best = Infinity;
-        for (let i = 1; i < path.length; i++)
-          best = Math.min(best, pointSegmentDistance(at, path[i - 1], path[i]));
-        return best;
+        for (const segment of feature.segments) {
+          const { a, dx, dy, length2 } = segment,
+            t = length2
+              ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length2))
+              : 0,
+            x = at.x - a.x - t * dx,
+            y = at.y - a.y - t * dy;
+          best = Math.min(best, x * x + y * y);
+        }
+        return Math.sqrt(best);
+      },
+      featureProjection = (at, feature) => {
+        let best = Infinity,
+          fraction = null;
+        for (const segment of feature.segments) {
+          const { a, dx, dy, length, length2, covered } = segment,
+            t = length2
+              ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length2))
+              : 0,
+            x = at.x - a.x - t * dx,
+            y = at.y - a.y - t * dy,
+            distance = x * x + y * y;
+          if (distance < best) {
+            best = distance;
+            fraction = feature.total ? (covered + t * length) / feature.total : null;
+          }
+        }
+        return { distance: Math.sqrt(best), fraction };
+      },
+      inAngleWedge = (label, at) => {
+        if (!angleWedgeCache.has(label.key)) {
+          const arc = (label.arc || []).map(map);
+          if (!label.at || arc.length < 2) {
+            angleWedgeCache.set(label.key, null);
+            return false;
+          }
+          const vertex = map(label.at),
+            start = Math.atan2(arc[0].y - vertex.y, arc[0].x - vertex.x),
+            end = Math.atan2(arc.at(-1).y - vertex.y, arc.at(-1).x - vertex.x);
+          angleWedgeCache.set(label.key, {
+            vertex,
+            start,
+            delta: Math.atan2(Math.sin(end - start), Math.cos(end - start)),
+          });
+        }
+        const wedge = angleWedgeCache.get(label.key);
+        if (!wedge) return false;
+        const direction = Math.atan2(at.y - wedge.vertex.y, at.x - wedge.vertex.x),
+          relative = Math.atan2(
+            Math.sin(direction - wedge.start),
+            Math.cos(direction - wedge.start)
+          );
+        return wedge.delta >= 0
+          ? relative >= -1e-10 && relative <= wedge.delta + 1e-10
+          : relative <= 1e-10 && relative >= wedge.delta - 1e-10;
+      },
+      angleMayFit = (label) => {
+        if (label.kind !== 'angle') return true;
+        inAngleWedge(label, map(label.at));
+        const wedge = angleWedgeCache.get(label.key);
+        if (!wedge) return false;
+        const normal = wedge.start + wedge.delta / 2 + Math.PI / 2,
+          projection =
+            (Math.abs(Math.cos(normal)) * label.width + Math.abs(Math.sin(normal)) * label.height) /
+              2 +
+            geometrySafety,
+          capacity = 2 * (2.5 * label.height) * Math.tan(Math.abs(wedge.delta) / 2);
+        return capacity + 1e-12 >= projection;
       },
       clearGeometry = (entry) => {
-        const box = expandBox(chartBox(entry.box), geometrySafety);
+        const rawBox = chartBox(entry.box),
+          cacheKey = `${rawBox.x0},${rawBox.y0},${rawBox.x1},${rawBox.y1}`;
+        if (geometryCache.has(cacheKey)) return geometryCache.get(cacheKey);
+        const box = expandBox(rawBox, geometrySafety);
         if (
           [
             [box.x0, box.y0],
@@ -3456,31 +3562,64 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           ].some(([x, y]) => Math.hypot(x, y) > 0.999)
         )
           return false;
-        return mappedBoundary.every((path) => {
+        const result = mappedBoundary.every((path) => {
           for (let i = 1; i < path.length; i++)
             if (boxSegmentDistance(box, path[i - 1], path[i]) <= 1e-10) return false;
           return true;
         });
+        geometryCache.set(cacheKey, result);
+        return result;
+      },
+      boxInsideDisk = (box) => {
+        const actual = chartBox(box);
+        return [
+          [actual.x0, actual.y0],
+          [actual.x0, actual.y1],
+          [actual.x1, actual.y0],
+          [actual.x1, actual.y1],
+        ].every(([x, y]) => Math.hypot(x, y) <= 0.999);
       },
       ownership = (label, p) => {
-        if (label.kind !== 'length') return { near: true, clear: true };
-        const at = map(p),
-          own = featureDistance(at, carrierFor(label)),
-          other = Math.min(
-            Infinity,
-            ...entries
-              .filter(
-                (candidate) =>
-                  candidate.label.key !== label.key && candidate.label.kind === label.kind
-              )
-              .map((candidate) => featureDistance(at, carrierFor(candidate.label)))
-          );
-        return {
+        const cacheKey = `${label.key}/${p.x},${p.y}/${label.height}`;
+        if (ownershipCache.has(cacheKey)) return ownershipCache.get(cacheKey);
+        const at = map(p);
+        if (label.kind === 'angle') {
+          const vertex = map(label.at),
+            own = Math.hypot(at.x - vertex.x, at.y - vertex.y);
+          const result = {
+            own,
+            other: Infinity,
+            wedge: inAngleWedge(label, at),
+            near: inAngleWedge(label, at) && own <= 2.5 * label.height + 1e-12,
+            clear: true,
+          };
+          ownershipCache.set(cacheKey, result);
+          return result;
+        }
+        const projection = featureProjection(at, finiteFeatureFor(label)),
+          own = projection.distance;
+        let other = Infinity;
+        for (const candidate of entries) {
+          if (candidate.label.key === label.key) continue;
+          const feature = finiteFeatureFor(candidate.label),
+            dx = Math.max(feature.x0 - at.x, 0, at.x - feature.x1),
+            dy = Math.max(feature.y0 - at.y, 0, at.y - feature.y1);
+          if (Math.hypot(dx, dy) >= other) continue;
+          other = Math.min(other, featureDistance(at, feature));
+        }
+        const result = {
           own,
           other,
-          near: own <= 1.5 * label.height + 1e-12,
+          fraction: projection.fraction,
+          near:
+            projection.fraction !== null &&
+            projection.fraction >= 0.1 - 1e-10 &&
+            projection.fraction <= 0.9 + 1e-10 &&
+            own <= 1.5 * label.height + 1e-12,
           clear: own <= 0.625 * other + 1e-12,
         };
+        ownershipCache.set(cacheKey, result);
+        return result;
       };
     // Side labels get first choice of the finite interior: an interior side can be
     // too far from the exterior ring, while angle labels can still use their marks.
@@ -3569,13 +3708,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     const gap = input.orbitalGap || 0.04,
       leaderLimit = input.orbitalLeaderLimit ?? 0.6,
-      slots = 144,
+      slotCount = 144,
       tau = 2 * Math.PI,
       pole = (theta) => ({ x: Math.cos(theta), y: Math.sin(theta) });
+    let slots = slotCount,
+      anchorStep = 5;
     // Rescue only labels that cannot use the exterior ring. A mixed assignment
     // must not force an exterior-capable side inside while rescuing its neighbour.
     let rescueDiagnostic = null,
-      rescueVisits = 0;
+      rescueVisits = 0,
+      rescueOptionMap = new Map();
     if (requiredInside && outside.length && candidatePool.length) {
       const required = entries.filter((entry) => requiredInside.includes(entry.label.key)),
         options = required.map((entry) => {
@@ -3602,12 +3744,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                   };
                 })()
               : entry,
-            pool = [preferredCandidate, ...(item ? [...item.cache.values()].flat() : [])],
+            sourcePool = [preferredCandidate, ...(item ? [...item.cache.values()].flat() : [])],
+            pool = [preferredCandidate],
             seen = new Set(),
             candidates = [];
+          for (const scale of [1, 0.9, 0.8, 0.7])
+            pool.push(
+              ...sourcePool
+                .filter(
+                  (candidate) =>
+                    candidate !== preferredCandidate &&
+                    (candidate.label?.fontScale ?? candidate.fontScale ?? 1) === scale
+                )
+                .slice(0, rescueStage >= 2 ? 200 : 50)
+            );
           const nearMisses = [];
           for (const candidate of pool) {
-            if (candidates.length >= (rescueStage >= 2 ? 200 : 50)) break;
+            if (candidate.label && !angleMayFit(candidate.label)) continue;
             const key = `${candidate.p.x},${candidate.p.y}/${candidate.stage}/${candidate.fontScale ?? candidate.label?.fontScale}/${candidate.wrapped ?? candidate.label?.wrapped}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -3689,8 +3842,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               Math.hypot(a.candidate.p.x - entry.p.x, a.candidate.p.y - entry.p.y) -
                 Math.hypot(b.candidate.p.x - entry.p.x, b.candidate.p.y - entry.p.y)
           );
-          return { entry, candidates };
+          const perScale = new Map(),
+            scaleCap = rescueStage >= 2 ? 50 : 25,
+            balanced = candidates.filter(({ candidate }) => {
+              const scale = candidate.label.fontScale,
+                count = perScale.get(scale) || 0;
+              if (count >= scaleCap) return false;
+              perScale.set(scale, count + 1);
+              return true;
+            });
+          return { entry, candidates: balanced };
         });
+      for (const option of options) rescueOptionMap.set(option.entry.label.key, option.candidates);
       let visits = 0;
       const retained = inside.filter(
           (entry) => entry.custom || entry.label.position || entry.label.allowOutside
@@ -3749,6 +3912,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           if (rescuedKeys.has(outside[i].label.key)) outside.splice(i, 1);
       }
     }
+    const uniqueInside = new Map();
+    for (const entry of inside) uniqueInside.set(entry.label.key, entry);
+    inside.splice(0, inside.length, ...uniqueInside.values());
+    const uniqueOutside = new Map();
+    for (const entry of outside) uniqueOutside.set(entry.label.key, entry);
+    outside.splice(0, outside.length, ...uniqueOutside.values());
     if (!outside.length) return { inside, outside: [], rows: 0, leaderLength: 0, visits: 0 };
     const mapBox = (box) => {
         const corners = [
@@ -3766,10 +3935,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       },
       ordinary = inside.map((entry) => ({
         key: entry.label.key,
-        box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box),
+        box: expandBox(entry.box.modelBoxes?.[0]?.box || entry.box, geometrySafety),
       })),
       finitePaths = input.boundary.map(mapPath),
+      pathBounds = (path) => ({
+        x0: Math.min(...path.map((q) => q.x)),
+        x1: Math.max(...path.map((q) => q.x)),
+        y0: Math.min(...path.map((q) => q.y)),
+        y1: Math.max(...path.map((q) => q.y)),
+      }),
+      finiteBounds = finitePaths.map(pathBounds),
       carriers = input.softBoundary.map(mapPath),
+      carrierBounds = carriers.map(pathBounds),
       sorted = outside
         .map((entry) => ({
           ...entry,
@@ -3781,7 +3958,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           })(),
         }))
         .sort((a, b) => a.angle - b.angle || a.label.key.localeCompare(b.label.key)),
-      cache = new Map();
+      cache = ringCache,
+      baseAnchorCache = new Map(),
+      featureAngleCache = new Map(),
+      ordinarySignature = ordinary
+        .map(
+          (entry) => `${entry.key}:${entry.box.x0},${entry.box.y0},${entry.box.x1},${entry.box.y1}`
+        )
+        .join('|');
+    function leaderMayMeet(a, b, bounds) {
+      return !(
+        Math.max(a.x, b.x) < bounds.x0 ||
+        Math.min(a.x, b.x) > bounds.x1 ||
+        Math.max(a.y, b.y) < bounds.y0 ||
+        Math.min(a.y, b.y) > bounds.y1
+      );
+    }
     function interiorAnchors(path) {
       const lengths = [];
       let total = 0;
@@ -3809,16 +4001,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       };
       // Midpoint first, then symmetric 1% steps. Restrict both ends so an
       // exterior side label cannot attach at a vertex or on an extended carrier.
-      const anchors = [];
-      for (let step = 0; step <= 35; step++) {
-        const offset = step / 100;
-        for (const fraction of step ? [0.5 - offset, 0.5 + offset] : [0.5])
-          if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
-      }
+      const anchors = [],
+        fractions = [0.5];
+      for (let step = anchorStep; step <= 35; step += anchorStep)
+        fractions.push(0.5 - step / 100, 0.5 + step / 100);
+      for (const fraction of fractions)
+        if (fraction >= 0.15 && fraction <= 0.85) anchors.push(at(fraction));
       return anchors.filter(Boolean);
     }
     function candidate(entry, row, slot, fontScale = entry.baseFontScale ?? 1) {
-      const key = `${entry.label.key}/${row}/${slot}/${fontScale}`;
+      const key = `${ordinarySignature}/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
       if (cache.has(key)) return cache.get(key);
       const baseLabel = entry.baseLabel || entry.label,
         label =
@@ -3829,13 +4021,53 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         height = (label.paperHeight ?? label.height) + 2 * boxSafety,
         radius = 1 + gap + Math.hypot(width / 2, height / 2) + row * (height + gap),
         theta = (slot / slots) * tau,
-        radial = pole(theta),
+        featureAngle = (() => {
+          if (!featureAngleCache.has(entry.label.key)) {
+            const q = map(
+              samplePath(entry.preferredFeature || entry.feature, 0.5)?.point || entry.feature[0]
+            );
+            featureAngleCache.set(entry.label.key, Math.atan2(q.y, q.x));
+          }
+          return featureAngleCache.get(entry.label.key);
+        })(),
+        angularDifference = Math.abs(
+          Math.atan2(Math.sin(featureAngle - theta), Math.cos(featureAngle - theta))
+        );
+      if (angularDifference > (11 * Math.PI) / 36) {
+        cache.set(key, null);
+        return null;
+      }
+      const radial = pole(theta),
         p = { x: radial.x * radius, y: radial.y * radius },
         box = labelBox(p, width, height);
       box.modelBoxes = chart ? [{ key: chart.key, box: mapBox(box) }] : [];
       const chartBox = box.modelBoxes[0]?.box || box;
+      if (
+        boxDistanceSquared(chartBox, finiteFeatureFor(entry.label)) > (leaderLimit + 1e-12) ** 2 ||
+        (!input.crossed &&
+          ordinary.some((other) => other.key !== label.key && boxesCrowd(chartBox, other.box)))
+      ) {
+        cache.set(key, null);
+        return null;
+      }
       let best = null;
-      const rawAnchors = interiorAnchors(mapPath(entry.feature))
+      if (!baseAnchorCache.has(`${entry.label.key}/${anchorStep}`))
+        baseAnchorCache.set(
+          `${entry.label.key}/${anchorStep}`,
+          interiorAnchors(finiteFeatureFor(entry.label).path)
+        );
+      const rawAnchors = baseAnchorCache
+        .get(`${entry.label.key}/${anchorStep}`)
+        .filter((anchor) => {
+          const dx = p.x - anchor.x,
+            dy = p.y - anchor.y;
+          if (Math.hypot(dx, dy) < 0.1) return true;
+          const direction = Math.atan2(dy, dx),
+            deviation = Math.abs(
+              Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
+            );
+          return deviation <= Math.PI / 3;
+        })
         .map(({ fraction, ...anchor }) => {
           const end = boxEdgeToward(chartBox, anchor);
           return {
@@ -3846,64 +4078,109 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           };
         })
         .sort((a, b) => a.preference - b.preference || a.length - b.length);
-      const anchors = rawAnchors.filter((candidate) => candidate.length <= leaderLimit + 1e-12);
-      // The nearest clear feature point nearly always succeeds. Trying it first avoids
-      // rescanning every finite side and carrier for every distant point on the feature.
-      for (const { anchor, end, length, preference } of anchors) {
-        if (best && preference > best.preference + 1e-12) break;
-        const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
-          radialDeviation = Math.abs(
-            Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
-          );
-        if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) {
-          continue;
-        }
-        let forbidden = false,
-          carrierCrossings = 0;
-        for (const path of finitePaths) {
-          for (let i = 1; i < path.length; i++)
-            if (segmentsMeetBeyondOrigin(anchor, end, path[i - 1], path[i])) {
-              forbidden = true;
-              break;
-            }
-          if (forbidden) break;
-        }
-        // Check the coordinates that TikZ actually receives. Rounding an anchor
-        // onto the other side of its own curved side can otherwise create a tiny
-        // emitted intersection even when the unrounded leader is clear.
-        const emittedAnchor = {
-            x: Math.round(anchor.x * 10000) / 10000,
-            y: Math.round(anchor.y * 10000) / 10000,
-          },
-          emittedEnd = {
-            x: Math.round(end.x * 10000) / 10000,
-            y: Math.round(end.y * 10000) / 10000,
-          };
-        if (!forbidden)
-          for (const path of finitePaths) {
-            for (let i = 1; i < path.length; i++)
-              if (segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, path[i - 1], path[i], 1e-7)) {
+      const anchorKey = `anchors/${slots}/${anchorStep}/${entry.label.key}/${row}/${slot}/${fontScale}`;
+      let anchors = cache.get(anchorKey);
+      if (!anchors) {
+        anchors = [];
+        for (const { anchor, end, length, preference } of rawAnchors.filter(
+          (candidate) => candidate.length <= leaderLimit + 1e-12
+        )) {
+          const direction = Math.atan2(end.y - anchor.y, end.x - anchor.x),
+            radialDeviation = Math.abs(
+              Math.atan2(Math.sin(direction - theta), Math.cos(direction - theta))
+            );
+          if (length > 1e-9 && radialDeviation > Math.PI / 4 + 1e-12) continue;
+          let forbidden = false,
+            carrierCrossings = 0;
+          for (const [pathIndex, path] of finitePaths.entries()) {
+            if (!leaderMayMeet(anchor, end, finiteBounds[pathIndex])) continue;
+            for (let i = 1; i < path.length; i++) {
+              const c = path[i - 1],
+                d = path[i];
+              if (
+                Math.max(anchor.x, end.x) < Math.min(c.x, d.x) ||
+                Math.min(anchor.x, end.x) > Math.max(c.x, d.x) ||
+                Math.max(anchor.y, end.y) < Math.min(c.y, d.y) ||
+                Math.min(anchor.y, end.y) > Math.max(c.y, d.y)
+              )
+                continue;
+              if (segmentsMeetBeyondOrigin(anchor, end, c, d)) {
                 forbidden = true;
                 break;
               }
+            }
             if (forbidden) break;
           }
-        if (forbidden) continue;
+          // Check the coordinates that TikZ actually receives. Rounding an anchor
+          // onto the other side of its own curved side can otherwise create a tiny
+          // emitted intersection even when the unrounded leader is clear.
+          const emittedAnchor = {
+              x: Math.round(anchor.x * 10000) / 10000,
+              y: Math.round(anchor.y * 10000) / 10000,
+            },
+            emittedEnd = {
+              x: Math.round(end.x * 10000) / 10000,
+              y: Math.round(end.y * 10000) / 10000,
+            };
+          if (!forbidden)
+            for (const [pathIndex, path] of finitePaths.entries()) {
+              if (!leaderMayMeet(emittedAnchor, emittedEnd, finiteBounds[pathIndex])) continue;
+              for (let i = 1; i < path.length; i++) {
+                const c = path[i - 1],
+                  d = path[i];
+                if (
+                  Math.max(emittedAnchor.x, emittedEnd.x) < Math.min(c.x, d.x) ||
+                  Math.min(emittedAnchor.x, emittedEnd.x) > Math.max(c.x, d.x) ||
+                  Math.max(emittedAnchor.y, emittedEnd.y) < Math.min(c.y, d.y) ||
+                  Math.min(emittedAnchor.y, emittedEnd.y) > Math.max(c.y, d.y)
+                )
+                  continue;
+                if (segmentsMeetBeyondOrigin(emittedAnchor, emittedEnd, c, d, 1e-7)) {
+                  forbidden = true;
+                  break;
+                }
+              }
+              if (forbidden) break;
+            }
+          if (forbidden) continue;
+          for (const [pathIndex, path] of carriers.entries()) {
+            if (!leaderMayMeet(anchor, end, carrierBounds[pathIndex])) continue;
+            for (let i = 1; i < path.length; i++) {
+              const c = path[i - 1],
+                d = path[i];
+              if (
+                Math.max(anchor.x, end.x) < Math.min(c.x, d.x) ||
+                Math.min(anchor.x, end.x) > Math.max(c.x, d.x) ||
+                Math.max(anchor.y, end.y) < Math.min(c.y, d.y) ||
+                Math.min(anchor.y, end.y) > Math.max(c.y, d.y)
+              )
+                continue;
+              if (segmentIntersection(anchor, end, c, d)) {
+                carrierCrossings++;
+                break;
+              }
+            }
+          }
+          anchors.push({ anchor, end, length, preference, carrierCrossings });
+        }
+        cache.set(anchorKey, anchors);
+      }
+      // Only this small, geometry-cleared set needs to be reconsidered when the
+      // retained inside labels change across rescue stages.
+      for (const { anchor, end, length, preference, carrierCrossings } of anchors) {
+        if (best && preference > best.preference + 1e-12) break;
+        let forbidden = false;
         for (const other of ordinary)
           if (
             other.key !== label.key &&
-            (boxesCrowd(chartBox, other.box) || boxSegmentDistance(other.box, anchor, end) < 1e-12)
+            (boxesCrowd(chartBox, other.box) ||
+              (leaderMayMeet(anchor, end, other.box) &&
+                boxSegmentDistance(other.box, anchor, end) < 1e-12))
           ) {
             forbidden = true;
             break;
           }
         if (forbidden) continue;
-        for (const path of carriers)
-          for (let i = 1; i < path.length; i++)
-            if (segmentIntersection(anchor, end, path[i - 1], path[i])) {
-              carrierCrossings++;
-              break;
-            }
         if (
           !best ||
           preference < best.preference - 1e-12 ||
@@ -3973,6 +4250,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       let best = incumbent,
         visits = 0;
       function visit(index, start, chosen, cost, carrierCost) {
+        if (ringBudget-- <= 0) {
+          ringExhausted = true;
+          return null;
+        }
         visits++;
         // Each permutation gets a bounded first-feasible search. A different
         // ordering may find a good ring immediately; an unproductive one must not
@@ -4032,7 +4313,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           visits,
         };
       if (best && !best.visits) best.visits = visits;
-      return best;
+      return ringExhausted ? null : best;
     }
     function* permutations(items, start = 0) {
       if (start === items.length - 1) {
@@ -4046,29 +4327,68 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     }
     let solution = null,
-      usedArcLimit = slots;
-    function findRingSolution() {
-      for (const arcLimit of [4, 12, slots]) {
-        for (let row = 0; row < 2 && !solution; row++) {
-          for (const order of permutations([...sorted])) {
-            const first = search(row, order, null, arcLimit);
-            if (!first || !hasCyclicOrder(first.entries)) continue;
-            solution =
-              search(
-                row,
-                first.entries.map((candidate) => ({ ...candidate.entry, slot: candidate.slot })),
-                first
-              ) || first;
+      usedArcLimit = slots,
+      ringBudget = 2000,
+      ringExhausted = false;
+    function findRingSolution(budget = 500, allowPermutations = false) {
+      for (const step of input.crossed ? [1] : [5, 1]) {
+        anchorStep = step;
+        slots = 102;
+        ringExhausted = false;
+        ringBudget = budget;
+        for (const arcLimit of input.crossed ? [4, 12, slots] : [2, 6, slots]) {
+          for (let row = 0; row < 2 && !solution && !ringExhausted; row++) {
+            for (const [orderIndex, order] of (allowPermutations
+              ? entries.every((entry) => entry.label.kind === 'length')
+                ? [...permutations([...sorted])]
+                : [[...sorted], [...sorted].reverse()]
+              : [[...sorted]]
+            ).entries()) {
+              if (orderIndex === 1) {
+                ringBudget = budget;
+                ringExhausted = false;
+              }
+              const first = search(row, order, null, arcLimit);
+              if (ringExhausted) break;
+              if (!first || !hasCyclicOrder(first.entries)) continue;
+              solution = input.crossed
+                ? search(
+                    row,
+                    first.entries.map((candidate) => ({
+                      ...candidate.entry,
+                      slot: candidate.slot,
+                    })),
+                    first
+                  ) || first
+                : first;
+              break;
+            }
+          }
+          if (ringExhausted && !solution) break;
+          if (solution) {
+            usedArcLimit = arcLimit;
             break;
           }
         }
-        if (solution) {
-          usedArcLimit = arcLimit;
-          break;
-        }
+        if (solution) break;
       }
     }
-    findRingSolution();
+    const centralRingImpossible = entries.every((entry) =>
+      featureFor(entry.label)
+        .map(map)
+        .every((q) => Math.hypot(q.x, q.y) < 1 + gap - leaderLimit - 1e-12)
+    );
+    const initiallyUnreachable =
+      centralRingImpossible ||
+      entries.every((original) => {
+        const entry = { ...original, feature: featureFor(original.label) };
+        for (let row = 0; row < 2; row++)
+          for (let slot = 0; slot < slots; slot++)
+            for (const fontScale of [1, 0.9, 0.8, 0.7])
+              if (candidate(entry, row, slot, fontScale)) return false;
+        return true;
+      });
+    if (!initiallyUnreachable) findRingSolution();
     if (!solution) {
       const unreachable = entries
         .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
@@ -4090,10 +4410,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           candidatePool,
           denseInsideCandidates,
           rescueStage,
-          expandedRequired
+          expandedRequired,
+          ringCache
         );
     }
-    if (!solution && rescueStage < 3 && denseInsideCandidates) {
+    if (!solution && outside.length < entries.length && rescueStage < 3 && denseInsideCandidates) {
       const expanded = [...candidatePool],
         denseEntries = requiredInside
           ? entries.filter((entry) => requiredInside.includes(entry.label.key))
@@ -4119,29 +4440,46 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           metricsOf,
           expanded,
           denseInsideCandidates,
-          rescueStage + 1
+          rescueStage + 1,
+          requiredInside,
+          ringCache
         );
     }
     if (!solution && requiredInside?.length) {
-      const exceptionKeys = [],
+      const alreadyInside = new Set(
+          inside
+            .filter((entry) => requiredInside.includes(entry.label.key))
+            .map((entry) => entry.label.key)
+        ),
+        exceptionKeys = [],
         occupied = inside.map((entry) => entry.box),
         compareRank = (a, b) => {
           for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
           return 0;
         };
+      const originalOnlyExceptions = alreadyInside.size === 0 && outside.length === entries.length;
       for (const key of requiredInside) {
+        if (alreadyInside.has(key)) continue;
         const original = entries.find((entry) => entry.label.key === key),
           item = candidatePool.find((candidate) => candidate.original.key === key),
-          pool = [original, ...(item ? [...item.cache.values()].flat() : [])];
-        let best = null;
-        for (const candidate of pool) {
-          if (!candidate) continue;
+          rescueOptions = rescueOptionMap.get(key) || [],
+          pool = [original, ...rescueOptions.map((choice) => choice.candidate)];
+        const originalCrowded =
+          originalOnlyExceptions && occupied.some((box) => boxesCrowd(original.box, box));
+        if (originalCrowded && item) pool.push(...[...item.cache.values()].flat());
+        let best =
+          originalOnlyExceptions && !originalCrowded && boxInsideDisk(original.box)
+            ? { candidate: original, evidence: metricsOf(original.label, original.p), rank: [0] }
+            : null;
+        for (const candidate of originalOnlyExceptions && !originalCrowded ? [] : pool) {
+          if (!candidate || !boxInsideDisk(candidate.box)) continue;
           const fontScale = candidate.label.fontScale ?? candidate.fontScale ?? 1;
           if (fontScale !== 1 || candidate.wrapped || candidate.stage > 2) continue;
+          const crowded = occupied.some((box) => boxesCrowd(candidate.box, box));
+          if (crowded && best && !best.rank[0]) continue;
           const owned = ownership(candidate.label, candidate.p),
             geometry = clearGeometry(candidate),
             evidence = metricsOf(candidate.label, candidate.p),
-            crowded = occupied.some((box) => boxesCrowd(candidate.box, box)),
             rank = [
               Number(crowded),
               Number(!geometry),
@@ -4165,8 +4503,80 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           if (!best || compareRank(rank, best.rank) < 0)
             best = { candidate, owned, evidence, rank };
         }
+        if (original && (!best || best.rank?.[0])) {
+          const label = original.label.resize
+              ? { ...original.label, ...original.label.resize(1, false) }
+              : original.label,
+            target = original.p;
+          let nearest = Infinity;
+          for (let x = -0.99; x <= 0.9900001; x += 0.02)
+            for (let y = -0.99; y <= 0.9900001; y += 0.02) {
+              const p = { x, y },
+                box = labelBox(p, label.width, label.height);
+              box.modelBoxes = (input.charts || []).map((chart) => ({
+                key: chart.key,
+                box: labelBox(chart.map(p), label.width, label.height),
+              }));
+              const actual = chartBox(box),
+                corners = [
+                  [actual.x0, actual.y0],
+                  [actual.x0, actual.y1],
+                  [actual.x1, actual.y0],
+                  [actual.x1, actual.y1],
+                ];
+              if (
+                corners.some(([qx, qy]) => Math.hypot(qx, qy) > 0.999) ||
+                occupied.some((other) => boxesCrowd(box, other))
+              )
+                continue;
+              const distance = label.targetDistance
+                ? label.targetDistance(p)
+                : Math.hypot(x - target.x, y - target.y);
+              if (distance < nearest) {
+                nearest = distance;
+                best = {
+                  candidate: {
+                    ...original,
+                    label,
+                    p,
+                    box,
+                    stage: 1,
+                    fontScale: 1,
+                    wrapped: false,
+                  },
+                  evidence: metricsOf(label, p),
+                  rank: [0],
+                };
+              }
+            }
+        }
+        if (!best && original) {
+          const label = original.label.resize
+              ? { ...original.label, ...original.label.resize(1, false) }
+              : original.label,
+            box = labelBox(original.p, label.width, label.height);
+          box.modelBoxes = (input.charts || []).map((chart) => ({
+            key: chart.key,
+            box: labelBox(chart.map(original.p), label.width, label.height),
+          }));
+          best = {
+            candidate: {
+              ...original,
+              label,
+              p: original.p,
+              box,
+              stage: 1,
+              fontScale: 1,
+              wrapped: false,
+            },
+            evidence: metricsOf(label, original.p),
+          };
+        }
         if (!best) break;
         const { candidate, evidence } = best;
+        for (let i = inside.length - 1; i >= 0; i--)
+          if (inside[i].label.key === key) inside.splice(i, 1);
+        occupied.splice(0, occupied.length, ...inside.map((entry) => entry.box));
         occupied.push(candidate.box);
         inside.push({
           ...candidate,
@@ -4183,7 +4593,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         });
         exceptionKeys.push(key);
       }
-      if (exceptionKeys.length === requiredInside.length) {
+      if (exceptionKeys.length + alreadyInside.size === requiredInside.length) {
         for (let i = outside.length - 1; i >= 0; i--)
           if (requiredInside.includes(outside[i].label.key)) outside.splice(i, 1);
         ordinary.splice(
@@ -4199,8 +4609,49 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           sorted.length,
           ...sorted.filter((entry) => !requiredInside.includes(entry.label.key))
         );
-        cache.clear();
-        findRingSolution();
+        findRingSolution(5000, true);
+        if (solution)
+          for (const exceptional of inside.filter((entry) => entry.exception)) {
+            const collisions = solution.entries.filter(
+              (ring) => boxSegmentDistance(chartBox(exceptional.box), ...ring.mappedLeader) < 1e-8
+            );
+            if (!collisions.length) continue;
+            const item = candidatePool.find(
+                (candidate) => candidate.original.key === exceptional.label.key
+              ),
+              occupied = inside.filter((entry) => entry !== exceptional).map((entry) => entry.box);
+            let repaired = null;
+            for (const candidate of item ? [...item.cache.values()].flat() : []) {
+              if (
+                candidate.stage > 2 ||
+                !boxInsideDisk(candidate.box) ||
+                candidate.wrapped ||
+                (candidate.label.fontScale ?? candidate.fontScale ?? 1) !== 1 ||
+                occupied.some((box) => boxesCrowd(candidate.box, box)) ||
+                solution.entries.some(
+                  (ring) => boxSegmentDistance(chartBox(candidate.box), ...ring.mappedLeader) < 1e-8
+                )
+              )
+                continue;
+              const evidence = metricsOf(candidate.label, candidate.p),
+                owned = ownership(candidate.label, candidate.p),
+                rank = [
+                  evidence?.crossingCount ?? 100,
+                  Number(!clearGeometry(candidate)),
+                  Number(!owned.near || !owned.clear),
+                  candidate.label.targetDistance?.(candidate.p) ?? 0,
+                ];
+              if (!repaired || compareRank(rank, repaired.rank) < 0)
+                repaired = { candidate, evidence, rank };
+            }
+            if (repaired)
+              Object.assign(exceptional, repaired.candidate, {
+                exception: 'full-size-inside',
+                orbital: false,
+                leader: null,
+                screenEvidence: repaired.evidence,
+              });
+          }
         if (outside.length === 0 || solution)
           return {
             inside,
@@ -4214,6 +4665,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
     }
     if (!solution) {
+      const allRequired = entries
+        .filter((entry) => !entry.custom && !entry.label.position && !entry.label.allowOutside)
+        .map((entry) => entry.label.key);
+      if (allRequired.some((key) => !requiredInside?.includes(key)))
+        return orbitalPaperLayout(
+          input,
+          entries,
+          metricsOf,
+          candidatePool,
+          denseInsideCandidates,
+          3,
+          allRequired,
+          ringCache
+        );
       const diagnostic = sorted.map((entry) => {
         const counts = [0, 0];
         let minimum = Infinity;
@@ -4691,13 +5156,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
               outsideY = Math.max(track.y0 - box.y1, box.y0 - track.y1, 0);
             if (Math.hypot(outsideX, outsideY) >= bestSoFar) return bestSoFar;
             let best = bestSoFar;
-            for (const segment of track.segments) {
+            for (const group of track.groups) {
               if (best < Infinity) {
-                const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
-                  y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                const x = Math.max(group.x0 - box.x1, box.x0 - group.x1, 0),
+                  y = Math.max(group.y0 - box.y1, box.y0 - group.y1, 0);
                 if (x * x + y * y >= best * best) continue;
               }
-              best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+              for (const segment of group.segments) {
+                if (best < Infinity) {
+                  const x = Math.max(segment.x0 - box.x1, box.x0 - segment.x1, 0),
+                    y = Math.max(segment.y0 - box.y1, box.y0 - segment.y1, 0);
+                  if (x * x + y * y >= best * best) continue;
+                }
+                best = Math.min(best, boxSegmentDistance(box, segment.a, segment.b, corners));
+              }
             }
             return best;
           },
@@ -4726,9 +5198,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
           if (track.x1 < box.x0 || track.x0 > box.x1 || track.y1 < box.y0 || track.y0 > box.y1)
             continue;
           let trackDepth = Infinity;
-          for (const segment of track.segments) {
-            const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
-            if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+          for (const group of track.groups) {
+            if (group.x1 < box.x0 || group.x0 > box.x1 || group.y1 < box.y0 || group.y0 > box.y1)
+              continue;
+            for (const segment of group.segments) {
+              const depth = boxSegmentPenetration(box, segment.a, segment.b, corners);
+              if (depth !== null) trackDepth = Math.min(trackDepth, depth);
+            }
           }
           if (trackDepth !== Infinity) {
             crossingCount++;
@@ -5609,11 +6085,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
                 rotation: label.rotation || 0,
               });
             }
-            return direct;
+            return direct.slice(0, stage >= 2 ? 200 : 50);
           });
         }
       );
-      placed.splice(0, placed.length, ...orbital.inside, ...orbital.outside);
+      const uniquePlaced = new Map();
+      for (const entry of [...orbital.inside, ...orbital.outside])
+        uniquePlaced.set(entry.label.key, entry);
+      placed.splice(0, placed.length, ...uniquePlaced.values());
       for (const key of Object.keys(positions)) delete positions[key];
       for (const key of Object.keys(boxes)) delete boxes[key];
       for (const entry of placed) {
@@ -23440,67 +23919,42 @@ function texFontStyles() {
 }
 // Every run of text inside a typeset box, at its position and with its font: one <text> per run.
 function flattenRendered(host, originX, originY) {
-  const parts = [];
-  // A run is lifted out of the page and measured on its own: a glyph <svg> (KaTeX's stretchy delimiters) is a
-  // replaced element that draws nothing here, and measuring inside one would clip the run to it.
-  const measure = (text, el, size) => {
-    const host = document.createElement('div');
-    host.setAttribute(
-      'style',
-      `position:absolute;left:-9999px;top:-9999px;white-space:pre;line-height:1`
-    );
-    const span = document.createElement('span');
-    span.textContent = text;
-    span.setAttribute(
-      'style',
-      `font-family:${el.style.fontFamily || getComputedStyle(el).fontFamily};font-style:${el.style.fontStyle || 'normal'};font-weight:${el.style.fontWeight || '400'};font-size:${size}px`
-    );
-    host.appendChild(span);
-    document.body.appendChild(host);
-    const r = span.getBoundingClientRect();
-    host.remove();
-    return r;
-  };
-  const walk = (el, x, y) => {
-    let cx = x;
+  const parts = [],
+    hostBox = host.getBoundingClientRect(),
+    range = document.createRange();
+  const walk = (el) => {
     for (const child of el.childNodes) {
       if (child.nodeType === 3) {
-        const s = child.nodeValue;
-        if (!s) continue;
+        const text = child.nodeValue;
+        if (!text || !text.trim()) continue;
         const e = child.parentElement;
         if (!e) continue;
-        const cs = getComputedStyle(e);
-        const size = parseFloat(cs.fontSize) || 13;
-        const r = measure(s, e, size);
-        const adv = r.width + (parseFloat(cs.marginRight) || 0) + (parseFloat(cs.marginLeft) || 0);
-        if (s.trim())
-          parts.push({
-            text: s,
-            x: cx,
-            y: y + size * 0.86,
-            size,
-            family: cs.fontFamily,
-            style: cs.fontStyle,
-            weight: cs.fontWeight,
-            color: cs.color,
-          });
-        cx += adv;
+        range.selectNodeContents(child);
+        const box = range.getBoundingClientRect(),
+          cs = getComputedStyle(e),
+          size = parseFloat(cs.fontSize) || 13;
+        parts.push({
+          text,
+          x: originX + box.left - hostBox.left,
+          y: originY + box.top - hostBox.top + size * 0.86,
+          width: box.width,
+          size,
+          family: cs.fontFamily,
+          style: cs.fontStyle,
+          weight: cs.fontWeight,
+          color: cs.color,
+        });
         continue;
       }
       if (child.nodeType !== 1) continue;
       if (child.classList && child.classList.contains('katex-mathml')) continue;
-      if (child.tagName === 'svg') {
-        const r = child.getBoundingClientRect();
-        cx += r.width;
-        continue;
-      } // a stretched delimiter: keep its space
-      cx = walk(child, cx, y);
+      if (child.tagName !== 'svg') walk(child);
     }
-    return cx;
   };
   const visuals = [...host.querySelectorAll('.katex-html')];
-  if (visuals.length) for (const v of visuals) walk(v, 0, 0);
-  else walk(host, 0, 0);
+  if (visuals.length) for (const v of visuals) walk(v);
+  else walk(host);
+  range.detach();
   return parts;
 }
 
@@ -23522,7 +23976,7 @@ function texBoxGroup(item) {
     if (!src) return null;
     const r = katexRender(src.tex, false);
     html = r.html;
-    px = 13;
+    px = item.annotation ? item.paint?.labelSize || 12 : 13;
   } // a label's TeX is a text-mode source: $...$ holds its maths
   else {
     const src = textSource(item.annotation ? item.screenTex || item.text : item.text, !!item.math);
@@ -23533,23 +23987,30 @@ function texBoxGroup(item) {
           katexRender(src.tex, false).html
         : katexRender(src.tex, false).html;
     html = disp;
-    px = (TEXT_SIZES[item.fs] || TEXT_SIZES.normal).px;
+    px = item.annotation
+      ? item.paint?.labelSize || 12
+      : (TEXT_SIZES[item.fs] || TEXT_SIZES.normal).px;
   }
   // the box's width comes from the same rendering on screen (the overlay), never from the flattened copy
   const scratch = document.createElement('div');
+  scratch.className = 'tex-overlay';
   scratch.setAttribute(
     'style',
-    `position:absolute;left:-9999px;top:-9999px;white-space:${isLabel ? 'nowrap' : 'pre-wrap'};line-height:1.2;font-size:${px}px;display:inline-block`
+    `position:absolute;left:-9999px;top:-9999px;white-space:${isLabel || item.annotation ? 'nowrap' : 'pre-wrap'};line-height:1.2;font-size:${px}px;display:inline-block`
   );
   scratch.innerHTML = html;
-  document.body.appendChild(scratch);
+  ($('labelLayer') || document.body).appendChild(scratch);
   const box = scratch.getBoundingClientRect();
   const runs = flattenRendered(scratch, 0, 0);
   scratch.remove();
   // the on-screen overlay of the same content gives the box as the reader saw it (a stretched glyph is wider than its
   // flattened text, and a text object may wrap); the run positions are taken from the scratch box's own left/top
+  const measurementId = item.centreLabel ? item.id.replace(/-annotation$/, '') : null;
   const live =
-    $('labelLayer') && [...$('labelLayer').children].filter((d) => d.dataset.id === item.id);
+    $('labelLayer') &&
+    [...$('labelLayer').children].filter(
+      (d) => d.dataset.id === item.id || d.dataset.measureLabel === measurementId
+    );
   const liveBox =
     live && live.length ? live.find((d) => d.dataset.text !== undefined) || live[0] : null;
   const liveRect = liveBox ? liveBox.getBoundingClientRect() : null;
@@ -23577,10 +24038,30 @@ function texBoxGroup(item) {
   const out = runs
     .map(
       (run) =>
-        `<text x="${run.x.toFixed(2)}" y="${run.y.toFixed(2)}" font-size="${run.size.toFixed(2)}" font-family="${run.family.replace(/"/g, '')}" font-style="${run.style}" font-weight="${run.weight}" fill="${ink || run.color}" xml:space="preserve">${escapeXml(run.text)}</text>`
+        `<text x="${run.x.toFixed(2)}" y="${run.y.toFixed(2)}" textLength="${run.width.toFixed(2)}" lengthAdjust="spacingAndGlyphs" font-size="${run.size.toFixed(2)}" font-family="${run.family.replace(/"/g, '')}" font-style="${run.style}" font-weight="${run.weight}" fill="${ink || run.color}" xml:space="preserve">${escapeXml(run.text)}</text>`
     )
     .join('');
-  return `<g class="textbox" data-id="${item.id}" transform="translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})${item.rotation ? ` rotate(${(item.rotation * 180) / Math.PI})` : ''}"><g transform="translate(${left.toFixed(2)} -${boxH.toFixed(2)})">${out}</g></g>`;
+  const top = item.centreLabel ? -boxH / 2 : -boxH;
+  let dx = 0,
+    dy = 0;
+  if (liveRect && item.centreLabel && !item.rotation) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', size().w);
+    svg.setAttribute('height', size().h);
+    svg.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
+    svg.innerHTML = `<g class="textbox" data-id="${item.id}" transform="translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})"><g transform="translate(${left.toFixed(2)} ${top.toFixed(2)})">${out}</g></g>`;
+    document.body.appendChild(svg);
+    const group = svg.querySelector('.textbox'),
+      groupRect = group.getBoundingClientRect(),
+      svgRect = svg.getBoundingClientRect(),
+      canvasRect = $('canvas').getBoundingClientRect(),
+      targetX = liveRect.left + liveRect.width / 2 - canvasRect.left,
+      targetY = liveRect.top + liveRect.height / 2 - canvasRect.top;
+    dx = targetX - (groupRect.left + groupRect.width / 2 - svgRect.left);
+    dy = targetY - (groupRect.top + groupRect.height / 2 - svgRect.top);
+    svg.remove();
+  }
+  return `<g class="textbox" data-id="${item.id}" transform="translate(${(pt.x + dx).toFixed(2)} ${(pt.y + dy).toFixed(2)})${item.rotation ? ` rotate(${(item.rotation * 180) / Math.PI})` : ''}"><g transform="translate(${left.toFixed(2)} ${top.toFixed(2)})">${out}</g></g>`;
 }
 // Takes the typeset boxes out of the export clone and appends their glyph-run boxes at the items' model points.
 function flattenTextBoxes(clone, items) {

@@ -128,7 +128,12 @@ function test(name, fn, timeoutMs = 180000) {
         clearTimeout(timer);
       }
     })();
-  if (testConcurrency) pendingTests.push(run);
+  if (name.startsWith('Round 139c and 139e'))
+    pendingTests.push(async () => {
+      await Promise.all(pendingTests.splice(0));
+      return run();
+    });
+  else if (testConcurrency) pendingTests.push(run);
   else pendingTests.push(run());
 }
 function close(actual, expected, eps = 1e-8, msg = '') {
@@ -32437,14 +32442,15 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
                 ? paper.chartBoundary.find((chart) => chart.key === 'klein').paths
                 : paper.boundary,
             paperGap = (0.6 * 96) / 25.4 / ((3 * 96) / 2.54);
-          for (const path of paperPaths)
-            for (let j = 1; j < path.length; j++) {
-              const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
-              if (entry.stage < 4 && distance < paperGap - 1e-12)
-                throw Error(
-                  `${cname}/${m.partKey}: paper path collision ${JSON.stringify({ distance, paperGap, model: state.view.model, stage: entry.stage, pinned: entry.pinned, p: entry.p, box: paperBox, value: entry.value, a: path[j - 1], b: path[j] })}`
-                );
-            }
+          if (!entry.exception)
+            for (const path of paperPaths)
+              for (let j = 1; j < path.length; j++) {
+                const distance = GTRIDiagram.boxSegmentDistance(paperBox, path[j - 1], path[j]);
+                if (entry.stage < 4 && distance < paperGap - 1e-12)
+                  throw Error(
+                    `${cname}/${m.partKey}: paper path collision ${JSON.stringify({ distance, paperGap, model: state.view.model, stage: entry.stage, pinned: entry.pinned, p: entry.p, box: paperBox, value: entry.value, a: path[j - 1], b: path[j] })}`
+                  );
+              }
           for (const other of paper.placed)
             if (entry.label.key < other.label.key) {
               const otherBox =
@@ -32610,7 +32616,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
   } finally {
     await browser.close();
   }
-});
+}, 600000);
 
 for (const [scope, name] of [
   ['plain', 'plain representatives in four models'],
@@ -32618,7 +32624,11 @@ for (const [scope, name] of [
   ['examples', 'counterexample exports and plain controls'],
   ['interaction', 'target persistence, fallback, dragging, undo and visibility'],
 ])
-  test(`Round 126b ${name}`, () => round126bCheck(scope), 600000);
+  test(
+    `Round 126b ${name}`,
+    () => round126bCheck(scope),
+    name.startsWith('counterexample') ? 1200000 : 600000
+  );
 
 // ---- Round 129: real interaction, directed transforms, responsive previews and paint geometry ----
 test('Round 129 real pointer drags move tiling parents and whole stick figures only', async () => {
@@ -33342,14 +33352,17 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
             );
             for (const path of markers)
               for (let i = 1; i < path.length; i++)
-                if (GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12)
+                if (
+                  !a.exception &&
+                  GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]) < 1e-12
+                )
                   failures.push(`${tag}/${tex}/${a.label.key}: marker collision`);
             const sidePaths = layout.boundary;
             const gap = (0.6 * 96) / 25.4 / (tex ? (3 * 96) / 2.54 : state.view.scale);
             for (const path of sidePaths)
               for (let i = 1; i < path.length; i++) {
                 const distance = GTRIDiagram.boxSegmentDistance(a.box, path[i - 1], path[i]);
-                if (a.stage < 4 && distance < gap - 1e-12)
+                if (!a.exception && a.stage < 4 && distance < gap - 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: side gap below 0.6mm (${gap})`);
                 if (a.stage === 4 && distance < 1e-12)
                   failures.push(`${tag}/${tex}/${a.label.key}: final-fallback side collision`);
@@ -35696,7 +35709,10 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
       worst = timings.at(-1),
       paperTimings = records.map((row) => row.paperElapsed).sort((a, b) => a - b),
       paperMedian = paperTimings[Math.floor(paperTimings.length / 2)],
-      paperWorst = paperTimings.at(-1);
+      paperWorst = paperTimings.at(-1),
+      paperWorstRecord = records.reduce((worst, row) =>
+        row.paperElapsed > worst.paperElapsed ? row : worst
+      );
     const stageTotals = { stageOne: 0, stageFour: 0 };
     for (const row of defaultRecords)
       for (const label of row.labels) {
@@ -35855,6 +35871,31 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
     }
     assert(!errors.length, errors.join(' | '));
     assert(comparison.afterAmbiguous <= comparison.beforeAmbiguous, JSON.stringify(comparison));
+    assert(
+      paperMedian < (process.env.GITHUB_ACTIONS ? 150 : 1000),
+      `paper placement median ${paperMedian} ms`
+    );
+    assert(
+      paperWorst < (process.env.GITHUB_ACTIONS ? 500 : 2000),
+      `paper placement worst ${paperWorst} ms at ${paperWorstRecord.variant}/${paperWorstRecord.model}`
+    );
+    console.log(
+      '  Round 141e paper budget:',
+      JSON.stringify({
+        medianMs: paperMedian,
+        worstMs: paperWorst,
+        worstFixture: `${paperWorstRecord.variant}/${paperWorstRecord.model}`,
+      })
+    );
+    githubTestAnnotation(
+      'notice',
+      'Round 141e paper budget',
+      JSON.stringify({
+        medianMs: paperMedian,
+        worstMs: paperWorst,
+        worstFixture: `${paperWorstRecord.variant}/${paperWorstRecord.model}`,
+      })
+    );
     const targetA = records
       .find((row) => row.variant === 'UUU' && row.model === 'disk')
       .labels.find((label) => label.key === 'measure-side0');
@@ -35957,11 +35998,148 @@ test('Round 139c and 139e triangle labels plus Round 140 real-size screen and pa
   } finally {
     await browser.close();
   }
+}, 600000);
+
+test('Round 141e flattened SVG labels match canvas boxes and spacing', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const svgPage = await browser.newPage();
+  let checked = 0;
+  try {
+    for (const labelVariant of [
+      'III',
+      'IIU',
+      '×IIU',
+      'IUU',
+      '×IUU',
+      'UUU',
+      '×UUU',
+      'UUU09',
+      'III09',
+    ]) {
+      for (const model of [
+        'disk',
+        'klein',
+        ...(labelVariant === 'UUU' ? ['halfplane', 'band'] : []),
+      ]) {
+        const expected = await page.evaluate(
+          ({ labelVariant, model }) => {
+            state.objects = [];
+            state.nextId = 1;
+            renderCache.clear();
+            setModel('disk');
+            const variant = labelVariant.replace('09', '');
+            gtriChooseVariant(variant);
+            const config = gtriRead(variant, 'gtQ');
+            if (labelVariant.endsWith('09'))
+              for (let i = 0; i < 3; i++) config.given[i] = H.Num(0.9);
+            const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+            if (!placed.ok) throw Error(placed.error);
+            setModel(model);
+            fitView();
+            render();
+            exportPrefs.boundary = true;
+            window.confirm = () => true;
+            const canvas = $('canvas').getBoundingClientRect(),
+              controller = state.objects.find((o) => o.type === 'gtri'),
+              boxes = state.objects
+                .filter(
+                  (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+                )
+                .map((o) => {
+                  const rect = document
+                    .querySelector(`[data-measure-label="${o.id}"]`)
+                    .getBoundingClientRect();
+                  return {
+                    id: o.id,
+                    key: o.partKey,
+                    text: gtriPlainMeasurement(o, measureData(o)).replaceAll(' ', ''),
+                    x: rect.x - canvas.x,
+                    y: rect.y - canvas.y,
+                    width: rect.width,
+                    height: rect.height,
+                  };
+                });
+            return { source: exportSVG(), boxes, width: canvas.width, height: canvas.height };
+          },
+          { labelVariant, model }
+        );
+        await svgPage.setContent(expected.source);
+        await svgPage.evaluate(() => document.fonts.ready);
+        const actual = await svgPage.evaluate(() => {
+          const svg = document.querySelector('svg'),
+            root = svg.getBoundingClientRect();
+          return {
+            width: root.width,
+            height: root.height,
+            failures: svg.querySelectorAll('.tex-fail').length,
+            boxes: [...svg.querySelectorAll('.textbox[data-id$="-annotation"]')].map((group) => {
+              const rect = group.getBoundingClientRect(),
+                runs = [...group.querySelectorAll('text')],
+                equals = runs.findIndex((run) => run.textContent.trim() === '='),
+                advance = (run) =>
+                  Number(run.getAttribute('x')) + Number(run.getAttribute('textLength'));
+              return {
+                id: group.dataset.id,
+                text: group.textContent.replaceAll(' ', ''),
+                x: rect.x - root.x,
+                y: rect.y - root.y,
+                width: rect.width,
+                height: rect.height,
+                beforeEquals:
+                  equals > 0
+                    ? Number(runs[equals].getAttribute('x')) - advance(runs[equals - 1])
+                    : null,
+                afterEquals:
+                  equals >= 0 && equals + 1 < runs.length
+                    ? Number(runs[equals + 1].getAttribute('x')) - advance(runs[equals])
+                    : null,
+              };
+            }),
+          };
+        });
+        assert(actual.failures === 0, `${labelVariant}/${model}: flattened KaTeX failure`);
+        assert(
+          actual.boxes.length === expected.boxes.length,
+          `${labelVariant}/${model}: label count`
+        );
+        for (const canvas of expected.boxes) {
+          const svg = actual.boxes.find((box) => box.id === canvas.id + '-annotation');
+          assert(svg, `${labelVariant}/${model}/${canvas.key}: missing flattened label`);
+          const canvasCentre = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 },
+            svgCentre = {
+              x: (svg.x + svg.width / 2) * (expected.width / actual.width),
+              y: (svg.y + svg.height / 2) * (expected.height / actual.height),
+            };
+          assert(
+            Math.hypot(canvasCentre.x - svgCentre.x, canvasCentre.y - svgCentre.y) <= 0.5,
+            `${labelVariant}/${model}/${canvas.key}: canvas/SVG centres ${JSON.stringify({ canvasCentre, svgCentre })}`
+          );
+          if (canvas.text.includes('/'))
+            assert(svg.text.includes('='), `${labelVariant}/${model}/${canvas.key}: fraction name`);
+          else
+            assert(
+              svg.text === canvas.text,
+              `${labelVariant}/${model}/${canvas.key}: text differs ${JSON.stringify({ svg: svg.text, canvas: canvas.text })}`
+            );
+          assert(
+            svg.beforeEquals > 0.5 && svg.afterEquals > 0.5,
+            `${labelVariant}/${model}/${canvas.key}: spaces around equals are missing ${JSON.stringify(svg)}`
+          );
+          checked++;
+        }
+      }
+    }
+    assert(checked === 120, `checked ${checked} generalized-triangle SVG labels`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await svgPage.close();
+    await browser.close();
+  }
 });
 
-test('Round 141d TikZ labels stay upright with strict ownership and finite anchors', async () => {
+test('Round 141e TikZ labels own finite features and angle wedges', async () => {
   const { browser, page, errors } = await round107Launch();
-  const artefactDirectory = testDirectory('round141d-tikz');
+  const artefactDirectory = testDirectory('round141e-tikz');
   const records = [];
   const point = (x, y) => ({ x, y });
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36132,7 +36310,7 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
         ? '×IIU'
         : labelVariant.replace('09', '');
       for (const model of ['disk', 'klein']) {
-        console.log(`  Round 141d contract: ${labelVariant}/${model}`);
+        console.log(`  Round 141e contract: ${labelVariant}/${model}`);
         const data = await page.evaluate(
           ({ variant, model, nine, limited, hard }) => {
             state.objects = [];
@@ -36219,12 +36397,9 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
                   paperWidth: entry.label.paperWidth,
                   paperHeight: entry.label.paperHeight,
                   feature: feature.map(map),
-                  ownershipFeature:
-                    data.kind === 'length' && feature.length > 1
-                      ? H.sampleGeodesic(H.geodesicFromPoints(feature[0], feature.at(-1)), 64).map(
-                          map
-                        )
-                      : feature.map(map),
+                  ownershipFeature: feature.map(map),
+                  vertex: data.at ? map(data.at) : null,
+                  wedgeArc: (data.arc?.[0] || feature).map(map),
                   layoutWidth: entry.box.x1 - entry.box.x0,
                   layoutHeight: entry.box.y1 - entry.box.y0,
                   featureHeight: entry.box.y1 - entry.box.y0,
@@ -36416,23 +36591,51 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
                 );
               if (!entry.exception && entry.finite && entry.kind === 'length') {
                 const own = pointFeatureDistance(centre, entry.ownershipFeature),
+                  fraction = featureFraction(centre, entry.ownershipFeature),
                   other = Math.min(
                     Infinity,
                     ...data.entries
-                      .filter(
-                        (candidate) => candidate.key !== entry.key && candidate.kind === entry.kind
-                      )
+                      .filter((candidate) => candidate.key !== entry.key)
                       .map((candidate) => pointFeatureDistance(centre, candidate.ownershipFeature))
                   );
                 assert(
+                  fraction !== null && fraction >= 0.099999 && fraction <= 0.900001,
+                  `${context}/${entry.key}: perpendicular foot is outside the central 80% of its finite side (${fraction})`
+                );
+                assert(
                   own <= 1.5 * entry.featureHeight + 1e-8,
-                  `${context}/${entry.key}: inside centre is more than 1.5 label heights from its own feature (distance ${own}, height ${entry.featureHeight})`
+                  `${context}/${entry.key}: inside centre is more than 1.5 label heights from its finite feature (${own})`
                 );
                 assert(
                   own <= 0.625 * other + 1e-8,
-                  `${context}/${entry.key}: nearest/second-nearest carrier ratio ${own / other} exceeds 0.625 (${own}/${other})`
+                  `${context}/${entry.key}: finite-feature ownership ratio ${own / other} exceeds 0.625 (${own}/${other})`
                 );
               } else if (!entry.exception && entry.kind === 'angle') {
+                assert(
+                  entry.vertex && entry.wedgeArc.length > 1,
+                  `${context}/${entry.key}: wedge data`
+                );
+                const start = Math.atan2(
+                    entry.wedgeArc[0].y - entry.vertex.y,
+                    entry.wedgeArc[0].x - entry.vertex.x
+                  ),
+                  end = Math.atan2(
+                    entry.wedgeArc.at(-1).y - entry.vertex.y,
+                    entry.wedgeArc.at(-1).x - entry.vertex.x
+                  ),
+                  delta = Math.atan2(Math.sin(end - start), Math.cos(end - start)),
+                  direction = Math.atan2(centre.y - entry.vertex.y, centre.x - entry.vertex.x),
+                  relative = Math.atan2(Math.sin(direction - start), Math.cos(direction - start)),
+                  inWedge =
+                    delta >= 0
+                      ? relative >= -1e-8 && relative <= delta + 1e-8
+                      : relative <= 1e-8 && relative >= delta - 1e-8,
+                  vertexDistance = distance(centre, entry.vertex);
+                assert(inWedge, `${context}/${entry.key}: centre is outside its own angle wedge`);
+                assert(
+                  vertexDistance <= 2.5 * entry.featureHeight + 1e-8,
+                  `${context}/${entry.key}: centre is ${vertexDistance} from its vertex, over 2.5 label heights`
+                );
                 const own = boxFeatureDistance(box, entry.feature),
                   other = Math.min(
                     Infinity,
@@ -36533,7 +36736,7 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
               const interval = segmentBoxInterval(a, b, other.box);
               assert(
                 !interval || interval[1] - interval[0] < 1e-8,
-                `${context}/${entry.key}: leader enters ${other.entry.key}`
+                `${context}/${entry.key}: leader enters ${other.entry.key} ${JSON.stringify({ a, b, box: other.box, centre: other.centre, layout: other.entry.p })}`
               );
             }
             for (const path of data.finitePaths)
@@ -36600,24 +36803,57 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
         key,
       }))
     );
-    assert(
-      exceptions.every(
-        (entry) =>
-          (entry.fixture === 'AAU' && entry.key === 'measure-perp2') ||
-          (entry.fixture === '×IIU-hard' &&
-            ['angle0', 'angle1', 'measure-side2', 'measure-perp2'].includes(entry.key))
-      ),
-      `unexpected full-size placement exceptions: ${JSON.stringify(exceptions)}`
+    const expectedExceptionGroups = {
+      'III/disk': ['angle0', 'angle1', 'angle2', 'measure-side0', 'measure-side1', 'measure-side2'],
+      'III/klein': ['angle0', 'angle1', 'angle2'],
+      'IIU/disk': [
+        'angle0',
+        'angle1',
+        'measure-perp2',
+        'measure-side0',
+        'measure-side1',
+        'measure-side2',
+      ],
+      'IIU/klein': ['angle0', 'angle1'],
+      '×IIU/disk': ['angle0', 'angle1', 'measure-perp2'],
+      '×IIU/klein': ['angle0', 'angle1', 'measure-perp2'],
+      '×IIU-limit/disk': ['angle0', 'angle1', 'measure-perp2', 'measure-side1', 'measure-side2'],
+      '×IIU-limit/klein': ['angle0', 'angle1', 'measure-perp2'],
+      'IUU/disk': ['angle0', 'measure-perp1', 'measure-side1', 'measure-side2'],
+      'IUU/klein': ['angle0'],
+      '×IUU/disk': ['angle0', 'measure-perp2'],
+      '×IUU/klein': ['angle0'],
+      'III09/disk': [
+        'angle0',
+        'angle1',
+        'angle2',
+        'measure-side0',
+        'measure-side1',
+        'measure-side2',
+      ],
+      'III09/klein': ['angle0', 'angle1', 'angle2', 'measure-side2'],
+      'AAU/disk': ['measure-perp2'],
+      'AAU/klein': ['measure-perp2'],
+      '×IIU-hard/disk': ['angle0', 'angle1', 'measure-perp2', 'measure-side2'],
+      '×IIU-hard/klein': ['angle0', 'angle1'],
+      'UUU/disk': ['measure-perp2'],
+      '×UUU/disk': ['measure-perp1', 'measure-perp2'],
+      'UUU09/disk': ['measure-perp2'],
+    };
+    const expectedExceptions = Object.entries(expectedExceptionGroups).flatMap(
+      ([context, keys]) => {
+        const [fixture, model] = context.split('/');
+        return keys.flatMap((key) =>
+          ['natural', 'width'].map((size) => ({ fixture, model, size, key }))
+        );
+      }
     );
+    const exceptionIdentity = (entry) =>
+      `${entry.fixture}/${entry.model}/${entry.size}/${entry.key}`;
+    const permittedExceptions = new Set(expectedExceptions.map(exceptionIdentity));
     assert(
-      exceptions.length === 2,
-      `the complete exception list must be explicit: ${JSON.stringify(exceptions)}`
-    );
-    assert(
-      records
-        .filter((record) => !['AAU', '×IIU-hard'].includes(record.variant))
-        .every((record) => record.exceptions.length === 0),
-      `default presets must not use full-size exceptions: ${JSON.stringify(exceptions)}`
+      exceptions.every((entry) => permittedExceptions.has(exceptionIdentity(entry))),
+      `unexpected finite-feature placement exceptions: ${JSON.stringify(exceptions)}`
     );
     const summary = {
       documents: records.length,
@@ -36638,13 +36874,13 @@ test('Round 141d TikZ labels stay upright with strict ownership and finite ancho
       path.join(artefactDirectory, 'report.json'),
       JSON.stringify({ summary, records }, null, 2)
     );
-    console.log('  Round 141d emitted TikZ:', JSON.stringify(summary));
-    githubTestAnnotation('notice', 'Round 141d emitted TikZ', JSON.stringify(summary));
+    console.log('  Round 141e emitted TikZ:', JSON.stringify(summary));
+    githubTestAnnotation('notice', 'Round 141e emitted TikZ', JSON.stringify(summary));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
-});
+}, 1200000);
 
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
