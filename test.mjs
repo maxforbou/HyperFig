@@ -34449,13 +34449,9 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
     await page.click('#tab-selection');
     await page.waitForSelector('#inspector #tilingExtent');
     await page.selectOption('#inspector #tilingExtent', 'coronas');
-    await waitForInteraction(page);
-    assert(
-      await page.evaluate(
-        (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
-        exact.id
-      ),
-      'Select switches radius to the preserved two coronas'
+    await page.waitForFunction(
+      (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
+      exact.id
     );
     await page.click('#undoBtn');
     await page.waitForFunction(
