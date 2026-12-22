@@ -130,7 +130,7 @@ function test(name, fn, timeoutMs = 180000) {
     })();
   if (name.startsWith('Round 139c and 139e'))
     pendingTests.push(async () => {
-      await Promise.all(pendingTests.splice(0));
+      await Promise.all(pendingTests.splice(0).map((task) => task()));
       return run();
     });
   else if (testConcurrency) pendingTests.push(run);

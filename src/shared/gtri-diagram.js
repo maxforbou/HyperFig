@@ -1451,7 +1451,15 @@
       const geometryBox = expandBox(chartBox, geometrySafety),
         boxHitsGeometry =
           input.allOutside &&
-          finitePaths.some((path) => {
+          finitePaths.some((path, pathIndex) => {
+            const bounds = finiteBounds[pathIndex];
+            if (
+              geometryBox.x1 < bounds.x0 ||
+              geometryBox.x0 > bounds.x1 ||
+              geometryBox.y1 < bounds.y0 ||
+              geometryBox.y0 > bounds.y1
+            )
+              return false;
             for (let i = 1; i < path.length; i++)
               if (boxSegmentDistance(geometryBox, path[i - 1], path[i]) <= 1e-10) return true;
             return false;
