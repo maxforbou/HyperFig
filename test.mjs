@@ -34063,7 +34063,11 @@ for (const { P, Q, R, regular, family } of [
         }
         timings.sort((a, b) => a - b);
         samples.push(timings[1]);
-        assert(timings[1] < 150, `${family}: default-radius median ${JSON.stringify(timings)} ms`);
+        const medianLimit = process.env.CI ? 250 : 150;
+        assert(
+          timings[1] < medianLimit,
+          `${family}: default-radius median ${JSON.stringify(timings)} ms`
+        );
       }
       const root = H.triangleTilingCoronas(P, Q, R, 1, false).polygonLayers[0][0],
         tileRadius = H.coronaRadiusCircumradius(root),
