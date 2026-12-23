@@ -1,5 +1,5 @@
 // ==== EXPORT (pure, Node-testable) ====
-const HYPERFIG_VERSION = '1.0.0';
+const HYPERFIG_VERSION = '1.1.0';
 const HYPERFIG_VERSION_LABEL = 'HyperFig ' + HYPERFIG_VERSION;
 function latexExtra(latex, key) {
   const value = latex && latex[key];

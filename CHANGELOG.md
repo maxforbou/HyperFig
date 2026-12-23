@@ -6,6 +6,12 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+Generalized-triangle labels stay inside a triangle when they fit and otherwise sit on a ring just outside it,
+with short leaders and, in exports, a background box. Tilings can be bounded by a hyperbolic radius and draw much
+faster. The models are ordered Disk, Half-plane, Band, Klein.
+
 ### Changed
 
 - Model selectors and the M shortcut now list Disk, Half-plane, Band and Klein, keeping the three conformal models together and the projective model last. Saved scenes retain their stored model unchanged.
@@ -321,6 +327,7 @@ review preceded it.
 - Added hyperbolic distance, angle, and area measurements linked to original objects.
 - Made the app run without a server or network access and included a geometry test suite.
 
-[Unreleased]: https://github.com/maxforbou/HyperFig/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/maxforbou/HyperFig/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/maxforbou/HyperFig/releases/tag/v1.1.0
 [1.0.0]: https://github.com/maxforbou/HyperFig/releases/tag/v1.0.0
 [0.9.0]: https://github.com/maxforbou/HyperFig/releases/tag/v0.9.0
