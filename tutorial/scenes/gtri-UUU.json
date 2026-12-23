@@ -1,0 +1,1216 @@
+{
+  "version": 1,
+  "orientedGeodesics": true,
+  "name": "Untitled",
+  "objects": [
+    {
+      "id": "o1",
+      "type": "gtri",
+      "label": "Generalized triangle UUU",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "variant": "UUU",
+      "crossed": false,
+      "base": "UUU",
+      "ideal": [],
+      "internal": "UUU",
+      "given": [
+        {
+          "k": "rat",
+          "n": "9",
+          "d": "10"
+        },
+        {
+          "k": "rat",
+          "n": "9",
+          "d": "10"
+        },
+        {
+          "k": "rat",
+          "n": "9",
+          "d": "10"
+        },
+        null,
+        null,
+        null
+      ],
+      "solutionIndex": 0,
+      "solutions": [
+        {
+          "pattern": {
+            "name": "UUU",
+            "types": [
+              "U",
+              "U",
+              "U"
+            ],
+            "ideal": 0,
+            "dof": 3,
+            "crossable": true
+          },
+          "crossed": false,
+          "type": "plain",
+          "gramCrossed": false,
+          "plainVertices": [
+            0.9,
+            0.9,
+            0.9
+          ],
+          "vertices": [
+            0.9,
+            0.9,
+            0.9
+          ],
+          "sides": [
+            1.8661394849740132,
+            1.8661394849740132,
+            1.8661394849740132
+          ],
+          "signedSides": [
+            1.8661394849740132,
+            1.8661394849740132,
+            1.8661394849740132
+          ],
+          "quantities": [
+            0.9,
+            0.9,
+            0.9,
+            1.8661394849740132,
+            1.8661394849740132,
+            1.8661394849740132
+          ],
+          "crossingVertex": null,
+          "middle": null,
+          "detG": -11.04757365205221
+        }
+      ],
+      "transform": {
+        "a": {
+          "x": 1,
+          "y": 0
+        },
+        "b": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "solution": {
+        "pattern": {
+          "name": "UUU",
+          "types": [
+            "U",
+            "U",
+            "U"
+          ],
+          "ideal": 0,
+          "dof": 3,
+          "crossable": true
+        },
+        "crossed": false,
+        "type": "plain",
+        "gramCrossed": false,
+        "plainVertices": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "vertices": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "sides": [
+          1.8661394849740132,
+          1.8661394849740132,
+          1.8661394849740132
+        ],
+        "signedSides": [
+          1.8661394849740132,
+          1.8661394849740132,
+          1.8661394849740132
+        ],
+        "quantities": [
+          0.9,
+          0.9,
+          0.9,
+          1.8661394849740132,
+          1.8661394849740132,
+          1.8661394849740132
+        ],
+        "crossingVertex": null,
+        "middle": null,
+        "detG": -11.04757365205221
+      }
+    },
+    {
+      "id": "o2",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g0a",
+      "x": {
+        "k": "num",
+        "v": 0.9288940338885698
+      },
+      "y": {
+        "k": "num",
+        "v": 0.37034561399619736
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g0a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o3",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g0b",
+      "x": {
+        "k": "num",
+        "v": 0.14371830704343225
+      },
+      "y": {
+        "k": "num",
+        "v": -0.9896186377694034
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g0b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o4",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o2",
+        "o3"
+      ],
+      "key": "g0",
+      "groupId": "o1",
+      "partKey": "g0",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o5",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g1a",
+      "x": {
+        "k": "num",
+        "v": -0.14371830704343225
+      },
+      "y": {
+        "k": "num",
+        "v": -0.9896186377694034
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g1a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o6",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g1b",
+      "x": {
+        "k": "num",
+        "v": -0.9288940338885698
+      },
+      "y": {
+        "k": "num",
+        "v": 0.37034561399619736
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g1b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o7",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o5",
+        "o6"
+      ],
+      "key": "g1",
+      "groupId": "o1",
+      "partKey": "g1",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o8",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g2a",
+      "x": {
+        "k": "num",
+        "v": -0.7851757268451377
+      },
+      "y": {
+        "k": "num",
+        "v": 0.6192730237732059
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g2a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o9",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "g2b",
+      "x": {
+        "k": "num",
+        "v": 0.7851757268451377
+      },
+      "y": {
+        "k": "num",
+        "v": 0.6192730237732059
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "g2b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o10",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o8",
+        "o9"
+      ],
+      "key": "g2",
+      "groupId": "o1",
+      "partKey": "g2",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o11",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp0a",
+      "x": {
+        "k": "num",
+        "v": -0.4042240887194681
+      },
+      "y": {
+        "k": "num",
+        "v": 0.9146599838731964
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp0a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o12",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp0b",
+      "x": {
+        "k": "num",
+        "v": -0.994230826218987
+      },
+      "y": {
+        "k": "num",
+        "v": -0.10726166228392381
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp0b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o13",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o11",
+        "o12"
+      ],
+      "key": "perp0",
+      "groupId": "o1",
+      "partKey": "perp0",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o14",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot01",
+      "x": {
+        "k": "num",
+        "v": -0.5366313539131146
+      },
+      "y": {
+        "k": "num",
+        "v": 0.12256315529151582
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot01",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o15",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot02",
+      "x": {
+        "k": "num",
+        "v": -0.37445848300698703
+      },
+      "y": {
+        "k": "num",
+        "v": 0.4034548073102369
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot02",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o16",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp1a",
+      "x": {
+        "k": "num",
+        "v": 0.994230826218987
+      },
+      "y": {
+        "k": "num",
+        "v": -0.10726166228392381
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp1a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o17",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp1b",
+      "x": {
+        "k": "num",
+        "v": 0.4042240887194681
+      },
+      "y": {
+        "k": "num",
+        "v": 0.9146599838731964
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp1b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o18",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o16",
+        "o17"
+      ],
+      "key": "perp1",
+      "groupId": "o1",
+      "partKey": "perp1",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o19",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot10",
+      "x": {
+        "k": "num",
+        "v": 0.5366313539131146
+      },
+      "y": {
+        "k": "num",
+        "v": 0.12256315529151582
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot10",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o20",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot12",
+      "x": {
+        "k": "num",
+        "v": 0.37445848300698703
+      },
+      "y": {
+        "k": "num",
+        "v": 0.4034548073102369
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot12",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o21",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp2a",
+      "x": {
+        "k": "num",
+        "v": -0.5900067374995188
+      },
+      "y": {
+        "k": "num",
+        "v": -0.8073983215892723
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp2a",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o22",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "perp2b",
+      "x": {
+        "k": "num",
+        "v": 0.5900067374995188
+      },
+      "y": {
+        "k": "num",
+        "v": -0.8073983215892723
+      },
+      "ideal": true,
+      "groupId": "o1",
+      "partKey": "perp2b",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o23",
+      "type": "geodesic",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "construction",
+      "parents": [
+        "o21",
+        "o22"
+      ],
+      "key": "perp2",
+      "groupId": "o1",
+      "partKey": "perp2",
+      "directedPtoQ": true
+    },
+    {
+      "id": "o24",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot20",
+      "x": {
+        "k": "num",
+        "v": 0.16217287090612742
+      },
+      "y": {
+        "k": "num",
+        "v": -0.5260179626017527
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot20",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o25",
+      "type": "point",
+      "label": "",
+      "visible": false,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "key": "foot21",
+      "x": {
+        "k": "num",
+        "v": -0.16217287090612742
+      },
+      "y": {
+        "k": "num",
+        "v": -0.5260179626017527
+      },
+      "ideal": false,
+      "groupId": "o1",
+      "partKey": "foot21",
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o26",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o4",
+        "o24",
+        "o19"
+      ],
+      "key": "side0",
+      "groupId": "o1",
+      "partKey": "side0"
+    },
+    {
+      "id": "o27",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o26"
+      ],
+      "key": "measure-side0",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "a",
+      "groupId": "o1",
+      "partKey": "measure-side0"
+    },
+    {
+      "id": "o28",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o13",
+        "o14",
+        "o15"
+      ],
+      "key": "perp-side0",
+      "groupId": "o1",
+      "partKey": "perp-side0"
+    },
+    {
+      "id": "o29",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o28"
+      ],
+      "key": "measure-perp0",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "α",
+      "groupId": "o1",
+      "partKey": "measure-perp0"
+    },
+    {
+      "id": "o30",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o13",
+        "o7"
+      ],
+      "key": "right-angle-0-1",
+      "mode": "angle",
+      "geoFoot": {
+        "x": -0.5366313539131146,
+        "y": 0.12256315529151582
+      },
+      "geoLegTargets": [
+        {
+          "x": -0.37445848300698703,
+          "y": 0.4034548073102369
+        },
+        {
+          "x": -0.16217287090612742,
+          "y": -0.5260179626017527
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-0-1"
+    },
+    {
+      "id": "o31",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o13",
+        "o10"
+      ],
+      "key": "right-angle-0-2",
+      "mode": "angle",
+      "geoFoot": {
+        "x": -0.37445848300698703,
+        "y": 0.4034548073102369
+      },
+      "geoLegTargets": [
+        {
+          "x": -0.5366313539131146,
+          "y": 0.12256315529151582
+        },
+        {
+          "x": 0.37445848300698703,
+          "y": 0.4034548073102369
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-0-2"
+    },
+    {
+      "id": "o32",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o7",
+        "o14",
+        "o25"
+      ],
+      "key": "side1",
+      "groupId": "o1",
+      "partKey": "side1"
+    },
+    {
+      "id": "o33",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o32"
+      ],
+      "key": "measure-side1",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "b",
+      "groupId": "o1",
+      "partKey": "measure-side1"
+    },
+    {
+      "id": "o34",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o18",
+        "o19",
+        "o20"
+      ],
+      "key": "perp-side1",
+      "groupId": "o1",
+      "partKey": "perp-side1"
+    },
+    {
+      "id": "o35",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o34"
+      ],
+      "key": "measure-perp1",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "β",
+      "groupId": "o1",
+      "partKey": "measure-perp1"
+    },
+    {
+      "id": "o36",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o18",
+        "o4"
+      ],
+      "key": "right-angle-1-0",
+      "mode": "angle",
+      "geoFoot": {
+        "x": 0.5366313539131146,
+        "y": 0.12256315529151582
+      },
+      "geoLegTargets": [
+        {
+          "x": 0.37445848300698703,
+          "y": 0.4034548073102369
+        },
+        {
+          "x": 0.16217287090612742,
+          "y": -0.5260179626017527
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-1-0"
+    },
+    {
+      "id": "o37",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o18",
+        "o10"
+      ],
+      "key": "right-angle-1-2",
+      "mode": "angle",
+      "geoFoot": {
+        "x": 0.37445848300698703,
+        "y": 0.4034548073102369
+      },
+      "geoLegTargets": [
+        {
+          "x": 0.5366313539131146,
+          "y": 0.12256315529151582
+        },
+        {
+          "x": -0.37445848300698703,
+          "y": 0.4034548073102369
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-1-2"
+    },
+    {
+      "id": "o38",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o10",
+        "o20",
+        "o15"
+      ],
+      "key": "side2",
+      "groupId": "o1",
+      "partKey": "side2"
+    },
+    {
+      "id": "o39",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o38"
+      ],
+      "key": "measure-side2",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "c",
+      "groupId": "o1",
+      "partKey": "measure-side2"
+    },
+    {
+      "id": "o40",
+      "type": "arc",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o23",
+        "o24",
+        "o25"
+      ],
+      "key": "perp-side2",
+      "groupId": "o1",
+      "partKey": "perp-side2"
+    },
+    {
+      "id": "o41",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o40"
+      ],
+      "key": "measure-perp2",
+      "mode": "length",
+      "show": true,
+      "annotateName": true,
+      "gtriName": "γ",
+      "groupId": "o1",
+      "partKey": "measure-perp2"
+    },
+    {
+      "id": "o42",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o23",
+        "o4"
+      ],
+      "key": "right-angle-2-0",
+      "mode": "angle",
+      "geoFoot": {
+        "x": 0.16217287090612742,
+        "y": -0.5260179626017527
+      },
+      "geoLegTargets": [
+        {
+          "x": -0.16217287090612742,
+          "y": -0.5260179626017527
+        },
+        {
+          "x": 0.5366313539131146,
+          "y": 0.12256315529151582
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-2-0"
+    },
+    {
+      "id": "o43",
+      "type": "rightAngleMarker",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o23",
+        "o7"
+      ],
+      "key": "right-angle-2-1",
+      "mode": "angle",
+      "geoFoot": {
+        "x": -0.16217287090612742,
+        "y": -0.5260179626017527
+      },
+      "geoLegTargets": [
+        {
+          "x": 0.16217287090612742,
+          "y": -0.5260179626017527
+        },
+        {
+          "x": -0.5366313539131146,
+          "y": 0.12256315529151582
+        }
+      ],
+      "show": true,
+      "annotateName": false,
+      "groupId": "o1",
+      "partKey": "right-angle-2-1"
+    },
+    {
+      "id": "o44",
+      "type": "polygon",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o24",
+        "o19",
+        "o20",
+        "o15",
+        "o14",
+        "o25"
+      ],
+      "key": "area",
+      "override": {
+        "fill": "light",
+        "fillOpacity": 0.12
+      },
+      "gtriCrossed": false,
+      "groupId": "o1",
+      "partKey": "area"
+    }
+  ],
+  "parameters": [],
+  "nextId": 45,
+  "activeLayer": "Layer 1",
+  "layers": [
+    {
+      "name": "Layer 1",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "styles": {
+    "label": "Plain",
+    "bg": "#ffffff",
+    "palette": [
+      "black",
+      "red",
+      "blue",
+      "green!60!black",
+      "orange",
+      "violet",
+      "gray",
+      "white"
+    ],
+    "styles": {
+      "main": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.12,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "construction": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "accent": {
+        "color": "black",
+        "width": 0.8,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "measure": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "measurement": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.08,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 12,
+        "labelVisible": true,
+        "arcRadius": 6
+      }
+    }
+  },
+  "view": {
+    "model": "disk",
+    "cx": 0,
+    "cy": 0,
+    "scale": 300
+  },
+  "grid": "none",
+  "gridStep": 0.25,
+  "snap": true,
+  "angleSnap": 0,
+  "decimals": 2,
+  "angleUnit": "radians",
+  "theme": "light",
+  "valueLabels": "exact",
+  "latex": {
+    "preamble": "",
+    "macros": ""
+  },
+  "dirty": false,
+  "format": "HyperFig"
+}

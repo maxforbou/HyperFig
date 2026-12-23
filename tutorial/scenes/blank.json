@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "orientedGeodesics": true,
+  "name": "Untitled",
+  "objects": [],
+  "parameters": [],
+  "nextId": 1,
+  "activeLayer": "Layer 1",
+  "layers": [
+    {
+      "name": "Layer 1",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "styles": {
+    "label": "Plain",
+    "bg": "#ffffff",
+    "palette": [
+      "black",
+      "red",
+      "blue",
+      "green!60!black",
+      "orange",
+      "violet",
+      "gray",
+      "white"
+    ],
+    "styles": {
+      "main": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.12,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "construction": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "accent": {
+        "color": "black",
+        "width": 0.8,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "measure": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "measurement": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.08,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 12,
+        "labelVisible": true,
+        "arcRadius": 6
+      }
+    }
+  },
+  "view": {
+    "model": "disk",
+    "cx": 0,
+    "cy": 0,
+    "scale": 300
+  },
+  "grid": "none",
+  "gridStep": 0.25,
+  "snap": true,
+  "angleSnap": 0,
+  "decimals": 2,
+  "angleUnit": "radians",
+  "theme": "light",
+  "valueLabels": "exact",
+  "latex": {
+    "preamble": "",
+    "macros": ""
+  },
+  "dirty": false,
+  "format": "HyperFig"
+}

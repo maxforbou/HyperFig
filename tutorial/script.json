@@ -1,0 +1,251 @@
+{
+  "voiceA": "en_US-lessac-medium",
+  "voiceB": "en_GB-alan-medium",
+  "scenes": [
+    {
+      "id": 1,
+      "slug": "opening",
+      "start": "tiling-237",
+      "caption": "maxforbou.github.io/HyperFig",
+      "narration": [
+        "HyperFig draws exact figures in the hyperbolic plane and exports them to TikZ or SVG. It is one HTML file. It runs in your browser, offline, with nothing to install."
+      ],
+      "checks": [
+        {
+          "file": "tiling-237",
+          "prepare": "tiling",
+          "selectors": [
+            "#modelDisk",
+            "[data-tool=\"tiling\"]",
+            "#triRadius",
+            "#triPlaceCentre"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "slug": "points",
+      "start": "blank",
+      "caption": "Point (P) · Segment (J) · Measure",
+      "narration": [
+        "Place a few points and join them by geodesic segments. Measurements stay attached: drag a vertex, and the angles, lengths and area follow. Values can be typed exactly, as expressions like arc cosh of two, or pi over three."
+      ],
+      "checks": [
+        {
+          "file": "blank",
+          "selectors": [
+            "[data-tool=\"point\"]",
+            "[data-tool=\"segment\"]",
+            "[data-tool=\"polygon\"]",
+            "#tab-measurements",
+            "#measureMode",
+            "#modelDisk"
+          ],
+          "prepare": "measure"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "slug": "models",
+      "start": "triangle",
+      "caption": "Disk · Half-plane · Band · Klein",
+      "narration": [
+        "The same construction can be viewed in the Poincaré disk, the upper half-plane, the band model, or the Klein model, at any time."
+      ],
+      "checks": [
+        {
+          "file": "triangle",
+          "selectors": [
+            "#modelDisk",
+            "#modelHalf",
+            "#modelBand",
+            "#modelKlein"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "slug": "constructions",
+      "start": "constructions",
+      "caption": "Isometries make linked copies",
+      "narration": [
+        "Bisectors, perpendiculars, circles, hypercycles and horocycles are all one click. Isometries make linked copies: here, rotations by two pi over seven. Alt-drag moves the whole plane by a hyperbolic translation."
+      ],
+      "checks": [
+        {
+          "file": "constructions",
+          "prepare": "isometries",
+          "selectors": [
+            "[data-tool=\"bisector\"]",
+            "[data-tool=\"circle\"]",
+            "[data-tool=\"horocycle\"]",
+            "#tab-isometries",
+            "#isoApplyCopies",
+            "#isoApplyNow",
+            "#centreSelectionBtn"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "slug": "triangles",
+      "start": "gtri-III",
+      "caption": "types I and U · crossed · HyperTrig",
+      "narration": [
+        "Generalized triangles are given by three of their six quantities. Here, an ordinary triangle from its three angles. Replace a vertex by two ultraparallel sides, and the triangle becomes a quadrilateral with two right angles; its common perpendicular is measured too. With three ultraparallel pairs, it is a right-angled hexagon. Crossed figures are supported as well. Each figure shows the identity used to solve it, and the companion page, HyperTrig, solves all of them on their own."
+      ],
+      "checks": [
+        {
+          "file": "gtri-III",
+          "prepare": "gtri",
+          "selectors": [
+            "[data-tool=\"generalizedTriangle\"]",
+            "#gtQ0",
+            "#gtQ1",
+            "#gtQ2",
+            "#gtSolve"
+          ]
+        },
+        {
+          "file": "gtri-IIU",
+          "prepare": "gtri",
+          "selectors": [
+            "#gtSolve",
+            "#gtCrossed"
+          ]
+        },
+        {
+          "file": "gtri-UUU",
+          "prepare": "gtri",
+          "selectors": [
+            "[data-gt-mode-vertex=\"0\"]",
+            "#gtSolve"
+          ]
+        },
+        {
+          "file": "gtri-crossed-IIU",
+          "prepare": "gtri",
+          "selectors": [
+            "#gtCrossed",
+            "#gtSolve"
+          ]
+        },
+        {
+          "prepare": "hypertrig",
+          "selectors": [
+            "#menuBtn-help",
+            "#hypertrigBtn",
+            "[data-pattern=\"III\"]",
+            "#q0",
+            "#q1",
+            "#q2",
+            "#solveBtn",
+            "#identityDetails"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "slug": "tilings",
+      "start": "tiling-237",
+      "caption": "(p,q,r) and {P,Q} tilings",
+      "narration": [
+        "Regular tessellations and triangle tilings are generated exactly. The extent is a hyperbolic radius, so every tiling fills the same part of the disk; or count layers of tiles instead."
+      ],
+      "checks": [
+        {
+          "file": "tiling-237",
+          "prepare": "tiling",
+          "selectors": [
+            "[data-tool=\"tiling\"]",
+            "#tilingTrianglesMode",
+            "#triRadius",
+            "#triPlaceCentre",
+            "#tilingTessellationMode",
+            "#tessP",
+            "#tessQ",
+            "#triDraw"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "slug": "surfaces",
+      "start": "bolza",
+      "caption": "Bolza surface · 12 systoles",
+      "narration": [
+        "Group action builds surfaces from a fundamental domain. Here is the Bolza surface: its octagon, the side pairings, and its twelve shortest closed geodesics. The library also lists every quotient of a triangle group acting on surfaces of genus two to seven, from Marston Conder's tables. Or glue your own polygon, side by side."
+      ],
+      "checks": [
+        {
+          "file": "bolza",
+          "prepare": "group",
+          "selectors": [
+            "[data-tool=\"fundamental\"]",
+            "#domainPreset",
+            "#tab-group",
+            "#showAllSystoles"
+          ]
+        },
+        {
+          "file": "custom-octagon",
+          "prepare": "group",
+          "selectors": [
+            "#domainPreset",
+            "#tab-group"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "slug": "export",
+      "start": "gtri-III",
+      "caption": "TikZ · SVG · JSON",
+      "narration": [
+        "Export the figure to TikZ for LaTeX, with labels and marks at their printed size, or to SVG. The two-page trigonometry cheat sheet collects the laws for every generalized triangle."
+      ],
+      "checks": [
+        {
+          "file": "gtri-III",
+          "prepare": "export",
+          "selectors": [
+            "#tikzBtn",
+            "#tikzExportDialog",
+            "#tikzOutput",
+            "#tikzBoundary",
+            "#tikzMargin",
+            "#tikzDownload"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "slug": "close",
+      "start": "bolza-systoles",
+      "caption": "github.com/maxforbou/HyperFig",
+      "narration": [
+        "HyperFig is free and open source. Links are below."
+      ],
+      "checks": [
+        {
+          "file": "bolza-systoles",
+          "selectors": [
+            "#fitBtn",
+            "#modelDisk",
+            "#menuBtn-help",
+            "#hypertrigBtn"
+          ],
+          "prepare": "help"
+        }
+      ]
+    }
+  ]
+}
