@@ -57,28 +57,13 @@ function measureData(o) {
       v = Math.acos(Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))));
       at = at0;
     } else {
-      const g = rs[0].geo,
-        h = rs[1].geo,
-        x = H.geodesicIntersection(g, h);
+      const x = H.geodesicIntersection(rs[0].geo, rs[1].geo);
       // meet inside the disk (the centre counts)
       if (x && !(H.abs(x) > 1 - 1e-7)) {
-        const tang = (gz) => {
-          const sa = H.sampleGeodesic(gz, 64);
-          let i = 0,
-            best = Infinity;
-          for (let k = 0; k < sa.length; k++) {
-            const d2 = H.abs(H.sub(sa[k], x));
-            if (d2 < best) {
-              best = d2;
-              i = k;
-            }
-          }
-          return H.unit(H.sub(sa[Math.min(sa.length - 1, i + 2)], sa[Math.max(0, i - 2)]));
-        };
-        const t1 = tang(g),
-          t2 = tang(h);
-        v = Math.acos(Math.max(-1, Math.min(1, H.dot(t1, t2) / (H.abs(t1) * H.abs(t2)))));
-        v = Math.min(v, Math.PI - v);
+        const ts = exactAngleTangents(rs, x);
+        v = Math.acos(
+          Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1]))))
+        );
         at = x;
       }
     }
@@ -87,25 +72,11 @@ function measureData(o) {
       out.value = v;
       out.at = at;
       out.anchor = at;
-      // each tangent from the geodesic's own parametrisation, pointing away from the vertex (an arc is drawn there)
       if (!rs.every((r) => r.point))
-        out.tangents = rs
-          .filter((r) => r.geo)
-          .map((r) => {
-            const sa = H.sampleGeodesic(r.geo, 64);
-            const q = H.C(at.x + 1e-6, at.y);
-            let i = 0,
-              best = Infinity;
-            for (let k = 0; k < sa.length; k++) {
-              const d2 = H.abs(H.sub(sa[k], at));
-              if (d2 < best) {
-                best = d2;
-                i = k;
-              }
-            }
-            return H.unit(H.sub(sa[Math.min(sa.length - 1, i + 2)], sa[Math.max(0, i - 2)]));
-          });
-      out.tangents = directedAngleTangents(o, at, out.tangents);
+        out.tangents = exactAngleTangents(
+          rs.filter((r) => r.geo),
+          at
+        );
       out.tangents = gtriAngleTangents(o, at, out.tangents);
       if (o.angleOrder === 'ccw') {
         const [t0, t1] = out.tangents,
@@ -207,30 +178,29 @@ function gtriFootSideTangent(g, at, target) {
     alongSide = samples[footIndex + direction];
   return GTRIDiagram.diskCarrierTangent(g, at, alongSide);
 }
-// Point-defined curves pick the ray toward the named vertex of the construction,
-// not the arbitrary orientation of the sampled geodesic. Other angle measurements keep their old sector.
-function directedAngleTangents(o, at, fallback) {
-  const curves = o.parents.map((id) => objectById(id)).filter((g) => g && g.type === 'geodesic');
-  if (curves.length !== 2) return fallback;
-  const out = [];
-  for (const g of curves) {
-    if (g.parents.length !== 2) return fallback;
-    const a = resolve(g.parents[0]) && resolve(g.parents[0]).point,
-      b = resolve(g.parents[1]) && resolve(g.parents[1]).point;
-    if (!a || !b) return fallback;
-    const da = H.dist(a, at),
-      db = H.dist(b, at);
-    if (da < 1e-8 === db < 1e-8) return fallback;
-    const other = da < 1e-8 ? b : a,
-      carrier = resolve(g.id).geo;
-    // The carrier is an orthogonal circle or a diameter, so its exact tangent needs no sampling.
-    let tangent = carrier.diameter
-      ? H.unit(H.sub(carrier.endpoints[1], carrier.endpoints[0]))
-      : H.unit(H.perp(H.sub(at, carrier.c)));
-    if (H.dot(tangent, H.sub(other, at)) < 0) tangent = H.scale(tangent, -1);
-    out.push(tangent);
+// Return the other defining point when a drawn piece starts or ends at the vertex.
+function anglePieceOtherPoint(r, at) {
+  if (!r?.geo) return null;
+  const near = (a, b) => a && H.abs(H.sub(a, b)) < 1e-7;
+  if (near(r.from, at)) return r.kind === 'ray' ? r.through || r.to : r.to;
+  if (near(r.to, at)) return r.from;
+  return null;
+}
+// Exact tangents of orthogonal circles and diameters. Shared endpoints use the drawn
+// direction toward the other point; crossings retain the acute-angle convention.
+function exactAngleTangents(rs, at) {
+  const targets = rs.map((r) => anglePieceOtherPoint(r, at)),
+    tangents = rs.map((r, i) => H.tangentAt(r.geo, at, targets[i] || r.geo.endpoints[1])),
+    angle = (u, v) => Math.acos(Math.max(-1, Math.min(1, H.dot(u, v) / (H.abs(u) * H.abs(v))))),
+    directed = targets.findIndex(Boolean);
+  if (directed < 0) {
+    if (angle(tangents[0], tangents[1]) > Math.PI / 2) tangents[1] = H.neg(tangents[1]);
+  } else {
+    for (let i = 0; i < tangents.length; i++)
+      if (i !== directed && !targets[i] && angle(tangents[directed], tangents[i]) > Math.PI / 2)
+        tangents[i] = H.neg(tangents[i]);
   }
-  return out;
+  return tangents;
 }
 function gtriAngleTangents(o, at, tangents) {
   if (!o.groupId || tangents.length !== 2) return tangents;

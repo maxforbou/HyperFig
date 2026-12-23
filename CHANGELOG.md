@@ -6,6 +6,10 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- Angle measurements between segments and rays now use exact carrier tangents toward the other drawn endpoint, so shared-endpoint arcs follow the visible pieces and values are no longer supplementary or sample-rounded. Crossing geodesics retain the acute-angle convention with matching arcs in the app, SVG and TikZ.
+
 ## [1.1.0] - 2026-12-22
 
 Generalized-triangle labels stay inside a triangle when they fit and otherwise sit on a ring just outside it,

@@ -37282,30 +37282,733 @@ test('Round 143 model buttons, M cycle and saved scenes use the new order', asyn
   }
 });
 
-test('Round 143 ring label backgrounds preserve fced269 placements', async () => {
+test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
+  const { browser, page, errors } = await round107Launch();
+  const clickModel = async (z, options = {}) => {
+    const point = await page.evaluate((z) => {
+      const rect = document.getElementById('canvas').getBoundingClientRect(),
+        p = toScreen(H.C(z[0], z[1]));
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    }, z);
+    if (options.double) await page.mouse.dblclick(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+    await waitForInteraction(page);
+  };
+
+  const cosineAngle = (at, p, q) => {
+    const a = H.dist(at, p),
+      b = H.dist(at, q),
+      c = H.dist(p, q);
+    return Math.acos((Math.cosh(a) * Math.cosh(b) - Math.cosh(c)) / (Math.sinh(a) * Math.sinh(b)));
+  };
+  const exactValue = (g, h, at, first, second) => {
+    const u = H.tangentAt(g, at, first),
+      v = H.tangentAt(h, at, second),
+      angle = Math.acos(Math.max(-1, Math.min(1, H.dot(u, v) / (H.abs(u) * H.abs(v)))));
+    return Math.min(angle, Math.PI - angle);
+  };
+  const assertArc = (d, expected, rounded) => {
+    assert(Math.abs(d.value - expected) < 1e-12, `angle ${d.value} != ${expected}`);
+    assert(Number(d.value.toFixed(4)) === rounded, `rounded angle ${d.value} != ${rounded}`);
+    const [u, v] = d.tangents,
+      sign = H.cross(u, v),
+      arc = d.arc[0];
+    for (const q of arc) {
+      const delta = H.sub(q, d.at);
+      assert(H.cross(u, delta) * sign >= -1e-10, 'arc leaves the first drawn side');
+      assert(H.cross(v, delta) * sign <= 1e-10, 'arc leaves the second drawn side');
+    }
+    const closePoint = (a, b) => H.abs(H.sub(a, b)) < 1e-10;
+    assert(closePoint(arc[0], H.add(d.at, H.scale(u, d.arcRadius))), 'arc starts on first tangent');
+    assert(
+      closePoint(arc.at(-1), H.add(d.at, H.scale(v, d.arcRadius))),
+      'arc ends on second tangent'
+    );
+  };
+  const measure = async (id, expected, rounded) => {
+    const data = await page.evaluate((id) => {
+      const d = measureData(objectById(id));
+      return { value: d.value, at: d.at, arc: d.arc, arcRadius: d.arcRadius, tangents: d.tangents };
+    }, id);
+    assertArc(data, expected, rounded);
+    return data;
+  };
+  try {
+    const A = [-0.36, -0.12],
+      B = [0.34, -0.04],
+      C = [-0.08, 0.39];
+    const triangleScene = {
+      version: 1,
+      orientedGeodesics: true,
+      name: 'Untitled',
+      objects: [
+        {
+          id: 'o1',
+          type: 'point',
+          label: 'A',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: -0.36 },
+          y: { k: 'num', v: -0.12 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o2',
+          type: 'point',
+          label: 'B',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: 0.34 },
+          y: { k: 'num', v: -0.04 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o3',
+          type: 'point',
+          label: 'C',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: -0.08 },
+          y: { k: 'num', v: 0.39 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o4',
+          type: 'segment',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o1', 'o2'],
+        },
+        {
+          id: 'o5',
+          type: 'segment',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o2', 'o3'],
+        },
+        {
+          id: 'o6',
+          type: 'segment',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o3', 'o1'],
+        },
+        {
+          id: 'o7',
+          type: 'polygon',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o1', 'o2', 'o3'],
+        },
+        {
+          id: 'o8',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o4', 'o6'],
+          mode: 'angle',
+          show: true,
+        },
+        {
+          id: 'o9',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o4', 'o5'],
+          mode: 'angle',
+          show: true,
+        },
+        {
+          id: 'o10',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o4'],
+          mode: 'auto',
+          show: true,
+        },
+        {
+          id: 'o11',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o7'],
+          mode: 'area',
+          show: true,
+        },
+      ],
+      parameters: [],
+      nextId: 12,
+      activeLayer: 'Layer 1',
+      layers: [{ name: 'Layer 1', visible: true, locked: false }],
+      styles: {
+        label: 'Plain',
+        bg: '#ffffff',
+        palette: ['black', 'red', 'blue', 'green!60!black', 'orange', 'violet', 'gray', 'white'],
+        styles: {
+          main: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.12,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          construction: {
+            color: 'black',
+            width: 0.4,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 11,
+            labelVisible: true,
+          },
+          accent: {
+            color: 'black',
+            width: 0.8,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          measure: {
+            color: 'black',
+            width: 0.4,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 11,
+            labelVisible: true,
+          },
+          measurement: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.08,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 12,
+            labelVisible: true,
+            arcRadius: 6,
+          },
+        },
+      },
+      view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
+      grid: 'none',
+      gridStep: 0.25,
+      snap: true,
+      angleSnap: 0,
+      decimals: 2,
+      angleUnit: 'radians',
+      theme: 'light',
+      valueLabels: 'exact',
+      latex: { preamble: '', macros: '' },
+      dirty: false,
+      format: 'HyperFig',
+    };
+    await page.evaluate((scene) => {
+      loadScene(JSON.stringify(scene));
+      state.view.scale = 300;
+      selected = new Set();
+      syncUI();
+      render();
+    }, triangleScene);
+    await waitForInteraction(page);
+    assert(
+      await page.evaluate(
+        () =>
+          objectById('o8').parents.join(',') === 'o4,o6' &&
+          objectById('o9').parents.join(',') === 'o4,o5'
+      )
+    );
+    const expectedA = cosineAngle(H.C(...A), H.C(...B), H.C(...C)),
+      expectedB = cosineAngle(H.C(...B), H.C(...A), H.C(...C));
+    await measure('o8', expectedA, 0.7593);
+    await measure('o9', expectedB, 0.7381);
+    await page.evaluate(() => {
+      selected = new Set(['o7']);
+      openContextMenu(400, 400, ['o7']);
+    });
+    await page
+      .locator('#contextMenu .ctx-item')
+      .filter({ hasText: 'Show all interior angles' })
+      .click();
+    assert(
+      await page.evaluate(
+        () =>
+          state.objects.filter((o) => o.type === 'measure' && measureData(o).kind === 'angle')
+            .length === 5
+      )
+    );
+    const polygonAngles = await page.evaluate(() =>
+      state.objects
+        .filter((o) => o.type === 'measure' && measureData(o).kind === 'angle')
+        .map((o) => Number(measureData(o).value.toFixed(2)))
+    );
+    assert(polygonAngles.includes(0.76) && polygonAngles.includes(0.74));
+
+    const beforeMove = await page.evaluate(() => measureData(objectById('o8')).arc[0]);
+    const rect = await page.locator('#canvas').boundingBox();
+    await page.keyboard.down('Alt');
+    await page.mouse.move(rect.x + rect.width * 0.65, rect.y + rect.height * 0.65);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width * 0.65 + 40, rect.y + rect.height * 0.65 + 25, {
+      steps: 8,
+    });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await waitForInteraction(page);
+    assert(await page.evaluate(() => !!state.view.motion), 'Alt-drag really moved the plane');
+    await measure('o8', expectedA, 0.7593);
+    await measure('o9', expectedB, 0.7381);
+    for (const model of ['disk', 'klein', 'halfplane']) {
+      await page.evaluate((model) => setModel(model), model);
+      await waitForInteraction(page);
+      const comparison = await page.evaluate((beforeMove) => {
+        const d = measureData(objectById('o8')),
+          ratio = (3 * 96) / 2.54 / state.view.scale,
+          expected = beforeMove.map((z) => modelPoint(H.add(d.at, H.scale(H.sub(z, d.at), ratio)))),
+          actual = annotationItems(objectById('o8'), state.view.model, false).find(
+            (item) => item.kind === 'angleArc'
+          ).points;
+        return { expected, actual, value: d.value };
+      }, beforeMove);
+      assert(
+        Math.abs(comparison.value - expectedA) < 1e-12,
+        model + ' changed the intrinsic angle'
+      );
+      comparison.actual.forEach((q, i) => {
+        const p = comparison.expected[i];
+        assert(Math.hypot(q.x - p.x, q.y - p.y) < 1e-9, model + ' export arc disagrees at ' + i);
+      });
+    }
+    await page.evaluate(() => setModel('disk'));
+
+    const crossingScene = {
+      version: 1,
+      orientedGeodesics: true,
+      name: 'Untitled',
+      objects: [
+        {
+          id: 'o1',
+          type: 'point',
+          label: 'A',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: -0.4 },
+          y: { k: 'num', v: -0.2 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o2',
+          type: 'point',
+          label: 'B',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: 0.4 },
+          y: { k: 'num', v: 0.2 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o3',
+          type: 'point',
+          label: 'C',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: -0.3 },
+          y: { k: 'num', v: 0.4 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o4',
+          type: 'point',
+          label: 'D',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: 0.3 },
+          y: { k: 'num', v: -0.4 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o5',
+          type: 'geodesic',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o1', 'o2'],
+          directedPtoQ: true,
+        },
+        {
+          id: 'o6',
+          type: 'geodesic',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o3', 'o4'],
+          directedPtoQ: true,
+        },
+        {
+          id: 'o7',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o5', 'o6'],
+          mode: 'angle',
+          show: true,
+        },
+      ],
+      parameters: [],
+      nextId: 8,
+      activeLayer: 'Layer 1',
+      layers: [{ name: 'Layer 1', visible: true, locked: false }],
+      styles: {
+        preset: 'plain',
+        label: 'Plain',
+        palette: ['black', 'red', 'blue', 'green!60!black', 'orange', 'violet', 'gray', 'white'],
+        styles: {
+          main: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.12,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          construction: {
+            color: 'black',
+            width: 0.4,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 11,
+            labelVisible: true,
+          },
+          accent: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          measure: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          measurement: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.08,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 12,
+            labelVisible: true,
+            arcRadius: 6,
+          },
+        },
+      },
+      view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
+      grid: 'none',
+      gridStep: 0.25,
+      snap: true,
+      angleSnap: 0,
+      decimals: 2,
+      angleUnit: 'radians',
+      theme: 'light',
+      valueLabels: 'exact',
+      latex: { preamble: '', macros: '' },
+      dirty: true,
+      format: 'HyperFig',
+    };
+    await page.evaluate((scene) => loadScene(JSON.stringify(scene)), crossingScene);
+    await waitForInteraction(page);
+    const crossing = await page.evaluate(() => {
+      const g = resolve('o5').geo,
+        h = resolve('o6').geo,
+        at = H.geodesicIntersection(g, h);
+      return { g, h, at };
+    });
+    crossing.expected = exactValue(
+      crossing.g,
+      crossing.h,
+      crossing.at,
+      crossing.g.endpoints[1],
+      crossing.h.endpoints[1]
+    );
+    assert(await page.evaluate(() => objectById('o7').parents.join(',') === 'o5,o6'));
+    await measure('o7', crossing.expected, Number(crossing.expected.toFixed(4)));
+    assert(crossing.expected <= Math.PI / 2 + 1e-12);
+
+    const rayScene = {
+      version: 1,
+      orientedGeodesics: true,
+      name: 'Untitled',
+      objects: [
+        {
+          id: 'o1',
+          type: 'point',
+          label: 'A',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: 0 },
+          y: { k: 'num', v: 0 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o2',
+          type: 'point',
+          label: 'B',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: 0.4 },
+          y: { k: 'num', v: 0 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o3',
+          type: 'point',
+          label: 'C',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: [],
+          x: { k: 'num', v: -0.2 },
+          y: { k: 'num', v: 0.3 },
+          ideal: false,
+          labelOffset: { angle: -0.7853981633974483, dist: 14 },
+        },
+        {
+          id: 'o4',
+          type: 'segment',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o1', 'o2'],
+        },
+        {
+          id: 'o5',
+          type: 'ray',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'main',
+          parents: ['o1', 'o3'],
+        },
+        {
+          id: 'o6',
+          type: 'measure',
+          label: '',
+          visible: true,
+          layer: 'Layer 1',
+          style: 'measure',
+          parents: ['o4', 'o5'],
+          mode: 'angle',
+          show: true,
+        },
+      ],
+      parameters: [],
+      nextId: 7,
+      activeLayer: 'Layer 1',
+      layers: [{ name: 'Layer 1', visible: true, locked: false }],
+      styles: {
+        preset: 'plain',
+        label: 'Plain',
+        palette: ['black', 'red', 'blue', 'green!60!black', 'orange', 'violet', 'gray', 'white'],
+        styles: {
+          main: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.12,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          construction: {
+            color: 'black',
+            width: 0.4,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 11,
+            labelVisible: true,
+          },
+          accent: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          measure: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.1,
+            pointSize: 2.5,
+            pointShape: 'disk',
+            labelSize: 13,
+            labelVisible: true,
+          },
+          measurement: {
+            color: 'black',
+            width: 0.6,
+            dash: '',
+            fill: 'none',
+            fillOpacity: 0.08,
+            pointSize: 2,
+            pointShape: 'disk',
+            labelSize: 12,
+            labelVisible: true,
+            arcRadius: 6,
+          },
+        },
+      },
+      view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
+      grid: 'none',
+      gridStep: 0.25,
+      snap: true,
+      angleSnap: 0,
+      decimals: 2,
+      angleUnit: 'radians',
+      theme: 'light',
+      valueLabels: 'exact',
+      latex: { preamble: '', macros: '' },
+      dirty: true,
+      format: 'HyperFig',
+    };
+    await page.evaluate((scene) => loadScene(JSON.stringify(scene)), rayScene);
+    await waitForInteraction(page);
+    const rayParts = await page.evaluate(() => ({
+      segment: resolve('o4'),
+      ray: resolve('o5'),
+      at: resolve('o1').point,
+    }));
+    const u = H.tangentAt(rayParts.segment.geo, rayParts.at, rayParts.segment.to),
+      v = H.tangentAt(rayParts.ray.geo, rayParts.at, rayParts.ray.through),
+      rayExpected = Math.acos(Math.max(-1, Math.min(1, H.dot(u, v) / (H.abs(u) * H.abs(v)))));
+    assert(await page.evaluate(() => objectById('o6').parents.join(',') === 'o4,o5'));
+    await measure('o6', rayExpected, Number(rayExpected.toFixed(4)));
+    assert(
+      rayExpected > Math.PI / 2,
+      'shared endpoints must not force the acute crossing convention'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 600000);
+
+test('Round 145 exact-tangent ring labels preserve fced269 layouts and backgrounds', async () => {
   const { browser, page, errors } = await round107Launch(),
+    // Round 145 exact carrier tangents refine angle positions without changing the fced269 layout.
     expected = {
       'III/disk': {
         paper: [
-          ['angle0', -0.6214009012303205, -0.30582242559965145, true],
+          ['angle0', -0.6214222099459825, -0.30583561939780335, true],
           ['measure-side2', -0.045292254788476774, -0.6673854364347002, true],
-          ['angle1', 0.4864641674769247, -0.4079339779996387, true],
+          ['angle1', 0.4864584745175487, -0.4079293968922725, true],
           ['measure-side0', 0.6686695612298834, 0.03744325305413533, true],
-          ['angle2', 0.3307298995710646, 0.5016846685721964, true],
+          ['angle2', 0.3306999654909209, 0.5016497293649385, true],
           ['measure-side1', -0.5570809359944904, 0.3843588467892306, true],
         ],
         screen: [
-          ['angle0', -0.14880834068587007, -0.07150139516843537, false],
-          ['measure-side2', -0.07608385642277271, -0.21901119177531206, false],
-          ['angle1', 0.11372170198879442, -0.0727723348431703, false],
-          ['measure-side0', 0.07037937866121882, 0.007215922973860013, false],
-          ['angle2', 0.02149988633468855, 0.09520561109959835, false],
+          ['angle0', -0.1487631450471219, -0.0717593089769005, false],
+          ['measure-side2', -0.07607133336297456, -0.21901486305783624, false],
+          ['angle1', 0.11336218792846398, -0.07308171241573866, false],
+          ['measure-side0', 0.07038049542918502, 0.007211520257120022, false],
+          ['angle2', 0.021375681565520527, 0.09523757923412879, false],
           ['measure-side1', -0.12257662932184409, 0.0032386769134199467, false],
         ],
       },
       'IUU/disk': {
         paper: [
-          ['angle0', -0.712224006703077, -0.014152845261933666, true],
+          ['angle0', -0.7123159476931156, -0.014158515988094644, true],
           ['measure-side2', -0.5002915875586248, -0.5886273777182383, true],
           ['measure-perp1', 0.3954158849292825, -0.8366129959018411, true],
           ['measure-side0', 0.8253086258298582, 0.02762172058851099, true],
@@ -37313,12 +38016,12 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
           ['measure-side1', -0.2749855488659394, 0.7088729712772637, true],
         ],
         screen: [
-          ['angle0', -0.21033356722659435, 0.02696111856992943, false],
+          ['angle0', -0.21036039144271967, 0.026250690925485258, false],
           ['measure-side0', 0.22227791804506386, -0.06779883823064822, false],
-          ['measure-side1', -0.0685681531156287, 0.17906505973806874, false],
+          ['measure-side1', -0.06858695164114684, 0.17905108699506134, false],
           ['measure-perp1', 0.23685918150485097, -0.4283959951457118, false],
           ['measure-side2', -0.14067098661496208, -0.12354617412513888, false],
-          ['measure-perp2', 0.32691434568219846, 0.5101372243153977, false],
+          ['measure-perp2', 0.32691175240929204, 0.5101387594333597, false],
         ],
       },
       'UUU/disk': {
@@ -37341,20 +38044,20 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
       },
       'III/klein': {
         paper: [
-          ['angle0', -0.9846588315908219, -0.47225288823977085, true],
+          ['angle0', -0.9846953787304026, -0.4722755172705535, true],
           ['measure-side2', -0.13925328464356307, -1.0219327410961643, true],
-          ['angle1', 0.7329637715654979, -0.6923341065107512, true],
+          ['angle1', 0.7329596501799222, -0.6923303493713671, true],
           ['measure-side0', 1.0210598509298678, 0.07206984986404233, true],
-          ['angle2', 0.45900149627840536, 0.8196534393926416, true],
+          ['angle2', 0.4589544727665371, 0.819591170199514, true],
           ['measure-side1', -0.8814659421435462, 0.5524982559174033, true],
         ],
         screen: [
-          ['angle0', -0.19967401507232907, -0.17487120972775902, false],
-          ['measure-side2', -0.0479391352072067, -0.1230535205462849, false],
-          ['angle1', 0.09421301208292396, -0.09477669482797407, false],
-          ['measure-side0', 0.11884482456009703, 0.019508219497411272, false],
-          ['angle2', 0.029790553027789504, 0.12745023415089002, false],
-          ['measure-side1', -0.11312033361800855, 0.06568299551514692, false],
+          ['angle0', -0.19969745462732222, -0.174962097494646, false],
+          ['measure-side2', -0.04795165826700485, -0.12304984926376072, false],
+          ['angle1', 0.09407685960124179, -0.09492352289852546, false],
+          ['measure-side0', 0.11884538294408012, 0.01950601813904128, false],
+          ['angle2', 0.02968235795801625, 0.12747808166889762, false],
+          ['measure-side1', -0.11312923737075288, 0.06567226431574957, false],
         ],
       },
     };
