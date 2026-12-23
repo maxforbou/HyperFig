@@ -9073,7 +9073,7 @@ else {
         'Text status hint'
       );
       await page.keyboard.press('m');
-      await page.waitForFunction(() => window.HyperFig.state.view.model === 'klein');
+      await page.waitForFunction(() => window.HyperFig.state.view.model === 'halfplane');
       assert(
         (await page.getAttribute('#toolStrip', 'data-tool')) === 'text',
         'M must not change the active tool'
@@ -9996,11 +9996,9 @@ else {
         document.activeElement.blur();
       });
       await page.keyboard.press('m');
-      assert((await page.evaluate(() => HyperFig.state.view.model)) === 'klein', 'M disk to Klein');
-      await page.keyboard.press('m');
       assert(
         (await page.evaluate(() => HyperFig.state.view.model)) === 'halfplane',
-        'M Klein to half-plane'
+        'M disk to half-plane'
       );
       await page.keyboard.press('m');
       assert(
@@ -10008,9 +10006,11 @@ else {
         'M half-plane to band'
       );
       await page.keyboard.press('m');
+      assert((await page.evaluate(() => HyperFig.state.view.model)) === 'klein', 'M band to Klein');
+      await page.keyboard.press('m');
       assert(
         (await page.evaluate(() => HyperFig.state.view.model)) === 'disk',
-        'M band back to disk'
+        'M Klein back to disk'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -27377,7 +27377,7 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
       }, mode);
       await page.keyboard.press('m');
       await page.waitForFunction(
-        () => state.view.model === 'klein' && !document.querySelector('[data-preview]')
+        () => state.view.model === 'halfplane' && !document.querySelector('[data-preview]')
       );
       await waitForInteraction(page);
       const after = await page.evaluate(() => ({
@@ -27388,7 +27388,7 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
         steps: steps.length,
         exported: exportSVG().includes('data-preview'),
       }));
-      assert(after.model === 'klein', name + ' switches model');
+      assert(after.model === 'halfplane', name + ' switches model');
       assert(after.ghosts === 0, name + ' has no stale ghost');
       assert(after.objects === before.objects, name + ' adds no object');
       assert(after.history === before.history, name + ' adds no history');
@@ -37446,11 +37446,11 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
         baseline = expected[`${variant}/${model}`];
       assert(
         JSON.stringify(result.paper) === JSON.stringify(baseline.paper),
-        `${variant}/${model}: paper placement differs from fced269`
+        `${variant}/${model}: paper placement differs from fced269: ${JSON.stringify({ actual: result.paper, expected: baseline.paper })}`
       );
       assert(
         JSON.stringify(result.screen) === JSON.stringify(baseline.screen),
-        `${variant}/${model}: screen placement differs from fced269`
+        `${variant}/${model}: screen placement differs from fced269: ${JSON.stringify({ actual: result.screen, expected: baseline.screen })}`
       );
       for (const label of result.labels) {
         assert(label.options, `${variant}/${model}/${label.key}: missing TikZ node`);
