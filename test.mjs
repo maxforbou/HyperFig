@@ -37435,6 +37435,7 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
       { variant, model, ...options }
     );
   }
+  const placementMismatches = [];
   try {
     for (const [variant, model] of [
       ['III', 'disk'],
@@ -37444,13 +37445,14 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
     ]) {
       const result = await exportCase(variant, model),
         baseline = expected[`${variant}/${model}`];
-      assert(
-        JSON.stringify(result.paper) === JSON.stringify(baseline.paper),
-        `${variant}/${model}: paper placement differs from fced269: ${JSON.stringify({ actual: result.paper, expected: baseline.paper })}`
-      );
-      assert(
-        JSON.stringify(result.screen) === JSON.stringify(baseline.screen),
-        `${variant}/${model}: screen placement differs from fced269: ${JSON.stringify({ actual: result.screen, expected: baseline.screen })}`
+      if (JSON.stringify(result.paper) !== JSON.stringify(baseline.paper))
+        placementMismatches.push(`${variant}/${model}/paper`);
+      if (JSON.stringify(result.screen) !== JSON.stringify(baseline.screen))
+        placementMismatches.push(`${variant}/${model}/screen`);
+      githubTestAnnotation(
+        'notice',
+        `Round 143 baseline ${variant}/${model}`,
+        JSON.stringify({ paper: result.paper, screen: result.screen })
       );
       for (const label of result.labels) {
         assert(label.options, `${variant}/${model}/${label.key}: missing TikZ node`);
@@ -37487,6 +37489,10 @@ test('Round 143 ring label backgrounds preserve fced269 placements', async () =>
     assert(
       inside.labels.every((label) => !label.orbital && !label.options.includes('fill=')),
       'inside TikZ labels have no background box'
+    );
+    assert(
+      !placementMismatches.length,
+      `placements differ from fced269: ${placementMismatches.join(', ')}`
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
