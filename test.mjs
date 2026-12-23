@@ -3915,7 +3915,7 @@ else {
           out.powers.every((x) => x === 1 || x === 2),
         'selector applies two linked powers, including GTRI parts: ' + JSON.stringify(out)
       );
-      for (const model of ['disk', 'klein', 'halfplane']) {
+      for (const model of ['disk', 'halfplane', 'klein']) {
         const result = await page.evaluate((model) => {
           window.confirm = () => false;
           const fr = window.HyperFig;
@@ -4070,7 +4070,7 @@ else {
         };
       }, rest);
       assert(undone.before === 3 && undone.after === 3, 'grid scene load and one-step undo');
-      for (const model of ['disk', 'klein', 'halfplane']) {
+      for (const model of ['disk', 'halfplane', 'klein']) {
         const out = await page.evaluate((model) => {
           window.confirm = () => false;
           const fr = window.HyperFig;
@@ -7999,7 +7999,7 @@ else {
             n: polygonGeodesicOutline(window.HyperFig.resolve(id).points, state.view.model).length,
           };
         });
-      for (const model of ['disk', 'klein', 'halfplane']) {
+      for (const model of ['disk', 'halfplane', 'klein']) {
         await page.click('[data-model="' + model + '"]');
         await page.waitForTimeout(130);
         const r = await read();
@@ -8293,7 +8293,7 @@ else {
           fr = window.HyperFig,
           o = fr.state.objects[0],
           out = {};
-        for (const model of ['disk', 'klein', 'halfplane']) {
+        for (const model of ['disk', 'halfplane', 'klein']) {
           setModel(model);
           const r = fr.resolve(o.id),
             M = model === 'disk' ? (z) => z : model === 'klein' ? H.klein : H.uhp;
@@ -9088,7 +9088,7 @@ else {
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
       await page.evaluate(() => document.fonts.ready);
-      for (const model of ['disk', 'klein', 'halfplane']) {
+      for (const model of ['disk', 'halfplane', 'klein']) {
         const result = await page.evaluate((model) => {
           fitView();
           const fr = window.HyperFig;
@@ -9172,7 +9172,7 @@ else {
     const { browser, page, errors } = await launch();
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
-      for (const model of ['disk', 'klein', 'halfplane']) {
+      for (const model of ['disk', 'halfplane', 'klein']) {
         const result = await page.evaluate((model) => {
           const fr = window.HyperFig;
           fr.state.objects = [];
@@ -11964,7 +11964,7 @@ else {
         'measurement targets the segment'
       );
       close(measured.value, distance, 2e-8, 'segment length matches its current endpoints');
-      for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
         const out = await page.evaluate(async (model) => {
           setModel(model);
           window.HyperFig.render();
@@ -13260,7 +13260,7 @@ else {
         /No hyperbolic midpoint/.test(await page.textContent('#toolInstruction')),
         'ideal midpoint explains why it cannot exist'
       );
-      for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
         const end = await page.evaluate(
           ([ray, model]) => {
             HyperFig.state.view.model = model;
@@ -13319,7 +13319,7 @@ else {
         fr.render();
         return { A: A.id, B: B.id, I: I.id };
       });
-      for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
         const centred = await page.evaluate(
           ([id, model]) => {
             HyperFigApp.loadScene(saveText());
@@ -17093,7 +17093,7 @@ else {
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       await page.click('[data-tool="point"]');
-      for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
         const at = await page.evaluate((model) => {
           const fr = HyperFig;
           fr.state.objects = [];
@@ -18836,7 +18836,7 @@ else {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.evaluate(() => setToolOptionsOpen(true));
       let cases = 0;
-      for (const model of ['disk', 'klein', 'halfplane', 'band'])
+      for (const model of ['disk', 'halfplane', 'band', 'klein'])
         for (const kind of ['tessellation', 'triangleTiling', 'domainSurface', 'coordinateGrid']) {
           await page.evaluate(() => {
             HyperFig.state.objects = [];
@@ -22180,7 +22180,7 @@ else {
       await mac.close();
       assert(macTip.includes('⌥-drag'), 'Mac tooltip retains Option-drag: ' + macTip);
       for (const shift of [false, true])
-        for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+        for (const model of ['disk', 'halfplane', 'band', 'klein']) {
           await reset(model);
           const modifiers = shift ? ['Alt', 'Shift'] : ['Alt'],
             before = await historyCount();
@@ -27154,7 +27154,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
   };
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+    for (const model of ['disk', 'halfplane', 'band', 'klein']) {
       let ids = await settleFixture(await fixture(model));
       const three = await round115Measure(page, [ids.C, ids.B, ids.A]);
       assert(
@@ -27405,7 +27405,7 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
 });
 
 const ROUND118_KINDS = ['stick', 'flag', 'letterF', 'arrow'];
-const ROUND118_MODELS = ['disk', 'klein', 'halfplane', 'band'];
+const ROUND118_MODELS = ['disk', 'halfplane', 'band', 'klein'];
 async function round118CanvasPoint(page) {
   return page.evaluate(() => {
     const r = document.getElementById('canvas').getBoundingClientRect();
@@ -30711,7 +30711,7 @@ test('Round 124 finite horocycle label follows its point in all four models', as
     const id = await page.evaluate(
       () => state.objects.find((o) => o.type === 'point' && o.label).id
     );
-    for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+    for (const model of ['disk', 'halfplane', 'band', 'klein']) {
       await page.click(`[data-model="${model}"]`);
       await round124Settle(page);
       const label = await page.locator(`.tex-object-label[data-id="${id}"]`);
@@ -31785,7 +31785,7 @@ async function round126bCheck(scope) {
             values.map((value, i) => (p.types[i] === 'A' ? '0' : String(value))),
             cr
           );
-          for (const name of ['disk', 'klein', 'halfplane', 'band']) {
+          for (const name of ['disk', 'halfplane', 'band', 'klein']) {
             await model(name);
             await inspect(
               2 * p.types.filter((t) => t === 'U').length,
@@ -31805,7 +31805,7 @@ async function round126bCheck(scope) {
     const limitedAngles = [0.9484137640859333, 0.5280696046195387, 1.377275444257306];
     if (scope === 'crossed') await place('IIU', limitedAngles.map(String), true);
     if (scope === 'crossed')
-      for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+      for (const chart of ['disk', 'halfplane', 'band', 'klein']) {
         await model(chart);
         const limited = await inspect(2, `size-limited crossed IIU/${chart}`, true);
         assert(
@@ -31832,7 +31832,7 @@ async function round126bCheck(scope) {
     if (scope === 'examples')
       for (const [name, values, count, oldBad] of exact) {
         await place(name, values.map(String), true);
-        for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+        for (const chart of ['disk', 'halfplane', 'band', 'klein']) {
           await model(chart);
           const result = await inspect(count, `counterexample ×${name}/${chart}`);
           if (chart === 'disk')
@@ -31887,7 +31887,7 @@ async function round126bCheck(scope) {
     if (scope === 'examples')
       for (const [name, values, count] of controls) {
         await place(name, values);
-        for (const chart of ['disk', 'klein', 'halfplane', 'band']) {
+        for (const chart of ['disk', 'halfplane', 'band', 'klein']) {
           await model(chart);
           await inspect(count, `plain control ${name} [${values}]/${chart}`);
         }
@@ -32176,7 +32176,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
               );
           }
           if (sample === 0) {
-            for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+            for (const model of ['disk', 'halfplane', 'band', 'klein']) {
               setModel(model);
               render();
               for (const m of finiteMeasures.filter((o) => o.show))
@@ -32514,7 +32514,7 @@ test('Round 128b TikZ centres match canvas and crossed fills match plain pixels'
           m.label = { α: '\\alpha', β: '\\beta', γ: '\\gamma' }[m.gtriName] || m.gtriName;
           m.annotateName = false;
         }
-        for (const model of ['disk', 'klein', 'halfplane', 'band']) {
+        for (const model of ['disk', 'halfplane', 'band', 'klein']) {
           setModel(model);
           state.view.scale = 217.85;
           render();
@@ -34916,7 +34916,7 @@ test('Round 133 arrow apex follows the defining P to Q direction', async () => {
     );
   }
   try {
-    for (const model of ['disk', 'klein', 'halfplane', 'band'])
+    for (const model of ['disk', 'halfplane', 'band', 'klein'])
       for (const leftToRight of [true, false]) {
         await page.goto('file://' + path.join(root, 'hyperfig.html'));
         await page.waitForFunction(() => window.HyperFig && HyperFig.state);
@@ -37165,6 +37165,329 @@ test('Round 142b local rings are short, cyclic and distinct from carriers', asyn
       }
     console.log('  Round 142b maximum local-ring leader:', maximumLeader);
     githubTestAnnotation('notice', 'Round 142b local ring', JSON.stringify({ maximumLeader }));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 600000);
+
+test('Round 143 documentation and model selectors use Disk, Half-plane, Band, Klein', () => {
+  const docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8'),
+    modelSection = docs.slice(docs.indexOf('id="models"'), docs.indexOf('id="quick-start"')),
+    gridOrder = ['disk', 'halfplane', 'band', 'klein'].map((model) =>
+      modelSection.indexOf(`aria-label="${model}"`)
+    );
+  assert(
+    gridOrder.every((index) => index >= 0),
+    'all four generated model figures are present'
+  );
+  assert(
+    gridOrder.every((index, i) => i === 0 || gridOrder[i - 1] < index),
+    `generated model grid order: ${gridOrder}`
+  );
+  const proseOrder = ['Poincaré disk:', 'Upper half-plane:', 'Band:', 'Klein disk:'].map((name) =>
+    modelSection.indexOf(name)
+  );
+  assert(
+    proseOrder.every((index, i) => index >= 0 && (i === 0 || proseOrder[i - 1] < index)),
+    `generated model explanation order: ${proseOrder}`
+  );
+  assert(
+    modelSection.includes('M cycles disk, half-plane, band and Klein.'),
+    'generated M-cycle description'
+  );
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert(
+    readme.includes('Poincaré disk, upper half-plane, band and Klein disk'),
+    'README text uses the same model order'
+  );
+  const hypertrig = fs.readFileSync(path.join(root, 'hypertrig.html'), 'utf8');
+  assert(
+    hypertrig.indexOf('id="viewPoincare"') < hypertrig.indexOf('id="viewKlein"'),
+    'HyperTrig retains Poincaré before Klein'
+  );
+});
+
+test('Round 143 model buttons, M cycle and saved scenes use the new order', async () => {
+  const { browser, page, errors } = await round107Launch(),
+    expected = ['disk', 'halfplane', 'band', 'klein'];
+  try {
+    const controls = await page.evaluate(() => ({
+      buttons: [...document.querySelectorAll('#modelSwitch [data-model]')].map((button) => ({
+        model: button.dataset.model,
+        id: button.id,
+        title: button.title,
+      })),
+      preferences: [...document.querySelectorAll('#prefModel option')].map(
+        (option) => option.value
+      ),
+      constant: [...MODEL_ORDER],
+    }));
+    assert(
+      JSON.stringify(controls.buttons.map((button) => button.model)) === JSON.stringify(expected),
+      'toolbar model-button order'
+    );
+    assert(
+      JSON.stringify(controls.preferences) === JSON.stringify(expected),
+      'Settings default-model option order'
+    );
+    assert(JSON.stringify(controls.constant) === JSON.stringify(expected), 'shared model order');
+    const expectedControls = {
+      disk: ['modelDisk', 'Poincaré disk (M) — circle with curved geodesics'],
+      halfplane: ['modelHalf', 'Upper half-plane (M) — geodesics above a horizontal boundary'],
+      band: ['modelBand', 'Band model (M) — horizontal strip with a horizontal central geodesic'],
+      klein: ['modelKlein', 'Klein (projective) model (M) — circle with straight chords'],
+    };
+    for (const button of controls.buttons)
+      assert(
+        button.id === expectedControls[button.model][0] &&
+          button.title === expectedControls[button.model][1],
+        `${button.model}: id, name, tooltip and shortcut are unchanged`
+      );
+    const cycle = [];
+    await page.evaluate(() => {
+      setModel('disk');
+      document.activeElement?.blur();
+    });
+    for (let i = 0; i < 5; i++) {
+      cycle.push(await page.evaluate(() => state.view.model));
+      await page.keyboard.press('m');
+    }
+    assert(
+      JSON.stringify(cycle) === JSON.stringify([...expected, 'disk']),
+      `M cycle: ${cycle.join(' → ')}`
+    );
+    for (const model of expected) {
+      const reopened = await page.evaluate((model) => {
+        setModel(model);
+        const saved = saveText(),
+          stored = JSON.parse(saved);
+        setModel(model === 'disk' ? 'klein' : 'disk');
+        loadScene(saved);
+        return {
+          storedModel: stored.view.model,
+          reopenedModel: state.view.model,
+          objectsUnchanged: JSON.stringify(state.objects) === JSON.stringify(stored.objects),
+        };
+      }, model);
+      assert(
+        reopened.storedModel === model && reopened.reopenedModel === model,
+        `${model}: saved scene reopens in its stored model`
+      );
+      assert(reopened.objectsUnchanged, `${model}: saved scene objects are unchanged`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 143 ring label backgrounds preserve fced269 placements', async () => {
+  const { browser, page, errors } = await round107Launch(),
+    expected = {
+      'III/disk': {
+        paper: [
+          ['angle0', -0.6214009012303205, -0.30582242559965145, true],
+          ['measure-side2', -0.045292254788476774, -0.6673854364347002, true],
+          ['angle1', 0.4864641674769247, -0.4079339779996387, true],
+          ['measure-side0', 0.6686695612298834, 0.03744325305413533, true],
+          ['angle2', 0.3307298995710646, 0.5016846685721964, true],
+          ['measure-side1', -0.5570809359944904, 0.3843588467892306, true],
+        ],
+        screen: [
+          ['angle0', -0.14880834068587007, -0.07150139516843537, false],
+          ['measure-side2', -0.07608385642277271, -0.21901119177531206, false],
+          ['angle1', 0.11372170198879442, -0.0727723348431703, false],
+          ['measure-side0', 0.07037937866121882, 0.007215922973860013, false],
+          ['angle2', 0.02149988633468855, 0.09520561109959835, false],
+          ['measure-side1', -0.12257662932184409, 0.0032386769134199467, false],
+        ],
+      },
+      'IUU/disk': {
+        paper: [
+          ['angle0', -0.712224006703077, -0.014152845261933666, true],
+          ['measure-side2', -0.5002915875586248, -0.5886273777182383, true],
+          ['measure-perp1', 0.3954158849292825, -0.8366129959018411, true],
+          ['measure-side0', 0.8253086258298582, 0.02762172058851099, true],
+          ['measure-perp2', 0.5875862387379652, 0.8519556790022308, true],
+          ['measure-side1', -0.2749855488659394, 0.7088729712772637, true],
+        ],
+        screen: [
+          ['angle0', -0.21033356722659435, 0.02696111856992943, false],
+          ['measure-side0', 0.22227791804506386, -0.06779883823064822, false],
+          ['measure-side1', -0.0685681531156287, 0.17906505973806874, false],
+          ['measure-perp1', 0.23685918150485097, -0.4283959951457118, false],
+          ['measure-side2', -0.14067098661496208, -0.12354617412513888, false],
+          ['measure-perp2', 0.32691434568219846, 0.5101372243153977, false],
+        ],
+      },
+      'UUU/disk': {
+        paper: [
+          ['measure-side1', -0.5487375174231957, -0.3559474013095914, true],
+          ['measure-perp2', -0.02329376974646671, -0.8173354077823949, true],
+          ['measure-side0', 0.5528462889134583, -0.35815376500258284, true],
+          ['measure-perp1', 0.7273388333633166, 0.38906756153450733, true],
+          ['measure-side2', -0.021875246528171233, 0.6487307605381882, true],
+          ['measure-perp0', -0.7289557123809475, 0.3900686906374081, true],
+        ],
+        screen: [
+          ['measure-side0', 0.21381952026305462, -0.1234487575818711, false],
+          ['measure-perp0', -0.5263663734354339, 0.30389776739531466, false],
+          ['measure-side1', -0.21410613772058928, -0.12505233538311558, false],
+          ['measure-perp1', 0.5263663734354338, 0.3038977673953147, false],
+          ['measure-side2', -0.0005383319120402437, 0.304126807411748, false],
+          ['measure-perp2', 0.0003982958734331433, -0.550331767130817, false],
+        ],
+      },
+      'III/klein': {
+        paper: [
+          ['angle0', -0.9846588315908219, -0.47225288823977085, true],
+          ['measure-side2', -0.13925328464356307, -1.0219327410961643, true],
+          ['angle1', 0.7329637715654979, -0.6923341065107512, true],
+          ['measure-side0', 1.0210598509298678, 0.07206984986404233, true],
+          ['angle2', 0.45900149627840536, 0.8196534393926416, true],
+          ['measure-side1', -0.8814659421435462, 0.5524982559174033, true],
+        ],
+        screen: [
+          ['angle0', -0.19967401507232907, -0.17487120972775902, false],
+          ['measure-side2', -0.0479391352072067, -0.1230535205462849, false],
+          ['angle1', 0.09421301208292396, -0.09477669482797407, false],
+          ['measure-side0', 0.11884482456009703, 0.019508219497411272, false],
+          ['angle2', 0.029790553027789504, 0.12745023415089002, false],
+          ['measure-side1', -0.11312033361800855, 0.06568299551514692, false],
+        ],
+      },
+    };
+  async function exportCase(variant, model, options = {}) {
+    return page.evaluate(
+      ({ variant, model, scale, hard, alternateBackground }) => {
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        setModel('disk');
+        gtriChooseVariant(hard ? '×IIU' : variant);
+        const config = hard
+          ? {
+              variant: '×IIU',
+              base: 'IIU',
+              crossed: true,
+              ideal: [],
+              internal: 'IIU',
+              given: [0.5, 0.5, 2.42].map(H.Num).concat([null, null, null]),
+            }
+          : gtriRead(variant, 'gtQ');
+        const placed = gtriPlace({ ...config, solutionIndex: 0 }, H.C());
+        if (!placed.ok) throw Error(placed.error);
+        setModel(model);
+        if (scale) state.view.scale = scale;
+        else fitView();
+        if (alternateBackground) state.styles = STYLE_PRESETS.colour;
+        render();
+        const controller = state.objects.find((o) => o.type === 'gtri'),
+          measurements = state.objects.filter(
+            (o) => o.groupId === controller.id && o.type === 'measure' && o.gtriName && o.show
+          ),
+          measurement = measurements[0],
+          summarize = (layout) =>
+            layout.placed.map((entry) => [entry.label.key, entry.p.x, entry.p.y, !!entry.orbital]),
+          paper = summarize(gtriLabelLayout(measurement, measureData(measurement), true)),
+          screen = summarize(gtriLabelLayout(measurement, measureData(measurement), false)),
+          tex = tikzExportSources(exportItems(), model, state.styles, {
+            output: 'standalone',
+            macros: 'inline',
+            size: 'natural',
+            boundary: true,
+          }).tex,
+          calls = new Map(
+            [
+              ...tex.matchAll(
+                /% (o\d+) measurement label\n[\s\S]*?\\hypLabelA(?:At)?\[([\s\S]*?)\]\s*\{/g
+              ),
+            ].map((match) => [match[1], match[2]])
+          ),
+          labels = measurements.map((o) => ({
+            key: o.partKey,
+            orbital: !!annotationItems(o, model, true).find((item) => item.kind === 'label')
+              ?.orbital,
+            options: calls.get(o.id) || null,
+          }));
+        window.confirm = () => true;
+        const svg = exportSVG(),
+          doc = new DOMParser().parseFromString(svg, 'image/svg+xml'),
+          svgLabels = measurements.map((o) => ({
+            key: o.partKey,
+            orbital: !!annotationItems(o, model, false).find((item) => item.kind === 'label')
+              ?.orbital,
+            background: !!doc.querySelector(
+              `[data-id="${o.id}-annotation"] [data-label-background="gtri-ring"]`
+            ),
+          }));
+        return {
+          paper,
+          screen,
+          labels,
+          tex,
+          svgLabels,
+          svgBackgrounds: doc.querySelectorAll('[data-label-background="gtri-ring"]').length,
+          svgParserErrors: doc.querySelectorAll('parsererror').length,
+        };
+      },
+      { variant, model, ...options }
+    );
+  }
+  try {
+    for (const [variant, model] of [
+      ['III', 'disk'],
+      ['IUU', 'disk'],
+      ['UUU', 'disk'],
+      ['III', 'klein'],
+    ]) {
+      const result = await exportCase(variant, model),
+        baseline = expected[`${variant}/${model}`];
+      assert(
+        JSON.stringify(result.paper) === JSON.stringify(baseline.paper),
+        `${variant}/${model}: paper placement differs from fced269`
+      );
+      assert(
+        JSON.stringify(result.screen) === JSON.stringify(baseline.screen),
+        `${variant}/${model}: screen placement differs from fced269`
+      );
+      for (const label of result.labels) {
+        assert(label.options, `${variant}/${model}/${label.key}: missing TikZ node`);
+        assert(
+          label.options.includes('fill=white') === label.orbital,
+          `${variant}/${model}/${label.key}: TikZ background does not match ring status`
+        );
+      }
+      assert(
+        result.svgBackgrounds === 0 && result.svgLabels.every((label) => !label.background),
+        `${variant}/${model}: inside SVG labels must not have background boxes`
+      );
+      assert(result.svgParserErrors === 0, `${variant}/${model}: SVG parse error`);
+    }
+    const ringSvg = await exportCase('×IIU', 'klein', { hard: true, scale: 40 });
+    assert(
+      ringSvg.svgLabels.every((label) => label.orbital && label.background) &&
+        ringSvg.svgBackgrounds === 6,
+      'every automatic ring label has an SVG background box'
+    );
+    const coloured = await exportCase('III', 'disk', { alternateBackground: true });
+    assert(
+      coloured.labels.every((label) =>
+        label.options.includes('fill={rgb,255:red,255;green,253;blue,246}')
+      ),
+      'TikZ uses the export background colour instead of forcing white'
+    );
+    compileTikZ('round143-colour-background', coloured.tex, true);
+    const inside = await exportCase('III', 'halfplane');
+    assert(
+      inside.labels.every((label) => label.options),
+      'inside TikZ nodes are present'
+    );
+    assert(
+      inside.labels.every((label) => !label.orbital && !label.options.includes('fill=')),
+      'inside TikZ labels have no background box'
+    );
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

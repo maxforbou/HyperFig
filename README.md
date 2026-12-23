@@ -25,7 +25,7 @@ Each picture is an SVG exported by HyperFig; the scene files are in <code>images
 
 ## What it draws
 
-- **Four models**, switchable at any time: Poincaré disk, Klein disk, upper half-plane and the band.
+- **Four models**, switchable at any time: Poincaré disk, upper half-plane, band and Klein disk.
 - **Points and lines:** points (also ideal points), points at a given distance, midpoints, geodesics, segments, rays,
   perpendicular and angle bisectors, dropped perpendiculars, and common perpendiculars of ultraparallel geodesics.
 - **Curves:** hyperbolic circles, hypercycles, horocycles, and arcs of any of them.

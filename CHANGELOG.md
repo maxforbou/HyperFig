@@ -6,6 +6,11 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- Model selectors and the M shortcut now list Disk, Half-plane, Band and Klein, keeping the three conformal models together and the projective model last. Saved scenes retain their stored model unchanged.
+- Automatic generalized-triangle labels on the exterior ring now have an opaque export-background box in TikZ and SVG, while inside labels remain unboxed. Label centres, leaders and screen placement are unchanged.
+
 ### Added
 
 - Tiling extent now selects a hyperbolic radius with an exact expression and a tanh(radius/2) disk-fraction hint, or the previous corona count. New tilings default to radius 3.75; selection, context menus, Undo, scenes and share links preserve both modes, while old scenes without an extent load as coronas.

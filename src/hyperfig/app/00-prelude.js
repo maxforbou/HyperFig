@@ -32,6 +32,8 @@ const io = (() => {
   return window.HyperFigIO || window.HyperDrawIO || browser;
 })();
 
+const MODEL_ORDER = ['disk', 'halfplane', 'band', 'klein'];
+
 const AUTOSAVE_KEY = 'hyperfig.autosave.current.v1',
   AUTOSAVE_DB = 'hyperfig-autosave-v1',
   AUTOSAVE_STORE = 'scenes';

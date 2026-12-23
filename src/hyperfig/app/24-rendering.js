@@ -2020,7 +2020,11 @@ function texBoxGroup(item) {
     dy = targetY - (groupRect.top + groupRect.height / 2 - svgRect.top);
     svg.remove();
   }
-  return `<g class="textbox" data-id="${item.id}" transform="translate(${(pt.x + dx).toFixed(2)} ${(pt.y + dy).toFixed(2)})${item.rotation ? ` rotate(${(item.rotation * 180) / Math.PI})` : ''}"><g transform="translate(${left.toFixed(2)} ${top.toFixed(2)})">${out}</g></g>`;
+  const padding = 1.5,
+    background = item.orbital
+      ? `<rect data-label-background="gtri-ring" x="${(left - padding).toFixed(2)}" y="${(top - padding).toFixed(2)}" width="${(boxW + 2 * padding).toFixed(2)}" height="${(boxH + 2 * padding).toFixed(2)}" fill="${presetOf(state.styles).bg || '#ffffff'}" stroke="none"/>`
+      : '';
+  return `<g class="textbox" data-id="${item.id}" transform="translate(${(pt.x + dx).toFixed(2)} ${(pt.y + dy).toFixed(2)})${item.rotation ? ` rotate(${(item.rotation * 180) / Math.PI})` : ''}"><g transform="translate(${left.toFixed(2)} ${top.toFixed(2)})">${background}${out}</g></g>`;
 }
 // Takes the typeset boxes out of the export clone and appends their glyph-run boxes at the items' model points.
 function flattenTextBoxes(clone, items) {
