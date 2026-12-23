@@ -43,7 +43,7 @@ function initTabs() {
 }
 function setModel(model) {
   finishNudgeBurst();
-  if (!['disk', 'klein', 'halfplane', 'band'].includes(model) || state.view.model === model) return;
+  if (!MODEL_ORDER.includes(model) || state.view.model === model) return;
   state.view.model = model;
   // Pending construction ghosts belong to the old chart. Clear-only until the next canvas pointer event.
   lastPointer = null;

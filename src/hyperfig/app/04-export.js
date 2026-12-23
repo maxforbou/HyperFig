@@ -647,11 +647,27 @@ function tikzComment(it) {
 function tikzPush(lines, indent, text) {
   lines.push(' '.repeat(indent) + text);
 }
+function tikzOptionParts(style) {
+  const parts = [];
+  let depth = 0,
+    start = 0;
+  for (let i = 0; i < style.length; i++) {
+    const c = style[i];
+    if (c === '{') depth++;
+    else if (c === '}') depth = Math.max(0, depth - 1);
+    else if (c === ',' && depth === 0) {
+      parts.push(style.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(style.slice(start));
+  return parts;
+}
 function tikzCall(lines, indent, macro, style, args) {
   const lead = '\\' + macro + (style ? '[' + style + ']' : ''),
     content = args.map((a) => '{' + a + '}').join('');
   if ((lead + content).length + indent <= 100) return tikzPush(lines, indent, lead + content);
-  const chunks = style ? style.split(',') : [];
+  const chunks = style ? tikzOptionParts(style) : [];
   tikzPush(
     lines,
     indent,
@@ -1095,6 +1111,9 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
         labelStyle = it.paperNodeSize
           ? [
               s,
+              it.orbital
+                ? `fill=${tikzConcreteColour(presetOf(preset).bg || '#ffffff', presetOf(preset)) || 'white'}`
+                : null,
               'inner sep=0pt',
               'outer sep=0pt',
               paperScale

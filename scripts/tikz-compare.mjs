@@ -190,9 +190,9 @@ const results = [];
 try {
   for (const model of process.env.HYPERFIG_COMPARE_MODELS?.split(',') || [
     'disk',
-    'klein',
     'halfplane',
     'band',
+    'klein',
   ])
     for (const style of ['review', 'hard']) {
       const files = [];

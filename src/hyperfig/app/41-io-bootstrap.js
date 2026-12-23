@@ -2320,15 +2320,7 @@ function bindUI() {
       }
     }
     if (!mod && k === 'm') {
-      setModel(
-        state.view.model === 'disk'
-          ? 'klein'
-          : state.view.model === 'klein'
-            ? 'halfplane'
-            : state.view.model === 'halfplane'
-              ? 'band'
-              : 'disk'
-      );
+      setModel(MODEL_ORDER[(MODEL_ORDER.indexOf(state.view.model) + 1) % MODEL_ORDER.length]);
       return;
     }
     if (!mod && e.shiftKey && k === 'c') {
