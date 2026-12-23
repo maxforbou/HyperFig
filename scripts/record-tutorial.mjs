@@ -37,17 +37,19 @@ if (!dryRun && (!fs.existsSync(model) || !fs.existsSync(config) || !fs.existsSyn
   console.error(`Piper is not ready: missing ${model}, ${config}, or ${piper}`);
   process.exit(2);
 }
-for (const command of ['ffmpeg', 'ffprobe', 'pdflatex', 'pdftocairo']) {
-  const found = spawnSync(
-    command,
-    command === 'ffmpeg' || command === 'ffprobe' ? ['-version'] : ['-v'],
-    {
-      encoding: 'utf8',
+if (!dryRun) {
+  for (const command of ['ffmpeg', 'ffprobe', 'pdflatex', 'pdftocairo']) {
+    const found = spawnSync(
+      command,
+      command === 'ffmpeg' || command === 'ffprobe' ? ['-version'] : ['-v'],
+      {
+        encoding: 'utf8',
+      }
+    );
+    if (found.error || found.status !== 0) {
+      console.error(`Required media tool is unavailable: ${command}`);
+      process.exit(2);
     }
-  );
-  if (found.error || found.status !== 0) {
-    console.error(`Required media tool is unavailable: ${command}`);
-    process.exit(2);
   }
 }
 const { chromium } = await import(
