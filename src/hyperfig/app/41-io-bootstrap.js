@@ -391,6 +391,8 @@ function annotationItems(o, model, tex) {
         ? {
             width: (30 * gtriPlacement.label.paperWidth) / gtriFontScale,
             height: (30 * gtriPlacement.label.paperHeight) / gtriFontScale,
+            textWidth: gtriPlacement.label.paperTextWidth,
+            textHeight: gtriPlacement.label.paperTextHeight,
           }
         : undefined,
       styleName: 'measurementLabel',
