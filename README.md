@@ -16,9 +16,9 @@ It is a single offline HTML file: no installation, no server, no network access.
 </p>
 <p align="center">
   <img src="images/models-disk.svg" width="23%" alt="A piece of the {5,4} tiling in the Poincaré disk">
-  <img src="images/models-klein.svg" width="23%" alt="The same tiling in the Klein disk">
   <img src="images/models-uhp.svg" width="23%" alt="The same tiling in the upper half-plane">
   <img src="images/models-band.svg" width="23%" alt="The same tiling in the band model">
+  <img src="images/models-klein.svg" width="23%" alt="The same tiling in the Klein disk">
 </p>
 <p align="center"><em>A (2,3,7) tiling, a right-angled hexagon, the systoles of the Klein quartic, and one tiling in the four models.<br>
 Each picture is an SVG exported by HyperFig; the scene files are in <code>images/</code>.</em></p>
