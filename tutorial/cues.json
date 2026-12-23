@@ -1,0 +1,216 @@
+{
+  "1": [
+    {
+      "text": "HyperFig draws exact figures in the hyperbolic plane",
+      "shot": "opening tiling"
+    },
+    {
+      "text": "and exports them to TikZ or SVG.",
+      "shot": "opening export choices"
+    },
+    {
+      "text": "It is one HTML file.",
+      "shot": "one file"
+    },
+    {
+      "text": "It runs in your browser, offline, with nothing to install.",
+      "shot": "offline help"
+    }
+  ],
+  "2": [
+    {
+      "text": "Place a few points",
+      "shot": "three points"
+    },
+    {
+      "text": "and join them by geodesic segments.",
+      "shot": "three segments"
+    },
+    {
+      "text": "Measurements stay attached:",
+      "shot": "polygon measurements"
+    },
+    {
+      "text": "drag a vertex,",
+      "shot": "vertex drag"
+    },
+    {
+      "text": "and the angles, lengths and area follow.",
+      "shot": "measurements follow"
+    },
+    {
+      "text": "Values can be typed exactly,",
+      "shot": "exact coordinate field"
+    },
+    {
+      "text": "as expressions like arc cosh of two, or pi over three.",
+      "shot": "exact coordinate value"
+    }
+  ],
+  "3": [
+    {
+      "text": "The same construction can be viewed in the Poincaré disk,",
+      "shot": "disk model"
+    },
+    {
+      "text": "the upper half-plane,",
+      "shot": "half-plane model"
+    },
+    {
+      "text": "the band model,",
+      "shot": "band model"
+    },
+    {
+      "text": "or the Klein model, at any time.",
+      "shot": "Klein model"
+    }
+  ],
+  "4": [
+    {
+      "text": "Bisectors, perpendiculars, circles,",
+      "shot": "construction gallery"
+    },
+    {
+      "text": "hypercycles and horocycles",
+      "shot": "construction gallery"
+    },
+    {
+      "text": "are all one click.",
+      "shot": "construction tools"
+    },
+    {
+      "text": "Isometries make linked copies:",
+      "shot": "select polygon and isometry"
+    },
+    {
+      "text": "here, rotations by two pi over seven.",
+      "shot": "three rotation copies"
+    },
+    {
+      "text": "Alt-drag moves the whole plane by a hyperbolic translation.",
+      "shot": "Alt-drag plane"
+    }
+  ],
+  "5": [
+    {
+      "text": "Generalized triangles are given by three of their six quantities.",
+      "shot": "III quantities"
+    },
+    {
+      "text": "Here, an ordinary triangle from its three angles.",
+      "shot": "III angles"
+    },
+    {
+      "text": "Replace a vertex by two ultraparallel sides,",
+      "shot": "IIU quadrilateral"
+    },
+    {
+      "text": "and the triangle becomes a quadrilateral with two right angles;",
+      "shot": "IIU right angles"
+    },
+    {
+      "text": "its common perpendicular is measured too.",
+      "shot": "IIU perpendicular"
+    },
+    {
+      "text": "With three ultraparallel pairs, it is a right-angled hexagon.",
+      "shot": "UUU hexagon and toggle"
+    },
+    {
+      "text": "Crossed figures are supported as well.",
+      "shot": "tick Crossed"
+    },
+    {
+      "text": "Each figure shows the identity used to solve it,",
+      "shot": "HyperTrig III input"
+    },
+    {
+      "text": "and the companion page, HyperTrig,",
+      "shot": "HyperTrig III values"
+    },
+    {
+      "text": "solves all of them on their own.",
+      "shot": "HyperTrig identities"
+    }
+  ],
+  "6": [
+    {
+      "text": "Regular tessellations and triangle tilings are generated exactly.",
+      "shot": "normal tiling style"
+    },
+    {
+      "text": "The extent is a hyperbolic radius,",
+      "shot": "radius control"
+    },
+    {
+      "text": "so every tiling fills the same part of the disk;",
+      "shot": "radius 2.5"
+    },
+    {
+      "text": "or count layers of tiles instead.",
+      "shot": "corona control and 5 4 tiling"
+    }
+  ],
+  "7": [
+    {
+      "text": "Group action builds surfaces from a fundamental domain.",
+      "shot": "Bolza coloured pairings"
+    },
+    {
+      "text": "Here is the Bolza surface: its octagon,",
+      "shot": "Bolza letters"
+    },
+    {
+      "text": "the side pairings,",
+      "shot": "Bolza letters"
+    },
+    {
+      "text": "and its twelve shortest closed geodesics.",
+      "shot": "twelve systoles"
+    },
+    {
+      "text": "The library also lists every quotient of a triangle group",
+      "shot": "surface library"
+    },
+    {
+      "text": "acting on surfaces of genus two to seven,",
+      "shot": "library genus range"
+    },
+    {
+      "text": "from Marston Conder's tables.",
+      "shot": "library genus range"
+    },
+    {
+      "text": "Or glue your own polygon, side by side.",
+      "shot": "custom octagon glued pair"
+    }
+  ],
+  "8": [
+    {
+      "text": "Export the figure to TikZ for LaTeX,",
+      "shot": "TikZ dialog"
+    },
+    {
+      "text": "with labels and marks at their printed size, or to SVG.",
+      "shot": "TikZ PDF and SVG choice"
+    },
+    {
+      "text": "The two-page trigonometry cheat sheet",
+      "shot": "cheat sheet page one"
+    },
+    {
+      "text": "collects the laws for every generalized triangle.",
+      "shot": "cheat sheet page two"
+    }
+  ],
+  "9": [
+    {
+      "text": "HyperFig is free and open source.",
+      "shot": "closing Bolza systoles"
+    },
+    {
+      "text": "Links are below.",
+      "shot": "closing links"
+    }
+  ]
+}

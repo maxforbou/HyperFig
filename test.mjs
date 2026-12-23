@@ -37517,6 +37517,16 @@ test('Round 144 tutorial dry run loads every scene and selector', () => {
   assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
 });
 
+test('Round 144b tutorial dry run needs no media tools', () => {
+  const result = spawnSync(process.execPath, ['scripts/record-tutorial-b.mjs', '--dry-run'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  assert(result.status === 0, result.stderr + result.stdout);
+  assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
+});
+
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,

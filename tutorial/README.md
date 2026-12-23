@@ -31,3 +31,22 @@ Use `--scene N` to record one scene again, or `--voice voice-B` to produce a sep
 full narration track and video. `--report-only` rebuilds the report without encoding.
 
 The tutorial overlays belong to the recorder only; it does not modify either application.
+
+## Round 144b picture-matched recording
+
+`cues.json` splits the unchanged storyboard into short narration cues. The Round 144b
+recorder verifies each visual action in Chromium, then aligns narration and subtitles to
+the recorded shot-readiness times. It writes its deliverables to `results/round144b/`.
+
+```sh
+node scripts/record-tutorial-b.mjs --dry-run
+node scripts/record-tutorial-b.mjs --audio-only
+node scripts/record-tutorial-b.mjs --record-only --scene 5
+node scripts/record-tutorial-b.mjs --assemble-only
+```
+
+The contact-sheet step requires Python with Pillow and NumPy. It writes one frame per
+second, two-second/twelve-frame contact sheets with timestamps, per-frame narration and
+visual assertions, and measured unchanged stretches. A production run fails if any cue
+lacks a visual assertion or any contact-sheet frame is marked no. Applications are not
+modified.
