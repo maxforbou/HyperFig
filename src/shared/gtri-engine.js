@@ -410,7 +410,7 @@ const GTRI = (() => {
     if (
       p.name === 'III' &&
       [0, 1, 2].every((i) => target[i] != null) &&
-      target[0] + target[1] + target[2] >= Math.PI
+      target[0] + target[1] + target[2] >= Math.PI - 1e-12
     )
       return {
         ok: false,
@@ -826,6 +826,10 @@ const GTRI = (() => {
         )
           continue;
         const sol = decorate(p, gramCrossed, s.vertices, c);
+        if (sol.quantities.slice(3).some((x) => Number.isFinite(x) && Math.abs(x) < 1e-10)) {
+          lastError = 'No realizable figure: a side or common-perpendicular length is zero.';
+          continue;
+        }
         if (!sols.some((x) => sameSolution(x, sol))) sols.push(sol);
       }
     }

@@ -332,18 +332,28 @@ function updateInspector() {
   appendRightAngleMarkControl(root, targets);
   appendAngleArcRadiusControl(root, targets);
   if (o.type === 'point' && !o.parents.length) {
-    exactField(root, 'x (disk formula)', o.x, (v) => {
-      const b = snapshot();
-      o.x = v;
-      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
+    const replaceCoordinate = (axis, v) => {
+      const b = snapshot(),
+        x = axis === 'x' ? val(v) : val(o.x),
+        y = axis === 'y' ? val(v) : val(o.y);
+      if (![x, y].every(Number.isFinite)) {
+        updateInspector();
+        message('Coordinates must be finite.', true);
+        return;
+      }
+      const rho = Math.hypot(x, y);
+      if (rho > 1 + 1e-9 || (rho >= 1 - 1e-9 && !o.ideal)) {
+        updateInspector();
+        message('Point must lie in the disk; |z| = 1 requires an ideal point.', true);
+        return;
+      }
+      o[axis] = v;
+      if (o.staticPoint) o.staticPoint = H.C(x, y);
       commit(b);
-    });
-    exactField(root, 'y (disk formula)', o.y, (v) => {
-      const b = snapshot();
-      o.y = v;
-      if (o.staticPoint) o.staticPoint = H.C(val(o.x), val(o.y));
-      commit(b);
-    });
+      updateInspector();
+    };
+    exactField(root, 'x (disk formula)', o.x, (v) => replaceCoordinate('x', v));
+    exactField(root, 'y (disk formula)', o.y, (v) => replaceCoordinate('y', v));
   }
   if (o.type === 'circle' && o.mode !== 'three' && o.staticPoints?.[0]) {
     for (const [axis, label] of [

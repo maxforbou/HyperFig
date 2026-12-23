@@ -8,6 +8,10 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Perpendicular bisectors now use the correct orthogonal-circle centre and radius. Common perpendiculars retain their resolved type and meeting/asymptotic explanations in drawing, construction and export, including the empty no-common-perpendicular case.
+- Generalized triangles show every vertex field, disable only side fields incident on ideal vertices, propagate infinite ideal-side values through measurements and exports, reject numerically degenerate figures, and anchor angle labels at their vertices.
+- Word axes accept compact letter words, trace through the fixed domain chart, retain drawable partial pieces with explicit nonclosure counts, and identify primitive versus full translation lengths. All 12 Bolza systoles trace correctly from both the named-surface and regular-octagon routes.
+- Free-point coordinate edits reject nonfinite and out-of-disk values without changing the point or its readout. Changing tools clears Exact quantity, partial gluings report their pair counts, side-identification wording distinguishes endpoint orientation from group orientability, and inverse side labels no longer show raw braces.
 - Angle measurements between segments and rays now use exact carrier tangents toward the other drawn endpoint, so shared-endpoint arcs follow the visible pieces and values are no longer supplementary or sample-rounded. Crossing geodesics retain the acute-angle convention with matching arcs in the app, SVG and TikZ.
 
 ## [1.1.0] - 2026-12-22

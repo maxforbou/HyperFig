@@ -161,7 +161,7 @@ function resolve(id, stack = new Set()) {
           let q =
             Math.abs(z) < 1e-8 ? { diameter: true, endpoints: [H.C(0, 1), H.C(0, -1)] } : null;
           if (!q) {
-            const c = H.C(1 / z, 0),
+            const c = H.C((1 + z * z) / (2 * z), 0),
               rr = Math.sqrt(Math.max(0, H.abs2(c) - 1));
             q = H.geodesicFromPoints(H.C(c.x, rr), H.C(c.x, -rr));
           }
@@ -237,7 +237,8 @@ function resolve(id, stack = new Set()) {
         break;
       }
       case 'commonPerp':
-        r = { kind: 'commonPerp', ...H.commonPerpendicular(G(0), G(1)) };
+        const cp = H.commonPerpendicular(G(0), G(1));
+        r = { ...cp, kind: 'commonPerp', cause: cp.kind };
         break;
       case 'arc': {
         const base = resolve(o.parents[0], stack),

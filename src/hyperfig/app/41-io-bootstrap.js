@@ -287,7 +287,10 @@ function exportItems(forSvg = false) {
         id: o.id + '-length',
         kind: 'label',
         point: chartPoint(at),
-        text: '$L = ' + Number(r.length).toFixed(state.decimals) + '$',
+        text:
+          (r.primitive ? '$\\text{primitive }L = ' : '$L = ') +
+          Number(r.length).toFixed(state.decimals) +
+          '$',
         styleName: 'measurementLabel',
         annotation: true,
         anchor: 'west',

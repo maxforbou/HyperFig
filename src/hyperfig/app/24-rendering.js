@@ -683,12 +683,25 @@ function render() {
             el('circle', { cx: s.x, cy: s.y, r: 3, fill: styleColor(o.style) }, group);
           }
           addText(o, group, H.lerp(r.feet[0], r.feet[1], 0.5), 'd = ' + fmt(r.distance), true);
-        } else addText(o, group, H.C(), '0 — no common perpendicular (' + r.kind + ')', true);
+        } else
+          addText(
+            o,
+            group,
+            H.C(),
+            '0 — no common perpendicular (' + (r.cause || r.kind) + ')',
+            true
+          );
       } else if (r.kind === 'coordinateGrid') drawCoordinateGrid(o, group, r);
       else if (r.kind === 'wrapped') {
         for (const branch of samplesFor(r)) drawPath(o, group, branch);
         if (r.showLength)
-          addText(o, group, wrappedLengthLabelPoint(o, r), 'L = ' + fmt(r.length), true);
+          addText(
+            o,
+            group,
+            wrappedLengthLabelPoint(o, r),
+            (r.primitive ? 'primitive L = ' : 'L = ') + fmt(r.length),
+            true
+          );
       } else if (r.kind === 'tessellation') {
         const displayed = worldResult(r).tessellation.polygons,
           fill = tilingFirstFill(o, state.theme, o.style || 'main'),

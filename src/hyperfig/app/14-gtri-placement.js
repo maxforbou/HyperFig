@@ -379,7 +379,14 @@ function gtriReconcile(controller) {
     if (side.a && side.b) {
       const id = segment('side' + i, geos['g' + i], lookup(side.a), lookup(side.b));
       sideMeasures.push(id);
-      measure('measure-side' + i, [id], 'length', undefined, GTRI_SIDE_NAMES[i]);
+      const infinite = [side.a, side.b].some((z) => Math.abs(H.abs(z) - 1) < 1e-6);
+      measure(
+        'measure-side' + i,
+        [id],
+        'length',
+        infinite ? Infinity : undefined,
+        GTRI_SIDE_NAMES[i]
+      );
     }
     if (defs[i] === 'U') {
       const a = f.feet[i][0].point,
@@ -696,8 +703,8 @@ function gtriFillForm(data) {
     field.title =
       '0 = asymptotic (ideal)' + (i < 3 && mode[i] === 'I' ? ', π/2 = right angle' : '');
     field.placeholder = i < 3 && mode[i] === 'I' ? 'pi/3 or 0' : '0';
-    field.disabled = i >= 3 && internal[i - 3] === 'A';
-    field.closest('.gt-unit').style.display = internal[i] === 'A' ? 'none' : '';
+    field.disabled = i >= 3 && [1, 2].some((step) => internal[(i - 3 + step) % 3] === 'A');
+    field.closest('.gt-unit').style.display = '';
   }
   renderGtriDiagram({ ...data, internal, crossed });
 }
