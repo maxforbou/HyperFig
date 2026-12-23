@@ -62,6 +62,7 @@ function exportDefinitionFor(o, r, model) {
   if (r.kind === 'ray' && o.mode === 'angleFrom') return null;
   if ((r.kind === 'geodesic' || r.kind === 'commonPerp') && (o.mode || r.kind === 'commonPerp')) {
     const geo = r.geo || r.geodesic;
+    if (!geo) return null;
     return pattern(
       'geodesic',
       geo.endpoints.map((z) => ref(z)),

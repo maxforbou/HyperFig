@@ -266,6 +266,7 @@
           feature(k, name, 'vertex', T(at), {
             location: 'angle',
             anchor: { x: mid.x + dir.x * 12, y: mid.y + dir.y * 12 },
+            vertex: at,
           })
         );
         marks.push({ kind: 'path', feature: k, points: arc });
@@ -338,7 +339,7 @@
       const at = labelLayout.positions[feature.key],
         box = labelLayout.boxes[feature.key];
       if (!at) continue;
-      feature.anchor = T(at);
+      feature.anchor = feature.location === 'angle' ? feature.vertex : T(at);
       feature.layoutBox = {
         x0: 80 + S * box.x0,
         x1: 80 + S * box.x1,

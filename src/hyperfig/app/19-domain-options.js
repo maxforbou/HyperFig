@@ -612,7 +612,8 @@ function drawDomain(o, group, r) {
         true
       );
   const labels = domainSideLabelData(o, r);
-  for (const label of labels) addText(o, group, label.point, label.text, false, true);
+  for (const label of labels)
+    addText(o, group, label.point, domainLetterText(label.text), false, true);
   if ((o.sideLabels || 'numbers') !== 'letters') return;
   const nodes = [...($('labelLayer')?.children || [])]
     .filter((node) => node.dataset.id === o.id)
