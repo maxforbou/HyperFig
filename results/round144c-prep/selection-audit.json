@@ -1,7 +1,7 @@
 {
   "rules": [
     "selected.size === 0 at every one-second sample outside allowed construction/edit actions",
-    "no visible #canvas [data-selection-highlight=\"hover\"] element outside those actions"
+    "zero #canvas [data-selection-highlight=\"hover\"] elements outside those actions, regardless of CSS display"
   ],
   "unexpectedSelectedSamples": 0,
   "unexpectedHoverSamples": 0,
@@ -15,49 +15,49 @@
     },
     {
       "scene": 2,
-      "samples": 19,
+      "samples": 32,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
-      "longestActionSelectionSeconds": 2.008000000000001
+      "longestActionSelectionSeconds": 2.0040000000000004
     },
     {
       "scene": 3,
-      "samples": 13,
+      "samples": 20,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
       "longestActionSelectionSeconds": 0
     },
     {
       "scene": 4,
-      "samples": 16,
+      "samples": 21,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
       "longestActionSelectionSeconds": 0
     },
     {
       "scene": 5,
-      "samples": 41,
+      "samples": 54,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
-      "longestActionSelectionSeconds": 3.0229999999999997
+      "longestActionSelectionSeconds": 3.003999999999998
     },
     {
       "scene": 6,
-      "samples": 12,
+      "samples": 16,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
       "longestActionSelectionSeconds": 0
     },
     {
       "scene": 7,
-      "samples": 22,
+      "samples": 37,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
       "longestActionSelectionSeconds": 0
     },
     {
       "scene": 8,
-      "samples": 13,
+      "samples": 14,
       "unexpectedSelectedSamples": 0,
       "unexpectedHoverSamples": 0,
       "longestActionSelectionSeconds": 0
@@ -73,119 +73,103 @@
   "samples": [
     {
       "scene": 1,
-      "time": 1,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 2.001,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 3.003,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 4.008,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 5.014,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 6.015,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 7.021,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 8.032,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 9.056,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": 10.057,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": null,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 1,
-      "time": null,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 2,
       "time": 1.001,
       "count": 0,
       "ids": [],
       "hover": 0,
-      "action": true
+      "action": false
     },
     {
-      "scene": 2,
+      "scene": 1,
       "time": 2.002,
       "count": 0,
       "ids": [],
       "hover": 0,
-      "action": true
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 3.002,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 4.001,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 5.006,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 6.006,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 7.008,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 8.008,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 9.009,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": 10.01,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": null,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 1,
+      "time": null,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
     },
     {
       "scene": 2,
-      "time": 3.003,
+      "time": 1,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -193,7 +177,7 @@
     },
     {
       "scene": 2,
-      "time": 4.007,
+      "time": 2.001,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -201,81 +185,7 @@
     },
     {
       "scene": 2,
-      "time": 5.009,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 6.01,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 7.012,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 8.014,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 9.019,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 10.021,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 11.024,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 12.024,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 13.027,
-      "count": 1,
-      "ids": [
-        "o6"
-      ],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 2,
-      "time": 14.031,
+      "time": 3.002,
       "count": 1,
       "ids": [
         "o1"
@@ -285,7 +195,17 @@
     },
     {
       "scene": 2,
-      "time": 15.035,
+      "time": 4.004,
+      "count": 1,
+      "ids": [
+        "o2"
+      ],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 5.006,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -293,7 +213,7 @@
     },
     {
       "scene": 2,
-      "time": 16.039,
+      "time": 6.008,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -301,15 +221,7 @@
     },
     {
       "scene": 2,
-      "time": 17.041,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 2,
-      "time": 18.042,
+      "time": 7.009,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -317,7 +229,201 @@
     },
     {
       "scene": 2,
-      "time": 19.045,
+      "time": 8.01,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 9.012,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 10.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 11.019,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 12.022,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 13.028,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 14.029,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 15.032,
+      "count": 1,
+      "ids": [
+        "o6"
+      ],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 16.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 17.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 18.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 19.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 20.035,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 21.036,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 22.04,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 23.041,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 24.042,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 25.042,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 26.044,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 27.047,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 28.048,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 29.048,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 2,
+      "time": 30.048,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 31.049,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 2,
+      "time": 32.051,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -325,7 +431,7 @@
     },
     {
       "scene": 3,
-      "time": 1.001,
+      "time": 1,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -333,7 +439,7 @@
     },
     {
       "scene": 3,
-      "time": 2.002,
+      "time": 2.003,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -357,7 +463,7 @@
     },
     {
       "scene": 3,
-      "time": 5.006,
+      "time": 5.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -365,7 +471,7 @@
     },
     {
       "scene": 3,
-      "time": 6.009,
+      "time": 6.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -373,7 +479,7 @@
     },
     {
       "scene": 3,
-      "time": 7.01,
+      "time": 7.008,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -381,7 +487,7 @@
     },
     {
       "scene": 3,
-      "time": 8.01,
+      "time": 8.009,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -389,7 +495,7 @@
     },
     {
       "scene": 3,
-      "time": 9.012,
+      "time": 9.011,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -397,7 +503,7 @@
     },
     {
       "scene": 3,
-      "time": 10.014,
+      "time": 10.011,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -405,238 +511,6 @@
     },
     {
       "scene": 3,
-      "time": 11.02,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 3,
-      "time": 12.022,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 3,
-      "time": 13.025,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 1.001,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 2.003,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 3.004,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 4.005,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 5.012,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 6.013,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 7.015,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 8.018,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 9.02,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 10.021,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 11.024,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 12.027,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 13.03,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 14.03,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 15.032,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 4,
-      "time": 16.032,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 1.005,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 2.006,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 3.007,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 4.008,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 5.008,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 6.01,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 7.011,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 8.012,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 9.013,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
-      "time": 10.014,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 5,
       "time": 11.015,
       "count": 0,
       "ids": [],
@@ -644,8 +518,240 @@
       "action": false
     },
     {
-      "scene": 5,
-      "time": 12.017,
+      "scene": 3,
+      "time": 12.019,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 13.02,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 14.021,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 15.023,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 16.024,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 17.026,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 18.026,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 19.029,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 3,
+      "time": 20.029,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 1,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 2.002,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 3.002,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 4.003,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 5.004,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 6.006,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 7.007,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 8.007,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 9.008,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 10.009,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 11.011,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 12.013,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 13.014,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 14.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 15.016,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 16.018,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 17.018,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 18.019,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 19.02,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 20.022,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 4,
+      "time": 21.023,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -653,7 +759,7 @@
     },
     {
       "scene": 5,
-      "time": 13.018,
+      "time": 1.001,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -661,7 +767,7 @@
     },
     {
       "scene": 5,
-      "time": 14.019,
+      "time": 2.002,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -669,7 +775,7 @@
     },
     {
       "scene": 5,
-      "time": 15.02,
+      "time": 3.002,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -677,7 +783,7 @@
     },
     {
       "scene": 5,
-      "time": 16.021,
+      "time": 4.003,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -685,7 +791,7 @@
     },
     {
       "scene": 5,
-      "time": 17.024,
+      "time": 5.005,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -693,7 +799,7 @@
     },
     {
       "scene": 5,
-      "time": 18.028,
+      "time": 6.006,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -701,7 +807,7 @@
     },
     {
       "scene": 5,
-      "time": 19.03,
+      "time": 7.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -709,7 +815,7 @@
     },
     {
       "scene": 5,
-      "time": 20.093,
+      "time": 8.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -717,7 +823,7 @@
     },
     {
       "scene": 5,
-      "time": 21.101,
+      "time": 9.006,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -725,7 +831,7 @@
     },
     {
       "scene": 5,
-      "time": 22.103,
+      "time": 10.008,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -733,7 +839,7 @@
     },
     {
       "scene": 5,
-      "time": 23.104,
+      "time": 11.009,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -741,7 +847,7 @@
     },
     {
       "scene": 5,
-      "time": 24.105,
+      "time": 12.01,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -749,7 +855,167 @@
     },
     {
       "scene": 5,
-      "time": 25.107,
+      "time": 13.012,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 14.012,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 15.012,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 16.014,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 17.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 18.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 19.017,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 20.017,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 21.019,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 22.021,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 23.023,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 24.025,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 25.026,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 26.027,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 27.028,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 28.03,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 29.031,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 30.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 31.034,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 32.034,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 33.035,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -757,7 +1023,7 @@
     },
     {
       "scene": 5,
-      "time": 26.109,
+      "time": 34.038,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -765,7 +1031,7 @@
     },
     {
       "scene": 5,
-      "time": 27.113,
+      "time": 35.04,
       "count": 30,
       "ids": [
         "o1",
@@ -804,7 +1070,7 @@
     },
     {
       "scene": 5,
-      "time": 28.122,
+      "time": 36.041,
       "count": 30,
       "ids": [
         "o1",
@@ -843,7 +1109,7 @@
     },
     {
       "scene": 5,
-      "time": 29.123,
+      "time": 37.043,
       "count": 30,
       "ids": [
         "o1",
@@ -882,7 +1148,7 @@
     },
     {
       "scene": 5,
-      "time": 30.136,
+      "time": 38.044,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -890,7 +1156,7 @@
     },
     {
       "scene": 5,
-      "time": 31.14,
+      "time": 39.044,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -898,7 +1164,47 @@
     },
     {
       "scene": 5,
-      "time": 32.141,
+      "time": 40.046,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 41.047,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": 42.049,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": null,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": null,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 5,
+      "time": null,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -978,7 +1284,7 @@
     },
     {
       "scene": 6,
-      "time": 1.001,
+      "time": 1,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -994,7 +1300,7 @@
     },
     {
       "scene": 6,
-      "time": 3.003,
+      "time": 3.002,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1002,7 +1308,7 @@
     },
     {
       "scene": 6,
-      "time": 4.004,
+      "time": 4.003,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1010,7 +1316,7 @@
     },
     {
       "scene": 6,
-      "time": 5.028,
+      "time": 5.003,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1018,7 +1324,7 @@
     },
     {
       "scene": 6,
-      "time": 6.033,
+      "time": 6.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1026,7 +1332,7 @@
     },
     {
       "scene": 6,
-      "time": 7.046,
+      "time": 7.008,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1034,7 +1340,7 @@
     },
     {
       "scene": 6,
-      "time": 8.133,
+      "time": 8.007,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1042,7 +1348,7 @@
     },
     {
       "scene": 6,
-      "time": 9.135,
+      "time": 9.008,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1050,7 +1356,7 @@
     },
     {
       "scene": 6,
-      "time": 10.136,
+      "time": 10.01,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1058,7 +1364,7 @@
     },
     {
       "scene": 6,
-      "time": 11.138,
+      "time": 11.011,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1066,7 +1372,39 @@
     },
     {
       "scene": 6,
-      "time": 12.141,
+      "time": 12.013,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 6,
+      "time": 13.013,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 6,
+      "time": 14.014,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 6,
+      "time": 15.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 6,
+      "time": 16.021,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1082,7 +1420,7 @@
     },
     {
       "scene": 7,
-      "time": 2.001,
+      "time": 2.003,
       "count": 0,
       "ids": [],
       "hover": 0,
@@ -1090,286 +1428,6 @@
     },
     {
       "scene": 7,
-      "time": 3.003,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 4.005,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 5.005,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 6.008,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 7.011,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 8.011,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 7,
-      "time": 9.012,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 7,
-      "time": 10.013,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 7,
-      "time": 11.018,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 7,
-      "time": 12.024,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": true
-    },
-    {
-      "scene": 7,
-      "time": 13.027,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 14.029,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 15.03,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 16.032,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 17.033,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 18.034,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 19.036,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 20.038,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 21.039,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 7,
-      "time": 22.041,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 0.287,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 1.289,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 2.29,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 3.291,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 4.299,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 5.302,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 6.304,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 7.304,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 8.305,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 9.306,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 10.308,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 11.309,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 8,
-      "time": 12.31,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 9,
-      "time": 1.004,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 9,
-      "time": 2.004,
-      "count": 0,
-      "ids": [],
-      "hover": 0,
-      "action": false
-    },
-    {
-      "scene": 9,
       "time": 3.004,
       "count": 0,
       "ids": [],
@@ -1377,8 +1435,416 @@
       "action": false
     },
     {
+      "scene": 7,
+      "time": 4.006,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 5.007,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 6.006,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 7.007,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 8.008,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 9.01,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 10.01,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 11.009,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 12.009,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 13.011,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 14.011,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 15.013,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 7,
+      "time": 16.014,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 7,
+      "time": 17.014,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 7,
+      "time": 18.015,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 7,
+      "time": 19.018,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": true
+    },
+    {
+      "scene": 7,
+      "time": 20.019,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 21.021,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 22.021,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 23.023,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 24.023,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 25.025,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 26.025,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 27.027,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 28.029,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 29.031,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 30.032,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 31.033,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 32.034,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 33.034,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 34.038,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 35.04,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 36.042,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 7,
+      "time": 37.044,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 0.132,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 1.134,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 2.134,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 3.136,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 4.137,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 5.138,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 6.141,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 7.142,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 8.143,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 9.145,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 10.146,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 11.148,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 12.149,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 8,
+      "time": 13.15,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
       "scene": 9,
-      "time": 4.005,
+      "time": 1.001,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 9,
+      "time": 2.001,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 9,
+      "time": 3.003,
+      "count": 0,
+      "ids": [],
+      "hover": 0,
+      "action": false
+    },
+    {
+      "scene": 9,
+      "time": 4.004,
       "count": 0,
       "ids": [],
       "hover": 0,

@@ -1,0 +1,397 @@
+{
+  "maximumAbsoluteDelta": 0.25,
+  "cues": [
+    {
+      "scene": 1,
+      "cue": "s1c1",
+      "shot": "opening tiling",
+      "visualReady": 0,
+      "narrationStart": 0.25,
+      "delta": 0.25
+    },
+    {
+      "scene": 1,
+      "cue": "s1c2",
+      "shot": "opening export choices",
+      "visualReady": 5.829068755439513,
+      "narrationStart": 6.079068755439513,
+      "delta": 0.25
+    },
+    {
+      "scene": 1,
+      "cue": "s1c3",
+      "shot": "one file",
+      "visualReady": 11.752490967112378,
+      "narrationStart": 12.002490967112378,
+      "delta": 0.25
+    },
+    {
+      "scene": 1,
+      "cue": "s1c4",
+      "shot": "offline help",
+      "visualReady": 13.866666666666667,
+      "narrationStart": 14.116666666666667,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c1",
+      "shot": "three points",
+      "visualReady": 23.830285797051623,
+      "narrationStart": 24.080285797051623,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c2",
+      "shot": "three segments",
+      "visualReady": 34.67197955257598,
+      "narrationStart": 34.92197955257598,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c3",
+      "shot": "polygon measurements",
+      "visualReady": 37.75770970387843,
+      "narrationStart": 38.00770970387843,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c4",
+      "shot": "vertex drag",
+      "visualReady": 41.68408187670639,
+      "narrationStart": 41.93408187670639,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c5",
+      "shot": "measurements follow",
+      "visualReady": 43.89653464018582,
+      "narrationStart": 44.14653464018582,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c6",
+      "shot": "exact coordinate field",
+      "visualReady": 48.284303371013046,
+      "narrationStart": 48.534303371013046,
+      "delta": 0.25
+    },
+    {
+      "scene": 2,
+      "cue": "s2c7",
+      "shot": "exact coordinate value",
+      "visualReady": 53.74791383219955,
+      "narrationStart": 53.99791383219955,
+      "delta": 0.25
+    },
+    {
+      "scene": 3,
+      "cue": "s3c1",
+      "shot": "disk model",
+      "visualReady": 61.44698297352055,
+      "narrationStart": 61.69698297352055,
+      "delta": 0.25
+    },
+    {
+      "scene": 3,
+      "cue": "s3c2",
+      "shot": "half-plane model",
+      "visualReady": 68.30254251870308,
+      "narrationStart": 68.55254251870308,
+      "delta": 0.25
+    },
+    {
+      "scene": 3,
+      "cue": "s3c3",
+      "shot": "band model",
+      "visualReady": 73.45940002252647,
+      "narrationStart": 73.70940002252647,
+      "delta": 0.25
+    },
+    {
+      "scene": 3,
+      "cue": "s3c4",
+      "shot": "Klein model",
+      "visualReady": 78.14893922061145,
+      "narrationStart": 78.39893922061145,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c1",
+      "shot": "construction gallery",
+      "visualReady": 81.96607083482228,
+      "narrationStart": 82.21607083482228,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c2",
+      "shot": "construction gallery",
+      "visualReady": 85.7454327426534,
+      "narrationStart": 85.9954327426534,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c3",
+      "shot": "construction tools",
+      "visualReady": 92.31776059741762,
+      "narrationStart": 92.56776059741762,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c4",
+      "shot": "select polygon and isometry",
+      "visualReady": 95.38411788606301,
+      "narrationStart": 95.63411788606301,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c5",
+      "shot": "three rotation copies",
+      "visualReady": 99.69604612754975,
+      "narrationStart": 99.94604612754975,
+      "delta": 0.25
+    },
+    {
+      "scene": 4,
+      "cue": "s4c6",
+      "shot": "Alt-drag plane",
+      "visualReady": 104.85439396297782,
+      "narrationStart": 105.10439396297782,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c1",
+      "shot": "III quantities",
+      "visualReady": 111.58497093879937,
+      "narrationStart": 111.83497093879937,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c2",
+      "shot": "III angles",
+      "visualReady": 117.89494049073144,
+      "narrationStart": 118.14494049073144,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c3",
+      "shot": "IIU quadrilateral",
+      "visualReady": 122.98330348794623,
+      "narrationStart": 123.23330348794623,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c4",
+      "shot": "IIU right angles",
+      "visualReady": 127.30608199582866,
+      "narrationStart": 127.55608199582866,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c5",
+      "shot": "IIU perpendicular",
+      "visualReady": 132.86821974223898,
+      "narrationStart": 133.11821974223898,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c6",
+      "shot": "UUU hexagon and toggle",
+      "visualReady": 140.4574920712728,
+      "narrationStart": 140.7074920712728,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c7",
+      "shot": "tick Crossed",
+      "visualReady": 150.81729261749925,
+      "narrationStart": 151.06729261749925,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c8",
+      "shot": "HyperTrig III input",
+      "visualReady": 164.11960050533355,
+      "narrationStart": 164.36960050533355,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c9",
+      "shot": "HyperTrig III values",
+      "visualReady": 173.27665672339145,
+      "narrationStart": 173.52665672339145,
+      "delta": 0.25
+    },
+    {
+      "scene": 5,
+      "cue": "s5c10",
+      "shot": "HyperTrig identities",
+      "visualReady": 177.65158373996752,
+      "narrationStart": 177.90158373996752,
+      "delta": 0.25
+    },
+    {
+      "scene": 6,
+      "cue": "s6c1",
+      "shot": "normal tiling style",
+      "visualReady": 183.28055148000837,
+      "narrationStart": 183.53055148000837,
+      "delta": 0.25
+    },
+    {
+      "scene": 6,
+      "cue": "s6c2",
+      "shot": "radius control",
+      "visualReady": 191.02983547630808,
+      "narrationStart": 191.27983547630808,
+      "delta": 0.25
+    },
+    {
+      "scene": 6,
+      "cue": "s6c3",
+      "shot": "radius 2.5",
+      "visualReady": 195.5586816064345,
+      "narrationStart": 195.8086816064345,
+      "delta": 0.25
+    },
+    {
+      "scene": 6,
+      "cue": "s6c4",
+      "shot": "corona control and 5 4 tiling",
+      "visualReady": 200.59110754949134,
+      "narrationStart": 200.84110754949134,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c1",
+      "shot": "Bolza coloured pairings",
+      "visualReady": 208.42013811992115,
+      "narrationStart": 208.67013811992115,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c2",
+      "shot": "Bolza letters",
+      "visualReady": 212.7016449692362,
+      "narrationStart": 212.9516449692362,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c3",
+      "shot": "Bolza letters",
+      "visualReady": 217.22577054001246,
+      "narrationStart": 217.47577054001246,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c4",
+      "shot": "twelve systoles",
+      "visualReady": 224.7041358368161,
+      "narrationStart": 224.9541358368161,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c5",
+      "shot": "surface library",
+      "visualReady": 229.13055522564648,
+      "narrationStart": 229.38055522564648,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c6",
+      "shot": "library genus range",
+      "visualReady": 232.84887925093625,
+      "narrationStart": 233.09887925093625,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c7",
+      "shot": "library genus range",
+      "visualReady": 238.75516305845292,
+      "narrationStart": 239.00516305845292,
+      "delta": 0.25
+    },
+    {
+      "scene": 7,
+      "cue": "s7c8",
+      "shot": "custom octagon glued pair",
+      "visualReady": 245.12033657443465,
+      "narrationStart": 245.37033657443465,
+      "delta": 0.25
+    },
+    {
+      "scene": 8,
+      "cue": "s8c1",
+      "shot": "TikZ dialog",
+      "visualReady": 249.08732367579094,
+      "narrationStart": 249.33732367579094,
+      "delta": 0.25
+    },
+    {
+      "scene": 8,
+      "cue": "s8c2",
+      "shot": "TikZ PDF and SVG choice",
+      "visualReady": 256.01858254371547,
+      "narrationStart": 256.26858254371547,
+      "delta": 0.25
+    },
+    {
+      "scene": 8,
+      "cue": "s8c3",
+      "shot": "cheat sheet page one",
+      "visualReady": 260.3257176380551,
+      "narrationStart": 260.5757176380551,
+      "delta": 0.25
+    },
+    {
+      "scene": 8,
+      "cue": "s8c4",
+      "shot": "cheat sheet page two",
+      "visualReady": 263.089519902206,
+      "narrationStart": 263.339519902206,
+      "delta": 0.25
+    },
+    {
+      "scene": 9,
+      "cue": "s9c1",
+      "shot": "closing Bolza systoles",
+      "visualReady": 268.8350814614421,
+      "narrationStart": 269.0850814614421,
+      "delta": 0.25
+    },
+    {
+      "scene": 9,
+      "cue": "s9c2",
+      "shot": "closing links",
+      "visualReady": 271.84419110402007,
+      "narrationStart": 272.09419110402007,
+      "delta": 0.25
+    }
+  ]
+}
