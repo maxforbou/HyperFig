@@ -1,0 +1,63 @@
+{
+  "video": {
+    "codec_name": "h264",
+    "width": 1920,
+    "height": 1080,
+    "r_frame_rate": "30/1"
+  },
+  "duration": 237.925578,
+  "subtitleCues": 49,
+  "longestSubtitle": 4.052000000000021,
+  "maxSubtitleLine": 42,
+  "contactSheets": 10,
+  "frameRows": 119,
+  "noFrames": 0,
+  "scenes": [
+    {
+      "id": 1,
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
+    },
+    {
+      "id": 2,
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
+    },
+    {
+      "id": 3,
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
+    },
+    {
+      "id": 4,
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
+    },
+    {
+      "id": 5,
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
+    },
+    {
+      "id": 6,
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
+    },
+    {
+      "id": 7,
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
+    },
+    {
+      "id": 8,
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
+    },
+    {
+      "id": 9,
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
+    }
+  ],
+  "ok": true
+}
