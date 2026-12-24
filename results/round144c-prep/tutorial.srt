@@ -4,209 +4,209 @@ HyperFig draws exact figures in the
 hyperbolic plane
 
 2
-00:00:07,241 --> 00:00:09,772
+00:00:06,503 --> 00:00:09,034
 and exports them to TikZ or SVG.
 
 3
-00:00:12,744 --> 00:00:14,485
+00:00:11,764 --> 00:00:13,505
 It is one HTML file.
 
 4
-00:00:14,665 --> 00:00:17,823
+00:00:13,685 --> 00:00:16,843
 It runs in your browser, offline, with
 nothing to install.
 
 5
-00:00:23,639 --> 00:00:24,905
+00:00:22,519 --> 00:00:23,785
 Place a few points
 
 6
-00:00:32,135 --> 00:00:34,388
+00:00:30,612 --> 00:00:32,865
 and join them by geodesic segments.
 
 7
-00:00:34,568 --> 00:00:36,089
+00:00:33,045 --> 00:00:34,566
 Measurements stay attached:
 
 8
-00:00:36,269 --> 00:00:37,372
+00:00:34,746 --> 00:00:35,849
 drag a vertex,
 
 9
-00:00:37,552 --> 00:00:40,001
+00:00:36,029 --> 00:00:38,478
 and the angles, lengths and area follow.
 
 10
-00:00:40,181 --> 00:00:42,399
+00:00:38,658 --> 00:00:40,876
 Values can be typed exactly,
 
 11
-00:00:43,476 --> 00:00:46,704
+00:00:41,056 --> 00:00:44,283
 as expressions like arc cosh of two, or pi
 over three.
 
 12
-00:00:52,048 --> 00:00:54,985
+00:00:47,945 --> 00:00:50,883
 The same construction can be viewed in the
 Poincaré disk,
 
 13
-00:00:56,023 --> 00:00:57,474
+00:00:51,063 --> 00:00:52,514
 the upper half-plane,
 
 14
-00:00:59,038 --> 00:01:00,118
+00:00:53,228 --> 00:00:54,308
 the band model,
 
 15
-00:01:01,971 --> 00:01:04,130
+00:00:55,842 --> 00:00:58,002
 or the Klein model, at any time.
 
 16
-00:01:07,297 --> 00:01:09,875
+00:01:01,717 --> 00:01:04,294
 Bisectors, perpendiculars, circles,
 
 17
-00:01:10,769 --> 00:01:12,824
+00:01:05,067 --> 00:01:07,122
 hypercycles and horocycles
 
 18
-00:01:15,715 --> 00:01:16,841
+00:01:09,713 --> 00:01:10,839
 are all one click.
 
 19
-00:01:17,166 --> 00:01:19,372
+00:01:11,166 --> 00:01:13,372
 Isometries make linked copies:
 
 20
-00:01:19,552 --> 00:01:21,955
+00:01:13,552 --> 00:01:15,955
 here, rotations by two pi over seven.
 
 21
-00:01:22,135 --> 00:01:25,897
+00:01:16,135 --> 00:01:19,897
 Alt-drag moves the whole plane by a
 hyperbolic translation.
 
 22
-00:01:28,336 --> 00:01:31,866
+00:01:22,261 --> 00:01:25,790
 Generalized triangles are given by three
 of their six quantities.
 
 23
-00:01:33,516 --> 00:01:36,337
+00:01:27,433 --> 00:01:30,254
 Here, an ordinary triangle from its three
 angles.
 
 24
-00:01:36,517 --> 00:01:39,559
+00:01:30,484 --> 00:01:33,525
 Replace a vertex by two ultraparallel
 sides,
 
 25
-00:01:40,130 --> 00:01:43,718
+00:01:34,132 --> 00:01:37,719
 and the triangle becomes a quadrilateral
 with two right angles;
 
 26
-00:01:44,928 --> 00:01:47,401
+00:01:38,863 --> 00:01:41,335
 its common perpendicular is measured too.
 
 27
-00:01:51,371 --> 00:01:55,226
+00:01:45,187 --> 00:01:49,041
 With three ultraparallel pairs, it is a
 right-angled hexagon.
 
 28
-00:01:56,518 --> 00:01:58,631
+00:01:50,382 --> 00:01:52,495
 Crossed figures are supported as well.
 
 29
-00:02:06,267 --> 00:02:09,321
+00:01:59,757 --> 00:02:02,810
 Each figure shows the identity used to
 solve it,
 
 30
-00:02:10,867 --> 00:02:13,236
+00:02:04,213 --> 00:02:06,581
 and the companion page, HyperTrig,
 
 31
-00:02:13,416 --> 00:02:14,878
+00:02:06,761 --> 00:02:08,224
 solves all of them on their own.
 
 32
-00:02:20,930 --> 00:02:24,971
+00:02:15,130 --> 00:02:19,170
 Regular tessellations and triangle tilings
 are generated exactly.
 
 33
-00:02:29,853 --> 00:02:32,187
+00:02:23,883 --> 00:02:26,216
 The extent is a hyperbolic radius,
 
 34
-00:02:32,367 --> 00:02:35,130
+00:02:26,396 --> 00:02:29,160
 so every tiling fills the same part of the
 disk;
 
 35
-00:02:35,310 --> 00:02:37,516
+00:02:29,340 --> 00:02:31,546
 or count layers of tiles instead.
 
 36
-00:02:42,093 --> 00:02:45,123
+00:02:36,128 --> 00:02:39,158
 Group action builds surfaces from a
 fundamental domain.
 
 37
-00:02:45,303 --> 00:02:47,985
+00:02:39,338 --> 00:02:42,020
 Here is the Bolza surface: its octagon,
 
 38
-00:02:48,165 --> 00:02:49,640
+00:02:42,200 --> 00:02:43,674
 the side pairings,
 
 39
-00:02:50,732 --> 00:02:53,298
+00:02:44,667 --> 00:02:47,232
 and its twelve shortest closed geodesics.
 
 40
-00:02:53,478 --> 00:02:56,636
+00:02:47,412 --> 00:02:50,570
 The library also lists every quotient of a
 triangle group
 
 41
-00:02:56,816 --> 00:02:59,475
+00:02:50,750 --> 00:02:53,409
 acting on surfaces of genus two to seven,
 
 42
-00:02:59,655 --> 00:03:01,233
+00:02:53,589 --> 00:02:55,168
 from Marston Conder's tables.
 
 43
-00:03:01,413 --> 00:03:04,153
+00:02:55,348 --> 00:02:58,088
 Or glue your own polygon, side by side.
 
 44
-00:03:09,930 --> 00:03:12,914
+00:02:59,238 --> 00:03:02,222
 Export the figure to TikZ for LaTeX,
 
 45
-00:03:13,094 --> 00:03:16,647
+00:03:04,311 --> 00:03:07,863
 with labels and marks at their printed
 size, or to SVG.
 
 46
-00:03:16,827 --> 00:03:19,033
+00:03:08,043 --> 00:03:10,249
 The two-page trigonometry cheat sheet
 
 47
-00:03:19,213 --> 00:03:22,011
+00:03:10,429 --> 00:03:13,227
 collects the laws for every generalized
 triangle.
 
 48
-00:03:24,226 --> 00:03:26,316
+00:03:15,435 --> 00:03:17,525
 HyperFig is free and open source.
 
 49
-00:03:26,496 --> 00:03:27,564
+00:03:17,705 --> 00:03:18,773
 Links are below.

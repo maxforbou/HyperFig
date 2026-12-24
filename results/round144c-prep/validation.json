@@ -1,5 +1,5 @@
 {
-  "round": "144c-prep2",
+  "round": "144c-prep3",
   "appBaseline": "5c1f8eabdd4992e86fb481164dd8dc8fa969f6fb",
   "video": {
     "codec_name": "h264",
@@ -7,23 +7,23 @@
     "height": 1080,
     "r_frame_rate": "30/1"
   },
-  "duration": 208.188889,
+  "duration": 199.424626,
   "subtitleCues": 49,
-  "longestSubtitle": 4.040999999999997,
+  "longestSubtitle": 4.039999999999992,
   "maxSubtitleLine": 42,
   "contactSheets": 9,
-  "frameRows": 104,
+  "frameRows": 100,
   "noFrames": 0,
   "scenes": [
     {
       "id": 1,
-      "longestUnchanged": 2.0,
-      "longestNarratedUnchanged": 2.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 2,
-      "longestUnchanged": 0.0,
-      "longestNarratedUnchanged": 0.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
     },
     {
       "id": 3,
@@ -32,8 +32,8 @@
     },
     {
       "id": 4,
-      "longestUnchanged": 2.0,
-      "longestNarratedUnchanged": 2.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 5,
@@ -47,8 +47,8 @@
     },
     {
       "id": 7,
-      "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestUnchanged": 0.0,
+      "longestNarratedUnchanged": 0.0
     },
     {
       "id": 8,
@@ -62,18 +62,18 @@
     }
   ],
   "endpoint": {
-    "duration": 208.188889,
+    "duration": 199.424626,
     "first": {
-      "mean": 250.75886574074073,
-      "darkFraction": 0.07569444444444444,
+      "mean": 250.75550925925927,
+      "darkFraction": 0.075625,
       "coverage": [
         1.0,
         0.9777777777777777
       ]
     },
     "last": {
-      "mean": 240.7524537037037,
-      "darkFraction": 0.1371527777777778,
+      "mean": 240.78608796296297,
+      "darkFraction": 0.135625,
       "coverage": [
         1.0,
         0.9888888888888889
@@ -82,16 +82,87 @@
     "ok": true
   },
   "selectionAudit": {
-    "maxPrimaryPixels": 85,
-    "primaryOutlineFrames": 0
+    "method": "selected.size sampled every second in every scene",
+    "unexpectedSamples": 0,
+    "scenes": [
+      {
+        "scene": 1,
+        "samples": 12,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 2,
+        "samples": 19,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 1.004999999999999,
+        "selectedActionSamples": 2
+      },
+      {
+        "scene": 3,
+        "samples": 13,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 4,
+        "samples": 16,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 5,
+        "samples": 40,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 3.003,
+        "selectedActionSamples": 3
+      },
+      {
+        "scene": 6,
+        "samples": 12,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 7,
+        "samples": 22,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 8,
+        "samples": 13,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      },
+      {
+        "scene": 9,
+        "samples": 4,
+        "unexpectedSamples": 0,
+        "longestActionSelectionSeconds": 0,
+        "selectedActionSamples": 0
+      }
+    ]
   },
   "exportComparison": {
+    "normalizedPixels": [
+      900,
+      900
+    ],
     "pdfAndSvgDisplayedSize": [
       722,
       730
     ],
     "standaloneSvgBoundaryConcrete": true
   },
+  "scene8": "cuts directly to the open TikZ dialog",
+  "closingCaption": "Free and open source \u00b7 github.com/maxforbou/HyperFig from the first closing cue",
   "round148Merged": true,
   "ok": true
 }
