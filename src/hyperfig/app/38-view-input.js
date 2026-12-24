@@ -356,8 +356,10 @@ function moveDrag(ev) {
       center = gtriApply(base, H.C());
     let motion;
     if (ev.shiftKey) {
-      const a = Math.atan2(drag.start.y - center.y, drag.start.x - center.x),
-        b = Math.atan2(z.y - center.y, z.x - center.x);
+      const start = H.mobiusMinus(drag.start, center),
+        current = H.mobiusMinus(z, center),
+        a = Math.atan2(start.y, start.x),
+        b = Math.atan2(current.y, current.x);
       motion = gtriAbout(center, gtriRotate(b - a));
     } else motion = gtriTranslate(center, z);
     controller.transform = gtriCompose(motion, base);

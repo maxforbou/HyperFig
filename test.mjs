@@ -38385,6 +38385,181 @@ test('Round 147 isometries: fixed points, glide data, composition and stable mat
   }
 });
 
+test('Round 147 exact constructions, transformed axes and curve snapping', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const A = constructPoint(H.C(0.5, 0.3)),
+        B = constructPoint(H.C(-0.2, 0.6)),
+        g = newObject('geodesic', { parents: [A.id, B.id] }),
+        ray = newObject('ray', {
+          parents: [A.id, g.id],
+          mode: 'angleFrom',
+          angle: H.Num(Math.PI / 3),
+          direction: 1,
+        }),
+        geodesic = newObject('geodesic', {
+          parents: [A.id, g.id],
+          mode: 'angleFrom',
+          angle: H.Num(Math.PI / 2),
+          direction: 1,
+        }),
+        rr = resolve(ray.id),
+        gr = resolve(geodesic.id),
+        base = resolve(g.id).geo,
+        angle = (r, expected) => {
+          const t0 = H.tangentAt(r.geo, r.from, r.through || r.to),
+            tb = H.tangentAt(base, resolve(A.id).point, base.endpoints[1]);
+          return Math.atan2(H.cross(tb, t0), H.dot(tb, t0));
+        },
+        perpendicular = resolve(
+          newObject('geodesic', { parents: [A.id, g.id], mode: 'perpendicular' }).id
+        ),
+        U = constructPoint(H.C(-0.4, 0)),
+        V = constructPoint(H.C()),
+        W = constructPoint(H.C(0.4, 0)),
+        bisector = resolve(
+          newObject('geodesic', { parents: [U.id, V.id, W.id], mode: 'angleBisector' }).id
+        ),
+        off = constructPoint(H.C(0.3, 0.4)),
+        diameter = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        }),
+        distanceObject = newObject('point', {
+          parents: [off.id, diameter.id],
+          mode: 'atDistance',
+          distance: H.Num(0.5),
+        }),
+        distance = resolve(distanceObject.id).point,
+        carrier = resolve(diameter.id).geo,
+        foot = H.pointToGeodesic(resolve(off.id).point, carrier).foot,
+        basePoint = H.translatePoint(H.pointToGeodesic(H.C(), base).foot, base, 0.8),
+        fermi = GRID.fermi(base, 0.25, 2, 0.5, 2, basePoint),
+        P = constructPoint(H.C(0.5, 0.1)),
+        Q = constructPoint(H.C(-0.5, 0.1)),
+        start = constructPoint(H.C(0, 0.1)),
+        clickGeodesic = newObject('geodesic', { parents: [P.id, Q.id] }),
+        clickDirection = rayOrientationFromClick(clickGeodesic.id, start.id, H.C(-0.3, 0.1)),
+        centre = constructPoint(H.C()),
+        imageSource = newObject('geodesic', { parents: [U.id, W.id] }),
+        image = newObject('image', {
+          mode: 'rotate',
+          parents: [imageSource.id, centre.id],
+          angle: H.Num(Math.PI / 2),
+        }),
+        imagePoint = newObject('point', {
+          parents: [centre.id, image.id],
+          mode: 'atDistance',
+          distance: H.Num(1),
+        }),
+        imageResult = resolve(image.id),
+        pasted = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-0.5, 0.3), H.C(0.4, 0.5)),
+        });
+      pastePointTransform(pasted, H.C(), H.C(0.3, -0.4));
+      const circle = resolve(
+          newObject('circle', { parents: [], staticPoints: [H.C(0.3, 0.2)], radius: H.Num(1.5) }).id
+        ),
+        snappedCircle = projectPointOntoResult(H.C(0.9, 0.7), circle),
+        axis = H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        hc = { kind: 'hypercycle', hypercycle: H.hypercycle(axis, 0.5) },
+        snappedHypercycle = projectPointOntoResult(H.C(0.2, 0.4), hc),
+        horo = { kind: 'horocycle', horocycle: H.horocycle(H.C(1, 0), H.C(0.2, 0.3)) },
+        snappedHorocycle = projectPointOntoResult(H.C(0.4, 0.2), horo),
+        zero = newObject('hypercycle', { parents: [diameter.id], distance: H.Num(0) }),
+        smallFoot = H.pointToGeodesic(H.C(1e-7, 1e-7), carrier).foot,
+        tile = [H.C(-0.0892, 0.6212), H.C(0.0678, -0.6531), H.C(0.0382, 0.4966)],
+        tilePoint = H.C(-0.2457, 0.2998),
+        tileDistance = H.distanceToTilingPolygon(tilePoint, tile);
+      return {
+        rayAngle: angle(rr),
+        geodesicAngle: angle(gr),
+        perpendicular: {
+          kind: perpendicular.kind,
+          error: perpendicular.error,
+          dot: (() => {
+            const p = resolve(A.id).point,
+              t0 = H.tangentAt(perpendicular.geo, p, perpendicular.to),
+              t1 = H.tangentAt(base, p, base.endpoints[1]);
+            return H.dot(t0, t1) / (H.abs(t0) * H.abs(t1));
+          })(),
+        },
+        bisector: bisector.geo,
+        signedDistance: signedAxisDistance(carrier, foot, distance),
+        fermiErrors: fermi.items
+          .filter((x) => x.perpendicular)
+          .map((x) => H.dist(x.point, H.pointToGeodesic(x.point, x.geo).foot)),
+        clickDirection,
+        image: {
+          endpoints: imageResult.directedGeo.endpoints,
+          actual: resolve(imagePoint.id).point,
+          expected: H.translatePoint(H.C(), imageResult.directedGeo, 1),
+        },
+        pasted: pasted.staticGeo,
+        snappedCircle: {
+          point: snappedCircle,
+          error: Math.abs(H.dist(snappedCircle, H.C(0.3, 0.2)) - 1.5),
+        },
+        snappedHypercycle: hc.hypercycle.branches.map((branch) =>
+          Math.abs(H.abs(H.sub(snappedHypercycle, branch.c)) - branch.r)
+        ),
+        snappedHorocycle: Math.abs(
+          H.abs(H.sub(snappedHorocycle, horo.horocycle.center)) - horo.horocycle.radius
+        ),
+        zero: resolve(zero.id),
+        smallFoot,
+        tileDistance,
+      };
+    });
+    close(report.rayAngle, Math.PI / 3, 1e-12, 'exact ray angle');
+    close(report.geodesicAngle, Math.PI / 2, 1e-12, 'exact geodesic angle');
+    assert(
+      report.perpendicular.kind === 'geodesic' && !report.perpendicular.error,
+      'perpendicular on carrier'
+    );
+    close(report.perpendicular.dot, 0, 1e-10, 'perpendicular tangent');
+    assert(
+      report.bisector.diameter && Math.abs(report.bisector.endpoints[0].x) < 1e-12,
+      'straight bisector is perpendicular'
+    );
+    close(report.signedDistance, 0.5, 1e-12, 'off-axis distance from exact foot');
+    assert(
+      report.fermiErrors.every((x) => x < 1e-10),
+      'Fermi perpendiculars pass through their marks'
+    );
+    assert(report.clickDirection === -1, 'click selects the same base direction as the resolver');
+    assert(
+      Math.abs(report.image.endpoints[0].x) < 1e-12 &&
+        Math.abs(report.image.endpoints[0].y - 1) < 1e-12,
+      'image directedGeo'
+    );
+    assert(
+      H.abs(H.sub(report.image.actual, report.image.expected)) < 1e-12,
+      'distance uses the transformed axis'
+    );
+    const direct = H.geodesicFromPoints(...report.pasted.endpoints);
+    close(report.pasted.c.x, direct.c.x, 1e-10, 'pasted carrier centre');
+    close(report.pasted.c.y, direct.c.y, 1e-10, 'pasted carrier centre y');
+    close(report.pasted.r, direct.r, 1e-10, 'pasted carrier radius');
+    assert(report.snappedCircle.error < 1e-12, 'exact circle snap');
+    assert(Math.min(...report.snappedHypercycle) < 1e-12, 'exact hypercycle snap');
+    assert(report.snappedHorocycle < 1e-12, 'exact horocycle snap');
+    assert(
+      report.zero.kind === 'error' && /nonzero/.test(report.zero.error),
+      'zero hypercycle rejected'
+    );
+    assert(H.abs(H.sub(report.smallFoot, H.C(1e-7, 0))) < 1e-16, 'stable small-coordinate foot');
+    close(report.tileDistance, 0.4483, 5e-4, 'Klein polygon distance');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
   const { browser, page, errors } = await round107Launch();
   try {

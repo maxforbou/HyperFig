@@ -450,6 +450,35 @@ function nearestOnModelSegment(z, a, b) {
 function projectPointOntoResult(z, r) {
   if (!r) return z;
   if (r.geo) return H.pointToGeodesic(z, r.geo).foot;
+  const radial = (circle) => {
+      const center = circle.center || circle.c,
+        radius = circle.radius ?? circle.r,
+        v = H.sub(z, center);
+      return H.abs(v) < 1e-15
+        ? H.add(center, H.C(radius, 0))
+        : H.add(center, H.scale(v, radius / H.abs(v)));
+    },
+    circles =
+      r.kind === 'circle' && r.circle
+        ? [r.circle]
+        : r.kind === 'horocycle' && r.horocycle
+          ? [r.horocycle]
+          : r.kind === 'hypercycle'
+            ? r.hypercycle.branches
+            : [];
+  if (circles.length) {
+    let best = z,
+      bd = Infinity;
+    for (const circle of circles) {
+      const q = radial(circle),
+        d = H.abs2(H.sub(q, z));
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    return best;
+  }
   let best = z,
     bd = Infinity;
   for (const branch of samplesFor(r))

@@ -464,6 +464,11 @@
       v = scale(perp(t), r / abs(c));
     return { diameter: false, c, r, endpoints: [add(u, v), sub(u, v)] };
   }
+  function geodesicFromTangent(point, tangent) {
+    const u = unit(tangent);
+    if (abs(u) < 1e-15) throw Error('A tangent direction is required');
+    return geodesicFromPoints(mobiusPlus(point, u), mobiusPlus(point, neg(u)));
+  }
   function geodesicFromEndpoints(a, b) {
     return geodesicFromPoints(a, b);
   }
@@ -621,6 +626,7 @@
   function tangentAt(g, p, toward) {
     if (g.diameter) {
       const t = unit(g.endpoints[1]);
+      if (!toward) return t;
       const v = sub(toward, p);
       return scale(t, dot(t, v) >= 0 ? 1 : -1);
     }
@@ -636,7 +642,7 @@
     let t = 0;
     if (Math.abs(x) > 1e-12) {
       const q = 1 + s;
-      t = (q - Math.sqrt(Math.max(0, q * q - 4 * x * x))) / (2 * x);
+      t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
     const foot = f.inv(C(t, 0));
     return { distance: dist(z, C(t, 0)), foot };
@@ -659,12 +665,11 @@
     return Math.min(dist(point, a), dist(point, b));
   }
 
-  // Exact distance to a convex geodesic polygon. The conformal half-plane chart
-  // turns geodesics into straight lines, so its ordinary half-plane tests decide
-  // whether the point is inside; otherwise minimize over the tile's edges.
+  // Exact distance to a convex geodesic polygon. Klein geodesics are straight,
+  // so ordinary half-plane tests decide whether the point is inside.
   function distanceToTilingPolygon(point, polygon) {
     const vertices = polygon.points || polygon,
-      projected = [point, ...vertices].map(uhp);
+      projected = [point, ...vertices].map(klein);
     if (projected.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
       const centre = projected[0];
       let positive = false,
@@ -1713,6 +1718,7 @@
     pretty,
     latex,
     geodesicFromPoints,
+    geodesicFromTangent,
     geodesicFromEndpoints,
     orthogonalResidual,
     mobiusMinus,

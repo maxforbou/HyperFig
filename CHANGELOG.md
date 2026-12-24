@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Typed-angle rays and geodesics now use their exact hyperbolic tangent and the clicked base direction. Perpendiculars work on their carrier, straight-angle bisectors are perpendicular, off-axis distances and Fermi grids start at the exact foot, transformed and pasted carriers are rebuilt, curve snapping is exact, zero-distance hypercycles are rejected, and polygon-distance tests use the Klein chart.
 - Parabolic isometries now fix the chosen ideal point. Glide reflections report the correct signed and translation lengths and reflection-aware half-plane matrices; editing a point-defined length takes effect, composition follows its displayed order, transformed geodesics retain their direction, negative-determinant half-plane matrices work, and long translations remain numerically stable.
 - Perpendicular bisectors now use the correct orthogonal-circle centre and radius. Common perpendiculars retain their resolved type and meeting/asymptotic explanations in drawing, construction and export, including the empty no-common-perpendicular case.
 - Generalized triangles show every vertex field, disable only side fields incident on ideal vertices, propagate infinite ideal-side values through measurements and exports, reject numerically degenerate figures, and anchor angle labels at their vertices.

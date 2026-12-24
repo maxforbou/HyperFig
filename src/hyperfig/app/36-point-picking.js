@@ -353,7 +353,7 @@ function rayOrientationFromClick(id, startId, z) {
     g = reference.directedGeo || reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
-  return H.dot(H.sub(z, foot), H.sub(g.endpoints[0], foot)) < 0 ? -1 : 1;
+  return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
 }
 function finiteExpression(expr, label = 'Quantity') {
   const value = typeof expr === 'number' ? expr : val(expr);

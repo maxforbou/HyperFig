@@ -6993,6 +6993,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       v = scale(perp(t), r / abs(c));
     return { diameter: false, c, r, endpoints: [add(u, v), sub(u, v)] };
   }
+  function geodesicFromTangent(point, tangent) {
+    const u = unit(tangent);
+    if (abs(u) < 1e-15) throw Error('A tangent direction is required');
+    return geodesicFromPoints(mobiusPlus(point, u), mobiusPlus(point, neg(u)));
+  }
   function geodesicFromEndpoints(a, b) {
     return geodesicFromPoints(a, b);
   }
@@ -7150,6 +7155,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   function tangentAt(g, p, toward) {
     if (g.diameter) {
       const t = unit(g.endpoints[1]);
+      if (!toward) return t;
       const v = sub(toward, p);
       return scale(t, dot(t, v) >= 0 ? 1 : -1);
     }
@@ -7165,7 +7171,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     let t = 0;
     if (Math.abs(x) > 1e-12) {
       const q = 1 + s;
-      t = (q - Math.sqrt(Math.max(0, q * q - 4 * x * x))) / (2 * x);
+      t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
     const foot = f.inv(C(t, 0));
     return { distance: dist(z, C(t, 0)), foot };
@@ -7188,12 +7194,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     return Math.min(dist(point, a), dist(point, b));
   }
 
-  // Exact distance to a convex geodesic polygon. The conformal half-plane chart
-  // turns geodesics into straight lines, so its ordinary half-plane tests decide
-  // whether the point is inside; otherwise minimize over the tile's edges.
+  // Exact distance to a convex geodesic polygon. Klein geodesics are straight,
+  // so ordinary half-plane tests decide whether the point is inside.
   function distanceToTilingPolygon(point, polygon) {
     const vertices = polygon.points || polygon,
-      projected = [point, ...vertices].map(uhp);
+      projected = [point, ...vertices].map(klein);
     if (projected.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
       const centre = projected[0];
       let positive = false,
@@ -8242,6 +8247,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     pretty,
     latex,
     geodesicFromPoints,
+    geodesicFromTangent,
     geodesicFromEndpoints,
     orthogonalResidual,
     mobiusMinus,
@@ -15526,10 +15532,7 @@ const GRID = (() => {
           : { kind: 'hypercycle', distance, circle: hc.branches[distance > 0 ? 0 : 1] }
       );
     }
-    const perp = H.geodesicFromPoints(
-      H.canonical(axis).inv(C(0, 1)),
-      H.canonical(axis).inv(C(0, -1))
-    );
+    const perp = H.geodesicFromTangent(foot, H.perp(H.tangentAt(axis, foot, axis.endpoints[1])));
     for (let j = -m; j <= m; j++) {
       const tr = ISO.translation(axis, j * s);
       items.push({
@@ -16297,6 +16300,35 @@ function nearestOnModelSegment(z, a, b) {
 function projectPointOntoResult(z, r) {
   if (!r) return z;
   if (r.geo) return H.pointToGeodesic(z, r.geo).foot;
+  const radial = (circle) => {
+      const center = circle.center || circle.c,
+        radius = circle.radius ?? circle.r,
+        v = H.sub(z, center);
+      return H.abs(v) < 1e-15
+        ? H.add(center, H.C(radius, 0))
+        : H.add(center, H.scale(v, radius / H.abs(v)));
+    },
+    circles =
+      r.kind === 'circle' && r.circle
+        ? [r.circle]
+        : r.kind === 'horocycle' && r.horocycle
+          ? [r.horocycle]
+          : r.kind === 'hypercycle'
+            ? r.hypercycle.branches
+            : [];
+  if (circles.length) {
+    let best = z,
+      bd = Infinity;
+    for (const circle of circles) {
+      const q = radial(circle),
+        d = H.abs2(H.sub(q, z));
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    return best;
+  }
   let best = z,
     bd = Infinity;
   for (const branch of samplesFor(r))
@@ -16360,7 +16392,8 @@ function resolve(id, stack = new Set()) {
           const a = P(0),
             g = G(1),
             f = H.canonical(resolve(o.parents[1], stack)?.directedGeo || g),
-            x = f.phi(a).x,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = f.phi(foot).x,
             t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
           p = f.inv(H.C(t, 0));
         } else p = pointValue(o);
@@ -16395,8 +16428,8 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle)),
-            b = H.add(start, H.scale(t, 0.2)),
-            geo = H.geodesicFromPoints(start, b),
+            b = H.mobiusPlus(start, H.unit(t)),
+            geo = H.geodesicFromTangent(start, t),
             f = H.canonical(geo),
             end = f.inv(H.C(f.phi(b).x >= f.phi(start).x ? 1 : -1, 0));
           r = {
@@ -16450,10 +16483,10 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle));
-          b = H.add(start, H.scale(t, 0.2));
+          b = H.mobiusPlus(start, H.unit(t));
           r = {
             kind: 'geodesic',
-            geo: H.geodesicFromPoints(start, b),
+            geo: H.geodesicFromTangent(start, t),
             from: start,
             to: b,
             angle: o.angle,
@@ -16486,12 +16519,21 @@ function resolve(id, stack = new Set()) {
             f = (z) => H.mobiusMinus(z, v),
             du = H.unit(f(u)),
             dw = H.unit(f(w)),
-            d = H.unit(H.add(du, dw));
+            sum = H.add(du, dw),
+            d = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(du);
           a = v;
           b = H.mobiusPlus(v, d);
         } else if (o.mode === 'perpendicular') {
-          a = P(0);
-          b = H.pointToGeodesic(a, G(1)).foot;
+          const point = P(0),
+            carrier = G(1),
+            foot = H.pointToGeodesic(point, carrier).foot;
+          if (H.dist(point, foot) < 1e-7) {
+            a = foot;
+            b = H.mobiusPlus(foot, H.perp(H.tangentAt(carrier, foot, carrier.endpoints[1])));
+          } else {
+            a = point;
+            b = foot;
+          }
         } else {
           a = P(0);
           b = P(1);
@@ -16537,6 +16579,7 @@ function resolve(id, stack = new Set()) {
       case 'hypercycle': {
         const geo = G(0),
           distance = o.distance ? val(o.distance) : H.pointToGeodesic(P(1), geo).distance;
+        if (Math.abs(distance) < 1e-12) throw Error('Hypercycle distance must be nonzero.');
         r = { kind: 'hypercycle', hypercycle: H.hypercycle(geo, distance), distance };
         break;
       }
@@ -25455,10 +25498,7 @@ function drawConstructionGhost(over) {
           g = H.geodesicFromPoints(first, z),
           mid = H.geodesicMidpoint(g, first, z),
           normal = H.rot(H.tangentAt(g, mid, z), Math.PI / 2);
-        ghost(
-          H.sampleGeodesic(H.geodesicFromPoints(mid, H.add(mid, normal))),
-          'perpendicular-bisector'
-        );
+        ghost(H.sampleGeodesic(H.geodesicFromTangent(mid, normal)), 'perpendicular-bisector');
         break;
       }
       case 'angleBisector': {
@@ -25469,8 +25509,9 @@ function drawConstructionGhost(over) {
           const v = resolve(steps[1]).point,
             ua = H.unit(H.tangentAt(H.geodesicFromPoints(v, a), v, a)),
             w = H.unit(H.tangentAt(H.geodesicFromPoints(v, z), v, z)),
-            normal = H.unit(H.add(ua, w));
-          ghost(H.sampleGeodesic(H.geodesicFromPoints(v, H.add(v, normal))), 'angle-bisector');
+            sum = H.add(ua, w),
+            normal = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(ua);
+          ghost(H.sampleGeodesic(H.geodesicFromTangent(v, normal)), 'angle-bisector');
         }
         break;
       }
@@ -29132,10 +29173,7 @@ function pastePointTransform(o, reference, target) {
     return;
   }
   if (o.staticGeo) {
-    o.staticGeo = {
-      ...o.staticGeo,
-      endpoints: o.staticGeo.endpoints.map((z) => ISO.apply(t, z)),
-    };
+    o.staticGeo = H.geodesicFromPoints(...o.staticGeo.endpoints.map((z) => ISO.apply(t, z)));
     return;
   }
   if (o.staticPoint) {
@@ -32777,7 +32815,7 @@ function rayOrientationFromClick(id, startId, z) {
     g = reference.directedGeo || reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
-  return H.dot(H.sub(z, foot), H.sub(g.endpoints[0], foot)) < 0 ? -1 : 1;
+  return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
 }
 function finiteExpression(expr, label = 'Quantity') {
   const value = typeof expr === 'number' ? expr : val(expr);
@@ -32932,8 +32970,9 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           const q = exactQuantity(1, { positive: true, label: 'Distance' }),
             a = resolve(steps[0]).point,
-            g = resolve(o.id).geo,
-            x = H.canonical(g).phi(a).x;
+            g = resolve(o.id).directedGeo || resolve(o.id).geo,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = H.canonical(g).phi(foot).x;
           q.sign = window.confirm(
             'Positive direction along the geodesic? OK = positive, Cancel = negative'
           )
@@ -33003,6 +33042,8 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
             const q = exactQuantity(1, { label: 'Hypercycle distance' });
+            if (Math.abs(val(q.expr)) < 1e-12)
+              return message('Hypercycle distance must be nonzero.', true);
             addObject('hypercycle', { parents: [o.id], distance: q.expr });
           } else steps.push(o.id);
         } else {
@@ -33849,8 +33890,10 @@ function moveDrag(ev) {
       center = gtriApply(base, H.C());
     let motion;
     if (ev.shiftKey) {
-      const a = Math.atan2(drag.start.y - center.y, drag.start.x - center.x),
-        b = Math.atan2(z.y - center.y, z.x - center.x);
+      const start = H.mobiusMinus(drag.start, center),
+        current = H.mobiusMinus(z, center),
+        a = Math.atan2(start.y, start.x),
+        b = Math.atan2(current.y, current.x);
       motion = gtriAbout(center, gtriRotate(b - a));
     } else motion = gtriTranslate(center, z);
     controller.transform = gtriCompose(motion, base);
