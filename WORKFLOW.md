@@ -35,7 +35,8 @@ owner confirms.
 6. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
    end to end before anything large.
 7. **Keep the lessons** ("Lessons" below) as rules from the start, and set up the code-health checks ("Code health
-   from day one") before the first feature. Each one cost us at least a round.
+   from day one") before the first feature. Each one cost us at least a round. Then make sure they are checked, not
+   just written ("Making sure the rules are followed").
 8. Before the repository goes public, work through "Before making the repository public" with the owner.
 
 Never publish, push to a public place, create accounts or spend money without the owner's explicit yes for that action.
@@ -257,6 +258,31 @@ refactoring rounds were then needed before the project could be opened to others
 
 Doing this at the start costs about one round; doing it after a hundred rounds cost two, plus merge conflicts with
 every branch in flight.
+
+## Making sure the rules are followed
+
+Rules that live only in a document slip. Agents (the reviewer included) lose earlier context when a conversation is
+summarized, and nothing reminds them of a rule that applies only every few rounds. HyperFig's code-health pass,
+meant for every ten rounds, went 46 rounds without one, and eight source files grew past the size budget without
+anyone noticing. Put each rule where something checks it, from strongest to weakest:
+
+1. **CI enforces whatever can be measured.** File and line length, formatting, the build being up to date, no fixed
+   delays in tests. When a budget is introduced late, list the files already over it at their current size: they may
+   shrink, never grow, and each entry goes when its file is split. A rule CI checks cannot be forgotten.
+2. **A script runs at every merge and prints what is due.** The reviewer runs it after each merge into `main` and acts
+   on every line: rounds since the last code-health pass and workflow audit (it warns when one is due), files over
+   budget, recent CI failures on `main` and the round branch (a failure on code that passed elsewhere is a flaky
+   test, to be fixed in a round), and the open decisions that belong to the owner. The reminder then comes from the
+   script's output, not from anyone's memory. Keep the "last pass" round numbers in a small state file the script
+   reads.
+3. **Judgement rules go at the top of the reviewer's skill** (or whatever instructions it loads at the start of every
+   session): privacy boundaries, what needs the owner's approval, what stays separate, which model does what. Keep
+   the list short, and tell the reviewer to reread "Lessons" and "Code health from day one" before each brief.
+4. **A periodic audit catches the rest.** With each code-health pass, a fresh agent (strongest model, read-only)
+   compares the recent rounds with this file and the reviewer's skill and lists where practice drifted from a written
+   rule. For each drift, decide: enforce it with a check (1 or 2), change the rule, or drop it.
+
+When a rule slips, do not only apologise and promise: move it one level up this list.
 
 ## Spending model usage where it matters
 
