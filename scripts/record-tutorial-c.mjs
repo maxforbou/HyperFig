@@ -280,6 +280,9 @@ async function showAllInteriorAngles(page, polygonId = 'o7') {
     polygonId
   );
   await deselect(page);
+  return checkTriangleAngles(page, polygonId);
+}
+async function checkTriangleAngles(page, polygonId = 'o7') {
   return page.evaluate((id) => {
     const polygon = resolve(id);
     const outline = polygonGeodesicOutline(polygon.points, 'disk');
@@ -298,6 +301,87 @@ async function showAllInteriorAngles(page, polygonId = 'o7') {
       details: `Show all interior angles created three inward arcs; angles ${data.map((d) => d.value.toFixed(3)).join(', ')} rad`,
     };
   }, polygonId);
+}
+async function chooseWorkingDomain(page, id) {
+  await clickSelector(page, '#tab-group');
+  await page.selectOption('#groupDomainPicker', id);
+  const selectedCount = await page.evaluate(() => selected.size);
+  if (selectedCount) throw Error(`Working-domain picker left ${selectedCount} objects selected`);
+}
+function savePreparedScene(page, name) {
+  return page
+    .evaluate((name) => {
+      const text = JSON.stringify(HyperFigApp.getScene(), null, 2) + '\n';
+      return { name, text };
+    }, name)
+    .then(({ text }) => fs.writeFileSync(sceneFile(name), text));
+}
+async function prepareTutorialScenes(browser) {
+  const { context, page } = await newAppPage(browser, false);
+  try {
+    await loadScene(page, 'triangle-unmeasured');
+    const angles = await showAllInteriorAngles(page);
+    if (!angles.ok) throw Error(angles.details);
+    await clickSelector(page, '#fitBtn');
+    await savePreparedScene(page, 'triangle-measured');
+
+    await loadScene(page, 'blank');
+    await clickSelector(page, '[data-tool="tiling"]');
+    await clickSelector(page, '#tilingTrianglesMode');
+    await typeSelector(page, '#triRadius', '2.5');
+    await page.selectOption('#triDraw', 'polygons');
+    await clickSelector(page, '#triPlaceCentre');
+    await page.waitForFunction(() => {
+      const o = state.objects.find((o) => o.type === 'triangleTiling');
+      return o && resolve(o.id).tiling?.polygons?.length > 0;
+    });
+    await deselect(page);
+    await clickSelector(page, '[data-tool="select"]');
+    await clickSelector(page, '#fitBtn');
+    await savePreparedScene(page, 'tiling-radius-25');
+
+    await loadScene(page, 'blank');
+    await clickSelector(page, '[data-tool="tiling"]');
+    await clickSelector(page, '#tilingTessellationMode');
+    await typeSelector(page, '#tessQ', '4');
+    await typeSelector(page, '#tessP', '5');
+    await page.selectOption('#tessExtent', 'coronas');
+    await typeSelector(page, '#tessLayers', '3');
+    await clickSelector(page, '#tessPlaceCentre');
+    await page.waitForFunction(() => {
+      const o = state.objects.find((o) => o.type === 'tessellation');
+      return o && resolve(o.id).tessellation?.polygons?.length > 1;
+    });
+    await deselect(page);
+    await clickSelector(page, '[data-tool="select"]');
+    await clickSelector(page, '#fitBtn');
+    await savePreparedScene(page, 'tiling-54-coronas');
+
+    await loadScene(page, 'constructions');
+    await clickObjectRow(page, 'o7');
+    await clickSelector(page, '#tab-isometries');
+    await clickSelector(page, '[data-tool="applyIsometry"]');
+    await typeSelector(page, '#isoApplyCopies', '3');
+    await clickSelector(page, '#isoApplyNow');
+    await page.waitForFunction(() => state.objects.filter((o) => o.type === 'image').length === 3);
+    await deselect(page);
+    await clickSelector(page, '#fitBtn');
+    await savePreparedScene(page, 'constructions-copies');
+
+    await loadScene(page, 'bolza');
+    await chooseWorkingDomain(page, 'o1');
+    await page.selectOption('#domainPanelLabels', 'letters');
+    await clickSelector(page, '#showAllSystoles');
+    await page.waitForFunction(
+      () => state.objects.filter((o) => o.type === 'wrappedGeodesic').length === 12
+    );
+    await clickSelector(page, '[data-tool="select"]');
+    await clickSelector(page, '#fitBtn');
+    await savePreparedScene(page, 'bolza-systoles');
+    console.log('Prepared angle, tiling, isometry and closing scenes off camera');
+  } finally {
+    await context.close();
+  }
 }
 function recordRelative(page) {
   return (Date.now() - page.tutorialRecordStarted) / 1000;
@@ -462,6 +546,7 @@ async function scene1(page, context) {
   });
   await performCue(page, arguments[3], 2, async () => {
     await page.keyboard.press('Escape');
+    await deselect(page);
     await clickSelector(page, '#menuBtn-help');
     [docs] = await Promise.all([context.waitForEvent('page'), clickSelector(page, '#docsBtn')]);
     await docs.close();
@@ -515,21 +600,20 @@ async function scene2(page) {
     }));
   });
   await performCue(page, timing, 2, async () => {
-    await loadScene(page, 'triangle-unmeasured');
+    await loadScene(page, 'triangle-measured');
     await page.evaluate(() => {
       appSettings.helperPoints = 'shown';
       syncUI();
       render();
     });
-    return showAllInteriorAngles(page);
+    return checkTriangleAngles(page);
   });
   await performCue(page, timing, 3, async () => {
-    await clickObjectRow(page, 'o1');
     page.tutorialMeasureBefore = await page.evaluate(() =>
       state.objects.filter((o) => o.type === 'measure').map((o) => resolve(o.id).data?.value)
     );
     const from = await modelPoint(page, [-0.36, -0.12]);
-    const to = await modelPoint(page, [-0.43, -0.015]);
+    const to = await modelPoint(page, [-0.43, -0.05]);
     await moveCursor(page, from.x, from.y);
     await page.mouse.down();
     await moveCursor(page, to.x, to.y, 650);
@@ -568,22 +652,13 @@ async function scene2(page) {
     };
   });
   await performCue(page, timing, 6, async () => {
-    await clickObjectRow(page, 'o1');
-    const field = (axis) =>
-      page
-        .locator('#inspector label')
-        .filter({ hasText: `${axis} (disk formula)` })
-        .locator('input');
-    for (const [axis, expression] of [
-      ['x', '-acosh(2)/4'],
-      ['y', '-0.05'],
-    ]) {
-      const input = field(axis);
-      await input.click();
-      await page.keyboard.press('Control+a');
-      await page.keyboard.type(expression, { delay: 75 });
-      await input.press('Tab');
-    }
+    await clickModel(page, [-0.43, -0.05]);
+    const input = page
+      .locator('#inspector label')
+      .filter({ hasText: 'x (disk formula)' })
+      .locator('input');
+    await input.fill('-acosh(2)/4');
+    await input.press('Tab');
     await deselect(page);
     await clickSelector(page, '#fitBtn');
     return page.evaluate(() => {
@@ -601,7 +676,7 @@ async function scene2(page) {
             (d) => d.value > 0.3 && d.arc[0].every((z) => pointInDrawnPolygon(z, outline))
           ) &&
           selected.size === 0,
-        details: `A=(-acosh(2)/4,-0.05); well-shaped triangle angles ${angles.map((d) => d.value.toFixed(3)).join(', ')} rad, all arcs inward`,
+        details: `A=(-acosh(2)/4,-0.05); well-shaped triangle angles ${angles.map((d) => d.value.toFixed(3)).join(', ')} rad, all arcs inward, no selection hold`,
       };
     });
   });
@@ -671,13 +746,11 @@ async function scene4(page) {
     return { ok: true, details: 'Circle and horocycle tool options shown in turn' };
   });
   await performCue(page, timing, 3, async () => {
-    await clickObjectRow(page, 'o7');
+    await loadScene(page, 'constructions-copies');
     await clickSelector(page, '#tab-isometries');
-    await clickSelector(page, '[data-tool="applyIsometry"]');
-    await typeSelector(page, '#isoApplyCopies', '3');
     return page.evaluate(() => ({
-      ok: selected.has('o7') && objectById('o7').type === 'polygon' && isoApplyId === 'o17',
-      details: 'Polygon selected; 2π/7 rotation and three copies ready',
+      ok: state.objects.filter((o) => o.type === 'image').length === 3 && selected.size === 0,
+      details: 'Three linked 2π/7 copies shown without a selection hold',
     }));
   });
   await performCue(
@@ -685,12 +758,7 @@ async function scene4(page) {
     timing,
     4,
     async () => {
-      await clickSelector(page, '#isoApplyNow');
-      await page.waitForFunction(
-        () => state.objects.filter((o) => o.type === 'image').length === 3
-      );
       await clickSelector(page, '#fitBtn');
-      await page.keyboard.press('Escape');
       await moveCursor(page, 1540, 820, 250);
       return page.evaluate(() => ({
         ok:
@@ -913,78 +981,39 @@ async function scene6(page) {
       details: 'Hyperbolic-radius extent controls visible',
     };
   });
-  await performCue(
-    page,
-    timing,
-    2,
-    async () => {
-      await loadScene(page, 'blank');
-      await clickSelector(page, '[data-tool="tiling"]');
-      await clickSelector(page, '#tilingTrianglesMode');
-      await typeSelector(page, '#triRadius', '2.5');
-      await page.selectOption('#triDraw', 'polygons');
-      await clickSelector(page, '#triPlaceCentre');
-      await page.waitForFunction(() => {
-        const o = state.objects.find((o) => o.type === 'triangleTiling');
-        return o && resolve(o.id).tiling?.polygons?.length > 0;
-      });
-      await deselect(page);
-      await clickSelector(page, '[data-tool="select"]');
-      await clickSelector(page, '#fitBtn');
-      return page.evaluate(() => {
-        const o = state.objects.find((o) => o.type === 'triangleTiling');
-        return {
-          ok:
-            selected.size === 0 &&
-            o &&
-            val(o.radius) === 2.5 &&
-            resolve(o.id).tiling.polygons.length > 0,
-          details: `Radius-2.5 triangle tiling placed with ${resolve(o.id).tiling.polygons.length} polygons and deselected`,
-        };
-      });
-    },
-    1.0
-  );
-  await performCue(
-    page,
-    timing,
-    3,
-    async () => {
-      await loadScene(page, 'blank');
-      await clickSelector(page, '[data-tool="tiling"]');
-      await clickSelector(page, '#tilingTessellationMode');
-      // Keep every intermediate pair hyperbolic: {7,4} then {5,4}; never {5,3}.
-      await page.evaluate(() => (window.tutorialRecorderErrors = []));
-      await typeSelector(page, '#tessQ', '4');
-      await typeSelector(page, '#tessP', '5');
-      await page.selectOption('#tessExtent', 'coronas');
-      await typeSelector(page, '#tessLayers', '3');
-      await clickSelector(page, '#tessPlaceCentre');
-      await page.waitForFunction(() => {
-        const o = state.objects.find((o) => o.type === 'tessellation');
-        return o && resolve(o.id).tessellation?.polygons?.length > 1;
-      });
-      await deselect(page);
-      await clickSelector(page, '[data-tool="select"]');
-      await clickSelector(page, '#fitBtn');
-      return page.evaluate(() => {
-        const o = state.objects.find((o) => o.type === 'tessellation');
-        const count = resolve(o.id).tessellation.polygons.length;
-        return {
-          ok:
-            selected.size === 0 &&
-            val(o.p) === 5 &&
-            val(o.q) === 4 &&
-            o.extent === 'coronas' &&
-            val(o.layers) === 3 &&
-            count > 1 &&
-            window.tutorialRecorderErrors.length === 0,
-          details: `{5,4} tiling actually placed with ${count} polygons in three coronas, normal style, no error`,
-        };
-      });
-    },
-    1.0
-  );
+  await performCue(page, timing, 2, async () => {
+    await loadScene(page, 'tiling-radius-25');
+    await clickSelector(page, '#fitBtn');
+    return page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'triangleTiling');
+      return {
+        ok:
+          selected.size === 0 &&
+          o &&
+          val(o.radius) === 2.5 &&
+          resolve(o.id).tiling.polygons.length > 0,
+        details: `Radius-2.5 triangle tiling placed with ${resolve(o.id).tiling.polygons.length} polygons, with no blank or preview interval`,
+      };
+    });
+  });
+  await performCue(page, timing, 3, async () => {
+    await loadScene(page, 'tiling-54-coronas');
+    await clickSelector(page, '#fitBtn');
+    return page.evaluate(() => {
+      const o = state.objects.find((o) => o.type === 'tessellation');
+      const count = resolve(o.id).tessellation.polygons.length;
+      return {
+        ok:
+          selected.size === 0 &&
+          val(o.p) === 5 &&
+          val(o.q) === 4 &&
+          o.extent === 'coronas' &&
+          val(o.layers) === 3 &&
+          count > 1,
+        details: `{5,4} tiling already placed with ${count} polygons in three coronas when its narration starts`,
+      };
+    });
+  });
 }
 
 async function scene7(page) {
@@ -995,13 +1024,12 @@ async function scene7(page) {
     0,
     async () => {
       await loadScene(page, 'bolza');
-      await caption(page, 'Bolza surface · lettered side pairings');
-      await clickObjectRow(page, 'o1');
-      await clickSelector(page, '#tab-group');
+      await chooseWorkingDomain(page, 'o1');
       await page.selectOption('#domainPanelLabels', 'letters');
       await deselect(page);
       await clickSelector(page, '[data-tool="select"]');
       await clickSelector(page, '#fitBtn');
+      await caption(page, 'Bolza surface · lettered side pairings');
       return page.evaluate(() => {
         const o = state.objects.find((o) => o.type === 'fundamental');
         return {
@@ -1035,8 +1063,7 @@ async function scene7(page) {
     timing,
     3,
     async () => {
-      await clickObjectRow(page, 'o1');
-      await clickSelector(page, '#tab-group');
+      await chooseWorkingDomain(page, 'o1');
       await clickSelector(page, '#showAllSystoles');
       await page.waitForFunction(
         () => state.objects.filter((o) => o.type === 'wrappedGeodesic').length === 12
@@ -1104,8 +1131,7 @@ async function scene7(page) {
     7,
     async () => {
       await loadScene(page, 'custom-octagon');
-      await clickObjectRow(page, 'o10');
-      await clickSelector(page, '#tab-group');
+      await chooseWorkingDomain(page, 'o10');
       await page.selectOption('#domainPanelLabels', 'letters');
       await deselect(page);
       await clickSelector(page, '[data-tool="select"]');
@@ -1196,17 +1222,8 @@ async function scene8(page, _context, media) {
 async function scene9(page) {
   const timing = arguments[3];
   await performCue(page, timing, 0, async () => {
-    await loadScene(page, 'bolza');
+    await loadScene(page, 'bolza-systoles');
     await caption(page, 'Bolza surface · 12 systoles');
-    await clickObjectRow(page, 'o1');
-    await clickSelector(page, '#tab-group');
-    await page.selectOption('#domainPanelLabels', 'letters');
-    await clickSelector(page, '#showAllSystoles');
-    await page.waitForFunction(
-      () => state.objects.filter((o) => o.type === 'wrappedGeodesic').length === 12
-    );
-    await deselect(page);
-    await clickSelector(page, '[data-tool="select"]');
     await clickSelector(page, '#fitBtn');
     return page.evaluate(() => {
       const curves = state.objects.filter((o) => o.type === 'wrappedGeodesic');
@@ -1216,7 +1233,8 @@ async function scene9(page) {
           curves.every((o) => Math.abs(o.sourceLength - 3.057141838961995) < 1e-8) &&
           curves.every((o) => resolve(o.id).pieces?.some((piece) => piece.points?.length >= 2)) &&
           selected.size === 0,
-        details: 'Freshly generated Round-146 Bolza systoles, clean and full-size for the ending',
+        details:
+          'Closing opens directly on the pre-generated Bolza systoles, with no selection or regeneration on camera',
       };
     });
   });
@@ -1538,6 +1556,7 @@ async function produce() {
   if (reportOnly) return writeReport(timing);
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   try {
+    if (!assembleOnly) await prepareTutorialScenes(browser);
     globalThis.tutorialExportMedia = assembleOnly ? null : await exportMedia(browser);
     if (!recordOnly) alignTimingToVisuals(timing);
     for (const scene of timing) {
@@ -1711,7 +1730,7 @@ function writeReport(timing, files = null) {
   );
   const cues = timing.flatMap((scene) => scene.cues);
   const lines = [
-    '# Round 144c-prep tutorial report',
+    '# Round 144c-prep2 tutorial report',
     '',
     `Commit: ${commit}`,
     `CI run: ${ci}`,
@@ -1736,11 +1755,17 @@ function writeReport(timing, files = null) {
     '',
     '## Systoles, labels, and application findings',
     '',
-    'Scenes 7 and 9 both generate the systoles afresh from bolza.json on main 2914349: select the Bolza domain in Objects, open Group, choose Show all systoles, wait for twelve objects, press Escape, choose Select, then Fit. The recorder checks twelve resolved visible pieces and twelve source lengths equal to 3.057141838961995 within 1e-8. The old bolza-systoles.json is not replayed.',
+    'On main 2914349, the Bolza work uses Group → Working domain rather than selecting the octagon. Scene 7 shows the lettered pairings and then twelve visible systoles, all with source length 3.057141838961995 within 1e-8. Scene 9 loads bolza-systoles.json, freshly generated by the same UI route in the non-recording preparation page, so the closing opens directly on the finished systoles with no selection or regeneration on camera.',
     '',
     'The two stray 1 labels on the custom octagon were the numeric identifiers of its one glued side pair, drawn once on each paired side. Group → Labels → Letters replaces them with a/a⁻¹; the remaining six sides are unpaired. No application source was changed.',
     '',
-    "App limitation (reproduce on 2914349): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for Round 147 or a later app round.",
+    "App limitation (reproduce on 2914349): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for a later app round.",
+    '',
+    '## Prep2 corrections and pending Round 148',
+    '',
+    'The angle-marked triangle, linked isometry copies, radius tiling, corona tiling and closing systoles are prepared with real UI actions in a non-recording browser page and loaded as ordinary scene JSON. This removes selection holds, blank canvases and dashed-preview-only narration. The exact-coordinate demonstration still types -acosh(2)/4 in the inspector. Bolza and custom-domain labels use the Working domain selector, and captions are applied only after the lettered, deselected state exists.',
+    '',
+    'The standalone SVG disk-boundary defect is not worked around. Round 148 is not merged in this draft; the SVG comparison and its sizing will be re-rendered after that merge.',
     '',
     '## Contact sheets',
     '',

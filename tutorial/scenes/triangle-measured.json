@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "orientedGeodesics": true,
+  "name": "Untitled",
+  "objects": [
+    {
+      "id": "o1",
+      "type": "point",
+      "label": "A",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "x": {
+        "k": "num",
+        "v": -0.36
+      },
+      "y": {
+        "k": "num",
+        "v": -0.12
+      },
+      "ideal": false,
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o2",
+      "type": "point",
+      "label": "B",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "x": {
+        "k": "num",
+        "v": 0.34
+      },
+      "y": {
+        "k": "num",
+        "v": -0.04
+      },
+      "ideal": false,
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o3",
+      "type": "point",
+      "label": "C",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [],
+      "x": {
+        "k": "num",
+        "v": -0.08
+      },
+      "y": {
+        "k": "num",
+        "v": 0.39
+      },
+      "ideal": false,
+      "labelOffset": {
+        "angle": -0.7853981633974483,
+        "dist": 14
+      }
+    },
+    {
+      "id": "o4",
+      "type": "segment",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o1",
+        "o2"
+      ]
+    },
+    {
+      "id": "o5",
+      "type": "segment",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o2",
+        "o3"
+      ]
+    },
+    {
+      "id": "o6",
+      "type": "segment",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o3",
+        "o1"
+      ]
+    },
+    {
+      "id": "o7",
+      "type": "polygon",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "main",
+      "parents": [
+        "o1",
+        "o2",
+        "o3"
+      ]
+    },
+    {
+      "id": "o8",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measure",
+      "parents": [
+        "o4"
+      ],
+      "mode": "auto",
+      "show": true
+    },
+    {
+      "id": "o9",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measure",
+      "parents": [
+        "o7"
+      ],
+      "mode": "area",
+      "show": true
+    },
+    {
+      "id": "o10",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o3",
+        "o1",
+        "o2"
+      ],
+      "mode": "angle",
+      "show": true,
+      "annotateName": true,
+      "angleOrder": "interior",
+      "polygonId": "o7"
+    },
+    {
+      "id": "o11",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "mode": "angle",
+      "show": true,
+      "annotateName": true,
+      "angleOrder": "interior",
+      "polygonId": "o7"
+    },
+    {
+      "id": "o12",
+      "type": "measure",
+      "label": "",
+      "visible": true,
+      "layer": "Layer 1",
+      "style": "measurement",
+      "parents": [
+        "o2",
+        "o3",
+        "o1"
+      ],
+      "mode": "angle",
+      "show": true,
+      "annotateName": true,
+      "angleOrder": "interior",
+      "polygonId": "o7"
+    }
+  ],
+  "parameters": [],
+  "nextId": 13,
+  "activeLayer": "Layer 1",
+  "layers": [
+    {
+      "name": "Layer 1",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "styles": {
+    "label": "Plain",
+    "bg": "#ffffff",
+    "palette": [
+      "black",
+      "red",
+      "blue",
+      "green!60!black",
+      "orange",
+      "violet",
+      "gray",
+      "white"
+    ],
+    "styles": {
+      "main": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.12,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "construction": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "accent": {
+        "color": "black",
+        "width": 0.8,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2.5,
+        "pointShape": "disk",
+        "labelSize": 13,
+        "labelVisible": true
+      },
+      "measure": {
+        "color": "black",
+        "width": 0.4,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.1,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 11,
+        "labelVisible": true
+      },
+      "measurement": {
+        "color": "black",
+        "width": 0.6,
+        "dash": "",
+        "fill": "none",
+        "fillOpacity": 0.08,
+        "pointSize": 2,
+        "pointShape": "disk",
+        "labelSize": 12,
+        "labelVisible": true,
+        "arcRadius": 6
+      }
+    }
+  },
+  "view": {
+    "model": "disk",
+    "cx": 0,
+    "cy": 0,
+    "scale": 337.12
+  },
+  "grid": "none",
+  "gridStep": 0.25,
+  "snap": true,
+  "angleSnap": 0,
+  "decimals": 2,
+  "angleUnit": "radians",
+  "theme": "light",
+  "valueLabels": "exact",
+  "latex": {
+    "preamble": "",
+    "macros": ""
+  },
+  "dirty": true,
+  "format": "HyperFig"
+}
