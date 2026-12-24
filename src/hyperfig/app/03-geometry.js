@@ -456,7 +456,7 @@
     }
     const rhs = (a2) => (abs2(a2) + 1) / 2,
       det = cross(a, b);
-    if (Math.abs(det) < 1e-12) throw Error('Degenerate geodesic');
+    if (det === 0) throw Error('Degenerate geodesic');
     const c = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
       r = Math.sqrt(Math.max(0, abs2(c) - 1));
     const t = unit(c),

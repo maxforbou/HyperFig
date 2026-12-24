@@ -38796,6 +38796,92 @@ test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async ()
   }
 }, 240000);
 
+test('Round 147 dark ink, unconditional export content and ideal handoff', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const A = constructPoint(H.C(-0.3, 0.1)),
+        B = constructPoint(H.C(0.35, 0.2)),
+        C = constructPoint(H.C(0.1, -0.25)),
+        polygon = newObject('polygon', { parents: [A.id, B.id, C.id] }),
+        grid = newObject('coordinateGrid', {
+          mode: 'polar',
+          parents: [C.id],
+          space: H.Num(0.5),
+          start: H.Num(0),
+          n: H.Num(2),
+          k: H.Num(4),
+        });
+      state.theme = 'dark';
+      render();
+      const dark = {
+        main: objectPaint(polygon, 'dark').stroke,
+        measure: objectPaint({ style: 'measurement' }, 'dark').stroke,
+        boundary: document.querySelector('[data-boundary]').getAttribute('stroke'),
+      };
+      state.theme = 'light';
+      window.confirm = () => {
+        throw Error('export must not depend on confirm()');
+      };
+      const svg = exportSVG(),
+        light = objectPaint(polygon, 'light').stroke,
+        small = H.geodesicFromPoints(H.C(1e-7, 0), H.C(0, 1e-7));
+      return { dark, light, small, svg, gridResult: resolve(grid.id) };
+    });
+    const luminance = (hex) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    assert(
+      luminance(report.dark.main) >= 180 && luminance(report.dark.measure) >= 180,
+      JSON.stringify(report.dark)
+    );
+    assert(report.dark.main === report.dark.boundary, 'boundary uses the same screen ink');
+    assert(report.light === '#000000', 'light exports keep their original ink');
+    assert(
+      !report.small.diameter && Math.abs(H.orthogonalResidual(report.small)) < 1e-10,
+      'small non-diameter points still construct a geodesic'
+    );
+    assert(
+      report.gridResult.kind === 'coordinateGrid' && report.svg.includes('B</text>'),
+      'grid and labels are exported without confirm(): ' + JSON.stringify(report.gridResult)
+    );
+    await page.goto(
+      'file://' +
+        path.join(root, 'hyperfig.html') +
+        '#gtri=' +
+        encodeURIComponent(
+          JSON.stringify({
+            variant: 'III',
+            pattern: 'III',
+            crossed: false,
+            ideal: [0],
+            given: ['0', 'pi/3', 'pi/4', null, null, null],
+          })
+        )
+    );
+    await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.type === 'gtri'));
+    const handoff = await page.evaluate(() =>
+      HyperFig.state.objects
+        .filter((o) => o.type === 'measure' && o.gtriName)
+        .map((o) => ({ name: o.gtriName, value: measureData(o).value }))
+    );
+    assert(
+      handoff.filter((x) => x.value === Infinity).length === 2,
+      'ideal handoff has two infinite sides'
+    );
+    assert(
+      handoff.some((x) => Number.isFinite(x.value)),
+      'handoff keeps its finite side'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
   const { browser, page, errors } = await round107Launch();
   try {

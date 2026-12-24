@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Dark mode now uses light screen ink while exports retain their light palette. SVG and PNG exports include grid and labels without browser confirmation dialogs. Small-coordinate geodesics and angle calculations are more stable.
 - HyperTrig now writes version-2 scene files and preserves every current pattern, including ideal vertices and nonstandard orders, while applying legacy renames only to compatible old files. Crossed ideal triangles are rejected, angle labels sit at their vertices in SVG and TikZ, and oversized Klein pole markers no longer prevent compilation.
 - Custom gluing now handles direct and reverse vertex identifications correctly, accepts valid cone points, rejects invalid angle sums, and reports genus and orientability from topology rather than area alone. Triangle centres produce true Dirichlet domains when robustly computable and explicitly identify recentred fallbacks. Vertex coronas include vertex neighbours and are distinct from word-length layers.
 - Non-convex polygons now report reflex interior angles and the correct area, with matching large-sector arcs. Circle, hypercycle and horocycle arcs use the intended short branch and exact endpoints, and their lengths no longer include a closing chord.
