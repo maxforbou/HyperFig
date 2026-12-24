@@ -135,6 +135,7 @@ async function installOverlay(page, caption) {
     content: `
       #tutorial-cursor{position:fixed;z-index:1000000;width:24px;height:24px;pointer-events:none;filter:drop-shadow(0 1px 1px #0005)}
       #tutorial-cursor svg{display:block;width:24px;height:24px;overflow:visible}
+      #canvas [data-selection-highlight="hover"]{display:none!important}
       #tutorial-caption{position:fixed;z-index:999999;left:50%;bottom:20px;transform:translateX(-50%);max-width:88%;padding:10px 22px;border-radius:6px;background:#101820e8;color:#fff;font:600 25px/1.25 system-ui,sans-serif;letter-spacing:.01em;text-align:center;pointer-events:none;box-shadow:0 2px 10px #0004}
       .tutorial-ripple{position:fixed;z-index:999998;width:24px;height:24px;border:4px solid #e8a13a;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);animation:tutorialRipple .45s ease-out forwards}
       @keyframes tutorialRipple{to{width:72px;height:72px;opacity:0}}
@@ -190,11 +191,21 @@ async function moveCursor(page, x, y, duration = 400) {
           el.style.top = py + 'px';
         }
         window.tutorialCursor = { x: px, y: py };
+        // Cursor travel must not leave a transient object-hover outline behind.
+        hoverCandidate = null;
+        snapAttachments = [];
+        snapPreview = null;
       },
       { px, py }
     );
     await sleep(20);
   }
+  await page.evaluate(() => {
+    hoverCandidate = null;
+    snapAttachments = [];
+    snapPreview = null;
+    if (typeof renderSelectionHighlights === 'function') renderSelectionHighlights();
+  });
 }
 async function clickAt(page, x, y) {
   await moveCursor(page, x, y);
@@ -1184,12 +1195,12 @@ async function scene7(page) {
     7,
     async () => {
       await loadScene(page, 'custom-octagon');
+      await caption(page, 'Your own polygon · side pairings');
       await chooseWorkingDomain(page, 'o10');
       await page.selectOption('#domainPanelLabels', 'letters');
       await deselect(page);
       await clickSelector(page, '[data-tool="select"]');
       await clickSelector(page, '#fitBtn');
-      await caption(page, 'Custom octagon · one pair glued');
       return page.evaluate(() => {
         const o = state.objects.find((o) => o.type === 'fundamental');
         const labels = domainSideLabelData(o, resolve(o.id)).map((x) => x.text);
@@ -1341,6 +1352,9 @@ async function recordScene(browser, scene) {
               time: (Date.now() - window.tutorialRecordStarted) / 1000,
               count: typeof selected === 'undefined' ? 0 : selected.size,
               ids: typeof selected === 'undefined' ? [] : [...selected],
+              hover: [
+                ...document.querySelectorAll('#canvas [data-selection-highlight="hover"]'),
+              ].filter((el) => getComputedStyle(el).display !== 'none').length,
               action: !!window.tutorialSelectionAction,
             }))
           );
@@ -1371,6 +1385,9 @@ async function recordScene(browser, scene) {
     await samplingDone;
     scene.selectionSamples = selectionSamples;
     const unexpected = scene.selectionSamples.filter((sample) => sample.count && !sample.action);
+    const unexpectedHover = scene.selectionSamples.filter(
+      (sample) => sample.hover && !sample.action
+    );
     let longestActionSelection = 0;
     let currentStart = null;
     for (const sample of scene.selectionSamples) {
@@ -1383,11 +1400,12 @@ async function recordScene(browser, scene) {
     }
     scene.selectionAudit = {
       unexpected: unexpected.length,
+      unexpectedHover: unexpectedHover.length,
       longestActionSelection,
       samples: scene.selectionSamples.length,
     };
-    if (unexpected.length)
-      selectionError = `Selection audit failed: ${unexpected.length} unexpected samples; first=${JSON.stringify(unexpected.slice(0, 4))}`;
+    if (unexpected.length || unexpectedHover.length)
+      selectionError = `Selection/hover audit failed: ${unexpected.length} selected and ${unexpectedHover.length} hover samples; selected=${JSON.stringify(unexpected.slice(0, 3))}; hover=${JSON.stringify(unexpectedHover.slice(0, 3))}`;
   } finally {
     await context.close();
   }
@@ -1908,7 +1926,7 @@ function writeReport(timing, files = null) {
   );
   const cues = timing.flatMap((scene) => scene.cues);
   const lines = [
-    '# Round 144c-prep3 tutorial report',
+    '# Round 144c-prep4 tutorial report',
     '',
     `Commit: ${commit}`,
     `CI run: ${ci}`,
@@ -1939,9 +1957,9 @@ function writeReport(timing, files = null) {
     '',
     "App limitation (reproduce on 5c1f8ea): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for a later app round.",
     '',
-    '## Prep3 corrections',
+    '## Prep4 corrections',
     '',
-    'Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside the vertex-drag, exact-coordinate, systole-generation and crossed-edit actions. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.',
+    'Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside allowed object actions and also rejects every canvas [data-selection-highlight="hover"] mark outside those actions. The custom polygon caption changes at the start of its cue. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.',
     '',
     'Round 148 (5c1f8ea) is merged. The export scene checks concrete, non-variable standalone-SVG boundary strokes. Its SVG is clipped to the disk boundary with the same proportional margin as the compiled PDF, then both images are normalized to 900×900 pixels before being shown in identical 722×730 boxes. The closing caption switches before the free-and-open-source narration.',
     '',
