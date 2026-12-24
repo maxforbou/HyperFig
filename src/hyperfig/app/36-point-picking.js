@@ -180,18 +180,6 @@ function snapPoint(z, exclude = null, disable = false) {
     best = H.unit(z);
     on = 'boundary';
   }
-  if (state.grid === 'euclidean') {
-    const step = objectNumber(state.gridStep),
-      q = modelPoint(best),
-      rounded = H.C(Math.round(q.x / step) * step, Math.round(q.y / step) * step),
-      candidate =
-        state.view.model === 'disk'
-          ? rounded
-          : state.view.model === 'band'
-            ? H.fromBand(rounded)
-            : H.fromUhp(rounded);
-    if (H.abs(H.sub(candidate, z)) < bd) best = candidate;
-  }
   return { z: best, on };
 }
 function segmentIntersection(a, b, c, d) {

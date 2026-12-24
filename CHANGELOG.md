@@ -6,6 +6,14 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the invisible Grid setting and grid snapping. Draw a hyperbolic grid with the Coordinate grid tool (N) and delete it when no longer needed.
+
+### Changed
+
+- The ordinary SVG background control is now labelled “SVG background” to distinguish it from PNG export's separate background choice.
+
 ### Added
 
 - SVG export now offers Transparent or White background. White covers the complete cropped viewBox in ordinary and editable SVG, persists with export settings, and leaves PNG's independent background choice unchanged.

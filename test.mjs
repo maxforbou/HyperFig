@@ -1779,8 +1779,6 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
     'styles',
     'objectList',
     'snapToggle',
-    'gridSelect',
-    'gridStep',
     'angleSnap',
     'decimals',
     'styleSelect',
@@ -4240,6 +4238,8 @@ else {
         after = await draw(path.join(root, 'hyperfig.html')),
         stableScene = (text) => {
           const scene = JSON.parse(text);
+          delete scene.grid;
+          delete scene.gridStep;
           delete scene.styles;
           delete scene.parameters;
           delete scene.valueLabels;
@@ -9781,21 +9781,22 @@ else {
           roundtrip.expr === 'acosh 2 + t',
         'save/load preserves parameters and expressions'
       );
-      await page.fill('#gridStep', 't/4');
-      await page.locator('#gridStep').press('Tab');
+      await page.fill('#angleSnap', 't/4');
+      await page.locator('#angleSnap').press('Tab');
+      close(
+        await page.evaluate(() => objectNumber(HyperFig.state.angleSnap)),
+        0.15,
+        1e-12,
+        'angle snapping evaluates t/4'
+      );
       await page.fill('#angleSnap', '2*t');
       await page.locator('#angleSnap').press('Tab');
       const settings = await page.evaluate(() => ({
-        grid: objectNumber(HyperFig.state.gridStep),
         angle: objectNumber(HyperFig.state.angleSnap),
         saved: JSON.parse(saveText()),
       }));
-      close(settings.grid, 0.15, 1e-12, 'grid spacing evaluates t/4');
       close(settings.angle, 1.2, 1e-12, 'angle snapping evaluates 2*t');
-      assert(
-        settings.saved.gridStep.k === 'op' && settings.saved.angleSnap.k === 'op',
-        'grid and angle expressions persist in JSON'
-      );
+      assert(settings.saved.angleSnap.k === 'op', 'angle-snap expressions persist in JSON');
       const playBefore = await page.evaluate(() => ({
         value: parameterValues().t,
         history: history.length,
@@ -37628,7 +37629,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -37875,7 +37875,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -38048,7 +38047,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -38323,6 +38321,62 @@ test('rendered TikZ geometry matches main in all four models', () => {
     comparison.status === 0,
     'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
   );
+});
+
+test('Round 150b legacy grid fields load without snapping or persistence', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.click('#tab-settings');
+    const controls = await page.evaluate(() => ({
+      grid: !!document.getElementById('gridSelect'),
+      step: !!document.getElementById('gridStep'),
+      svg: document.querySelector('label[for="svgBackground"]').textContent,
+      pref: document.querySelector('label[for="prefSvgBackground"]').textContent,
+    }));
+    assert(!controls.grid && !controls.step, 'Settings removes Grid and Grid spacing');
+    assert(controls.svg === 'SVG background' && controls.pref === 'SVG background', 'SVG labels');
+    await page.evaluate(() => {
+      const settings = defaultAppSettings();
+      settings.grid = 'euclidean';
+      settings.gridStep = 't/4';
+      localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(settings));
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    const loaded = await page.evaluate(() => {
+      const scene = JSON.parse(saveText());
+      scene.grid = 'euclidean';
+      scene.gridStep = 't/4';
+      scene.parameters = [{ name: 't', value: H.Num(0.6) }];
+      loadScene(JSON.stringify(scene));
+      return { grid: state.grid, step: state.gridStep };
+    });
+    assert(loaded.grid === undefined && loaded.step === undefined, 'legacy fields are ignored');
+    await page.click('button.tool[data-tool="point"]');
+    const expected = [
+      { x: 0.13, y: 0.11 },
+      { x: 0.41, y: 0.27 },
+    ];
+    for (const z of expected) await round122ClickModel(page, H.C(z.x, z.y));
+    const points = await page.evaluate(() =>
+      state.objects
+        .filter((o) => o.type === 'point')
+        .map((o) => ({ x: objectNumber(o.x), y: objectNumber(o.y) }))
+    );
+    assert(points.length === expected.length, 'both distinct points were placed');
+    for (let i = 0; i < expected.length; i++) {
+      close(points[i].x, expected[i].x, 1e-6, 'clicked x without grid snapping');
+      close(points[i].y, expected[i].y, 1e-6, 'clicked y without grid snapping');
+    }
+    const saved = await page.evaluate(() => JSON.parse(saveText()));
+    assert(
+      !Object.hasOwn(saved, 'grid') && !Object.hasOwn(saved, 'gridStep'),
+      'saving omits both legacy fields'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
 });
 
 test('Round 150 SVG white background is exact, editable and persistent without changing defaults', async () => {

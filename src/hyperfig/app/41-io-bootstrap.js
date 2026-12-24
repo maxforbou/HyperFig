@@ -19,8 +19,6 @@ const EXPORT_QUANTITY_KEYS = [
   'figureSize',
 ];
 function validateSceneForExport() {
-  if (state.gridStep !== undefined && state.gridStep !== null)
-    validateScalarInput(state.gridStep, 'Grid spacing');
   for (const o of state.objects) {
     for (const key of EXPORT_QUANTITY_KEYS)
       if (o[key] !== undefined && o[key] !== null) validateScalarInput(o[key], isoObjectName(o));
@@ -1156,6 +1154,8 @@ function loadScene(text) {
   activeFileName = null;
   hideAutosaveBanner();
   const data = JSON.parse(text);
+  delete data.grid;
+  delete data.gridStep;
   if (data.version !== 1 || !Array.isArray(data.objects)) throw Error('Not a HyperFig v1 scene');
   if (data.format !== undefined) data.format = 'HyperFig';
   if (data.app !== undefined) data.app = 'HyperFig';
@@ -1771,10 +1771,6 @@ function bindUI() {
     syncHeader();
   });
   $('sceneName').addEventListener('blur', () => syncHeader());
-  $('gridSelect').onchange = (e) => {
-    state.grid = e.target.value;
-    schedule();
-  };
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';
@@ -1782,18 +1778,6 @@ function bindUI() {
     renderCache.clear();
     updateInspector();
     schedule();
-  };
-  $('gridStep').onchange = (e) => {
-    try {
-      const expr = H.parseExpr(e.target.value),
-        n = val(expr);
-      if (!(n > 0 && Number.isFinite(n))) throw Error('Grid spacing must be positive and finite');
-      state.gridStep = expr;
-      schedule();
-    } catch (err) {
-      message(err.message, true);
-      syncUI();
-    }
   };
   $('snapToggle').setAttribute('aria-checked', String(!state.snap));
   $('snapToggle').addEventListener('click', toggleSnap);

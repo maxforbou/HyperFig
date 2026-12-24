@@ -203,16 +203,7 @@ function autosaveSceneIsMeaningful(record) {
     )
       return true;
     const fresh = initialState(),
-      keys = [
-        'activeLayer',
-        'layers',
-        'styles',
-        'grid',
-        'gridStep',
-        'angleUnit',
-        'valueLabels',
-        'theme',
-      ];
+      keys = ['activeLayer', 'layers', 'styles', 'angleUnit', 'valueLabels', 'theme'];
     return keys.some(
       (k) => JSON.stringify(data[k] === undefined ? fresh[k] : data[k]) !== JSON.stringify(fresh[k])
     );
