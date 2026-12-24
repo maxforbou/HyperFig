@@ -75,18 +75,21 @@ function createTriangleActionTiling(surfaceId, aliasId) {
     action = actions.find((a) => a.label === aliasId) || actions[0];
   if (!action) return null;
   const before = snapshot(),
-    domain = newObject('fundamental', {
-      parents: [],
-      preset: 'triangleSurface',
-      kind: 'surface',
-      layers: 1,
-      sideLabels: 'none',
-      style: 'construction',
-      triangleId: surface.triangleId || base.action?.parentLabel || base.action?.label,
-      triangleActionId: action.label,
-      triangleCentre: surface.triangleCentre || 'r',
-      triangleFamily: surface.triangleFamily || null,
-    }),
+    reuse = action.label === (surface.triangleActionId || base.action?.label),
+    domain = reuse
+      ? surface
+      : newObject('fundamental', {
+          parents: [],
+          preset: 'triangleSurface',
+          kind: 'surface',
+          layers: 1,
+          sideLabels: 'none',
+          style: 'construction',
+          triangleId: surface.triangleId || base.action?.parentLabel || base.action?.label,
+          triangleActionId: action.label,
+          triangleCentre: surface.triangleCentre || 'r',
+          triangleFamily: surface.triangleFamily || null,
+        }),
     [p, q, r] = action.signature,
     tiling = newObject('triangleTiling', {
       parents: [],

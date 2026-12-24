@@ -38665,6 +38665,137 @@ test('Round 147 nonconvex polygons and exact arcs', async () => {
   }
 });
 
+test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      const reverse = (n) => HyperDomain.oppositeRecipe(n),
+        direct = (n) => reverse(n).map(([s, t]) => [s, t, 'direct']),
+        validate = (n, angle, recipes) => {
+          const points = HyperDomain.regularPolygon(n, angle);
+          return HyperDomain.validateSurface(points, HyperDomain.makePairs(points, recipes));
+        },
+        hexCone = validate(6, Math.PI / 3, reverse(6)),
+        squareCone = validate(4, Math.PI / 4, reverse(4)),
+        badCone = validate(8, Math.PI / 2, reverse(8)),
+        directHex = validate(6, Math.PI / 2, direct(6)),
+        directOct = validate(8, Math.PI / 4, direct(8)),
+        centres = ['p', 'q', 'r'].map((centre) => {
+          const d = HyperTriangle.domain('T2.1', centre);
+          let residual = 0;
+          for (let i = 0; i < d.klein.length; i++)
+            residual = Math.max(residual, Math.abs(H.dot(d.klein[i], d.sides[i].u) - d.sides[i].h));
+          const pairs = HyperDomain.makePairs(
+            d.points,
+            d.pairing.map((target, source) => [source, target, 'reverse']).filter(([s, t]) => s < t)
+          );
+          return {
+            centre,
+            sides: d.points.length,
+            residual,
+            validation: HyperDomain.validateSurface(d.points, pairs),
+          };
+        }),
+        bolza = HyperDomain.preset('bolza'),
+        domain = { domain: bolza.points, pairs: bolza.pairs, preset: 'bolza' },
+        macbeath = HyperTriangle.domain('T7.1', 'p'),
+        macbeathPairs = HyperDomain.makePairs(
+          macbeath.points,
+          macbeath.pairing
+            .map((target, source) => [source, target, 'reverse'])
+            .filter(([s, t]) => s < t)
+        ),
+        corona2 = groupOrbitRecords(domain, 2, 'corona').length,
+        corona3 = groupOrbitRecords(domain, 3, 'corona').length,
+        word3 = groupOrbitRecords(domain, 3, 'word').length;
+      state.objects = [];
+      state.nextId = 1;
+      const surface = newObject('fundamental', {
+          preset: 'triangleSurface',
+          kind: 'surface',
+          layers: 1,
+          triangleId: 'T3.1',
+          triangleActionId: 'T3.1',
+        }),
+        before = state.objects.filter((o) => o.type === 'fundamental').length,
+        tiling = createTriangleActionTiling(surface.id, 'T3.1');
+      return {
+        hexCone,
+        squareCone,
+        badCone,
+        directHex,
+        directOct,
+        centres,
+        macbeath: {
+          fallback: macbeath.fallback,
+          recentred: macbeath.recentred,
+          validation: HyperDomain.validateSurface(macbeath.points, macbeathPairs),
+        },
+        corona2,
+        corona3,
+        word3,
+        before,
+        after: state.objects.filter((o) => o.type === 'fundamental').length,
+        clip: tiling.clipId,
+        surface: surface.id,
+      };
+    });
+    assert(
+      report.hexCone.valid && report.hexCone.type === 'orbifold',
+      JSON.stringify(report.hexCone)
+    );
+    assert(report.hexCone.orientable && report.hexCone.genus === 1, 'orientable cone genus');
+    assert(JSON.stringify(report.hexCone.orders) === '[2,2]', 'hexagon cone orders');
+    assert(
+      report.squareCone.valid &&
+        report.squareCone.genus === 1 &&
+        report.squareCone.orders.join(',') === '2',
+      'square orbifold'
+    );
+    assert(
+      !report.badCone.valid && report.badCone.type === 'warning',
+      '4π is not an orbifold cone'
+    );
+    assert(report.directHex.valid && !report.directHex.orientable, 'direct hexagon orientability');
+    assert(
+      report.directHex.genus === 1 && report.directHex.orders.join(',') === '2,2,2',
+      'projective-plane cones'
+    );
+    assert(
+      JSON.stringify(report.directHex.cycles.map((c) => c.vertices)) ===
+        JSON.stringify([
+          [0, 3],
+          [1, 4],
+          [2, 5],
+        ]),
+      'direct vertex cycles: ' + JSON.stringify(report.directHex.cycles)
+    );
+    assert(
+      report.directOct.valid && !report.directOct.orientable,
+      'direct octagon is a valid non-orientable orbifold'
+    );
+    assert(report.directOct.orders.join(',') === '4,4,4,4', 'π/2 = 2π/4 gives four order-4 cones');
+    for (const row of report.centres) {
+      assert(row.residual < 1e-9, row.centre + ' Dirichlet residual ' + row.residual);
+      assert(row.validation.valid && row.validation.genus === 2, row.centre + ' surface pairing');
+    }
+    assert(report.centres.map((x) => x.sides).join(',') === '14,18,8', 'centre side counts');
+    assert(
+      report.macbeath.fallback && report.macbeath.recentred && report.macbeath.validation.valid,
+      'T7.1/p is explicitly recentred, not falsely called Dirichlet'
+    );
+    assert(report.corona2 === 49 && report.corona3 === 1681, 'vertex-corona counts');
+    assert(report.word3 === 65, 'word-length convention remains distinct');
+    assert(
+      report.before === 1 && report.after === 1 && report.clip === report.surface,
+      'Klein tiling reuses its domain: ' + JSON.stringify(report)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 240000);
+
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
   const { browser, page, errors } = await round107Launch();
   try {

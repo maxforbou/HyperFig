@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Custom gluing now handles direct and reverse vertex identifications correctly, accepts valid cone points, rejects invalid angle sums, and reports genus and orientability from topology rather than area alone. Triangle centres produce true Dirichlet domains when robustly computable and explicitly identify recentred fallbacks. Vertex coronas include vertex neighbours and are distinct from word-length layers.
 - Non-convex polygons now report reflex interior angles and the correct area, with matching large-sector arcs. Circle, hypercycle and horocycle arcs use the intended short branch and exact endpoints, and their lengths no longer include a closing chord.
 - Typed-angle rays and geodesics now use their exact hyperbolic tangent and the clicked base direction. Perpendiculars work on their carrier, straight-angle bisectors are perpendicular, off-axis distances and Fermi grids start at the exact foot, transformed and pasted carriers are rebuilt, curve snapping is exact, zero-distance hypercycles are rejected, and polygon-distance tests use the Klein chart.
 - Parabolic isometries now fix the chosen ideal point. Glide reflections report the correct signed and translation lengths and reflection-aware half-plane matrices; editing a point-defined length takes effect, composition follows its displayed order, transformed geodesics retain their direction, negative-determinant half-plane matrices work, and long translations remain numerically stable.
