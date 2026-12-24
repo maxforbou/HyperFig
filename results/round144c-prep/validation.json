@@ -1,5 +1,5 @@
 {
-  "round": "144c-prep5",
+  "round": "144c-prep6",
   "appBaseline": "5c1f8eabdd4992e86fb481164dd8dc8fa969f6fb",
   "video": {
     "codec_name": "h264",
@@ -7,12 +7,13 @@
     "height": 1080,
     "r_frame_rate": "30/1"
   },
-  "duration": 273.736372,
+  "duration": 197.761088,
+  "referenceDuration": 197.810431,
   "subtitleCues": 49,
-  "longestSubtitle": 4.039999999999992,
+  "longestSubtitle": 4.0400000000000205,
   "maxSubtitleLine": 42,
-  "contactSheets": 12,
-  "frameRows": 137,
+  "contactSheets": 9,
+  "frameRows": 99,
   "noFrames": 0,
   "scenes": [
     {
@@ -22,33 +23,33 @@
     },
     {
       "id": 2,
-      "longestUnchanged": 3.0,
-      "longestNarratedUnchanged": 3.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 3,
-      "longestUnchanged": 0.0,
-      "longestNarratedUnchanged": 0.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 4,
-      "longestUnchanged": 2.0,
-      "longestNarratedUnchanged": 2.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 0.0
     },
     {
       "id": 5,
-      "longestUnchanged": 2.0,
+      "longestUnchanged": 3.0,
       "longestNarratedUnchanged": 2.0
     },
     {
       "id": 6,
       "longestUnchanged": 2.0,
-      "longestNarratedUnchanged": 2.0
+      "longestNarratedUnchanged": 0.0
     },
     {
       "id": 7,
-      "longestUnchanged": 3.0,
-      "longestNarratedUnchanged": 3.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
     },
     {
       "id": 8,
@@ -62,18 +63,18 @@
     }
   ],
   "endpoint": {
-    "duration": 273.736372,
+    "duration": 197.761088,
     "first": {
-      "mean": 250.68648148148148,
-      "darkFraction": 0.07611111111111112,
+      "mean": 250.76261574074073,
+      "darkFraction": 0.07625,
       "coverage": [
         1.0,
         0.9777777777777777
       ]
     },
     "last": {
-      "mean": 240.78340277777778,
-      "darkFraction": 0.13569444444444445,
+      "mean": 240.79256944444444,
+      "darkFraction": 0.135625,
       "coverage": [
         1.0,
         0.9888888888888889
@@ -87,105 +88,80 @@
     "scenes": [
       {
         "scene": 1,
-        "samples": 12,
-        "unexpectedSelectedSamples": 0,
-        "unexpectedHoverSamples": 0,
-        "longestActionSelectionSeconds": 0
-      },
-      {
-        "scene": 2,
-        "samples": 32,
-        "unexpectedSelectedSamples": 0,
-        "unexpectedHoverSamples": 0,
-        "longestActionSelectionSeconds": 2.0040000000000004
-      },
-      {
-        "scene": 3,
-        "samples": 20,
-        "unexpectedSelectedSamples": 0,
-        "unexpectedHoverSamples": 0,
-        "longestActionSelectionSeconds": 0
-      },
-      {
-        "scene": 4,
-        "samples": 21,
-        "unexpectedSelectedSamples": 0,
-        "unexpectedHoverSamples": 0,
-        "longestActionSelectionSeconds": 0
-      },
-      {
-        "scene": 5,
-        "samples": 54,
-        "unexpectedSelectedSamples": 0,
-        "unexpectedHoverSamples": 0,
-        "longestActionSelectionSeconds": 3.003999999999998
-      },
-      {
-        "scene": 6,
         "samples": 16,
         "unexpectedSelectedSamples": 0,
         "unexpectedHoverSamples": 0,
         "longestActionSelectionSeconds": 0
       },
       {
-        "scene": 7,
-        "samples": 37,
+        "scene": 2,
+        "samples": 27,
+        "unexpectedSelectedSamples": 0,
+        "unexpectedHoverSamples": 0,
+        "longestActionSelectionSeconds": 1.001999999999999
+      },
+      {
+        "scene": 3,
+        "samples": 16,
         "unexpectedSelectedSamples": 0,
         "unexpectedHoverSamples": 0,
         "longestActionSelectionSeconds": 0
       },
       {
+        "scene": 4,
+        "samples": 19,
+        "unexpectedSelectedSamples": 0,
+        "unexpectedHoverSamples": 0,
+        "longestActionSelectionSeconds": 0
+      },
+      {
+        "scene": 5,
+        "samples": 53,
+        "unexpectedSelectedSamples": 0,
+        "unexpectedHoverSamples": 0,
+        "longestActionSelectionSeconds": 0
+      },
+      {
+        "scene": 6,
+        "samples": 17,
+        "unexpectedSelectedSamples": 0,
+        "unexpectedHoverSamples": 0,
+        "longestActionSelectionSeconds": 0
+      },
+      {
+        "scene": 7,
+        "samples": 26,
+        "unexpectedSelectedSamples": 0,
+        "unexpectedHoverSamples": 0,
+        "longestActionSelectionSeconds": 1.0010000000000012
+      },
+      {
         "scene": 8,
-        "samples": 14,
+        "samples": 15,
         "unexpectedSelectedSamples": 0,
         "unexpectedHoverSamples": 0,
         "longestActionSelectionSeconds": 0
       },
       {
         "scene": 9,
-        "samples": 4,
+        "samples": 5,
         "unexpectedSelectedSamples": 0,
         "unexpectedHoverSamples": 0,
         "longestActionSelectionSeconds": 0
       }
     ]
   },
-  "cueAlignment": {
-    "maximumAbsoluteDelta": 0.25,
-    "scene8": [
-      {
-        "scene": 8,
-        "cue": "s8c1",
-        "shot": "TikZ dialog",
-        "visualReady": 249.08732367579094,
-        "narrationStart": 249.33732367579094,
-        "delta": 0.25
-      },
-      {
-        "scene": 8,
-        "cue": "s8c2",
-        "shot": "TikZ PDF and SVG choice",
-        "visualReady": 256.01858254371547,
-        "narrationStart": 256.26858254371547,
-        "delta": 0.25
-      },
-      {
-        "scene": 8,
-        "cue": "s8c3",
-        "shot": "cheat sheet page one",
-        "visualReady": 260.3257176380551,
-        "narrationStart": 260.5757176380551,
-        "delta": 0.25
-      },
-      {
-        "scene": 8,
-        "cue": "s8c4",
-        "shot": "cheat sheet page two",
-        "visualReady": 263.089519902206,
-        "narrationStart": 263.339519902206,
-        "delta": 0.25
-      }
-    ]
+  "cueDeviation": {
+    "maximumAbsoluteStartDeviation": 0.0,
+    "maximumAbsoluteEndDeviation": 0.0,
+    "longestSilence": {
+      "seconds": 7.24499999999999,
+      "afterCue": 28
+    },
+    "referenceLongestSilence": {
+      "seconds": 7.24499999999999,
+      "afterCue": 28
+    }
   },
   "exportComparison": {
     "normalizedPixels": [

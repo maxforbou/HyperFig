@@ -2,21 +2,15 @@
 
 | Time | Scene | Narration | Picture assertion | Shows it? |
 | ---: | ---: | --- | --- | --- |
-| 2:48 | 5 | (brief pause) Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
-| 2:50 | 5 | (brief pause) Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
-| 2:52 | 5 | (brief pause) Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
-| 2:54 | 5 | and the companion page, HyperTrig, | HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008] | yes |
-| 2:56 | 5 | (brief pause) and the companion page, HyperTrig, | HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008] | yes |
-| 2:58 | 5 | solves all of them on their own. | HyperTrig identities open=true, text=Identities used
-Figure: intersecting triangle
-Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
-| 3:00 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
-Figure: intersecting triangle
-Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
-| 3:02 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
-Figure: intersecting triangle
-Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
-| 3:04 | 6 | Regular tessellations and triangle tilings are generated exactly. | (2,3,7) tiling deselected, with no green selection outline | yes |
-| 3:06 | 6 | Regular tessellations and triangle tilings are generated exactly. | (2,3,7) tiling deselected, with no green selection outline | yes |
-| 3:08 | 6 | (brief pause) Regular tessellations and triangle tilings are generated exactly. | (2,3,7) tiling deselected, with no green selection outline | yes |
-| 3:10 | 6 | (brief pause) Regular tessellations and triangle tilings are generated exactly. | (2,3,7) tiling deselected, with no green selection outline | yes |
+| 2:48 | 7 | The library also lists every quotient of a triangle group | Triangle-group quotient library shown over the finished systole figure | yes |
+| 2:50 | 7 | acting on surfaces of genus two to seven, | Genus choices 2 through 7 from Conder’s tables shown in turn | yes |
+| 2:52 | 7 | from Marston Conder's tables. | Conder library closed again; clean Bolza systoles remain on screen | yes |
+| 2:54 | 7 | Or glue your own polygon, side by side. | Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels | yes |
+| 2:56 | 7 | Or glue your own polygon, side by side. | Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels | yes |
+| 2:58 | 8 | Export the figure to TikZ for LaTeX, | Scene cuts directly to the already-open TikZ export dialog, with no empty-disk interval | yes |
+| 3:00 | 8 | Export the figure to TikZ for LaTeX, | Scene cuts directly to the already-open TikZ export dialog, with no empty-disk interval | yes |
+| 3:02 | 8 | (brief pause) Export the figure to TikZ for LaTeX, | Scene cuts directly to the already-open TikZ export dialog, with no empty-disk interval | yes |
+| 3:04 | 8 | with labels and marks at their printed size, or to SVG. | Compiled TikZ PDF and standalone bounded SVG at the same displayed size: [{"width":722,"height":730},{"width":722,"height":730}] | yes |
+| 3:06 | 8 | with labels and marks at their printed size, or to SVG. | Compiled TikZ PDF and standalone bounded SVG at the same displayed size: [{"width":722,"height":730},{"width":722,"height":730}] | yes |
+| 3:08 | 8 | The two-page trigonometry cheat sheet | Cheat-sheet page one visible | yes |
+| 3:10 | 8 | collects the laws for every generalized triangle. | Cheat-sheet page two visible | yes |
