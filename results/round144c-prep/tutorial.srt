@@ -186,27 +186,27 @@ from Marston Conder's tables.
 Or glue your own polygon, side by side.
 
 44
-00:03:07,704 --> 00:03:10,688
+00:03:09,930 --> 00:03:12,914
 Export the figure to TikZ for LaTeX,
 
 45
-00:03:10,868 --> 00:03:14,421
+00:03:13,094 --> 00:03:16,647
 with labels and marks at their printed
 size, or to SVG.
 
 46
-00:03:14,601 --> 00:03:16,807
+00:03:16,827 --> 00:03:19,033
 The two-page trigonometry cheat sheet
 
 47
-00:03:16,987 --> 00:03:19,785
+00:03:19,213 --> 00:03:22,011
 collects the laws for every generalized
 triangle.
 
 48
-00:03:22,000 --> 00:03:24,090
+00:03:24,226 --> 00:03:26,316
 HyperFig is free and open source.
 
 49
-00:03:24,270 --> 00:03:25,338
+00:03:26,496 --> 00:03:27,564
 Links are below.

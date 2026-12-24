@@ -12,5 +12,5 @@
 | 3:02 | 7 | Or glue your own polygon, side by side. | Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels | yes |
 | 3:04 | 7 | Or glue your own polygon, side by side. | Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels | yes |
 | 3:06 | 8 | (no narration — scene lead-in) | Real TikZ export dialog with crop and margin options | yes |
-| 3:08 | 8 | Export the figure to TikZ for LaTeX, | Real TikZ export dialog with crop and margin options | yes |
+| 3:08 | 8 | (no narration — scene lead-in) | Real TikZ export dialog with crop and margin options | yes |
 | 3:10 | 8 | Export the figure to TikZ for LaTeX, | Real TikZ export dialog with crop and margin options | yes |

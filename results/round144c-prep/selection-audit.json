@@ -986,27 +986,27 @@
     {
       "frame": "t-197.png",
       "primaryPixels": 0,
-      "secondaryPixels": 1
+      "secondaryPixels": 0
     },
     {
       "frame": "t-198.png",
       "primaryPixels": 0,
-      "secondaryPixels": 1
+      "secondaryPixels": 0
     },
     {
       "frame": "t-199.png",
       "primaryPixels": 0,
-      "secondaryPixels": 1
+      "secondaryPixels": 0
     },
     {
       "frame": "t-200.png",
       "primaryPixels": 0,
-      "secondaryPixels": 1
+      "secondaryPixels": 0
     },
     {
       "frame": "t-201.png",
       "primaryPixels": 0,
-      "secondaryPixels": 1
+      "secondaryPixels": 0
     },
     {
       "frame": "t-202.png",
@@ -1030,6 +1030,16 @@
     },
     {
       "frame": "t-206.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-207.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-208.png",
       "primaryPixels": 0,
       "secondaryPixels": 0
     }

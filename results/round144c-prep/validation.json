@@ -1,18 +1,18 @@
 {
   "round": "144c-prep2",
-  "appBaseline": "2914349c9edf73d851f03f8176f6cd8ed588b565",
+  "appBaseline": "5c1f8eabdd4992e86fb481164dd8dc8fa969f6fb",
   "video": {
     "codec_name": "h264",
     "width": 1920,
     "height": 1080,
     "r_frame_rate": "30/1"
   },
-  "duration": 205.959773,
+  "duration": 208.188889,
   "subtitleCues": 49,
   "longestSubtitle": 4.040999999999997,
   "maxSubtitleLine": 42,
   "contactSheets": 9,
-  "frameRows": 103,
+  "frameRows": 104,
   "noFrames": 0,
   "scenes": [
     {
@@ -62,7 +62,7 @@
     }
   ],
   "endpoint": {
-    "duration": 205.959773,
+    "duration": 208.188889,
     "first": {
       "mean": 250.75886574074073,
       "darkFraction": 0.07569444444444444,
@@ -85,6 +85,13 @@
     "maxPrimaryPixels": 85,
     "primaryOutlineFrames": 0
   },
-  "round148Merged": false,
+  "exportComparison": {
+    "pdfAndSvgDisplayedSize": [
+      722,
+      730
+    ],
+    "standaloneSvgBoundaryConcrete": true
+  },
+  "round148Merged": true,
   "ok": true
 }

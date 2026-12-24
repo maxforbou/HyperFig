@@ -720,7 +720,7 @@
     {
       "time": 188,
       "scene": 8,
-      "narration": "Export the figure to TikZ for LaTeX,",
+      "narration": "(no narration — scene lead-in)",
       "picture": "Real TikZ export dialog with crop and margin options",
       "yes": true
     },
@@ -734,47 +734,54 @@
     {
       "time": 192,
       "scene": 8,
-      "narration": "with labels and marks at their printed size, or to SVG.",
-      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
+      "narration": "Export the figure to TikZ for LaTeX,",
+      "picture": "Real TikZ export dialog with crop and margin options",
       "yes": true
     },
     {
       "time": 194,
       "scene": 8,
       "narration": "with labels and marks at their printed size, or to SVG.",
-      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
+      "picture": "Compiled TikZ PDF and standalone bounded SVG at the same displayed size: [{\"width\":722,\"height\":730},{\"width\":722,\"height\":730}]",
       "yes": true
     },
     {
       "time": 196,
+      "scene": 8,
+      "narration": "with labels and marks at their printed size, or to SVG.",
+      "picture": "Compiled TikZ PDF and standalone bounded SVG at the same displayed size: [{\"width\":722,\"height\":730},{\"width\":722,\"height\":730}]",
+      "yes": true
+    },
+    {
+      "time": 198,
       "scene": 8,
       "narration": "The two-page trigonometry cheat sheet",
       "picture": "Cheat-sheet page one visible",
       "yes": true
     },
     {
-      "time": 198,
+      "time": 200,
       "scene": 8,
       "narration": "collects the laws for every generalized triangle.",
       "picture": "Cheat-sheet page two visible",
       "yes": true
     },
     {
-      "time": 200,
+      "time": 202,
       "scene": 8,
-      "narration": "(no narration — finished figure)",
+      "narration": "collects the laws for every generalized triangle.",
       "picture": "Cheat-sheet page two visible",
       "yes": true
     },
     {
-      "time": 202,
+      "time": 204,
       "scene": 9,
-      "narration": "HyperFig is free and open source.",
+      "narration": "(no narration — scene lead-in)",
       "picture": "Closing opens directly on the pre-generated Bolza systoles, with no selection or regeneration on camera",
       "yes": true
     },
     {
-      "time": 204,
+      "time": 206,
       "scene": 9,
       "narration": "HyperFig is free and open source.",
       "picture": "Closing opens directly on the pre-generated Bolza systoles, with no selection or regeneration on camera",
