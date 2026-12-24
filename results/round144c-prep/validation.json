@@ -1,4 +1,5 @@
 {
+  "round": "144c-prep2",
   "appBaseline": "2914349c9edf73d851f03f8176f6cd8ed588b565",
   "video": {
     "codec_name": "h264",
@@ -6,18 +7,18 @@
     "height": 1080,
     "r_frame_rate": "30/1"
   },
-  "duration": 234.838639,
+  "duration": 205.959773,
   "subtitleCues": 49,
-  "longestSubtitle": 4.0519999999999925,
+  "longestSubtitle": 4.040999999999997,
   "maxSubtitleLine": 42,
-  "contactSheets": 10,
-  "frameRows": 118,
+  "contactSheets": 9,
+  "frameRows": 103,
   "noFrames": 0,
   "scenes": [
     {
       "id": 1,
-      "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
     },
     {
       "id": 2,
@@ -37,7 +38,7 @@
     {
       "id": 5,
       "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 0.0
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 6,
@@ -46,8 +47,8 @@
     },
     {
       "id": 7,
-      "longestUnchanged": 0.0,
-      "longestNarratedUnchanged": 0.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 8,
@@ -56,23 +57,23 @@
     },
     {
       "id": 9,
-      "longestUnchanged": 2.0,
-      "longestNarratedUnchanged": 2.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     }
   ],
   "endpoint": {
-    "duration": 234.838639,
+    "duration": 205.959773,
     "first": {
-      "mean": 250.76210648148148,
-      "darkFraction": 0.07597222222222222,
+      "mean": 250.75886574074073,
+      "darkFraction": 0.07569444444444444,
       "coverage": [
         1.0,
         0.9777777777777777
       ]
     },
     "last": {
-      "mean": 239.6670138888889,
-      "darkFraction": 0.159375,
+      "mean": 240.7524537037037,
+      "darkFraction": 0.1371527777777778,
       "coverage": [
         1.0,
         0.9888888888888889
@@ -80,5 +81,10 @@
     },
     "ok": true
   },
+  "selectionAudit": {
+    "maxPrimaryPixels": 85,
+    "primaryOutlineFrames": 0
+  },
+  "round148Merged": false,
   "ok": true
 }

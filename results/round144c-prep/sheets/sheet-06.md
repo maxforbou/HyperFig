@@ -2,21 +2,23 @@
 
 | Time | Scene | Narration | Picture assertion | Shows it? |
 | ---: | ---: | --- | --- | --- |
-| 2:00 | 5 | (brief pause) With three ultraparallel pairs, it is a right-angled hexagon. | UUU right-angled hexagon after toggling one input Angle then Distance | yes |
-| 2:02 | 5 | Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
+| 2:00 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
+| 2:02 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
 | 2:04 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
 | 2:06 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
-| 2:08 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
-| 2:10 | 5 | (brief pause) Crossed figures are supported as well. | Crossed IIU figure redrawn and immediately deselected | yes |
-| 2:12 | 5 | Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
-| 2:14 | 5 | (brief pause) Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
-| 2:16 | 5 | and the companion page, HyperTrig, | HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008] | yes |
-| 2:18 | 5 | solves all of them on their own. | HyperTrig identities open=true, text=Identities used
+| 2:08 | 5 | Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
+| 2:10 | 5 | (brief pause) Each figure shows the identity used to solve it, | HyperTrig visible; III with the first angle 0.7 entered | yes |
+| 2:12 | 5 | and the companion page, HyperTrig, | HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008] | yes |
+| 2:14 | 5 | solves all of them on their own. | HyperTrig identities open=true, text=Identities used
+Figure: intersecting triangle
+Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
+| 2:16 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
+Figure: intersecting triangle
+Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
+| 2:18 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
 Figure: intersecting triangle
 Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
 | 2:20 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
 Figure: intersecting triangle
 Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
-| 2:22 | 5 | (no narration — finished figure) | HyperTrig identities open=true, text=Identities used
-Figure: intersecting triangle
-Sides are signed (spec 3b): for a side between vertices of the same type,  | yes |
+| 2:22 | 6 | Regular tessellations and triangle tilings are generated exactly. | (2,3,7) tiling deselected, with no green selection outline | yes |

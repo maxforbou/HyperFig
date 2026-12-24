@@ -1,0 +1,1037 @@
+{
+  "rule": "Primary #00796B selection outline must not form a captioned hold",
+  "thresholdPixels": 500,
+  "maxPrimaryPixels": 85,
+  "frames": [
+    {
+      "frame": "t-001.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-002.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-003.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-004.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-005.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 477
+    },
+    {
+      "frame": "t-006.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 358
+    },
+    {
+      "frame": "t-007.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-008.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 304
+    },
+    {
+      "frame": "t-009.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-010.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 299
+    },
+    {
+      "frame": "t-011.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-012.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-013.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 194
+    },
+    {
+      "frame": "t-014.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-015.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 354
+    },
+    {
+      "frame": "t-016.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-017.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-018.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-019.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-020.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-021.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-022.png",
+      "primaryPixels": 11,
+      "secondaryPixels": 18
+    },
+    {
+      "frame": "t-023.png",
+      "primaryPixels": 15,
+      "secondaryPixels": 22
+    },
+    {
+      "frame": "t-024.png",
+      "primaryPixels": 27,
+      "secondaryPixels": 30
+    },
+    {
+      "frame": "t-025.png",
+      "primaryPixels": 14,
+      "secondaryPixels": 20
+    },
+    {
+      "frame": "t-026.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-027.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-028.png",
+      "primaryPixels": 18,
+      "secondaryPixels": 25
+    },
+    {
+      "frame": "t-029.png",
+      "primaryPixels": 51,
+      "secondaryPixels": 35
+    },
+    {
+      "frame": "t-030.png",
+      "primaryPixels": 53,
+      "secondaryPixels": 35
+    },
+    {
+      "frame": "t-031.png",
+      "primaryPixels": 83,
+      "secondaryPixels": 67
+    },
+    {
+      "frame": "t-032.png",
+      "primaryPixels": 66,
+      "secondaryPixels": 20
+    },
+    {
+      "frame": "t-033.png",
+      "primaryPixels": 64,
+      "secondaryPixels": 31
+    },
+    {
+      "frame": "t-034.png",
+      "primaryPixels": 85,
+      "secondaryPixels": 39
+    },
+    {
+      "frame": "t-035.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-036.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-037.png",
+      "primaryPixels": 16,
+      "secondaryPixels": 7
+    },
+    {
+      "frame": "t-038.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-039.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-040.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-041.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-042.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-043.png",
+      "primaryPixels": 20,
+      "secondaryPixels": 20
+    },
+    {
+      "frame": "t-044.png",
+      "primaryPixels": 20,
+      "secondaryPixels": 21
+    },
+    {
+      "frame": "t-045.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-046.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-047.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-048.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-049.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-050.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-051.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-052.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-053.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-054.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-055.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-056.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-057.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-058.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-059.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-060.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-061.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-062.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-063.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-064.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-065.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-066.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-067.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-068.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-069.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-070.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-071.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 4
+    },
+    {
+      "frame": "t-072.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-073.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-074.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 7
+    },
+    {
+      "frame": "t-075.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-076.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-077.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-078.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-079.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-080.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-081.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-082.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-083.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-084.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-085.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-086.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-087.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-088.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-089.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-090.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-091.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-092.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-093.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-094.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-095.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-096.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-097.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-098.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-099.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-100.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-101.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-102.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-103.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-104.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-105.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-106.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-107.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-108.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-109.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-110.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-111.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-112.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-113.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-114.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-115.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-116.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-117.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-118.png",
+      "primaryPixels": 6,
+      "secondaryPixels": 817
+    },
+    {
+      "frame": "t-119.png",
+      "primaryPixels": 6,
+      "secondaryPixels": 832
+    },
+    {
+      "frame": "t-120.png",
+      "primaryPixels": 4,
+      "secondaryPixels": 826
+    },
+    {
+      "frame": "t-121.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-122.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-123.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-124.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 4
+    },
+    {
+      "frame": "t-125.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 10
+    },
+    {
+      "frame": "t-126.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-127.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-128.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-129.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-130.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-131.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-132.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-133.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-134.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-135.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-136.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-137.png",
+      "primaryPixels": 1,
+      "secondaryPixels": 10
+    },
+    {
+      "frame": "t-138.png",
+      "primaryPixels": 1,
+      "secondaryPixels": 11
+    },
+    {
+      "frame": "t-139.png",
+      "primaryPixels": 1,
+      "secondaryPixels": 13
+    },
+    {
+      "frame": "t-140.png",
+      "primaryPixels": 1,
+      "secondaryPixels": 13
+    },
+    {
+      "frame": "t-141.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 9
+    },
+    {
+      "frame": "t-142.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-143.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-144.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-145.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-146.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 566
+    },
+    {
+      "frame": "t-147.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-148.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-149.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-150.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-151.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-152.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-153.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-154.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-155.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-156.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-157.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-158.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-159.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-160.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-161.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-162.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-163.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-164.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-165.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-166.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-167.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-168.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-169.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-170.png",
+      "primaryPixels": 34,
+      "secondaryPixels": 721
+    },
+    {
+      "frame": "t-171.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-172.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-173.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-174.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-175.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-176.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-177.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-178.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-179.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-180.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-181.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-182.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-183.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-184.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-185.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-186.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-187.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-188.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-189.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-190.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-191.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-192.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-193.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-194.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-195.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-196.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-197.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-198.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-199.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-200.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-201.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 1
+    },
+    {
+      "frame": "t-202.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-203.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-204.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-205.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    },
+    {
+      "frame": "t-206.png",
+      "primaryPixels": 0,
+      "secondaryPixels": 0
+    }
+  ]
+}
