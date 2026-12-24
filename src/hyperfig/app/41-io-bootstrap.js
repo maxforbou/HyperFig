@@ -640,6 +640,25 @@ function exportContentBox() {
   clone.remove();
   return Number.isFinite(x0) ? { x0, y0, x1, y1 } : { x0: 0, y0: 0, x1: w, y1: h };
 }
+function resolveExportCssColours(clone) {
+  const computed = getComputedStyle(document.documentElement),
+    cache = new Map(),
+    resolve = (value) =>
+      value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (match, name) => {
+        if (!cache.has(name)) {
+          const colour = computed.getPropertyValue(name).trim();
+          if (!colour) throw Error(`Cannot export unresolved CSS colour ${name}`);
+          cache.set(name, colour);
+        }
+        return cache.get(name);
+      });
+  for (const e of [clone, ...clone.querySelectorAll('*')])
+    for (const attribute of [...e.attributes])
+      if (attribute.value.includes('var('))
+        e.setAttribute(attribute.name, resolve(attribute.value));
+  for (const style of clone.querySelectorAll('style'))
+    style.textContent = resolve(style.textContent);
+}
 function exportSVG() {
   render();
   refreshScreenTextBoxes();
@@ -744,6 +763,7 @@ function exportSVG() {
     '.label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}' +
     (clone.querySelector('.textbox') ? texFontStyles() : '');
   clone.prepend(style);
+  resolveExportCssColours(clone);
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n<!-- ' +
     HYPERFIG_VERSION_LABEL +
