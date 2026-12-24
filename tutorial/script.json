@@ -229,14 +229,14 @@
     {
       "id": 9,
       "slug": "close",
-      "start": "bolza-systoles",
+      "start": "bolza",
       "caption": "github.com/maxforbou/HyperFig",
       "narration": [
         "HyperFig is free and open source. Links are below."
       ],
       "checks": [
         {
-          "file": "bolza-systoles",
+          "file": "bolza",
           "selectors": [
             "#fitBtn",
             "#modelDisk",

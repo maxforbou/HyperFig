@@ -16,7 +16,7 @@ is used while recording.
 
 ```sh
 node scripts/record-tutorial.mjs --dry-run
-node scripts/record-tutorial.mjs --voice voice-A --length-scale 2.1
+node scripts/record-tutorial.mjs --voice voice-A --length-scale 1.0
 ```
 
 The full command writes MP4, WebM, subtitles, narration samples, review frames, and a
@@ -50,3 +50,25 @@ second, two-second/twelve-frame contact sheets with timestamps, per-frame narrat
 visual assertions, and measured unchanged stretches. A production run fails if any cue
 lacks a visual assertion or any contact-sheet frame is marked no. Applications are not
 modified.
+
+## Round 144c-prep normal-speed draft
+
+The Round 144c recorder uses voice A at Piper's normal `--length-scale 1.0`, a 24 px
+black arrow cursor with a white outline, real deselection, fitted model changes, and a
+freshly generated Bolza ending. Its deliverables are in `results/round144c-prep/`.
+Chromium's initial blank page is trimmed scene by scene. The contact-sheet audit parks
+the cursor while idle and fails narrated unchanged stretches over four seconds, any
+unchanged stretch over six seconds, a video over five minutes, or an MP4 over 50 MiB.
+
+```sh
+node scripts/record-tutorial-c.mjs --dry-run
+node scripts/record-tutorial-c.mjs --audio-only
+node scripts/record-tutorial-c.mjs --record-only
+node scripts/record-tutorial-c.mjs --assemble-only
+```
+
+`scripts/tutorial-video-check.py` numerically checks the first loaded-app frame and the
+last full-size frame. `scripts/tutorial-contact-sheets-c.py` writes the two-second
+contact sheets, sentence/picture lists, and per-scene measured holds. The MP4, SRT,
+JPG/Markdown sheets, JSON checks, and report are the review evidence; WebM and the
+one-second PNG frames are local intermediates.

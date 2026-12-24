@@ -12,7 +12,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--model', required=True)
 parser.add_argument('--config', required=True)
 parser.add_argument('--plan', required=True)
-parser.add_argument('--length-scale', type=float, default=2.1)
+parser.add_argument('--length-scale', type=float, default=1.0)
 args = parser.parse_args()
 
 plan = json.loads(Path(args.plan).read_text())

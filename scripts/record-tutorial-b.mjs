@@ -32,7 +32,7 @@ if (!voiceModel) {
 const voiceKey = voiceName.replace(/[^A-Za-z0-9_-]/g, '_');
 const suffix = voiceName === 'voice-A' ? '' : `-${voiceKey}`;
 const piper = option('--piper', path.join(root, '.scratch/tutorial-venv/bin/python'));
-const lengthScale = option('--length-scale', '2.1');
+const lengthScale = option('--length-scale', '1.0');
 const voiceDir = option('--voice-dir', path.join(root, '.scratch/piper-voices'));
 const model = path.isAbsolute(voiceModel) ? voiceModel : path.join(voiceDir, voiceModel + '.onnx');
 const config = model + '.json';
