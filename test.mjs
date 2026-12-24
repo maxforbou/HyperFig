@@ -38269,6 +38269,82 @@ test('rendered TikZ geometry matches main in all four models', () => {
   );
 });
 
+test('Round 148 exported SVG resolves all CSS colours in every model, preset and theme', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    let cases = 0;
+    for (const model of ['disk', 'halfplane', 'band', 'klein'])
+      for (const preset of ['paper', 'plain'])
+        for (const theme of ['light', 'dark']) {
+          const report = await page.evaluate(
+            ({ model, preset, theme }) => {
+              renderCache.clear();
+              state.objects = [];
+              state.nextId = 1;
+              state.view.model = model;
+              state.styles = clonePreset(preset);
+              state.theme = theme;
+              const centre = constructPoint(H.C()),
+                ideal = constructPoint(H.C(1, 0));
+              newObject('geodesic', { parents: [centre.id, ideal.id] });
+              selected = new Set();
+              syncUI();
+              render();
+              const svg = exportSVG(),
+                doc = new DOMParser().parseFromString(svg, 'image/svg+xml'),
+                expectedDisk = getComputedStyle(document.documentElement)
+                  .getPropertyValue('--disk')
+                  .trim();
+              return {
+                svg,
+                expectedDisk,
+                parseError: doc.querySelector('parsererror')?.textContent || '',
+                boundaries: [...doc.querySelectorAll('[data-boundary]')].map((e) => ({
+                  tag: e.tagName,
+                  stroke: e.getAttribute('stroke'),
+                  validColour: CSS.supports('color', e.getAttribute('stroke') || ''),
+                })),
+                idealFills: [...doc.querySelectorAll(`[data-id="${ideal.id}"]`)].map((e) =>
+                  e.getAttribute('fill')
+                ),
+              };
+            },
+            { model, preset, theme }
+          );
+          const label = `${model}/${preset}/${theme}`;
+          assert(!report.parseError, label + ' SVG parses: ' + report.parseError);
+          assert(!report.svg.includes('var(--'), label + ' contains no CSS variables');
+          assert(
+            report.boundaries.length === (model === 'band' ? 2 : 1),
+            label + ' has its model boundary'
+          );
+          for (const boundary of report.boundaries) {
+            assert(
+              boundary.stroke && boundary.stroke !== 'none' && boundary.validColour,
+              label + ' has a concrete boundary stroke: ' + JSON.stringify(boundary)
+            );
+            if (preset === 'paper')
+              assert(
+                boundary.stroke === report.expectedDisk,
+                label +
+                  ' boundary uses the shown theme colour: ' +
+                  JSON.stringify({ actual: boundary.stroke, expected: report.expectedDisk })
+              );
+          }
+          if (model === 'disk' || model === 'klein')
+            assert(
+              report.idealFills.some(Boolean) && report.idealFills.filter(Boolean).every(Boolean),
+              label + ' ideal-point fill is concrete: ' + JSON.stringify(report.idealFills)
+            );
+          cases++;
+        }
+    assert(cases === 16, 'all model/preset/theme combinations ran');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 147 isometries: fixed points, glide data, composition and stable matrices', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
