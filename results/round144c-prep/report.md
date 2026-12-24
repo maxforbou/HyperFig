@@ -1,11 +1,11 @@
-# Round 144c-prep3 tutorial report
+# Round 144c-prep4 tutorial report
 
-Commit: 58471d9cce7ef9eff13604687df9361bbb872a22
-CI run: https://github.com/maxforbou/HyperFig/actions/runs/51571605724 (success)
+Commit: 209c5a47550dfd237c5e85fb4d83be55484fef55
+CI run: https://github.com/maxforbou/HyperFig/actions/runs/51588376181 (success)
 Voice used for the full video: voice-A (en_US-lessac-medium)
-Total length: 199.425 seconds (3:19)
-tutorial.mp4: 18536529 bytes
-tutorial.webm: 19017540 bytes
+Total length: 197.810 seconds (3:17)
+tutorial.mp4: 16334197 bytes
+tutorial.webm: 16934092 bytes
 Format: 1600×900 recorded, 1920×1080, 30 fps, H.264/AAC and WebM/Opus.
 Subtitles: 49 independent narration cues; longest 4.040 s; at most two lines of 42 characters.
 HyperTrig visible for 8.200 s.
@@ -16,15 +16,15 @@ Unchanged stretches are measured from one frame per second with the cursor parke
 
 | Scene | Start | End | Longest unchanged (s) | Longest narrated (s) | Shown |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 1 | 0.000 s | 17.243 s | 1.000 | 1.000 | Exact tiling, Export choices, and offline documentation. |
-| 2 | 17.243 s | 44.683 s | 2.000 | 2.000 | Points, segments, linked measurements, a vertex drag, and an exact coordinate expression. |
-| 3 | 44.683 s | 60.967 s | 0.000 | 0.000 | The same triangle in Disk, Half-plane, Band, and Klein. |
-| 4 | 60.967 s | 80.297 s | 1.000 | 1.000 | Construction gallery, three linked 2π/7 polygon copies, and Alt-drag. |
-| 5 | 80.297 s | 134.380 s | 1.000 | 1.000 | III, IIU, UUU with a mode toggle, crossed redraw, and HyperTrig values and identities. |
-| 6 | 134.380 s | 151.946 s | 0.000 | 0.000 | Normal-style radius tilings and a {5,4} corona tiling. |
-| 7 | 151.946 s | 178.488 s | 0.000 | 0.000 | Lettered Bolza pairings, twelve visible systoles, library choices, and a custom glued pair. |
-| 8 | 178.488 s | 193.627 s | 1.000 | 1.000 | TikZ dialog, compiled PDF beside SVG, and both cheat-sheet pages. |
-| 9 | 193.627 s | 199.173 s | 1.000 | 1.000 | Bolza systoles and the closing links. |
+| 1 | 0.000 s | 16.159 s | 0.000 | 0.000 | Exact tiling, Export choices, and offline documentation. |
+| 2 | 16.159 s | 43.658 s | 2.000 | 2.000 | Points, segments, linked measurements, a vertex drag, and an exact coordinate expression. |
+| 3 | 43.658 s | 59.935 s | 0.000 | 0.000 | The same triangle in Disk, Half-plane, Band, and Klein. |
+| 4 | 59.935 s | 79.226 s | 2.000 | 2.000 | Construction gallery, three linked 2π/7 polygon copies, and Alt-drag. |
+| 5 | 79.226 s | 133.189 s | 1.000 | 1.000 | III, IIU, UUU with a mode toggle, crossed redraw, and HyperTrig values and identities. |
+| 6 | 133.189 s | 150.316 s | 0.000 | 0.000 | Normal-style radius tilings and a {5,4} corona tiling. |
+| 7 | 150.316 s | 176.893 s | 1.000 | 1.000 | Lettered Bolza pairings, twelve visible systoles, library choices, and a custom glued pair. |
+| 8 | 176.893 s | 192.031 s | 2.000 | 2.000 | TikZ dialog, compiled PDF beside SVG, and both cheat-sheet pages. |
+| 9 | 192.031 s | 197.583 s | 0.000 | 0.000 | Bolza systoles and the closing links. |
 
 ## Systoles, labels, and application findings
 
@@ -34,9 +34,9 @@ The two stray 1 labels on the custom octagon were the numeric identifiers of its
 
 App limitation (reproduce on 5c1f8ea): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for a later app round.
 
-## Prep3 corrections
+## Prep4 corrections
 
-Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside the vertex-drag, exact-coordinate, systole-generation and crossed-edit actions. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.
+Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside allowed object actions and also rejects every canvas [data-selection-highlight="hover"] mark outside those actions. The custom polygon caption changes at the start of its cue. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.
 
 Round 148 (5c1f8ea) is merged. The export scene checks concrete, non-variable standalone-SVG boundary strokes. Its SVG is clipped to the disk boundary with the same proportional margin as the compiled PDF, then both images are normalized to 900×900 pixels before being shown in identical 722×730 boxes. The closing caption switches before the free-and-open-source narration.
 
@@ -50,7 +50,7 @@ No application source or behaviour was changed.
 
 - HyperFig: 383 checks passed, 0 failed.
 - HyperTrig: 119 passed, 0 failed.
-- Media validation: 1920×1080 at 30 fps; 49 subtitle cues; 9 contact sheets and 100 frame rows; 0 rows marked no; endpoint check passed.
-- Selection audit: selected.size was sampled every second in every scene, with zero unexpected selected samples outside the allowed construction/edit actions. See `selection-audit.json`.
-- Export comparison: PDF and SVG source images are both normalized to 900×900, with matching full-disk margins, then shown at 722×730. The standalone SVG boundary is concrete.
-- Scene 8 cuts directly to the open export dialog; the closing caption is present from the first closing sentence.
+- Media validation: 1920×1080 at 30 fps; 49 subtitle cues; 9 contact sheets and 99 frame rows; 0 rows marked no; endpoint check passed.
+- Selection audit: zero unexpected selected samples and zero visible hover-highlight samples outside allowed object actions. See `selection-audit.json`.
+- Export comparison remains normalized to 900×900 per image and displayed at 722×730 with a concrete SVG boundary.
+- The custom polygon caption is `Your own polygon · side pairings` from the start of its cue.
