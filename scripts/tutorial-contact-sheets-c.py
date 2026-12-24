@@ -83,7 +83,7 @@ records = []
 sheet_names = []
 total = timing[-1]['end']
 for sheet_index, first_time in enumerate(range(0, int(total) + 1, 24), 1):
-    times = list(range(first_time, min(first_time + 24, int(total) + 1), 2))
+    times = [seconds for seconds in range(first_time, min(first_time + 24, int(total) + 1), 2) if seconds < len(frames)]
     canvas = Image.new('RGB', (1440, 4 * 300), 'white')
     rows = []
     for index, seconds in enumerate(times):

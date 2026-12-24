@@ -135,7 +135,6 @@ async function installOverlay(page, caption) {
     content: `
       #tutorial-cursor{position:fixed;z-index:1000000;width:24px;height:24px;pointer-events:none;filter:drop-shadow(0 1px 1px #0005)}
       #tutorial-cursor svg{display:block;width:24px;height:24px;overflow:visible}
-      #canvas [data-selection-highlight="hover"]{display:none!important}
       #tutorial-caption{position:fixed;z-index:999999;left:50%;bottom:20px;transform:translateX(-50%);max-width:88%;padding:10px 22px;border-radius:6px;background:#101820e8;color:#fff;font:600 25px/1.25 system-ui,sans-serif;letter-spacing:.01em;text-align:center;pointer-events:none;box-shadow:0 2px 10px #0004}
       .tutorial-ripple{position:fixed;z-index:999998;width:24px;height:24px;border:4px solid #e8a13a;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);animation:tutorialRipple .45s ease-out forwards}
       @keyframes tutorialRipple{to{width:72px;height:72px;opacity:0}}
@@ -207,8 +206,15 @@ async function moveCursor(page, x, y, duration = 400) {
     if (typeof renderSelectionHighlights === 'function') renderSelectionHighlights();
   });
 }
-async function clickAt(page, x, y) {
-  await moveCursor(page, x, y);
+async function moveCursorSafe(page, x, y, duration = 400) {
+  // DOM controls are reached through a safe lane outside the figure, never across a tiling edge.
+  await moveCursor(page, 1540, 70, 0);
+  await moveCursor(page, x, 70, Math.min(250, duration / 2));
+  await moveCursor(page, x, y, Math.max(120, duration / 2));
+}
+async function clickAt(page, x, y, safe = false) {
+  if (safe) await moveCursorSafe(page, x, y);
+  else await moveCursor(page, x, y);
   await page.evaluate(
     ({ x, y }) => {
       const ripple = document.createElement('div');
@@ -224,7 +230,8 @@ async function clickAt(page, x, y) {
   await sleep(80);
   await page.mouse.up();
   await sleep(100);
-  await moveCursor(page, 1540, 820, 180);
+  if (safe) await moveCursorSafe(page, 1540, 820, 120);
+  else await moveCursor(page, 1540, 820, 180);
 }
 async function clickSelector(page, selector) {
   const locator = page.locator(selector).first();
@@ -232,7 +239,7 @@ async function clickSelector(page, selector) {
   await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   if (!box) throw Error(`Cannot click ${selector}: no bounding box`);
-  await clickAt(page, box.x + box.width / 2, box.y + box.height / 2);
+  await clickAt(page, box.x + box.width / 2, box.y + box.height / 2, true);
 }
 async function typeSelector(page, selector, text) {
   await clickSelector(page, selector);
@@ -431,27 +438,34 @@ async function deselect(page) {
 async function zoomCanvas(page, deltaY) {
   const rect = await page.locator('#canvas').boundingBox();
   if (!rect) throw Error('Canvas has no bounding box');
-  await moveCursor(page, rect.x + rect.width * 0.52, rect.y + rect.height * 0.5, 300);
+  await moveCursor(page, rect.x + 8, rect.y + 8, 0);
   await page.mouse.wheel(0, deltaY);
   await sleep(300);
-  await moveCursor(page, 1540, 820, 180);
+  await moveCursorSafe(page, 1540, 820, 120);
+  await clearHighlights(page);
 }
-async function performCue(page, timing, index, action, lead = 0.9, allowSelection = false) {
+async function performCue(page, timing, index, action, lead = 0.25, allowSelection = false) {
   const cue = timing.cues[index];
-  const target = Math.max(0, cue.start - timing.start - lead);
+  const target = Math.max(
+    0,
+    cue.start - timing.start - Math.min(lead, 0.25),
+    page.tutorialNextActionWall || 0
+  );
   await waitRelative(page, target);
   await page.evaluate((allowed) => (window.tutorialSelectionAction = allowed), allowSelection);
   const result = (await action()) || { ok: true, details: cue.shot };
   await page.evaluate(() => (window.tutorialSelectionAction = false));
   await clearHighlights(page);
   if (!result.ok) throw Error(`Scene ${timing.id}, ${cue.shot}: ${result.details}`);
+  const readyRelative =
+    result.readyRelative === undefined ? recordRelative(page) : result.readyRelative;
+  page.tutorialNextActionWall = readyRelative + cue.audioDuration + 0.18;
   cue.visual = {
     ok: true,
     details: result.details,
-    ready:
-      result.readyRelative === undefined
-        ? timing.start + recordRelative(page)
-        : timing.start + result.readyRelative,
+    ready: timing.start + readyRelative,
+    readyWall: timing.start + readyRelative,
+    readyWallRelative: readyRelative,
   };
   console.log(`scene ${timing.id} cue ${index + 1}: ${cue.shot} — ${result.details}`);
 }
@@ -1381,6 +1395,7 @@ async function recordScene(browser, scene) {
     }
     await sceneFunctions[scene.id](page, context, globalThis.tutorialExportMedia, scene);
     await waitRelative(page, scene.end - scene.start);
+    scene.recordWallDuration = recordRelative(page);
     sampling = false;
     await samplingDone;
     scene.selectionSamples = selectionSamples;
@@ -1681,25 +1696,32 @@ function ensureStartupOffset(scene) {
   return startup.start;
 }
 function alignTimingToVisuals(timing) {
-  if (timing.every((scene) => scene.aligned)) return;
+  if (timing.every((scene) => scene.aligned) && !args.includes('--realign')) return;
   let start = 0;
   for (const scene of timing) {
     const oldStart = scene.start;
     const delta = start - oldStart;
     let relative = 0.75;
     const delays = [];
+    const rawDuration = Math.max(0, probe(sceneVideo(scene)) - ensureStartupOffset(scene));
+    const videoScale = rawDuration / Math.max(0.001, scene.recordWallDuration || rawDuration);
     for (const cue of scene.cues) {
-      const readyRelative = Math.max(0, (cue.visual?.ready ?? oldStart) - oldStart);
-      const startRelative = Math.max(relative, readyRelative + 0.35);
+      const readyRelative =
+        (cue.visual?.readyWallRelative ??
+          Math.max(0, (cue.visual?.readyWall ?? cue.visual?.ready ?? oldStart) - oldStart)) *
+        videoScale;
+      const startRelative = readyRelative + 0.25;
       cue.start = start + startRelative;
       cue.end = cue.start + cue.audioDuration;
       delays.push(startRelative);
       relative = startRelative + cue.audioDuration + 0.18;
-      if (cue.visual) cue.visual.ready += delta;
+      if (cue.visual) {
+        cue.visual.ready = start + readyRelative;
+        cue.visual.cueDelta = cue.start - cue.visual.ready;
+      }
     }
     const tail = scene.id === 5 ? 3.0 : 0.4;
     const narrativeDuration = relative - 0.18 + tail;
-    const rawDuration = Math.max(0, probe(sceneVideo(scene)) - ensureStartupOffset(scene));
     const duration = Math.max(narrativeDuration, rawDuration + 0.05);
     scene.start = start;
     scene.end = start + duration;
@@ -1765,6 +1787,13 @@ async function produce() {
       if (recordOnly) continue;
       if (scene.cues.some((cue) => !cue.visual?.ok))
         throw Error(`Scene ${scene.id} has no successful visual assertion for every cue`);
+      const misaligned = scene.cues.filter(
+        (cue) => !Number.isFinite(cue.visual.cueDelta) || Math.abs(cue.visual.cueDelta) > 0.3
+      );
+      if (misaligned.length)
+        throw Error(
+          `Scene ${scene.id} cue alignment exceeds 0.3 s: ${misaligned.map((cue) => `${cue.shot}=${cue.visual.cueDelta}`).join(', ')}`
+        );
       const duration = scene.end - scene.start;
       run('ffmpeg', [
         '-y',
@@ -1926,7 +1955,7 @@ function writeReport(timing, files = null) {
   );
   const cues = timing.flatMap((scene) => scene.cues);
   const lines = [
-    '# Round 144c-prep4 tutorial report',
+    '# Round 144c-prep5 tutorial report',
     '',
     `Commit: ${commit}`,
     `CI run: ${ci}`,
@@ -1949,6 +1978,19 @@ function writeReport(timing, files = null) {
         `| ${scene.id} | ${scene.start.toFixed(3)} s | ${scene.end.toFixed(3)} s | ${(longest.get(scene.id) ?? 0).toFixed(3)} | ${(longestNarrated.get(scene.id) ?? 0).toFixed(3)} | ${scene.description} |`
     ),
     '',
+    '## Cue alignment',
+    '',
+    'Each visual readiness time is converted from wall time to the recorded video timeline. Every introduced shot must begin within 0.3 s of its narration cue.',
+    '',
+    '| Scene | Cue | Introduced shot | Visual ready (s) | Narration starts (s) | Delta (s) |',
+    '| ---: | --- | --- | ---: | ---: | ---: |',
+    ...timing.flatMap((scene) =>
+      scene.cues.map((cue, index) => {
+        const key = `s${scene.id}c${index + 1}`;
+        return `| ${scene.id} | ${key} | ${cue.shot} | ${cue.visual.ready.toFixed(3)} | ${cue.start.toFixed(3)} | ${cue.visual.cueDelta.toFixed(3)} |`;
+      })
+    ),
+    '',
     '## Systoles, labels, and application findings',
     '',
     'On main 5c1f8ea, the Bolza work uses Group → Working domain rather than selecting the octagon. Scene 7 shows the lettered pairings and then twelve visible systoles, all with source length 3.057141838961995 within 1e-8. Scene 9 loads bolza-systoles.json, freshly generated by the same UI route in the non-recording preparation page, so the closing opens directly on the finished systoles with no selection or regeneration on camera.',
@@ -1957,9 +1999,9 @@ function writeReport(timing, files = null) {
     '',
     "App limitation (reproduce on 5c1f8ea): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for a later app round.",
     '',
-    '## Prep4 corrections',
+    '## Prep5 corrections',
     '',
-    'Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside allowed object actions and also rejects every canvas [data-selection-highlight="hover"] mark outside those actions. The custom polygon caption changes at the start of its cue. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.',
+    'Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. DOM-control clicks use a safe menu-bar lane, with no global CSS that hides the app hover feedback. A one-second recorder sampler asserts selected.size === 0 and counts every canvas hover-highlight element outside allowed object actions. The custom polygon caption changes at the start of its cue. Cue readiness is converted to the recorded video timeline, and every shot/narration delta is capped at 0.3 s.',
     '',
     'Round 148 (5c1f8ea) is merged. The export scene checks concrete, non-variable standalone-SVG boundary strokes. Its SVG is clipped to the disk boundary with the same proportional margin as the compiled PDF, then both images are normalized to 900×900 pixels before being shown in identical 722×730 boxes. The closing caption switches before the free-and-open-source narration.',
     '',
