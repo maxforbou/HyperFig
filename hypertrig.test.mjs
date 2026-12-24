@@ -215,11 +215,11 @@ test('the page offers a Poincare | Klein switch and exports the Klein view',()=>
 test('an old-name state file loads as the new pattern',()=>{
  const legacy={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
  for(const [oldName,newName] of Object.entries(legacy)){
-  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:['pi/3',null,null,null,null,null]});
+  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:[0,0,0,null,null,null]});
   const decoded=G.parseState(json);
   assert.equal(decoded.pattern,newName,`${oldName} should load as ${newName}`);
   if(oldName!==newName)assert.equal(decoded.legacyPattern,oldName);
-  assert.deepEqual(Array.from(decoded.given),['pi/3',null,null,null,null,null]);
+  assert.deepEqual(Array.from(decoded.given),[0,0,0,null,null,null]);
  }
  const fresh=G.parseState(JSON.stringify({version:1,pattern:'IAU',crossed:false,given:[null,null,null,null,null,null]}));
  assert.equal(fresh.pattern,'IAU');assert.equal(fresh.legacyPattern,undefined);
@@ -1237,6 +1237,57 @@ if(pwPath) test('Round 131 live symbolic invalidation and branch-specific notati
   const defs=await page.locator('#formulas .formula-definitions').allTextContents();
   assert.equal(defs.length,2);assert(defs[0].includes('X_{-}'));assert(defs[1].includes('X_{+}'));assert(!defs[1].includes('X_{-}'));
   assert.equal(await page.locator('#formulas .katex-error').count(),0);
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+test('Round 147 versioned state round trips and crossed ideal rejection',()=>{
+ const names=[...G.patterns.map(p=>p.name),'AII','UUI','AIU','AUI','AAU','AUU','AAA'];
+ for(const pattern of names){
+  const state={pattern,pagePattern:pattern,ideal:[...pattern].flatMap((t,i)=>t==='A'?[i]:[]),crossed:false,given:[...pattern].map((t,i)=>t==='A'?0:0.8)};
+  const json=G.serializeState(state),decoded=G.parseState(json);
+  assert.equal(decoded.version,2);assert.equal(decoded.pattern,pattern);assert.equal(decoded.pagePattern,pattern);assert.deepEqual(Array.from(decoded.ideal),state.ideal);assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.crossed,false);
+ }
+ for(const[pattern,given]of[['III',['pi/3','pi/4','pi/5',null,null,null]],['IIU',[1,1.2,.8,null,null,null]],['IUU',[.9,1.1,.7,null,null,null]]]){
+  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given}));assert.equal(decoded.pattern,pattern);assert.equal(decoded.legacyPattern,undefined);
+ }
+ for(const[pattern,renamed]of[['III','AAA'],['IIU','AAU'],['IUU','AUU']]){
+  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given:[0,0,0,null,null,null]}));assert.equal(decoded.pattern,renamed);assert.equal(decoded.legacyPattern,pattern);
+ }
+ const legacy=G.parseState(JSON.stringify({version:1,pattern:'VVV',crossed:false,given:[null,null,null,null,null,null]}));assert.equal(legacy.pattern,'III');
+ const crossedIdeal=G.solve('AAA',true,[0,0,0]);assert(!crossedIdeal.ok&&/no crossed variant/.test(crossedIdeal.error));
+});
+
+if(pwPath) test('Round 147 HyperTrig angle labels use their vertices in SVG and TikZ',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.click('.pattern[data-pattern="III"]');
+  for(const[i,v]of['pi/3','pi/4','pi/5'].entries())await page.locator('#q'+i).fill(v);
+  await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.points.every(Boolean));
+  const report=await page.evaluate(()=>{
+   const f=currentFigure,disk=tikz(f,0),klein=tikzKlein(f,0);
+   return{points:f.points.map((p,k)=>({p,diskPoint:angleLabelPoint(f,k,'poincare'),kleinPoint:angleLabelPoint(f,k,'klein')})),disk,klein,svg:figureSVG(f,0),kleinSvg:kleinFigureSVG(f,0)};
+  });
+  for(const row of report.points){
+   assert.deepEqual(row.p,row.diskPoint);
+   const expected={x:2*row.p.x/(1+row.p.x*row.p.x+row.p.y*row.p.y),y:2*row.p.y/(1+row.p.x*row.p.x+row.p.y*row.p.y)};assert(Math.hypot(expected.x-row.kleinPoint.x,expected.y-row.kleinPoint.y)<1e-12);
+   assert(report.disk.includes(`(${row.p.x.toFixed(7)},${row.p.y.toFixed(7)})`));
+   assert(report.klein.includes(`(${row.kleinPoint.x.toFixed(7)},${row.kleinPoint.y.toFixed(7)})`));
+  }
+  fs.writeFileSync(testFile('round147-angle-labels.svg'),report.svg);
+  fs.writeFileSync(testFile('round147-angle-labels-klein.svg'),report.kleinSvg);
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+if(pwPath) test('Round 147 crossed IIU Klein TikZ compiles',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.click('.pattern[data-pattern="×IIU"]');
+  for(const[i,v]of[0.3,0.4,2].entries())await page.locator('#q'+i).fill(String(v));
+  await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.crossed);
+  const tex=await page.evaluate(()=>tikzKlein(currentFigure,0)),file=testFile('round147-xIIU-klein.tex');
+  fs.writeFileSync(file,tex);
+  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
+  if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'×IIU Klein TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
   assert(!errors.length,errors.join(' | '));
  });
 });
