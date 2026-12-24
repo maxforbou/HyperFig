@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- HyperTrig angle labels sit inside their angles on the bisector just beyond the arc, at normal size with inline π fractions on canvas, SVG and TikZ. Invalid vertex-cycle reports no longer name a surface: sums above 2π are identified explicitly, and smaller non-cone sums retain the 2π/k requirement. The crossed-UUU cheat-sheet figure and all figure PDFs are rebuilt from their sources.
 - Dark mode now uses light screen ink while exports retain their light palette. SVG and PNG exports include grid and labels without browser confirmation dialogs. Ideal-point labels remain finite in half-plane and band exports. Small-coordinate geodesics and angle calculations are more stable.
 - HyperTrig now writes version-2 scene files and preserves every current pattern, including ideal vertices and nonstandard orders, while applying legacy renames only to compatible old files. Crossed ideal triangles are rejected, angle labels sit at their vertices in SVG and TikZ, and oversized Klein pole markers no longer prevent compilation.
 - Custom gluing now handles direct and reverse vertex identifications correctly, accepts valid cone points, rejects invalid angle sums, and reports genus and orientability from topology rather than area alone. Triangle centres produce true Dirichlet domains when robustly computable and explicitly identify recentred fallbacks. Vertex coronas include vertex neighbours and are distinct from word-length layers.

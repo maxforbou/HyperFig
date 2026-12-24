@@ -38688,6 +38688,7 @@ test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async ()
         hexCone = validate(6, Math.PI / 3, reverse(6)),
         squareCone = validate(4, Math.PI / 4, reverse(4)),
         badCone = validate(8, Math.PI / 2, reverse(8)),
+        smallCone = validate(4, Math.PI / 3, reverse(4)),
         directHex = validate(6, Math.PI / 2, direct(6)),
         directOct = validate(8, Math.PI / 4, direct(8)),
         centres = ['p', 'q', 'r'].map((centre) => {
@@ -38733,6 +38734,7 @@ test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async ()
         hexCone,
         squareCone,
         badCone,
+        smallCone,
         directHex,
         directOct,
         centres,
@@ -38765,6 +38767,18 @@ test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async ()
     assert(
       !report.badCone.valid && report.badCone.type === 'warning',
       '4π is not an orbifold cone'
+    );
+    assert(
+      report.badCone.text ===
+        'Not a hyperbolic surface or orbifold: vertex cycle 1 sums to 4π (more than 2π).',
+      'an excessive vertex cycle does not name a surface: ' + report.badCone.text
+    );
+    assert(
+      !report.smallCone.valid &&
+        report.smallCone.text.startsWith('Not a hyperbolic surface or orbifold:') &&
+        report.smallCone.text.includes('needs 2π/k') &&
+        !report.smallCone.text.includes('closed surface'),
+      'a non-2π/k sum below 2π keeps the cone wording: ' + report.smallCone.text
     );
     assert(report.directHex.valid && !report.directHex.orientable, 'direct hexagon orientability');
     assert(
