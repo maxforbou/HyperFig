@@ -38560,6 +38560,111 @@ test('Round 147 exact constructions, transformed axes and curve snapping', async
   }
 });
 
+test('Round 147 nonconvex polygons and exact arcs', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const vertices = [H.C(0.5, 0), H.C(0, 0.5), H.C(0.1, 0), H.C(0, -0.5)],
+        polygon = newObject('polygon', {
+          parents: vertices.map((z) => newObject('point', { staticPoint: z }).id),
+        }),
+        reflex = addPolygonVertexAngle(polygon.id, polygon.parents[2]),
+        centre = newObject('point', { staticPoint: H.C() }),
+        circle = newObject('circle', { parents: [centre.id], radius: H.Num(1) }),
+        at = (angle, radius = 0.35) =>
+          newObject('point', {
+            staticPoint: H.C(radius * Math.cos(angle), radius * Math.sin(angle)),
+          }),
+        arc = newObject('arc', {
+          parents: [circle.id, at(-0.35).id, at(0.35).id],
+        }),
+        quarter = newObject('arc', {
+          parents: [circle.id, at(0).id, at(Math.PI / 2).id],
+        }),
+        axisObject = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        }),
+        hypercycle = newObject('hypercycle', { parents: [axisObject.id], distance: H.Num(0.5) }),
+        hyperA = newObject('point', { staticPoint: H.C(-0.4133, 0.2051) }),
+        hyperB = newObject('point', { staticPoint: H.C(0.4133, 0.2051) }),
+        hyperArc = newObject('arc', { parents: [hypercycle.id, hyperA.id, hyperB.id] }),
+        xi = H.C(1, 0),
+        horoData = H.horocycle(xi, H.C(0.2, 0.3)),
+        horoObject = newObject('horocycle', {
+          parents: [
+            newObject('point', { staticPoint: xi }).id,
+            newObject('point', { staticPoint: H.C(0.2, 0.3) }).id,
+          ],
+        }),
+        horoAt = (angle) =>
+          newObject('point', {
+            staticPoint: H.add(
+              horoData.center,
+              H.C(horoData.radius * Math.cos(angle), horoData.radius * Math.sin(angle))
+            ),
+          }),
+        horoArc = newObject('arc', { parents: [horoObject.id, horoAt(-0.4).id, horoAt(0.4).id] }),
+        measure = (o) =>
+          measureData(newObject('measure', { parents: [o.id], mode: 'length', show: true })),
+        ar = resolve(arc.id),
+        hr = resolve(hyperArc.id),
+        hor = resolve(horoArc.id),
+        footA = H.pointToGeodesic(hr.from, axisObject && resolve(axisObject.id).geo).foot,
+        footB = H.pointToGeodesic(hr.to, resolve(axisObject.id).geo).foot,
+        wa = H.uhp(H.mul(H.conj(xi), hor.from)),
+        wb = H.uhp(H.mul(H.conj(xi), hor.to));
+      return {
+        angles: H.polygonAngles(vertices),
+        area: H.polygonArea(vertices),
+        reflex: measureData(reflex),
+        arc: { from: ar.from, to: ar.to, span: ar.arcRadius, length: measure(arc).value },
+        quarterLength: measure(quarter).value,
+        hyper: {
+          from: hr.from,
+          to: hr.to,
+          kind: hr.arcKind,
+          span: hr.arcRadius,
+          actual: measure(hyperArc).value,
+          expected: Math.cosh(0.5) * H.dist(footA, footB),
+        },
+        horo: {
+          actual: measure(horoArc).value,
+          expected: Math.abs(wa.x - wb.x) / wa.y,
+          span: hor.arcRadius,
+        },
+      };
+    });
+    const expectedAngles = [
+      1.080839000541168, 0.3929823361426461, 3.636300564733439, 0.3929823361426461,
+    ];
+    report.angles.forEach((x, i) => close(x, expectedAngles[i], 1e-12, 'polygon angle ' + i));
+    close(report.area, 0.7800810696196869, 1e-12, 'nonconvex area');
+    close(report.reflex.value, 3.636300564733439, 1e-12, 'reflex measurement');
+    assert(
+      report.reflex.angleOrder === 'ccw' && report.reflex.arc.length,
+      'reflex arc uses the large sector'
+    );
+    close(report.arc.span, 0.7, 1e-12, 'short arc span');
+    close(report.arc.from.x, Math.tanh(0.5) * Math.cos(0.35), 1e-12, 'exact projected endpoint x');
+    close(report.arc.from.y, -Math.tanh(0.5) * Math.sin(0.35), 1e-12, 'exact projected endpoint y');
+    close(report.arc.length, Math.sinh(1) * 0.7, 1e-12, 'circle arc length');
+    close(report.quarterLength, (Math.sinh(1) * Math.PI) / 2, 1e-12, 'open quarter-circle length');
+    assert(
+      report.hyper.kind === 'hypercycle' && report.hyper.from.y > 0 && report.hyper.to.y > 0,
+      'hypercycle branch'
+    );
+    close(report.hyper.actual, report.hyper.expected, 1e-10, 'hypercycle length');
+    close(report.horo.actual, report.horo.expected, 1e-10, 'horocycle length');
+    close(report.horo.span, 0.8, 1e-12, 'horocycle short span');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
   const { browser, page, errors } = await round107Launch();
   try {

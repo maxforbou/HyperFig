@@ -884,15 +884,19 @@
     );
   }
   function polygonAngles(vertices) {
+    const orientation =
+      vertices.reduce((s, v, i) => s + cross(v, vertices[(i + 1) % vertices.length]), 0) < 0
+        ? -1
+        : 1;
     return vertices.map((v, i) => {
       if (Math.abs(abs(v) - 1) < 1e-6) return 0;
       const prev = vertices[(i + vertices.length - 1) % vertices.length],
-        next = vertices[(i + 1) % vertices.length];
-      const g1 = geodesicFromPoints(v, prev),
-        g2 = geodesicFromPoints(v, next),
-        a = tangentAt(g1, v, prev),
-        b = tangentAt(g2, v, next);
-      return Math.acos(clamp(dot(a, b) / (abs(a) * abs(b))));
+        next = vertices[(i + 1) % vertices.length],
+        incoming = neg(tangentAt(geodesicFromPoints(v, prev), v, prev)),
+        outgoing = tangentAt(geodesicFromPoints(v, next), v, next),
+        exterior = Math.atan2(cross(incoming, outgoing), dot(incoming, outgoing)),
+        interior = orientation > 0 ? Math.PI - exterior : Math.PI + exterior;
+      return ((interior % TAU) + TAU) % TAU;
     });
   }
   function polygonArea(vertices) {

@@ -7413,15 +7413,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     );
   }
   function polygonAngles(vertices) {
+    const orientation =
+      vertices.reduce((s, v, i) => s + cross(v, vertices[(i + 1) % vertices.length]), 0) < 0
+        ? -1
+        : 1;
     return vertices.map((v, i) => {
       if (Math.abs(abs(v) - 1) < 1e-6) return 0;
       const prev = vertices[(i + vertices.length - 1) % vertices.length],
-        next = vertices[(i + 1) % vertices.length];
-      const g1 = geodesicFromPoints(v, prev),
-        g2 = geodesicFromPoints(v, next),
-        a = tangentAt(g1, v, prev),
-        b = tangentAt(g2, v, next);
-      return Math.acos(clamp(dot(a, b) / (abs(a) * abs(b))));
+        next = vertices[(i + 1) % vertices.length],
+        incoming = neg(tangentAt(geodesicFromPoints(v, prev), v, prev)),
+        outgoing = tangentAt(geodesicFromPoints(v, next), v, next),
+        exterior = Math.atan2(cross(incoming, outgoing), dot(incoming, outgoing)),
+        interior = orientation > 0 ? Math.PI - exterior : Math.PI + exterior;
+      return ((interior % TAU) + TAU) % TAU;
     });
   }
   function polygonArea(vertices) {
@@ -16596,30 +16600,82 @@ function resolve(id, stack = new Set()) {
         r = { ...cp, kind: 'commonPerp', cause: cp.kind };
         break;
       case 'arc': {
-        const base = resolve(o.parents[0], stack),
-          a = P(1),
-          b = P(2),
-          branches = samplesFor(base);
-        let best = [];
-        for (const branch of branches) {
-          const ia = nearestIndex(branch, a),
-            ib = nearestIndex(branch, b);
-          const direct = [];
-          if (ia <= ib) for (let i = ia; i <= ib; i++) direct.push(branch[i]);
-          else for (let i = ia; i >= ib; i--) direct.push(branch[i]);
-          const wrap =
-            ia <= ib
-              ? [...branch.slice(ia), ...branch.slice(0, ib + 1)]
-              : [...branch.slice(ib), ...branch.slice(0, ia + 1)];
-          best = wrap.length && wrap.length < direct.length ? wrap : direct;
-          if (best.length) break;
+        const base = resolve(o.parents[0], stack);
+        let a = P(1),
+          b = P(2);
+        let arcCircle = null,
+          arcKind = null,
+          arcCarrier = null,
+          arcAxis = null,
+          arcRadius = null,
+          points = null;
+        if (!base.geo) {
+          arcAxis =
+            base.kind === 'hypercycle' && objectById(o.parents[0])?.parents?.[0]
+              ? resolve(objectById(o.parents[0]).parents[0], stack).geo
+              : null;
+          const candidates =
+              base.kind === 'circle' && base.circle
+                ? [{ circle: base.circle, kind: 'circle', carrier: base }]
+                : base.kind === 'hypercycle'
+                  ? base.hypercycle.branches.map((circle) => ({
+                      circle,
+                      kind: 'hypercycle',
+                      carrier: base,
+                    }))
+                  : base.kind === 'horocycle'
+                    ? [{ circle: base.horocycle, kind: 'horocycle', carrier: base }]
+                    : [],
+            project = (circle, z) => {
+              const centre = circle.center || circle.c,
+                radius = circle.radius ?? circle.r,
+                v = H.sub(z, centre);
+              return H.add(centre, H.scale(v, radius / H.abs(v)));
+            };
+          let best = Infinity;
+          for (const candidate of candidates) {
+            const circle = candidate.circle,
+              centre = circle.center || circle.c,
+              radius = circle.radius ?? circle.r,
+              error =
+                Math.abs(H.abs(H.sub(a, centre)) - radius) +
+                Math.abs(H.abs(H.sub(b, centre)) - radius);
+            if (error < best) {
+              best = error;
+              arcCircle = circle;
+              arcKind = candidate.kind;
+              arcCarrier = candidate.carrier;
+            }
+          }
+          if (arcCircle) {
+            const centre = arcCircle.center || arcCircle.c,
+              aa = project(arcCircle, a),
+              bb = project(arcCircle, b),
+              alpha = Math.atan2(aa.y - centre.y, aa.x - centre.x),
+              beta = Math.atan2(bb.y - centre.y, bb.x - centre.x);
+            arcRadius = Math.atan2(Math.sin(beta - alpha), Math.cos(beta - alpha));
+            points = Array.from({ length: 49 }, (_, i) => {
+              const angle = alpha + (arcRadius * i) / 48;
+              return H.add(
+                centre,
+                H.C(
+                  (arcCircle.radius ?? arcCircle.r) * Math.cos(angle),
+                  (arcCircle.radius ?? arcCircle.r) * Math.sin(angle)
+                )
+              );
+            });
+            a = aa;
+            b = bb;
+          }
         }
+        if (!base.geo && !points) points = samplesFor(base)[0] || [];
         r = {
           kind: 'arc',
-          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : best,
+          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : points,
           from: a,
           to: b,
           geo: base.geo,
+          ...(arcCircle ? { arcCircle, arcKind, arcCarrier, arcAxis, arcRadius } : {}),
         };
         break;
       }
@@ -21523,7 +21579,11 @@ function addPolygonVertexAngle(polygonId, pointId, options = {}) {
           });
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
-    measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
+    measurement = addMeasurement(parents, 'angle', {
+      polygonId,
+      angleOrder: 'interior',
+      ...options,
+    });
   if (measurement) keepPolygonForNextAngle(polygonId);
   return measurement;
 }
@@ -26965,12 +27025,27 @@ function measureData(o) {
           at
         );
       out.tangents = gtriAngleTangents(o, at, out.tangents);
-      if (o.angleOrder === 'ccw') {
+      let effectiveAngleOrder = o.angleOrder;
+      if (o.angleOrder === 'interior' && o.polygonId) {
+        const polygon = objectById(o.polygonId),
+          index = polygon?.parents.indexOf(o.parents[1]);
+        if (polygon && index >= 0) {
+          const value = H.polygonAngles(resolve(o.polygonId).points)[index];
+          out.value = value;
+          if (value > Math.PI) {
+            const [t0, t1] = out.tangents,
+              rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
+            effectiveAngleOrder = 'ccw';
+            if (rotation > 0) out.tangents = [t1, t0];
+          }
+        }
+      }
+      if (effectiveAngleOrder === 'ccw') {
         const [t0, t1] = out.tangents,
           rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
         out.value = rotation < 0 ? rotation + 2 * Math.PI : rotation;
       }
-      out.angleOrder = o.angleOrder || null;
+      out.angleOrder = effectiveAngleOrder || null;
       out.arcRadiusMm = angleArcRadiusMm(o);
       out.arcRadius = out.arcRadiusMm / 30;
       out.arc = angleArc(at, out.tangents, out.arcRadius, out.angleOrder);
@@ -26986,7 +27061,22 @@ function measureData(o) {
     const r = rs[0],
       a = r.from || (r.geo && r.geo.endpoints[0]),
       b = r.to || (r.geo && r.geo.endpoints[1]);
-    if (r.kind === 'ray') {
+    if (r.kind === 'arc' && r.arcCircle) {
+      if (r.arcKind === 'circle')
+        out.value = Math.sinh(r.arcCarrier.radius) * Math.abs(r.arcRadius);
+      else if (r.arcKind === 'hypercycle') {
+        const footA = H.pointToGeodesic(r.from, r.arcAxis).foot,
+          footB = H.pointToGeodesic(r.to, r.arcAxis).foot;
+        out.value = Math.cosh(r.arcCarrier.distance) * H.dist(footA, footB);
+      } else if (r.arcKind === 'horocycle') {
+        const xi = r.arcCarrier.horocycle.xi,
+          wa = H.uhp(H.mul(H.conj(xi), r.from)),
+          wb = H.uhp(H.mul(H.conj(xi), r.to));
+        out.value = Math.abs(wa.x - wb.x) / wa.y;
+      }
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
+    } else if (r.kind === 'ray') {
       out.value = Infinity;
       out.segment = [r.from, r.to];
       out.anchor = centroid([r.from, r.to]);
@@ -26997,9 +27087,9 @@ function measureData(o) {
       out.anchor = centroid([a, b]);
       out.path = H.geodesicSegmentSamples(r.geo, a, b, 24);
     } else if (r.points) {
-      out.value = H.polygonPerimeter(r.points);
-      out.anchor = centroid(r.points);
-      out.points = r.points;
+      out.value = r.points.slice(1).reduce((sum, point, i) => sum + H.dist(r.points[i], point), 0);
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
     } else out.kind = 'unsupported';
   }
   if (out.kind === 'angle' && (o.gtriName || o.type === 'rightAngleMarker')) {
