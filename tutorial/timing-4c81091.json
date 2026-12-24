@@ -1,0 +1,310 @@
+[
+  {
+    "id": 1,
+    "start": 0.0,
+    "end": 16.159,
+    "cues": [
+      {
+        "start": 0.75,
+        "end": 4.117,
+        "text": "HyperFig draws exact figures in the hyperbolic plane"
+      },
+      {
+        "start": 5.895,
+        "end": 8.426,
+        "text": "and exports them to TikZ or SVG."
+      },
+      {
+        "start": 10.68,
+        "end": 12.421,
+        "text": "It is one HTML file."
+      },
+      {
+        "start": 12.600999999999999,
+        "end": 15.759,
+        "text": "It runs in your browser, offline, with nothing to install."
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "start": 16.159,
+    "end": 43.658,
+    "cues": [
+      {
+        "start": 21.433,
+        "end": 22.699,
+        "text": "Place a few points"
+      },
+      {
+        "start": 29.587,
+        "end": 31.84,
+        "text": "and join them by geodesic segments."
+      },
+      {
+        "start": 32.02,
+        "end": 33.541,
+        "text": "Measurements stay attached:"
+      },
+      {
+        "start": 33.721,
+        "end": 34.824,
+        "text": "drag a vertex,"
+      },
+      {
+        "start": 35.004,
+        "end": 37.453,
+        "text": "and the angles, lengths and area follow."
+      },
+      {
+        "start": 37.633,
+        "end": 39.851,
+        "text": "Values can be typed exactly,"
+      },
+      {
+        "start": 40.031,
+        "end": 43.258,
+        "text": "as expressions like arc cosh of two, or pi over three."
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "start": 43.658,
+    "end": 59.935,
+    "cues": [
+      {
+        "start": 46.897,
+        "end": 49.835,
+        "text": "The same construction can be viewed in the Poincaré disk,"
+      },
+      {
+        "start": 50.015,
+        "end": 51.466,
+        "text": "the upper half-plane,"
+      },
+      {
+        "start": 52.217,
+        "end": 53.297,
+        "text": "the band model,"
+      },
+      {
+        "start": 54.83,
+        "end": 56.99,
+        "text": "or the Klein model, at any time."
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "start": 59.935,
+    "end": 79.226,
+    "cues": [
+      {
+        "start": 60.685,
+        "end": 63.262,
+        "text": "Bisectors, perpendiculars, circles,"
+      },
+      {
+        "start": 64.048,
+        "end": 66.103,
+        "text": "hypercycles and horocycles"
+      },
+      {
+        "start": 68.666,
+        "end": 69.792,
+        "text": "are all one click."
+      },
+      {
+        "start": 70.095,
+        "end": 72.301,
+        "text": "Isometries make linked copies:"
+      },
+      {
+        "start": 72.481,
+        "end": 74.884,
+        "text": "here, rotations by two pi over seven."
+      },
+      {
+        "start": 75.064,
+        "end": 78.826,
+        "text": "Alt-drag moves the whole plane by a hyperbolic translation."
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "start": 79.226,
+    "end": 133.189,
+    "cues": [
+      {
+        "start": 81.195,
+        "end": 84.724,
+        "text": "Generalized triangles are given by three of their six quantities."
+      },
+      {
+        "start": 86.261,
+        "end": 89.082,
+        "text": "Here, an ordinary triangle from its three angles."
+      },
+      {
+        "start": 89.335,
+        "end": 92.377,
+        "text": "Replace a vertex by two ultraparallel sides,"
+      },
+      {
+        "start": 92.981,
+        "end": 96.568,
+        "text": "and the triangle becomes a quadrilateral with two right angles;"
+      },
+      {
+        "start": 97.747,
+        "end": 100.22,
+        "text": "its common perpendicular is measured too."
+      },
+      {
+        "start": 104.096,
+        "end": 107.95,
+        "text": "With three ultraparallel pairs, it is a right-angled hexagon."
+      },
+      {
+        "start": 109.302,
+        "end": 111.415,
+        "text": "Crossed figures are supported as well."
+      },
+      {
+        "start": 118.66,
+        "end": 121.713,
+        "text": "Each figure shows the identity used to solve it,"
+      },
+      {
+        "start": 123.186,
+        "end": 125.554,
+        "text": "and the companion page, HyperTrig,"
+      },
+      {
+        "start": 125.734,
+        "end": 127.197,
+        "text": "solves all of them on their own."
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "start": 133.189,
+    "end": 150.316,
+    "cues": [
+      {
+        "start": 133.939,
+        "end": 137.979,
+        "text": "Regular tessellations and triangle tilings are generated exactly."
+      },
+      {
+        "start": 142.253,
+        "end": 144.587,
+        "text": "The extent is a hyperbolic radius,"
+      },
+      {
+        "start": 144.767,
+        "end": 147.53,
+        "text": "so every tiling fills the same part of the disk;"
+      },
+      {
+        "start": 147.71,
+        "end": 149.916,
+        "text": "or count layers of tiles instead."
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "start": 150.316,
+    "end": 176.893,
+    "cues": [
+      {
+        "start": 154.49,
+        "end": 157.52,
+        "text": "Group action builds surfaces from a fundamental domain."
+      },
+      {
+        "start": 157.7,
+        "end": 160.382,
+        "text": "Here is the Bolza surface: its octagon,"
+      },
+      {
+        "start": 160.562,
+        "end": 162.036,
+        "text": "the side pairings,"
+      },
+      {
+        "start": 163.072,
+        "end": 165.638,
+        "text": "and its twelve shortest closed geodesics."
+      },
+      {
+        "start": 165.818,
+        "end": 168.976,
+        "text": "The library also lists every quotient of a triangle group"
+      },
+      {
+        "start": 169.156,
+        "end": 171.814,
+        "text": "acting on surfaces of genus two to seven,"
+      },
+      {
+        "start": 171.994,
+        "end": 173.573,
+        "text": "from Marston Conder's tables."
+      },
+      {
+        "start": 173.753,
+        "end": 176.493,
+        "text": "Or glue your own polygon, side by side."
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "start": 176.893,
+    "end": 192.031,
+    "cues": [
+      {
+        "start": 177.643,
+        "end": 180.627,
+        "text": "Export the figure to TikZ for LaTeX,"
+      },
+      {
+        "start": 182.714,
+        "end": 186.267,
+        "text": "with labels and marks at their printed size, or to SVG."
+      },
+      {
+        "start": 186.447,
+        "end": 188.653,
+        "text": "The two-page trigonometry cheat sheet"
+      },
+      {
+        "start": 188.833,
+        "end": 191.631,
+        "text": "collects the laws for every generalized triangle."
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "start": 192.031,
+    "end": 197.583,
+    "cues": [
+      {
+        "start": 193.845,
+        "end": 195.935,
+        "text": "HyperFig is free and open source."
+      },
+      {
+        "start": 196.115,
+        "end": 197.183,
+        "text": "Links are below."
+      }
+    ]
+  }
+]
