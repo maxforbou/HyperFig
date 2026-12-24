@@ -38229,6 +38229,162 @@ test('rendered TikZ geometry matches main in all four models', () => {
   );
 });
 
+test('Round 147 isometries: fixed points, glide data, composition and stable matrices', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      const g = H.geodesicFromPoints(H.C(-0.5, 0), H.C(0.5, 0)),
+        parabolic = [1, Math.PI / 2, -0.7].map((angle) => {
+          const xi = H.rot(H.C(1), angle),
+            P = ISO.parabolic(xi, 0.8),
+            z = H.C(0.17, -0.23);
+          return {
+            fixedError: H.abs(H.sub(ISO.apply(P, xi), xi)),
+            moved: H.abs(H.sub(ISO.apply(P, z), z)),
+            otherFixedError: H.abs(H.sub(ISO.apply(P, H.neg(xi)), H.neg(xi))),
+          };
+        }),
+        glideLengths = [1, 0.3, 2, 5].map((expected) => ({
+          expected,
+          actual: ISO.info(ISO.glide(g, expected)).length,
+        })),
+        longLengths = [20, 30, 40, 50, 60].map((expected) => ({
+          expected,
+          actual: ISO.info(ISO.translation(g, expected)).length,
+        })),
+        glide = ISO.glide(g, 1.515109),
+        inverseGlide = ISO.inverse(glide),
+        anti = ISO.fromUhpMatrix([
+          [1, 0],
+          [0, -1],
+        ]),
+        anti2 = ISO.fromUhpMatrix([
+          [2, 1],
+          [1, -1],
+        ]),
+        u = H.C(0.4, 1.2),
+        antiExpected = H.fromUhp(
+          H.div(H.add(H.mul(H.C(2), H.conj(u)), H.C(1)), H.sub(H.conj(u), H.C(1)))
+        ),
+        rotation = ISO.rotation(H.C(), Math.PI / 2),
+        translation = ISO.translation(g, 1),
+        composition = (() => {
+          const r = newObject('point', { staticPoint: H.C() }),
+            axis = newObject('geodesic', { parents: [], staticGeo: g }),
+            ro = newObject('isometry', {
+              mode: 'rotate',
+              parents: [r.id],
+              angle: H.Num(Math.PI / 2),
+            }),
+            tr = newObject('isometry', {
+              mode: 'translate',
+              parents: [axis.id],
+              distance: H.Num(1),
+            }),
+            co = newObject('isometry', { mode: 'compose', components: [ro.id, tr.id] });
+          return { map: resolve(co.id).transform, rotation: ro.id, translation: tr.id };
+        })(),
+        z = H.C(0.2, 0.1),
+        directed = transformResult({ geo: g, directedGeo: g }, (q) => ISO.apply(rotation, q)),
+        A = H.C(-0.3, 0.2),
+        B = H.C(0.4, 0.1),
+        axisGeo = H.geodesicFromPoints(A, B),
+        p = newObject('point', { staticPoint: A }),
+        q = newObject('point', { staticPoint: B }),
+        axis = newObject('geodesic', { parents: [p.id, q.id], directedPtoQ: true }),
+        signed = signedAxisDistance(resolve(axis.id).directedGeo || resolve(axis.id).geo, A, B),
+        pointGlide = newObject('isometry', {
+          mode: 'glide',
+          parents: [axis.id, p.id, q.id],
+          distance: H.Num(signed),
+        }),
+        beforeEdit = resolve(pointGlide.id).transform;
+      pointGlide.distance = H.Num(1);
+      pointGlide.distanceEdited = true;
+      renderCache.clear();
+      const afterEdit = resolve(pointGlide.id).transform;
+      return {
+        parabolic,
+        glideLengths,
+        longLengths,
+        glide: {
+          info: ISO.info(glide),
+          inverseMatrix: ISO.info(inverseGlide).matrix,
+          inverseError: H.abs(H.sub(ISO.apply(ISO.compose(glide, inverseGlide), z), z)),
+        },
+        anti: {
+          mapError: H.abs(H.sub(ISO.apply(anti, H.C(0.2, 0.3)), H.C(0.2, -0.3))),
+          kind: ISO.info(anti).kind,
+          map2Error: H.abs(H.sub(ISO.apply(anti2, H.fromUhp(u)), antiExpected)),
+        },
+        composition: {
+          actual: ISO.apply(composition.map, z),
+          expected: ISO.apply(rotation, ISO.apply(translation, z)),
+          wrong: ISO.apply(translation, ISO.apply(rotation, z)),
+        },
+        directed: directed.directedGeo,
+        pointGlide: {
+          signed,
+          expected: H.dist(A, B),
+          mapError: H.abs(H.sub(ISO.apply(beforeEdit, A), B)),
+          editedLength: ISO.info(afterEdit).length,
+          editedTravel: signedAxisDistance(
+            resolve(axis.id).directedGeo || axisGeo,
+            A,
+            ISO.apply(afterEdit, A)
+          ),
+          description: isometryDescription(pointGlide),
+        },
+      };
+    });
+    assert(report.parabolic.length === 3);
+    for (const row of report.parabolic) {
+      assert(
+        row.fixedError < 1e-12 && row.moved > 1e-3 && row.otherFixedError > 1e-3,
+        JSON.stringify(row)
+      );
+    }
+    for (const row of [...report.glideLengths, ...report.longLengths])
+      close(row.actual, row.expected, 1e-10, 'translation length');
+    close(report.glide.info.length, 1.515109, 1e-12, 'glide length');
+    close(Math.abs(report.glide.info.trace), 1.6642419499089147, 1e-12, 'glide trace');
+    assert(report.glide.info.reflection && report.glide.inverseError < 1e-10, 'glide inverse');
+    assert(
+      JSON.stringify(report.glide.info.matrix) !== JSON.stringify(report.glide.inverseMatrix),
+      'glide and inverse have different half-plane matrices'
+    );
+    assert(report.anti.mapError < 1e-12 && report.anti.map2Error < 1e-10, 'PGL maps');
+    assert(report.anti.kind === 'reflection', 'negative-determinant conjugation is a reflection');
+    assert(
+      H.abs(H.sub(report.composition.actual, report.composition.expected)) < 1e-12,
+      'displayed composition order'
+    );
+    assert(
+      H.abs(H.sub(report.composition.actual, report.composition.wrong)) > 0.1,
+      'composition is noncommutative'
+    );
+    assert(
+      Math.abs(report.directed.endpoints[0].x) < 1e-12 &&
+        Math.abs(report.directed.endpoints[0].y + 1) < 1e-12,
+      'directedGeo transforms'
+    );
+    close(report.pointGlide.signed, 1.5151085888737112, 1e-10, 'signed point-defined glide');
+    close(
+      report.pointGlide.expected,
+      Math.abs(report.pointGlide.signed),
+      1e-12,
+      'independent glide distance'
+    );
+    assert(report.pointGlide.mapError < 1e-10, 'point-defined glide maps P to Q');
+    close(report.pointGlide.editedLength, 1, 1e-12, 'edited glide length');
+    close(report.pointGlide.editedTravel, 1, 1e-10, 'edited glide moves by typed length');
+    assert(report.pointGlide.description.startsWith('1'), report.pointGlide.description);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
   const { browser, page, errors } = await round107Launch();
   try {

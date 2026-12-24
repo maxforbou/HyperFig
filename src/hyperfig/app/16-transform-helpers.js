@@ -87,6 +87,14 @@ function transformResult(r, tr) {
     return {
       ...r,
       geo: H.geodesicFromPoints(a, b),
+      ...(r.directedGeo
+        ? {
+            directedGeo: H.geodesicFromPoints(
+              tr(r.directedGeo.endpoints[0]),
+              tr(r.directedGeo.endpoints[1])
+            ),
+          }
+        : {}),
       from: r.from && tr(r.from),
       to: r.to && tr(r.to),
     };

@@ -9,7 +9,8 @@ const ISO = (() => {
     zero = () => C(),
     conj = H.conj,
     EPS = 1e-9;
-  function make(a, b, reflection = false) {
+  function make(a, b, reflection = false, normalize = true) {
+    if (!normalize) return { a, b, reflection: !!reflection };
     const n = Math.sqrt(Math.max(1e-30, H.abs2(a) - H.abs2(b)));
     if (!(n > 1e-12)) throw Error('Degenerate isometry matrix');
     return { a: H.scale(a, 1 / n), b: H.scale(b, 1 / n), reflection: !!reflection };
@@ -25,11 +26,12 @@ const ISO = (() => {
     return make(
       H.add(H.mul(s.a, u.a), H.mul(s.b, conj(u.b))),
       H.add(H.mul(s.a, u.b), H.mul(s.b, conj(u.a))),
-      s.reflection !== t.reflection
+      s.reflection !== t.reflection,
+      false
     );
   }
   function inverse(t) {
-    const u = make(conj(t.a), H.neg(t.b));
+    const u = make(conj(t.a), H.neg(t.b), false, false);
     return t.reflection ? { ...conjMatrix(u), reflection: true } : u;
   }
   function power(t, n) {
@@ -59,8 +61,10 @@ const ISO = (() => {
     };
   }
   function translation(g, length) {
-    const f = canonical(g);
-    return compose(f.inv, compose(make(one(), C(Math.tanh(length / 2))), f.phi));
+    const f = canonical(g),
+      // cosh² − sinh² is one by construction. Do not recover it by cancellation.
+      step = make(C(Math.cosh(length / 2)), C(Math.sinh(length / 2)), false, false);
+    return compose(f.inv, compose(step, f.phi));
   }
   function reflection(g) {
     const f = canonical(g);
@@ -84,14 +88,18 @@ const ISO = (() => {
       throw Error('Enter a 2×2 real matrix');
     const det = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
     if (!(Math.abs(det) > 1e-14)) throw Error('The matrix must be invertible');
-    const scale = Math.sqrt(Math.abs(det)),
-      M = matrix.map((r) => r.map((x) => C(x / scale))),
+    // det < 0 already includes z ↦ conj z. Factor it out before the SU(1,1) conversion.
+    const conjugated = det < 0 !== !!reflection,
+      source = det < 0 ? matrix.map((row) => [row[0], -row[1]]) : matrix,
+      scale = Math.sqrt(Math.abs(det)),
+      M = source.map((r) => r.map((x) => C(x / scale))),
       T = mm(mm(Fi, M), F),
-      a = T[0][0],
-      ratio = H.div(conj(a), T[1][1]),
+      a = H.scale(T[0][0], 0.5),
+      b = H.scale(T[0][1], 0.5),
+      ratio = H.div(conj(a), H.scale(T[1][1], 0.5)),
       theta = Math.atan2(ratio.y, ratio.x) / 2,
       phase = C(Math.cos(theta), Math.sin(theta));
-    return make(H.mul(phase, a), H.mul(phase, T[0][1]), reflection);
+    return make(H.mul(phase, a), H.mul(phase, b), conjugated, false);
   }
   // PSL(2,C) matrices preserving the unit disk have the SU(1,1) form [[a,b],[conj(b),conj(a)]].
   // Scalar complex multiples give the same map, so normalization is validation as well as canonicalization.
@@ -103,6 +111,10 @@ const ISO = (() => {
     return make(a, b, reflection);
   }
   function toUhp(t) {
+    if (t.reflection) {
+      const M = toUhp({ ...t, reflection: false });
+      return M.map((row) => [row[0], -row[1]]);
+    }
     const T = mm(
         mm(F, [
           [t.a, t.b],
@@ -119,13 +131,12 @@ const ISO = (() => {
           if (Math.abs(q.y) > 1e-6) throw Error('Could not realify the half-plane matrix');
           return q.x;
         })
-      ),
-      det = M[0][0] * M[1][1] - M[0][1] * M[1][0],
-      n = Math.sqrt(Math.abs(det) || 1);
-    return M.map((r) => r.map((x) => x / n));
+      );
+    // F·Fi = 2iI. Divide by its fixed factor instead of recovering a determinant by cancellation.
+    return M.map((row) => row.map((x) => x / 2));
   }
   function parabolic(xi, t) {
-    const q = make(conj(xi), zero());
+    const q = make(H.rot(one(), -Math.atan2(xi.y, xi.x) / 2), zero());
     return compose(
       inverse(q),
       compose(
@@ -175,12 +186,9 @@ const ISO = (() => {
       reflection: t.reflection,
       length:
         kind === 'hyperbolic'
-          ? 2 * Math.acosh(Math.min(1e12, Math.abs(trace) / 2))
+          ? 2 * Math.acosh(Math.abs(trace) / 2)
           : kind === 'glide'
-            ? Math.acosh(
-                Math.min(1e12, Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2) /
-                  2
-              )
+            ? Math.acosh(Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2)
             : null,
       angle:
         kind === 'elliptic' ? 2 * Math.acos(Math.max(-1, Math.min(1, Math.abs(trace) / 2))) : null,
