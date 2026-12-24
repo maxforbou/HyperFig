@@ -123,14 +123,18 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   );
   select(
     'domainPanelOrientation',
-    'Side-map orientation',
+    'Side identification',
     o.orientation || 'reverse',
     [
-      ['reverse', 'orientation-reversing'],
-      ['direct', 'orientation-preserving'],
+      ['reverse', 'reverse endpoints (holomorphic)'],
+      ['direct', 'direct endpoints (anti-holomorphic)'],
     ],
     (v) => Object.assign(o, { orientation: v })
   );
+  const orientationHint = document.createElement('p');
+  orientationHint.className = 'small';
+  orientationHint.textContent = 'How sides are identified, not whether the group is Fuchsian.';
+  root.appendChild(orientationHint);
   for (const key of ['p', 'q', 'r']) {
     if (!['pq', 'pqr'].includes(o.preset) || (key === 'r' && o.preset !== 'pqr')) continue;
     const input = field(root, key, o[key] ?? (key === 'r' ? 7 : key === 'p' ? 7 : 3), (v) => {
@@ -275,6 +279,68 @@ function systoleActionId(o) {
   return { bolza: 'T2.1', klein: 'T3.1', picard: 'T3.3', bring: 'T4.2' }[o?.preset] || null;
 }
 
+function systoleDomainAlignment(domain, data) {
+  if (!domain?.domain || !data?.polygon || domain.domain.length !== data.polygon.length)
+    return ISO.identity();
+  const angle =
+    Math.atan2(domain.domain[0].y, domain.domain[0].x) -
+    Math.atan2(data.polygon[0].y, data.polygon[0].x);
+  if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < 1e-12) return ISO.identity();
+  const aligned = data.polygon.every(
+    (z, i) => H.abs(H.sub(H.rot(z, angle), domain.domain[i])) < 1e-9
+  );
+  return aligned ? ISO.rotation(H.C(), angle) : ISO.identity();
+}
+function sideSystole(domainId, alignment, candidates, side) {
+  const domain = resolve(domainId),
+    a = domain.domain[side],
+    b = domain.domain[(side + 1) % domain.domain.length],
+    geo = H.geodesicFromPoints(a, b);
+  for (const candidate of candidates)
+    for (const equivalent of candidate.equivalents || [candidate]) {
+      const originalSource = GroupAction.axisFromMatrix(
+          decodeIsometryTransform(equivalent.transform)
+        ),
+        sourceGeo = H.geodesicFromPoints(
+          ISO.apply(alignment, originalSource.geo.endpoints[0]),
+          ISO.apply(alignment, originalSource.geo.endpoints[1])
+        );
+      if (!GroupAction.sameAxis(sourceGeo, geo)) continue;
+      const matrix = ISO.compose(
+          alignment,
+          ISO.compose(equivalent.transform, ISO.inverse(alignment))
+        ),
+        props = {
+          type: 'wrappedGeodesic',
+          parents: [domainId, domainId],
+          mode: 'matrixAxis',
+          sourceGeo: geo,
+          sourceLength: originalSource.length,
+          matrix,
+          cap: 200,
+          axisFallback: true,
+          showLength: false,
+          style: 'accent',
+        },
+        piece = {
+          a,
+          b,
+          geo,
+          length: H.dist(a, b),
+          points: H.geodesicSegmentSamples(geo, a, b, 48),
+          entrySide: side,
+          exitSide: side,
+        };
+      return {
+        props,
+        result: wrappedSuccess(props, [piece], [], matrix, {
+          traceLength: originalSource.length,
+          pieceLength: piece.length,
+        }),
+      };
+    }
+  return null;
+}
 function createSystoles(domainId, all = false) {
   const start = performance.now(),
     domain = objectById(domainId),
@@ -290,30 +356,78 @@ function createSystoles(domainId, all = false) {
   );
   try {
     const result = GroupAction.quotedSystoles(id, 'triangleSurface', domain.triangleCentre || 'r'),
+      alignment = systoleDomainAlignment(
+        resolve(domainId),
+        GroupAction.enterData(id, 'triangleSurface', domain.triangleCentre || 'r')
+      ),
       accepted = [];
     for (const candidate of result.systoles) {
+      let match = null;
       for (const equivalent of candidate.equivalents || [candidate]) {
-        const props = {
-          type: 'wrappedGeodesic',
-          parents: [domainId, domainId],
-          mode: 'matrixAxis',
-          matrix: GroupAction.matrixAxisCopy(equivalent.transform),
-          cap: 200,
-          axisFallback: true,
-          showLength: false,
-          style: 'accent',
-        };
-        let r = wrappedGeodesicResult(props);
-        if (!r.ok)
-          r = matrixAxisLiftResult(
-            props,
-            GroupAction.axisFromMatrix(decodeIsometryTransform(props.matrix))
-          );
+        const originalSource = GroupAction.axisFromMatrix(
+            decodeIsometryTransform(equivalent.transform)
+          ),
+          sourceGeo = H.geodesicFromPoints(
+            ISO.apply(alignment, originalSource.geo.endpoints[0]),
+            ISO.apply(alignment, originalSource.geo.endpoints[1])
+          ),
+          props = {
+            type: 'wrappedGeodesic',
+            parents: [domainId, domainId],
+            mode: 'matrixAxis',
+            sourceGeo,
+            sourceLength: originalSource.length,
+            matrix: GroupAction.matrixAxisCopy(
+              ISO.compose(alignment, ISO.compose(equivalent.transform, ISO.inverse(alignment)))
+            ),
+            cap: 200,
+            axisFallback: true,
+            allowMatrixLiftFallback: false,
+            showLength: false,
+            style: 'accent',
+          };
+        const r = wrappedGeodesicResult(props);
         if (r.ok) {
-          accepted.push({ props, result: r });
+          match = { props, result: r };
           break;
         }
       }
+      if (!match)
+        for (let side = 0; side < resolve(domainId).domain.length; side++) {
+          match = sideSystole(domainId, alignment, [candidate], side);
+          if (match) break;
+        }
+      if (match) accepted.push(match);
+    }
+    if (!accepted.length) {
+      const props = result.systoles[0].equivalents[0],
+        matrix = GroupAction.matrixAxisCopy(
+          ISO.compose(alignment, ISO.compose(props.transform, ISO.inverse(alignment)))
+        ),
+        source = GroupAction.axisFromMatrix(decodeIsometryTransform(matrix)),
+        lifted = matrixAxisLiftResult(
+          {
+            type: 'wrappedGeodesic',
+            parents: [domainId, domainId],
+            mode: 'matrixAxis',
+            matrix,
+            sourceGeo: source.geo,
+            sourceLength: source.length,
+          },
+          source
+        );
+      if (lifted.ok)
+        accepted.push({
+          props: {
+            type: 'wrappedGeodesic',
+            parents: [domainId, domainId],
+            mode: 'matrixAxis',
+            matrix,
+            sourceGeo: source.geo,
+            sourceLength: source.length,
+          },
+          result: lifted,
+        });
     }
     if (!accepted.length) throw Error('No systole could be wrapped through this domain.');
     const before = snapshot(),
@@ -627,7 +741,7 @@ function createWrappedObject(sourceId, domainId, props = {}) {
       ...props,
     },
     r = wrappedGeodesicResult(data);
-  if (!r.ok) {
+  if (!r.ok && !r.pieces?.length) {
     message(r.error, true);
     return null;
   }
@@ -641,7 +755,10 @@ function createWrappedObject(sourceId, domainId, props = {}) {
   selected = new Set([o.id]);
   commit(before);
   message(
-    `Closed geodesic: ${r.pieces.length} piece${r.pieces.length === 1 ? '' : 's'}, length ${fmt(r.length)}.`
+    r.ok
+      ? `Closed geodesic: ${r.pieces.length} piece${r.pieces.length === 1 ? '' : 's'}, length ${fmt(r.length)}.`
+      : r.error,
+    !r.ok
   );
   return o;
 }
@@ -662,7 +779,7 @@ function createAxisObject(domainId, word, props = {}) {
         'The axis crosses domain vertices; it is drawn from the word because wrapping through a vertex is undefined.'
       );
   }
-  if (!r.ok) {
+  if (!r.ok && !r.pieces?.length) {
     message(r.error, true);
     return null;
   }
@@ -671,7 +788,10 @@ function createAxisObject(domainId, word, props = {}) {
   selected = new Set([o.id]);
   commit(before);
   message(
-    `Axis word ${r.label}: ${r.pieces.length} piece${r.pieces.length === 1 ? '' : 's'}, length ${fmt(r.length)}.`
+    r.ok
+      ? `Axis word ${r.label}: ${r.pieces.length} piece${r.pieces.length === 1 ? '' : 's'}, ${r.primitive ? `primitive length ${fmt(r.length)}, translation length ${fmt(r.traceLength)}` : `length ${fmt(r.length)}`}.`
+      : r.error,
+    !r.ok
   );
   return o;
 }

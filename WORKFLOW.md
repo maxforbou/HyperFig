@@ -48,6 +48,7 @@ Never publish, push to a public place, create accounts or spend money without th
 | **Builder** | an agent on [Open Math OS](https://os.openmathmodel.org) | Writes the code, runs the tests, commits and pushes each round. |
 | **Reviewer** | Claude Code (Anthropic), on the owner's machine | Briefs the builder, verifies every round independently, triages reviews, draws the icons, keeps the owner's decisions, and protects private material. |
 | **Testers** | separate agents on Open Math OS | Independent passes: functional (beta) and usability (UX). They report; they never fix. |
+| **Independent beta tester** | an agent outside the builder's platform (e.g. a Claude Code agent started by the reviewer) | A functional pass by a different model on a different platform, checking every number against its own closed-form computation. |
 
 The split matters: the agent that wrote a feature is a poor judge of whether it works. Every claim of success was
 re-checked by someone else, and that caught most of the real problems.
@@ -156,7 +157,9 @@ details get lost or slightly wrong. Treat sessions as a chain instead (the appro
    The reviewer also **reads the diff**, not only the behaviour: long lines, duplicated code, a file growing past its
    budget or logic in the wrong place are review findings too.
 6. **Testers** run independent passes at milestones: functional passes, and usability passes with fixed tasks
-   whose click counts are compared from pass to pass.
+   whose click counts are compared from pass to pass. Before each release, add one **independent beta tester**
+   outside the builder's platform (see Lessons): it tests the app as a mathematician would,
+   computes the expected values itself, and reports with exact steps and screenshots, without fixing anything.
 7. **Reviewer triages** the testers' findings: reproduces each, discards taste where the owner did not ask for it,
    and turns the rest into a round.
 
@@ -198,6 +201,12 @@ What to watch for:
 A good test is one real feature run fully this way, checked by an outside reviewer: did the in-platform reviewer catch what the outside one caught?
 
 ## Lessons (each cost at least one round)
+
+- **Use a beta tester independent of the builder's platform.** After the 1.1.0 release, a tutorial video showed
+  wrong angle arcs and a wrong drawing of the Bolza systoles that several beta passes on the builder's platform had
+  missed. One pass by a Claude Code agent, which computed every expected value in Python, then found eight more bugs,
+  four of them wrong mathematics (a perpendicular bisector that missed the midpoint, infinite sides shown as finite
+  lengths). Testers that share the builder's platform and model tend to share its blind spots.
 
 - **Keep agent chats small.** A builder chat died when its history passed the platform's 8 MB message limit,
   after it had looked at many screenshots. Since then: agents never load images into the conversation; reviewers

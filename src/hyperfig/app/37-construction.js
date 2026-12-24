@@ -237,7 +237,7 @@ function constructionClick(ev) {
             message(
               rr.geodesic
                 ? 'Common perpendicular; distance ' + fmt(rr.distance)
-                : 'Distance 0 — no common perpendicular (' + rr.kind + ')'
+                : 'Distance 0 — no common perpendicular (' + (rr.cause || rr.kind) + ')'
             );
         }
         break;

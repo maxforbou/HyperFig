@@ -298,8 +298,32 @@ var HyperDomain = (() => {
     const n = polygon.length,
       by = augmentPairs(polygon, pairs),
       angles = H.polygonAngles(polygon),
+      complete = pairs.length * 2 === n,
       visited = new Set(),
       cycles = [];
+    if (!complete) {
+      const partialCycles = [];
+      for (let start = 0; start < n; start++)
+        if (!visited.has(start)) {
+          let at = start,
+            vertices = [],
+            guard = 0;
+          do {
+            if (vertices.includes(at)) break;
+            vertices.push(at);
+            visited.add(at);
+            at = nextVertex(at);
+          } while (at !== start && guard++ < 2 * n);
+          const sum = vertices.reduce((s, i) => s + angles[i], 0);
+          partialCycles.push({ vertices, sum, targetRatio: sum / TAU });
+        }
+      return {
+        type: 'partial',
+        valid: false,
+        text: `partial gluing: ${pairs.length} of ${n / 2} pairs`,
+        cycles: partialCycles,
+      };
+    }
     function nextVertex(at) {
       const p = by.get(at);
       if (!p) return (at + 1) % n;

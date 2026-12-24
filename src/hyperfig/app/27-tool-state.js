@@ -199,6 +199,10 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (t !== tool && $('quantity')) {
+    $('quantity').value = '';
+    $('quantity').dispatchEvent(new Event('change', { bubbles: true }));
+  }
   if (
     figureEditingGroup &&
     t !== tool &&

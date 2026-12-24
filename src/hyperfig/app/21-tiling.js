@@ -193,7 +193,13 @@ function wrappedGeodesicResult(o) {
       o.mode === 'axis'
         ? axisFromWord(o.parents[1], o.word)
         : o.mode === 'matrixAxis'
-          ? GroupAction.axisFromMatrix(decodeIsometryTransform(o.matrix))
+          ? o.sourceGeo
+            ? {
+                geo: o.sourceGeo,
+                transform: decodeIsometryTransform(o.matrix),
+                length: o.sourceLength,
+              }
+            : GroupAction.axisFromMatrix(decodeIsometryTransform(o.matrix))
           : resolve(o.parents[0]);
   } catch (e) {
     return { kind: 'error', error: e.message };
@@ -214,7 +220,7 @@ function wrappedGeodesicResult(o) {
     error = '';
   for (let step = 0; step < cap; step++) {
     let polygon, piece, entry, exit;
-    if (o.mode === 'matrixAxis') {
+    if (o.mode === 'matrixAxis' || o.mode === 'axis') {
       // Pull the moving axis back into the fixed Dirichlet chart. Rebuilding a distant
       // polygon after dozens of compositions can collapse its vertices at |z|≈1.
       const inverse = ISO.inverse(T),
@@ -232,7 +238,7 @@ function wrappedGeodesicResult(o) {
         localForced,
         !!o.axisFallback
       );
-      if (piece) {
+      if (piece && !piece.vertex) {
         entry = ISO.apply(T, piece.entry);
         exit = ISO.apply(T, piece.exit);
       }
@@ -286,17 +292,24 @@ function wrappedGeodesicResult(o) {
     crossings.push({ side: piece.exitSide, partner: gen.target, index: gen.index, map: stepMap });
     T = ISO.compose(T, stepMap);
     const candidate = closureCandidate(base, pieces, T);
-    if (candidate.valid) return wrappedSuccess(o, pieces, crossings, T, candidate);
+    if (candidate.valid) {
+      const resultCandidate =
+        o.mode === 'axis' && Number.isFinite(source.length)
+          ? { ...candidate, closureTraceLength: candidate.traceLength, traceLength: source.length }
+          : candidate;
+      return wrappedSuccess(o, pieces, crossings, T, resultCandidate);
+    }
     forced = { point: exit, side: gen.target };
   }
-  if (o.mode === 'matrixAxis') return matrixAxisLiftResult(o, source);
+  if (o.mode === 'matrixAxis' && o.allowMatrixLiftFallback !== false)
+    return matrixAxisLiftResult(o, source);
   return {
     kind: 'wrapped',
     ok: false,
     closed: false,
     pieces,
     crossings,
-    error: error || `The geodesic did not close after ${cap} pieces.`,
+    error: `The geodesic did not close after ${pieces.length} pieces.${error ? ' ' + error : ''}`,
   };
 }
 function wrappedSuccess(o, pieces, crossings, closure, candidate) {
@@ -330,8 +343,9 @@ function wrappedSuccess(o, pieces, crossings, closure, candidate) {
     word: crossings.map((x) => x.index),
     length,
     traceLength: candidate.traceLength,
+    primitive: Math.abs(candidate.traceLength - candidate.pieceLength) > 1e-8,
     closure,
-    lengthError: Math.abs(length - candidate.traceLength),
+    lengthError: Math.abs(length - (candidate.closureTraceLength ?? candidate.traceLength)),
     label: o.word || '',
     showLength: o.showLength !== false,
     lifts: !!o.lifts,
@@ -368,10 +382,14 @@ function axisFromWord(domainId, input) {
   };
 }
 function parseGroupWord(domain, text) {
-  const tokens = String(text || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const input = String(text || '').trim(),
+    tokens = /\s/.test(input)
+      ? input.split(/\s+/).filter(Boolean)
+      : /^[A-Za-z]+$/.test(input)
+        ? [...input]
+        : input
+          ? [input]
+          : [];
   if (!tokens.length) throw Error('Enter a word in the generators.');
   let transform = ISO.identity(),
     signed = [];
