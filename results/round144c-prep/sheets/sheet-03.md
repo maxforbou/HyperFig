@@ -12,5 +12,5 @@
 | 1:02 | 3 | (brief pause) the band model, | Band model: same triangle fitted with all 172 construction samples on canvas | yes |
 | 1:04 | 3 | or the Klein model, at any time. | Klein model: same triangle fitted with all 220 construction samples on canvas | yes |
 | 1:06 | 3 | (no narration — finished figure) | Klein model: same triangle fitted with all 220 construction samples on canvas | yes |
-| 1:08 | 3 | (no narration — finished figure) | Klein model: same triangle fitted with all 220 construction samples on canvas | yes |
+| 1:08 | 4 | Bisectors, perpendiculars, circles, | Bisector, circle and horocycle construction gallery | yes |
 | 1:10 | 4 | Bisectors, perpendiculars, circles, | Bisector, circle and horocycle construction gallery | yes |

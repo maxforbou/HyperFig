@@ -17,13 +17,13 @@
     },
     {
       "id": 4,
-      "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
     },
     {
       "id": 5,
       "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestNarratedUnchanged": 0.0
     },
     {
       "id": 6,
@@ -37,8 +37,8 @@
     },
     {
       "id": 8,
-      "longestUnchanged": 0.0,
-      "longestNarratedUnchanged": 0.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 9,
@@ -64,28 +64,28 @@
       "time": 0,
       "scene": 1,
       "narration": "(no narration — scene lead-in)",
-      "picture": "Exact {7,3} tiling behind the HyperFig title",
+      "picture": "Exact {7,3} tiling visible in the full app at the opening",
       "yes": true
     },
     {
       "time": 2,
       "scene": 1,
       "narration": "HyperFig draws exact figures in the hyperbolic plane",
-      "picture": "Exact {7,3} tiling behind the HyperFig title",
+      "picture": "Exact {7,3} tiling visible in the full app at the opening",
       "yes": true
     },
     {
       "time": 4,
       "scene": 1,
       "narration": "HyperFig draws exact figures in the hyperbolic plane",
-      "picture": "Exact {7,3} tiling behind the HyperFig title",
+      "picture": "Exact {7,3} tiling visible in the full app at the opening",
       "yes": true
     },
     {
       "time": 6,
       "scene": 1,
       "narration": "(brief pause) HyperFig draws exact figures in the hyperbolic plane",
-      "picture": "Exact {7,3} tiling behind the HyperFig title",
+      "picture": "Exact {7,3} tiling visible in the full app at the opening",
       "yes": true
     },
     {
@@ -224,7 +224,7 @@
     {
       "time": 46,
       "scene": 2,
-      "narration": "Values can be typed exactly,",
+      "narration": "(brief pause) Values can be typed exactly,",
       "picture": "Whole measured triangle fitted before the exact-coordinate edit",
       "yes": true
     },
@@ -300,9 +300,9 @@
     },
     {
       "time": 68,
-      "scene": 3,
-      "narration": "(no narration — finished figure)",
-      "picture": "Klein model: same triangle fitted with all 220 construction samples on canvas",
+      "scene": 4,
+      "narration": "Bisectors, perpendiculars, circles,",
+      "picture": "Bisector, circle and horocycle construction gallery",
       "yes": true
     },
     {
@@ -315,28 +315,28 @@
     {
       "time": 72,
       "scene": 4,
-      "narration": "Bisectors, perpendiculars, circles,",
-      "picture": "Bisector, circle and horocycle construction gallery",
-      "yes": true
-    },
-    {
-      "time": 74,
-      "scene": 4,
       "narration": "hypercycles and horocycles",
       "picture": "Closer view of the hypercycle and horocycle in the construction gallery",
       "yes": true
     },
     {
-      "time": 76,
+      "time": 74,
       "scene": 4,
       "narration": "(brief pause) hypercycles and horocycles",
       "picture": "Closer view of the hypercycle and horocycle in the construction gallery",
       "yes": true
     },
     {
-      "time": 78,
+      "time": 76,
       "scene": 4,
       "narration": "are all one click.",
+      "picture": "Circle and horocycle tool options shown in turn",
+      "yes": true
+    },
+    {
+      "time": 78,
+      "scene": 4,
+      "narration": "(brief pause) are all one click.",
       "picture": "Circle and horocycle tool options shown in turn",
       "yes": true
     },
@@ -350,29 +350,29 @@
     {
       "time": 82,
       "scene": 4,
-      "narration": "(brief pause) are all one click.",
-      "picture": "Circle and horocycle tool options shown in turn",
+      "narration": "Isometries make linked copies:",
+      "picture": "Polygon selected; 2π/7 rotation and three copies ready",
       "yes": true
     },
     {
       "time": 84,
       "scene": 4,
-      "narration": "Isometries make linked copies:",
+      "narration": "(brief pause) Isometries make linked copies:",
       "picture": "Polygon selected; 2π/7 rotation and three copies ready",
       "yes": true
     },
     {
       "time": 86,
       "scene": 4,
-      "narration": "Isometries make linked copies:",
-      "picture": "Polygon selected; 2π/7 rotation and three copies ready",
+      "narration": "here, rotations by two pi over seven.",
+      "picture": "Three linked polygon copies at powers 1, 2 and 3, deselected and fitted on screen",
       "yes": true
     },
     {
       "time": 88,
       "scene": 4,
-      "narration": "here, rotations by two pi over seven.",
-      "picture": "Three linked polygon copies at powers 1, 2 and 3, deselected and fitted on screen",
+      "narration": "Alt-drag moves the whole plane by a hyperbolic translation.",
+      "picture": "Alt-drag moved the plane origin by 114.7 screen pixels",
       "yes": true
     },
     {
@@ -384,15 +384,15 @@
     },
     {
       "time": 92,
-      "scene": 4,
-      "narration": "Alt-drag moves the whole plane by a hyperbolic translation.",
-      "picture": "Alt-drag moved the plane origin by 114.7 screen pixels",
+      "scene": 5,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "III panel with three angle inputs and three derived side values",
       "yes": true
     },
     {
       "time": 94,
       "scene": 5,
-      "narration": "(no narration — scene lead-in)",
+      "narration": "Generalized triangles are given by three of their six quantities.",
       "picture": "III panel with three angle inputs and three derived side values",
       "yes": true
     },
@@ -406,22 +406,22 @@
     {
       "time": 98,
       "scene": 5,
-      "narration": "Generalized triangles are given by three of their six quantities.",
+      "narration": "(brief pause) Generalized triangles are given by three of their six quantities.",
       "picture": "III panel with three angle inputs and three derived side values",
       "yes": true
     },
     {
       "time": 100,
       "scene": 5,
-      "narration": "(brief pause) Generalized triangles are given by three of their six quantities.",
-      "picture": "III panel with three angle inputs and three derived side values",
+      "narration": "Here, an ordinary triangle from its three angles.",
+      "picture": "Ordinary III triangle solved from angles 0.7, 0.8 and 0.9",
       "yes": true
     },
     {
       "time": 102,
       "scene": 5,
-      "narration": "Here, an ordinary triangle from its three angles.",
-      "picture": "Ordinary III triangle solved from angles 0.7, 0.8 and 0.9",
+      "narration": "Replace a vertex by two ultraparallel sides,",
+      "picture": "IIU quadrilateral with one ultraparallel vertex",
       "yes": true
     },
     {
@@ -434,8 +434,8 @@
     {
       "time": 106,
       "scene": 5,
-      "narration": "Replace a vertex by two ultraparallel sides,",
-      "picture": "IIU quadrilateral with one ultraparallel vertex",
+      "narration": "and the triangle becomes a quadrilateral with two right angles;",
+      "picture": "Closer IIU view with both right-angle markers visible",
       "yes": true
     },
     {
@@ -448,56 +448,56 @@
     {
       "time": 110,
       "scene": 5,
-      "narration": "and the triangle becomes a quadrilateral with two right angles;",
-      "picture": "Closer IIU view with both right-angle markers visible",
+      "narration": "its common perpendicular is measured too.",
+      "picture": "Fitted IIU common perpendicular and its measurement visible",
       "yes": true
     },
     {
       "time": 112,
       "scene": 5,
-      "narration": "its common perpendicular is measured too.",
+      "narration": "(brief pause) its common perpendicular is measured too.",
       "picture": "Fitted IIU common perpendicular and its measurement visible",
       "yes": true
     },
     {
       "time": 114,
       "scene": 5,
-      "narration": "its common perpendicular is measured too.",
+      "narration": "(brief pause) its common perpendicular is measured too.",
       "picture": "Fitted IIU common perpendicular and its measurement visible",
       "yes": true
     },
     {
       "time": 116,
       "scene": 5,
-      "narration": "(brief pause) its common perpendicular is measured too.",
-      "picture": "Fitted IIU common perpendicular and its measurement visible",
+      "narration": "With three ultraparallel pairs, it is a right-angled hexagon.",
+      "picture": "UUU right-angled hexagon after toggling one input Angle then Distance",
       "yes": true
     },
     {
       "time": 118,
       "scene": 5,
-      "narration": "(brief pause) its common perpendicular is measured too.",
-      "picture": "Fitted IIU common perpendicular and its measurement visible",
+      "narration": "With three ultraparallel pairs, it is a right-angled hexagon.",
+      "picture": "UUU right-angled hexagon after toggling one input Angle then Distance",
       "yes": true
     },
     {
       "time": 120,
       "scene": 5,
-      "narration": "With three ultraparallel pairs, it is a right-angled hexagon.",
+      "narration": "(brief pause) With three ultraparallel pairs, it is a right-angled hexagon.",
       "picture": "UUU right-angled hexagon after toggling one input Angle then Distance",
       "yes": true
     },
     {
       "time": 122,
       "scene": 5,
-      "narration": "With three ultraparallel pairs, it is a right-angled hexagon.",
-      "picture": "UUU right-angled hexagon after toggling one input Angle then Distance",
+      "narration": "Crossed figures are supported as well.",
+      "picture": "Crossed IIU figure redrawn and immediately deselected",
       "yes": true
     },
     {
       "time": 124,
       "scene": 5,
-      "narration": "Crossed figures are supported as well.",
+      "narration": "(brief pause) Crossed figures are supported as well.",
       "picture": "Crossed IIU figure redrawn and immediately deselected",
       "yes": true
     },
@@ -525,36 +525,36 @@
     {
       "time": 132,
       "scene": 5,
-      "narration": "(brief pause) Crossed figures are supported as well.",
-      "picture": "Crossed IIU figure redrawn and immediately deselected",
-      "yes": true
-    },
-    {
-      "time": 134,
-      "scene": 5,
       "narration": "Each figure shows the identity used to solve it,",
       "picture": "HyperTrig visible; III with the first angle 0.7 entered",
       "yes": true
     },
     {
-      "time": 136,
+      "time": 134,
       "scene": 5,
       "narration": "(brief pause) Each figure shows the identity used to solve it,",
       "picture": "HyperTrig visible; III with the first angle 0.7 entered",
       "yes": true
     },
     {
-      "time": 138,
+      "time": 136,
       "scene": 5,
       "narration": "and the companion page, HyperTrig,",
       "picture": "HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008]",
       "yes": true
     },
     {
+      "time": 138,
+      "scene": 5,
+      "narration": "solves all of them on their own.",
+      "picture": "HyperTrig identities open=true, text=Identities used\nFigure: intersecting triangle\nSides are signed (spec 3b): for a side between vertices of the same type, ",
+      "yes": true
+    },
+    {
       "time": 140,
       "scene": 5,
-      "narration": "(brief pause) and the companion page, HyperTrig,",
-      "picture": "HyperTrig III values for the same angles 0.7, 0.8 and 0.9: [0.7,0.8,0.9,1.389924690912663,1.4859658008439776,1.5659932653286008]",
+      "narration": "(no narration — finished figure)",
+      "picture": "HyperTrig identities open=true, text=Identities used\nFigure: intersecting triangle\nSides are signed (spec 3b): for a side between vertices of the same type, ",
       "yes": true
     },
     {
@@ -566,16 +566,16 @@
     },
     {
       "time": 144,
-      "scene": 5,
-      "narration": "(no narration — finished figure)",
-      "picture": "HyperTrig identities open=true, text=Identities used\nFigure: intersecting triangle\nSides are signed (spec 3b): for a side between vertices of the same type, ",
+      "scene": 6,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "(2,3,7) tiling deselected, with no green selection outline",
       "yes": true
     },
     {
       "time": 146,
-      "scene": 5,
-      "narration": "(no narration — finished figure)",
-      "picture": "HyperTrig identities open=true, text=Identities used\nFigure: intersecting triangle\nSides are signed (spec 3b): for a side between vertices of the same type, ",
+      "scene": 6,
+      "narration": "Regular tessellations and triangle tilings are generated exactly.",
+      "picture": "(2,3,7) tiling deselected, with no green selection outline",
       "yes": true
     },
     {
@@ -588,7 +588,7 @@
     {
       "time": 150,
       "scene": 6,
-      "narration": "Regular tessellations and triangle tilings are generated exactly.",
+      "narration": "(brief pause) Regular tessellations and triangle tilings are generated exactly.",
       "picture": "(2,3,7) tiling deselected, with no green selection outline",
       "yes": true
     },
@@ -602,21 +602,21 @@
     {
       "time": 154,
       "scene": 6,
-      "narration": "(brief pause) Regular tessellations and triangle tilings are generated exactly.",
-      "picture": "(2,3,7) tiling deselected, with no green selection outline",
+      "narration": "The extent is a hyperbolic radius,",
+      "picture": "Hyperbolic-radius extent controls visible",
       "yes": true
     },
     {
       "time": 156,
       "scene": 6,
-      "narration": "(brief pause) Regular tessellations and triangle tilings are generated exactly.",
-      "picture": "(2,3,7) tiling deselected, with no green selection outline",
+      "narration": "(brief pause) The extent is a hyperbolic radius,",
+      "picture": "Hyperbolic-radius extent controls visible",
       "yes": true
     },
     {
       "time": 158,
       "scene": 6,
-      "narration": "The extent is a hyperbolic radius,",
+      "narration": "(brief pause) The extent is a hyperbolic radius,",
       "picture": "Hyperbolic-radius extent controls visible",
       "yes": true
     },
@@ -637,21 +637,21 @@
     {
       "time": 164,
       "scene": 6,
-      "narration": "(brief pause) The extent is a hyperbolic radius,",
-      "picture": "Hyperbolic-radius extent controls visible",
+      "narration": "so every tiling fills the same part of the disk;",
+      "picture": "Radius-2.5 triangle tiling placed with 57 polygons and deselected",
       "yes": true
     },
     {
       "time": 166,
       "scene": 6,
-      "narration": "so every tiling fills the same part of the disk;",
+      "narration": "(brief pause) so every tiling fills the same part of the disk;",
       "picture": "Radius-2.5 triangle tiling placed with 57 polygons and deselected",
       "yes": true
     },
     {
       "time": 168,
       "scene": 6,
-      "narration": "so every tiling fills the same part of the disk;",
+      "narration": "(brief pause) so every tiling fills the same part of the disk;",
       "picture": "Radius-2.5 triangle tiling placed with 57 polygons and deselected",
       "yes": true
     },
@@ -672,29 +672,29 @@
     {
       "time": 174,
       "scene": 6,
-      "narration": "(brief pause) so every tiling fills the same part of the disk;",
-      "picture": "Radius-2.5 triangle tiling placed with 57 polygons and deselected",
-      "yes": true
-    },
-    {
-      "time": 176,
-      "scene": 6,
       "narration": "or count layers of tiles instead.",
       "picture": "{5,4} tiling actually placed with 51 polygons in three coronas, normal style, no error",
       "yes": true
     },
     {
-      "time": 178,
+      "time": 176,
       "scene": 6,
       "narration": "(no narration — finished figure)",
       "picture": "{5,4} tiling actually placed with 51 polygons in three coronas, normal style, no error",
       "yes": true
     },
     {
+      "time": 178,
+      "scene": 7,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "Bolza octagon with lettered side pairings and no selection overlay",
+      "yes": true
+    },
+    {
       "time": 180,
-      "scene": 6,
-      "narration": "(no narration — finished figure)",
-      "picture": "{5,4} tiling actually placed with 51 polygons in three coronas, normal style, no error",
+      "scene": 7,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "Bolza octagon with lettered side pairings and no selection overlay",
       "yes": true
     },
     {
@@ -707,148 +707,148 @@
     {
       "time": 184,
       "scene": 7,
-      "narration": "(no narration — scene lead-in)",
+      "narration": "Group action builds surfaces from a fundamental domain.",
       "picture": "Bolza octagon with lettered side pairings and no selection overlay",
       "yes": true
     },
     {
       "time": 186,
       "scene": 7,
-      "narration": "(no narration — scene lead-in)",
+      "narration": "Group action builds surfaces from a fundamental domain.",
       "picture": "Bolza octagon with lettered side pairings and no selection overlay",
       "yes": true
     },
     {
       "time": 188,
       "scene": 7,
-      "narration": "Group action builds surfaces from a fundamental domain.",
-      "picture": "Bolza octagon with lettered side pairings and no selection overlay",
+      "narration": "Here is the Bolza surface: its octagon,",
+      "picture": "Closer view of the Bolza octagon and lettered paired sides",
       "yes": true
     },
     {
       "time": 190,
-      "scene": 7,
-      "narration": "Here is the Bolza surface: its octagon,",
-      "picture": "Closer view of the Bolza octagon and lettered paired sides",
-      "yes": true
-    },
-    {
-      "time": 192,
-      "scene": 7,
-      "narration": "Here is the Bolza surface: its octagon,",
-      "picture": "Closer view of the Bolza octagon and lettered paired sides",
-      "yes": true
-    },
-    {
-      "time": 194,
       "scene": 7,
       "narration": "the side pairings,",
       "picture": "Fitted letter labels a/a⁻¹ through d/d⁻¹; no numeric pair-ID labels",
       "yes": true
     },
     {
-      "time": 196,
+      "time": 192,
       "scene": 7,
       "narration": "(brief pause) the side pairings,",
       "picture": "Fitted letter labels a/a⁻¹ through d/d⁻¹; no numeric pair-ID labels",
       "yes": true
     },
     {
-      "time": 198,
+      "time": 194,
       "scene": 7,
       "narration": "and its twelve shortest closed geodesics.",
       "picture": "Twelve visible systoles, every length 3.0571418, deselected",
       "yes": true
     },
     {
+      "time": 196,
+      "scene": 7,
+      "narration": "(brief pause) and its twelve shortest closed geodesics.",
+      "picture": "Twelve visible systoles, every length 3.0571418, deselected",
+      "yes": true
+    },
+    {
+      "time": 198,
+      "scene": 7,
+      "narration": "The library also lists every quotient of a triangle group",
+      "picture": "Triangle-group quotient library shown over the finished systole figure",
+      "yes": true
+    },
+    {
       "time": 200,
-      "scene": 7,
-      "narration": "The library also lists every quotient of a triangle group",
-      "picture": "Triangle-group quotient library shown over the finished systole figure",
-      "yes": true
-    },
-    {
-      "time": 202,
-      "scene": 7,
-      "narration": "The library also lists every quotient of a triangle group",
-      "picture": "Triangle-group quotient library shown over the finished systole figure",
-      "yes": true
-    },
-    {
-      "time": 204,
       "scene": 7,
       "narration": "acting on surfaces of genus two to seven,",
       "picture": "Genus choices 2 through 7 from Conder’s tables shown in turn",
       "yes": true
     },
     {
-      "time": 206,
+      "time": 202,
       "scene": 7,
-      "narration": "from Marston Conder's tables.",
+      "narration": "acting on surfaces of genus two to seven,",
+      "picture": "Genus choices 2 through 7 from Conder’s tables shown in turn",
+      "yes": true
+    },
+    {
+      "time": 204,
+      "scene": 7,
+      "narration": "(brief pause) from Marston Conder's tables.",
       "picture": "Conder library closed again; clean Bolza systoles remain on screen",
       "yes": true
     },
     {
-      "time": 208,
+      "time": 206,
       "scene": 7,
       "narration": "Or glue your own polygon, side by side.",
       "picture": "Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels",
       "yes": true
     },
     {
-      "time": 210,
-      "scene": 7,
-      "narration": "(no narration — finished figure)",
-      "picture": "Custom octagon: one glued pair identified by a / a⁻¹, six unpaired sides, no selection or numeric 1 labels",
-      "yes": true
-    },
-    {
-      "time": 212,
+      "time": 208,
       "scene": 8,
       "narration": "(no narration — scene lead-in)",
       "picture": "Real TikZ export dialog with crop and margin options",
       "yes": true
     },
     {
-      "time": 214,
+      "time": 210,
+      "scene": 8,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "Real TikZ export dialog with crop and margin options",
+      "yes": true
+    },
+    {
+      "time": 212,
       "scene": 8,
       "narration": "Export the figure to TikZ for LaTeX,",
       "picture": "Real TikZ export dialog with crop and margin options",
+      "yes": true
+    },
+    {
+      "time": 214,
+      "scene": 8,
+      "narration": "with labels and marks at their printed size, or to SVG.",
+      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
       "yes": true
     },
     {
       "time": 216,
       "scene": 8,
-      "narration": "Export the figure to TikZ for LaTeX,",
-      "picture": "Real TikZ export dialog with crop and margin options",
+      "narration": "with labels and marks at their printed size, or to SVG.",
+      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
       "yes": true
     },
     {
       "time": 218,
-      "scene": 8,
-      "narration": "with labels and marks at their printed size, or to SVG.",
-      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
-      "yes": true
-    },
-    {
-      "time": 220,
-      "scene": 8,
-      "narration": "with labels and marks at their printed size, or to SVG.",
-      "picture": "Compiled TikZ PDF beside the actual exported SVG rendering",
-      "yes": true
-    },
-    {
-      "time": 222,
       "scene": 8,
       "narration": "The two-page trigonometry cheat sheet",
       "picture": "Cheat-sheet page one visible",
       "yes": true
     },
     {
-      "time": 224,
+      "time": 220,
       "scene": 8,
       "narration": "collects the laws for every generalized triangle.",
       "picture": "Cheat-sheet page two visible",
+      "yes": true
+    },
+    {
+      "time": 222,
+      "scene": 8,
+      "narration": "collects the laws for every generalized triangle.",
+      "picture": "Cheat-sheet page two visible",
+      "yes": true
+    },
+    {
+      "time": 224,
+      "scene": 9,
+      "narration": "(no narration — scene lead-in)",
+      "picture": "Freshly generated Round-146 Bolza systoles, clean and full-size for the ending",
       "yes": true
     },
     {
@@ -875,22 +875,15 @@
     {
       "time": 232,
       "scene": 9,
-      "narration": "(no narration — scene lead-in)",
+      "narration": "HyperFig is free and open source.",
       "picture": "Freshly generated Round-146 Bolza systoles, clean and full-size for the ending",
       "yes": true
     },
     {
       "time": 234,
       "scene": 9,
-      "narration": "HyperFig is free and open source.",
-      "picture": "Freshly generated Round-146 Bolza systoles, clean and full-size for the ending",
-      "yes": true
-    },
-    {
-      "time": 236,
-      "scene": 9,
-      "narration": "(brief pause) HyperFig is free and open source.",
-      "picture": "Freshly generated Round-146 Bolza systoles, clean and full-size for the ending",
+      "narration": "Links are below.",
+      "picture": "Repository link below a clean full-size frame of the finished Bolza figure",
       "yes": true
     }
   ]

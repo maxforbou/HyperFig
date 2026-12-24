@@ -13,4 +13,4 @@
 | 0:40 | 2 | drag a vertex, | Vertex dragged; all three interior angles, length and area update | yes |
 | 0:42 | 2 | and the angles, lengths and area follow. | Updated inward angle arcs, length and area visible after the drag | yes |
 | 0:44 | 2 | Values can be typed exactly, | Whole measured triangle fitted before the exact-coordinate edit | yes |
-| 0:46 | 2 | Values can be typed exactly, | Whole measured triangle fitted before the exact-coordinate edit | yes |
+| 0:46 | 2 | (brief pause) Values can be typed exactly, | Whole measured triangle fitted before the exact-coordinate edit | yes |

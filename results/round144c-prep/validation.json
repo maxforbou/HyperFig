@@ -1,16 +1,17 @@
 {
+  "appBaseline": "2914349c9edf73d851f03f8176f6cd8ed588b565",
   "video": {
     "codec_name": "h264",
     "width": 1920,
     "height": 1080,
     "r_frame_rate": "30/1"
   },
-  "duration": 237.925578,
+  "duration": 234.838639,
   "subtitleCues": 49,
-  "longestSubtitle": 4.052000000000021,
+  "longestSubtitle": 4.0519999999999925,
   "maxSubtitleLine": 42,
   "contactSheets": 10,
-  "frameRows": 119,
+  "frameRows": 118,
   "noFrames": 0,
   "scenes": [
     {
@@ -30,13 +31,13 @@
     },
     {
       "id": 4,
-      "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestUnchanged": 2.0,
+      "longestNarratedUnchanged": 2.0
     },
     {
       "id": 5,
       "longestUnchanged": 1.0,
-      "longestNarratedUnchanged": 1.0
+      "longestNarratedUnchanged": 0.0
     },
     {
       "id": 6,
@@ -50,8 +51,8 @@
     },
     {
       "id": 8,
-      "longestUnchanged": 0.0,
-      "longestNarratedUnchanged": 0.0
+      "longestUnchanged": 1.0,
+      "longestNarratedUnchanged": 1.0
     },
     {
       "id": 9,
@@ -59,5 +60,25 @@
       "longestNarratedUnchanged": 2.0
     }
   ],
+  "endpoint": {
+    "duration": 234.838639,
+    "first": {
+      "mean": 250.76210648148148,
+      "darkFraction": 0.07597222222222222,
+      "coverage": [
+        1.0,
+        0.9777777777777777
+      ]
+    },
+    "last": {
+      "mean": 239.6670138888889,
+      "darkFraction": 0.159375,
+      "coverage": [
+        1.0,
+        0.9888888888888889
+      ]
+    },
+    "ok": true
+  },
   "ok": true
 }
