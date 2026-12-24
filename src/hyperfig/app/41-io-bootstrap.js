@@ -659,7 +659,7 @@ function resolveExportCssColours(clone) {
   for (const style of clone.querySelectorAll('style'))
     style.textContent = resolve(style.textContent);
 }
-function exportSVG() {
+function exportSVG(background = exportPrefs.svgBackground || 'transparent') {
   render();
   refreshScreenTextBoxes();
   // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
@@ -753,6 +753,22 @@ function exportSVG() {
     clone.setAttribute('width', w);
     clone.setAttribute('height', h);
     clone.dataset.cropped = 'true';
+  }
+  if (background === 'white') {
+    const [x, y, width, height] = clone.getAttribute('viewBox').split(/\s+/).map(Number),
+      rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    for (const [name, value] of Object.entries({
+      x,
+      y,
+      width,
+      height,
+      fill: '#ffffff',
+      'data-export-background': '1',
+    }))
+      rect.setAttribute(name, String(value));
+    const defs = clone.querySelector('defs');
+    if (defs) defs.after(rect);
+    else clone.prepend(rect);
   }
   clone.setAttribute('data-generator', HYPERFIG_VERSION_LABEL);
   const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
@@ -871,7 +887,7 @@ async function exportPNG(scale = 1, background = 'transparent') {
   if (![1, 2, 4].includes(scale)) throw Error('PNG scale must be 1, 2 or 4');
   if (!['transparent', 'white'].includes(background))
     throw Error('PNG background must be transparent or white');
-  const source = exportSVG(),
+  const source = exportSVG('transparent'),
     url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
@@ -965,6 +981,7 @@ let exportPrefs = {
   boundary: appSettings.export.boundary,
   margin: appSettings.export.margin,
   svgMarginPx: appSettings.export.svgMarginPx,
+  svgBackground: appSettings.export.svgBackground || 'transparent',
 };
 try {
   const saved = JSON.parse(localStorage.getItem(EXPORT_PREFS_KEY) || 'null');
@@ -972,7 +989,9 @@ try {
 } catch (e) {}
 function saveExportPrefs() {
   try {
-    localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(exportPrefs));
+    const saved = { ...exportPrefs };
+    if (saved.svgBackground === 'transparent') delete saved.svgBackground;
+    localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(saved));
   } catch (e) {}
 }
 const TIKZ_PREFS_KEY = 'hyperfig.tikzExport';
@@ -1023,7 +1042,9 @@ function applyGlobalExportDefaults() {
     boundary: appSettings.export.boundary,
     margin: appSettings.export.margin,
     svgMarginPx: appSettings.export.svgMarginPx,
+    svgBackground: appSettings.export.svgBackground || 'transparent',
   };
+  $('svgBackground').value = exportPrefs.svgBackground;
   saveExportPrefs();
   try {
     localStorage.setItem(TIKZ_PREFS_KEY, JSON.stringify(tikzPrefs));
@@ -1722,6 +1743,11 @@ function bindUI() {
     exportPrefs.svgMarginPx = Math.max(0, Number(e.target.value) || 0);
     saveExportPrefs();
   };
+  $('svgBackground').value = exportPrefs.svgBackground;
+  $('svgBackground').onchange = (e) => {
+    exportPrefs.svgBackground = e.target.value === 'white' ? 'white' : 'transparent';
+    saveExportPrefs();
+  };
   $('tikzExportForm').addEventListener('submit', (e) => {
     e.preventDefault();
     downloadTikZ();
@@ -1891,6 +1917,7 @@ function bindUI() {
       prefExportBoundary: appSettings.export.boundary,
       prefExportMargin: appSettings.export.margin,
       prefSvgMargin: appSettings.export.svgMarginPx,
+      prefSvgBackground: appSettings.export.svgBackground || 'transparent',
       latexPreamble: appSettings.latex.preamble,
       latexMacros: appSettings.latex.macros,
     })) {
@@ -1937,6 +1964,8 @@ function bindUI() {
       margin: $('prefExportMargin').value,
       svgMarginPx: Math.max(0, Number($('prefSvgMargin').value) || 0),
     };
+    if ($('prefSvgBackground').value === 'white') appSettings.export.svgBackground = 'white';
+    else delete appSettings.export.svgBackground;
     appSettings.latex = { preamble: $('latexPreamble').value, macros: $('latexMacros').value };
     applyGlobalExportDefaults();
     saveAppSettings();
@@ -1965,6 +1994,7 @@ function bindUI() {
     'prefExportBoundary',
     'prefExportMargin',
     'prefSvgMargin',
+    'prefSvgBackground',
     'latexPreamble',
     'latexMacros',
   ])

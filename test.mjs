@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -38322,6 +38323,180 @@ test('rendered TikZ geometry matches main in all four models', () => {
     comparison.status === 0,
     'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
   );
+});
+
+test('Round 150 SVG white background is exact, editable and persistent without changing defaults', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await round104SettleView(page);
+    const baseline = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      state.view.model = 'disk';
+      state.styles = clonePreset('paper');
+      state.theme = 'light';
+      const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+        b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+      newObject('geodesic', { parents: [a.id, b.id] });
+      syncUI();
+      render();
+      exportPrefs.svgBackground = 'transparent';
+      return { svg: exportSVG(), settings: JSON.stringify(defaultAppSettings()) };
+    });
+    assert(
+      createHash('sha256').update(baseline.svg).digest('hex') ===
+        'af7ca7d220a18c16bf6b7f5642e117a3803bfcec13ca5b46e235bb988dd9a980',
+      'Transparent remains byte-identical to main: ' +
+        createHash('sha256').update(baseline.svg).digest('hex')
+    );
+    assert(
+      createHash('sha256').update(baseline.settings).digest('hex') ===
+        '0a104bd87a149eb4edb95b3a17eb85fe9d2bf0ee18a6fe57c0e1231de949a235',
+      'default persistent settings remain byte-identical to main'
+    );
+    for (const model of ['disk', 'halfplane', 'band', 'klein'])
+      for (const preset of ['paper', 'plain'])
+        for (const theme of ['light', 'dark']) {
+          const report = await page.evaluate(
+            ({ model, preset, theme }) => {
+              state.objects = [];
+              state.nextId = 1;
+              state.view.model = model;
+              state.styles = clonePreset(preset);
+              state.theme = theme;
+              const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+                b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+              newObject('geodesic', { parents: [a.id, b.id] });
+              exportPrefs.boundary = model !== 'disk';
+              exportPrefs.svgMarginPx = 7;
+              exportPrefs.svgBackground = 'transparent';
+              syncUI();
+              render();
+              const transparent = exportSVG();
+              exportPrefs.svgBackground = 'white';
+              const white = exportSVG(),
+                doc = new DOMParser().parseFromString(white, 'image/svg+xml'),
+                rect = doc.querySelector('[data-export-background]'),
+                defs = doc.querySelector('defs');
+              return {
+                transparent,
+                white,
+                viewBox: doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),
+                count: doc.querySelectorAll('[data-export-background]').length,
+                firstAfterDefs: defs?.nextElementSibling === rect,
+                rect: rect && {
+                  x: Number(rect.getAttribute('x')),
+                  y: Number(rect.getAttribute('y')),
+                  width: Number(rect.getAttribute('width')),
+                  height: Number(rect.getAttribute('height')),
+                  fill: rect.getAttribute('fill'),
+                },
+              };
+            },
+            { model, preset, theme }
+          );
+          const label = `${model}/${preset}/${theme}`;
+          assert(!report.transparent.includes('data-export-background'), label + ' transparent');
+          assert(report.count === 1 && report.firstAfterDefs, label + ' one rect after defs');
+          assert(
+            JSON.stringify(report.rect) ===
+              JSON.stringify({
+                x: report.viewBox[0],
+                y: report.viewBox[1],
+                width: report.viewBox[2],
+                height: report.viewBox[3],
+                fill: '#ffffff',
+              }),
+            label +
+              ' rect matches final viewBox: ' +
+              JSON.stringify({ rect: report.rect, viewBox: report.viewBox })
+          );
+        }
+    const roundTrip = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+        b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+      newObject('geodesic', { parents: [a.id, b.id] });
+      exportPrefs.svgBackground = 'white';
+      const before = saveText(),
+        count = state.objects.length,
+        svg = exportEditableSVG();
+      openSceneText(svg, 'editable.svg');
+      return { before, after: saveText(), count, afterCount: state.objects.length };
+    });
+    assert(
+      roundTrip.before === roundTrip.after && roundTrip.count === roundTrip.afterCount,
+      'editable White SVG loads exactly the original scene without a rect object'
+    );
+    await page.click('#tab-settings');
+    await page.selectOption('#svgBackground', 'white');
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    assert(
+      (await page.locator('#svgBackground').inputValue()) === 'white' &&
+        (await page.evaluate(() => exportPrefs.svgBackground)) === 'white',
+      'SVG background persists across reload'
+    );
+    await page.selectOption('#prefSvgBackground', 'white');
+    await page.evaluate(() => {
+      window.__settingsJson = '';
+      window.__oldSaveText = io.saveText;
+      io.saveText = (name, text) => {
+        window.__settingsJson = text;
+      };
+    });
+    await page.click('#exportAppSettings');
+    await page.evaluate(() => {
+      io.saveText = window.__oldSaveText;
+      appSettings.export.svgBackground = 'transparent';
+      exportPrefs.svgBackground = 'transparent';
+      io.openText = (accept, callback) => callback(window.__settingsJson);
+    });
+    await page.click('#importAppSettings');
+    const imported = await page.evaluate(() => ({
+      persistent: appSettings.export.svgBackground,
+      current: exportPrefs.svgBackground,
+      control: document.getElementById('svgBackground').value,
+      prefControl: document.getElementById('prefSvgBackground').value,
+    }));
+    assert(
+      imported.persistent === 'white' &&
+        imported.current === 'white' &&
+        imported.control === 'white' &&
+        imported.prefControl === 'white',
+      'settings export/import carries White through both preference stores and controls: ' +
+        JSON.stringify(imported)
+    );
+    const png = await page.evaluate(async () => {
+      exportPrefs.svgBackground = 'white';
+      const pixel = async (background) => {
+        const result = await exportPNG(1, background),
+          bitmap = await createImageBitmap(result.blob),
+          canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        return { background: result.background, rgba: [...ctx.getImageData(0, 0, 1, 1).data] };
+      };
+      return { transparent: await pixel('transparent'), white: await pixel('white') };
+    });
+    assert(
+      png.transparent.background === 'transparent' && png.transparent.rgba[3] === 0,
+      'PNG transparent choice is independent of SVG White: ' + JSON.stringify(png.transparent)
+    );
+    assert(
+      png.white.background === 'white' &&
+        png.white.rgba.slice(0, 3).every((v) => v === 255) &&
+        png.white.rgba[3] === 255,
+      'PNG White choice still paints white: ' + JSON.stringify(png.white)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
 });
 
 test('Round 148 exported SVG resolves all CSS colours in every model, preset and theme', async () => {
