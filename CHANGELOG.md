@@ -8,6 +8,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Browser regression tests now wait for the exact edit-mode, preview, disclosure and panel-text states they assert, with bounded timeouts that report the last observed state instead of relying on render timing.
 - Standalone SVG exports resolve every CSS variable to a concrete colour, including the model boundary and ideal-point fills in every model, preset and theme.
 - HyperTrig angle labels sit inside their angles on the bisector just beyond the arc, at normal size with inline π fractions on canvas, SVG and TikZ. Invalid vertex-cycle reports no longer name a surface: sums above 2π are identified explicitly, and smaller non-cone sums retain the 2π/k requirement. The crossed-UUU cheat-sheet figure and all figure PDFs are rebuilt from their sources.
 - Dark mode now uses light screen ink while exports retain their light palette. SVG and PNG exports include grid and labels without browser confirmation dialogs. Ideal-point labels remain finite in half-plane and band exports. Small-coordinate geodesics and angle calculations are more stable.

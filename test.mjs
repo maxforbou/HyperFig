@@ -167,6 +167,19 @@ async function waitForInteraction(page) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
 }
+async function waitForState(page, fn, arg, message, observed = fn, timeout = 10000) {
+  try {
+    return await page.waitForFunction(fn, arg, { timeout });
+  } catch (error) {
+    let last;
+    try {
+      last = await page.evaluate(observed, arg);
+    } catch (observationError) {
+      last = { observationError: observationError.message };
+    }
+    throw Error(`${message}: last observed ${JSON.stringify(last)}`, { cause: error });
+  }
+}
 async function round104WaitForRender(page) {
   await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
 }
@@ -26896,9 +26909,15 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     const preview = async (name, id) => {
       await round115Cursor(page, id);
       // round115Cursor waits for the app's render, then the next animation frame; do not impose a shorter wall-clock timeout.
-      assert(
-        await page.locator(`[data-preview="${name}"]`).count(),
-        name + ' has a live preview after the render'
+      await waitForState(
+        page,
+        (name) => document.querySelectorAll(`[data-preview="${name}"]`).length > 0,
+        name,
+        name + ' has a live preview after the render',
+        (name) => ({
+          preview: name,
+          count: document.querySelectorAll(`[data-preview="${name}"]`).length,
+        })
       );
       assert(
         (await page.evaluate(() => state.objects.length)) === before,
@@ -26934,15 +26953,13 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     await round115Cursor(page, ids.b);
     // Wait for the preview element (the state under test), not for one particular frame:
     // on a loaded CI runner the scheduled render can land a frame later.
-    const isometryPreview = await page
-      .locator('[data-preview="isometry-axis"]')
-      .first()
-      .waitFor({ state: 'attached', timeout: 3000 })
-      .then(
-        () => true,
-        () => false
-      );
-    assert(isometryPreview, 'isometry preview appears after the pointer move');
+    await waitForState(
+      page,
+      () => document.querySelectorAll('[data-preview="isometry-axis"]').length > 0,
+      null,
+      'isometry preview appears after the pointer move',
+      () => ({ count: document.querySelectorAll('[data-preview="isometry-axis"]').length })
+    );
     assert(
       (await page.evaluate(() => state.objects.length)) === before,
       'isometry preview adds no objects'
@@ -28416,15 +28433,19 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     let p = await round119ObjectPoint(page, setup.spine, 20);
     await page.mouse.dblclick(p.x, p.y);
     await waitForInteraction(page);
-    assert(
-      await page.evaluate(
-        (setup) =>
-          figureEditingGroup === setup.group &&
-          document.querySelectorAll('[data-edit-handle]').length >= setup.points &&
-          setup.points > 8,
-        setup
-      ),
-      'double-click reveals every defining point as a canvas-only handle'
+    await waitForState(
+      page,
+      (setup) =>
+        figureEditingGroup === setup.group &&
+        document.querySelectorAll('[data-edit-handle]').length >= setup.points &&
+        setup.points > 8,
+      setup,
+      'double-click reveals every defining point as a canvas-only handle',
+      (setup) => ({
+        figureEditingGroup,
+        handles: document.querySelectorAll('[data-edit-handle]').length,
+        required: setup.points,
+      })
     );
     assert(
       await page.evaluate(
@@ -29332,9 +29353,12 @@ for (const model of ['disk', 'klein'])
       const p = await round122ObjectPoint(page, fixture.member, 20);
       await page.mouse.dblclick(p.x, p.y);
       await waitForInteraction(page);
-      assert(
-        await page.evaluate((id) => figureEditingGroup === id, fixture.source),
-        'point-edit mode is active'
+      await waitForState(
+        page,
+        (id) => figureEditingGroup === id,
+        fixture.source,
+        'point-edit mode is active',
+        () => ({ figureEditingGroup })
       );
       await page.click('button.tool[data-tool="reflect"]');
       await round122ClickObject(page, fixture.member, 20);
@@ -29362,10 +29386,19 @@ for (const model of ['disk', 'klein'])
 
 async function round122PreviewCheck(page, name, before) {
   await waitForInteraction(page);
-  assert((await page.locator('[data-preview]').count()) > 0, name + ' has a live ghost');
-  assert(
-    (await page.locator(`[data-preview="${name}"]`).count()) > 0,
-    name + ' uses its own preview'
+  await waitForState(
+    page,
+    () => document.querySelectorAll('[data-preview]').length > 0,
+    null,
+    name + ' has a live ghost',
+    () => ({ count: document.querySelectorAll('[data-preview]').length })
+  );
+  await waitForState(
+    page,
+    (name) => document.querySelectorAll(`[data-preview="${name}"]`).length > 0,
+    name,
+    name + ' uses its own preview',
+    (name) => ({ count: document.querySelectorAll(`[data-preview="${name}"]`).length })
   );
   const after = await page.evaluate(() => ({
     objects: state.objects.length,
@@ -29484,9 +29517,12 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
     await round122ClickObject(page, grouped.member, 20);
     await round122HoverObject(page, grouped.axis, 24);
     await waitForInteraction(page);
-    assert(
-      (await page.locator('[data-preview="reflect"]').count()) >= grouped.visibleGeometry,
-      'a grouped Reflection preview mirrors each drawable member'
+    await waitForState(
+      page,
+      (minimum) => document.querySelectorAll('[data-preview="reflect"]').length >= minimum,
+      grouped.visibleGeometry,
+      'a grouped Reflection preview mirrors each drawable member',
+      () => ({ count: document.querySelectorAll('[data-preview="reflect"]').length })
     );
     await round122PreviewCheck(page, 'reflect', before);
     await page.keyboard.press('Escape');
@@ -29564,23 +29600,32 @@ test('Round 122 Objects disclosures toggle by click, Enter and Space and reset w
     await page.keyboard.press('Control+g');
     await page.click('#tab-objects');
     const summary = page.locator('#objectList details.obj-group > summary').first();
-    const state = () => summary.evaluate((node) => node.parentElement.open);
-    assert(await state(), 'new group starts expanded');
+    const state = (expected, message) =>
+      waitForState(
+        page,
+        (expected) =>
+          document.querySelector('#objectList details.obj-group > summary')?.parentElement.open ===
+          expected,
+        expected,
+        message,
+        () => document.querySelector('#objectList details.obj-group > summary')?.parentElement.open
+      );
+    await state(true, 'new group starts expanded');
     await summary.click({ position: { x: 8, y: 8 } });
-    assert(!(await state()), 'mouse click collapses');
+    await state(false, 'mouse click collapses');
     await summary.focus();
     await page.keyboard.press('Enter');
-    assert(await state(), 'Enter expands');
+    await state(true, 'Enter expands');
     await page.keyboard.press('Space');
-    assert(!(await state()), 'Space collapses');
+    await state(false, 'Space collapses');
     await page.evaluate(() => updateObjectList());
-    assert(!(await state()), 'collapsed state survives rendering the current scene');
+    await state(false, 'collapsed state survives rendering the current scene');
     const saved = await page.evaluate(() => saveText());
     await page.evaluate((scene) => loadScene(scene), saved);
     await page.click('#tab-objects');
-    assert(await state(), 'reset map starts reopened after scene load');
+    await state(true, 'reset map starts reopened after scene load');
     await summary.click({ position: { x: 8, y: 8 } });
-    assert(!(await state()), 'the newly loaded disclosure is also clickable');
+    await state(false, 'the newly loaded disclosure is also clickable');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
@@ -29630,8 +29675,17 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
     );
     await page.locator('[data-ctx="polygon-all-angles"]').click();
     await page.click('#tab-measurements');
+    await waitForState(
+      page,
+      () => document.querySelectorAll('#measureList .mrow').length === 4,
+      null,
+      'two labelled-point distance plus three polygon angles',
+      () => ({
+        count: document.querySelectorAll('#measureList .mrow').length,
+        text: document.getElementById('measureList').textContent,
+      })
+    );
     const rows = page.locator('#measureList .mrow');
-    assert((await rows.count()) === 4, 'two labelled-point distance plus three polygon angles');
     const measures = await page.evaluate(
       (polygon) =>
         state.objects
@@ -29673,18 +29727,23 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
       await page.click('#tab-measurements');
       await page.locator(`[data-measure="${m.id}"]`).click({ position: { x: 8, y: 8 } });
       await waitForInteraction(page);
-      const highlighted = await page.evaluate(
+      await waitForState(
+        page,
+        ({ id, vertex }) =>
+          selected.size === 1 &&
+          selected.has(id) &&
+          !!document.querySelector(
+            `[data-highlight-for="${vertex}"] [data-highlight-kind="point-halo"]`
+          ),
+        { id: m.id, vertex: m.parents[1] },
+        'each selected row highlights its own vertex',
         ({ id, vertex }) => ({
           selection: [...selected],
+          expected: id,
           halo: !!document.querySelector(
             `[data-highlight-for="${vertex}"] [data-highlight-kind="point-halo"]`
           ),
-        }),
-        { id: m.id, vertex: m.parents[1] }
-      );
-      assert(
-        highlighted.selection.length === 1 && highlighted.selection[0] === m.id && highlighted.halo,
-        'each selected row highlights its own vertex: ' + JSON.stringify(highlighted)
+        })
       );
       const expectedIndex = await page.evaluate(
         ({ polygon, parents }) => objectById(polygon).parents.indexOf(parents[1]),
@@ -30956,11 +31015,16 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       centre
     );
     await page.click('#tab-objects');
-    assert(
-      (await page
-        .locator(`#objectList .obj[data-id="${singleTranslation}"] .name`)
-        .textContent()) === 'B′ — translation along h by 0.8',
-      'the translation uses the mirror label and ordinary numeric display'
+    await waitForState(
+      page,
+      ({ id, expected }) =>
+        document.querySelector(`#objectList .obj[data-id="${id}"] .name`)?.textContent === expected,
+      { id: singleTranslation, expected: 'B′ — translation along h by 0.8' },
+      'the translation uses the mirror label and ordinary numeric display',
+      ({ id }) => ({
+        text: document.querySelector(`#objectList .obj[data-id="${id}"] .name`)?.textContent,
+        objects: document.getElementById('objectList').textContent,
+      })
     );
     await page.click('button.tool[data-tool="newIsometry"]');
     await round122ClickObject(page, mirror, 24);
@@ -30984,6 +31048,21 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       setup.source
     );
     await page.click('#tab-objects');
+    await waitForState(
+      page,
+      () => {
+        const texts = [...document.querySelectorAll('#objectList .obj-group summary')].map(
+          (e) => e.textContent
+        );
+        return ['Stick figure′ — T', 'Stick figure″ — T²'].every((expected) =>
+          texts.some((text) => text.includes(expected))
+        );
+      },
+      null,
+      'saved-isometry names and powers distinguish its copies',
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].map((e) => e.textContent)
+    );
     const savedCopies = await page.locator('#objectList .obj-group summary').allTextContents();
     for (const expected of ['Stick figure′ — T', 'Stick figure″ — T²'])
       assert(
@@ -30995,10 +31074,16 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     await isoName.press('Tab');
     await waitForInteraction(page);
     await page.click('#tab-objects');
-    const renamedIso = await page.locator('#objectList .obj-group summary').allTextContents();
-    assert(
-      renamedIso.some((text) => text.includes('Stick figure″ — U²')),
-      'renaming a saved isometry updates its powered-copy descriptions'
+    await waitForState(
+      page,
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].some((e) =>
+          e.textContent.includes('Stick figure″ — U²')
+        ),
+      null,
+      'renaming a saved isometry updates its powered-copy descriptions',
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].map((e) => e.textContent)
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
