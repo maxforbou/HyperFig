@@ -147,8 +147,6 @@ function initialState() {
     layers: [{ name: 'Layer 1', visible: true, locked: false }],
     styles: stylesForNewFigure(),
     view: { model: appSettings.model, cx: 0, cy: 0, scale: 300 },
-    grid: 'none',
-    gridStep: 0.25,
     snap: appSettings.snap,
     angleSnap: 0,
     decimals: appSettings.decimals,

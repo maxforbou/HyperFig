@@ -523,14 +523,12 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <section class="tabpanel" role="tabpanel" id="panel-isometries" aria-labelledby="tab-isometries" tabindex="0" data-panel="isometries"><h2>Isometries</h2><div id="isometryList" class="isometry-list"></div><button id="addIsometry" class="wide">New isometry</button><p class="small">Hover a row to preview it on the selected objects. Images stay linked to their defining isometry.</p></section>
   <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" data-panel="settings"><h2>Settings</h2>
-   <div class="row"><label for="gridSelect">Grid</label><select id="gridSelect"><option value="none">none</option><option value="euclidean">Euclidean</option><option value="hyperbolic">hyperbolic</option></select></div>
-   <div class="row"><label for="gridStep">Grid spacing</label><input id="gridStep" type="text" value="0.25"></div>
    <div class="row"><label for="angleSnap">Angle snap (degrees)</label><input id="angleSnap" type="text" value="0"></div>
    <div class="row"><label for="decimals">Readout decimals</label><input id="decimals" type="number" min="0" max="12" value="2"></div>
    <div class="row"><label for="angleUnit">Angle units</label><select id="angleUnit"><option value="radians">Radians</option><option value="degrees">Degrees</option><option value="pi">Multiples of π</option></select></div>
    <div class="row"><label for="valueLabels">Measurement values</label><select id="valueLabels"><option value="decimal">decimal</option><option value="exact">exact when possible</option></select></div>
    <h2>Parameters</h2><div id="parameters"></div><div class="row"><button id="addParameter">Add parameter</button><button id="framesBtn">Export frames</button></div>
-   <h3>Export and print</h3><div class="row"><label for="exportBoundary"><input id="exportBoundary" type="checkbox" checked> Draw model boundary</label></div><div class="row"><label for="svgMargin">Crop margin (px)</label><input id="svgMargin" type="number" min="0" step="1" value="18.9"></div><div class="row"><label for="svgBackground">Background</label><select id="svgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
+   <h3>Export and print</h3><div class="row"><label for="exportBoundary"><input id="exportBoundary" type="checkbox" checked> Draw model boundary</label></div><div class="row"><label for="svgMargin">Crop margin (px)</label><input id="svgMargin" type="number" min="0" step="1" value="18.9"></div><div class="row"><label for="svgBackground">SVG background</label><select id="svgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
    <h3>Persistent settings</h3><p class="small">These defaults apply to new figures, not to objects or styles in the current scene. They are stored separately in localStorage.</p>
    <h4>LaTeX</h4><div class="row"><label for="latexPreamble">Extra preamble</label><textarea id="latexPreamble" rows="2" spellcheck="false" placeholder="\usepackage{amssymb}"></textarea></div><div class="row"><label for="latexMacros">Macros</label><textarea id="latexMacros" rows="4" spellcheck="false" placeholder="\newcommand{\Lsys}{L_{\mathrm{sys}}}"></textarea></div>
    <p class="small">Packages affect only standalone and beamer exports; KaTeX cannot load them. Macros are used in labels and exports. The scene keeps its own copies and overrides global macros.</p><div class="small" id="latexMacroWarning" role="status"></div>
@@ -541,7 +539,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <h4>Default styles</h4><div class="row"><label for="prefPointSize">Point size</label><input id="prefPointSize" type="number" min="0.5" max="20" step="0.5"></div><div class="row"><label for="prefPointShape">Point shape</label><select id="prefPointShape"></select></div><div class="row"><label for="prefWidth">Line width (pt)</label><input id="prefWidth" type="number" min="0.2" max="8" step="0.1"></div><div class="row"><label for="prefLabelSize">Label size (px)</label><input id="prefLabelSize" type="number" min="6" max="50" step="1"></div>
    <div class="row"><label for="prefMainColour">Main colour</label><input id="prefMainColour" value="black" spellcheck="false"></div><div class="row"><label for="prefAccentColour">Accent colour</label><input id="prefAccentColour" value="blue" spellcheck="false"></div><div class="row"><label for="prefMeasureColour">Measurement colour</label><input id="prefMeasureColour" value="red!70!black" spellcheck="false"></div>
    <h4>Export defaults</h4><div class="row"><label for="prefExportOutput">Format</label><select id="prefExportOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></div><div class="row"><label for="prefExportMacros">Macros</label><select id="prefExportMacros"><option value="inline">inline</option><option value="sty">separate hyperfig.sty</option></select></div><div class="row"><label for="prefExportSize">Size</label><select id="prefExportSize"><option value="natural">natural</option><option value="width">fixed width</option></select></div><div class="row"><label for="prefExportWidth">Width</label><input id="prefExportWidth" value="0.6\textwidth" spellcheck="false"></div>
-   <div class="row"><label for="prefExportBoundary"><input id="prefExportBoundary" type="checkbox"> Draw boundary</label></div><div class="row"><label for="prefExportMargin">Crop margin</label><input id="prefExportMargin" value="2mm" spellcheck="false"></div><div class="row"><label for="prefSvgMargin">SVG margin (px)</label><input id="prefSvgMargin" type="number" min="0" step="0.1"></div><div class="row"><label for="prefSvgBackground">Background</label><select id="prefSvgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
+   <div class="row"><label for="prefExportBoundary"><input id="prefExportBoundary" type="checkbox"> Draw boundary</label></div><div class="row"><label for="prefExportMargin">Crop margin</label><input id="prefExportMargin" value="2mm" spellcheck="false"></div><div class="row"><label for="prefSvgMargin">SVG margin (px)</label><input id="prefSvgMargin" type="number" min="0" step="0.1"></div><div class="row"><label for="prefSvgBackground">SVG background</label><select id="prefSvgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
    <div class="row"><button id="resetAppSettings">Reset to defaults</button><button id="exportAppSettings">Export settings (JSON)</button><button id="importAppSettings">Import settings</button></div>
   </section>
  </div>
@@ -831,16 +829,7 @@ function autosaveSceneIsMeaningful(record) {
     )
       return true;
     const fresh = initialState(),
-      keys = [
-        'activeLayer',
-        'layers',
-        'styles',
-        'grid',
-        'gridStep',
-        'angleUnit',
-        'valueLabels',
-        'theme',
-      ];
+      keys = ['activeLayer', 'layers', 'styles', 'angleUnit', 'valueLabels', 'theme'];
     return keys.some(
       (k) => JSON.stringify(data[k] === undefined ? fresh[k] : data[k]) !== JSON.stringify(fresh[k])
     );
@@ -16098,8 +16087,6 @@ function initialState() {
     layers: [{ name: 'Layer 1', visible: true, locked: false }],
     styles: stylesForNewFigure(),
     view: { model: appSettings.model, cx: 0, cy: 0, scale: 300 },
-    grid: 'none',
-    gridStep: 0.25,
     snap: appSettings.snap,
     angleSnap: 0,
     decimals: appSettings.decimals,
@@ -24386,66 +24373,6 @@ function addText(o, parent, p, text, measure = false, isObjectLabel = false) {
     );
   t.textContent = text;
 }
-function renderGrid(parent) {
-  if (state.grid === 'none') return;
-  const gridStep = objectNumber(state.gridStep);
-  if (!(gridStep > 0 && Number.isFinite(gridStep))) return;
-  const { w, h } = size();
-  if (state.grid === 'euclidean') {
-    const step = gridStep * state.view.scale;
-    if (step < 4) return;
-    const cx = w / 2 - state.view.cx * state.view.scale,
-      cy = h / 2 + state.view.cy * state.view.scale;
-    for (let x = cx % step; x < w; x += step)
-      el(
-        'line',
-        {
-          x1: x,
-          y1: 0,
-          x2: x,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-    for (let y = cy % step; y < h; y += step)
-      el(
-        'line',
-        {
-          x1: 0,
-          y1: y,
-          x2: w,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-  } else {
-    const g = el(
-      'g',
-      {
-        stroke: 'var(--line)',
-        'stroke-width': 0.6,
-        fill: 'none',
-        'data-grid': '1',
-        'clip-path': 'url(#modelClip)',
-      },
-      parent
-    );
-    for (let k = 1; k < 16; k++) {
-      const r = H.hyperbolicCircle(H.C(), k * gridStep);
-      el('path', { d: pathD(H.sampleCircle(r.center, r.radius)) }, g);
-    }
-    for (let k = 0; k < 16; k++) {
-      const u = H.rot(H.C(1, 0), (k * Math.PI) / 16);
-      el('path', { d: pathD(H.sampleGeodesic(H.geodesicFromPoints(u, H.neg(u)))) }, g);
-    }
-  }
-}
 // ---- Exported text: typeset boxes leave the app as glyph runs, not as foreignObject (a viewer with neither KaTeX
 // nor the fonts still shows them). Each box is typeset off-screen once, its glyph positions are read from the DOM,
 // and written as <text> runs; the KaTeX font faces the runs use travel with the file, inlined as data URLs.
@@ -24652,10 +24579,6 @@ function schedule() {
 function syncUI() {
   document.documentElement.dataset.theme = state.theme;
   syncHeader();
-  $('gridSelect').value = state.grid;
-  $('gridStep').value = H.pretty(
-    typeof state.gridStep === 'number' ? numberExpr(state.gridStep) : state.gridStep
-  );
   updateSnapButton();
   $('angleSnap').value = H.pretty(
     typeof state.angleSnap === 'number' ? numberExpr(state.angleSnap) : state.angleSnap
@@ -32827,18 +32750,6 @@ function snapPoint(z, exclude = null, disable = false) {
     best = H.unit(z);
     on = 'boundary';
   }
-  if (state.grid === 'euclidean') {
-    const step = objectNumber(state.gridStep),
-      q = modelPoint(best),
-      rounded = H.C(Math.round(q.x / step) * step, Math.round(q.y / step) * step),
-      candidate =
-        state.view.model === 'disk'
-          ? rounded
-          : state.view.model === 'band'
-            ? H.fromBand(rounded)
-            : H.fromUhp(rounded);
-    if (H.abs(H.sub(candidate, z)) < bd) best = candidate;
-  }
   return { z: best, on };
 }
 function segmentIntersection(a, b, c, d) {
@@ -34637,8 +34548,6 @@ const EXPORT_QUANTITY_KEYS = [
   'figureSize',
 ];
 function validateSceneForExport() {
-  if (state.gridStep !== undefined && state.gridStep !== null)
-    validateScalarInput(state.gridStep, 'Grid spacing');
   for (const o of state.objects) {
     for (const key of EXPORT_QUANTITY_KEYS)
       if (o[key] !== undefined && o[key] !== null) validateScalarInput(o[key], isoObjectName(o));
@@ -35774,6 +35683,8 @@ function loadScene(text) {
   activeFileName = null;
   hideAutosaveBanner();
   const data = JSON.parse(text);
+  delete data.grid;
+  delete data.gridStep;
   if (data.version !== 1 || !Array.isArray(data.objects)) throw Error('Not a HyperFig v1 scene');
   if (data.format !== undefined) data.format = 'HyperFig';
   if (data.app !== undefined) data.app = 'HyperFig';
@@ -36389,10 +36300,6 @@ function bindUI() {
     syncHeader();
   });
   $('sceneName').addEventListener('blur', () => syncHeader());
-  $('gridSelect').onchange = (e) => {
-    state.grid = e.target.value;
-    schedule();
-  };
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';
@@ -36400,18 +36307,6 @@ function bindUI() {
     renderCache.clear();
     updateInspector();
     schedule();
-  };
-  $('gridStep').onchange = (e) => {
-    try {
-      const expr = H.parseExpr(e.target.value),
-        n = val(expr);
-      if (!(n > 0 && Number.isFinite(n))) throw Error('Grid spacing must be positive and finite');
-      state.gridStep = expr;
-      schedule();
-    } catch (err) {
-      message(err.message, true);
-      syncUI();
-    }
   };
   $('snapToggle').setAttribute('aria-checked', String(!state.snap));
   $('snapToggle').addEventListener('click', toggleSnap);

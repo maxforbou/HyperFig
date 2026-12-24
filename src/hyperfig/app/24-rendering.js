@@ -1818,66 +1818,6 @@ function addText(o, parent, p, text, measure = false, isObjectLabel = false) {
     );
   t.textContent = text;
 }
-function renderGrid(parent) {
-  if (state.grid === 'none') return;
-  const gridStep = objectNumber(state.gridStep);
-  if (!(gridStep > 0 && Number.isFinite(gridStep))) return;
-  const { w, h } = size();
-  if (state.grid === 'euclidean') {
-    const step = gridStep * state.view.scale;
-    if (step < 4) return;
-    const cx = w / 2 - state.view.cx * state.view.scale,
-      cy = h / 2 + state.view.cy * state.view.scale;
-    for (let x = cx % step; x < w; x += step)
-      el(
-        'line',
-        {
-          x1: x,
-          y1: 0,
-          x2: x,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-    for (let y = cy % step; y < h; y += step)
-      el(
-        'line',
-        {
-          x1: 0,
-          y1: y,
-          x2: w,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-  } else {
-    const g = el(
-      'g',
-      {
-        stroke: 'var(--line)',
-        'stroke-width': 0.6,
-        fill: 'none',
-        'data-grid': '1',
-        'clip-path': 'url(#modelClip)',
-      },
-      parent
-    );
-    for (let k = 1; k < 16; k++) {
-      const r = H.hyperbolicCircle(H.C(), k * gridStep);
-      el('path', { d: pathD(H.sampleCircle(r.center, r.radius)) }, g);
-    }
-    for (let k = 0; k < 16; k++) {
-      const u = H.rot(H.C(1, 0), (k * Math.PI) / 16);
-      el('path', { d: pathD(H.sampleGeodesic(H.geodesicFromPoints(u, H.neg(u)))) }, g);
-    }
-  }
-}
 // ---- Exported text: typeset boxes leave the app as glyph runs, not as foreignObject (a viewer with neither KaTeX
 // nor the fonts still shows them). Each box is typeset off-screen once, its glyph positions are read from the DOM,
 // and written as <text> runs; the KaTeX font faces the runs use travel with the file, inlined as data URLs.
@@ -2084,10 +2024,6 @@ function schedule() {
 function syncUI() {
   document.documentElement.dataset.theme = state.theme;
   syncHeader();
-  $('gridSelect').value = state.grid;
-  $('gridStep').value = H.pretty(
-    typeof state.gridStep === 'number' ? numberExpr(state.gridStep) : state.gridStep
-  );
   updateSnapButton();
   $('angleSnap').value = H.pretty(
     typeof state.angleSnap === 'number' ? numberExpr(state.angleSnap) : state.angleSnap
