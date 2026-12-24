@@ -162,6 +162,7 @@ async function installOverlay(page, caption) {
     captions.hidden = !caption;
     document.body.appendChild(captions);
     window.tutorialCursor = { x: innerWidth / 2, y: innerHeight / 2 };
+    window.tutorialSelectionAction = false;
   }, caption);
 }
 async function caption(page, text) {
@@ -384,6 +385,12 @@ async function prepareTutorialScenes(browser) {
     await context.close();
   }
 }
+async function startRecordClock(page) {
+  const started = Date.now();
+  page.tutorialRecordStarted = started;
+  await page.evaluate((time) => (window.tutorialRecordStarted = time), started);
+  return started;
+}
 function recordRelative(page) {
   return (Date.now() - page.tutorialRecordStarted) / 1000;
 }
@@ -393,14 +400,22 @@ async function waitRelative(page, target) {
     await sleep(Math.max(20, Math.min(250, remaining * 1000)));
   }
 }
+async function clearHighlights(page) {
+  await page.evaluate(() => {
+    if (typeof selected === 'undefined') return;
+    selected = new Set();
+    steps = [];
+    hoverCandidate = null;
+    snapAttachments = [];
+    snapPreview = null;
+    if (typeof renderSelectionHighlights === 'function') renderSelectionHighlights();
+  });
+}
 async function deselect(page) {
   await page.keyboard.press('Escape');
-  let remaining = await page.evaluate(() => selected.size);
-  if (remaining) {
-    await page.keyboard.press('Escape');
-    remaining = await page.evaluate(() => selected.size);
-  }
-  if (remaining) throw Error(`Escape left ${remaining} objects selected`);
+  await clearHighlights(page);
+  const remaining = await page.evaluate(() => selected.size);
+  if (remaining) throw Error(`Deselection left ${remaining} objects selected`);
 }
 async function zoomCanvas(page, deltaY) {
   const rect = await page.locator('#canvas').boundingBox();
@@ -410,11 +425,14 @@ async function zoomCanvas(page, deltaY) {
   await sleep(300);
   await moveCursor(page, 1540, 820, 180);
 }
-async function performCue(page, timing, index, action, lead = 0.9) {
+async function performCue(page, timing, index, action, lead = 0.9, allowSelection = false) {
   const cue = timing.cues[index];
   const target = Math.max(0, cue.start - timing.start - lead);
   await waitRelative(page, target);
+  await page.evaluate((allowed) => (window.tutorialSelectionAction = allowed), allowSelection);
   const result = (await action()) || { ok: true, details: cue.shot };
+  await page.evaluate(() => (window.tutorialSelectionAction = false));
+  await clearHighlights(page);
   if (!result.ok) throw Error(`Scene ${timing.id}, ${cue.shot}: ${result.details}`);
   cue.visual = {
     ok: true,
@@ -573,33 +591,49 @@ async function scene2(page) {
   const A = [-0.36, -0.12],
     B = [0.34, -0.04],
     C = [-0.08, 0.39];
-  await performCue(page, timing, 0, async () => {
-    await loadScene(page, 'blank');
-    await caption(page, 'Point (P) · Segment (J) · Measure');
-    await clickSelector(page, '[data-tool="point"]');
-    for (const z of [A, B, C]) await clickModel(page, z);
-    await deselect(page);
-    return page.evaluate(() => ({
-      ok: state.objects.filter((o) => o.type === 'point').length === 3 && selected.size === 0,
-      details: 'Three points placed with the Point tool and deselected',
-    }));
-  });
-  await performCue(page, timing, 1, async () => {
-    await clickSelector(page, '[data-tool="segment"]');
-    for (const [a, b] of [
-      [A, B],
-      [B, C],
-      [C, A],
-    ]) {
-      await clickModel(page, a);
-      await clickModel(page, b);
-    }
-    await deselect(page);
-    return page.evaluate(() => ({
-      ok: state.objects.filter((o) => o.type === 'segment').length === 3 && selected.size === 0,
-      details: 'Three geodesic segments joining the points, deselected',
-    }));
-  });
+  await performCue(
+    page,
+    timing,
+    0,
+    async () => {
+      await loadScene(page, 'blank');
+      await caption(page, 'Point (P) · Segment (J) · Measure');
+      await clickSelector(page, '[data-tool="point"]');
+      for (const z of [A, B, C]) {
+        await clickModel(page, z);
+        await clearHighlights(page);
+      }
+      return page.evaluate(() => ({
+        ok: state.objects.filter((o) => o.type === 'point').length === 3 && selected.size === 0,
+        details: 'Three points placed with the Point tool and deselected',
+      }));
+    },
+    0.9,
+    true
+  );
+  await performCue(
+    page,
+    timing,
+    1,
+    async () => {
+      await clickSelector(page, '[data-tool="segment"]');
+      for (const [a, b] of [
+        [A, B],
+        [B, C],
+        [C, A],
+      ]) {
+        await clickModel(page, a);
+        await clickModel(page, b);
+        await clearHighlights(page);
+      }
+      return page.evaluate(() => ({
+        ok: state.objects.filter((o) => o.type === 'segment').length === 3 && selected.size === 0,
+        details: 'Three geodesic segments joining the points, deselected',
+      }));
+    },
+    0.9,
+    true
+  );
   await performCue(page, timing, 2, async () => {
     await loadScene(page, 'triangle-measured');
     await page.evaluate(() => {
@@ -609,29 +643,38 @@ async function scene2(page) {
     });
     return checkTriangleAngles(page);
   });
-  await performCue(page, timing, 3, async () => {
-    page.tutorialMeasureBefore = await page.evaluate(() =>
-      state.objects.filter((o) => o.type === 'measure').map((o) => resolve(o.id).data?.value)
-    );
-    const from = await modelPoint(page, [-0.36, -0.12]);
-    const to = await modelPoint(page, [-0.43, -0.05]);
-    await moveCursor(page, from.x, from.y);
-    await page.mouse.down();
-    await moveCursor(page, to.x, to.y, 650);
-    await page.mouse.up();
-    await deselect(page);
-    await moveCursor(page, 1540, 820, 180);
-    return page.evaluate(
-      (before) => ({
-        ok:
-          JSON.stringify(
-            state.objects.filter((o) => o.type === 'measure').map((o) => resolve(o.id).data?.value)
-          ) !== JSON.stringify(before) && selected.size === 0,
-        details: 'Vertex dragged; all three interior angles, length and area update',
-      }),
-      page.tutorialMeasureBefore
-    );
-  });
+  await performCue(
+    page,
+    timing,
+    3,
+    async () => {
+      page.tutorialMeasureBefore = await page.evaluate(() =>
+        state.objects.filter((o) => o.type === 'measure').map((o) => resolve(o.id).data?.value)
+      );
+      const from = await modelPoint(page, [-0.36, -0.12]);
+      const to = await modelPoint(page, [-0.43, -0.05]);
+      await moveCursor(page, from.x, from.y);
+      await page.mouse.down();
+      await moveCursor(page, to.x, to.y, 450);
+      await page.mouse.up();
+      await deselect(page);
+      await moveCursor(page, 1540, 820, 180);
+      return page.evaluate(
+        (before) => ({
+          ok:
+            JSON.stringify(
+              state.objects
+                .filter((o) => o.type === 'measure')
+                .map((o) => resolve(o.id).data?.value)
+            ) !== JSON.stringify(before) && selected.size === 0,
+          details: 'Vertex dragged; all three interior angles, length and area update',
+        }),
+        page.tutorialMeasureBefore
+      );
+    },
+    0.9,
+    true
+  );
   await performCue(page, timing, 4, async () => {
     await zoomCanvas(page, -180);
     return page.evaluate(
@@ -652,35 +695,42 @@ async function scene2(page) {
       details: 'Whole measured triangle fitted before the exact-coordinate edit',
     };
   });
-  await performCue(page, timing, 6, async () => {
-    await clickModel(page, [-0.43, -0.05]);
-    const input = page
-      .locator('#inspector label')
-      .filter({ hasText: 'x (disk formula)' })
-      .locator('input');
-    await input.fill('-acosh(2)/4');
-    await input.press('Tab');
-    await deselect(page);
-    await clickSelector(page, '#fitBtn');
-    return page.evaluate(() => {
-      const point = state.objects.find((o) => o.type === 'point');
-      const polygon = resolve('o7');
-      const outline = polygonGeodesicOutline(polygon.points, 'disk');
-      const angles = state.objects
-        .filter((o) => o.type === 'measure' && o.mode === 'angle')
-        .map((o) => measureData(o));
-      return {
-        ok:
-          point.x?.k === 'op' &&
-          angles.length === 3 &&
-          angles.every(
-            (d) => d.value > 0.3 && d.arc[0].every((z) => pointInDrawnPolygon(z, outline))
-          ) &&
-          selected.size === 0,
-        details: `A=(-acosh(2)/4,-0.05); well-shaped triangle angles ${angles.map((d) => d.value.toFixed(3)).join(', ')} rad, all arcs inward, no selection hold`,
-      };
-    });
-  });
+  await performCue(
+    page,
+    timing,
+    6,
+    async () => {
+      await clickModel(page, [-0.43, -0.05]);
+      const input = page
+        .locator('#inspector label')
+        .filter({ hasText: 'x (disk formula)' })
+        .locator('input');
+      await input.fill('-acosh(2)/4');
+      await input.press('Tab');
+      await deselect(page);
+      await clickSelector(page, '#fitBtn');
+      return page.evaluate(() => {
+        const point = state.objects.find((o) => o.type === 'point');
+        const polygon = resolve('o7');
+        const outline = polygonGeodesicOutline(polygon.points, 'disk');
+        const angles = state.objects
+          .filter((o) => o.type === 'measure' && o.mode === 'angle')
+          .map((o) => measureData(o));
+        return {
+          ok:
+            point.x?.k === 'op' &&
+            angles.length === 3 &&
+            angles.every(
+              (d) => d.value > 0.3 && d.arc[0].every((z) => pointInDrawnPolygon(z, outline))
+            ) &&
+            selected.size === 0,
+          details: `A=(-acosh(2)/4,-0.05); well-shaped triangle angles ${angles.map((d) => d.value.toFixed(3)).join(', ')} rad, all arcs inward, no selection hold`,
+        };
+      });
+    },
+    0.9,
+    true
+  );
 }
 
 async function scene3(page) {
@@ -894,7 +944,8 @@ async function scene5(page, context) {
         };
       });
     },
-    1.4
+    1.4,
+    true
   );
   await performCue(
     page,
@@ -1089,7 +1140,8 @@ async function scene7(page) {
         };
       });
     },
-    1.0
+    1.0,
+    true
   );
   await performCue(page, timing, 4, async () => {
     await clickSelector(page, '[data-tool="fundamental"]');
@@ -1160,13 +1212,11 @@ async function scene7(page) {
 async function scene8(page, _context, media) {
   const timing = arguments[3];
   await performCue(page, timing, 0, async () => {
-    await loadScene(page, 'gtri-III');
     await caption(page, 'TikZ · SVG · JSON');
-    await clickSelector(page, '#menuBtn-export');
-    await clickSelector(page, '#tikzBtn');
     return {
       ok: await page.locator('#tikzExportDialog').isVisible(),
-      details: 'Real TikZ export dialog with crop and margin options',
+      details:
+        'Scene cuts directly to the already-open TikZ export dialog, with no empty-disk interval',
     };
   });
   await performCue(
@@ -1237,7 +1287,7 @@ async function scene9(page) {
   const timing = arguments[3];
   await performCue(page, timing, 0, async () => {
     await loadScene(page, 'bolza-systoles');
-    await caption(page, 'Bolza surface · 12 systoles');
+    await caption(page, 'Free and open source · github.com/maxforbou/HyperFig');
     await clickSelector(page, '#fitBtn');
     return page.evaluate(() => {
       const curves = state.objects.filter((o) => o.type === 'wrappedGeodesic');
@@ -1276,32 +1326,94 @@ const sceneFunctions = {
 
 async function recordScene(browser, scene) {
   scene.aligned = false;
+  scene.startupOffset = undefined;
+  const wallStarted = Date.now();
   const { context, page } = await newAppPage(browser, true);
   const video = page.video();
+  const selectionSamples = [];
+  let sampling = true;
+  const sampleSelections = async () => {
+    while (sampling) {
+      if (page.tutorialRecordStarted) {
+        try {
+          selectionSamples.push(
+            await page.evaluate(() => ({
+              time: (Date.now() - window.tutorialRecordStarted) / 1000,
+              count: typeof selected === 'undefined' ? 0 : selected.size,
+              ids: typeof selected === 'undefined' ? [] : [...selected],
+              action: !!window.tutorialSelectionAction,
+            }))
+          );
+        } catch {
+          // A same-document navigation can invalidate one evaluation; the next sample succeeds.
+        }
+      }
+      await sleep(1000);
+    }
+  };
+  const samplingDone = sampleSelections();
+  let selectionError = null;
   try {
-    page.tutorialRecordStarted = Date.now();
+    if (scene.id === 8) {
+      await loadScene(page, 'gtri-III');
+      await caption(page, 'TikZ · SVG · JSON');
+      await clickSelector(page, '#menuBtn-export');
+      await clickSelector(page, '#tikzBtn');
+      await page.locator('#tikzExportDialog').waitFor({ state: 'visible' });
+      await startRecordClock(page);
+      scene.startupOffset = (page.tutorialRecordStarted - wallStarted) / 1000;
+    } else {
+      await startRecordClock(page);
+    }
     await sceneFunctions[scene.id](page, context, globalThis.tutorialExportMedia, scene);
     await waitRelative(page, scene.end - scene.start);
+    sampling = false;
+    await samplingDone;
+    scene.selectionSamples = selectionSamples;
+    const unexpected = scene.selectionSamples.filter((sample) => sample.count && !sample.action);
+    let longestActionSelection = 0;
+    let currentStart = null;
+    for (const sample of scene.selectionSamples) {
+      if (sample.count && sample.action) {
+        if (currentStart === null) currentStart = sample.time;
+      } else if (currentStart !== null) {
+        longestActionSelection = Math.max(longestActionSelection, sample.time - currentStart);
+        currentStart = null;
+      }
+    }
+    scene.selectionAudit = {
+      unexpected: unexpected.length,
+      longestActionSelection,
+      samples: scene.selectionSamples.length,
+    };
+    if (unexpected.length)
+      selectionError = `Selection audit failed: ${unexpected.length} unexpected samples; first=${JSON.stringify(unexpected.slice(0, 4))}`;
   } finally {
     await context.close();
   }
   const target = sceneVideo(scene);
   if (video) await video.saveAs(target);
   if (!fs.existsSync(target)) throw Error(`No video was recorded for scene ${scene.id}`);
-  const startup = JSON.parse(
-    run('python3', [
-      path.join(root, 'scripts/tutorial-video-check.py'),
-      'start',
-      '--video',
-      target,
-      '--work',
-      path.join(work, 'startup-check'),
-    ])
+  if (!Number.isFinite(scene.startupOffset)) {
+    const startup = JSON.parse(
+      run('python3', [
+        path.join(root, 'scripts/tutorial-video-check.py'),
+        'start',
+        '--video',
+        target,
+        '--work',
+        path.join(work, 'startup-check'),
+      ])
+    );
+    scene.startupOffset = startup.start;
+  }
+  console.log(
+    `scene ${scene.id}: trimming ${scene.startupOffset.toFixed(3)} s before the prepared shot`
   );
-  scene.startupOffset = startup.start;
-  console.log(`scene ${scene.id}: trimming ${startup.start.toFixed(3)} s before the loaded app`);
+  if (selectionError) throw Error(selectionError);
   return target;
 }
+
 function synthesize(scene) {
   const destination = sceneAudio(scene);
   const text = scene.narration.join('\n');
@@ -1359,10 +1471,38 @@ async function exportMedia(browser) {
   )
     throw Error(`Standalone SVG boundary is not visibly coloured: ${JSON.stringify(boundary)}`);
   const svgPng = path.join(media, 'export-svg.png');
-  await svgPage.locator('svg').first().screenshot({ path: svgPng });
+  const svgRaw = path.join(media, 'export-svg-raw.png');
+  const boundaryBox = await svgPage.locator('[data-boundary="1"]').first().boundingBox();
+  if (!boundaryBox) throw Error('Standalone SVG boundary has no screen box');
+  const margin = Math.max(boundaryBox.width, boundaryBox.height) * 0.02;
+  const side = Math.max(boundaryBox.width, boundaryBox.height) + 2 * margin;
+  await svgPage.screenshot({
+    path: svgRaw,
+    clip: {
+      x: boundaryBox.x + (boundaryBox.width - side) / 2,
+      y: boundaryBox.y + (boundaryBox.height - side) / 2,
+      width: side,
+      height: side,
+    },
+  });
   await context.close();
   run('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'export.tex'], { cwd: media });
-  run('pdftocairo', ['-png', '-r', '110', '-singlefile', 'export.pdf', 'export'], { cwd: media });
+  run('pdftocairo', ['-png', '-r', '110', '-singlefile', 'export.pdf', 'export-raw'], {
+    cwd: media,
+  });
+  run('python3', [
+    path.join(root, 'scripts/tutorial-normalize-export.py'),
+    '--pdf',
+    path.join(media, 'export-raw.png'),
+    '--svg',
+    svgRaw,
+    '--pdf-out',
+    path.join(media, 'export.png'),
+    '--svg-out',
+    svgPng,
+    '--size',
+    '900',
+  ]);
   for (const pageNumber of [1, 2]) {
     run(
       'pdftocairo',
@@ -1570,11 +1710,21 @@ async function produce() {
       await browser.close();
     }
   }
-  const reuseTiming =
-    (assembleOnly || reportOnly || recordOnly) && fs.existsSync(path.join(work, 'timing.json'));
-  const timing = reuseTiming
-    ? JSON.parse(fs.readFileSync(path.join(work, 'timing.json'), 'utf8'))
-    : await buildNarrationPlan();
+  const timingFile = path.join(work, 'timing.json');
+  const reuseTiming = (assembleOnly || reportOnly) && fs.existsSync(timingFile);
+  let timing;
+  if (reuseTiming) {
+    timing = JSON.parse(fs.readFileSync(timingFile, 'utf8'));
+  } else if (recordOnly && fs.existsSync(timingFile)) {
+    const previous = JSON.parse(fs.readFileSync(timingFile, 'utf8'));
+    const fresh = await buildNarrationPlan();
+    timing = fresh.map((scene) => {
+      const mustRecord = onlyScene ? onlyScene === scene.id : !fs.existsSync(sceneVideo(scene));
+      return mustRecord ? scene : previous.find((old) => old.id === scene.id);
+    });
+  } else {
+    timing = await buildNarrationPlan();
+  }
   if (audioOnly) {
     console.log(
       JSON.stringify({ scenes: timing.length, totalSeconds: timing.at(-1)?.end || 0 }, null, 2)
@@ -1758,7 +1908,7 @@ function writeReport(timing, files = null) {
   );
   const cues = timing.flatMap((scene) => scene.cues);
   const lines = [
-    '# Round 144c-prep2 tutorial report',
+    '# Round 144c-prep3 tutorial report',
     '',
     `Commit: ${commit}`,
     `CI run: ${ci}`,
@@ -1789,11 +1939,11 @@ function writeReport(timing, files = null) {
     '',
     "App limitation (reproduce on 5c1f8ea): open tutorial/scenes/bolza.json, choose Group → Labels → Letters, then Escape. The eight paired sides have the correct a/a⁻¹ through d/d⁻¹ labels, but all use the domain's ordinary style. The pair-specific coloured glue guide in drawCustomGlueGuide applies only to preset=custom and only while its polygon/domain is selected. Thus the draft shows the deselected Bolza pairings by letters, not pair-specific colours. Adding coloured pair guides to preset domains would require an app change and is left for a later app round.",
     '',
-    '## Prep2 corrections and pending Round 148',
+    '## Prep3 corrections',
     '',
-    'The angle-marked triangle, linked isometry copies, radius tiling, corona tiling and closing systoles are prepared with real UI actions in a non-recording browser page and loaded as ordinary scene JSON. This removes selection holds, blank canvases and dashed-preview-only narration. The exact-coordinate demonstration still types -acosh(2)/4 in the inspector. Bolza and custom-domain labels use the Working domain selector, and captions are applied only after the lettered, deselected state exists.',
+    'Prepared scenes remove blank canvases and preview-only narration. Every cue ends with selected objects, pending steps and hover/snap highlights cleared. A one-second recorder sampler asserts selected.size === 0 outside the vertex-drag, exact-coordinate, systole-generation and crossed-edit actions. Scene 8 cuts directly to an already-open export dialog. The closing caption is present from the first free-and-open-source sentence.',
     '',
-    'Round 148 (5c1f8ea) is merged for this re-render. The export scene checks that the standalone SVG has concrete, non-variable boundary strokes and that the PDF and SVG images have identical displayed boxes. No workaround is applied.',
+    'Round 148 (5c1f8ea) is merged. The export scene checks concrete, non-variable standalone-SVG boundary strokes. Its SVG is clipped to the disk boundary with the same proportional margin as the compiled PDF, then both images are normalized to 900×900 pixels before being shown in identical 722×730 boxes. The closing caption switches before the free-and-open-source narration.',
     '',
     '## Contact sheets',
     '',
