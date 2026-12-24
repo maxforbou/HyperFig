@@ -46,6 +46,10 @@ const PRESETS = P('STYLE_PRESETS'),
   OPTIONS = P('tikzStyleOptions'),
   PAINT = P('svgPaintFor'),
   PREAMBLE = P('tikzPreamble');
+function hasNonfiniteExportText(source) {
+  // Embedded font data is base64 and can contain these words by chance.
+  return /NaN|Infinity/.test(source.replace(/data:[^"'()\s]+/g, ''));
+}
 let passed = 0,
   failed = 0;
 const pendingTests = [],
@@ -13945,10 +13949,10 @@ else {
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const [preset, expected, total, sides] of [
-        ['bolza', [1, 8], 9, 8],
-        ['g2', [1, 8], 9, 8],
-        ['g3', [1, 12], 13, 12],
-        ['klein', [1, 14], 15, 14],
+        ['bolza', [1, 48], 49, 8],
+        ['g2', [1, 48], 49, 8],
+        ['g3', [1, 120], 121, 12],
+        ['klein', [1, 70], 71, 14],
       ]) {
         await page.evaluate(() => {
           renderCache.clear();
@@ -14112,7 +14116,7 @@ else {
         message: document.getElementById('toolInstruction').textContent,
       }));
       assert(
-        duplicate.pairs === 2 && /orientation-(reversing|preserving)/.test(duplicate.message),
+        duplicate.pairs === 2 && /(reverse|direct) endpoints/.test(duplicate.message),
         'clicking a paired arrow flips it or rejects reuse without adding a pair: ' +
           JSON.stringify(duplicate)
       );
@@ -14268,7 +14272,7 @@ else {
         return { kind: r.kind, counts: r.levels.map((x) => x.length) };
       });
       assert(
-        out.kind === 'domain' && JSON.stringify(out.counts) === '[1,12]',
+        out.kind === 'domain' && JSON.stringify(out.counts) === '[1,120]',
         'Tool options preset edit'
       );
       await page.locator('#domainAdvanced summary').click();
@@ -14313,7 +14317,7 @@ else {
       out = await page.evaluate(() =>
         resolve(HyperFig.state.objects[0].id).levels.map((x) => x.length)
       );
-      assert(JSON.stringify(out) === '[1,14,182]', 'Group-tab layer edit: ' + JSON.stringify(out));
+      assert(JSON.stringify(out) === '[1,70,4060]', 'Group-tab layer edit: ' + JSON.stringify(out));
       const layers = await page.evaluate(() => {
         const d = HyperDomain.preset('g3'),
           scale = HyperFig.state.view.scale,
@@ -14338,6 +14342,7 @@ else {
       await page.evaluate(() => {
         const o = HyperFig.state.objects[0];
         o.preset = 'bolza';
+        o.layers = 1;
         o.sideLabels = 'arrows';
         objectNumber(o.layers);
         renderCache.clear();
@@ -14995,7 +15000,7 @@ else {
         };
       });
       assert(
-        orbit.children === 9 && orbit.linked && orbit.clipped && orbit.loaded === 9,
+        orbit.children === 49 && orbit.linked && orbit.clipped && orbit.loaded === 49,
         'linked and clipped orbit survives save/load: ' + JSON.stringify(orbit)
       );
       const misc = await page.evaluate(() => {
@@ -27317,7 +27322,8 @@ test('Round 117 Point at distance uses the typed exact distance in its preview',
     const preview = await page.evaluate(({ point, geo }) => {
       const node = document.querySelector('[data-preview="atDistance"]'),
         f = H.canonical(resolve(geo).directedGeo || resolve(geo).geo),
-        a = f.phi(resolve(point).point),
+        foot = H.pointToGeodesic(resolve(point).point, resolve(geo).geo).foot,
+        a = f.phi(foot),
         t = Math.tanh(H.artanh(a.x) + Math.acosh(2) / 2),
         expected = toScreen(f.inv(H.C(t, 0)));
       return {
@@ -33235,7 +33241,7 @@ test('Round 129 verifies exact band formulas, adaptive exports and visible clipp
     );
     assert(report.deviation <= 0.5, 'adaptive default-zoom polyline: ' + JSON.stringify(report));
     assert(
-      report.within && !/NaN|Infinity/.test(report.svg) && !/NaN|Infinity/.test(report.tikz),
+      report.within && !hasNonfiniteExportText(report.svg) && !hasNonfiniteExportText(report.tikz),
       'finite clipped SVG/TikZ geometry'
     );
     fs.writeFileSync(testFile('round129', 'band.svg'), report.svg);
@@ -33377,7 +33383,8 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
         }
         const tikz = exportTikZ();
         for (const output of [exportSVG(), tikz])
-          if (/NaN|Infinity/.test(output)) failures.push(tag + ': invalid export');
+          if (/NaN|Infinity/.test(output.replace(/data:[^"'()\s]+/g, '')))
+            failures.push(tag + ': invalid export');
         if (/\$[αβγ]\$/.test(tikz)) failures.push(tag + ': raw Unicode Greek in TikZ math');
         for (const width of [3, 4.2, 8])
           exports.push({
@@ -33431,7 +33438,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
     );
     console.log('  Round 140 stress paper placements:', JSON.stringify({ pinned, unpinned }));
     for (const [index, item] of report.exports.entries()) {
-      assert(!/NaN|Infinity/.test(item.tex), `${item.tag}/${item.width}: invalid export`);
+      assert(!hasNonfiniteExportText(item.tex), `${item.tag}/${item.width}: invalid export`);
       const texPath = testFile('round129-label-gap', `case-${index}-${item.width}cm.tex`);
       fs.writeFileSync(texPath, item.tex);
       const result = spawnSync(
@@ -33617,7 +33624,10 @@ async function round129SquareCheck(scope) {
                 boundary: true,
               });
               scenario.widths.push(scale);
-              if (/NaN|Infinity/.test(svg) || /NaN|Infinity/.test(result.tex))
+              if (
+                /NaN|Infinity/.test(svg.replace(/data:[^"'()\s]+/g, '')) ||
+                /NaN|Infinity/.test(result.tex)
+              )
                 failures.push(`${tag}/${width}: invalid export`);
             }
           }

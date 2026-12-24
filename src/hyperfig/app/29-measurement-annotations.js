@@ -47,21 +47,25 @@ function measureData(o) {
         t0 = H.tangentAt(g0, at0, toward0),
         t1 = H.tangentAt(g1, at0, toward1),
         a = H.dot(t0, t1) / (H.abs(t0) * H.abs(t1));
-      v = Math.atan2(H.cross(t0, t1), a);
+      v = Math.abs(Math.atan2(H.cross(t0, t1), a));
       at = at0;
       out.tangents = [t0, t1];
     } else if (rs.length === 3) {
       const at0 = rs.find((r) => r.point).point,
         curves = rs.filter((r) => !r.point),
         ts = curves.map((r) => curveTangent(r, at0));
-      v = Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])));
+      v = Math.abs(
+        Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
+      );
       at = at0;
     } else {
       const x = H.geodesicIntersection(rs[0].geo, rs[1].geo);
       // meet inside the disk (the centre counts)
       if (x && !(H.abs(x) > 1 - 1e-7)) {
         const ts = exactAngleTangents(rs, x);
-        v = Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])));
+        v = Math.abs(
+          Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
+        );
         at = x;
       }
     }

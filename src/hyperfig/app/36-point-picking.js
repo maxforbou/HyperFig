@@ -350,7 +350,7 @@ function requireType(ev, kinds, near = false, preferredId = null) {
 }
 function rayOrientationFromClick(id, startId, z) {
   const reference = resolve(id),
-    g = reference.directedGeo || reference.geo,
+    g = reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
   return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;

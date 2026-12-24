@@ -299,54 +299,43 @@ var HyperDomain = (() => {
       by = augmentPairs(polygon, pairs),
       angles = H.polygonAngles(polygon),
       complete = pairs.length * 2 === n,
-      visited = new Set(),
-      cycles = [];
-    if (!complete) {
-      const partialCycles = [];
-      for (let start = 0; start < n; start++)
-        if (!visited.has(start)) {
-          let at = start,
-            vertices = [],
-            guard = 0;
-          do {
-            if (vertices.includes(at)) break;
-            vertices.push(at);
-            visited.add(at);
-            at = nextVertex(at);
-          } while (at !== start && guard++ < 2 * n);
-          const sum = vertices.reduce((s, i) => s + angles[i], 0);
-          partialCycles.push({ vertices, sum, targetRatio: sum / TAU });
+      parent = Array.from({ length: n }, (_, i) => i),
+      find = (i) => {
+        while (parent[i] !== i) {
+          parent[i] = parent[parent[i]];
+          i = parent[i];
         }
+        return i;
+      },
+      union = (a, b) => {
+        parent[find(a)] = find(b);
+      };
+    // Endpoint identification is an equivalence relation. Following one outgoing side
+    // is not sufficient when direct and reverse identifications are mixed.
+    for (const p of pairs)
+      for (const offset of [0, 1]) {
+        const source = (p.source + offset) % n,
+          image = apply(p.map, polygon[source]),
+          a = polygon[p.target % n],
+          b = polygon[(p.target + 1) % n],
+          target = H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
+        union(source, target);
+      }
+    const cycles = [];
+    for (let start = 0; start < n; start++) {
+      if (find(start) !== start) continue;
+      const vertices = [];
+      for (let i = 0; i < n; i++) if (find(i) === start) vertices.push(i);
+      const sum = vertices.reduce((s, i) => s + angles[i], 0);
+      cycles.push({ vertices, sum, targetRatio: sum / TAU });
+    }
+    if (!complete)
       return {
         type: 'partial',
         valid: false,
         text: `partial gluing: ${pairs.length} of ${n / 2} pairs`,
-        cycles: partialCycles,
+        cycles,
       };
-    }
-    function nextVertex(at) {
-      const p = by.get(at);
-      if (!p) return (at + 1) % n;
-      // Both conventions map this actual corner. Direct maps must not use the next corner.
-      const image = apply(p.map, polygon[at]),
-        a = polygon[p.target % n],
-        b = polygon[(p.target + 1) % n];
-      return H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
-    }
-    for (let start = 0; start < n; start++)
-      if (!visited.has(start)) {
-        let at = start,
-          vertices = [],
-          guard = 0;
-        do {
-          if (vertices.includes(at)) break;
-          vertices.push(at);
-          visited.add(at);
-          at = nextVertex(at);
-        } while (at !== start && guard++ < 2 * n);
-        const sum = vertices.reduce((s, i) => s + angles[i], 0);
-        cycles.push({ vertices, sum, targetRatio: sum / TAU });
-      }
     const orientable = [...by.values()].every((p) => !p.map.reflection),
       withOrders = cycles.map((c) => ({
         ...c,
