@@ -153,7 +153,7 @@ function trianglePresetData(o) {
     points: result.points,
     pairs,
     recipe,
-    note: `${triangleChoice(action)}; Dirichlet centre ${o.triangleCentre || 'r'}; systole ${result.systole.toFixed(9)}.`,
+    note: `${triangleChoice(action)}; ${result.fallback ? `recentred r-domain at ${o.triangleCentre || 'r'} (not Dirichlet)` : `Dirichlet centre ${o.triangleCentre || 'r'}`}; systole ${result.systole.toFixed(9)}.`,
     kind: 'surface',
     sideNumbers,
     genus: action.genus,
@@ -523,11 +523,8 @@ function domainResult(o) {
       },
     };
   }
-  const exact = String(domainSourceKey(o)).startsWith('g') || domainSourceKey(o) === 'bolza',
-    generators = [...HyperDomain.augmentPairs(data.points, pairs).values()],
-    levels = exact
-      ? HyperDomain.normalSurfaceLayers(data.points, pairs, layers)
-      : HyperDomain.genericLayers(data.points, generators, layers);
+  const generators = [...HyperDomain.augmentPairs(data.points, pairs).values()],
+    levels = HyperDomain.vertexCoronaLayers(data.points, pairs, layers);
   return {
     kind: 'domain',
     preset: o.preset || 'custom',
@@ -688,7 +685,7 @@ function flipGluePair(polygonId, index) {
   pair.reflected = !pair.reflected;
   commit(before);
   message(
-    `Pair ${index + 1}: ${pair.reflected ? 'orientation-reversing' : 'orientation-preserving'}.`
+    `Pair ${index + 1}: ${pair.reflected ? 'reverse endpoints (holomorphic)' : 'direct endpoints (anti-holomorphic)'}.`
   );
 }
 function undoLastGluePair() {
@@ -763,7 +760,7 @@ function drawCustomGlueGuide(host) {
           stroke: 'var(--canvas)',
           'stroke-width': 2,
           'data-glue-arrow': index,
-          'aria-label': `Pair ${index + 1}: ${pair.reflected ? 'orientation-reversing' : 'orientation-preserving'}; click to flip`,
+          'aria-label': `Pair ${index + 1}: ${pair.reflected ? 'reverse endpoints (holomorphic)' : 'direct endpoints (anti-holomorphic)'}; click to flip`,
         },
         group
       );

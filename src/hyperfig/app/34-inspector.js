@@ -17,6 +17,7 @@ function isometryInspector(root, o) {
     exactField(root, 'Signed length', o.distance, (v) => {
       const b = snapshot();
       o.distance = v;
+      o.distanceEdited = true;
       commit(b);
     });
   if (o.mode === 'parabolic')

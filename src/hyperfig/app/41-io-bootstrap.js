@@ -676,10 +676,8 @@ function exportSVG() {
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', size().w);
   clone.setAttribute('height', size().h);
-  if (!confirm('Include the grid?'))
-    clone.querySelectorAll('[data-grid]').forEach((e) => e.remove());
   if (!exportPrefs.boundary) clone.querySelectorAll('[data-boundary]').forEach((e) => e.remove());
-  const includeLabels = confirm('Include labels?');
+  const includeLabels = true;
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(

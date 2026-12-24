@@ -456,13 +456,18 @@
     }
     const rhs = (a2) => (abs2(a2) + 1) / 2,
       det = cross(a, b);
-    if (Math.abs(det) < 1e-12) throw Error('Degenerate geodesic');
+    if (det === 0) throw Error('Degenerate geodesic');
     const c = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
       r = Math.sqrt(Math.max(0, abs2(c) - 1));
     const t = unit(c),
       u = scale(c, 1 / abs2(c)),
       v = scale(perp(t), r / abs(c));
     return { diameter: false, c, r, endpoints: [add(u, v), sub(u, v)] };
+  }
+  function geodesicFromTangent(point, tangent) {
+    const u = unit(tangent);
+    if (abs(u) < 1e-15) throw Error('A tangent direction is required');
+    return geodesicFromPoints(mobiusPlus(point, u), mobiusPlus(point, neg(u)));
   }
   function geodesicFromEndpoints(a, b) {
     return geodesicFromPoints(a, b);
@@ -621,6 +626,7 @@
   function tangentAt(g, p, toward) {
     if (g.diameter) {
       const t = unit(g.endpoints[1]);
+      if (!toward) return t;
       const v = sub(toward, p);
       return scale(t, dot(t, v) >= 0 ? 1 : -1);
     }
@@ -636,7 +642,7 @@
     let t = 0;
     if (Math.abs(x) > 1e-12) {
       const q = 1 + s;
-      t = (q - Math.sqrt(Math.max(0, q * q - 4 * x * x))) / (2 * x);
+      t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
     const foot = f.inv(C(t, 0));
     return { distance: dist(z, C(t, 0)), foot };
@@ -659,12 +665,11 @@
     return Math.min(dist(point, a), dist(point, b));
   }
 
-  // Exact distance to a convex geodesic polygon. The conformal half-plane chart
-  // turns geodesics into straight lines, so its ordinary half-plane tests decide
-  // whether the point is inside; otherwise minimize over the tile's edges.
+  // Exact distance to a convex geodesic polygon. Klein geodesics are straight,
+  // so ordinary half-plane tests decide whether the point is inside.
   function distanceToTilingPolygon(point, polygon) {
     const vertices = polygon.points || polygon,
-      projected = [point, ...vertices].map(uhp);
+      projected = [point, ...vertices].map(klein);
     if (projected.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
       const centre = projected[0];
       let positive = false,
@@ -879,15 +884,19 @@
     );
   }
   function polygonAngles(vertices) {
+    const orientation =
+      vertices.reduce((s, v, i) => s + cross(v, vertices[(i + 1) % vertices.length]), 0) < 0
+        ? -1
+        : 1;
     return vertices.map((v, i) => {
       if (Math.abs(abs(v) - 1) < 1e-6) return 0;
       const prev = vertices[(i + vertices.length - 1) % vertices.length],
-        next = vertices[(i + 1) % vertices.length];
-      const g1 = geodesicFromPoints(v, prev),
-        g2 = geodesicFromPoints(v, next),
-        a = tangentAt(g1, v, prev),
-        b = tangentAt(g2, v, next);
-      return Math.acos(clamp(dot(a, b) / (abs(a) * abs(b))));
+        next = vertices[(i + 1) % vertices.length],
+        incoming = neg(tangentAt(geodesicFromPoints(v, prev), v, prev)),
+        outgoing = tangentAt(geodesicFromPoints(v, next), v, next),
+        exterior = Math.atan2(cross(incoming, outgoing), dot(incoming, outgoing)),
+        interior = orientation > 0 ? Math.PI - exterior : Math.PI + exterior;
+      return ((interior % TAU) + TAU) % TAU;
     });
   }
   function polygonArea(vertices) {
@@ -1713,6 +1722,7 @@
     pretty,
     latex,
     geodesicFromPoints,
+    geodesicFromTangent,
     geodesicFromEndpoints,
     orthogonalResidual,
     mobiusMinus,

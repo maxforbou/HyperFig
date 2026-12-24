@@ -152,7 +152,7 @@ var HyperDomain = (() => {
         source: p.target,
         target: p.source,
         map: ISO.inverse(p.map),
-        reflected: !p.reflected,
+        reflected: p.reflected,
       });
     }
     return bySide;
@@ -299,71 +299,83 @@ var HyperDomain = (() => {
       by = augmentPairs(polygon, pairs),
       angles = H.polygonAngles(polygon),
       complete = pairs.length * 2 === n,
-      visited = new Set(),
-      cycles = [];
-    if (!complete) {
-      const partialCycles = [];
-      for (let start = 0; start < n; start++)
-        if (!visited.has(start)) {
-          let at = start,
-            vertices = [],
-            guard = 0;
-          do {
-            if (vertices.includes(at)) break;
-            vertices.push(at);
-            visited.add(at);
-            at = nextVertex(at);
-          } while (at !== start && guard++ < 2 * n);
-          const sum = vertices.reduce((s, i) => s + angles[i], 0);
-          partialCycles.push({ vertices, sum, targetRatio: sum / TAU });
+      parent = Array.from({ length: n }, (_, i) => i),
+      find = (i) => {
+        while (parent[i] !== i) {
+          parent[i] = parent[parent[i]];
+          i = parent[i];
         }
+        return i;
+      },
+      union = (a, b) => {
+        parent[find(a)] = find(b);
+      };
+    // Endpoint identification is an equivalence relation. Following one outgoing side
+    // is not sufficient when direct and reverse identifications are mixed.
+    for (const p of pairs)
+      for (const offset of [0, 1]) {
+        const source = (p.source + offset) % n,
+          image = apply(p.map, polygon[source]),
+          a = polygon[p.target % n],
+          b = polygon[(p.target + 1) % n],
+          target = H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
+        union(source, target);
+      }
+    const cycles = [];
+    for (let start = 0; start < n; start++) {
+      if (find(start) !== start) continue;
+      const vertices = [];
+      for (let i = 0; i < n; i++) if (find(i) === start) vertices.push(i);
+      const sum = vertices.reduce((s, i) => s + angles[i], 0);
+      cycles.push({ vertices, sum, targetRatio: sum / TAU });
+    }
+    if (!complete)
       return {
         type: 'partial',
         valid: false,
         text: `partial gluing: ${pairs.length} of ${n / 2} pairs`,
-        cycles: partialCycles,
+        cycles,
       };
-    }
-    function nextVertex(at) {
-      const p = by.get(at);
-      if (!p) return (at + 1) % n;
-      // Follow the outgoing corner. Reversed-endpoint holomorphic maps identify its
-      // start; direct anti-holomorphic maps identify its following vertex.
-      const image = apply(p.map, polygon[p.map.reflection ? (at + 1) % n : at]),
-        a = polygon[p.target % n],
-        b = polygon[(p.target + 1) % n];
-      return H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
-    }
-    for (let start = 0; start < n; start++)
-      if (!visited.has(start)) {
-        let at = start,
-          vertices = [],
-          guard = 0;
-        do {
-          if (vertices.includes(at)) break;
-          vertices.push(at);
-          visited.add(at);
-          at = nextVertex(at);
-        } while (at !== start && guard++ < 2 * n);
-        const sum = vertices.reduce((s, i) => s + angles[i], 0);
-        cycles.push({ vertices, sum, targetRatio: sum / TAU });
-      }
-    const failures = cycles.filter(
-        (c) => Math.abs(c.sum / TAU - Math.round(c.sum / TAU)) > 1e-7 || Math.round(c.sum / TAU) < 1
-      ),
-      genus = 1 + area(polygon) / (4 * Math.PI);
-    let type = 'closed',
-      text = `closed surface of genus ${genus.toFixed(0)}`;
-    if (cycles.some((c) => Math.round(c.sum / TAU) > 1)) {
-      type = 'orbifold';
-      text = `orbifold, signature (${genus.toFixed(0)}; ${cycles.map((c) => Math.max(1, Math.round(c.sum / TAU))).join(',')})`;
-    }
+    const orientable = [...by.values()].every((p) => !p.map.reflection),
+      withOrders = cycles.map((c) => ({
+        ...c,
+        order: c.sum > 1e-12 ? Math.round(TAU / c.sum) : 0,
+      })),
+      failures = withOrders.filter((c) => c.order < 1 || Math.abs(c.sum - TAU / c.order) > 1e-7),
+      // V − E + F = number of cycles − number of pairs + 1.
+      characteristic = cycles.length - pairs.length + 1,
+      genus = orientable ? 1 - characteristic / 2 : 2 - characteristic,
+      orders = withOrders.filter((c) => c.order > 1).map((c) => c.order),
+      orientableText = orientable ? 'orientable' : 'non-orientable';
+    let type = orders.length ? 'orbifold' : 'closed',
+      text = orders.length
+        ? `orbifold, signature (${genus}; ${orders.join(', ')}), ${orientableText}`
+        : orientable
+          ? `closed surface of genus ${genus}`
+          : `closed non-orientable surface of genus ${genus}`;
     if (failures.length) {
       type = 'warning';
-      const f = failures[0];
-      text += `; warning: vertex cycle ${cycles.indexOf(f) + 1} sums to ${angleText(f.sum)}, needs 2π/k`;
+      const f = failures[0],
+        index = withOrders.indexOf(f) + 1,
+        ratio = f.sum / Math.PI,
+        rounded = Math.round(ratio),
+        amount =
+          f.sum > TAU + 1e-7 && Math.abs(ratio - rounded) < 1e-7 ? `${rounded}π` : angleText(f.sum);
+      text =
+        f.sum > TAU + 1e-7
+          ? `Not a hyperbolic surface or orbifold: vertex cycle ${index} sums to ${amount} (more than 2π).`
+          : `Not a hyperbolic surface or orbifold: vertex cycle ${index} sums to ${amount}, needs 2π/k.`;
     }
-    return { type, valid: !failures.length, text, cycles };
+    return {
+      type,
+      valid: !failures.length,
+      text,
+      cycles: withOrders,
+      orientable,
+      genus,
+      orders,
+      characteristic,
+    };
   }
   function angleText(v) {
     const r = v / Math.PI,
@@ -412,7 +424,7 @@ var HyperDomain = (() => {
         }
     return d < 0.5;
   }
-  function genericLayers(polygon, gens, layers = 2, base = H.C(0.013, 0.007)) {
+  function genericLayers(polygon, gens, layers = 2, base = H.C(0.013, 0.007), includeTiny = false) {
     const seen = new SpatialKey(1e-8),
       levels = [[{ T: ISO.identity(), points: clonePoints(polygon), word: [] }]];
     seen.add(base);
@@ -425,11 +437,62 @@ var HyperDomain = (() => {
           const T = ISO.compose(gen.map, record.T),
             tile = tileTransform(polygon, T),
             point = apply(T, base);
-          if (tiny(tile) || !dedup.add(point)) continue;
+          if ((!includeTiny && tiny(tile)) || !dedup.add(point)) continue;
           if (total + next.length >= 20000)
             throw Error('More than 20,000 polygons; reduce Coronas.');
           next.push({ T, points: tile, word: [...record.word, gen] });
         }
+      if (!next.length) break;
+      levels.push(next);
+    }
+    return levels;
+  }
+  function vertexCoronaLayers(polygon, pairs, layers = 2) {
+    const by = augmentPairs(polygon, pairs),
+      identity = { T: ISO.identity(), points: clonePoints(polygon), word: [] },
+      recipes = [...by.values()],
+      levels = [[identity]],
+      seen = new SpatialKey(1e-8),
+      base = H.C(0.013, 0.007),
+      cell = 1e-6,
+      bin = (z) => `${Math.floor(z.x / cell)},${Math.floor(z.y / cell)}`;
+    seen.add(base);
+    for (let depth = 1; depth < layers; depth++) {
+      const bins = new Map();
+      for (const rec of levels.flat())
+        for (const z of rec.points) {
+          const k = bin(z);
+          if (!bins.has(k)) bins.set(k, []);
+          bins.get(k).push(z);
+        }
+      const touches = (points) => {
+        for (const z of points) {
+          const bx = Math.floor(z.x / cell),
+            by = Math.floor(z.y / cell);
+          for (let dx = -1; dx <= 1; dx++)
+            for (let dy = -1; dy <= 1; dy++)
+              for (const q of bins.get(`${bx + dx},${by + dy}`) || [])
+                if (H.abs(H.sub(z, q)) < cell) return true;
+        }
+        return false;
+      };
+      const previous = levels.flat(),
+        next = [],
+        queue = [...previous];
+      for (let at = 0; at < queue.length; at++) {
+        const rec = queue[at];
+        for (const gen of recipes) {
+          const T = ISO.compose(gen.map, rec.T),
+            tile = tileTransform(polygon, T),
+            point = apply(T, base);
+          if (!touches(tile) || !seen.add(point)) continue;
+          const image = { T, points: tile, word: [...rec.word, gen] };
+          next.push(image);
+          queue.push(image);
+          if (previous.length + next.length >= 20000)
+            throw Error('More than 20,000 polygons; reduce Coronas.');
+        }
+      }
       if (!next.length) break;
       levels.push(next);
     }
@@ -478,6 +541,7 @@ var HyperDomain = (() => {
     validateReflection,
     validateSurface,
     genericLayers,
+    vertexCoronaLayers,
     normalSurfaceLayers,
     tileTransform,
     angleText,

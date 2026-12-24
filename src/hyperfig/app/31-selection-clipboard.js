@@ -248,10 +248,7 @@ function pastePointTransform(o, reference, target) {
     return;
   }
   if (o.staticGeo) {
-    o.staticGeo = {
-      ...o.staticGeo,
-      endpoints: o.staticGeo.endpoints.map((z) => ISO.apply(t, z)),
-    };
+    o.staticGeo = H.geodesicFromPoints(...o.staticGeo.endpoints.map((z) => ISO.apply(t, z)));
     return;
   }
   if (o.staticPoint) {

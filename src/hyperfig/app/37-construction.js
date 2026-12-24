@@ -126,8 +126,9 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           const q = exactQuantity(1, { positive: true, label: 'Distance' }),
             a = resolve(steps[0]).point,
-            g = resolve(o.id).geo,
-            x = H.canonical(g).phi(a).x;
+            g = resolve(o.id).directedGeo || resolve(o.id).geo,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = H.canonical(g).phi(foot).x;
           q.sign = window.confirm(
             'Positive direction along the geodesic? OK = positive, Cancel = negative'
           )
@@ -197,6 +198,8 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
             const q = exactQuantity(1, { label: 'Hypercycle distance' });
+            if (Math.abs(val(q.expr)) < 1e-12)
+              return message('Hypercycle distance must be nonzero.', true);
             addObject('hypercycle', { parents: [o.id], distance: q.expr });
           } else steps.push(o.id);
         } else {

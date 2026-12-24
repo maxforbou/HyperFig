@@ -2669,8 +2669,10 @@ function labelItem(o, r, model, M, screen) {
   if (!o.label || o.type === 'measure' || o.type === 'text' || o.type === 'measure') return null;
   const lp = labelPoint(r);
   if (!lp) return null;
-  const off = objectLabelOffset(o);
-  const base = screen ? screen(lp) : M(lp);
+  const off = objectLabelOffset(o),
+    labelledPoint =
+      ['halfplane', 'band'].includes(model) && H.abs(lp) > 1 - 1e-7 ? H.scale(lp, 0.9) : lp,
+    base = screen ? screen(labelledPoint) : M(labelledPoint);
   return {
     id: o.id + '-label',
     kind: 'text',

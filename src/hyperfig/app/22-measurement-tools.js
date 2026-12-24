@@ -57,7 +57,11 @@ function addPolygonVertexAngle(polygonId, pointId, options = {}) {
           });
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
-    measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
+    measurement = addMeasurement(parents, 'angle', {
+      polygonId,
+      angleOrder: 'interior',
+      ...options,
+    });
   if (measurement) keepPolygonForNextAngle(polygonId);
   return measurement;
 }

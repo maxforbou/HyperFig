@@ -151,7 +151,11 @@ function isometryCreatorProps(validate = true) {
       if (c.refs.length < 2) throw Error('Choose Q on the axis');
       props.parents = [axis, ...c.refs];
       props.distance = H.Num(
-        signedAxisDistance(resolve(axis).geo, resolve(c.refs[0]).point, resolve(c.refs[1]).point)
+        signedAxisDistance(
+          resolve(axis).directedGeo || resolve(axis).geo,
+          resolve(c.refs[0]).point,
+          resolve(c.refs[1]).point
+        )
       );
     }
   } else if (c.mode === 'parabolic') {
@@ -485,10 +489,10 @@ function isometryDescription(o) {
           : formatAngle(val(o.angle), state.decimals, state.angleUnit).text;
     else if (o.mode === 'translate' || o.mode === 'glide')
       data =
-        (o.parents.length >= 3
+        (o.parents.length >= 3 && !o.distanceEdited
           ? fmt(
               signedAxisDistance(
-                resolve(o.parents[0]).geo,
+                resolve(o.parents[0]).directedGeo || resolve(o.parents[0]).geo,
                 resolve(o.parents[1]).point,
                 resolve(o.parents[2]).point
               )

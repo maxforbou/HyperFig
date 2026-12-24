@@ -33,10 +33,7 @@ const GRID = (() => {
           : { kind: 'hypercycle', distance, circle: hc.branches[distance > 0 ? 0 : 1] }
       );
     }
-    const perp = H.geodesicFromPoints(
-      H.canonical(axis).inv(C(0, 1)),
-      H.canonical(axis).inv(C(0, -1))
-    );
+    const perp = H.geodesicFromTangent(foot, H.perp(H.tangentAt(axis, foot, axis.endpoints[1])));
     for (let j = -m; j <= m; j++) {
       const tr = ISO.translation(axis, j * s);
       items.push({

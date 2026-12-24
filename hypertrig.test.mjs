@@ -215,11 +215,11 @@ test('the page offers a Poincare | Klein switch and exports the Klein view',()=>
 test('an old-name state file loads as the new pattern',()=>{
  const legacy={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
  for(const [oldName,newName] of Object.entries(legacy)){
-  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:['pi/3',null,null,null,null,null]});
+  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:[0,0,0,null,null,null]});
   const decoded=G.parseState(json);
   assert.equal(decoded.pattern,newName,`${oldName} should load as ${newName}`);
   if(oldName!==newName)assert.equal(decoded.legacyPattern,oldName);
-  assert.deepEqual(Array.from(decoded.given),['pi/3',null,null,null,null,null]);
+  assert.deepEqual(Array.from(decoded.given),[0,0,0,null,null,null]);
  }
  const fresh=G.parseState(JSON.stringify({version:1,pattern:'IAU',crossed:false,given:[null,null,null,null,null,null]}));
  assert.equal(fresh.pattern,'IAU');assert.equal(fresh.legacyPattern,undefined);
@@ -559,7 +559,7 @@ if(pwPath) test('Round 107 standalone KaTeX SVG exports are HTML-free and work o
    const labels=await page.evaluate(svg=>{const doc=new DOMParser().parseFromString(svg,'image/svg+xml');if(doc.querySelector('parsererror,foreignObject,script,math'))throw Error('SVG has a parsing error, HTML container, script or MathML');return [...doc.querySelectorAll('[data-katex="1"]')].map(label=>({font:label.querySelector('text')?.getAttribute('font-family'),halo:label.getAttribute('stroke-width'),stroke:label.getAttribute('stroke')}));},svg);
    assert(!svg.includes('http://www.w3.org/1999/xhtml'),theme+' has no XHTML namespace');assert.equal((svg.match(/@font-face/g)||[]).length,20,theme+' embeds all KaTeX fonts');assert(!/href="https?:|src="https?:/.test(svg),theme+' has no external assets');
    assert(labels.length>=6,theme+' exports mathematical glyphs');for(const label of labels){assert(/KaTeX_/.test(label.font));assert.equal(label.halo,'1.1');assert.equal(label.stroke,theme==='dark'?'#171a1f':'#ffffff');}
-   for(const wanted of ['\\frac{\\pi}{2}','\\frac{\\pi}{4}','\\frac{\\pi}{8}'])assert(outputs.at(-1).svg.includes(wanted),theme+' retains exact fraction source');assert(svg.includes('data-math-rule-halo="1.1"'),theme+' fraction rules retain their 1.1 px halo');const roleSVG=await page.evaluate(()=>exportFigureSVG(GTRI.figure({pattern:'UUU',crossed:false,vertices:[Math.acosh(2),Math.acosh(2),Math.acosh(2)]}),0));assert(roleSVG.includes('fill="#1769aa"')&&roleSVG.includes('fill="#c65327"')||roleSVG.includes('fill="#67b7ed"')&&roleSVG.includes('fill="#ff9b73"'),theme+' side and measure colours');
+   for(const wanted of ['\\pi/2','\\pi/4','\\pi/8'])assert(outputs.at(-1).svg.includes(wanted),theme+' retains inline angle source');assert(!svg.includes('data-math-rule-halo="1.1"'),theme+' inline angles have no fraction rule');const roleSVG=await page.evaluate(()=>exportFigureSVG(GTRI.figure({pattern:'UUU',crossed:false,vertices:[Math.acosh(2),Math.acosh(2),Math.acosh(2)]}),0));assert(roleSVG.includes('fill="#1769aa"')&&roleSVG.includes('fill="#c65327"')||roleSVG.includes('fill="#67b7ed"')&&roleSVG.includes('fill="#ff9b73"'),theme+' side and measure colours');
   }
   const ideal=await page.evaluate(()=>{const f=GTRI.figure({pattern:'AAA',crossed:false,vertices:[0,0,0]});return exportFigureSVG(f,0,'poincare');});assert(ideal.includes('\\infty')&&ideal.includes('∞'),'ideal side values use infinity in KaTeX and fallback source');
   await page.context().setOffline(true);
@@ -785,7 +785,7 @@ test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fraction
   for(const wanted of['α=π/2','β=π/4','γ=π/8']){assert(out.canvas.includes(wanted)&&out.svg.includes(wanted),`canvas/SVG missing ${wanted}: ${out.canvas}`);}
   for(const unwanted of['6π/12','3π/12'])for(const[name,text]of Object.entries({canvas:out.canvas,solutions:out.solutions,identities:out.identities,svg:out.svg,tex:out.tex,kleinTex:out.kleinTex}))assert(!text.includes(unwanted),`${name} contains ${unwanted}`);
   assert(out.solutions.includes('π/2')&&out.solutions.includes('π/4')&&out.solutions.includes('π/8'),'solution list also reduces angle fractions: '+out.solutions);assert(!out.identities.includes('6π/12'),'identities contain an unreduced fraction');
-  for(const wanted of['\\frac{\\pi}{2}','\\frac{\\pi}{4}','\\frac{\\pi}{8}'])assert(out.tex.includes(wanted)&&out.kleinTex.includes(wanted),`TikZ/Klein TikZ missing ${wanted}`);
+  for(const wanted of['\\pi/2','\\pi/4','\\pi/8'])assert(out.tex.includes(wanted)&&out.kleinTex.includes(wanted),`TikZ/Klein TikZ missing inline ${wanted}`);
   assert(out.decimal==='1.200000','non-fraction angle remains decimal: '+out.decimal);
   fs.writeFileSync(testFile(`hypertrig-r66-fractions.tex`),out.tex);fs.writeFileSync(testFile(`hypertrig-r66-fractions.svg`),out.svg);
   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
@@ -858,7 +858,7 @@ if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, 
   });
   assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(await page.locator('#gtriPanelDiagram svg').count(),'the live ideal/right diagram is not an error message');assert((await page.locator('#solutions tr').allTextContents()).some(text=>text.startsWith('γ')),'the third angle is labelled γ, not the fixed ideal zero');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
   assert(first.ui.solutions[0].quantities[4]===Infinity&&first.ui.solutions[0].display[4]===Infinity,'infinite ideal sides stay infinite');assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));assert(first.residuals.every(x=>Math.abs(x)<1e-8),'every displayed identity checks on the ordered figure: '+first.residuals);
-  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\frac{\\pi}{3}'),'TikZ keeps the actual γ');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(testFile(`round114-ideal-right.tex`),first.tex);
+  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\pi/3'),'TikZ keeps the actual γ inline');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(testFile(`round114-ideal-right.tex`),first.tex);
   const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.some(o=>o.type==='gtri'));
   await popup.locator('button[data-tool="generalizedTriangle"]').click();assert(await popup.locator('#gtDiagram svg').count(),'the HyperFig handoff renders the same ideal/right panel diagram');assert(!(await popup.locator('#gtStatus').textContent()).includes('Diagram −'),'the handoff has no diagram exception');
   const handed=await popup.evaluate(()=>{const o=state.objects.find(o=>o.type==='gtri'),f=GTRI.figure(o.solution);return{internal:o.internal,variant:o.variant,types:o.solution.pattern.types,quantities:o.solution.quantities,side:f.sides[0].length,status:$('gtStatus').textContent};});
@@ -1237,6 +1237,81 @@ if(pwPath) test('Round 131 live symbolic invalidation and branch-specific notati
   const defs=await page.locator('#formulas .formula-definitions').allTextContents();
   assert.equal(defs.length,2);assert(defs[0].includes('X_{-}'));assert(defs[1].includes('X_{+}'));assert(!defs[1].includes('X_{-}'));
   assert.equal(await page.locator('#formulas .katex-error').count(),0);
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+test('Round 147 versioned state round trips and crossed ideal rejection',()=>{
+ const names=[...G.patterns.map(p=>p.name),'AII','UUI','AIU','AUI','AAU','AUU','AAA'];
+ for(const pattern of names){
+  const state={pattern,pagePattern:pattern,ideal:[...pattern].flatMap((t,i)=>t==='A'?[i]:[]),crossed:false,given:[...pattern].map((t,i)=>t==='A'?0:0.8)};
+  const json=G.serializeState(state),decoded=G.parseState(json);
+  assert.equal(decoded.version,2);assert.equal(decoded.pattern,pattern);assert.equal(decoded.pagePattern,pattern);assert.deepEqual(Array.from(decoded.ideal),state.ideal);assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.crossed,false);
+ }
+ for(const[pattern,given]of[['III',['pi/3','pi/4','pi/5',null,null,null]],['IIU',[1,1.2,.8,null,null,null]],['IUU',[.9,1.1,.7,null,null,null]]]){
+  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given}));assert.equal(decoded.pattern,pattern);assert.equal(decoded.legacyPattern,undefined);
+ }
+ for(const[pattern,renamed]of[['III','AAA'],['IIU','AAU'],['IUU','AUU']]){
+  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given:[0,0,0,null,null,null]}));assert.equal(decoded.pattern,renamed);assert.equal(decoded.legacyPattern,pattern);
+ }
+ const legacy=G.parseState(JSON.stringify({version:1,pattern:'VVV',crossed:false,given:[null,null,null,null,null,null]}));assert.equal(legacy.pattern,'III');
+ const crossedIdeal=G.solve('AAA',true,[0,0,0]);assert(!crossedIdeal.ok&&/no crossed variant/.test(crossedIdeal.error));
+});
+
+if(pwPath) test('Round 147b HyperTrig angle labels sit beyond their arcs with inline values',async()=>{
+ await withPage(async(page,errors)=>{
+  for(const cfg of [
+   {pattern:'III',values:['pi/3','pi/4','pi/5'],expected:['\\alpha = \\pi/3','\\beta = \\pi/4','\\gamma = \\pi/5']},
+   {pattern:'IIU',values:['1','1.2','0.8'],expected:null},
+  ]){
+   await page.click(`.pattern[data-pattern="${cfg.pattern}"]`);
+   for(const[i,v]of cfg.values.entries())await page.locator('#q'+i).fill(v);
+   await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.points.some(Boolean));
+   const report=await page.evaluate(()=>{
+    const f=currentFigure,kf=placementModelFigure(f,'klein'),arcs=figureAngleArcs(f,.1),kleinArcs=figureAngleArcs(kf,.1),rows=[];
+    for(let k=0;k<3;k++)if(f.pattern[k]==='I'){
+     const arc=arcs.shift(),at=f.points[k],mid=arc[Math.floor(arc.length/2)],length=Math.hypot(mid.x-at.x,mid.y-at.y),u={x:(mid.x-at.x)/length,y:(mid.y-at.y)/length},
+      karc=kleinArcs.shift(),kat=kf.points[k],kmid=karc[Math.floor(karc.length/2)],klength=Math.hypot(kmid.x-kat.x,kmid.y-kat.y),ku={x:(kmid.x-kat.x)/klength,y:(kmid.y-kat.y)/klength};
+     rows.push({k,at,u,kat,ku,tex:displayFigureTex(f,k),point:angleLabelPoint(f,k,'poincare'),paperPoint:angleLabelPoint(f,k,'poincare',.0625),kleinPoint:angleLabelPoint(f,k,'klein'),kleinPaperPoint:angleLabelPoint(f,k,'klein',.0625)});
+    }
+    return{rows,disk:tikz(f,0),klein:tikzKlein(f,0),svg:figureSVG(f,0),kleinSvg:kleinFigureSVG(f,0)};
+   });
+   assert.equal(report.rows.length,cfg.pattern==='III'?3:2);
+   for(const[rowIndex,row]of report.rows.entries()){
+    const expected=(radius)=>({x:row.at.x+radius*row.u.x,y:row.at.y+radius*row.u.y});
+    for(const[actual,radius]of[[row.point,.16],[row.paperPoint,.1225]]){
+     const want=expected(radius);assert(Math.hypot(actual.x-want.x,actual.y-want.y)<1e-12,`${cfg.pattern} angle ${row.k} fixed bisector offset`);
+    }
+    const paper=expected(.1225);assert(report.disk.includes(`(${paper.x.toFixed(7)},${paper.y.toFixed(7)})`),`${cfg.pattern} TikZ uses the fixed offset`);
+    const kexpected=(radius)=>({x:row.kat.x+radius*row.ku.x,y:row.kat.y+radius*row.ku.y});
+    for(const[actual,radius]of[[row.kleinPoint,.16],[row.kleinPaperPoint,.1225]]){
+     const want=kexpected(radius);assert(Math.hypot(actual.x-want.x,actual.y-want.y)<1e-12,`${cfg.pattern} Klein angle ${row.k} fixed bisector offset`);
+    }
+    const kpaper=kexpected(.1225);assert(report.klein.includes(`(${kpaper.x.toFixed(7)},${kpaper.y.toFixed(7)})`),`${cfg.pattern} Klein TikZ uses the fixed offset`);
+    assert(!row.tex.includes('\\frac'),'angle label must be inline: '+row.tex);
+    if(cfg.expected)assert.equal(row.tex,cfg.expected[rowIndex]);
+   }
+   if(cfg.expected)for(const text of['α=π/3','β=π/4','γ=π/5'])assert(report.svg.includes(`data-math-text="${text}"`),'one-line SVG label '+text);
+   if(cfg.pattern==='III'){
+    const file=testFile('round147b-angle-labels.tex');fs.writeFileSync(file,report.disk);
+    const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
+    if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'III inline-angle TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
+   }
+   fs.writeFileSync(testFile(`round147b-${cfg.pattern}-angle-labels.svg`),report.svg);fs.writeFileSync(testFile(`round147b-${cfg.pattern}-angle-labels-klein.svg`),report.kleinSvg);
+  }
+  assert(!errors.length,errors.join(' | '));
+ });
+});
+
+if(pwPath) test('Round 147 crossed IIU Klein TikZ compiles',async()=>{
+ await withPage(async(page,errors)=>{
+  await page.click('.pattern[data-pattern="×IIU"]');
+  for(const[i,v]of[0.3,0.4,2].entries())await page.locator('#q'+i).fill(String(v));
+  await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.crossed);
+  const tex=await page.evaluate(()=>tikzKlein(currentFigure,0)),file=testFile('round147-xIIU-klein.tex');
+  fs.writeFileSync(file,tex);
+  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
+  if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'×IIU Klein TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
   assert(!errors.length,errors.join(' | '));
  });
 });

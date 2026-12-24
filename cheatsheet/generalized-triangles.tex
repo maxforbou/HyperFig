@@ -41,7 +41,7 @@ Curvature $-1$. Three geodesics, completed by the common perpendiculars of their
 \emph{generalized triangle}. Each pair of geodesics is of type \type{I} if they meet, at a (possibly ideal) vertex with interior angle
 $\alpha\in[0,\pi)$, or of type \type{U} if they are
 ultraparallel, with $\alpha>0$ the length of their common perpendicular. Side $a$ lies on the geodesic opposite $\alpha$, between
-$\beta$ and $\gamma$; the type lists the kinds of $\alpha,\beta,\gamma$, e.g.\ \type{IIU}. \emph{Cyclic}:
+$\beta$ and $\gamma$. At an ideal vertex, set its angle to $0$ and use only formulas that do not contain its two adjacent sides. The type lists the kinds of $\alpha,\beta,\gamma$, e.g.\ \type{IIU}. \emph{Cyclic}:
 $(a,\alpha)\to(b,\beta)\to(c,\gamma)$; $(a,\alpha\leftrightarrow b,\beta)$: exchange the two pairs. \emph{Crossed at} a
 \type{U} pair: its common perpendicular is crossed by the opposite side itself; angles as marked in the figure.
 
@@ -77,12 +77,14 @@ $(a,\alpha)\to(b,\beta)\to(c,\gamma)$; $(a,\alpha\leftrightarrow b,\beta)$: exch
 \entry{xIUU}{\type{IUU}, crossed at $\beta$}{%
   $\ch a=-\sh b\sh c+\ch b\ch c\cos\alpha$,\quad $\cos\alpha=\ch\beta\ch\gamma-\sh\beta\sh\gamma\ch a$\\
   $\sh b=\ch a\sh c+\sh a\ch c\ch\beta$,\quad $\ch\beta=\cos\alpha\ch\gamma+\sin\alpha\sh\gamma\sh b$\\
-  $\sh c=\ch a\sh b-\sh a\ch b\ch\gamma$,\quad $\ch\gamma=\cos\alpha\ch\beta-\sin\alpha\sh\beta\sh c$;\quad sine law as plain}
+  $\sh c=\ch a\sh b-\sh a\ch b\ch\gamma$,\quad $\ch\gamma=\cos\alpha\ch\beta-\sin\alpha\sh\beta\sh c$;\quad sine law as plain\\
+  crossed at $\gamma$: $b,\beta\leftrightarrow c,\gamma$}
 
 \entry{xUUU}{\type{UUU}, crossed at $\alpha$}{%
   $\ch a=\ch b\ch c+\sh b\sh c\ch\alpha$,\quad $\ch b=\ch a\ch c-\sh a\sh c\ch\beta$\\
   $\ch\alpha=\ch\beta\ch\gamma+\sh\beta\sh\gamma\ch a$,\quad $\ch\beta=\ch\alpha\ch\gamma-\sh\alpha\sh\gamma\ch b$\\
-  ($b,\beta\leftrightarrow c,\gamma$);\quad sine law as plain}
+  ($b,\beta\leftrightarrow c,\gamma$);\quad sine law as plain\\
+  crossed at $\beta$ or $\gamma$: relabel cyclically}
 
 \newpage
 \sect{An extra right angle}
@@ -112,7 +114,7 @@ Addition & $\ch(x\pm y)=\ch x\ch y\pm\sh x\sh y$,\quad $\sh(x\pm y)=\sh x\ch y\p
  & $\tanh(x\pm y)=\dfrac{\tanh x\pm\tanh y}{1\pm\tanh x\tanh y}$\\[7pt]
 Double & $\ch2x=\ch^2x+\sh^2x=2\ch^2x-1=1+2\sh^2x$,\quad $\sh2x=2\sh x\ch x$\\[7pt]
 Half & $\ch^2\frac x2=\frac{\ch x+1}2$,\quad $\sh^2\frac x2=\frac{\ch x-1}2$,\quad
-  $\tanh\frac x2=\dfrac{\sh x}{\ch x+1}=\dfrac{\ch x-1}{\sh x}$ ($x\ne0$)\\[7pt]
+  $\tanh\frac x2=\dfrac{\sh x}{\ch x+1}=\dfrac{\ch x-1}{\sh x}$ ($x\ne0$ for the second form)\\[7pt]
 Sums & $\ch x+\ch y=2\ch\frac{x+y}2\ch\frac{x-y}2$,\quad $\ch x-\ch y=2\sh\frac{x+y}2\sh\frac{x-y}2$\\[7pt]
 Inverses & $\operatorname{arcosh}x=\log\bigl(x+\sqrt{x^2-1}\bigr)$ ($x\ge1$),\quad $\operatorname{arsinh}x=\log\bigl(x+\sqrt{x^2+1}\bigr)$,\\
  & $\operatorname{artanh}x=\frac12\log\frac{1+x}{1-x}$ ($|x|<1$)\\[7pt]
