@@ -1,9 +1,7 @@
 let polyCursor = null,
   lastTranslationAxisId = null;
-let measureCycle = { sig: null, i: 0 };
 let pendingSegment = null;
 let rightPress = false;
-let contextAnchor = null;
 function segmentDistance(p, a, b) {
   const dx = b.x - a.x,
     dy = b.y - a.y,
@@ -189,14 +187,6 @@ function segmentIntersection(a, b, c, d) {
     u = H.cross(H.sub(c, a), H.sub(b, a)) / den;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? H.lerp(a, b, t) : null;
 }
-function createPointAt(z, ideal = false) {
-  return newObject('point', {
-    x: numberExpr(z.x),
-    y: numberExpr(z.y),
-    ideal: ideal || Math.abs(H.abs(z) - 1) < 1e-6,
-    parents: [],
-  });
-}
 function helperPointProps() {
   // Only creations through this helper are affected by the setting. Saved scenes
   // and directly constructed point results keep their own visibility and labels.
@@ -286,12 +276,6 @@ function ensurePoint(ev, z, commitNow = true) {
 }
 function isPlaceholderLabel(o) {
   return !!o.label && new RegExp('^' + o.type[0].toUpperCase() + '\\d+$').test(o.label);
-}
-function uniquePlaceholder(prefix) {
-  let name = prefix,
-    i = 2;
-  while (state.objects.some((x) => x.label === name)) name = prefix + i++;
-  return name;
 }
 function constructPoint(z, ideal = false, commitNow = true, helper = false) {
   const before = snapshot();

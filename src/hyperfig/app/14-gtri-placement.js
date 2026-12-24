@@ -3,9 +3,6 @@ const GTRI_VARIANTS = ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU'];
 const GTRI_VERTEX_NAMES = ['α', 'β', 'γ'],
   GTRI_SIDE_NAMES = ['a', 'b', 'c'],
   GTRI_TEX_NAMES = ['\\alpha', '\\beta', '\\gamma'];
-function gtriInternal(name) {
-  return name;
-}
 function gtriDef(name) {
   return {
     name,
@@ -465,9 +462,6 @@ function gtriReconcile(controller) {
     if (!seen.has(old.partKey)) state.objects = state.objects.filter((o) => o.id !== old.id);
   return { ok: true, solutions };
 }
-function ensureFoot(k, n) {
-  return 'foot' + k + n;
-}
 function gtriPlace(config, z) {
   const base = (config.base || config.internal).replace('×', ''),
     given = [...(config.given || [])],
@@ -566,54 +560,6 @@ function gtriOpenHash() {
   const result = gtriPlace(config, H.C());
   if (result.ok) message(`${config.internal} opened from HyperTrig.`);
   return result.ok;
-}
-const GTRI_SHOWCASE = {
-    III: [0.7, 0.8, 0.9],
-    IIU: [1.2, 1.2, 0.6],
-    IUU: [1.3, 0.7, 0.8],
-    UUU: [0.9, 0.9, 0.9],
-  },
-  GTRI_SHOWCASE_CROSSED = {
-    IIU: [0.08, 3.02, 1.73],
-    IUU: [3, 0.08, 1.73],
-    UUU: [0.68, 2.03, 0.68],
-  };
-function gtriPatternIcon(name, crossed) {
-  const vertices = (crossed ? GTRI_SHOWCASE_CROSSED : GTRI_SHOWCASE)[name],
-    f = GTRI.figure({ pattern: name, crossed, gramCrossed: crossed, vertices }),
-    T = (z) => {
-      const q = H.klein(z);
-      return { x: 32 + 23 * q.x, y: 26 - 23 * q.y };
-    },
-    point = (q) => `${q.x.toFixed(2)},${q.y.toFixed(2)}`;
-  let body = '';
-  for (const g of f.geodesics) {
-    const a = T(g.a),
-      b = T(g.b);
-    body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="currentColor" opacity=".7"/>`;
-  }
-  for (let k = 0; k < 3; k++)
-    if (f.orthogeodesics[k]) {
-      const a = T(f.feet[k][0].point),
-        b = T(f.feet[k][1].point);
-      body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--accent)" stroke-width="1.4"/>`;
-    }
-  const corners = [];
-  for (const i of [0, 2, 1])
-    for (const z of [f.sides[i].a, f.sides[i].b])
-      if (z && (!corners.length || H.abs(H.sub(corners[corners.length - 1], z)) > 1e-8))
-        corners.push(z);
-  if (corners.length > 2)
-    body += `<polygon points="${corners.map((z) => point(T(z))).join(' ')}" fill-rule="nonzero" fill="var(--accent)" fill-opacity=".18" stroke="var(--accent)" stroke-width="1.3"/>`;
-  for (let k = 0; k < 3; k++)
-    if (f.points[k]) {
-      const q = T(f.points[k]);
-      body +=
-        name[k] === 'A'
-          ? `<circle cx="${q.x}" cy="${q.y}" r="2" fill="var(--panel)" stroke="var(--accent)"/>`
-          : `<circle cx="${q.x}" cy="${q.y}" r="1.9" fill="var(--accent)"/>`;
-    }
-  return `<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="23" fill="none" stroke="currentColor" opacity=".7"/>${body}</svg>`;
 }
 function gtriChooseVariant(variant) {
   cancelGtriPlacement();

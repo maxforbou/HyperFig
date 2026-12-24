@@ -1,0 +1,29 @@
+{
+  "allowlist": {
+    "src/hyperfig/app/04-export.js": 2663,
+    "src/hyperfig/app/41-io-bootstrap.js": 2416,
+    "src/hyperfig/app/24-rendering.js": 1897,
+    "src/hyperfig/app/03-geometry.js": 1759,
+    "src/hyperfig/app/29-measurement-annotations.js": 1437,
+    "src/hyperfig/app/14-gtri-placement.js": 1196,
+    "src/hyperfig/app/35-context-menu.js": 1150,
+    "src/hyperfig/app/26-polygon-tool.js": 1052,
+    "src/shared/gtri-diagram.js": 3825,
+    "src/shared/gtri-engine.js": 1539,
+    "src/shared/gtri-symbolic.js": 1096,
+    "test.mjs": 39870,
+    "hypertrig.test.mjs": 4248
+  },
+  "exempt": {
+    "src/shared/triangle-surfaces-data.js": "Generated data.",
+    "src/shared/katex-0.16.25.html": "Vendored KaTeX bundle.",
+    "scripts/icons.json": "Generated icon data.",
+    "hyperfig.html": "Generated single-file product.",
+    "docs.html": "Generated documentation.",
+    "hypertrig.html": "Standalone product pending HyperTrig's move into src/."
+  },
+  "waitForTimeout": {
+    "test.mjs": 99,
+    "hypertrig.test.mjs": 2
+  }
+}

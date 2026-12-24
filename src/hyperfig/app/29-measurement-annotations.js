@@ -694,11 +694,6 @@ function measureText(o, d, decimals = state.decimals) {
     : `${measurementName(d.kind, d.labels)} = ${annotationText(null, d.kind, d.value, decimals, null, state.angleUnit, labelDisplay(o)).text}`;
 }
 // An exact value as LaTeX maths when it is exact, else a decimal; π/3 and ∞ use the maths font too.
-function texExact(v, decimals = state.decimals) {
-  if (!Number.isFinite(v)) return v === Infinity ? '$\\infty$' : String(v);
-  const t = exactTex(v, decimals);
-  return exactValue(v) ? (t === 'π' ? '$\\pi$' : '$' + t + '$') : t;
-}
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
 // the scene's non-point objects, in creation order. Hidden helpers describe the defining object instead.
 function polygonVertexForMeasurement(measurement) {

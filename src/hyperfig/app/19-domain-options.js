@@ -75,11 +75,6 @@ function domainSourceKey(o) {
 function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
-function regularGenusChoices(o) {
-  const genus = domainGenusValue(o);
-  if (o.regularPreset === 'standard') return Array.from({ length: 5 }, (_, i) => i + 2);
-  return [...new Set([...(genus < 8 ? [genus] : []), 8])];
-}
 function wimanTriangleAction(type, genus) {
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],

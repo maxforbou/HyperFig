@@ -1376,10 +1376,6 @@ function refreshIsoDefinition() {
       }
   }
 }
-function openIsometryDialog() {
-  setTool('applyIsometry');
-  return true;
-}
 function createInlineIsometry() {
   const mode = $('isoMode').value,
     parents = Array.from(

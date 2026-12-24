@@ -562,31 +562,6 @@ function svgStyle(o, theme = state.theme) {
   if (o.override) attrs['data-override'] = Object.keys(o.override).join(' ');
   return attrs;
 }
-function unicodeLabel(s) {
-  const greek = {
-    alpha: 'α',
-    beta: 'β',
-    gamma: 'γ',
-    delta: 'δ',
-    epsilon: 'ε',
-    theta: 'θ',
-    lambda: 'λ',
-    mu: 'μ',
-    pi: 'π',
-    rho: 'ρ',
-    sigma: 'σ',
-    tau: 'τ',
-    phi: 'φ',
-    omega: 'ω',
-  };
-  let t = s.replace(/^\$|\$$/g, '').replace(/\\([A-Za-z]+)/g, (_, n) => greek[n] || n);
-  const sub = '₀₁₂₃₄₅₆₇₈₉',
-    sup = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-  t = t
-    .replace(/_\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sub[+d]).join(''))
-    .replace(/\^\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sup[+d]).join(''));
-  return t;
-}
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
 function render() {
@@ -1237,9 +1212,6 @@ function tilingUniqueSides(polys, model) {
     }
   return [...seen.values()];
 }
-function kmap(z) {
-  return H.klein(z);
-}
 function drawKleinChord(o, parent, a, b) {
   const sa = toScreen(a),
     sb = toScreen(b);
@@ -1247,18 +1219,6 @@ function drawKleinChord(o, parent, a, b) {
   el('path', { d, ...svgStyle(o), class: 'object', 'data-id': o.id }, parent);
   el('path', { d, class: 'hit', 'data-id': o.id }, parent);
   screenPaths.set(o.id, [[a, b]]);
-}
-function polyKleinPath(vertices) {
-  const pieces = [];
-  for (let i = 0; i < vertices.length; i++) {
-    const a = vertices[i],
-      b = vertices[(i + 1) % vertices.length],
-      sa = toScreen(a),
-      sb = toScreen(b);
-    pieces.push((i ? 'L' : 'M') + sa.x.toFixed(2) + ' ' + sa.y.toFixed(2));
-    pieces.push('L' + sb.x.toFixed(2) + ' ' + sb.y.toFixed(2));
-  }
-  return pieces.join(' ') + ' Z';
 }
 function curveMarkAt(points, f) {
   if (!points || points.length < 2) return null;
@@ -1415,15 +1375,6 @@ function katexRender(src, display) {
 // The TeX for each piece of content, in order: a $...$ piece is maths (its dollars are TeX-source syntax, KaTeX takes
 // the formula itself), everything else in text mode is text. The pieces are typeset separately and laid side by side,
 // which is how text-mode LaTeX takes maths: KaTeX does not switch on $ inside \text{...}.
-function textPieces(content, math) {
-  const s = String(content == null ? '' : content);
-  if (!s.trim()) return [];
-  if (math) return [s];
-  return s
-    .split(/(\$[^$]*\$)/)
-    .filter((p) => p !== '')
-    .map((p) => (/^\$[\s\S]*\$$/.test(p) ? { math: p.slice(1, -1) } : { text: p }));
-}
 // Display HTML for a piece of LaTeX source, laid out piece by piece: a $...$ piece is maths (its dollars are TeX
 // source syntax, KaTeX takes the formula itself), anything else is text mode text.
 
@@ -1486,109 +1437,6 @@ function applyKatex(host, opts) {
   mark.title = 'This LaTeX cannot be rendered: ' + warning;
   host.appendChild(mark);
   return warning;
-}
-// A standalone SVG that carries the rendering, with the fonts inlined once: for a <text> the clone can carry (the
-// SVG export is a clone of the canvas, and a <foreignObject> would hold no fonts when opened elsewhere).
-let katexSvgCss = null;
-function katexSvgDocument(html, display) {
-  if (katexSvgCss === null) {
-    const css = [];
-    for (const sheet of document.styleSheets) {
-      let rules = null;
-      try {
-        rules = sheet.cssRules;
-      } catch (e) {
-        continue;
-      }
-      for (const rule of rules) {
-        const t = rule.cssText || '';
-        if (t.startsWith('@font-face') || /\.katex/.test(rule.selectorText || '')) css.push(t);
-      }
-    }
-    katexSvgCss = css.join('\n');
-  }
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" class="katex-svg"><style>' +
-    katexSvgCss.replace(/&/g, '&amp;').replace(/</g, '&lt;') +
-    '</style><foreignObject x="0" y="0" width="100" height="100">' +
-    '<div xmlns="http://www.w3.org/1999/xhtml" style="display:inline-block;line-height:1.2;font-size:inherit">' +
-    html +
-    '</div></foreignObject></svg>'
-  );
-}
-// A line of text at a screen point, typeset with KaTeX: an <svg> at the point, a <text>' for the export clone.
-// anchor: start|middle|end (the horizontal alignment of the box at the point); baseline: the CSS baseline of the box.
-function addKatex(
-  o,
-  parent,
-  p,
-  content,
-  math,
-  { anchor = 'start', baseline = 'auto', color, fontPx } = {}
-) {
-  const s = toScreen(p);
-  if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) return null;
-  const src = textSource(content, math);
-  if (!src) return null;
-  const paint = fontPx ? null : objectPaint(o);
-  const ink = color || (paint ? paint.stroke : styleColor('main'));
-  const r = katexRender(src.tex, src.display);
-  const wrap = el(
-    'g',
-    { class: 'tex', 'data-id': o.id, 'data-label': '1', transform: `translate(${s.x} ${s.y})` },
-    parent
-  );
-  const cssAnchor = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
-  if (r.html) {
-    // the export carries the same rendering as an image of itself, and the text as its accessible name
-    const foreign = el(
-      'foreignObject',
-      { x: 0, y: 0, width: 1, height: 1, overflow: 'visible' },
-      wrap
-    );
-    const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    div.setAttribute(
-      'style',
-      `display:inline-block;line-height:1.2;font-size:${fontPx || 13}px;color:${ink};text-align:${cssAnchor};position:relative;top:${baseline === 'auto' ? '0' : 'calc(' + baseline + ' * 1em)'}`
-    );
-    div.innerHTML = r.html;
-    foreign.appendChild(div);
-    // measured after it is in the document: a second task is never needed, the layout is read synchronously
-    const box = div.getBoundingClientRect();
-    const left = anchor === 'middle' ? -box.width / 2 : anchor === 'end' ? -box.width : 0;
-    const top = baseline === 'auto' ? -box.height : baseline === 'central' ? 0 : null;
-    foreign.setAttribute('x', String(left));
-    foreign.setAttribute(
-      'y',
-      String(top == null ? (baseline === 'middle' ? -box.height / 2 : -box.height) : top)
-    );
-    foreign.setAttribute('width', String(box.width));
-    foreign.setAttribute('height', String(box.height));
-    wrap.dataset.box = `${left} ${top} ${box.width} ${box.height}`;
-  } else {
-    const t = el(
-      'text',
-      {
-        x: 0,
-        y: 0,
-        'text-anchor': anchor === 'middle' ? 'middle' : anchor === 'end' ? 'end' : 'start',
-        fill: ink,
-        'font-family': 'ui-monospace,Menlo,Consolas,monospace',
-        'font-size': fontPx || 13,
-      },
-      wrap
-    );
-    t.textContent = String(content);
-    const mark = el(
-      'text',
-      { x: 0, y: -4, fill: '#b3261e', 'font-size': 11, 'font-weight': '700', 'data-warn': '1' },
-      wrap
-    );
-    mark.textContent = ' !';
-    mark.dataset.warn = r.warning || '';
-    wrap.dataset.warn = r.warning || 'cannot render';
-  }
-  return wrap;
 }
 // One text object on the figure: typeset at its place, aligned the way it is set, with its box as the hit target.
 function drawTextObject(o, group, r) {

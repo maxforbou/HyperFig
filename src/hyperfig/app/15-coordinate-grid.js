@@ -188,11 +188,6 @@ function objectParameters(o) {
   visit(o);
   return out;
 }
-function setParameterValue(p, value) {
-  p.value = typeof value === 'number' ? numberExpr(value) : value;
-  invalidateParameters([p.name]);
-  syncParameterControls(p.name);
-}
 function invalidateParameters(names) {
   const wanted = new Set(names),
     invalid = new Set();

@@ -1,6 +1,3 @@
-const TOOL_HINT = {
-  measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
-};
 let interactionMessage = false;
 const IS_MAC_PLATFORM = (() => {
   try {

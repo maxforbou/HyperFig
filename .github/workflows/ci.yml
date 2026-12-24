@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check source budgets
+        run: node scripts/check-budgets.mjs
+
       - name: Fetch visual-regression baseline
         run: git fetch --no-tags origin af15b00211294bb1b310d7f042132d43805005e1
 

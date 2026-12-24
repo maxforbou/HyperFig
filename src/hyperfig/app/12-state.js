@@ -112,10 +112,6 @@ function currentLatex() {
     ? state.latex
     : { preamble: '', macros: '' };
 }
-function latexExtra(latex, key) {
-  const value = latex && latex[key];
-  return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
-}
 function latexMacroSource(latex = currentLatex()) {
   return latex && typeof latex.macros === 'string' ? latex.macros : '';
 }
@@ -302,11 +298,6 @@ function objectsInDrawOrder() {
     .sort((a, b) => rank(a.o) - rank(b.o) || a.index - b.index)
     .map((x) => x.o);
 }
-function labelNameTokens(label) {
-  const text = String(label || '').trim();
-  const m = /^\$?([A-Za-z]+)(?:_\{?(\d+)\}?)?\$?$/.exec(text);
-  return m ? { base: m[1], index: m[2] ? parseInt(m[2], 10) : 1 } : null;
-}
 function pointLabelName(existing = state.objects.map((o) => o.label)) {
   return pointLabelNameSequence(1, existing)[0];
 }
@@ -389,9 +380,6 @@ if (typeof window !== 'undefined')
     nudgeSelectionByScreen: (dx, dy) => nudgeSelectionByScreen(dx, dy),
     finishNudgeBurst: () => finishNudgeBurst(),
   };
-function hyperFigHandle() {
-  return typeof window !== 'undefined' ? window.HyperFig : null;
-}
 function addObject(type, props = {}, before = null) {
   before = before || snapshot();
   const o = newObject(type, props),

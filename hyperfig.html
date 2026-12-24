@@ -61,7 +61,6 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip .optgroup[hidden]{display:none}
 #toolStrip .tiling-options{display:contents}
 #toolStrip .tiling-options[hidden]{display:none}
-#toolStrip .option-subtitle{flex-basis:100%;margin-top:2px;font-weight:600;color:var(--muted)}
 
 #toolStrip .row{margin:0;gap:4px}
 #toolStrip #quantity{width:170px}
@@ -76,23 +75,16 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .isometry-list{display:flex;flex-direction:column;gap:5px}.isometry-row{border:1px solid var(--line);border-radius:5px;padding:5px;cursor:pointer}.isometry-row.selected{border-color:var(--accent);background:var(--sel)}.isometry-row.linked{box-shadow:inset 3px 0 var(--selection-secondary)}
 #toolStrip #gtSolveRow{display:inline-flex;align-items:center;gap:3px;min-width:0;white-space:nowrap}#toolStrip #gtStatus{display:inline-block;flex:0 1 auto;min-width:0;max-width:min(320px,26vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}#toolStrip #gtStatus.error{color:var(--style-measure)!important}#toolStrip #gtStatus.success{color:var(--accent)}#toolStrip #gtAlternative:empty{display:none}#selectionLayer [data-gtri-ghost]{pointer-events:none}
 .isometry-head{display:flex;align-items:center;gap:5px}.isometry-name{flex:1;min-width:0;font-weight:650;background:transparent;border-color:transparent;padding:2px 3px}.isometry-name:focus{background:var(--panel);border-color:var(--accent)}.isometry-type{font-size:10px;color:var(--muted)}.isometry-description{font-size:11px;line-height:1.35;margin:4px 0;white-space:normal}.isometry-actions{display:flex;gap:3px;flex-wrap:wrap}.isometry-actions button{padding:2px 5px;font-size:11px}.isometry-empty{color:var(--muted);font-size:11px}
-.gt-patterns{display:inline-flex;gap:2px}
 .gtri-guide{border:1px solid var(--line);border-radius:5px;background:var(--canvas);--draw-accent:var(--accent)}
 .gtri-guide>svg{display:block;width:100%;height:auto;aspect-ratio:1;max-height:240px}
 .gtri-guide [data-gd-feature]{transition:opacity .1s;cursor:default}
 .gtri-guide[data-active-feature]:not([data-active-feature=""]) [data-gd-feature]:not(.is-active){opacity:.22}
 .gtri-guide .gtri-feature-label{font-style:italic}
 .gtri-guide .is-active .gtri-feature-label{font-size:16px}
-.gtri-active-field{background:var(--sel);border-left-color:var(--gd-color,var(--accent))!important}
 #gtFields label{border-left:3px solid transparent;padding-left:3px;color:var(--gd-color,var(--muted))}
 #gtFields label.is-active{background:var(--sel);border-left-color:var(--gd-color,var(--accent))}
 #toolStrip #gtStudy{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;width:auto;max-width:100%;margin:0}
-#quantityInputs .row{border-left:3px solid transparent;padding-left:3px;color:var(--gd-color,var(--muted))}
-#quantityInputs .row.is-active{background:var(--sel);border-left-color:var(--gd-color,var(--accent))}
-.gtri-data-layout{display:grid;grid-template-columns:minmax(145px,1fr) minmax(140px,1fr);align-items:start;gap:8px;margin-top:5px}
-@media(max-width:380px){.gtri-data-layout{grid-template-columns:1fr}#toolStrip #gtStudy{grid-template-columns:1fr}}
-.gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
-#isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}#isometryReferences{display:grid;gap:6px}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
+#isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
 #saveAsDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:16px;max-width:420px}#saveAsDialog form{display:grid;gap:12px}#saveAsDialog fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}#saveAsDialog .actions{display:flex;gap:7px;justify-content:flex-end}#saveAsDialog .hint{margin:0}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
@@ -171,11 +163,6 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 .view-scroll input[type=range]::-moz-range-progress{height:14px;border:0;border-radius:0;background:transparent}
 .view-scroll input[type=range]::-moz-range-thumb{appearance:none;-webkit-appearance:none;-moz-appearance:none;box-sizing:border-box;width:54px;height:10px;margin:0;background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
 #side{grid-area:side;position:relative;z-index:20;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:visible}
-.side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
-.side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-.side-fixed h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:650}
-.side-fixed h2 .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
-.side-fixed h2 .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tabstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-y:hidden;scrollbar-width:none} /* three per row, never an ellipsis */
 .tabstrip::-webkit-scrollbar{display:none}
 .tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:clip;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
@@ -190,9 +177,8 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 #objectList{flex:0 1 auto;min-height:0;max-height:none;overflow:auto}
 #objectList .obj{padding-top:2px;padding-bottom:2px}
 .tabpanel:focus-visible{outline:2px solid var(--accent)}
-.tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
+.tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 #status{grid-area:status;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);background:var(--panel);padding:3px 10px;color:var(--muted);white-space:nowrap;overflow:hidden}#message{color:var(--ink);overflow:hidden;text-overflow:ellipsis}.error{color:#b42318!important}
-.side-fixed .row{flex-wrap:wrap}.side-fixed .row>label{flex:1 1 90px;min-width:0}.side-fixed .row input,.side-fixed .row select{flex:0 1 auto;max-width:100%}.side-fixed .block .small{font-size:11px}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg [data-selection-highlight]{pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}svg [data-marquee]{pointer-events:none;fill:var(--selection);fill-opacity:.09;stroke:var(--selection);stroke-width:1;stroke-dasharray:4 3}svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--selection)}
 /* Measurements: one row per measurement, with its switch, name toggle and delete. */
@@ -252,15 +238,13 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainToolOptions .row{white-space:nowrap}
 #domainToolOptions #triangleSurface{max-width:min(580px,48vw)}
 #domainToolOptions #regularPolygonNote{font-size:11px;color:var(--muted);max-width:390px;overflow:hidden;text-overflow:ellipsis}
-#domainMore{position:relative;flex:none;font-size:11px}#domainMore>summary{cursor:pointer;color:var(--muted);padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--button)}
-#domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
 /* Round 96: option strips grow instead of scrolling. */
 #toolStrip{overflow:visible}
 #domainToolOptions{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr);gap:3px 7px;align-items:start;width:100%;min-width:0}
 #domainToolOptions>.domain-options-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px}
 #domainToolOptions>.domain-options-row{display:flex;flex-direction:column;gap:3px;min-width:0}
 #domainToolOptions .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;min-width:0}
-#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{min-width:0;display:grid;gap:3px}
+#domainToolOptions .domain-source-fields{min-width:0;display:grid;gap:3px}
 #domainToolOptions .row>label,#domainToolOptions label{min-width:0}
 #domainToolOptions input,#domainToolOptions select{width:100%;min-width:0;max-width:100%;overflow:hidden}
 #domainPqrFields{grid-template-columns:repeat(3,minmax(0,1fr))!important}
@@ -323,7 +307,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainToolOptions>.domain-options-row{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start;gap:4px 7px;min-width:0;width:100%}
 #domainToolOptions>.domain-options-row>.row,#domainToolOptions>.domain-options-row select,#domainToolOptions #triangleSurfaceChoiceRow{min-width:0;max-width:100%;width:auto}
 #domainToolOptions>.domain-options-row input{width:auto;max-width:100%}
-#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{display:flex;flex-wrap:wrap;gap:3px 6px}
+#domainToolOptions .domain-source-fields{display:flex;flex-wrap:wrap;gap:3px 6px}
 #toolStrip [data-options-for=fundamental]{flex:1 1 100%;max-width:100%}
 #domainToolOptions .row{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%;font-size:11px;align-items:center}
 #domainToolOptions .row>label{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
@@ -1219,9 +1203,10 @@ const GTRI = (() => {
       crossable: pattern.includes('U'),
     };
   }
-  // Patterns with a V vertex always use the plain Gram matrix (spec 3b/3c): a crossed figure is selected
+  // Patterns with an I vertex always use the plain Gram matrix: a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
   function signs(p, crossed) {
+    // Every entry starts at −1 before the crossed flips.
     const s = p.types.map((t) => (t === 'I' || t === 'A' ? -1 : -1));
     if (!crossed || p.types.includes('I')) return s;
     const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0);
@@ -1351,9 +1336,6 @@ const GTRI = (() => {
       center: Math.abs(h) < 1e-12 ? { x: 0, y: 0 } : { x: a / h, y: b / h },
       radius: Math.abs(h) < 1e-12 ? Infinity : Math.sqrt(Math.max(0, 1 / (h * h) - 1)),
     };
-  }
-  function vertexValueFromDual(types, k, M) {
-    return M[k][k];
   }
   function sidesFromGram(p, crossed, G) {
     const M = inverse(G),
@@ -1591,7 +1573,7 @@ const GTRI = (() => {
         solutions: [makeSolution(p, crossed, [0, 0, 0])],
         method: 'unique ideal triangle',
       };
-    // All vertex data determine G directly. VVV SSS and UUU six-side data use the dual cosine law.
+    // All vertex data determine G directly. III and UUU data use the dual cosine law.
     if (givenIds.every((i) => i < 3)) {
       if (!realizable(p, crossed, target.slice(0, 3)))
         return {
@@ -3222,26 +3204,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       x = q.x - a.x - t * dx,
       y = q.y - a.y - t * dy;
     return x * x + y * y;
-  }
-  function pointSegmentDistance(q, a, b) {
-    const dx = b.x - a.x,
-      dy = b.y - a.y,
-      d = dx * dx + dy * dy;
-    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
-    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
-  }
-  function segmentIntersection(a, b, c, d) {
-    const x = b.x - a.x,
-      y = b.y - a.y,
-      u = d.x - c.x,
-      v = d.y - c.y,
-      den = x * v - y * u;
-    if (Math.abs(den) < 1e-13) return null;
-    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
-      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
-    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
-      ? { x: a.x + t * x, y: a.y + t * y }
-      : null;
   }
   function boxSegmentDistance(box, a, b, suppliedCorners = null) {
     const cs = suppliedCorners || [
@@ -8105,25 +8067,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       out = tileCoronaLayers({ points: seed.points, center: C() }, q, layers);
     return details ? out : out.map((layer) => layer.map((tile) => tile.points));
   }
-  function coronaTriangleLayers(layers, regular) {
-    return layers.map((layer) =>
-      layer.flatMap((tile) => {
-        const c = tile.center,
-          p = tile.points;
-        if (!regular)
-          return p.map((a, i) => ({ points: [c, a, p[(i + 1) % p.length]], shaded: false }));
-        return p.flatMap((a, i) => {
-          const b = p[(i + 1) % p.length],
-            mid = geodesicMidpoint(geodesicFromPoints(a, b), a, b);
-          return [
-            { points: [c, a, mid], shaded: false },
-            { points: [c, mid, b], shaded: false },
-          ];
-        });
-      })
-    );
-  }
-
   function regularTiling(p, q, layers = 1, radius = null) {
     p = Number(p);
     q = Number(q);
@@ -9172,9 +9115,6 @@ function tikzDiameterLike(points) {
     len = Math.hypot(b.x - a.x, b.y - a.y);
   return cross < 1e-8 * len || Math.hypot(a.x + b.x, a.y + b.y) > 1e4;
 }
-function tikzCommentedComment(it, comment) {
-  return comment || it.id || 'object';
-}
 function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = false, latex = {}) {
   const insideKlein = model === 'klein',
     klein = (z) => {
@@ -9828,21 +9768,6 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     copyOnlyPicture: macroMode === 'sty',
   };
 }
-function tikzTextNode(it, s) {
-  const align = it.align === 'center' ? 'center' : it.align === 'right' ? 'right' : 'left';
-  const size = it.fs === 'small' ? '\\small' : it.fs === 'large' ? '\\large' : '';
-  // a text node is text: no frame, and no extra inner separation (the on-screen box sets its own spacing)
-  const opts = [
-    s,
-    `anchor=${it.anchor || (align === 'center' ? 'base' : align === 'right' ? 'base east' : 'base west')}`,
-    'draw=none',
-    'inner sep=0pt',
-    'outer sep=0pt',
-  ];
-  if (it.display) opts.push('align=center');
-  else opts.push(`align=${align}`);
-  return `\\node[${opts.filter(Boolean).join(',')}] at (${it.point.x.toFixed(6)},${it.point.y.toFixed(6)}) {${size} ${it.math && it.text.includes('$') ? textTikzContent(it.text, true) : it.math ? '$' + textTikzContent(it.text, true) + '$' : textTikzContent(it.text, false)}};`;
-}
 // Naming rule used by the editor; kept here beside the export helpers so tests can load it without a DOM.
 function pointLabelNameSequence(count, existing) {
   // Pure naming rule: A..Z, then A_1..Z_1, A_2.. ; names already in use (any object) are skipped.
@@ -10203,30 +10128,12 @@ const STYLE_PRESETS = {
 const PRESET_NAMES = Object.keys(STYLE_PRESETS);
 const DEFAULT_NEW_SCENE_PRESET = 'plain';
 const STYLE_KEYS = ['main', 'construction', 'accent', 'measure', 'measurement'];
-const OVERRIDE_KEYS = [
-  'color',
-  'width',
-  'dash',
-  'fill',
-  'fillColor',
-  'fillOpacity',
-  'secondFill',
-  'secondFillOpacity',
-  'pointSize',
-  'pointShape',
-  'labelVisible',
-  'labelSize',
-  'arrows',
-  'ticks',
-  'marks',
-];
 const ARROW_MODES = ['none', 'end', 'start', 'both', 'middle', 'middle2'],
   TICK_COUNTS = [0, 1, 2, 3],
   ANGLE_MARK_MODES = ['arc1', 'arc2', 'arc3', 'tick1', 'tick2'];
 // Dash names used by the context menu and the picker; the stored form is an SVG dash array (pt).
 const DASH_PATTERNS = { solid: '', dashed: '5 3', dotted: '1.2 2', dashdotted: '5 2 1.2 2' };
 const POINT_SHAPES = ['disk', 'circle', 'square', 'cross'];
-const FILL_NAMES = ['none', 'light', 'palette'];
 function presetOf(name) {
   if (name && typeof name === 'object')
     return { ...(STYLE_PRESETS[name.preset] || STYLE_PRESETS.paper), ...name };
@@ -10587,7 +10494,6 @@ function svgPaintFor(stylesheet, styleName, override, theme = 'light') {
 // ==== MEASUREMENTS AND ANNOTATIONS (pure, Node-testable) ====
 // A measurement is an object of type 'measure' with parents, a mode and a 'show' switch. When shown it is drawn
 // (and exported) as an annotation in the 'measurement' style; a hidden one is kept but not drawn.
-const MEASURE_MODES = ['auto', 'length', 'angle', 'area', 'pointGeo', 'geoGeo'];
 // Which measurement a set of parent resolutions makes: the same pairing the measure tool uses.
 function measureKind(parents, mode = 'auto') {
   const k = (r) =>
@@ -10870,30 +10776,6 @@ function annotationText(
               : String(value)),
     tex: o && o.annotateName && labels?.length ? texName + ' = ' + tex : tex,
     body: tex.startsWith('$') ? tex.slice(1, -1) : tex,
-  };
-}
-const MEASUREMENT_FIELD = [
-  'colours',
-  'dash',
-  'width',
-  'pointSize',
-  'pointShape',
-  'labelSize',
-  'labelVisible',
-  'fill',
-  'fillOpacity',
-];
-function measurementStyle() {
-  return {
-    color: '#a33a16',
-    width: 0.6,
-    dash: '',
-    fill: 'none',
-    fillOpacity: 0.08,
-    pointSize: 2,
-    pointShape: 'disk',
-    labelSize: 12,
-    labelVisible: true,
   };
 }
 // ==== TEXT OBJECTS (pure, Node-testable) ====
@@ -14803,9 +14685,6 @@ var HyperDomain = (() => {
   function area(pts) {
     return H.polygonArea(pts);
   }
-  function angleSum(pts, start) {
-    return start + area(pts) - TAU;
-  }
   function shortlex(a, b) {
     if (a.length !== b.length) return a.length - b.length;
     for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -14919,9 +14798,6 @@ var HyperDomain = (() => {
   }
   function tileTransform(poly, T) {
     return poly.map((z) => apply(T, z));
-  }
-  function pairSpec(polygon, source, target, reflection = true) {
-    return pairingIsometric(polygon, source, target, reflection);
   }
   function makePairs(polygon, recipe) {
     const maps = [];
@@ -15069,10 +14945,6 @@ var HyperDomain = (() => {
     return { ...extra, key, n, points, pairs, recipe, note, kind: 'surface', sideNumbers };
   }
 
-  function numericLabelPairs(pairs) {
-    const out = pairs.map((p) => ({ ...p, label: String(p.index % 7 || 7) }));
-    return out;
-  }
   const PAPER_SIDE_NUMBERS = {
     klein: [5, 2, 4, 1, 3, 7, 2, 6, 1, 5, 7, 4, 6, 3],
     bolza: [2, 1, 4, 3, 2, 1, 4, 3],
@@ -16052,10 +15924,6 @@ function currentLatex() {
     ? state.latex
     : { preamble: '', macros: '' };
 }
-function latexExtra(latex, key) {
-  const value = latex && latex[key];
-  return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
-}
 function latexMacroSource(latex = currentLatex()) {
   return latex && typeof latex.macros === 'string' ? latex.macros : '';
 }
@@ -16242,11 +16110,6 @@ function objectsInDrawOrder() {
     .sort((a, b) => rank(a.o) - rank(b.o) || a.index - b.index)
     .map((x) => x.o);
 }
-function labelNameTokens(label) {
-  const text = String(label || '').trim();
-  const m = /^\$?([A-Za-z]+)(?:_\{?(\d+)\}?)?\$?$/.exec(text);
-  return m ? { base: m[1], index: m[2] ? parseInt(m[2], 10) : 1 } : null;
-}
 function pointLabelName(existing = state.objects.map((o) => o.label)) {
   return pointLabelNameSequence(1, existing)[0];
 }
@@ -16329,9 +16192,6 @@ if (typeof window !== 'undefined')
     nudgeSelectionByScreen: (dx, dy) => nudgeSelectionByScreen(dx, dy),
     finishNudgeBurst: () => finishNudgeBurst(),
   };
-function hyperFigHandle() {
-  return typeof window !== 'undefined' ? window.HyperFig : null;
-}
 function addObject(type, props = {}, before = null) {
   before = before || snapshot();
   const o = newObject(type, props),
@@ -16843,9 +16703,6 @@ const GTRI_VARIANTS = ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU'];
 const GTRI_VERTEX_NAMES = ['α', 'β', 'γ'],
   GTRI_SIDE_NAMES = ['a', 'b', 'c'],
   GTRI_TEX_NAMES = ['\\alpha', '\\beta', '\\gamma'];
-function gtriInternal(name) {
-  return name;
-}
 function gtriDef(name) {
   return {
     name,
@@ -17305,9 +17162,6 @@ function gtriReconcile(controller) {
     if (!seen.has(old.partKey)) state.objects = state.objects.filter((o) => o.id !== old.id);
   return { ok: true, solutions };
 }
-function ensureFoot(k, n) {
-  return 'foot' + k + n;
-}
 function gtriPlace(config, z) {
   const base = (config.base || config.internal).replace('×', ''),
     given = [...(config.given || [])],
@@ -17406,54 +17260,6 @@ function gtriOpenHash() {
   const result = gtriPlace(config, H.C());
   if (result.ok) message(`${config.internal} opened from HyperTrig.`);
   return result.ok;
-}
-const GTRI_SHOWCASE = {
-    III: [0.7, 0.8, 0.9],
-    IIU: [1.2, 1.2, 0.6],
-    IUU: [1.3, 0.7, 0.8],
-    UUU: [0.9, 0.9, 0.9],
-  },
-  GTRI_SHOWCASE_CROSSED = {
-    IIU: [0.08, 3.02, 1.73],
-    IUU: [3, 0.08, 1.73],
-    UUU: [0.68, 2.03, 0.68],
-  };
-function gtriPatternIcon(name, crossed) {
-  const vertices = (crossed ? GTRI_SHOWCASE_CROSSED : GTRI_SHOWCASE)[name],
-    f = GTRI.figure({ pattern: name, crossed, gramCrossed: crossed, vertices }),
-    T = (z) => {
-      const q = H.klein(z);
-      return { x: 32 + 23 * q.x, y: 26 - 23 * q.y };
-    },
-    point = (q) => `${q.x.toFixed(2)},${q.y.toFixed(2)}`;
-  let body = '';
-  for (const g of f.geodesics) {
-    const a = T(g.a),
-      b = T(g.b);
-    body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="currentColor" opacity=".7"/>`;
-  }
-  for (let k = 0; k < 3; k++)
-    if (f.orthogeodesics[k]) {
-      const a = T(f.feet[k][0].point),
-        b = T(f.feet[k][1].point);
-      body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--accent)" stroke-width="1.4"/>`;
-    }
-  const corners = [];
-  for (const i of [0, 2, 1])
-    for (const z of [f.sides[i].a, f.sides[i].b])
-      if (z && (!corners.length || H.abs(H.sub(corners[corners.length - 1], z)) > 1e-8))
-        corners.push(z);
-  if (corners.length > 2)
-    body += `<polygon points="${corners.map((z) => point(T(z))).join(' ')}" fill-rule="nonzero" fill="var(--accent)" fill-opacity=".18" stroke="var(--accent)" stroke-width="1.3"/>`;
-  for (let k = 0; k < 3; k++)
-    if (f.points[k]) {
-      const q = T(f.points[k]);
-      body +=
-        name[k] === 'A'
-          ? `<circle cx="${q.x}" cy="${q.y}" r="2" fill="var(--panel)" stroke="var(--accent)"/>`
-          : `<circle cx="${q.x}" cy="${q.y}" r="1.9" fill="var(--accent)"/>`;
-    }
-  return `<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="23" fill="none" stroke="currentColor" opacity=".7"/>${body}</svg>`;
 }
 function gtriChooseVariant(variant) {
   cancelGtriPlacement();
@@ -18277,11 +18083,6 @@ function objectParameters(o) {
   }
   visit(o);
   return out;
-}
-function setParameterValue(p, value) {
-  p.value = typeof value === 'number' ? numberExpr(value) : value;
-  invalidateParameters([p.name]);
-  syncParameterControls(p.name);
 }
 function invalidateParameters(names) {
   const wanted = new Set(names),
@@ -20312,11 +20113,6 @@ function domainSourceKey(o) {
 function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
-function regularGenusChoices(o) {
-  const genus = domainGenusValue(o);
-  if (o.regularPreset === 'standard') return Array.from({ length: 5 }, (_, i) => i + 2);
-  return [...new Set([...(genus < 8 ? [genus] : []), 8])];
-}
 function wimanTriangleAction(type, genus) {
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],
@@ -21695,9 +21491,6 @@ function measureAllPolygonAngles(polygonId) {
 
 // The status bar's message is the last thing that happened; a hint about the next pick replaces it (the tool's own
 // instruction is restored when the measurement completes).
-const TOOL_HINT = {
-  measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
-};
 let interactionMessage = false;
 const IS_MAC_PLATFORM = (() => {
   try {
@@ -23117,31 +22910,6 @@ function svgStyle(o, theme = state.theme) {
   if (o.override) attrs['data-override'] = Object.keys(o.override).join(' ');
   return attrs;
 }
-function unicodeLabel(s) {
-  const greek = {
-    alpha: 'α',
-    beta: 'β',
-    gamma: 'γ',
-    delta: 'δ',
-    epsilon: 'ε',
-    theta: 'θ',
-    lambda: 'λ',
-    mu: 'μ',
-    pi: 'π',
-    rho: 'ρ',
-    sigma: 'σ',
-    tau: 'τ',
-    phi: 'φ',
-    omega: 'ω',
-  };
-  let t = s.replace(/^\$|\$$/g, '').replace(/\\([A-Za-z]+)/g, (_, n) => greek[n] || n);
-  const sub = '₀₁₂₃₄₅₆₇₈₉',
-    sup = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-  t = t
-    .replace(/_\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sub[+d]).join(''))
-    .replace(/\^\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sup[+d]).join(''));
-  return t;
-}
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
 function render() {
@@ -23792,9 +23560,6 @@ function tilingUniqueSides(polys, model) {
     }
   return [...seen.values()];
 }
-function kmap(z) {
-  return H.klein(z);
-}
 function drawKleinChord(o, parent, a, b) {
   const sa = toScreen(a),
     sb = toScreen(b);
@@ -23802,18 +23567,6 @@ function drawKleinChord(o, parent, a, b) {
   el('path', { d, ...svgStyle(o), class: 'object', 'data-id': o.id }, parent);
   el('path', { d, class: 'hit', 'data-id': o.id }, parent);
   screenPaths.set(o.id, [[a, b]]);
-}
-function polyKleinPath(vertices) {
-  const pieces = [];
-  for (let i = 0; i < vertices.length; i++) {
-    const a = vertices[i],
-      b = vertices[(i + 1) % vertices.length],
-      sa = toScreen(a),
-      sb = toScreen(b);
-    pieces.push((i ? 'L' : 'M') + sa.x.toFixed(2) + ' ' + sa.y.toFixed(2));
-    pieces.push('L' + sb.x.toFixed(2) + ' ' + sb.y.toFixed(2));
-  }
-  return pieces.join(' ') + ' Z';
 }
 function curveMarkAt(points, f) {
   if (!points || points.length < 2) return null;
@@ -23970,15 +23723,6 @@ function katexRender(src, display) {
 // The TeX for each piece of content, in order: a $...$ piece is maths (its dollars are TeX-source syntax, KaTeX takes
 // the formula itself), everything else in text mode is text. The pieces are typeset separately and laid side by side,
 // which is how text-mode LaTeX takes maths: KaTeX does not switch on $ inside \text{...}.
-function textPieces(content, math) {
-  const s = String(content == null ? '' : content);
-  if (!s.trim()) return [];
-  if (math) return [s];
-  return s
-    .split(/(\$[^$]*\$)/)
-    .filter((p) => p !== '')
-    .map((p) => (/^\$[\s\S]*\$$/.test(p) ? { math: p.slice(1, -1) } : { text: p }));
-}
 // Display HTML for a piece of LaTeX source, laid out piece by piece: a $...$ piece is maths (its dollars are TeX
 // source syntax, KaTeX takes the formula itself), anything else is text mode text.
 
@@ -24041,109 +23785,6 @@ function applyKatex(host, opts) {
   mark.title = 'This LaTeX cannot be rendered: ' + warning;
   host.appendChild(mark);
   return warning;
-}
-// A standalone SVG that carries the rendering, with the fonts inlined once: for a <text> the clone can carry (the
-// SVG export is a clone of the canvas, and a <foreignObject> would hold no fonts when opened elsewhere).
-let katexSvgCss = null;
-function katexSvgDocument(html, display) {
-  if (katexSvgCss === null) {
-    const css = [];
-    for (const sheet of document.styleSheets) {
-      let rules = null;
-      try {
-        rules = sheet.cssRules;
-      } catch (e) {
-        continue;
-      }
-      for (const rule of rules) {
-        const t = rule.cssText || '';
-        if (t.startsWith('@font-face') || /\.katex/.test(rule.selectorText || '')) css.push(t);
-      }
-    }
-    katexSvgCss = css.join('\n');
-  }
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" class="katex-svg"><style>' +
-    katexSvgCss.replace(/&/g, '&amp;').replace(/</g, '&lt;') +
-    '</style><foreignObject x="0" y="0" width="100" height="100">' +
-    '<div xmlns="http://www.w3.org/1999/xhtml" style="display:inline-block;line-height:1.2;font-size:inherit">' +
-    html +
-    '</div></foreignObject></svg>'
-  );
-}
-// A line of text at a screen point, typeset with KaTeX: an <svg> at the point, a <text>' for the export clone.
-// anchor: start|middle|end (the horizontal alignment of the box at the point); baseline: the CSS baseline of the box.
-function addKatex(
-  o,
-  parent,
-  p,
-  content,
-  math,
-  { anchor = 'start', baseline = 'auto', color, fontPx } = {}
-) {
-  const s = toScreen(p);
-  if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) return null;
-  const src = textSource(content, math);
-  if (!src) return null;
-  const paint = fontPx ? null : objectPaint(o);
-  const ink = color || (paint ? paint.stroke : styleColor('main'));
-  const r = katexRender(src.tex, src.display);
-  const wrap = el(
-    'g',
-    { class: 'tex', 'data-id': o.id, 'data-label': '1', transform: `translate(${s.x} ${s.y})` },
-    parent
-  );
-  const cssAnchor = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
-  if (r.html) {
-    // the export carries the same rendering as an image of itself, and the text as its accessible name
-    const foreign = el(
-      'foreignObject',
-      { x: 0, y: 0, width: 1, height: 1, overflow: 'visible' },
-      wrap
-    );
-    const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    div.setAttribute(
-      'style',
-      `display:inline-block;line-height:1.2;font-size:${fontPx || 13}px;color:${ink};text-align:${cssAnchor};position:relative;top:${baseline === 'auto' ? '0' : 'calc(' + baseline + ' * 1em)'}`
-    );
-    div.innerHTML = r.html;
-    foreign.appendChild(div);
-    // measured after it is in the document: a second task is never needed, the layout is read synchronously
-    const box = div.getBoundingClientRect();
-    const left = anchor === 'middle' ? -box.width / 2 : anchor === 'end' ? -box.width : 0;
-    const top = baseline === 'auto' ? -box.height : baseline === 'central' ? 0 : null;
-    foreign.setAttribute('x', String(left));
-    foreign.setAttribute(
-      'y',
-      String(top == null ? (baseline === 'middle' ? -box.height / 2 : -box.height) : top)
-    );
-    foreign.setAttribute('width', String(box.width));
-    foreign.setAttribute('height', String(box.height));
-    wrap.dataset.box = `${left} ${top} ${box.width} ${box.height}`;
-  } else {
-    const t = el(
-      'text',
-      {
-        x: 0,
-        y: 0,
-        'text-anchor': anchor === 'middle' ? 'middle' : anchor === 'end' ? 'end' : 'start',
-        fill: ink,
-        'font-family': 'ui-monospace,Menlo,Consolas,monospace',
-        'font-size': fontPx || 13,
-      },
-      wrap
-    );
-    t.textContent = String(content);
-    const mark = el(
-      'text',
-      { x: 0, y: -4, fill: '#b3261e', 'font-size': 11, 'font-weight': '700', 'data-warn': '1' },
-      wrap
-    );
-    mark.textContent = ' !';
-    mark.dataset.warn = r.warning || '';
-    wrap.dataset.warn = r.warning || 'cannot render';
-  }
-  return wrap;
 }
 // One text object on the figure: typeset at its place, aligned the way it is set, with its box as the hit target.
 function drawTextObject(o, group, r) {
@@ -27670,11 +27311,6 @@ function measureText(o, d, decimals = state.decimals) {
     : `${measurementName(d.kind, d.labels)} = ${annotationText(null, d.kind, d.value, decimals, null, state.angleUnit, labelDisplay(o)).text}`;
 }
 // An exact value as LaTeX maths when it is exact, else a decimal; π/3 and ∞ use the maths font too.
-function texExact(v, decimals = state.decimals) {
-  if (!Number.isFinite(v)) return v === Infinity ? '$\\infty$' : String(v);
-  const t = exactTex(v, decimals);
-  return exactValue(v) ? (t === 'π' ? '$\\pi$' : '$' + t + '$') : t;
-}
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
 // the scene's non-point objects, in creation order. Hidden helpers describe the defining object instead.
 function polygonVertexForMeasurement(measurement) {
@@ -28990,14 +28626,6 @@ function textSubmenu() {
       },
     },
   ];
-}
-// A one-line prompt, through window.prompt when it is there: returns the new value, or null for cancel/no answer.
-function askText(title, value) {
-  try {
-    return window.prompt(title, value);
-  } catch (e) {
-    return null;
-  }
 }
 function field(parent, label, value, onchange, placeholder = '') {
   const lab = document.createElement('label');
@@ -31224,19 +30852,6 @@ function updateInspector() {
   }
   root.appendChild(info);
 }
-// Shift-click adds to, or removes from, the selection; a plain click replaces it.
-function clickSelection(ev, id) {
-  if (id && ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
-    const units = selectionUnits([id], !ev.altKey),
-      whole = units.every((id) => selected.has(id));
-    const next = new Set(selected);
-    for (const id of units) whole ? next.delete(id) : next.add(id);
-    selected = next;
-    schedule();
-    return true;
-  }
-  return false;
-}
 // Stacking operates on drawing units, not dependency order. Other layers and saved isometries stay in place.
 function stackingDrawable(o) {
   return !['group', 'gtri', 'isometry'].includes(o.type);
@@ -32570,10 +32185,8 @@ function openCanvasContextMenu(ev) {
 }
 let polyCursor = null,
   lastTranslationAxisId = null;
-let measureCycle = { sig: null, i: 0 };
 let pendingSegment = null;
 let rightPress = false;
-let contextAnchor = null;
 function segmentDistance(p, a, b) {
   const dx = b.x - a.x,
     dy = b.y - a.y,
@@ -32759,14 +32372,6 @@ function segmentIntersection(a, b, c, d) {
     u = H.cross(H.sub(c, a), H.sub(b, a)) / den;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? H.lerp(a, b, t) : null;
 }
-function createPointAt(z, ideal = false) {
-  return newObject('point', {
-    x: numberExpr(z.x),
-    y: numberExpr(z.y),
-    ideal: ideal || Math.abs(H.abs(z) - 1) < 1e-6,
-    parents: [],
-  });
-}
 function helperPointProps() {
   // Only creations through this helper are affected by the setting. Saved scenes
   // and directly constructed point results keep their own visibility and labels.
@@ -32856,12 +32461,6 @@ function ensurePoint(ev, z, commitNow = true) {
 }
 function isPlaceholderLabel(o) {
   return !!o.label && new RegExp('^' + o.type[0].toUpperCase() + '\\d+$').test(o.label);
-}
-function uniquePlaceholder(prefix) {
-  let name = prefix,
-    i = 2;
-  while (state.objects.some((x) => x.label === name)) name = prefix + i++;
-  return name;
 }
 function constructPoint(z, ideal = false, commitNow = true, helper = false) {
   const before = snapshot();
@@ -35904,10 +35503,6 @@ function refreshIsoDefinition() {
         components.appendChild(lab);
       }
   }
-}
-function openIsometryDialog() {
-  setTool('applyIsometry');
-  return true;
 }
 function createInlineIsometry() {
   const mode = $('isoMode').value,
