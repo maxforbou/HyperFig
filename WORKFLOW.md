@@ -266,6 +266,9 @@ The reviewer's usage is the scarce resource; the builders run on cheaper models 
   the first time. A brief that misses costs a whole round, far more than the price difference between models.
 - **A cheaper model for stretches of waiting and relaying** (queued briefs already decided, status questions, routine
   merges with green tests, small documentation edits): switch the session's model for those stretches.
+- **Choose the subagent's model by its task.** Mechanical subagents (downloading and listing evidence, sampling video
+  frames and describing contact sheets, format and CI checks, watching a chat) run on a mid-size model such as Sonnet.
+  Reviews, mathematical checks, merge decisions and the independent beta tester keep the strongest model.
 - **Scripts do the watching.** A background script waiting for a chat's turn to end costs nothing; each reviewer turn
   re-reads the whole conversation. Fewer, larger check-ins save more than a cheaper model.
 - **Start a fresh reviewer session at quiet points** (e.g. after a merge, with nothing in flight). Keep the queue,

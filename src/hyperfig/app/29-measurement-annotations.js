@@ -47,22 +47,24 @@ function measureData(o) {
         t0 = H.tangentAt(g0, at0, toward0),
         t1 = H.tangentAt(g1, at0, toward1),
         a = H.dot(t0, t1) / (H.abs(t0) * H.abs(t1));
-      v = Math.acos(Math.max(-1, Math.min(1, a)));
+      v = Math.abs(Math.atan2(H.cross(t0, t1), a));
       at = at0;
       out.tangents = [t0, t1];
     } else if (rs.length === 3) {
       const at0 = rs.find((r) => r.point).point,
         curves = rs.filter((r) => !r.point),
         ts = curves.map((r) => curveTangent(r, at0));
-      v = Math.acos(Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))));
+      v = Math.abs(
+        Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
+      );
       at = at0;
     } else {
       const x = H.geodesicIntersection(rs[0].geo, rs[1].geo);
       // meet inside the disk (the centre counts)
       if (x && !(H.abs(x) > 1 - 1e-7)) {
         const ts = exactAngleTangents(rs, x);
-        v = Math.acos(
-          Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1]))))
+        v = Math.abs(
+          Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
         );
         at = x;
       }
@@ -78,12 +80,27 @@ function measureData(o) {
           at
         );
       out.tangents = gtriAngleTangents(o, at, out.tangents);
-      if (o.angleOrder === 'ccw') {
+      let effectiveAngleOrder = o.angleOrder;
+      if (o.angleOrder === 'interior' && o.polygonId) {
+        const polygon = objectById(o.polygonId),
+          index = polygon?.parents.indexOf(o.parents[1]);
+        if (polygon && index >= 0) {
+          const value = H.polygonAngles(resolve(o.polygonId).points)[index];
+          out.value = value;
+          if (value > Math.PI) {
+            const [t0, t1] = out.tangents,
+              rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
+            effectiveAngleOrder = 'ccw';
+            if (rotation > 0) out.tangents = [t1, t0];
+          }
+        }
+      }
+      if (effectiveAngleOrder === 'ccw') {
         const [t0, t1] = out.tangents,
           rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
         out.value = rotation < 0 ? rotation + 2 * Math.PI : rotation;
       }
-      out.angleOrder = o.angleOrder || null;
+      out.angleOrder = effectiveAngleOrder || null;
       out.arcRadiusMm = angleArcRadiusMm(o);
       out.arcRadius = out.arcRadiusMm / 30;
       out.arc = angleArc(at, out.tangents, out.arcRadius, out.angleOrder);
@@ -99,7 +116,22 @@ function measureData(o) {
     const r = rs[0],
       a = r.from || (r.geo && r.geo.endpoints[0]),
       b = r.to || (r.geo && r.geo.endpoints[1]);
-    if (r.kind === 'ray') {
+    if (r.kind === 'arc' && r.arcCircle) {
+      if (r.arcKind === 'circle')
+        out.value = Math.sinh(r.arcCarrier.radius) * Math.abs(r.arcRadius);
+      else if (r.arcKind === 'hypercycle') {
+        const footA = H.pointToGeodesic(r.from, r.arcAxis).foot,
+          footB = H.pointToGeodesic(r.to, r.arcAxis).foot;
+        out.value = Math.cosh(r.arcCarrier.distance) * H.dist(footA, footB);
+      } else if (r.arcKind === 'horocycle') {
+        const xi = r.arcCarrier.horocycle.xi,
+          wa = H.uhp(H.mul(H.conj(xi), r.from)),
+          wb = H.uhp(H.mul(H.conj(xi), r.to));
+        out.value = Math.abs(wa.x - wb.x) / wa.y;
+      }
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
+    } else if (r.kind === 'ray') {
       out.value = Infinity;
       out.segment = [r.from, r.to];
       out.anchor = centroid([r.from, r.to]);
@@ -110,9 +142,9 @@ function measureData(o) {
       out.anchor = centroid([a, b]);
       out.path = H.geodesicSegmentSamples(r.geo, a, b, 24);
     } else if (r.points) {
-      out.value = H.polygonPerimeter(r.points);
-      out.anchor = centroid(r.points);
-      out.points = r.points;
+      out.value = r.points.slice(1).reduce((sum, point, i) => sum + H.dist(r.points[i], point), 0);
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
     } else out.kind = 'unsupported';
   }
   if (out.kind === 'angle' && (o.gtriName || o.type === 'rightAngleMarker')) {

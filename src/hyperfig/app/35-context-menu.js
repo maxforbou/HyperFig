@@ -310,7 +310,7 @@ function coronaCapacity(o, count) {
       if (!domain || domain.kind !== 'domain')
         return coronaError('Choose a paired fundamental domain.');
       const records = groupOrbitRecords(domain, count, o.mode);
-      if (records.length > 250)
+      if (records.length > 2000)
         return coronaError(`This orbit would need ${records.length} copies; reduce Coronas.`);
       return { ok: true, records };
     }

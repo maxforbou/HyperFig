@@ -37,24 +37,10 @@ function groupTypeText(o, r) {
   let text = reversing
     ? 'Contains orientation-reversing elements'
     : 'Fuchsian (orientation-preserving)';
-  const cycles = r?.validation?.cycles || [];
-  if (
-    !custom ||
-    !r.domain ||
-    r.validation?.type !== 'closed' ||
-    !r.validation.valid ||
-    !cycles.length ||
-    cycles.some((cycle) => Math.abs(cycle.sum - 2 * Math.PI) > 1e-7)
-  )
-    return text;
-  // χ = −Area/(2π). Gauss–Bonnet distinguishes orientable and non-orientable genus.
-  if (custom) {
-    text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
-    text += (
-      (reversing ? 2 : 1) +
-      H.polygonArea(r.domain) / ((reversing ? 2 : 4) * Math.PI)
-    ).toFixed(0);
-  }
+  const validation = r?.validation;
+  if (!custom || !r.domain || !validation || validation.type === 'partial') return text;
+  text += ` · ${reversing ? 'non-orientable' : 'orientable'}`;
+  if (validation.valid && Number.isFinite(validation.genus)) text += `, genus ${validation.genus}`;
   return text;
 }
 function groupDomainInspector(root, o, wordValue = 'a b A B') {
@@ -802,9 +788,8 @@ function groupOrbitRecords(domain, depth, mode) {
   const pairs = domain.pairs.map((pair) => ({ ...pair, map: groupWordMap(pair, domain.domain) })),
     by = HyperDomain.augmentPairs(domain.domain, pairs),
     layers =
-      mode === 'corona' &&
-      (['bolza'].includes(domain.preset) || /^g[2-6]$/.test(domain.preset || ''))
-        ? HyperDomain.normalSurfaceLayers(domain.domain, pairs, depth)
+      mode === 'corona'
+        ? HyperDomain.vertexCoronaLayers(domain.domain, pairs, depth)
         : HyperDomain.genericLayers(domain.domain, [...by.values()], depth);
   return layers.flatMap((level, levelIndex) =>
     level.map((rec) => ({
@@ -825,7 +810,7 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   depth = Math.max(1, Math.min(4, Math.floor(depth)));
   const records = groupOrbitRecords(domain, depth, mode);
-  if (records.length > 250) {
+  if (records.length > 2000) {
     message(`This orbit needs ${records.length} copies; reduce the depth.`, true);
     return null;
   }
@@ -846,7 +831,9 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   selected = new Set([controller.id]);
   commit(before);
-  message(`Orbit: ${records.length} linked copies through corona ${depth}.`);
+  message(
+    `Orbit: ${records.length} linked copies through ${mode === 'corona' ? 'vertex corona' : 'word length'} ${depth}.`
+  );
   return controller;
 }
 function appendGroupObjectControls(root, targets) {

@@ -1130,14 +1130,14 @@ function isometryTransform(o, stack) {
     case 'translate':
       return ISO.translation(
         geo(o.parents[0]),
-        o.parents.length >= 3
+        o.parents.length >= 3 && !o.distanceEdited
           ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
           : val(o.distance)
       );
     case 'glide':
       return ISO.glide(
         geo(o.parents[0]),
-        o.parents.length >= 3
+        o.parents.length >= 3 && !o.distanceEdited
           ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
           : val(o.distance)
       );
@@ -1155,7 +1155,7 @@ function isometryTransform(o, stack) {
       return ISO.pairMap(...o.parents.map(point), !!o.reflected);
     case 'compose': {
       let t = ISO.identity();
-      for (const id of o.components || []) t = ISO.compose(iso(id), t);
+      for (const id of o.components || []) t = ISO.compose(t, iso(id));
       return t;
     }
     case 'inverse':

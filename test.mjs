@@ -46,6 +46,10 @@ const PRESETS = P('STYLE_PRESETS'),
   OPTIONS = P('tikzStyleOptions'),
   PAINT = P('svgPaintFor'),
   PREAMBLE = P('tikzPreamble');
+function hasNonfiniteExportText(source) {
+  // Embedded font data is base64 and can contain these words by chance.
+  return /NaN|Infinity/.test(source.replace(/data:[^"'()\s]+/g, ''));
+}
 let passed = 0,
   failed = 0;
 const pendingTests = [],
@@ -13945,10 +13949,10 @@ else {
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const [preset, expected, total, sides] of [
-        ['bolza', [1, 8], 9, 8],
-        ['g2', [1, 8], 9, 8],
-        ['g3', [1, 12], 13, 12],
-        ['klein', [1, 14], 15, 14],
+        ['bolza', [1, 48], 49, 8],
+        ['g2', [1, 48], 49, 8],
+        ['g3', [1, 120], 121, 12],
+        ['klein', [1, 70], 71, 14],
       ]) {
         await page.evaluate(() => {
           renderCache.clear();
@@ -14112,7 +14116,7 @@ else {
         message: document.getElementById('toolInstruction').textContent,
       }));
       assert(
-        duplicate.pairs === 2 && /orientation-(reversing|preserving)/.test(duplicate.message),
+        duplicate.pairs === 2 && /(reverse|direct) endpoints/.test(duplicate.message),
         'clicking a paired arrow flips it or rejects reuse without adding a pair: ' +
           JSON.stringify(duplicate)
       );
@@ -14268,7 +14272,7 @@ else {
         return { kind: r.kind, counts: r.levels.map((x) => x.length) };
       });
       assert(
-        out.kind === 'domain' && JSON.stringify(out.counts) === '[1,12]',
+        out.kind === 'domain' && JSON.stringify(out.counts) === '[1,120]',
         'Tool options preset edit'
       );
       await page.locator('#domainAdvanced summary').click();
@@ -14313,7 +14317,7 @@ else {
       out = await page.evaluate(() =>
         resolve(HyperFig.state.objects[0].id).levels.map((x) => x.length)
       );
-      assert(JSON.stringify(out) === '[1,14,182]', 'Group-tab layer edit: ' + JSON.stringify(out));
+      assert(JSON.stringify(out) === '[1,70,4060]', 'Group-tab layer edit: ' + JSON.stringify(out));
       const layers = await page.evaluate(() => {
         const d = HyperDomain.preset('g3'),
           scale = HyperFig.state.view.scale,
@@ -14338,6 +14342,7 @@ else {
       await page.evaluate(() => {
         const o = HyperFig.state.objects[0];
         o.preset = 'bolza';
+        o.layers = 1;
         o.sideLabels = 'arrows';
         objectNumber(o.layers);
         renderCache.clear();
@@ -14995,7 +15000,7 @@ else {
         };
       });
       assert(
-        orbit.children === 9 && orbit.linked && orbit.clipped && orbit.loaded === 9,
+        orbit.children === 49 && orbit.linked && orbit.clipped && orbit.loaded === 49,
         'linked and clipped orbit survives save/load: ' + JSON.stringify(orbit)
       );
       const misc = await page.evaluate(() => {
@@ -27317,7 +27322,8 @@ test('Round 117 Point at distance uses the typed exact distance in its preview',
     const preview = await page.evaluate(({ point, geo }) => {
       const node = document.querySelector('[data-preview="atDistance"]'),
         f = H.canonical(resolve(geo).directedGeo || resolve(geo).geo),
-        a = f.phi(resolve(point).point),
+        foot = H.pointToGeodesic(resolve(point).point, resolve(geo).geo).foot,
+        a = f.phi(foot),
         t = Math.tanh(H.artanh(a.x) + Math.acosh(2) / 2),
         expected = toScreen(f.inv(H.C(t, 0)));
       return {
@@ -33235,7 +33241,7 @@ test('Round 129 verifies exact band formulas, adaptive exports and visible clipp
     );
     assert(report.deviation <= 0.5, 'adaptive default-zoom polyline: ' + JSON.stringify(report));
     assert(
-      report.within && !/NaN|Infinity/.test(report.svg) && !/NaN|Infinity/.test(report.tikz),
+      report.within && !hasNonfiniteExportText(report.svg) && !hasNonfiniteExportText(report.tikz),
       'finite clipped SVG/TikZ geometry'
     );
     fs.writeFileSync(testFile('round129', 'band.svg'), report.svg);
@@ -33377,7 +33383,8 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
         }
         const tikz = exportTikZ();
         for (const output of [exportSVG(), tikz])
-          if (/NaN|Infinity/.test(output)) failures.push(tag + ': invalid export');
+          if (/NaN|Infinity/.test(output.replace(/data:[^"'()\s]+/g, '')))
+            failures.push(tag + ': invalid export');
         if (/\$[αβγ]\$/.test(tikz)) failures.push(tag + ': raw Unicode Greek in TikZ math');
         for (const width of [3, 4.2, 8])
           exports.push({
@@ -33431,7 +33438,7 @@ test('Round 129 sixteen variants and ten sheets keep actual label paint clear in
     );
     console.log('  Round 140 stress paper placements:', JSON.stringify({ pinned, unpinned }));
     for (const [index, item] of report.exports.entries()) {
-      assert(!/NaN|Infinity/.test(item.tex), `${item.tag}/${item.width}: invalid export`);
+      assert(!hasNonfiniteExportText(item.tex), `${item.tag}/${item.width}: invalid export`);
       const texPath = testFile('round129-label-gap', `case-${index}-${item.width}cm.tex`);
       fs.writeFileSync(texPath, item.tex);
       const result = spawnSync(
@@ -33617,7 +33624,10 @@ async function round129SquareCheck(scope) {
                 boundary: true,
               });
               scenario.widths.push(scale);
-              if (/NaN|Infinity/.test(svg) || /NaN|Infinity/.test(result.tex))
+              if (
+                /NaN|Infinity/.test(svg.replace(/data:[^"'()\s]+/g, '')) ||
+                /NaN|Infinity/.test(result.tex)
+              )
                 failures.push(`${tag}/${width}: invalid export`);
             }
           }
@@ -38257,6 +38267,673 @@ test('rendered TikZ geometry matches main in all four models', () => {
     comparison.status === 0,
     'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
   );
+});
+
+test('Round 147 isometries: fixed points, glide data, composition and stable matrices', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      const g = H.geodesicFromPoints(H.C(-0.5, 0), H.C(0.5, 0)),
+        parabolic = [1, Math.PI / 2, -0.7].map((angle) => {
+          const xi = H.rot(H.C(1), angle),
+            P = ISO.parabolic(xi, 0.8),
+            z = H.C(0.17, -0.23);
+          return {
+            fixedError: H.abs(H.sub(ISO.apply(P, xi), xi)),
+            moved: H.abs(H.sub(ISO.apply(P, z), z)),
+            otherFixedError: H.abs(H.sub(ISO.apply(P, H.neg(xi)), H.neg(xi))),
+          };
+        }),
+        glideLengths = [1, 0.3, 2, 5].map((expected) => ({
+          expected,
+          actual: ISO.info(ISO.glide(g, expected)).length,
+        })),
+        longLengths = [20, 30, 40, 50, 60].map((expected) => ({
+          expected,
+          actual: ISO.info(ISO.translation(g, expected)).length,
+        })),
+        glide = ISO.glide(g, 1.515109),
+        inverseGlide = ISO.inverse(glide),
+        anti = ISO.fromUhpMatrix([
+          [1, 0],
+          [0, -1],
+        ]),
+        anti2 = ISO.fromUhpMatrix([
+          [2, 1],
+          [1, -1],
+        ]),
+        u = H.C(0.4, 1.2),
+        antiExpected = H.fromUhp(
+          H.div(H.add(H.mul(H.C(2), H.conj(u)), H.C(1)), H.sub(H.conj(u), H.C(1)))
+        ),
+        rotation = ISO.rotation(H.C(), Math.PI / 2),
+        translation = ISO.translation(g, 1),
+        composition = (() => {
+          const r = newObject('point', { staticPoint: H.C() }),
+            axis = newObject('geodesic', { parents: [], staticGeo: g }),
+            ro = newObject('isometry', {
+              mode: 'rotate',
+              parents: [r.id],
+              angle: H.Num(Math.PI / 2),
+            }),
+            tr = newObject('isometry', {
+              mode: 'translate',
+              parents: [axis.id],
+              distance: H.Num(1),
+            }),
+            co = newObject('isometry', { mode: 'compose', components: [ro.id, tr.id] });
+          return { map: resolve(co.id).transform, rotation: ro.id, translation: tr.id };
+        })(),
+        z = H.C(0.2, 0.1),
+        directed = transformResult({ geo: g, directedGeo: g }, (q) => ISO.apply(rotation, q)),
+        A = H.C(-0.3, 0.2),
+        B = H.C(0.4, 0.1),
+        axisGeo = H.geodesicFromPoints(A, B),
+        p = newObject('point', { staticPoint: A }),
+        q = newObject('point', { staticPoint: B }),
+        axis = newObject('geodesic', { parents: [p.id, q.id], directedPtoQ: true }),
+        signed = signedAxisDistance(resolve(axis.id).directedGeo || resolve(axis.id).geo, A, B),
+        pointGlide = newObject('isometry', {
+          mode: 'glide',
+          parents: [axis.id, p.id, q.id],
+          distance: H.Num(signed),
+        }),
+        beforeEdit = resolve(pointGlide.id).transform;
+      pointGlide.distance = H.Num(1);
+      pointGlide.distanceEdited = true;
+      renderCache.clear();
+      const afterEdit = resolve(pointGlide.id).transform;
+      return {
+        parabolic,
+        glideLengths,
+        longLengths,
+        glide: {
+          info: ISO.info(glide),
+          inverseMatrix: ISO.info(inverseGlide).matrix,
+          inverseError: H.abs(H.sub(ISO.apply(ISO.compose(glide, inverseGlide), z), z)),
+        },
+        anti: {
+          mapError: H.abs(H.sub(ISO.apply(anti, H.C(0.2, 0.3)), H.C(0.2, -0.3))),
+          kind: ISO.info(anti).kind,
+          map2Error: H.abs(H.sub(ISO.apply(anti2, H.fromUhp(u)), antiExpected)),
+        },
+        composition: {
+          actual: ISO.apply(composition.map, z),
+          expected: ISO.apply(rotation, ISO.apply(translation, z)),
+          wrong: ISO.apply(translation, ISO.apply(rotation, z)),
+        },
+        directed: directed.directedGeo,
+        pointGlide: {
+          signed,
+          expected: H.dist(A, B),
+          mapError: H.abs(H.sub(ISO.apply(beforeEdit, A), B)),
+          editedLength: ISO.info(afterEdit).length,
+          editedTravel: signedAxisDistance(
+            resolve(axis.id).directedGeo || axisGeo,
+            A,
+            ISO.apply(afterEdit, A)
+          ),
+          description: isometryDescription(pointGlide),
+        },
+      };
+    });
+    assert(report.parabolic.length === 3);
+    for (const row of report.parabolic) {
+      assert(
+        row.fixedError < 1e-12 && row.moved > 1e-3 && row.otherFixedError > 1e-3,
+        JSON.stringify(row)
+      );
+    }
+    for (const row of [...report.glideLengths, ...report.longLengths])
+      close(row.actual, row.expected, 1e-10, 'translation length');
+    close(report.glide.info.length, 1.515109, 1e-12, 'glide length');
+    close(Math.abs(report.glide.info.trace), 1.6642419499089147, 1e-12, 'glide trace');
+    assert(report.glide.info.reflection && report.glide.inverseError < 1e-10, 'glide inverse');
+    assert(
+      JSON.stringify(report.glide.info.matrix) !== JSON.stringify(report.glide.inverseMatrix),
+      'glide and inverse have different half-plane matrices'
+    );
+    assert(report.anti.mapError < 1e-12 && report.anti.map2Error < 1e-10, 'PGL maps');
+    assert(report.anti.kind === 'reflection', 'negative-determinant conjugation is a reflection');
+    assert(
+      H.abs(H.sub(report.composition.actual, report.composition.expected)) < 1e-12,
+      'displayed composition order'
+    );
+    assert(
+      H.abs(H.sub(report.composition.actual, report.composition.wrong)) > 0.1,
+      'composition is noncommutative'
+    );
+    assert(
+      Math.abs(report.directed.endpoints[0].x) < 1e-12 &&
+        Math.abs(report.directed.endpoints[0].y + 1) < 1e-12,
+      'directedGeo transforms'
+    );
+    close(report.pointGlide.signed, 1.5151085888737112, 1e-10, 'signed point-defined glide');
+    close(
+      report.pointGlide.expected,
+      Math.abs(report.pointGlide.signed),
+      1e-12,
+      'independent glide distance'
+    );
+    assert(report.pointGlide.mapError < 1e-10, 'point-defined glide maps P to Q');
+    close(report.pointGlide.editedLength, 1, 1e-12, 'edited glide length');
+    close(report.pointGlide.editedTravel, 1, 1e-10, 'edited glide moves by typed length');
+    assert(report.pointGlide.description.startsWith('1'), report.pointGlide.description);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 147 exact constructions, transformed axes and curve snapping', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const A = constructPoint(H.C(0.5, 0.3)),
+        B = constructPoint(H.C(-0.2, 0.6)),
+        g = newObject('geodesic', { parents: [A.id, B.id] }),
+        ray = newObject('ray', {
+          parents: [A.id, g.id],
+          mode: 'angleFrom',
+          angle: H.Num(Math.PI / 3),
+          direction: 1,
+        }),
+        geodesic = newObject('geodesic', {
+          parents: [A.id, g.id],
+          mode: 'angleFrom',
+          angle: H.Num(Math.PI / 2),
+          direction: 1,
+        }),
+        rr = resolve(ray.id),
+        gr = resolve(geodesic.id),
+        base = resolve(g.id).geo,
+        angle = (r, expected) => {
+          const t0 = H.tangentAt(r.geo, r.from, r.through || r.to),
+            tb = H.tangentAt(base, resolve(A.id).point, base.endpoints[1]);
+          return Math.atan2(H.cross(tb, t0), H.dot(tb, t0));
+        },
+        perpendicular = resolve(
+          newObject('geodesic', { parents: [A.id, g.id], mode: 'perpendicular' }).id
+        ),
+        U = constructPoint(H.C(-0.4, 0)),
+        V = constructPoint(H.C()),
+        W = constructPoint(H.C(0.4, 0)),
+        bisector = resolve(
+          newObject('geodesic', { parents: [U.id, V.id, W.id], mode: 'angleBisector' }).id
+        ),
+        off = constructPoint(H.C(0.3, 0.4)),
+        diameter = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        }),
+        distanceObject = newObject('point', {
+          parents: [off.id, diameter.id],
+          mode: 'atDistance',
+          distance: H.Num(0.5),
+        }),
+        distance = resolve(distanceObject.id).point,
+        carrier = resolve(diameter.id).geo,
+        foot = H.pointToGeodesic(resolve(off.id).point, carrier).foot,
+        basePoint = H.translatePoint(H.pointToGeodesic(H.C(), base).foot, base, 0.8),
+        fermi = GRID.fermi(base, 0.25, 2, 0.5, 2, basePoint),
+        P = constructPoint(H.C(0.5, 0.1)),
+        Q = constructPoint(H.C(-0.5, 0.1)),
+        start = constructPoint(H.C(0, 0.1)),
+        clickGeodesic = newObject('geodesic', { parents: [P.id, Q.id] }),
+        clickDirection = rayOrientationFromClick(clickGeodesic.id, start.id, H.C(-0.3, 0.1)),
+        centre = constructPoint(H.C()),
+        imageSource = newObject('geodesic', { parents: [U.id, W.id] }),
+        image = newObject('image', {
+          mode: 'rotate',
+          parents: [imageSource.id, centre.id],
+          angle: H.Num(Math.PI / 2),
+        }),
+        imagePoint = newObject('point', {
+          parents: [centre.id, image.id],
+          mode: 'atDistance',
+          distance: H.Num(1),
+        }),
+        imageResult = resolve(image.id),
+        pasted = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-0.5, 0.3), H.C(0.4, 0.5)),
+        });
+      pastePointTransform(pasted, H.C(), H.C(0.3, -0.4));
+      const circle = resolve(
+          newObject('circle', { parents: [], staticPoints: [H.C(0.3, 0.2)], radius: H.Num(1.5) }).id
+        ),
+        snappedCircle = projectPointOntoResult(H.C(0.9, 0.7), circle),
+        axis = H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        hc = { kind: 'hypercycle', hypercycle: H.hypercycle(axis, 0.5) },
+        snappedHypercycle = projectPointOntoResult(H.C(0.2, 0.4), hc),
+        horo = { kind: 'horocycle', horocycle: H.horocycle(H.C(1, 0), H.C(0.2, 0.3)) },
+        snappedHorocycle = projectPointOntoResult(H.C(0.4, 0.2), horo),
+        zero = newObject('hypercycle', { parents: [diameter.id], distance: H.Num(0) }),
+        smallFoot = H.pointToGeodesic(H.C(1e-7, 1e-7), carrier).foot,
+        tile = [H.C(-0.0892, 0.6212), H.C(0.0678, -0.6531), H.C(0.0382, 0.4966)],
+        tilePoint = H.C(-0.2457, 0.2998),
+        tileDistance = H.distanceToTilingPolygon(tilePoint, tile);
+      return {
+        rayAngle: angle(rr),
+        geodesicAngle: angle(gr),
+        perpendicular: {
+          kind: perpendicular.kind,
+          error: perpendicular.error,
+          dot: (() => {
+            const p = resolve(A.id).point,
+              t0 = H.tangentAt(perpendicular.geo, p, perpendicular.to),
+              t1 = H.tangentAt(base, p, base.endpoints[1]);
+            return H.dot(t0, t1) / (H.abs(t0) * H.abs(t1));
+          })(),
+        },
+        bisector: bisector.geo,
+        signedDistance: signedAxisDistance(carrier, foot, distance),
+        fermiErrors: fermi.items
+          .filter((x) => x.perpendicular)
+          .map((x) => H.dist(x.point, H.pointToGeodesic(x.point, x.geo).foot)),
+        clickDirection,
+        image: {
+          endpoints: imageResult.directedGeo.endpoints,
+          actual: resolve(imagePoint.id).point,
+          expected: H.translatePoint(H.C(), imageResult.directedGeo, 1),
+        },
+        pasted: pasted.staticGeo,
+        snappedCircle: {
+          point: snappedCircle,
+          error: Math.abs(H.dist(snappedCircle, H.C(0.3, 0.2)) - 1.5),
+        },
+        snappedHypercycle: hc.hypercycle.branches.map((branch) =>
+          Math.abs(H.abs(H.sub(snappedHypercycle, branch.c)) - branch.r)
+        ),
+        snappedHorocycle: Math.abs(
+          H.abs(H.sub(snappedHorocycle, horo.horocycle.center)) - horo.horocycle.radius
+        ),
+        zero: resolve(zero.id),
+        smallFoot,
+        tileDistance,
+      };
+    });
+    close(report.rayAngle, Math.PI / 3, 1e-12, 'exact ray angle');
+    close(report.geodesicAngle, Math.PI / 2, 1e-12, 'exact geodesic angle');
+    assert(
+      report.perpendicular.kind === 'geodesic' && !report.perpendicular.error,
+      'perpendicular on carrier'
+    );
+    close(report.perpendicular.dot, 0, 1e-10, 'perpendicular tangent');
+    assert(
+      report.bisector.diameter && Math.abs(report.bisector.endpoints[0].x) < 1e-12,
+      'straight bisector is perpendicular'
+    );
+    close(report.signedDistance, 0.5, 1e-12, 'off-axis distance from exact foot');
+    assert(
+      report.fermiErrors.every((x) => x < 1e-10),
+      'Fermi perpendiculars pass through their marks'
+    );
+    assert(report.clickDirection === -1, 'click selects the same base direction as the resolver');
+    assert(
+      Math.abs(report.image.endpoints[0].x) < 1e-12 &&
+        Math.abs(report.image.endpoints[0].y - 1) < 1e-12,
+      'image directedGeo'
+    );
+    assert(
+      H.abs(H.sub(report.image.actual, report.image.expected)) < 1e-12,
+      'distance uses the transformed axis'
+    );
+    const direct = H.geodesicFromPoints(...report.pasted.endpoints);
+    close(report.pasted.c.x, direct.c.x, 1e-10, 'pasted carrier centre');
+    close(report.pasted.c.y, direct.c.y, 1e-10, 'pasted carrier centre y');
+    close(report.pasted.r, direct.r, 1e-10, 'pasted carrier radius');
+    assert(report.snappedCircle.error < 1e-12, 'exact circle snap');
+    assert(Math.min(...report.snappedHypercycle) < 1e-12, 'exact hypercycle snap');
+    assert(report.snappedHorocycle < 1e-12, 'exact horocycle snap');
+    assert(
+      report.zero.kind === 'error' && /nonzero/.test(report.zero.error),
+      'zero hypercycle rejected'
+    );
+    assert(H.abs(H.sub(report.smallFoot, H.C(1e-7, 0))) < 1e-16, 'stable small-coordinate foot');
+    close(report.tileDistance, 0.4483, 5e-4, 'Klein polygon distance');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 147 nonconvex polygons and exact arcs', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const vertices = [H.C(0.5, 0), H.C(0, 0.5), H.C(0.1, 0), H.C(0, -0.5)],
+        polygon = newObject('polygon', {
+          parents: vertices.map((z) => newObject('point', { staticPoint: z }).id),
+        }),
+        reflex = addPolygonVertexAngle(polygon.id, polygon.parents[2]),
+        centre = newObject('point', { staticPoint: H.C() }),
+        circle = newObject('circle', { parents: [centre.id], radius: H.Num(1) }),
+        at = (angle, radius = 0.35) =>
+          newObject('point', {
+            staticPoint: H.C(radius * Math.cos(angle), radius * Math.sin(angle)),
+          }),
+        arc = newObject('arc', {
+          parents: [circle.id, at(-0.35).id, at(0.35).id],
+        }),
+        quarter = newObject('arc', {
+          parents: [circle.id, at(0).id, at(Math.PI / 2).id],
+        }),
+        axisObject = newObject('geodesic', {
+          parents: [],
+          staticGeo: H.geodesicFromPoints(H.C(-1, 0), H.C(1, 0)),
+        }),
+        hypercycle = newObject('hypercycle', { parents: [axisObject.id], distance: H.Num(0.5) }),
+        hyperA = newObject('point', { staticPoint: H.C(-0.4133, 0.2051) }),
+        hyperB = newObject('point', { staticPoint: H.C(0.4133, 0.2051) }),
+        hyperArc = newObject('arc', { parents: [hypercycle.id, hyperA.id, hyperB.id] }),
+        xi = H.C(1, 0),
+        horoData = H.horocycle(xi, H.C(0.2, 0.3)),
+        horoObject = newObject('horocycle', {
+          parents: [
+            newObject('point', { staticPoint: xi }).id,
+            newObject('point', { staticPoint: H.C(0.2, 0.3) }).id,
+          ],
+        }),
+        horoAt = (angle) =>
+          newObject('point', {
+            staticPoint: H.add(
+              horoData.center,
+              H.C(horoData.radius * Math.cos(angle), horoData.radius * Math.sin(angle))
+            ),
+          }),
+        horoArc = newObject('arc', { parents: [horoObject.id, horoAt(-0.4).id, horoAt(0.4).id] }),
+        measure = (o) =>
+          measureData(newObject('measure', { parents: [o.id], mode: 'length', show: true })),
+        ar = resolve(arc.id),
+        hr = resolve(hyperArc.id),
+        hor = resolve(horoArc.id),
+        footA = H.pointToGeodesic(hr.from, axisObject && resolve(axisObject.id).geo).foot,
+        footB = H.pointToGeodesic(hr.to, resolve(axisObject.id).geo).foot,
+        wa = H.uhp(H.mul(H.conj(xi), hor.from)),
+        wb = H.uhp(H.mul(H.conj(xi), hor.to));
+      return {
+        angles: H.polygonAngles(vertices),
+        area: H.polygonArea(vertices),
+        reflex: measureData(reflex),
+        arc: { from: ar.from, to: ar.to, span: ar.arcRadius, length: measure(arc).value },
+        quarterLength: measure(quarter).value,
+        hyper: {
+          from: hr.from,
+          to: hr.to,
+          kind: hr.arcKind,
+          span: hr.arcRadius,
+          actual: measure(hyperArc).value,
+          expected: Math.cosh(0.5) * H.dist(footA, footB),
+        },
+        horo: {
+          actual: measure(horoArc).value,
+          expected: Math.abs(wa.x - wb.x) / wa.y,
+          span: hor.arcRadius,
+        },
+      };
+    });
+    const expectedAngles = [
+      1.080839000541168, 0.3929823361426461, 3.636300564733439, 0.3929823361426461,
+    ];
+    report.angles.forEach((x, i) => close(x, expectedAngles[i], 1e-12, 'polygon angle ' + i));
+    close(report.area, 0.7800810696196869, 1e-12, 'nonconvex area');
+    close(report.reflex.value, 3.636300564733439, 1e-12, 'reflex measurement');
+    assert(
+      report.reflex.angleOrder === 'ccw' && report.reflex.arc.length,
+      'reflex arc uses the large sector'
+    );
+    close(report.arc.span, 0.7, 1e-12, 'short arc span');
+    close(report.arc.from.x, Math.tanh(0.5) * Math.cos(0.35), 1e-12, 'exact projected endpoint x');
+    close(report.arc.from.y, -Math.tanh(0.5) * Math.sin(0.35), 1e-12, 'exact projected endpoint y');
+    close(report.arc.length, Math.sinh(1) * 0.7, 1e-12, 'circle arc length');
+    close(report.quarterLength, (Math.sinh(1) * Math.PI) / 2, 1e-12, 'open quarter-circle length');
+    assert(
+      report.hyper.kind === 'hypercycle' && report.hyper.from.y > 0 && report.hyper.to.y > 0,
+      'hypercycle branch'
+    );
+    close(report.hyper.actual, report.hyper.expected, 1e-10, 'hypercycle length');
+    close(report.horo.actual, report.horo.expected, 1e-10, 'horocycle length');
+    close(report.horo.span, 0.8, 1e-12, 'horocycle short span');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      const reverse = (n) => HyperDomain.oppositeRecipe(n),
+        direct = (n) => reverse(n).map(([s, t]) => [s, t, 'direct']),
+        validate = (n, angle, recipes) => {
+          const points = HyperDomain.regularPolygon(n, angle);
+          return HyperDomain.validateSurface(points, HyperDomain.makePairs(points, recipes));
+        },
+        hexCone = validate(6, Math.PI / 3, reverse(6)),
+        squareCone = validate(4, Math.PI / 4, reverse(4)),
+        badCone = validate(8, Math.PI / 2, reverse(8)),
+        smallCone = validate(4, Math.PI / 3, reverse(4)),
+        directHex = validate(6, Math.PI / 2, direct(6)),
+        directOct = validate(8, Math.PI / 4, direct(8)),
+        centres = ['p', 'q', 'r'].map((centre) => {
+          const d = HyperTriangle.domain('T2.1', centre);
+          let residual = 0;
+          for (let i = 0; i < d.klein.length; i++)
+            residual = Math.max(residual, Math.abs(H.dot(d.klein[i], d.sides[i].u) - d.sides[i].h));
+          const pairs = HyperDomain.makePairs(
+            d.points,
+            d.pairing.map((target, source) => [source, target, 'reverse']).filter(([s, t]) => s < t)
+          );
+          return {
+            centre,
+            sides: d.points.length,
+            residual,
+            validation: HyperDomain.validateSurface(d.points, pairs),
+          };
+        }),
+        bolza = HyperDomain.preset('bolza'),
+        domain = { domain: bolza.points, pairs: bolza.pairs, preset: 'bolza' },
+        macbeath = HyperTriangle.domain('T7.1', 'p'),
+        macbeathPairs = HyperDomain.makePairs(
+          macbeath.points,
+          macbeath.pairing
+            .map((target, source) => [source, target, 'reverse'])
+            .filter(([s, t]) => s < t)
+        ),
+        corona2 = groupOrbitRecords(domain, 2, 'corona').length,
+        corona3 = groupOrbitRecords(domain, 3, 'corona').length,
+        word3 = groupOrbitRecords(domain, 3, 'word').length;
+      state.objects = [];
+      state.nextId = 1;
+      const surface = newObject('fundamental', {
+          preset: 'triangleSurface',
+          kind: 'surface',
+          layers: 1,
+          triangleId: 'T3.1',
+          triangleActionId: 'T3.1',
+        }),
+        before = state.objects.filter((o) => o.type === 'fundamental').length,
+        tiling = createTriangleActionTiling(surface.id, 'T3.1');
+      return {
+        hexCone,
+        squareCone,
+        badCone,
+        smallCone,
+        directHex,
+        directOct,
+        centres,
+        macbeath: {
+          fallback: macbeath.fallback,
+          recentred: macbeath.recentred,
+          validation: HyperDomain.validateSurface(macbeath.points, macbeathPairs),
+        },
+        corona2,
+        corona3,
+        word3,
+        before,
+        after: state.objects.filter((o) => o.type === 'fundamental').length,
+        clip: tiling.clipId,
+        surface: surface.id,
+      };
+    });
+    assert(
+      report.hexCone.valid && report.hexCone.type === 'orbifold',
+      JSON.stringify(report.hexCone)
+    );
+    assert(report.hexCone.orientable && report.hexCone.genus === 1, 'orientable cone genus');
+    assert(JSON.stringify(report.hexCone.orders) === '[2,2]', 'hexagon cone orders');
+    assert(
+      report.squareCone.valid &&
+        report.squareCone.genus === 1 &&
+        report.squareCone.orders.join(',') === '2',
+      'square orbifold'
+    );
+    assert(
+      !report.badCone.valid && report.badCone.type === 'warning',
+      '4π is not an orbifold cone'
+    );
+    assert(
+      report.badCone.text ===
+        'Not a hyperbolic surface or orbifold: vertex cycle 1 sums to 4π (more than 2π).',
+      'an excessive vertex cycle does not name a surface: ' + report.badCone.text
+    );
+    assert(
+      !report.smallCone.valid &&
+        report.smallCone.text.startsWith('Not a hyperbolic surface or orbifold:') &&
+        report.smallCone.text.includes('needs 2π/k') &&
+        !report.smallCone.text.includes('closed surface'),
+      'a non-2π/k sum below 2π keeps the cone wording: ' + report.smallCone.text
+    );
+    assert(report.directHex.valid && !report.directHex.orientable, 'direct hexagon orientability');
+    assert(
+      report.directHex.genus === 1 && report.directHex.orders.join(',') === '2,2,2',
+      'projective-plane cones'
+    );
+    assert(
+      JSON.stringify(report.directHex.cycles.map((c) => c.vertices)) ===
+        JSON.stringify([
+          [0, 3],
+          [1, 4],
+          [2, 5],
+        ]),
+      'direct vertex cycles: ' + JSON.stringify(report.directHex.cycles)
+    );
+    assert(
+      report.directOct.valid && !report.directOct.orientable,
+      'direct octagon is a valid non-orientable orbifold'
+    );
+    assert(report.directOct.orders.join(',') === '4,4,4,4', 'π/2 = 2π/4 gives four order-4 cones');
+    for (const row of report.centres) {
+      assert(row.residual < 1e-9, row.centre + ' Dirichlet residual ' + row.residual);
+      assert(row.validation.valid && row.validation.genus === 2, row.centre + ' surface pairing');
+    }
+    assert(report.centres.map((x) => x.sides).join(',') === '14,18,8', 'centre side counts');
+    assert(
+      report.macbeath.fallback && report.macbeath.recentred && report.macbeath.validation.valid,
+      'T7.1/p is explicitly recentred, not falsely called Dirichlet'
+    );
+    assert(report.corona2 === 49 && report.corona3 === 1681, 'vertex-corona counts');
+    assert(report.word3 === 65, 'word-length convention remains distinct');
+    assert(
+      report.before === 1 && report.after === 1 && report.clip === report.surface,
+      'Klein tiling reuses its domain: ' + JSON.stringify(report)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, 240000);
+
+test('Round 147 dark ink, unconditional export content and ideal handoff', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    const report = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const A = constructPoint(H.C(-0.3, 0.1)),
+        B = constructPoint(H.C(0.35, 0.2)),
+        C = constructPoint(H.C(0.1, -0.25)),
+        polygon = newObject('polygon', { parents: [A.id, B.id, C.id] }),
+        grid = newObject('coordinateGrid', {
+          mode: 'polar',
+          parents: [C.id],
+          space: H.Num(0.5),
+          start: H.Num(0),
+          n: H.Num(2),
+          k: H.Num(4),
+        });
+      state.theme = 'dark';
+      render();
+      const dark = {
+        main: objectPaint(polygon, 'dark').stroke,
+        measure: objectPaint({ style: 'measurement' }, 'dark').stroke,
+        boundary: document.querySelector('[data-boundary]').getAttribute('stroke'),
+      };
+      state.theme = 'light';
+      window.confirm = () => {
+        throw Error('export must not depend on confirm()');
+      };
+      const svg = exportSVG(),
+        light = objectPaint(polygon, 'light').stroke,
+        small = H.geodesicFromPoints(H.C(1e-7, 0), H.C(0, 1e-7));
+      return { dark, light, small, svg, gridResult: resolve(grid.id) };
+    });
+    const luminance = (hex) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    assert(
+      luminance(report.dark.main) >= 180 && luminance(report.dark.measure) >= 180,
+      JSON.stringify(report.dark)
+    );
+    assert(report.dark.main === report.dark.boundary, 'boundary uses the same screen ink');
+    assert(report.light === '#000000', 'light exports keep their original ink');
+    assert(
+      !report.small.diameter && Math.abs(H.orthogonalResidual(report.small)) < 1e-10,
+      'small non-diameter points still construct a geodesic'
+    );
+    assert(
+      report.gridResult.kind === 'coordinateGrid' && report.svg.includes('B</text>'),
+      'grid and labels are exported without confirm(): ' + JSON.stringify(report.gridResult)
+    );
+    await page.goto(
+      'file://' +
+        path.join(root, 'hyperfig.html') +
+        '#gtri=' +
+        encodeURIComponent(
+          JSON.stringify({
+            variant: 'III',
+            pattern: 'III',
+            crossed: false,
+            ideal: [0],
+            given: ['0', 'pi/3', 'pi/4', null, null, null],
+          })
+        )
+    );
+    await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.type === 'gtri'));
+    const handoff = await page.evaluate(() =>
+      HyperFig.state.objects
+        .filter((o) => o.type === 'measure' && o.gtriName)
+        .map((o) => ({ name: o.gtriName, value: measureData(o).value }))
+    );
+    assert(
+      handoff.filter((x) => x.value === Infinity).length === 2,
+      'ideal handoff has two infinite sides'
+    );
+    assert(
+      handoff.some((x) => Number.isFinite(x.value)),
+      'handoff keeps its finite side'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
 });
 
 test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {

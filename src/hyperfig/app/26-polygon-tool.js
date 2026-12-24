@@ -677,10 +677,7 @@ function drawConstructionGhost(over) {
           g = H.geodesicFromPoints(first, z),
           mid = H.geodesicMidpoint(g, first, z),
           normal = H.rot(H.tangentAt(g, mid, z), Math.PI / 2);
-        ghost(
-          H.sampleGeodesic(H.geodesicFromPoints(mid, H.add(mid, normal))),
-          'perpendicular-bisector'
-        );
+        ghost(H.sampleGeodesic(H.geodesicFromTangent(mid, normal)), 'perpendicular-bisector');
         break;
       }
       case 'angleBisector': {
@@ -691,8 +688,9 @@ function drawConstructionGhost(over) {
           const v = resolve(steps[1]).point,
             ua = H.unit(H.tangentAt(H.geodesicFromPoints(v, a), v, a)),
             w = H.unit(H.tangentAt(H.geodesicFromPoints(v, z), v, z)),
-            normal = H.unit(H.add(ua, w));
-          ghost(H.sampleGeodesic(H.geodesicFromPoints(v, H.add(v, normal))), 'angle-bisector');
+            sum = H.add(ua, w),
+            normal = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(ua);
+          ghost(H.sampleGeodesic(H.geodesicFromTangent(v, normal)), 'angle-bisector');
         }
         break;
       }

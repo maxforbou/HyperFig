@@ -1218,7 +1218,17 @@ const GTRI = (() => {
     ];
   }
   function getPattern(pattern) {
-    return typeof pattern === 'string' ? patterns.find((p) => p.name === pattern) : pattern;
+    if (typeof pattern !== 'string') return pattern;
+    const canonical = patterns.find((p) => p.name === pattern);
+    if (canonical) return canonical;
+    if (!/^[IUA]{3}$/.test(pattern)) return null;
+    return {
+      name: pattern,
+      types: [...pattern],
+      ideal: [...pattern].filter((t) => t === 'A').length,
+      dof: 3 - [...pattern].filter((t) => t === 'A').length,
+      crossable: pattern.includes('U'),
+    };
   }
   // Patterns with a V vertex always use the plain Gram matrix (spec 3b/3c): a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
@@ -1958,6 +1968,8 @@ const GTRI = (() => {
     crossed = !!crossed;
     if (p.name === 'III' && crossed)
       return { ok: false, error: 'Triangles have no crossed variant.' };
+    if (p.name === 'AAA' && crossed)
+      return { ok: false, error: 'Ideal triangles have no crossed variant.' };
     const target = normalizeGiven(given),
       angleIds = [0, 1, 2].filter((k) => p.types[k] === 'I' && target[k] != null);
     const masks = p.types.includes('I') && p.name !== 'III' ? 1 << angleIds.length : 1;
@@ -2621,7 +2633,14 @@ const GTRI = (() => {
   }
   function serializeState(state) {
     return JSON.stringify(
-      { version: 1, pattern: state.pattern, crossed: !!state.crossed, given: state.given },
+      {
+        version: 2,
+        pattern: state.pattern,
+        pagePattern: state.pagePattern,
+        ideal: state.ideal || [],
+        crossed: !!state.crossed,
+        given: state.given,
+      },
       null,
       2
     );
@@ -2640,13 +2659,22 @@ const GTRI = (() => {
   };
   function parseState(json) {
     const s = JSON.parse(json);
-    if (s.version !== 1) throw Error('Invalid generalized-triangle state');
-    if (s.pattern in LEGACY_PATTERN_NAMES) {
-      const renamed = LEGACY_PATTERN_NAMES[s.pattern];
-      return renamed === s.pattern ? s : { ...s, pattern: renamed, legacyPattern: s.pattern };
-    }
-    if (getPattern(s.pattern)) return s;
-    throw Error('Invalid generalized-triangle state');
+    if (
+      ![1, 2].includes(s.version) ||
+      (!getPattern(s.pattern) && !LEGACY_PATTERN_NAMES[s.pattern]) ||
+      !Array.isArray(s.given)
+    )
+      throw Error('Invalid generalized-triangle state');
+    if (s.version === 2) return s;
+    if (s.pagePattern || s.ideal) return s;
+    const renamed = LEGACY_PATTERN_NAMES[s.pattern];
+    if (!renamed || renamed === s.pattern) return s;
+    if (s.pattern.startsWith('V')) return { ...s, pattern: renamed, legacyPattern: s.pattern };
+    const idealData =
+      (s.pattern === 'III' && s.given.slice(0, 3).every((v) => !v || Number(v) === 0)) ||
+      (s.pattern === 'IIU' && s.given.slice(0, 2).every((v) => !v || Number(v) === 0)) ||
+      (s.pattern === 'IUU' && (!s.given[0] || Number(s.given[0]) === 0));
+    return idealData ? { ...s, pattern: renamed, legacyPattern: s.pattern } : s;
   }
   return {
     patterns,
@@ -6985,13 +7013,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     const rhs = (a2) => (abs2(a2) + 1) / 2,
       det = cross(a, b);
-    if (Math.abs(det) < 1e-12) throw Error('Degenerate geodesic');
+    if (det === 0) throw Error('Degenerate geodesic');
     const c = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
       r = Math.sqrt(Math.max(0, abs2(c) - 1));
     const t = unit(c),
       u = scale(c, 1 / abs2(c)),
       v = scale(perp(t), r / abs(c));
     return { diameter: false, c, r, endpoints: [add(u, v), sub(u, v)] };
+  }
+  function geodesicFromTangent(point, tangent) {
+    const u = unit(tangent);
+    if (abs(u) < 1e-15) throw Error('A tangent direction is required');
+    return geodesicFromPoints(mobiusPlus(point, u), mobiusPlus(point, neg(u)));
   }
   function geodesicFromEndpoints(a, b) {
     return geodesicFromPoints(a, b);
@@ -7150,6 +7183,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   function tangentAt(g, p, toward) {
     if (g.diameter) {
       const t = unit(g.endpoints[1]);
+      if (!toward) return t;
       const v = sub(toward, p);
       return scale(t, dot(t, v) >= 0 ? 1 : -1);
     }
@@ -7165,7 +7199,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     let t = 0;
     if (Math.abs(x) > 1e-12) {
       const q = 1 + s;
-      t = (q - Math.sqrt(Math.max(0, q * q - 4 * x * x))) / (2 * x);
+      t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
     const foot = f.inv(C(t, 0));
     return { distance: dist(z, C(t, 0)), foot };
@@ -7188,12 +7222,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     return Math.min(dist(point, a), dist(point, b));
   }
 
-  // Exact distance to a convex geodesic polygon. The conformal half-plane chart
-  // turns geodesics into straight lines, so its ordinary half-plane tests decide
-  // whether the point is inside; otherwise minimize over the tile's edges.
+  // Exact distance to a convex geodesic polygon. Klein geodesics are straight,
+  // so ordinary half-plane tests decide whether the point is inside.
   function distanceToTilingPolygon(point, polygon) {
     const vertices = polygon.points || polygon,
-      projected = [point, ...vertices].map(uhp);
+      projected = [point, ...vertices].map(klein);
     if (projected.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
       const centre = projected[0];
       let positive = false,
@@ -7408,15 +7441,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     );
   }
   function polygonAngles(vertices) {
+    const orientation =
+      vertices.reduce((s, v, i) => s + cross(v, vertices[(i + 1) % vertices.length]), 0) < 0
+        ? -1
+        : 1;
     return vertices.map((v, i) => {
       if (Math.abs(abs(v) - 1) < 1e-6) return 0;
       const prev = vertices[(i + vertices.length - 1) % vertices.length],
-        next = vertices[(i + 1) % vertices.length];
-      const g1 = geodesicFromPoints(v, prev),
-        g2 = geodesicFromPoints(v, next),
-        a = tangentAt(g1, v, prev),
-        b = tangentAt(g2, v, next);
-      return Math.acos(clamp(dot(a, b) / (abs(a) * abs(b))));
+        next = vertices[(i + 1) % vertices.length],
+        incoming = neg(tangentAt(geodesicFromPoints(v, prev), v, prev)),
+        outgoing = tangentAt(geodesicFromPoints(v, next), v, next),
+        exterior = Math.atan2(cross(incoming, outgoing), dot(incoming, outgoing)),
+        interior = orientation > 0 ? Math.PI - exterior : Math.PI + exterior;
+      return ((interior % TAU) + TAU) % TAU;
     });
   }
   function polygonArea(vertices) {
@@ -8242,6 +8279,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     pretty,
     latex,
     geodesicFromPoints,
+    geodesicFromTangent,
     geodesicFromEndpoints,
     orthogonalResidual,
     mobiusMinus,
@@ -10966,8 +11004,10 @@ function labelItem(o, r, model, M, screen) {
   if (!o.label || o.type === 'measure' || o.type === 'text' || o.type === 'measure') return null;
   const lp = labelPoint(r);
   if (!lp) return null;
-  const off = objectLabelOffset(o);
-  const base = screen ? screen(lp) : M(lp);
+  const off = objectLabelOffset(o),
+    labelledPoint =
+      ['halfplane', 'band'].includes(model) && H.abs(lp) > 1 - 1e-7 ? H.scale(lp, 0.9) : lp,
+    base = screen ? screen(labelledPoint) : M(labelledPoint);
   return {
     id: o.id + '-label',
     kind: 'text',
@@ -11052,7 +11092,8 @@ const ISO = (() => {
     zero = () => C(),
     conj = H.conj,
     EPS = 1e-9;
-  function make(a, b, reflection = false) {
+  function make(a, b, reflection = false, normalize = true) {
+    if (!normalize) return { a, b, reflection: !!reflection };
     const n = Math.sqrt(Math.max(1e-30, H.abs2(a) - H.abs2(b)));
     if (!(n > 1e-12)) throw Error('Degenerate isometry matrix');
     return { a: H.scale(a, 1 / n), b: H.scale(b, 1 / n), reflection: !!reflection };
@@ -11068,11 +11109,12 @@ const ISO = (() => {
     return make(
       H.add(H.mul(s.a, u.a), H.mul(s.b, conj(u.b))),
       H.add(H.mul(s.a, u.b), H.mul(s.b, conj(u.a))),
-      s.reflection !== t.reflection
+      s.reflection !== t.reflection,
+      false
     );
   }
   function inverse(t) {
-    const u = make(conj(t.a), H.neg(t.b));
+    const u = make(conj(t.a), H.neg(t.b), false, false);
     return t.reflection ? { ...conjMatrix(u), reflection: true } : u;
   }
   function power(t, n) {
@@ -11102,8 +11144,10 @@ const ISO = (() => {
     };
   }
   function translation(g, length) {
-    const f = canonical(g);
-    return compose(f.inv, compose(make(one(), C(Math.tanh(length / 2))), f.phi));
+    const f = canonical(g),
+      // cosh² − sinh² is one by construction. Do not recover it by cancellation.
+      step = make(C(Math.cosh(length / 2)), C(Math.sinh(length / 2)), false, false);
+    return compose(f.inv, compose(step, f.phi));
   }
   function reflection(g) {
     const f = canonical(g);
@@ -11127,14 +11171,18 @@ const ISO = (() => {
       throw Error('Enter a 2×2 real matrix');
     const det = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
     if (!(Math.abs(det) > 1e-14)) throw Error('The matrix must be invertible');
-    const scale = Math.sqrt(Math.abs(det)),
-      M = matrix.map((r) => r.map((x) => C(x / scale))),
+    // det < 0 already includes z ↦ conj z. Factor it out before the SU(1,1) conversion.
+    const conjugated = det < 0 !== !!reflection,
+      source = det < 0 ? matrix.map((row) => [row[0], -row[1]]) : matrix,
+      scale = Math.sqrt(Math.abs(det)),
+      M = source.map((r) => r.map((x) => C(x / scale))),
       T = mm(mm(Fi, M), F),
-      a = T[0][0],
-      ratio = H.div(conj(a), T[1][1]),
+      a = H.scale(T[0][0], 0.5),
+      b = H.scale(T[0][1], 0.5),
+      ratio = H.div(conj(a), H.scale(T[1][1], 0.5)),
       theta = Math.atan2(ratio.y, ratio.x) / 2,
       phase = C(Math.cos(theta), Math.sin(theta));
-    return make(H.mul(phase, a), H.mul(phase, T[0][1]), reflection);
+    return make(H.mul(phase, a), H.mul(phase, b), conjugated, false);
   }
   // PSL(2,C) matrices preserving the unit disk have the SU(1,1) form [[a,b],[conj(b),conj(a)]].
   // Scalar complex multiples give the same map, so normalization is validation as well as canonicalization.
@@ -11146,6 +11194,10 @@ const ISO = (() => {
     return make(a, b, reflection);
   }
   function toUhp(t) {
+    if (t.reflection) {
+      const M = toUhp({ ...t, reflection: false });
+      return M.map((row) => [row[0], -row[1]]);
+    }
     const T = mm(
         mm(F, [
           [t.a, t.b],
@@ -11162,13 +11214,12 @@ const ISO = (() => {
           if (Math.abs(q.y) > 1e-6) throw Error('Could not realify the half-plane matrix');
           return q.x;
         })
-      ),
-      det = M[0][0] * M[1][1] - M[0][1] * M[1][0],
-      n = Math.sqrt(Math.abs(det) || 1);
-    return M.map((r) => r.map((x) => x / n));
+      );
+    // F·Fi = 2iI. Divide by its fixed factor instead of recovering a determinant by cancellation.
+    return M.map((row) => row.map((x) => x / 2));
   }
   function parabolic(xi, t) {
-    const q = make(conj(xi), zero());
+    const q = make(H.rot(one(), -Math.atan2(xi.y, xi.x) / 2), zero());
     return compose(
       inverse(q),
       compose(
@@ -11218,12 +11269,9 @@ const ISO = (() => {
       reflection: t.reflection,
       length:
         kind === 'hyperbolic'
-          ? 2 * Math.acosh(Math.min(1e12, Math.abs(trace) / 2))
+          ? 2 * Math.acosh(Math.abs(trace) / 2)
           : kind === 'glide'
-            ? Math.acosh(
-                Math.min(1e12, Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2) /
-                  2
-              )
+            ? Math.acosh(Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2)
             : null,
       angle:
         kind === 'elliptic' ? 2 * Math.acos(Math.max(-1, Math.min(1, Math.abs(trace) / 2))) : null,
@@ -14474,7 +14522,7 @@ var HyperTriangle = (() => {
       dCA = Math.acosh((cos(b) + cos(a) * cos(c)) / (sin(a) * sin(c))),
       A = C(Math.tanh(dCA / 2));
     const dCB = Math.acosh((cos(a) + cos(b) * cos(c)) / (sin(b) * sin(c))),
-      B = C(Math.tanh(dCB / 2));
+      B = H.rot(C(Math.tanh(dCB / 2)), Math.PI / r);
     const origin = centre === 'r' ? EYE() : centre === 'p' ? A : B,
       shift = ISO.make(C(1), H.neg(origin)),
       unshift = ISO.inverse(shift);
@@ -14692,31 +14740,33 @@ var HyperTriangle = (() => {
     const action = recordOf(actionOrLabel),
       key = action.label + '/' + centre;
     if (cache.has(key)) return cache.get(key);
-    if (centre !== 'r') {
-      const base = domain(action, 'r'),
-        shift = triangleAction(action, centre).shift,
-        unshift = ISO.inverse(shift),
-        points = base.points.map((z) => ISO.apply(shift, z)),
-        sides = base.sides.map((side) => ({
-          ...side,
-          M: ISO.compose(shift, ISO.compose(side.M, unshift)),
-        })),
-        out = {
-          ...base,
-          points,
-          klein: points.map((z) => H.klein(z)),
-          sides,
-          pairing: base.pairing.slice(),
-          centre,
-        };
-      cache.set(key, out);
-      return out;
-    }
     const quotient = toddCoxeter(action.relators);
     if (quotient.order !== action.order)
       throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
-    const kernel = kernelElements(action, quotient, centre),
+    const kernel = kernelElements(action, quotient, centre);
+    let result,
+      fallback = false;
+    try {
       result = dirichlet(kernel);
+    } catch (error) {
+      if (centre === 'r') throw error;
+      const base = domain(action, 'r'),
+        shift = triangleAction(action, centre).shift,
+        unshift = ISO.inverse(shift);
+      fallback = true;
+      result = {
+        ...base,
+        points: base.points.map((z) => ISO.apply(shift, z)),
+        klein: base.points.map((z) => H.klein(ISO.apply(shift, z))),
+        sides: base.sides.map((side) => ({
+          ...side,
+          M: ISO.compose(shift, ISO.compose(side.M, unshift)),
+        })),
+        pairing: base.pairing.slice(),
+        centre,
+        recentred: true,
+      };
+    }
     const computedSystole = result.systole,
       out = {
         ...result,
@@ -14725,6 +14775,7 @@ var HyperTriangle = (() => {
         kernel,
         quotient,
         computedSystole,
+        fallback,
         systole:
           Math.abs(computedSystole - action.systole) <= 2e-6 ? computedSystole : action.systole,
       };
@@ -14909,7 +14960,7 @@ var HyperDomain = (() => {
         source: p.target,
         target: p.source,
         map: ISO.inverse(p.map),
-        reflected: !p.reflected,
+        reflected: p.reflected,
       });
     }
     return bySide;
@@ -15056,71 +15107,83 @@ var HyperDomain = (() => {
       by = augmentPairs(polygon, pairs),
       angles = H.polygonAngles(polygon),
       complete = pairs.length * 2 === n,
-      visited = new Set(),
-      cycles = [];
-    if (!complete) {
-      const partialCycles = [];
-      for (let start = 0; start < n; start++)
-        if (!visited.has(start)) {
-          let at = start,
-            vertices = [],
-            guard = 0;
-          do {
-            if (vertices.includes(at)) break;
-            vertices.push(at);
-            visited.add(at);
-            at = nextVertex(at);
-          } while (at !== start && guard++ < 2 * n);
-          const sum = vertices.reduce((s, i) => s + angles[i], 0);
-          partialCycles.push({ vertices, sum, targetRatio: sum / TAU });
+      parent = Array.from({ length: n }, (_, i) => i),
+      find = (i) => {
+        while (parent[i] !== i) {
+          parent[i] = parent[parent[i]];
+          i = parent[i];
         }
+        return i;
+      },
+      union = (a, b) => {
+        parent[find(a)] = find(b);
+      };
+    // Endpoint identification is an equivalence relation. Following one outgoing side
+    // is not sufficient when direct and reverse identifications are mixed.
+    for (const p of pairs)
+      for (const offset of [0, 1]) {
+        const source = (p.source + offset) % n,
+          image = apply(p.map, polygon[source]),
+          a = polygon[p.target % n],
+          b = polygon[(p.target + 1) % n],
+          target = H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
+        union(source, target);
+      }
+    const cycles = [];
+    for (let start = 0; start < n; start++) {
+      if (find(start) !== start) continue;
+      const vertices = [];
+      for (let i = 0; i < n; i++) if (find(i) === start) vertices.push(i);
+      const sum = vertices.reduce((s, i) => s + angles[i], 0);
+      cycles.push({ vertices, sum, targetRatio: sum / TAU });
+    }
+    if (!complete)
       return {
         type: 'partial',
         valid: false,
         text: `partial gluing: ${pairs.length} of ${n / 2} pairs`,
-        cycles: partialCycles,
+        cycles,
       };
-    }
-    function nextVertex(at) {
-      const p = by.get(at);
-      if (!p) return (at + 1) % n;
-      // Follow the outgoing corner. Reversed-endpoint holomorphic maps identify its
-      // start; direct anti-holomorphic maps identify its following vertex.
-      const image = apply(p.map, polygon[p.map.reflection ? (at + 1) % n : at]),
-        a = polygon[p.target % n],
-        b = polygon[(p.target + 1) % n];
-      return H.dist(image, a) < H.dist(image, b) ? p.target % n : (p.target + 1) % n;
-    }
-    for (let start = 0; start < n; start++)
-      if (!visited.has(start)) {
-        let at = start,
-          vertices = [],
-          guard = 0;
-        do {
-          if (vertices.includes(at)) break;
-          vertices.push(at);
-          visited.add(at);
-          at = nextVertex(at);
-        } while (at !== start && guard++ < 2 * n);
-        const sum = vertices.reduce((s, i) => s + angles[i], 0);
-        cycles.push({ vertices, sum, targetRatio: sum / TAU });
-      }
-    const failures = cycles.filter(
-        (c) => Math.abs(c.sum / TAU - Math.round(c.sum / TAU)) > 1e-7 || Math.round(c.sum / TAU) < 1
-      ),
-      genus = 1 + area(polygon) / (4 * Math.PI);
-    let type = 'closed',
-      text = `closed surface of genus ${genus.toFixed(0)}`;
-    if (cycles.some((c) => Math.round(c.sum / TAU) > 1)) {
-      type = 'orbifold';
-      text = `orbifold, signature (${genus.toFixed(0)}; ${cycles.map((c) => Math.max(1, Math.round(c.sum / TAU))).join(',')})`;
-    }
+    const orientable = [...by.values()].every((p) => !p.map.reflection),
+      withOrders = cycles.map((c) => ({
+        ...c,
+        order: c.sum > 1e-12 ? Math.round(TAU / c.sum) : 0,
+      })),
+      failures = withOrders.filter((c) => c.order < 1 || Math.abs(c.sum - TAU / c.order) > 1e-7),
+      // V − E + F = number of cycles − number of pairs + 1.
+      characteristic = cycles.length - pairs.length + 1,
+      genus = orientable ? 1 - characteristic / 2 : 2 - characteristic,
+      orders = withOrders.filter((c) => c.order > 1).map((c) => c.order),
+      orientableText = orientable ? 'orientable' : 'non-orientable';
+    let type = orders.length ? 'orbifold' : 'closed',
+      text = orders.length
+        ? `orbifold, signature (${genus}; ${orders.join(', ')}), ${orientableText}`
+        : orientable
+          ? `closed surface of genus ${genus}`
+          : `closed non-orientable surface of genus ${genus}`;
     if (failures.length) {
       type = 'warning';
-      const f = failures[0];
-      text += `; warning: vertex cycle ${cycles.indexOf(f) + 1} sums to ${angleText(f.sum)}, needs 2π/k`;
+      const f = failures[0],
+        index = withOrders.indexOf(f) + 1,
+        ratio = f.sum / Math.PI,
+        rounded = Math.round(ratio),
+        amount =
+          f.sum > TAU + 1e-7 && Math.abs(ratio - rounded) < 1e-7 ? `${rounded}π` : angleText(f.sum);
+      text =
+        f.sum > TAU + 1e-7
+          ? `Not a hyperbolic surface or orbifold: vertex cycle ${index} sums to ${amount} (more than 2π).`
+          : `Not a hyperbolic surface or orbifold: vertex cycle ${index} sums to ${amount}, needs 2π/k.`;
     }
-    return { type, valid: !failures.length, text, cycles };
+    return {
+      type,
+      valid: !failures.length,
+      text,
+      cycles: withOrders,
+      orientable,
+      genus,
+      orders,
+      characteristic,
+    };
   }
   function angleText(v) {
     const r = v / Math.PI,
@@ -15169,7 +15232,7 @@ var HyperDomain = (() => {
         }
     return d < 0.5;
   }
-  function genericLayers(polygon, gens, layers = 2, base = H.C(0.013, 0.007)) {
+  function genericLayers(polygon, gens, layers = 2, base = H.C(0.013, 0.007), includeTiny = false) {
     const seen = new SpatialKey(1e-8),
       levels = [[{ T: ISO.identity(), points: clonePoints(polygon), word: [] }]];
     seen.add(base);
@@ -15182,11 +15245,62 @@ var HyperDomain = (() => {
           const T = ISO.compose(gen.map, record.T),
             tile = tileTransform(polygon, T),
             point = apply(T, base);
-          if (tiny(tile) || !dedup.add(point)) continue;
+          if ((!includeTiny && tiny(tile)) || !dedup.add(point)) continue;
           if (total + next.length >= 20000)
             throw Error('More than 20,000 polygons; reduce Coronas.');
           next.push({ T, points: tile, word: [...record.word, gen] });
         }
+      if (!next.length) break;
+      levels.push(next);
+    }
+    return levels;
+  }
+  function vertexCoronaLayers(polygon, pairs, layers = 2) {
+    const by = augmentPairs(polygon, pairs),
+      identity = { T: ISO.identity(), points: clonePoints(polygon), word: [] },
+      recipes = [...by.values()],
+      levels = [[identity]],
+      seen = new SpatialKey(1e-8),
+      base = H.C(0.013, 0.007),
+      cell = 1e-6,
+      bin = (z) => `${Math.floor(z.x / cell)},${Math.floor(z.y / cell)}`;
+    seen.add(base);
+    for (let depth = 1; depth < layers; depth++) {
+      const bins = new Map();
+      for (const rec of levels.flat())
+        for (const z of rec.points) {
+          const k = bin(z);
+          if (!bins.has(k)) bins.set(k, []);
+          bins.get(k).push(z);
+        }
+      const touches = (points) => {
+        for (const z of points) {
+          const bx = Math.floor(z.x / cell),
+            by = Math.floor(z.y / cell);
+          for (let dx = -1; dx <= 1; dx++)
+            for (let dy = -1; dy <= 1; dy++)
+              for (const q of bins.get(`${bx + dx},${by + dy}`) || [])
+                if (H.abs(H.sub(z, q)) < cell) return true;
+        }
+        return false;
+      };
+      const previous = levels.flat(),
+        next = [],
+        queue = [...previous];
+      for (let at = 0; at < queue.length; at++) {
+        const rec = queue[at];
+        for (const gen of recipes) {
+          const T = ISO.compose(gen.map, rec.T),
+            tile = tileTransform(polygon, T),
+            point = apply(T, base);
+          if (!touches(tile) || !seen.add(point)) continue;
+          const image = { T, points: tile, word: [...rec.word, gen] };
+          next.push(image);
+          queue.push(image);
+          if (previous.length + next.length >= 20000)
+            throw Error('More than 20,000 polygons; reduce Coronas.');
+        }
+      }
       if (!next.length) break;
       levels.push(next);
     }
@@ -15235,6 +15349,7 @@ var HyperDomain = (() => {
     validateReflection,
     validateSurface,
     genericLayers,
+    vertexCoronaLayers,
     normalSurfaceLayers,
     tileTransform,
     angleText,
@@ -15518,10 +15633,7 @@ const GRID = (() => {
           : { kind: 'hypercycle', distance, circle: hc.branches[distance > 0 ? 0 : 1] }
       );
     }
-    const perp = H.geodesicFromPoints(
-      H.canonical(axis).inv(C(0, 1)),
-      H.canonical(axis).inv(C(0, -1))
-    );
+    const perp = H.geodesicFromTangent(foot, H.perp(H.tangentAt(axis, foot, axis.endpoints[1])));
     for (let j = -m; j <= m; j++) {
       const tr = ISO.translation(axis, j * s);
       items.push({
@@ -16289,6 +16401,35 @@ function nearestOnModelSegment(z, a, b) {
 function projectPointOntoResult(z, r) {
   if (!r) return z;
   if (r.geo) return H.pointToGeodesic(z, r.geo).foot;
+  const radial = (circle) => {
+      const center = circle.center || circle.c,
+        radius = circle.radius ?? circle.r,
+        v = H.sub(z, center);
+      return H.abs(v) < 1e-15
+        ? H.add(center, H.C(radius, 0))
+        : H.add(center, H.scale(v, radius / H.abs(v)));
+    },
+    circles =
+      r.kind === 'circle' && r.circle
+        ? [r.circle]
+        : r.kind === 'horocycle' && r.horocycle
+          ? [r.horocycle]
+          : r.kind === 'hypercycle'
+            ? r.hypercycle.branches
+            : [];
+  if (circles.length) {
+    let best = z,
+      bd = Infinity;
+    for (const circle of circles) {
+      const q = radial(circle),
+        d = H.abs2(H.sub(q, z));
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    return best;
+  }
   let best = z,
     bd = Infinity;
   for (const branch of samplesFor(r))
@@ -16352,7 +16493,8 @@ function resolve(id, stack = new Set()) {
           const a = P(0),
             g = G(1),
             f = H.canonical(resolve(o.parents[1], stack)?.directedGeo || g),
-            x = f.phi(a).x,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = f.phi(foot).x,
             t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
           p = f.inv(H.C(t, 0));
         } else p = pointValue(o);
@@ -16387,8 +16529,8 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle)),
-            b = H.add(start, H.scale(t, 0.2)),
-            geo = H.geodesicFromPoints(start, b),
+            b = H.mobiusPlus(start, H.unit(t)),
+            geo = H.geodesicFromTangent(start, t),
             f = H.canonical(geo),
             end = f.inv(H.C(f.phi(b).x >= f.phi(start).x ? 1 : -1, 0));
           r = {
@@ -16442,10 +16584,10 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle));
-          b = H.add(start, H.scale(t, 0.2));
+          b = H.mobiusPlus(start, H.unit(t));
           r = {
             kind: 'geodesic',
-            geo: H.geodesicFromPoints(start, b),
+            geo: H.geodesicFromTangent(start, t),
             from: start,
             to: b,
             angle: o.angle,
@@ -16478,12 +16620,21 @@ function resolve(id, stack = new Set()) {
             f = (z) => H.mobiusMinus(z, v),
             du = H.unit(f(u)),
             dw = H.unit(f(w)),
-            d = H.unit(H.add(du, dw));
+            sum = H.add(du, dw),
+            d = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(du);
           a = v;
           b = H.mobiusPlus(v, d);
         } else if (o.mode === 'perpendicular') {
-          a = P(0);
-          b = H.pointToGeodesic(a, G(1)).foot;
+          const point = P(0),
+            carrier = G(1),
+            foot = H.pointToGeodesic(point, carrier).foot;
+          if (H.dist(point, foot) < 1e-7) {
+            a = foot;
+            b = H.mobiusPlus(foot, H.perp(H.tangentAt(carrier, foot, carrier.endpoints[1])));
+          } else {
+            a = point;
+            b = foot;
+          }
         } else {
           a = P(0);
           b = P(1);
@@ -16529,6 +16680,7 @@ function resolve(id, stack = new Set()) {
       case 'hypercycle': {
         const geo = G(0),
           distance = o.distance ? val(o.distance) : H.pointToGeodesic(P(1), geo).distance;
+        if (Math.abs(distance) < 1e-12) throw Error('Hypercycle distance must be nonzero.');
         r = { kind: 'hypercycle', hypercycle: H.hypercycle(geo, distance), distance };
         break;
       }
@@ -16545,30 +16697,82 @@ function resolve(id, stack = new Set()) {
         r = { ...cp, kind: 'commonPerp', cause: cp.kind };
         break;
       case 'arc': {
-        const base = resolve(o.parents[0], stack),
-          a = P(1),
-          b = P(2),
-          branches = samplesFor(base);
-        let best = [];
-        for (const branch of branches) {
-          const ia = nearestIndex(branch, a),
-            ib = nearestIndex(branch, b);
-          const direct = [];
-          if (ia <= ib) for (let i = ia; i <= ib; i++) direct.push(branch[i]);
-          else for (let i = ia; i >= ib; i--) direct.push(branch[i]);
-          const wrap =
-            ia <= ib
-              ? [...branch.slice(ia), ...branch.slice(0, ib + 1)]
-              : [...branch.slice(ib), ...branch.slice(0, ia + 1)];
-          best = wrap.length && wrap.length < direct.length ? wrap : direct;
-          if (best.length) break;
+        const base = resolve(o.parents[0], stack);
+        let a = P(1),
+          b = P(2);
+        let arcCircle = null,
+          arcKind = null,
+          arcCarrier = null,
+          arcAxis = null,
+          arcRadius = null,
+          points = null;
+        if (!base.geo) {
+          arcAxis =
+            base.kind === 'hypercycle' && objectById(o.parents[0])?.parents?.[0]
+              ? resolve(objectById(o.parents[0]).parents[0], stack).geo
+              : null;
+          const candidates =
+              base.kind === 'circle' && base.circle
+                ? [{ circle: base.circle, kind: 'circle', carrier: base }]
+                : base.kind === 'hypercycle'
+                  ? base.hypercycle.branches.map((circle) => ({
+                      circle,
+                      kind: 'hypercycle',
+                      carrier: base,
+                    }))
+                  : base.kind === 'horocycle'
+                    ? [{ circle: base.horocycle, kind: 'horocycle', carrier: base }]
+                    : [],
+            project = (circle, z) => {
+              const centre = circle.center || circle.c,
+                radius = circle.radius ?? circle.r,
+                v = H.sub(z, centre);
+              return H.add(centre, H.scale(v, radius / H.abs(v)));
+            };
+          let best = Infinity;
+          for (const candidate of candidates) {
+            const circle = candidate.circle,
+              centre = circle.center || circle.c,
+              radius = circle.radius ?? circle.r,
+              error =
+                Math.abs(H.abs(H.sub(a, centre)) - radius) +
+                Math.abs(H.abs(H.sub(b, centre)) - radius);
+            if (error < best) {
+              best = error;
+              arcCircle = circle;
+              arcKind = candidate.kind;
+              arcCarrier = candidate.carrier;
+            }
+          }
+          if (arcCircle) {
+            const centre = arcCircle.center || arcCircle.c,
+              aa = project(arcCircle, a),
+              bb = project(arcCircle, b),
+              alpha = Math.atan2(aa.y - centre.y, aa.x - centre.x),
+              beta = Math.atan2(bb.y - centre.y, bb.x - centre.x);
+            arcRadius = Math.atan2(Math.sin(beta - alpha), Math.cos(beta - alpha));
+            points = Array.from({ length: 49 }, (_, i) => {
+              const angle = alpha + (arcRadius * i) / 48;
+              return H.add(
+                centre,
+                H.C(
+                  (arcCircle.radius ?? arcCircle.r) * Math.cos(angle),
+                  (arcCircle.radius ?? arcCircle.r) * Math.sin(angle)
+                )
+              );
+            });
+            a = aa;
+            b = bb;
+          }
         }
+        if (!base.geo && !points) points = samplesFor(base)[0] || [];
         r = {
           kind: 'arc',
-          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : best,
+          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : points,
           from: a,
           to: b,
           geo: base.geo,
+          ...(arcCircle ? { arcCircle, arcKind, arcCarrier, arcAxis, arcRadius } : {}),
         };
         break;
       }
@@ -17779,14 +17983,14 @@ function isometryTransform(o, stack) {
     case 'translate':
       return ISO.translation(
         geo(o.parents[0]),
-        o.parents.length >= 3
+        o.parents.length >= 3 && !o.distanceEdited
           ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
           : val(o.distance)
       );
     case 'glide':
       return ISO.glide(
         geo(o.parents[0]),
-        o.parents.length >= 3
+        o.parents.length >= 3 && !o.distanceEdited
           ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
           : val(o.distance)
       );
@@ -17804,7 +18008,7 @@ function isometryTransform(o, stack) {
       return ISO.pairMap(...o.parents.map(point), !!o.reflected);
     case 'compose': {
       let t = ISO.identity();
-      for (const id of o.components || []) t = ISO.compose(iso(id), t);
+      for (const id of o.components || []) t = ISO.compose(t, iso(id));
       return t;
     }
     case 'inverse':
@@ -18671,6 +18875,14 @@ function transformResult(r, tr) {
     return {
       ...r,
       geo: H.geodesicFromPoints(a, b),
+      ...(r.directedGeo
+        ? {
+            directedGeo: H.geodesicFromPoints(
+              tr(r.directedGeo.endpoints[0]),
+              tr(r.directedGeo.endpoints[1])
+            ),
+          }
+        : {}),
       from: r.from && tr(r.from),
       to: r.to && tr(r.to),
     };
@@ -19093,7 +19305,11 @@ function isometryCreatorProps(validate = true) {
       if (c.refs.length < 2) throw Error('Choose Q on the axis');
       props.parents = [axis, ...c.refs];
       props.distance = H.Num(
-        signedAxisDistance(resolve(axis).geo, resolve(c.refs[0]).point, resolve(c.refs[1]).point)
+        signedAxisDistance(
+          resolve(axis).directedGeo || resolve(axis).geo,
+          resolve(c.refs[0]).point,
+          resolve(c.refs[1]).point
+        )
       );
     }
   } else if (c.mode === 'parabolic') {
@@ -19427,10 +19643,10 @@ function isometryDescription(o) {
           : formatAngle(val(o.angle), state.decimals, state.angleUnit).text;
     else if (o.mode === 'translate' || o.mode === 'glide')
       data =
-        (o.parents.length >= 3
+        (o.parents.length >= 3 && !o.distanceEdited
           ? fmt(
               signedAxisDistance(
-                resolve(o.parents[0]).geo,
+                resolve(o.parents[0]).directedGeo || resolve(o.parents[0]).geo,
                 resolve(o.parents[1]).point,
                 resolve(o.parents[2]).point
               )
@@ -20187,7 +20403,7 @@ function trianglePresetData(o) {
     points: result.points,
     pairs,
     recipe,
-    note: `${triangleChoice(action)}; Dirichlet centre ${o.triangleCentre || 'r'}; systole ${result.systole.toFixed(9)}.`,
+    note: `${triangleChoice(action)}; ${result.fallback ? `recentred r-domain at ${o.triangleCentre || 'r'} (not Dirichlet)` : `Dirichlet centre ${o.triangleCentre || 'r'}`}; systole ${result.systole.toFixed(9)}.`,
     kind: 'surface',
     sideNumbers,
     genus: action.genus,
@@ -20557,11 +20773,8 @@ function domainResult(o) {
       },
     };
   }
-  const exact = String(domainSourceKey(o)).startsWith('g') || domainSourceKey(o) === 'bolza',
-    generators = [...HyperDomain.augmentPairs(data.points, pairs).values()],
-    levels = exact
-      ? HyperDomain.normalSurfaceLayers(data.points, pairs, layers)
-      : HyperDomain.genericLayers(data.points, generators, layers);
+  const generators = [...HyperDomain.augmentPairs(data.points, pairs).values()],
+    levels = HyperDomain.vertexCoronaLayers(data.points, pairs, layers);
   return {
     kind: 'domain',
     preset: o.preset || 'custom',
@@ -20722,7 +20935,7 @@ function flipGluePair(polygonId, index) {
   pair.reflected = !pair.reflected;
   commit(before);
   message(
-    `Pair ${index + 1}: ${pair.reflected ? 'orientation-reversing' : 'orientation-preserving'}.`
+    `Pair ${index + 1}: ${pair.reflected ? 'reverse endpoints (holomorphic)' : 'direct endpoints (anti-holomorphic)'}.`
   );
 }
 function undoLastGluePair() {
@@ -20797,7 +21010,7 @@ function drawCustomGlueGuide(host) {
           stroke: 'var(--canvas)',
           'stroke-width': 2,
           'data-glue-arrow': index,
-          'aria-label': `Pair ${index + 1}: ${pair.reflected ? 'orientation-reversing' : 'orientation-preserving'}; click to flip`,
+          'aria-label': `Pair ${index + 1}: ${pair.reflected ? 'reverse endpoints (holomorphic)' : 'direct endpoints (anti-holomorphic)'}; click to flip`,
         },
         group
       );
@@ -21460,7 +21673,11 @@ function addPolygonVertexAngle(polygonId, pointId, options = {}) {
           });
   if (index < 0) throw Error('Choose a vertex of this polygon, not merely a point on a side.');
   const parents = [(index + n - 1) % n, index, (index + 1) % n].map((i) => polygon.parents[i]),
-    measurement = addMeasurement(parents, 'angle', { angleOrder: 'interior', ...options });
+    measurement = addMeasurement(parents, 'angle', {
+      polygonId,
+      angleOrder: 'interior',
+      ...options,
+    });
   if (measurement) keepPolygonForNextAngle(polygonId);
   return measurement;
 }
@@ -22883,11 +23100,23 @@ function preset() {
 function styleDef(key) {
   return styleFor(preset(), key) || {};
 }
+function darkThemeColour(hex, theme) {
+  if (theme !== 'dark' || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    luminance = (2126 * channels[0] + 7152 * channels[1] + 722 * channels[2]) / 10000;
+  if (luminance >= 180) return hex;
+  const t = (180 - luminance) / (255 - luminance),
+    mixed = channels.map((v) => Math.round(v + (255 - v) * t));
+  return '#' + mixed.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 function styleColor(key, theme = state.theme) {
-  return resolveColourHex(styleDef(key).color || '#000', preset());
+  return darkThemeColour(resolveColourHex(styleDef(key).color || '#000', preset()), theme);
 }
 function objectPaint(o, theme = state.theme) {
-  return svgPaintFor(preset(), o.style || 'main', o.override, theme);
+  const paint = svgPaintFor(preset(), o.style || 'main', o.override, theme);
+  if (theme !== 'dark') return paint;
+  const ink = darkThemeColour(paint.stroke, theme);
+  return { ...paint, stroke: ink, fill: paint.fill === 'none' ? 'none' : ink };
 }
 function svgStyle(o, theme = state.theme) {
   const p = objectPaint(o, theme);
@@ -25435,10 +25664,7 @@ function drawConstructionGhost(over) {
           g = H.geodesicFromPoints(first, z),
           mid = H.geodesicMidpoint(g, first, z),
           normal = H.rot(H.tangentAt(g, mid, z), Math.PI / 2);
-        ghost(
-          H.sampleGeodesic(H.geodesicFromPoints(mid, H.add(mid, normal))),
-          'perpendicular-bisector'
-        );
+        ghost(H.sampleGeodesic(H.geodesicFromTangent(mid, normal)), 'perpendicular-bisector');
         break;
       }
       case 'angleBisector': {
@@ -25449,8 +25675,9 @@ function drawConstructionGhost(over) {
           const v = resolve(steps[1]).point,
             ua = H.unit(H.tangentAt(H.geodesicFromPoints(v, a), v, a)),
             w = H.unit(H.tangentAt(H.geodesicFromPoints(v, z), v, z)),
-            normal = H.unit(H.add(ua, w));
-          ghost(H.sampleGeodesic(H.geodesicFromPoints(v, H.add(v, normal))), 'angle-bisector');
+            sum = H.add(ua, w),
+            normal = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(ua);
+          ghost(H.sampleGeodesic(H.geodesicFromTangent(v, normal)), 'angle-bisector');
         }
         break;
       }
@@ -26873,22 +27100,24 @@ function measureData(o) {
         t0 = H.tangentAt(g0, at0, toward0),
         t1 = H.tangentAt(g1, at0, toward1),
         a = H.dot(t0, t1) / (H.abs(t0) * H.abs(t1));
-      v = Math.acos(Math.max(-1, Math.min(1, a)));
+      v = Math.abs(Math.atan2(H.cross(t0, t1), a));
       at = at0;
       out.tangents = [t0, t1];
     } else if (rs.length === 3) {
       const at0 = rs.find((r) => r.point).point,
         curves = rs.filter((r) => !r.point),
         ts = curves.map((r) => curveTangent(r, at0));
-      v = Math.acos(Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))));
+      v = Math.abs(
+        Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
+      );
       at = at0;
     } else {
       const x = H.geodesicIntersection(rs[0].geo, rs[1].geo);
       // meet inside the disk (the centre counts)
       if (x && !(H.abs(x) > 1 - 1e-7)) {
         const ts = exactAngleTangents(rs, x);
-        v = Math.acos(
-          Math.max(-1, Math.min(1, H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1]))))
+        v = Math.abs(
+          Math.atan2(H.cross(ts[0], ts[1]), H.dot(ts[0], ts[1]) / (H.abs(ts[0]) * H.abs(ts[1])))
         );
         at = x;
       }
@@ -26904,12 +27133,27 @@ function measureData(o) {
           at
         );
       out.tangents = gtriAngleTangents(o, at, out.tangents);
-      if (o.angleOrder === 'ccw') {
+      let effectiveAngleOrder = o.angleOrder;
+      if (o.angleOrder === 'interior' && o.polygonId) {
+        const polygon = objectById(o.polygonId),
+          index = polygon?.parents.indexOf(o.parents[1]);
+        if (polygon && index >= 0) {
+          const value = H.polygonAngles(resolve(o.polygonId).points)[index];
+          out.value = value;
+          if (value > Math.PI) {
+            const [t0, t1] = out.tangents,
+              rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
+            effectiveAngleOrder = 'ccw';
+            if (rotation > 0) out.tangents = [t1, t0];
+          }
+        }
+      }
+      if (effectiveAngleOrder === 'ccw') {
         const [t0, t1] = out.tangents,
           rotation = Math.atan2(H.cross(t0, t1), H.dot(t0, t1));
         out.value = rotation < 0 ? rotation + 2 * Math.PI : rotation;
       }
-      out.angleOrder = o.angleOrder || null;
+      out.angleOrder = effectiveAngleOrder || null;
       out.arcRadiusMm = angleArcRadiusMm(o);
       out.arcRadius = out.arcRadiusMm / 30;
       out.arc = angleArc(at, out.tangents, out.arcRadius, out.angleOrder);
@@ -26925,7 +27169,22 @@ function measureData(o) {
     const r = rs[0],
       a = r.from || (r.geo && r.geo.endpoints[0]),
       b = r.to || (r.geo && r.geo.endpoints[1]);
-    if (r.kind === 'ray') {
+    if (r.kind === 'arc' && r.arcCircle) {
+      if (r.arcKind === 'circle')
+        out.value = Math.sinh(r.arcCarrier.radius) * Math.abs(r.arcRadius);
+      else if (r.arcKind === 'hypercycle') {
+        const footA = H.pointToGeodesic(r.from, r.arcAxis).foot,
+          footB = H.pointToGeodesic(r.to, r.arcAxis).foot;
+        out.value = Math.cosh(r.arcCarrier.distance) * H.dist(footA, footB);
+      } else if (r.arcKind === 'horocycle') {
+        const xi = r.arcCarrier.horocycle.xi,
+          wa = H.uhp(H.mul(H.conj(xi), r.from)),
+          wb = H.uhp(H.mul(H.conj(xi), r.to));
+        out.value = Math.abs(wa.x - wb.x) / wa.y;
+      }
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
+    } else if (r.kind === 'ray') {
       out.value = Infinity;
       out.segment = [r.from, r.to];
       out.anchor = centroid([r.from, r.to]);
@@ -26936,9 +27195,9 @@ function measureData(o) {
       out.anchor = centroid([a, b]);
       out.path = H.geodesicSegmentSamples(r.geo, a, b, 24);
     } else if (r.points) {
-      out.value = H.polygonPerimeter(r.points);
-      out.anchor = centroid(r.points);
-      out.points = r.points;
+      out.value = r.points.slice(1).reduce((sum, point, i) => sum + H.dist(r.points[i], point), 0);
+      out.path = r.points;
+      out.anchor = r.points[Math.floor(r.points.length / 2)];
     } else out.kind = 'unsupported';
   }
   if (out.kind === 'angle' && (o.gtriName || o.type === 'rightAngleMarker')) {
@@ -29112,10 +29371,7 @@ function pastePointTransform(o, reference, target) {
     return;
   }
   if (o.staticGeo) {
-    o.staticGeo = {
-      ...o.staticGeo,
-      endpoints: o.staticGeo.endpoints.map((z) => ISO.apply(t, z)),
-    };
+    o.staticGeo = H.geodesicFromPoints(...o.staticGeo.endpoints.map((z) => ISO.apply(t, z)));
     return;
   }
   if (o.staticPoint) {
@@ -29747,24 +30003,10 @@ function groupTypeText(o, r) {
   let text = reversing
     ? 'Contains orientation-reversing elements'
     : 'Fuchsian (orientation-preserving)';
-  const cycles = r?.validation?.cycles || [];
-  if (
-    !custom ||
-    !r.domain ||
-    r.validation?.type !== 'closed' ||
-    !r.validation.valid ||
-    !cycles.length ||
-    cycles.some((cycle) => Math.abs(cycle.sum - 2 * Math.PI) > 1e-7)
-  )
-    return text;
-  // χ = −Area/(2π). Gauss–Bonnet distinguishes orientable and non-orientable genus.
-  if (custom) {
-    text += ` · ${reversing ? 'non-orientable' : 'orientable'}, genus `;
-    text += (
-      (reversing ? 2 : 1) +
-      H.polygonArea(r.domain) / ((reversing ? 2 : 4) * Math.PI)
-    ).toFixed(0);
-  }
+  const validation = r?.validation;
+  if (!custom || !r.domain || !validation || validation.type === 'partial') return text;
+  text += ` · ${reversing ? 'non-orientable' : 'orientable'}`;
+  if (validation.valid && Number.isFinite(validation.genus)) text += `, genus ${validation.genus}`;
   return text;
 }
 function groupDomainInspector(root, o, wordValue = 'a b A B') {
@@ -30512,9 +30754,8 @@ function groupOrbitRecords(domain, depth, mode) {
   const pairs = domain.pairs.map((pair) => ({ ...pair, map: groupWordMap(pair, domain.domain) })),
     by = HyperDomain.augmentPairs(domain.domain, pairs),
     layers =
-      mode === 'corona' &&
-      (['bolza'].includes(domain.preset) || /^g[2-6]$/.test(domain.preset || ''))
-        ? HyperDomain.normalSurfaceLayers(domain.domain, pairs, depth)
+      mode === 'corona'
+        ? HyperDomain.vertexCoronaLayers(domain.domain, pairs, depth)
         : HyperDomain.genericLayers(domain.domain, [...by.values()], depth);
   return layers.flatMap((level, levelIndex) =>
     level.map((rec) => ({
@@ -30535,7 +30776,7 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   depth = Math.max(1, Math.min(4, Math.floor(depth)));
   const records = groupOrbitRecords(domain, depth, mode);
-  if (records.length > 250) {
+  if (records.length > 2000) {
     message(`This orbit needs ${records.length} copies; reduce the depth.`, true);
     return null;
   }
@@ -30556,7 +30797,9 @@ function createOrbit(sourceId, domainId, { depth = 2, mode = 'corona', clipMode 
   }
   selected = new Set([controller.id]);
   commit(before);
-  message(`Orbit: ${records.length} linked copies through corona ${depth}.`);
+  message(
+    `Orbit: ${records.length} linked copies through ${mode === 'corona' ? 'vertex corona' : 'word length'} ${depth}.`
+  );
   return controller;
 }
 function appendGroupObjectControls(root, targets) {
@@ -30652,6 +30895,7 @@ function isometryInspector(root, o) {
     exactField(root, 'Signed length', o.distance, (v) => {
       const b = snapshot();
       o.distance = v;
+      o.distanceEdited = true;
       commit(b);
     });
   if (o.mode === 'parabolic')
@@ -31563,7 +31807,7 @@ function coronaCapacity(o, count) {
       if (!domain || domain.kind !== 'domain')
         return coronaError('Choose a paired fundamental domain.');
       const records = groupOrbitRecords(domain, count, o.mode);
-      if (records.length > 250)
+      if (records.length > 2000)
         return coronaError(`This orbit would need ${records.length} copies; reduce Coronas.`);
       return { ok: true, records };
     }
@@ -32753,10 +32997,10 @@ function requireType(ev, kinds, near = false, preferredId = null) {
 }
 function rayOrientationFromClick(id, startId, z) {
   const reference = resolve(id),
-    g = reference.directedGeo || reference.geo,
+    g = reference.geo,
     a = resolve(startId).point,
     foot = H.pointToGeodesic(a, g).foot;
-  return H.dot(H.sub(z, foot), H.sub(g.endpoints[0], foot)) < 0 ? -1 : 1;
+  return H.dot(H.sub(z, foot), H.sub(g.endpoints[1], foot)) < 0 ? -1 : 1;
 }
 function finiteExpression(expr, label = 'Quantity') {
   const value = typeof expr === 'number' ? expr : val(expr);
@@ -32911,8 +33155,9 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           const q = exactQuantity(1, { positive: true, label: 'Distance' }),
             a = resolve(steps[0]).point,
-            g = resolve(o.id).geo,
-            x = H.canonical(g).phi(a).x;
+            g = resolve(o.id).directedGeo || resolve(o.id).geo,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = H.canonical(g).phi(foot).x;
           q.sign = window.confirm(
             'Positive direction along the geodesic? OK = positive, Cancel = negative'
           )
@@ -32982,6 +33227,8 @@ function constructionClick(ev) {
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
             const q = exactQuantity(1, { label: 'Hypercycle distance' });
+            if (Math.abs(val(q.expr)) < 1e-12)
+              return message('Hypercycle distance must be nonzero.', true);
             addObject('hypercycle', { parents: [o.id], distance: q.expr });
           } else steps.push(o.id);
         } else {
@@ -33828,8 +34075,10 @@ function moveDrag(ev) {
       center = gtriApply(base, H.C());
     let motion;
     if (ev.shiftKey) {
-      const a = Math.atan2(drag.start.y - center.y, drag.start.x - center.x),
-        b = Math.atan2(z.y - center.y, z.x - center.x);
+      const start = H.mobiusMinus(drag.start, center),
+        current = H.mobiusMinus(z, center),
+        a = Math.atan2(start.y, start.x),
+        b = Math.atan2(current.y, current.x);
       motion = gtriAbout(center, gtriRotate(b - a));
     } else motion = gtriTranslate(center, z);
     controller.transform = gtriCompose(motion, base);
@@ -34205,18 +34454,21 @@ function createTriangleActionTiling(surfaceId, aliasId) {
     action = actions.find((a) => a.label === aliasId) || actions[0];
   if (!action) return null;
   const before = snapshot(),
-    domain = newObject('fundamental', {
-      parents: [],
-      preset: 'triangleSurface',
-      kind: 'surface',
-      layers: 1,
-      sideLabels: 'none',
-      style: 'construction',
-      triangleId: surface.triangleId || base.action?.parentLabel || base.action?.label,
-      triangleActionId: action.label,
-      triangleCentre: surface.triangleCentre || 'r',
-      triangleFamily: surface.triangleFamily || null,
-    }),
+    reuse = action.label === (surface.triangleActionId || base.action?.label),
+    domain = reuse
+      ? surface
+      : newObject('fundamental', {
+          parents: [],
+          preset: 'triangleSurface',
+          kind: 'surface',
+          layers: 1,
+          sideLabels: 'none',
+          style: 'construction',
+          triangleId: surface.triangleId || base.action?.parentLabel || base.action?.label,
+          triangleActionId: action.label,
+          triangleCentre: surface.triangleCentre || 'r',
+          triangleFamily: surface.triangleFamily || null,
+        }),
     [p, q, r] = action.signature,
     tiling = newObject('triangleTiling', {
       parents: [],
@@ -35042,10 +35294,8 @@ function exportSVG() {
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', size().w);
   clone.setAttribute('height', size().h);
-  if (!confirm('Include the grid?'))
-    clone.querySelectorAll('[data-grid]').forEach((e) => e.remove());
   if (!exportPrefs.boundary) clone.querySelectorAll('[data-boundary]').forEach((e) => e.remove());
-  const includeLabels = confirm('Include labels?');
+  const includeLabels = true;
   if (!includeLabels) clone.querySelectorAll('[data-label]').forEach((e) => e.remove());
   clone
     .querySelectorAll(

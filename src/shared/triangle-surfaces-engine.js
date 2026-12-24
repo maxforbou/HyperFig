@@ -175,7 +175,7 @@ var HyperTriangle = (() => {
       dCA = Math.acosh((cos(b) + cos(a) * cos(c)) / (sin(a) * sin(c))),
       A = C(Math.tanh(dCA / 2));
     const dCB = Math.acosh((cos(a) + cos(b) * cos(c)) / (sin(b) * sin(c))),
-      B = C(Math.tanh(dCB / 2));
+      B = H.rot(C(Math.tanh(dCB / 2)), Math.PI / r);
     const origin = centre === 'r' ? EYE() : centre === 'p' ? A : B,
       shift = ISO.make(C(1), H.neg(origin)),
       unshift = ISO.inverse(shift);
@@ -393,31 +393,33 @@ var HyperTriangle = (() => {
     const action = recordOf(actionOrLabel),
       key = action.label + '/' + centre;
     if (cache.has(key)) return cache.get(key);
-    if (centre !== 'r') {
-      const base = domain(action, 'r'),
-        shift = triangleAction(action, centre).shift,
-        unshift = ISO.inverse(shift),
-        points = base.points.map((z) => ISO.apply(shift, z)),
-        sides = base.sides.map((side) => ({
-          ...side,
-          M: ISO.compose(shift, ISO.compose(side.M, unshift)),
-        })),
-        out = {
-          ...base,
-          points,
-          klein: points.map((z) => H.klein(z)),
-          sides,
-          pairing: base.pairing.slice(),
-          centre,
-        };
-      cache.set(key, out);
-      return out;
-    }
     const quotient = toddCoxeter(action.relators);
     if (quotient.order !== action.order)
       throw Error(`${action.label}: quotient order ${quotient.order}, expected ${action.order}`);
-    const kernel = kernelElements(action, quotient, centre),
+    const kernel = kernelElements(action, quotient, centre);
+    let result,
+      fallback = false;
+    try {
       result = dirichlet(kernel);
+    } catch (error) {
+      if (centre === 'r') throw error;
+      const base = domain(action, 'r'),
+        shift = triangleAction(action, centre).shift,
+        unshift = ISO.inverse(shift);
+      fallback = true;
+      result = {
+        ...base,
+        points: base.points.map((z) => ISO.apply(shift, z)),
+        klein: base.points.map((z) => H.klein(ISO.apply(shift, z))),
+        sides: base.sides.map((side) => ({
+          ...side,
+          M: ISO.compose(shift, ISO.compose(side.M, unshift)),
+        })),
+        pairing: base.pairing.slice(),
+        centre,
+        recentred: true,
+      };
+    }
     const computedSystole = result.systole,
       out = {
         ...result,
@@ -426,6 +428,7 @@ var HyperTriangle = (() => {
         kernel,
         quotient,
         computedSystole,
+        fallback,
         systole:
           Math.abs(computedSystole - action.systole) <= 2e-6 ? computedSystole : action.systole,
       };

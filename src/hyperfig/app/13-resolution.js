@@ -48,7 +48,8 @@ function resolve(id, stack = new Set()) {
           const a = P(0),
             g = G(1),
             f = H.canonical(resolve(o.parents[1], stack)?.directedGeo || g),
-            x = f.phi(a).x,
+            foot = H.pointToGeodesic(a, g).foot,
+            x = f.phi(foot).x,
             t = Math.tanh(H.artanh(x) + val(o.distance) / 2);
           p = f.inv(H.C(t, 0));
         } else p = pointValue(o);
@@ -83,8 +84,8 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle)),
-            b = H.add(start, H.scale(t, 0.2)),
-            geo = H.geodesicFromPoints(start, b),
+            b = H.mobiusPlus(start, H.unit(t)),
+            geo = H.geodesicFromTangent(start, t),
             f = H.canonical(geo),
             end = f.inv(H.C(f.phi(b).x >= f.phi(start).x ? 1 : -1, 0));
           r = {
@@ -138,10 +139,10 @@ function resolve(id, stack = new Set()) {
                   ? g.endpoints[0]
                   : g.endpoints[1],
             t = H.rot(H.tangentAt(g, start, guide), val(o.angle));
-          b = H.add(start, H.scale(t, 0.2));
+          b = H.mobiusPlus(start, H.unit(t));
           r = {
             kind: 'geodesic',
-            geo: H.geodesicFromPoints(start, b),
+            geo: H.geodesicFromTangent(start, t),
             from: start,
             to: b,
             angle: o.angle,
@@ -174,12 +175,21 @@ function resolve(id, stack = new Set()) {
             f = (z) => H.mobiusMinus(z, v),
             du = H.unit(f(u)),
             dw = H.unit(f(w)),
-            d = H.unit(H.add(du, dw));
+            sum = H.add(du, dw),
+            d = H.abs(sum) > 1e-12 ? H.unit(sum) : H.perp(du);
           a = v;
           b = H.mobiusPlus(v, d);
         } else if (o.mode === 'perpendicular') {
-          a = P(0);
-          b = H.pointToGeodesic(a, G(1)).foot;
+          const point = P(0),
+            carrier = G(1),
+            foot = H.pointToGeodesic(point, carrier).foot;
+          if (H.dist(point, foot) < 1e-7) {
+            a = foot;
+            b = H.mobiusPlus(foot, H.perp(H.tangentAt(carrier, foot, carrier.endpoints[1])));
+          } else {
+            a = point;
+            b = foot;
+          }
         } else {
           a = P(0);
           b = P(1);
@@ -225,6 +235,7 @@ function resolve(id, stack = new Set()) {
       case 'hypercycle': {
         const geo = G(0),
           distance = o.distance ? val(o.distance) : H.pointToGeodesic(P(1), geo).distance;
+        if (Math.abs(distance) < 1e-12) throw Error('Hypercycle distance must be nonzero.');
         r = { kind: 'hypercycle', hypercycle: H.hypercycle(geo, distance), distance };
         break;
       }
@@ -241,30 +252,82 @@ function resolve(id, stack = new Set()) {
         r = { ...cp, kind: 'commonPerp', cause: cp.kind };
         break;
       case 'arc': {
-        const base = resolve(o.parents[0], stack),
-          a = P(1),
-          b = P(2),
-          branches = samplesFor(base);
-        let best = [];
-        for (const branch of branches) {
-          const ia = nearestIndex(branch, a),
-            ib = nearestIndex(branch, b);
-          const direct = [];
-          if (ia <= ib) for (let i = ia; i <= ib; i++) direct.push(branch[i]);
-          else for (let i = ia; i >= ib; i--) direct.push(branch[i]);
-          const wrap =
-            ia <= ib
-              ? [...branch.slice(ia), ...branch.slice(0, ib + 1)]
-              : [...branch.slice(ib), ...branch.slice(0, ia + 1)];
-          best = wrap.length && wrap.length < direct.length ? wrap : direct;
-          if (best.length) break;
+        const base = resolve(o.parents[0], stack);
+        let a = P(1),
+          b = P(2);
+        let arcCircle = null,
+          arcKind = null,
+          arcCarrier = null,
+          arcAxis = null,
+          arcRadius = null,
+          points = null;
+        if (!base.geo) {
+          arcAxis =
+            base.kind === 'hypercycle' && objectById(o.parents[0])?.parents?.[0]
+              ? resolve(objectById(o.parents[0]).parents[0], stack).geo
+              : null;
+          const candidates =
+              base.kind === 'circle' && base.circle
+                ? [{ circle: base.circle, kind: 'circle', carrier: base }]
+                : base.kind === 'hypercycle'
+                  ? base.hypercycle.branches.map((circle) => ({
+                      circle,
+                      kind: 'hypercycle',
+                      carrier: base,
+                    }))
+                  : base.kind === 'horocycle'
+                    ? [{ circle: base.horocycle, kind: 'horocycle', carrier: base }]
+                    : [],
+            project = (circle, z) => {
+              const centre = circle.center || circle.c,
+                radius = circle.radius ?? circle.r,
+                v = H.sub(z, centre);
+              return H.add(centre, H.scale(v, radius / H.abs(v)));
+            };
+          let best = Infinity;
+          for (const candidate of candidates) {
+            const circle = candidate.circle,
+              centre = circle.center || circle.c,
+              radius = circle.radius ?? circle.r,
+              error =
+                Math.abs(H.abs(H.sub(a, centre)) - radius) +
+                Math.abs(H.abs(H.sub(b, centre)) - radius);
+            if (error < best) {
+              best = error;
+              arcCircle = circle;
+              arcKind = candidate.kind;
+              arcCarrier = candidate.carrier;
+            }
+          }
+          if (arcCircle) {
+            const centre = arcCircle.center || arcCircle.c,
+              aa = project(arcCircle, a),
+              bb = project(arcCircle, b),
+              alpha = Math.atan2(aa.y - centre.y, aa.x - centre.x),
+              beta = Math.atan2(bb.y - centre.y, bb.x - centre.x);
+            arcRadius = Math.atan2(Math.sin(beta - alpha), Math.cos(beta - alpha));
+            points = Array.from({ length: 49 }, (_, i) => {
+              const angle = alpha + (arcRadius * i) / 48;
+              return H.add(
+                centre,
+                H.C(
+                  (arcCircle.radius ?? arcCircle.r) * Math.cos(angle),
+                  (arcCircle.radius ?? arcCircle.r) * Math.sin(angle)
+                )
+              );
+            });
+            a = aa;
+            b = bb;
+          }
         }
+        if (!base.geo && !points) points = samplesFor(base)[0] || [];
         r = {
           kind: 'arc',
-          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : best,
+          points: base.geo ? H.geodesicSegmentSamples(base.geo, a, b, 24) : points,
           from: a,
           to: b,
           geo: base.geo,
+          ...(arcCircle ? { arcCircle, arcKind, arcCarrier, arcAxis, arcRadius } : {}),
         };
         break;
       }

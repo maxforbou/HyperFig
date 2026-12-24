@@ -532,11 +532,23 @@ function preset() {
 function styleDef(key) {
   return styleFor(preset(), key) || {};
 }
+function darkThemeColour(hex, theme) {
+  if (theme !== 'dark' || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    luminance = (2126 * channels[0] + 7152 * channels[1] + 722 * channels[2]) / 10000;
+  if (luminance >= 180) return hex;
+  const t = (180 - luminance) / (255 - luminance),
+    mixed = channels.map((v) => Math.round(v + (255 - v) * t));
+  return '#' + mixed.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 function styleColor(key, theme = state.theme) {
-  return resolveColourHex(styleDef(key).color || '#000', preset());
+  return darkThemeColour(resolveColourHex(styleDef(key).color || '#000', preset()), theme);
 }
 function objectPaint(o, theme = state.theme) {
-  return svgPaintFor(preset(), o.style || 'main', o.override, theme);
+  const paint = svgPaintFor(preset(), o.style || 'main', o.override, theme);
+  if (theme !== 'dark') return paint;
+  const ink = darkThemeColour(paint.stroke, theme);
+  return { ...paint, stroke: ink, fill: paint.fill === 'none' ? 'none' : ink };
 }
 function svgStyle(o, theme = state.theme) {
   const p = objectPaint(o, theme);
