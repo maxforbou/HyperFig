@@ -1,0 +1,62 @@
+{
+  "startedAt": "2026-12-25T03:43:06.911Z",
+  "steps": [
+    {
+      "id": "1",
+      "title": "The screen",
+      "start": 0.619,
+      "status": "as written",
+      "details": "empty Poincaré disk, construction toolbar, selection panel and status bar"
+    },
+    {
+      "id": "2.1",
+      "title": "Geodesic · G",
+      "start": 5.829,
+      "status": "as written",
+      "details": "two defining clicks create a resolved geodesic with hidden defining points"
+    },
+    {
+      "id": "2.2",
+      "title": "Point · P",
+      "start": 9.532,
+      "status": "as written",
+      "details": "finite point A above the line"
+    },
+    {
+      "id": "2.3",
+      "title": "Drop perpendicular · E",
+      "start": 14.734,
+      "status": "as written",
+      "details": "A then the line creates a perpendicular and an intersection foot"
+    },
+    {
+      "id": "2.4",
+      "title": "Polygon · Y, intersection and on-line snapping",
+      "start": 25.1,
+      "status": "as written",
+      "details": "closed triangle: first vertex tied to the intersection, third constrained to the original geodesic"
+    },
+    {
+      "id": "3.1",
+      "title": "Show all interior angles",
+      "start": 28.784,
+      "status": "as written",
+      "details": "three interior angles, including exactly π/2 at the foot"
+    },
+    {
+      "id": "3.2",
+      "title": "Measure · R: area, perimeter and angle sum",
+      "start": 32.486,
+      "status": "as written",
+      "details": "area 0.3464025092607912, perimeter 3.141722345364138, angle sum 2.795190144329002"
+    },
+    {
+      "id": "3.3",
+      "title": "Distance from A to the foot",
+      "start": 35.682,
+      "status": "different",
+      "details": "Missing object o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'"
+    }
+  ],
+  "failed": "Missing object o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'"
+}
