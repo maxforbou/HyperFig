@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { H, assert, clickModel, close, fs, launchPage, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { H, assert, clickModel, close, fs, launchPage, path, root, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 
 function compileLatex(name, source) {
   const file = testFile(name + '.tex');
@@ -312,6 +312,153 @@ test('152.13 positive at-distance direction is towards Q', async () => {
     assert.equal?.(result.prompt, 'Towards B (OK) or away from B (Cancel)?');    assert(result.prompt === 'Towards B (OK) or away from B (Cancel)?', result.prompt);
     close(result.distance, 1, 1e-12, 'signed distance');
     assert(result.after.x > result.before.x, 'positive distance moves towards Q');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('152.18 HyperTrig matches parser forms and hands them to HyperFig', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    await page.goto('file://' + path.join(root, 'hypertrig.html'));
+    await page.waitForFunction(() => window.GTRIPage);
+    const result = await page.evaluate(() => {
+      const errors = {};
+      for (const source of ['60deg', '2^0.5', 'acosh 2', 'arccosh 2', 'arsinh 1', 'arcsinh 1', 'artanh 0.5', 'arctanh 0.5']) {
+        try {
+          errors[source] = evaluateFormula(source);
+        } catch (e) {
+          errors[source] = e.message;
+        }
+      }
+      let degreeLength = '';
+      try {
+        evaluateFormula('60deg', false);
+      } catch (e) {
+        degreeLength = e.message;
+      }
+      return { errors, degreeLength };
+    });
+    close(result.errors['2^0.5'], Math.SQRT2, 1e-14, 'HyperTrig decimal exponent');
+    close(result.errors['acosh 2'], Math.acosh(2), 1e-14, 'HyperTrig application');
+    close(result.errors['arccosh 2'], Math.acosh(2), 1e-14, 'HyperTrig alias');
+    close(result.errors['arsinh 1'], Math.asinh(1), 1e-14, 'HyperTrig arsinh');
+    close(result.errors['arcsinh 1'], Math.asinh(1), 1e-14, 'HyperTrig arcsinh');
+    close(result.errors['artanh 0.5'], Math.atanh(0.5), 1e-14, 'HyperTrig artanh');
+    close(result.errors['arctanh 0.5'], Math.atanh(0.5), 1e-14, 'HyperTrig arctanh');
+    assert(/only allowed for angles/.test(result.degreeLength), result.degreeLength);
+    await page.evaluate(() => {
+      const input = document.querySelector('.quantity[data-i="0"]');
+      input.value = 'arccosh 2';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      window.__handoff = '';
+      window.open = (url) => {
+        window.__handoff = url;
+        return null;
+      };
+    });
+    await page.click('#openHyperFig');
+    const handoff = await page.evaluate(() => window.__handoff);
+    assert(handoff.includes('arccosh'), handoff);
+    await page.goto(new URL(handoff, 'file://' + path.join(root, 'hypertrig.html')).href);
+    await waitForInteraction(page);
+    const opened = await page.evaluate(() => ({
+      objects: state.objects.map((o) => o.type),
+      status: document.getElementById('toolInstruction')?.textContent,
+      hash: location.hash,
+    }));
+    assert(opened.objects.includes('gtri'), JSON.stringify(opened));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('152.22 Wiman lookups share records without changing them', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    const result = await page.evaluate(() =>
+      ['wiman1', 'wiman2'].map((type) => {
+        const action = wimanSurface(type, 2);
+        return {
+          type,
+          name: action?.name || '',
+          genus: action?.genus,
+          label: action?.label || null,
+          alias: triangleAlias(type, 2),
+          beyond: wimanSurface(type, 8),
+        };
+      })
+    );
+    for (const entry of result) {
+      assert(entry.name.includes('Wiman') && entry.genus === 2, JSON.stringify(entry));
+      assert(entry.alias === entry.label, entry.type + ' alias agrees');
+      assert(entry.beyond === null, entry.type + ' keeps the embedded range');
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('152.20 identifiers, spec-free text and first Copy LaTeX fallback', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    const names = await page.evaluate(() => {
+      const a = newObject('point', { staticPoint: H.C(0, 0) }),
+        b = newObject('point', { staticPoint: H.C(0.3, 0) }),
+        c = newObject('point', { staticPoint: H.C(0, 0.3) }),
+        polygon = newObject('polygon', { parents: [a.id, b.id, c.id] });
+      newObject('measure', { parents: [polygon.id], mode: 'area', show: true });
+      render();
+      const fallback = document.getElementById('measureList').textContent;
+      polygon.label = 'Domain';
+      render();
+      const custom = document.getElementById('measureList').textContent;
+      const specText = GTRI.identities('UUU', false, {}).map((entry) => entry.text).join(' ');
+      return { fallback, custom, specText };
+    });
+    assert(names.fallback.includes('area(P1)'), names.fallback);
+    assert(names.custom.includes('area(Domain)'), names.custom);
+    assert(!/spec\s/i.test(names.specText), names.specText);
+    await page.goto('file://' + path.join(root, 'hypertrig.html'));
+    await page.waitForFunction(() => window.GTRIPage);
+    await page.click('[data-pattern="UUU"]');
+    await page.evaluate(() => {
+      window.__copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      });
+      document.execCommand = (command) => {
+        if (command === 'copy') window.__copied = document.querySelector('textarea').value;
+        return true;
+      };
+    });
+    await page.click('#identityDetails summary');
+    await page.locator('#identities button').first().click();
+    await page.waitForFunction(() => window.__copied.length > 0);
+    assert(await page.locator('#identities button').first().textContent() === 'Copied', 'first copy succeeds');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('152.19 presets load solved examples and highlight the actual pattern', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    await page.goto('file://' + path.join(root, 'hypertrig.html'));
+    await page.waitForFunction(() => window.GTRIPage);
+    for (const variant of ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']) {
+      await page.click(`[data-pattern="${variant}"]`);
+      const result = await page.evaluate(() => ({
+        active: document.querySelector('.pattern.active')?.dataset.pattern,
+        values: [...document.querySelectorAll('.quantity')].map((input) => input.value),
+        solved: !!currentFigure && solutions.length > 0,
+        status: document.getElementById('status').textContent,
+      }));
+      assert(result.active === variant, `${variant} active: ${result.active}`);
+      assert(result.values.filter(Boolean).length >= 3, `${variant} loads three values`);
+      assert(result.solved, `${variant} solves its example: ${result.status}`);
+    }
   } finally {
     await browser.close();
   }

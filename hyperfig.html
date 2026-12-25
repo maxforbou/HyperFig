@@ -1198,13 +1198,11 @@ const GTRI = (() => {
   // Patterns with an I vertex always use the plain Gram matrix: a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
   function signs(p, crossed) {
-    // Every entry starts at −1 before the crossed flips.
-    const s = p.types.map((t) => (t === 'I' || t === 'A' ? -1 : -1));
+    // Every entry starts at −1; a crossed U-only pattern flips one U sign.
+    const s = Array(p.types.length).fill(-1);
     if (!crossed || p.types.includes('I')) return s;
     const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0);
-    if (us.length === 1) s[us[0]] = 1;
-    else if (us.length === 2) s[us[0]] = 1;
-    else if (us.length === 3) s[0] = 1;
+    if (us.length >= 1) s[us[0]] = 1;
     return s;
   }
   function gram(pattern, crossed, vertices) {
@@ -2175,7 +2173,7 @@ const GTRI = (() => {
     return {
       ok: true,
       solutions: sols,
-      method: (method || '') + (masks > 1 ? ' (interior-angle convention, spec 3c)' : ''),
+      method: (method || '') + (masks > 1 ? ' (supplementary-angle branches)' : ''),
     };
   }
   // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
@@ -2616,7 +2614,7 @@ const GTRI = (() => {
     }
     if (fin.some((i) => sameType(p, i)))
       add(
-        'Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.',
+        'Sides are signed: for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.',
         '\\text{signed sides}',
         () => 0
       );
@@ -7068,6 +7066,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     out.push({ t: 'end', v: '' });
     return out;
   }
+  const FUNCTION_ALIASES = {
+    arccosh: 'acosh',
+    arcosh: 'acosh',
+    arsinh: 'asinh',
+    arcsinh: 'asinh',
+    artanh: 'atanh',
+    arctanh: 'atanh',
+  };
   function parseExpr(source) {
     const text = String(source).trim();
     if (!text) throw Error('Empty formula');
@@ -7093,7 +7099,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       }
       if (peek('id')) {
         const raw = ts[p++].v,
-          name = raw.toLowerCase();
+          requestedName = raw.toLowerCase(),
+          name = FUNCTION_ALIASES[requestedName] || requestedName;
         if (name === 'pi' || name === 'e') return Sym(name);
         if (
           [
@@ -7110,13 +7117,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
             'atanh',
           ].includes(name)
         ) {
-          take('(');
-          const args = [expr()];
-          while (peek(',')) {
+          const args = [];
+          if (peek('(')) {
             p++;
             args.push(expr());
-          }
-          take(')');
+            while (peek(',')) {
+              p++;
+              args.push(expr());
+            }
+            take(')');
+          } else args.push(unary());
           if (name === 'log' ? args.length < 1 || args.length > 2 : args.length !== 1)
             throw Error('Wrong number of arguments for ' + name);
           if (name === 'abs' && isRat(args[0]))
@@ -20837,19 +20847,19 @@ function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
 // Wiman type I uses triangle signature (2,2g+1,4g+2), and type II uses (2,4g,4g).
-function wimanTriangleAction(type, genus) {
+function wimanSurface(type, genus) {
+  if (!['wiman1', 'wiman2'].includes(type) || genus > 7) return null;
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],
-    order = type === 'wiman1' ? 4 * genus + 2 : 4 * genus;
-  return (
-    TRIANGLE_SURFACE_DATA.find(
+    order = type === 'wiman1' ? 4 * genus + 2 : 4 * genus,
+    matches = TRIANGLE_SURFACE_DATA.filter(
       (action) =>
         action.genus === genus &&
         [action, ...(action.triangleAliases || [])].some(
           (a) => a.signature.join(',') === signature.join(',') && a.order === order
         )
-    ) || null
-  );
+    );
+  return matches.find((action) => action.name?.includes('Wiman')) || matches[0] || null;
 }
 function domainSourceSideNumbers(o) {
   return HyperDomain.preset(domainSourceKey(o), domainGenusValue(o))?.sideNumbers;
@@ -20860,7 +20870,7 @@ function regularPolygonNoteText(o) {
   if (type === 'standard') return `Standard 4g-gon, g = ${g} · no triangle-surface entry`;
   const label = `Wiman type ${type === 'wiman1' ? 'I' : 'II'}, g = ${g}`;
   if (g >= 8) return label + ' · beyond the embedded triangle-surface range';
-  const action = wimanTriangleAction(type, g);
+  const action = wimanSurface(type, g);
   return label + (action ? ' · in Triangle surface: ' + triangleChoice(action) : '');
 }
 function triangleActionsFor(o) {
@@ -20875,15 +20885,7 @@ function triangleActionsFor(o) {
 function triangleAlias(preset, genus) {
   if (preset === 'picard') return 'T3.3';
   if (preset === 'bring') return 'T4.2';
-  if (preset !== 'wiman1' || genus > 7) return null;
-  const signature = [2, 2 * genus + 1, 4 * genus + 2],
-    matches = TRIANGLE_SURFACE_DATA.filter(
-      (a) =>
-        a.genus === genus &&
-        a.order === 4 * genus + 2 &&
-        a.signature.every((v, i) => v === signature[i])
-    );
-  return matches.find((a) => a.name?.includes('Wiman'))?.label || matches[0]?.label || null;
+  return wimanSurface(preset, genus)?.label || null;
 }
 function trianglePresetData(o) {
   const id = o.triangleActionId || o.triangleId || triangleAlias(o.preset, domainGenusValue(o)),
@@ -27931,13 +27933,15 @@ function measureLabelOf(id, measurement, index) {
       state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
     return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
   }
+  const custom = plainLabelText(x.label);
+  if (custom) return custom;
   const same = state.objects.filter((o) => o.type === x.type);
   if (x.type === 'geodesic') return `g${same.indexOf(x) + 1}`;
   if (x.type === 'polygon') return `P${same.indexOf(x) + 1}`;
   if (x.type === 'segment') return x.label || `s${same.indexOf(x) + 1}`;
   if (x.type === 'ray') return x.label || `r${same.indexOf(x) + 1}`;
   if (x.type === 'circle') return `c${same.indexOf(x) + 1}`;
-  return x.label || x.type[0].toUpperCase() + same.indexOf(x) + 1;
+  return x.type[0].toUpperCase() + (same.indexOf(x) + 1);
 }
 function annotationLabelsForMeasurement(o) {
   if (

@@ -106,13 +106,15 @@ function measureLabelOf(id, measurement, index) {
       state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
     return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
   }
+  const custom = plainLabelText(x.label);
+  if (custom) return custom;
   const same = state.objects.filter((o) => o.type === x.type);
   if (x.type === 'geodesic') return `g${same.indexOf(x) + 1}`;
   if (x.type === 'polygon') return `P${same.indexOf(x) + 1}`;
   if (x.type === 'segment') return x.label || `s${same.indexOf(x) + 1}`;
   if (x.type === 'ray') return x.label || `r${same.indexOf(x) + 1}`;
   if (x.type === 'circle') return `c${same.indexOf(x) + 1}`;
-  return x.label || x.type[0].toUpperCase() + same.indexOf(x) + 1;
+  return x.type[0].toUpperCase() + (same.indexOf(x) + 1);
 }
 function annotationLabelsForMeasurement(o) {
   if (

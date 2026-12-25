@@ -351,7 +351,7 @@
     }
     if (fin.some((i) => sameType(p, i)))
       add(
-        'Sides are signed (spec 3b): for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.',
+        'Sides are signed: for a side between vertices of the same type, "cosh s" means sgn(s)·cosh s and "sinh s" is signed.',
         '\\text{signed sides}',
         () => 0
       );

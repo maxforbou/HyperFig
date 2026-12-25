@@ -90,6 +90,65 @@ test('152.4 every finite-triangle data triple solves small sides', () => {
   assert(!failures.length, failures.join('\n'));
 });
 
+test('152.5 crossed UUU recovers independent near-degenerate hyperboloid fixtures', () => {
+  const fixtures = [
+      {
+        v: [0.18677415266066857, 0.4717884541192093, 0.0711234879863699],
+        sides: [1.7016049565591835, 2.6306242312955392, 0.8843314122711373],
+        N: [
+          [-0.06895876815928632, -1.0237973528261473, 0.23003550021653743],
+          [-0.1282169861668558, 0.9919096136297035, -0.0180076970415287],
+          [0.055015710694767614, 1.0284309009077799, 0.24636729970764776],
+        ],
+      },
+      {
+        v: [0.08051575665514625, 0.12380977686624242, 0.3130955184987386],
+        sides: [0.8386519940652242, 1.1657454060307877, 2.022697009248896],
+        N: [
+          [0.035701008307687125, -1.0122620840359877, 0.16108720858921646],
+          [-0.041636136748278874, 1.010832350305889, 0.15334799740540203],
+          [0.07846528357069595, 0.9969495741153511, 0.008077998180803165],
+        ],
+      },
+    ],
+    dot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2],
+    cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      -(a[0] * b[1] - a[1] * b[0]),
+    ],
+    normalize = (a) => {
+      const sign = a[2] < 0 ? -1 : 1,
+        scale = sign / Math.sqrt(-dot(a, a));
+      return a.map((x) => x * scale);
+    };
+  for (const fixture of fixtures) {
+    const independentSides = [0, 1, 2].map((i) => {
+      const j = (i + 1) % 3,
+        k = (i + 2) % 3,
+        p = normalize(cross(fixture.N[i], cross(fixture.N[i], fixture.N[j]))),
+        q = normalize(cross(fixture.N[i], cross(fixture.N[i], fixture.N[k])));
+      return Math.acosh(Math.max(1, Math.abs(dot(p, q))));
+    });
+    independentSides.forEach((side, i) => close(side, fixture.sides[i], 1e-9, 'hyperboloid side'));
+    for (const signed of [false, true])
+      for (const choice of GTRI.combinations([0, 1, 2, 3, 4, 5], 3)) {
+        const quantities = fixture.v.concat(fixture.sides.map((side) => (signed ? -side : side))),
+          given = quantities.map((value, i) => (choice.includes(i) ? value : null)),
+          result = GTRI.solve('UUU', true, given);
+        assert(result.ok, `${choice} signed=${signed}: ${result.error}`);
+        assert(
+          result.solutions.some((solution) =>
+            solution.plainVertices.every(
+              (value, i) => Math.abs(value - fixture.v[i]) < 2e-7 * Math.max(1, value)
+            )
+          ),
+          `${choice} signed=${signed}: source vertices missing`
+        );
+      }
+  }
+});
+
 test('152.6 pi formatting keeps signs and denominators through 24', () => {
   const exactValue = P('exactValue'),
     exactLaTeX = P('exactLaTeX'),
@@ -126,4 +185,47 @@ test('152.7 small distances and isometry parameters remain accurate and signed',
     info = ISO.info(transform);
   assert(info.kind === 'hyperbolic', 'small translation type');
   close(info.length, length, 1e-11, 'small translation length');
+});
+
+test('152.18 parser aliases, applications and decimal exponents are accepted', () => {
+  for (const name of ['acosh', 'arccosh', 'arcosh']) {
+    close(H.evalExpr(H.parseExpr(`${name} 2`)), Math.acosh(2), 1e-14, name);
+    close(H.evalExpr(H.parseExpr(`${name}(2)`)), Math.acosh(2), 1e-14, name + ' parentheses');
+  }
+  for (const name of ['asinh', 'arsinh', 'arcsinh'])
+    close(H.evalExpr(H.parseExpr(`${name} 1`)), Math.asinh(1), 1e-14, name);
+  for (const name of ['atanh', 'artanh', 'arctanh'])
+    close(H.evalExpr(H.parseExpr(`${name} 0.5`)), Math.atanh(0.5), 1e-14, name);
+  close(H.evalExpr(H.parseExpr('log 2')), Math.log(2), 1e-14, 'parenthesis-free log');
+  close(H.evalExpr(H.parseExpr('sqrt 9')), 3, 1e-14, 'parenthesis-free sqrt');
+  close(H.evalExpr(H.parseExpr('2^0.5')), Math.SQRT2, 1e-14, 'decimal exponent');
+  close(H.evalExpr(H.parseExpr('2^-0.5')), 1 / Math.SQRT2, 1e-14, 'negative decimal exponent');
+  let degreeError = false;
+  try {
+    H.parseExpr('60deg');
+  } catch (e) {
+    degreeError = true;
+  }
+  assert(degreeError, 'degree-unit lengths are rejected');
+});
+
+test('152.21 documentation has rendered math and current model, preset and shortcut text', () => {
+  const docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8');
+  assert(!docs.includes('&quot;math&quot;') && !docs.includes('&lt;span class=&quot;katex'), 'no escaped KaTeX HTML');
+  assert(docs.includes('aria-label="Band model icon"'), 'Band icon is present');
+  assert(docs.includes('disk → half-plane → band → Klein'), 'model cycle order');
+  assert(!/All three models|all three models/.test(docs), 'four-model wording');
+  assert(!/<strong>Shortcut:<\/strong> <kbd>Del<\/kbd>/.test(docs), 'no bare Del shortcut');
+  assert(docs.includes('Right-click empty canvas and choose <strong>Insert figure</strong>'), 'empty-canvas menu wording');
+  assert(docs.includes('loads and solves a repeatable example'), 'preset behaviour text');
+});
+
+test('152.22 crossed sign cleanup preserves the UUU Gram matrix', () => {
+  const p = GTRI.getPattern('UUU'),
+    v = [0.2, 0.3, 0.4],
+    G = GTRI.gram(p, true, v);
+  close(G[0][1], -Math.cosh(v[2]), 1e-14, 'G01');
+  close(G[0][2], -Math.cosh(v[1]), 1e-14, 'G02');
+  close(G[1][2], Math.cosh(v[0]), 1e-14, 'G12');
+  for (let i = 0; i < 3; i++) close(G[i][i], 1, 1e-14, 'diagonal');
 });

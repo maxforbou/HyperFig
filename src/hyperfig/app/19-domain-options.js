@@ -77,19 +77,19 @@ function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
 // Wiman type I uses triangle signature (2,2g+1,4g+2), and type II uses (2,4g,4g).
-function wimanTriangleAction(type, genus) {
+function wimanSurface(type, genus) {
+  if (!['wiman1', 'wiman2'].includes(type) || genus > 7) return null;
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],
-    order = type === 'wiman1' ? 4 * genus + 2 : 4 * genus;
-  return (
-    TRIANGLE_SURFACE_DATA.find(
+    order = type === 'wiman1' ? 4 * genus + 2 : 4 * genus,
+    matches = TRIANGLE_SURFACE_DATA.filter(
       (action) =>
         action.genus === genus &&
         [action, ...(action.triangleAliases || [])].some(
           (a) => a.signature.join(',') === signature.join(',') && a.order === order
         )
-    ) || null
-  );
+    );
+  return matches.find((action) => action.name?.includes('Wiman')) || matches[0] || null;
 }
 function domainSourceSideNumbers(o) {
   return HyperDomain.preset(domainSourceKey(o), domainGenusValue(o))?.sideNumbers;
@@ -100,7 +100,7 @@ function regularPolygonNoteText(o) {
   if (type === 'standard') return `Standard 4g-gon, g = ${g} · no triangle-surface entry`;
   const label = `Wiman type ${type === 'wiman1' ? 'I' : 'II'}, g = ${g}`;
   if (g >= 8) return label + ' · beyond the embedded triangle-surface range';
-  const action = wimanTriangleAction(type, g);
+  const action = wimanSurface(type, g);
   return label + (action ? ' · in Triangle surface: ' + triangleChoice(action) : '');
 }
 function triangleActionsFor(o) {
@@ -115,15 +115,7 @@ function triangleActionsFor(o) {
 function triangleAlias(preset, genus) {
   if (preset === 'picard') return 'T3.3';
   if (preset === 'bring') return 'T4.2';
-  if (preset !== 'wiman1' || genus > 7) return null;
-  const signature = [2, 2 * genus + 1, 4 * genus + 2],
-    matches = TRIANGLE_SURFACE_DATA.filter(
-      (a) =>
-        a.genus === genus &&
-        a.order === 4 * genus + 2 &&
-        a.signature.every((v, i) => v === signature[i])
-    );
-  return matches.find((a) => a.name?.includes('Wiman'))?.label || matches[0]?.label || null;
+  return wimanSurface(preset, genus)?.label || null;
 }
 function trianglePresetData(o) {
   const id = o.triangleActionId || o.triangleId || triangleAlias(o.preset, domainGenusValue(o)),

@@ -681,7 +681,7 @@
     return {
       ok: true,
       solutions: sols,
-      method: (method || '') + (masks > 1 ? ' (interior-angle convention, spec 3c)' : ''),
+      method: (method || '') + (masks > 1 ? ' (supplementary-angle branches)' : ''),
     };
   }
   // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
