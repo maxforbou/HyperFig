@@ -1,8 +1,5 @@
 {
   "allowlist": {
-    "src/hyperfig/app/04-export.js": 2663,
-    "src/hyperfig/app/41-io-bootstrap.js": 2416,
-    "src/hyperfig/app/24-rendering.js": 1897,
     "src/hyperfig/app/03-geometry.js": 1759,
     "src/hyperfig/app/29-measurement-annotations.js": 1437,
     "src/hyperfig/app/14-gtri-placement.js": 1196,
