@@ -72,14 +72,11 @@ function domainSourceKey(o) {
     ? regularSourceKey(o.regularPreset || 'wiman1', domainGenusValue(o))
     : o.preset;
 }
+// Standard regular domains stop at genus 6; Wiman families continue through genus 8.
 function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
-function regularGenusChoices(o) {
-  const genus = domainGenusValue(o);
-  if (o.regularPreset === 'standard') return Array.from({ length: 5 }, (_, i) => i + 2);
-  return [...new Set([...(genus < 8 ? [genus] : []), 8])];
-}
+// Wiman type I uses triangle signature (2,2g+1,4g+2), and type II uses (2,4g,4g).
 function wimanTriangleAction(type, genus) {
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],
@@ -114,6 +111,7 @@ function triangleActionsFor(o) {
   );
   return base ? HyperTriangle.aliasActions(base) : [];
 }
+// Named legacy presets use fixed embedded records: picard is T3.3 and bring is T4.2.
 function triangleAlias(preset, genus) {
   if (preset === 'picard') return 'T3.3';
   if (preset === 'bring') return 'T4.2';
@@ -204,6 +202,29 @@ function domainOptionValues() {
     saved: [...($('domainSaved')?.selectedOptions || [])].map((x) => x.value),
   };
 }
+function fundamentalPropsFromOptions(opts) {
+  return {
+    parents: [],
+    preset: opts.preset,
+    kind: opts.kind,
+    layers: opts.layers,
+    sideLabels: opts.labels,
+    sideNumbers: domainSourceSideNumbers(opts),
+    genus: opts.genus,
+    regularPreset: opts.regularPreset,
+    triangleFamily: opts.triangleFamily || null,
+    triangleId: opts.triangleId,
+    triangleCentre: opts.triangleCentre,
+    arrowClass: opts.arrowClass,
+    orientation: opts.orientation,
+    p: opts.p,
+    q: opts.q,
+    r: opts.r,
+    generators: opts.saved,
+    style: 'construction',
+  };
+}
+
 function syncDomainOptions(o) {
   const opts = o
     ? {

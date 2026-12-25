@@ -3,9 +3,6 @@ const GTRI_VARIANTS = ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU'];
 const GTRI_VERTEX_NAMES = ['α', 'β', 'γ'],
   GTRI_SIDE_NAMES = ['a', 'b', 'c'],
   GTRI_TEX_NAMES = ['\\alpha', '\\beta', '\\gamma'];
-function gtriInternal(name) {
-  return name;
-}
 function gtriDef(name) {
   return {
     name,
@@ -59,6 +56,7 @@ function gtriText(e) {
   if (H.isNumericExpr(e)) return String(Number(e.v));
   return H.pretty(e);
 }
+// Convert a vertex to ideal (A) when its supplied angle is numerically zero within 1e-12.
 function gtriInternalFromData(base, given) {
   const types = [...base];
   for (let i = 0; i < 3; i++) {
@@ -293,6 +291,9 @@ function gtriInitialPart(o, spec) {
     label: spec.label ?? '',
   };
 }
+// The selected solution owns a fixed set of child objects keyed by partKey. Re-solving reuses
+// those keyed objects and their ids and preserves fields absent from the new specification;
+// children whose keys disappear are removed. The other solutions remain only controller data.
 function gtriReconcile(controller) {
   const data = gtriSolveData(controller);
   if (!data.ok) return data;
@@ -465,9 +466,6 @@ function gtriReconcile(controller) {
     if (!seen.has(old.partKey)) state.objects = state.objects.filter((o) => o.id !== old.id);
   return { ok: true, solutions };
 }
-function ensureFoot(k, n) {
-  return 'foot' + k + n;
-}
 function gtriPlace(config, z) {
   const base = (config.base || config.internal).replace('×', ''),
     given = [...(config.given || [])],
@@ -566,54 +564,6 @@ function gtriOpenHash() {
   const result = gtriPlace(config, H.C());
   if (result.ok) message(`${config.internal} opened from HyperTrig.`);
   return result.ok;
-}
-const GTRI_SHOWCASE = {
-    III: [0.7, 0.8, 0.9],
-    IIU: [1.2, 1.2, 0.6],
-    IUU: [1.3, 0.7, 0.8],
-    UUU: [0.9, 0.9, 0.9],
-  },
-  GTRI_SHOWCASE_CROSSED = {
-    IIU: [0.08, 3.02, 1.73],
-    IUU: [3, 0.08, 1.73],
-    UUU: [0.68, 2.03, 0.68],
-  };
-function gtriPatternIcon(name, crossed) {
-  const vertices = (crossed ? GTRI_SHOWCASE_CROSSED : GTRI_SHOWCASE)[name],
-    f = GTRI.figure({ pattern: name, crossed, gramCrossed: crossed, vertices }),
-    T = (z) => {
-      const q = H.klein(z);
-      return { x: 32 + 23 * q.x, y: 26 - 23 * q.y };
-    },
-    point = (q) => `${q.x.toFixed(2)},${q.y.toFixed(2)}`;
-  let body = '';
-  for (const g of f.geodesics) {
-    const a = T(g.a),
-      b = T(g.b);
-    body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="currentColor" opacity=".7"/>`;
-  }
-  for (let k = 0; k < 3; k++)
-    if (f.orthogeodesics[k]) {
-      const a = T(f.feet[k][0].point),
-        b = T(f.feet[k][1].point);
-      body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--accent)" stroke-width="1.4"/>`;
-    }
-  const corners = [];
-  for (const i of [0, 2, 1])
-    for (const z of [f.sides[i].a, f.sides[i].b])
-      if (z && (!corners.length || H.abs(H.sub(corners[corners.length - 1], z)) > 1e-8))
-        corners.push(z);
-  if (corners.length > 2)
-    body += `<polygon points="${corners.map((z) => point(T(z))).join(' ')}" fill-rule="nonzero" fill="var(--accent)" fill-opacity=".18" stroke="var(--accent)" stroke-width="1.3"/>`;
-  for (let k = 0; k < 3; k++)
-    if (f.points[k]) {
-      const q = T(f.points[k]);
-      body +=
-        name[k] === 'A'
-          ? `<circle cx="${q.x}" cy="${q.y}" r="2" fill="var(--panel)" stroke="var(--accent)"/>`
-          : `<circle cx="${q.x}" cy="${q.y}" r="1.9" fill="var(--accent)"/>`;
-    }
-  return `<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="23" fill="none" stroke="currentColor" opacity=".7"/>${body}</svg>`;
 }
 function gtriChooseVariant(variant) {
   cancelGtriPlacement();
@@ -1059,192 +1009,3 @@ const ISOMETRY_NAME_PREFIX = {
     matrix: 'M',
   },
   ISOMETRY_SUBSCRIPT = '₀₁₂₃₄₅₆₇₈₉';
-function autoIsometryName(mode, excludeId = null) {
-  const prefix = ISOMETRY_NAME_PREFIX[mode] || 'g',
-    used = new Set(
-      state.objects.filter((o) => o.type === 'isometry' && o.id !== excludeId).map((o) => o.label)
-    );
-  let n = 1,
-    name;
-  do {
-    const sub = String(n).replace(/\d/g, (d) => ISOMETRY_SUBSCRIPT[+d]);
-    name = prefix + sub;
-    n++;
-  } while (used.has(name));
-  return name;
-}
-function rotationAngleFromPoints(c, p, q) {
-  const a = H.mobiusMinus(p, c),
-    b = H.mobiusMinus(q, c);
-  if (H.abs(a) < 1e-12 || H.abs(b) < 1e-12)
-    throw Error('Choose points distinct from the rotation centre');
-  return Math.atan2(H.cross(a, b), H.dot(a, b));
-}
-function signedAxisDistance(g, p, q) {
-  const f = H.canonical(g),
-    x = f.phi(p).x,
-    y = f.phi(q).x,
-    d = 2 * (H.artanh(y) - H.artanh(x));
-  if (!Number.isFinite(d)) throw Error('Choose finite points on the axis');
-  return d;
-}
-function parabolicMapData(xi, p, q) {
-  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
-  if (H.abs(p) >= 1 - 1e-10 || H.abs(q) >= 1 - 1e-10) throw Error('Choose two finite points');
-  const chart = (z) => H.uhp(H.mul(H.conj(xi), z)),
-    a = chart(p),
-    b = chart(q),
-    target = H.mul(xi, H.fromUhp(H.C(b.x, a.y))),
-    t = b.x - a.x;
-  if (!Number.isFinite(t)) throw Error('The parabolic parameter is not finite');
-  return { t, target, projected: Math.abs(b.y - a.y) > 1e-9 };
-}
-function isometryTransform(o, stack) {
-  const geo = (id) => {
-      const r = resolve(id, stack);
-      if (!r || !r.geo) throw Error('Choose a geodesic');
-      return r.directedGeo || r.geo;
-    },
-    point = (id) => {
-      const fixed = o.staticPoints?.[o.parents.indexOf(id)];
-      if (fixed) return fixed;
-      const r = resolve(id, stack);
-      if (!r || !r.point) throw Error('Choose a point');
-      return r.point;
-    },
-    iso = (id) => {
-      const r = resolve(id, stack);
-      if (!r || !r.transform) throw Error('Choose an isometry');
-      return r.transform;
-    };
-  switch (o.mode) {
-    case 'reflect':
-      return ISO.reflection(geo(o.parents[0]));
-    case 'rotate':
-      return ISO.rotation(
-        point(o.parents[0]),
-        o.parents.length >= 3
-          ? rotationAngleFromPoints(point(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.angle)
-      );
-    case 'translate':
-      return ISO.translation(
-        geo(o.parents[0]),
-        o.parents.length >= 3 && !o.distanceEdited
-          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.distance)
-      );
-    case 'glide':
-      return ISO.glide(
-        geo(o.parents[0]),
-        o.parents.length >= 3 && !o.distanceEdited
-          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.distance)
-      );
-    case 'parabolic': {
-      const xi = point(o.parents[0]);
-      if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
-      return ISO.parabolic(
-        xi,
-        o.parents.length >= 3
-          ? parabolicMapData(xi, point(o.parents[1]), point(o.parents[2])).t
-          : val(o.t)
-      );
-    }
-    case 'pair':
-      return ISO.pairMap(...o.parents.map(point), !!o.reflected);
-    case 'compose': {
-      let t = ISO.identity();
-      for (const id of o.components || []) t = ISO.compose(t, iso(id));
-      return t;
-    }
-    case 'inverse':
-      return ISO.inverse(iso(o.parents[0]));
-    case 'matrix':
-      if (o.matrixChart === 'disk') {
-        const re = o.matrix.map((row) => row.map(val)),
-          im = (
-            o.matrixImag || [
-              [0, 0],
-              [0, 0],
-            ]
-          ).map((row) => row.map(val));
-        return ISO.fromDiskMatrix(H.C(re[0][0], im[0][0]), H.C(re[0][1], im[0][1]), !!o.reflected);
-      }
-      return ISO.fromUhpMatrix(
-        o.matrix.map((row) => row.map(val)),
-        !!o.reflected
-      );
-    default:
-      throw Error('Unknown isometry definition');
-  }
-}
-function gridResolve(o) {
-  const r = resolve(o.parents[0]),
-    n = Math.floor(objectNumber(o.n)),
-    k = Math.floor(objectNumber(o.k));
-  if (o.mode === 'polar')
-    return GRID.polar(r.point, val(o.space), Math.max(1, n), Math.max(2, k), val(o.start));
-  if (o.mode === 'fermi') {
-    const base = o.parents[1] ? H.pointToGeodesic(resolve(o.parents[1]).point, r.geo).foot : null;
-    return GRID.fermi(
-      r.directedGeo || r.geo,
-      val(o.space),
-      Math.max(0, n),
-      val(o.second),
-      Math.max(0, k),
-      base
-    );
-  }
-  const xi = r.point;
-  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('Horocyclic grid needs an ideal point');
-  const base = o.parents[1] ? resolve(o.parents[1]).point : H.C();
-  return GRID.horocyclic(xi, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
-}
-function gridItemSamples(item, n = 64) {
-  if (state.view.model === 'band') {
-    if (item.kind === 'geodesic') return adaptiveBandGeodesic(item.geo);
-    if (item.kind === 'circle' && item.center && Number.isFinite(item.radius)) {
-      const centre = H.band(item.center);
-      return adaptiveBandSamples(
-        (theta) => H.fromBand(H.bandCirclePoint(centre.x, centre.y, item.radius, theta)),
-        0,
-        2 * Math.PI,
-        true
-      );
-    }
-    if (item.kind === 'circle')
-      return adaptiveBandCircle(item.euclidean.center, item.euclidean.radius);
-    if (item.kind === 'hypercycle') return adaptiveBandCircle(item.circle.c, item.circle.r);
-    return adaptiveBandCircle(item.horocycle.center, item.horocycle.radius);
-  }
-  if (item.kind === 'geodesic') return H.sampleGeodesic(item.geo, n);
-  if (item.kind === 'circle')
-    return H.sampleCircle(item.euclidean.center, item.euclidean.radius, n);
-  if (item.kind === 'hypercycle') return H.sampleCircle(item.circle.c, item.circle.r, n);
-  return H.sampleCircle(item.horocycle.center, item.horocycle.radius, n);
-}
-function finiteNonnegativeInteger(text, label) {
-  const expr = H.parseExpr(text),
-    value = finiteExpression(expr, label);
-  if (!Number.isInteger(value) || value < 0) throw Error(label + ' must be a non-negative integer');
-  return expr;
-}
-function gridOptions(mode) {
-  const positive = (text, name) => {
-      const e = H.parseExpr(text),
-        v = val(e);
-      if (!(v > 0 && Number.isFinite(v))) throw Error(name + ' must be positive');
-      return e;
-    },
-    n = finiteNonnegativeInteger($('gridN').value, 'Count'),
-    k = finiteNonnegativeInteger($('gridK').value, 'Second count');
-  return {
-    space: positive($('gridSpace').value, 'Spacing'),
-    second: positive($('gridSecond').value, 'Second spacing'),
-    n,
-    k,
-    start: parseAngleExpr($('gridStart').value || '0'),
-    axisMain: $('gridAxisMain').checked,
-  };
-}

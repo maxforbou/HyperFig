@@ -26,6 +26,8 @@ const files = [
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => path.join('scripts', name)),
   'test.mjs',
+  'hypertrig.test.mjs',
+  'src/hyperfig/manifest.mjs',
 ]
   .filter((file) => !file.endsWith('triangle-surfaces-data.js'))
   .sort();

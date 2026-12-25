@@ -522,26 +522,6 @@
       y = q.y - a.y - t * dy;
     return x * x + y * y;
   }
-  function pointSegmentDistance(q, a, b) {
-    const dx = b.x - a.x,
-      dy = b.y - a.y,
-      d = dx * dx + dy * dy;
-    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
-    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
-  }
-  function segmentIntersection(a, b, c, d) {
-    const x = b.x - a.x,
-      y = b.y - a.y,
-      u = d.x - c.x,
-      v = d.y - c.y,
-      den = x * v - y * u;
-    if (Math.abs(den) < 1e-13) return null;
-    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
-      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
-    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
-      ? { x: a.x + t * x, y: a.y + t * y }
-      : null;
-  }
   function boxSegmentDistance(box, a, b, suppliedCorners = null) {
     const cs = suppliedCorners || [
       { x: box.x0, y: box.y0 },

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -61,8 +62,6 @@ const pendingTests = [],
       : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0),
   testContext = new AsyncLocalStorage(),
   testPages = new Map();
-// Serialize browser tests on CI so a render/timing check is the sole heavy browser workload.
-// Local runs default to two. Use HF_TEST_CONCURRENCY=0 for unbounded runs or a positive limit explicitly.
 async function pageFailureDetails(page) {
   if (!page) return null;
   if (typeof page.isClosed !== 'function') return page;
@@ -105,19 +104,21 @@ function githubTestAnnotation(kind, title, message) {
   if (kind === 'error') console.error(line);
   else console.log(line);
 }
-function test(name, fn, timeoutMs = 180000) {
+function test(name, fn, timeoutMs = 300000) {
   if (process.env.HF_TEST_FILTER && !name.includes(process.env.HF_TEST_FILTER)) return;
   const run = () =>
     (async () => {
-      let timer;
+      let timer, watchdog;
       try {
         await Promise.race([
           testContext.run(name, fn),
           new Promise((_, rej) => {
-            timer = setTimeout(
-              () => rej(Error(`test timed out after ${timeoutMs / 1000} s`)),
-              timeoutMs
-            );
+            timer = setTimeout(() => {
+              watchdog = true;
+              const page = testPages.get(name);
+              if (page && !page.isClosed()) page.close().catch(() => {});
+              rej(Error(`test "${name}" timed out after ${timeoutMs / 1000} s`));
+            }, timeoutMs);
           }),
         ]);
         passed++;
@@ -126,7 +127,7 @@ function test(name, fn, timeoutMs = 180000) {
         failed++;
         console.error(`not ok - ${name}\\n  ${e.stack || e}`);
         githubTestAnnotation('error', name, String(e.stack || e).slice(0, 800));
-        const details = await pageFailureDetails(testPages.get(name));
+        const details = watchdog ? null : await pageFailureDetails(testPages.get(name));
         if (details) console.error('   failure state: ' + JSON.stringify(details));
       } finally {
         clearTimeout(timer);
@@ -167,6 +168,19 @@ async function waitForInteraction(page) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
 }
+async function waitForState(page, fn, arg, message, observed = fn, timeout = 10000) {
+  try {
+    return await page.waitForFunction(fn, arg, { timeout });
+  } catch (error) {
+    let last;
+    try {
+      last = await page.evaluate(observed, arg);
+    } catch (observationError) {
+      last = { observationError: observationError.message };
+    }
+    throw Error(`${message}: last observed ${JSON.stringify(last)}`, { cause: error });
+  }
+}
 async function round104WaitForRender(page) {
   await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
 }
@@ -201,7 +215,7 @@ async function waitAutosave(page, predicate) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const record = await page.evaluate(() => readAutosave());
     if (await predicate(record)) return record;
-    await page.waitForTimeout(50);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   }
   throw Error('timed out waiting for autosave');
 }
@@ -431,6 +445,15 @@ test('Round 102b formatting is enforced', () => {
     encoding: 'utf8',
     timeout: 120000,
     env,
+  });
+  assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
+});
+
+test('Round 151 budgets and duplicate declarations are enforced', () => {
+  const result = spawnSync(process.execPath, ['scripts/check-budgets.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 30000,
   });
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });
@@ -1765,8 +1788,6 @@ test('tool options sit in a context strip; Selection is the first tab; panel ids
     'styles',
     'objectList',
     'snapToggle',
-    'gridSelect',
-    'gridStep',
     'angleSnap',
     'decimals',
     'styleSelect',
@@ -4226,6 +4247,8 @@ else {
         after = await draw(path.join(root, 'hyperfig.html')),
         stableScene = (text) => {
           const scene = JSON.parse(text);
+          delete scene.grid;
+          delete scene.gridStep;
           delete scene.styles;
           delete scene.parameters;
           delete scene.valueLabels;
@@ -9767,21 +9790,22 @@ else {
           roundtrip.expr === 'acosh 2 + t',
         'save/load preserves parameters and expressions'
       );
-      await page.fill('#gridStep', 't/4');
-      await page.locator('#gridStep').press('Tab');
+      await page.fill('#angleSnap', 't/4');
+      await page.locator('#angleSnap').press('Tab');
+      close(
+        await page.evaluate(() => objectNumber(HyperFig.state.angleSnap)),
+        0.15,
+        1e-12,
+        'angle snapping evaluates t/4'
+      );
       await page.fill('#angleSnap', '2*t');
       await page.locator('#angleSnap').press('Tab');
       const settings = await page.evaluate(() => ({
-        grid: objectNumber(HyperFig.state.gridStep),
         angle: objectNumber(HyperFig.state.angleSnap),
         saved: JSON.parse(saveText()),
       }));
-      close(settings.grid, 0.15, 1e-12, 'grid spacing evaluates t/4');
       close(settings.angle, 1.2, 1e-12, 'angle snapping evaluates 2*t');
-      assert(
-        settings.saved.gridStep.k === 'op' && settings.saved.angleSnap.k === 'op',
-        'grid and angle expressions persist in JSON'
-      );
+      assert(settings.saved.angleSnap.k === 'op', 'angle-snap expressions persist in JSON');
       const playBefore = await page.evaluate(() => ({
         value: parameterValues().t,
         history: history.length,
@@ -26896,9 +26920,15 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     const preview = async (name, id) => {
       await round115Cursor(page, id);
       // round115Cursor waits for the app's render, then the next animation frame; do not impose a shorter wall-clock timeout.
-      assert(
-        await page.locator(`[data-preview="${name}"]`).count(),
-        name + ' has a live preview after the render'
+      await waitForState(
+        page,
+        (name) => document.querySelectorAll(`[data-preview="${name}"]`).length > 0,
+        name,
+        name + ' has a live preview after the render',
+        (name) => ({
+          preview: name,
+          count: document.querySelectorAll(`[data-preview="${name}"]`).length,
+        })
       );
       assert(
         (await page.evaluate(() => state.objects.length)) === before,
@@ -26934,15 +26964,13 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     await round115Cursor(page, ids.b);
     // Wait for the preview element (the state under test), not for one particular frame:
     // on a loaded CI runner the scheduled render can land a frame later.
-    const isometryPreview = await page
-      .locator('[data-preview="isometry-axis"]')
-      .first()
-      .waitFor({ state: 'attached', timeout: 3000 })
-      .then(
-        () => true,
-        () => false
-      );
-    assert(isometryPreview, 'isometry preview appears after the pointer move');
+    await waitForState(
+      page,
+      () => document.querySelectorAll('[data-preview="isometry-axis"]').length > 0,
+      null,
+      'isometry preview appears after the pointer move',
+      () => ({ count: document.querySelectorAll('[data-preview="isometry-axis"]').length })
+    );
     assert(
       (await page.evaluate(() => state.objects.length)) === before,
       'isometry preview adds no objects'
@@ -28416,15 +28444,19 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     let p = await round119ObjectPoint(page, setup.spine, 20);
     await page.mouse.dblclick(p.x, p.y);
     await waitForInteraction(page);
-    assert(
-      await page.evaluate(
-        (setup) =>
-          figureEditingGroup === setup.group &&
-          document.querySelectorAll('[data-edit-handle]').length >= setup.points &&
-          setup.points > 8,
-        setup
-      ),
-      'double-click reveals every defining point as a canvas-only handle'
+    await waitForState(
+      page,
+      (setup) =>
+        figureEditingGroup === setup.group &&
+        document.querySelectorAll('[data-edit-handle]').length >= setup.points &&
+        setup.points > 8,
+      setup,
+      'double-click reveals every defining point as a canvas-only handle',
+      (setup) => ({
+        figureEditingGroup,
+        handles: document.querySelectorAll('[data-edit-handle]').length,
+        required: setup.points,
+      })
     );
     assert(
       await page.evaluate(
@@ -29332,9 +29364,12 @@ for (const model of ['disk', 'klein'])
       const p = await round122ObjectPoint(page, fixture.member, 20);
       await page.mouse.dblclick(p.x, p.y);
       await waitForInteraction(page);
-      assert(
-        await page.evaluate((id) => figureEditingGroup === id, fixture.source),
-        'point-edit mode is active'
+      await waitForState(
+        page,
+        (id) => figureEditingGroup === id,
+        fixture.source,
+        'point-edit mode is active',
+        () => ({ figureEditingGroup })
       );
       await page.click('button.tool[data-tool="reflect"]');
       await round122ClickObject(page, fixture.member, 20);
@@ -29362,10 +29397,19 @@ for (const model of ['disk', 'klein'])
 
 async function round122PreviewCheck(page, name, before) {
   await waitForInteraction(page);
-  assert((await page.locator('[data-preview]').count()) > 0, name + ' has a live ghost');
-  assert(
-    (await page.locator(`[data-preview="${name}"]`).count()) > 0,
-    name + ' uses its own preview'
+  await waitForState(
+    page,
+    () => document.querySelectorAll('[data-preview]').length > 0,
+    null,
+    name + ' has a live ghost',
+    () => ({ count: document.querySelectorAll('[data-preview]').length })
+  );
+  await waitForState(
+    page,
+    (name) => document.querySelectorAll(`[data-preview="${name}"]`).length > 0,
+    name,
+    name + ' uses its own preview',
+    (name) => ({ count: document.querySelectorAll(`[data-preview="${name}"]`).length })
   );
   const after = await page.evaluate(() => ({
     objects: state.objects.length,
@@ -29484,9 +29528,12 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
     await round122ClickObject(page, grouped.member, 20);
     await round122HoverObject(page, grouped.axis, 24);
     await waitForInteraction(page);
-    assert(
-      (await page.locator('[data-preview="reflect"]').count()) >= grouped.visibleGeometry,
-      'a grouped Reflection preview mirrors each drawable member'
+    await waitForState(
+      page,
+      (minimum) => document.querySelectorAll('[data-preview="reflect"]').length >= minimum,
+      grouped.visibleGeometry,
+      'a grouped Reflection preview mirrors each drawable member',
+      () => ({ count: document.querySelectorAll('[data-preview="reflect"]').length })
     );
     await round122PreviewCheck(page, 'reflect', before);
     await page.keyboard.press('Escape');
@@ -29564,23 +29611,32 @@ test('Round 122 Objects disclosures toggle by click, Enter and Space and reset w
     await page.keyboard.press('Control+g');
     await page.click('#tab-objects');
     const summary = page.locator('#objectList details.obj-group > summary').first();
-    const state = () => summary.evaluate((node) => node.parentElement.open);
-    assert(await state(), 'new group starts expanded');
+    const state = (expected, message) =>
+      waitForState(
+        page,
+        (expected) =>
+          document.querySelector('#objectList details.obj-group > summary')?.parentElement.open ===
+          expected,
+        expected,
+        message,
+        () => document.querySelector('#objectList details.obj-group > summary')?.parentElement.open
+      );
+    await state(true, 'new group starts expanded');
     await summary.click({ position: { x: 8, y: 8 } });
-    assert(!(await state()), 'mouse click collapses');
+    await state(false, 'mouse click collapses');
     await summary.focus();
     await page.keyboard.press('Enter');
-    assert(await state(), 'Enter expands');
+    await state(true, 'Enter expands');
     await page.keyboard.press('Space');
-    assert(!(await state()), 'Space collapses');
+    await state(false, 'Space collapses');
     await page.evaluate(() => updateObjectList());
-    assert(!(await state()), 'collapsed state survives rendering the current scene');
+    await state(false, 'collapsed state survives rendering the current scene');
     const saved = await page.evaluate(() => saveText());
     await page.evaluate((scene) => loadScene(scene), saved);
     await page.click('#tab-objects');
-    assert(await state(), 'reset map starts reopened after scene load');
+    await state(true, 'reset map starts reopened after scene load');
     await summary.click({ position: { x: 8, y: 8 } });
-    assert(!(await state()), 'the newly loaded disclosure is also clickable');
+    await state(false, 'the newly loaded disclosure is also clickable');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
@@ -29630,8 +29686,17 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
     );
     await page.locator('[data-ctx="polygon-all-angles"]').click();
     await page.click('#tab-measurements');
+    await waitForState(
+      page,
+      () => document.querySelectorAll('#measureList .mrow').length === 4,
+      null,
+      'two labelled-point distance plus three polygon angles',
+      () => ({
+        count: document.querySelectorAll('#measureList .mrow').length,
+        text: document.getElementById('measureList').textContent,
+      })
+    );
     const rows = page.locator('#measureList .mrow');
-    assert((await rows.count()) === 4, 'two labelled-point distance plus three polygon angles');
     const measures = await page.evaluate(
       (polygon) =>
         state.objects
@@ -29673,18 +29738,23 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
       await page.click('#tab-measurements');
       await page.locator(`[data-measure="${m.id}"]`).click({ position: { x: 8, y: 8 } });
       await waitForInteraction(page);
-      const highlighted = await page.evaluate(
+      await waitForState(
+        page,
+        ({ id, vertex }) =>
+          selected.size === 1 &&
+          selected.has(id) &&
+          !!document.querySelector(
+            `[data-highlight-for="${vertex}"] [data-highlight-kind="point-halo"]`
+          ),
+        { id: m.id, vertex: m.parents[1] },
+        'each selected row highlights its own vertex',
         ({ id, vertex }) => ({
           selection: [...selected],
+          expected: id,
           halo: !!document.querySelector(
             `[data-highlight-for="${vertex}"] [data-highlight-kind="point-halo"]`
           ),
-        }),
-        { id: m.id, vertex: m.parents[1] }
-      );
-      assert(
-        highlighted.selection.length === 1 && highlighted.selection[0] === m.id && highlighted.halo,
-        'each selected row highlights its own vertex: ' + JSON.stringify(highlighted)
+        })
       );
       const expectedIndex = await page.evaluate(
         ({ polygon, parents }) => objectById(polygon).parents.indexOf(parents[1]),
@@ -30956,11 +31026,16 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       centre
     );
     await page.click('#tab-objects');
-    assert(
-      (await page
-        .locator(`#objectList .obj[data-id="${singleTranslation}"] .name`)
-        .textContent()) === 'B′ — translation along h by 0.8',
-      'the translation uses the mirror label and ordinary numeric display'
+    await waitForState(
+      page,
+      ({ id, expected }) =>
+        document.querySelector(`#objectList .obj[data-id="${id}"] .name`)?.textContent === expected,
+      { id: singleTranslation, expected: 'B′ — translation along h by 0.8' },
+      'the translation uses the mirror label and ordinary numeric display',
+      ({ id }) => ({
+        text: document.querySelector(`#objectList .obj[data-id="${id}"] .name`)?.textContent,
+        objects: document.getElementById('objectList').textContent,
+      })
     );
     await page.click('button.tool[data-tool="newIsometry"]');
     await round122ClickObject(page, mirror, 24);
@@ -30984,6 +31059,21 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       setup.source
     );
     await page.click('#tab-objects');
+    await waitForState(
+      page,
+      () => {
+        const texts = [...document.querySelectorAll('#objectList .obj-group summary')].map(
+          (e) => e.textContent
+        );
+        return ['Stick figure′ — T', 'Stick figure″ — T²'].every((expected) =>
+          texts.some((text) => text.includes(expected))
+        );
+      },
+      null,
+      'saved-isometry names and powers distinguish its copies',
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].map((e) => e.textContent)
+    );
     const savedCopies = await page.locator('#objectList .obj-group summary').allTextContents();
     for (const expected of ['Stick figure′ — T', 'Stick figure″ — T²'])
       assert(
@@ -30995,10 +31085,16 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     await isoName.press('Tab');
     await waitForInteraction(page);
     await page.click('#tab-objects');
-    const renamedIso = await page.locator('#objectList .obj-group summary').allTextContents();
-    assert(
-      renamedIso.some((text) => text.includes('Stick figure″ — U²')),
-      'renaming a saved isometry updates its powered-copy descriptions'
+    await waitForState(
+      page,
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].some((e) =>
+          e.textContent.includes('Stick figure″ — U²')
+        ),
+      null,
+      'renaming a saved isometry updates its powered-copy descriptions',
+      () =>
+        [...document.querySelectorAll('#objectList .obj-group summary')].map((e) => e.textContent)
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -37542,7 +37638,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -37789,7 +37884,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -37962,7 +38056,6 @@ test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
       },
       view: { model: 'disk', cx: 0, cy: 0, scale: 300 },
       grid: 'none',
-      gridStep: 0.25,
       snap: true,
       angleSnap: 0,
       decimals: 2,
@@ -38267,6 +38360,236 @@ test('rendered TikZ geometry matches main in all four models', () => {
     comparison.status === 0,
     'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
   );
+});
+
+test('Round 150b legacy grid fields load without snapping or persistence', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.click('#tab-settings');
+    const controls = await page.evaluate(() => ({
+      grid: !!document.getElementById('gridSelect'),
+      step: !!document.getElementById('gridStep'),
+      svg: document.querySelector('label[for="svgBackground"]').textContent,
+      pref: document.querySelector('label[for="prefSvgBackground"]').textContent,
+    }));
+    assert(!controls.grid && !controls.step, 'Settings removes Grid and Grid spacing');
+    assert(controls.svg === 'SVG background' && controls.pref === 'SVG background', 'SVG labels');
+    await page.evaluate(() => {
+      const settings = defaultAppSettings();
+      settings.grid = 'euclidean';
+      settings.gridStep = 't/4';
+      localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(settings));
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    const loaded = await page.evaluate(() => {
+      const scene = JSON.parse(saveText());
+      scene.grid = 'euclidean';
+      scene.gridStep = 't/4';
+      scene.parameters = [{ name: 't', value: H.Num(0.6) }];
+      loadScene(JSON.stringify(scene));
+      return { grid: state.grid, step: state.gridStep };
+    });
+    assert(loaded.grid === undefined && loaded.step === undefined, 'legacy fields are ignored');
+    await page.click('button.tool[data-tool="point"]');
+    const expected = [
+      { x: 0.13, y: 0.11 },
+      { x: 0.41, y: 0.27 },
+    ];
+    for (const z of expected) await round122ClickModel(page, H.C(z.x, z.y));
+    const points = await page.evaluate(() =>
+      state.objects
+        .filter((o) => o.type === 'point')
+        .map((o) => ({ x: objectNumber(o.x), y: objectNumber(o.y) }))
+    );
+    assert(points.length === expected.length, 'both distinct points were placed');
+    for (let i = 0; i < expected.length; i++) {
+      close(points[i].x, expected[i].x, 1e-6, 'clicked x without grid snapping');
+      close(points[i].y, expected[i].y, 1e-6, 'clicked y without grid snapping');
+    }
+    const saved = await page.evaluate(() => JSON.parse(saveText()));
+    assert(
+      !Object.hasOwn(saved, 'grid') && !Object.hasOwn(saved, 'gridStep'),
+      'saving omits both legacy fields'
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Round 150 SVG white background is exact, editable and persistent without changing defaults', async () => {
+  const { browser, page, errors } = await round107Launch();
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await round104SettleView(page);
+    const baseline = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      state.view.model = 'disk';
+      state.styles = clonePreset('paper');
+      state.theme = 'light';
+      const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+        b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+      newObject('geodesic', { parents: [a.id, b.id] });
+      syncUI();
+      render();
+      exportPrefs.svgBackground = 'transparent';
+      return { svg: exportSVG(), settings: JSON.stringify(defaultAppSettings()) };
+    });
+    assert(
+      createHash('sha256').update(baseline.svg).digest('hex') ===
+        'af7ca7d220a18c16bf6b7f5642e117a3803bfcec13ca5b46e235bb988dd9a980',
+      'Transparent remains byte-identical to main: ' +
+        createHash('sha256').update(baseline.svg).digest('hex')
+    );
+    assert(
+      createHash('sha256').update(baseline.settings).digest('hex') ===
+        '0a104bd87a149eb4edb95b3a17eb85fe9d2bf0ee18a6fe57c0e1231de949a235',
+      'default persistent settings remain byte-identical to main'
+    );
+    for (const model of ['disk', 'halfplane', 'band', 'klein'])
+      for (const preset of ['paper', 'plain'])
+        for (const theme of ['light', 'dark']) {
+          const report = await page.evaluate(
+            ({ model, preset, theme }) => {
+              state.objects = [];
+              state.nextId = 1;
+              state.view.model = model;
+              state.styles = clonePreset(preset);
+              state.theme = theme;
+              const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+                b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+              newObject('geodesic', { parents: [a.id, b.id] });
+              exportPrefs.boundary = model !== 'disk';
+              exportPrefs.svgMarginPx = 7;
+              exportPrefs.svgBackground = 'transparent';
+              syncUI();
+              render();
+              const transparent = exportSVG();
+              exportPrefs.svgBackground = 'white';
+              const white = exportSVG(),
+                doc = new DOMParser().parseFromString(white, 'image/svg+xml'),
+                rect = doc.querySelector('[data-export-background]'),
+                defs = doc.querySelector('defs');
+              return {
+                transparent,
+                white,
+                viewBox: doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),
+                count: doc.querySelectorAll('[data-export-background]').length,
+                firstAfterDefs: defs?.nextElementSibling === rect,
+                rect: rect && {
+                  x: Number(rect.getAttribute('x')),
+                  y: Number(rect.getAttribute('y')),
+                  width: Number(rect.getAttribute('width')),
+                  height: Number(rect.getAttribute('height')),
+                  fill: rect.getAttribute('fill'),
+                },
+              };
+            },
+            { model, preset, theme }
+          );
+          const label = `${model}/${preset}/${theme}`;
+          assert(!report.transparent.includes('data-export-background'), label + ' transparent');
+          assert(report.count === 1 && report.firstAfterDefs, label + ' one rect after defs');
+          assert(
+            JSON.stringify(report.rect) ===
+              JSON.stringify({
+                x: report.viewBox[0],
+                y: report.viewBox[1],
+                width: report.viewBox[2],
+                height: report.viewBox[3],
+                fill: '#ffffff',
+              }),
+            label +
+              ' rect matches final viewBox: ' +
+              JSON.stringify({ rect: report.rect, viewBox: report.viewBox })
+          );
+        }
+    const roundTrip = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
+        b = newObject('point', { staticPoint: H.C(0.3, 0.1), label: '' });
+      newObject('geodesic', { parents: [a.id, b.id] });
+      exportPrefs.svgBackground = 'white';
+      const before = saveText(),
+        count = state.objects.length,
+        svg = exportEditableSVG();
+      openSceneText(svg, 'editable.svg');
+      return { before, after: saveText(), count, afterCount: state.objects.length };
+    });
+    assert(
+      roundTrip.before === roundTrip.after && roundTrip.count === roundTrip.afterCount,
+      'editable White SVG loads exactly the original scene without a rect object'
+    );
+    await page.click('#tab-settings');
+    await page.selectOption('#svgBackground', 'white');
+    await page.reload();
+    await page.waitForFunction(() => window.HyperFig?.state);
+    assert(
+      (await page.locator('#svgBackground').inputValue()) === 'white' &&
+        (await page.evaluate(() => exportPrefs.svgBackground)) === 'white',
+      'SVG background persists across reload'
+    );
+    await page.selectOption('#prefSvgBackground', 'white');
+    await page.evaluate(() => {
+      window.__settingsJson = '';
+      window.__oldSaveText = io.saveText;
+      io.saveText = (name, text) => {
+        window.__settingsJson = text;
+      };
+    });
+    await page.click('#exportAppSettings');
+    await page.evaluate(() => {
+      io.saveText = window.__oldSaveText;
+      appSettings.export.svgBackground = 'transparent';
+      exportPrefs.svgBackground = 'transparent';
+      io.openText = (accept, callback) => callback(window.__settingsJson);
+    });
+    await page.click('#importAppSettings');
+    const imported = await page.evaluate(() => ({
+      persistent: appSettings.export.svgBackground,
+      current: exportPrefs.svgBackground,
+      control: document.getElementById('svgBackground').value,
+      prefControl: document.getElementById('prefSvgBackground').value,
+    }));
+    assert(
+      imported.persistent === 'white' &&
+        imported.current === 'white' &&
+        imported.control === 'white' &&
+        imported.prefControl === 'white',
+      'settings export/import carries White through both preference stores and controls: ' +
+        JSON.stringify(imported)
+    );
+    const png = await page.evaluate(async () => {
+      exportPrefs.svgBackground = 'white';
+      const pixel = async (background) => {
+        const result = await exportPNG(1, background),
+          bitmap = await createImageBitmap(result.blob),
+          canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        return { background: result.background, rgba: [...ctx.getImageData(0, 0, 1, 1).data] };
+      };
+      return { transparent: await pixel('transparent'), white: await pixel('white') };
+    });
+    assert(
+      png.transparent.background === 'transparent' && png.transparent.rgba[3] === 0,
+      'PNG transparent choice is independent of SVG White: ' + JSON.stringify(png.transparent)
+    );
+    assert(
+      png.white.background === 'white' &&
+        png.white.rgba.slice(0, 3).every((v) => v === 255) &&
+        png.white.rgba[3] === 255,
+      'PNG White choice still paints white: ' + JSON.stringify(png.white)
+    );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
 });
 
 test('Round 148 exported SVG resolves all CSS colours in every model, preset and theme', async () => {

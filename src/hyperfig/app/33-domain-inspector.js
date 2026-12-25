@@ -225,6 +225,9 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   axis.onclick = () => createAxisObject(o.id, word.value);
   root.appendChild(axis);
 }
+// Lift one period of a quotient matrix axis to the disk: from the axis foot nearest the
+// origin to its image under the matrix. Validate that the matrix preserves the source axis
+// and that the lifted piece has the stated trace length.
 function matrixAxisLiftResult(o, source) {
   // If the axis is a train of domain sides/vertices, there need not be an unambiguous
   // side-following walk. Show one exact finite lift of its known period instead of
@@ -277,6 +280,9 @@ function systoleDomainAlignment(domain, data) {
   );
   return aligned ? ISO.rotation(H.C(), angle) : ISO.identity();
 }
+// Align each candidate quotient axis into the current Dirichlet domain and test whether it
+// lifts to this side's geodesic. A match returns that side as one wrapped-geodesic piece;
+// createSystoles searches the candidates generated from the surface's side pairings.
 function sideSystole(domainId, alignment, candidates, side) {
   const domain = resolve(domainId),
     a = domain.domain[side],

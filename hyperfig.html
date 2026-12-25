@@ -61,7 +61,6 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 #toolStrip .optgroup[hidden]{display:none}
 #toolStrip .tiling-options{display:contents}
 #toolStrip .tiling-options[hidden]{display:none}
-#toolStrip .option-subtitle{flex-basis:100%;margin-top:2px;font-weight:600;color:var(--muted)}
 
 #toolStrip .row{margin:0;gap:4px}
 #toolStrip #quantity{width:170px}
@@ -76,23 +75,16 @@ header{grid-area:head;display:flex;align-items:center;gap:5px;padding:4px 8px;bo
 .isometry-list{display:flex;flex-direction:column;gap:5px}.isometry-row{border:1px solid var(--line);border-radius:5px;padding:5px;cursor:pointer}.isometry-row.selected{border-color:var(--accent);background:var(--sel)}.isometry-row.linked{box-shadow:inset 3px 0 var(--selection-secondary)}
 #toolStrip #gtSolveRow{display:inline-flex;align-items:center;gap:3px;min-width:0;white-space:nowrap}#toolStrip #gtStatus{display:inline-block;flex:0 1 auto;min-width:0;max-width:min(320px,26vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}#toolStrip #gtStatus.error{color:var(--style-measure)!important}#toolStrip #gtStatus.success{color:var(--accent)}#toolStrip #gtAlternative:empty{display:none}#selectionLayer [data-gtri-ghost]{pointer-events:none}
 .isometry-head{display:flex;align-items:center;gap:5px}.isometry-name{flex:1;min-width:0;font-weight:650;background:transparent;border-color:transparent;padding:2px 3px}.isometry-name:focus{background:var(--panel);border-color:var(--accent)}.isometry-type{font-size:10px;color:var(--muted)}.isometry-description{font-size:11px;line-height:1.35;margin:4px 0;white-space:normal}.isometry-actions{display:flex;gap:3px;flex-wrap:wrap}.isometry-actions button{padding:2px 5px;font-size:11px}.isometry-empty{color:var(--muted);font-size:11px}
-.gt-patterns{display:inline-flex;gap:2px}
 .gtri-guide{border:1px solid var(--line);border-radius:5px;background:var(--canvas);--draw-accent:var(--accent)}
 .gtri-guide>svg{display:block;width:100%;height:auto;aspect-ratio:1;max-height:240px}
 .gtri-guide [data-gd-feature]{transition:opacity .1s;cursor:default}
 .gtri-guide[data-active-feature]:not([data-active-feature=""]) [data-gd-feature]:not(.is-active){opacity:.22}
 .gtri-guide .gtri-feature-label{font-style:italic}
 .gtri-guide .is-active .gtri-feature-label{font-size:16px}
-.gtri-active-field{background:var(--sel);border-left-color:var(--gd-color,var(--accent))!important}
 #gtFields label{border-left:3px solid transparent;padding-left:3px;color:var(--gd-color,var(--muted))}
 #gtFields label.is-active{background:var(--sel);border-left-color:var(--gd-color,var(--accent))}
 #toolStrip #gtStudy{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;width:auto;max-width:100%;margin:0}
-#quantityInputs .row{border-left:3px solid transparent;padding-left:3px;color:var(--gd-color,var(--muted))}
-#quantityInputs .row.is-active{background:var(--sel);border-left-color:var(--gd-color,var(--accent))}
-.gtri-data-layout{display:grid;grid-template-columns:minmax(145px,1fr) minmax(140px,1fr);align-items:start;gap:8px;margin-top:5px}
-@media(max-width:380px){.gtri-data-layout{grid-template-columns:1fr}#toolStrip #gtStudy{grid-template-columns:1fr}}
-.gt-pattern{width:45px;height:39px;padding:1px}.gt-pattern svg{display:block;width:41px;height:29px}.gt-pattern .pattern-name{display:block;font-size:9px;line-height:9px}
-#isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}#isometryReferences{display:grid;gap:6px}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
+#isometryDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:470px;width:calc(100% - 32px)}#isometryDialog form{display:grid;gap:10px;padding:16px}#isometryDialog h2{margin:0;font-size:17px}#isometryDialog label{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:8px}#isometryDialog .actions{display:flex;gap:8px;justify-content:flex-end}[hidden]{display:none!important}#isoMatrix{display:grid;grid-template-columns:1fr 1fr;gap:6px}#isoComponents{display:grid;gap:3px;max-height:140px;overflow:auto}#isoError{min-height:1em;margin:0;white-space:pre-wrap}
 #tikzExportDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;max-width:390px;width:calc(100% - 32px)}#tikzExportDialog::backdrop{background:rgba(0,0,0,.35)}#tikzExportDialog form{display:grid;gap:11px;padding:16px}#tikzExportDialog h2{margin:0;font-size:17px}#tikzExportDialog label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}#tikzExportDialog .actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}#tikzExportDialog .hint{margin:0;line-height:1.35}
 #saveAsDialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:16px;max-width:420px}#saveAsDialog form{display:grid;gap:12px}#saveAsDialog fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}#saveAsDialog .actions{display:flex;gap:7px;justify-content:flex-end}#saveAsDialog .hint{margin:0}
 #tools{grid-area:tools;border-right:1px solid var(--line);background:var(--panel);padding:4px 5px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
@@ -171,11 +163,6 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 .view-scroll input[type=range]::-moz-range-progress{height:14px;border:0;border-radius:0;background:transparent}
 .view-scroll input[type=range]::-moz-range-thumb{appearance:none;-webkit-appearance:none;-moz-appearance:none;box-sizing:border-box;width:54px;height:10px;margin:0;background:var(--button);border:1px solid var(--muted);border-radius:2px;box-shadow:none}
 #side{grid-area:side;position:relative;z-index:20;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:visible}
-.side-fixed{flex:0 1 auto;min-height:0;padding:8px 10px 6px;border-bottom:1px solid var(--line);overflow-y:auto}
-.side-fixed .block+.block{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-.side-fixed h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:650}
-.side-fixed h2 .fold{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
-.side-fixed h2 .fold:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tabstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:0;padding:4px 2px 0;border-bottom:1px solid var(--line);overflow-y:hidden;scrollbar-width:none} /* three per row, never an ellipsis */
 .tabstrip::-webkit-scrollbar{display:none}
 .tab{flex:1 1 0;min-width:34px;white-space:nowrap;text-overflow:clip;overflow:hidden;padding:4px 2px;letter-spacing:-.2px;font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:var(--muted);font-size:10px;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
@@ -190,9 +177,8 @@ svg.icon .thin{stroke-width:1;opacity:.7}
 #objectList{flex:0 1 auto;min-height:0;max-height:none;overflow:auto}
 #objectList .obj{padding-top:2px;padding-bottom:2px}
 .tabpanel:focus-visible{outline:2px solid var(--accent)}
-.tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
+.tabpanel h2{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:650}details{border-bottom:1px solid var(--line);padding:7px 0}details:first-child{padding-top:0}summary{font-weight:600;cursor:pointer;margin-bottom:7px}.row{display:flex;align-items:center;gap:5px;margin:5px 0}.row>label{flex:1;color:var(--muted)}.row input[type=number]{width:70px}.wide{width:100%}.list{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:4px}.obj{display:flex;align-items:center;gap:4px;padding:4px 5px;border-bottom:1px solid var(--line);cursor:pointer}.obj:last-child{border:0}.obj.selected{background:var(--sel)}.obj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.obj .kind{color:var(--muted);font-size:10px}.iconbtn{border:0;background:transparent;padding:1px 3px}.badge{font-size:10px;padding:1px 4px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 #status{grid-area:status;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);background:var(--panel);padding:3px 10px;color:var(--muted);white-space:nowrap;overflow:hidden}#message{color:var(--ink);overflow:hidden;text-overflow:ellipsis}.error{color:#b42318!important}
-.side-fixed .row{flex-wrap:wrap}.side-fixed .row>label{flex:1 1 90px;min-width:0}.side-fixed .row input,.side-fixed .row select{flex:0 1 auto;max-width:100%}.side-fixed .block .small{font-size:11px}
 #inspector label{display:block;color:var(--muted);margin-top:6px}#inspector input{margin-top:2px}.menu{position:relative}.menu content{position:absolute;z-index:4}
 svg [data-selection-highlight]{pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}svg [data-marquee]{pointer-events:none;fill:var(--selection);fill-opacity:.09;stroke:var(--selection);stroke-width:1;stroke-dasharray:4 3}svg .object{vector-effect:non-scaling-stroke;cursor:pointer}svg .hit{fill:none;stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;cursor:pointer}svg .point{stroke:var(--canvas);stroke-width:1.5;vector-effect:non-scaling-stroke}svg .label{font:13px system-ui,sans-serif;paint-order:stroke;stroke:var(--canvas);stroke-width:3px;stroke-linejoin:round}svg .boundary{vector-effect:non-scaling-stroke}svg .handle{vector-effect:non-scaling-stroke;fill:var(--canvas);stroke:var(--selection)}
 /* Measurements: one row per measurement, with its switch, name toggle and delete. */
@@ -252,15 +238,13 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainToolOptions .row{white-space:nowrap}
 #domainToolOptions #triangleSurface{max-width:min(580px,48vw)}
 #domainToolOptions #regularPolygonNote{font-size:11px;color:var(--muted);max-width:390px;overflow:hidden;text-overflow:ellipsis}
-#domainMore{position:relative;flex:none;font-size:11px}#domainMore>summary{cursor:pointer;color:var(--muted);padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--button)}
-#domainMoreBody{position:absolute;z-index:24;top:calc(100% + 4px);left:0;min-width:260px;max-width:min(520px,85vw);padding:7px;border:1px solid var(--line);border-radius:5px;background:var(--panel);box-shadow:0 3px 14px var(--shadow)}
-/* Round 96: option strips grow instead of scrolling. */
+/* Option strips grow instead of scrolling. */
 #toolStrip{overflow:visible}
 #domainToolOptions{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr);gap:3px 7px;align-items:start;width:100%;min-width:0}
 #domainToolOptions>.domain-options-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px}
 #domainToolOptions>.domain-options-row{display:flex;flex-direction:column;gap:3px;min-width:0}
 #domainToolOptions .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;min-width:0}
-#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{min-width:0;display:grid;gap:3px}
+#domainToolOptions .domain-source-fields{min-width:0;display:grid;gap:3px}
 #domainToolOptions .row>label,#domainToolOptions label{min-width:0}
 #domainToolOptions input,#domainToolOptions select{width:100%;min-width:0;max-width:100%;overflow:hidden}
 #domainPqrFields{grid-template-columns:repeat(3,minmax(0,1fr))!important}
@@ -316,14 +300,14 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #toolStrip [data-options-for="fundamental"]{width:100%;min-width:0}
 @media(max-width:1199px){#domainToolOptions{grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr)}}
 
-/* Round 96: keep measurements and option text complete as the strip grows. */
+/* Keep measurements and option text complete as the strip grows. */
 #toolStrip #gtStatus{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
 #domainToolOptions #regularPolygonNote{max-width:100%;overflow:hidden;text-overflow:clip;max-height:2.6em;white-space:normal}
 #domainToolOptions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 6px;align-items:center}
 #domainToolOptions>.domain-options-row{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start;gap:4px 7px;min-width:0;width:100%}
 #domainToolOptions>.domain-options-row>.row,#domainToolOptions>.domain-options-row select,#domainToolOptions #triangleSurfaceChoiceRow{min-width:0;max-width:100%;width:auto}
 #domainToolOptions>.domain-options-row input{width:auto;max-width:100%}
-#domainToolOptions .domain-source-fields,#domainToolOptions .domain-source-main{display:flex;flex-wrap:wrap;gap:3px 6px}
+#domainToolOptions .domain-source-fields{display:flex;flex-wrap:wrap;gap:3px 6px}
 #toolStrip [data-options-for=fundamental]{flex:1 1 100%;max-width:100%}
 #domainToolOptions .row{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%;font-size:11px;align-items:center}
 #domainToolOptions .row>label{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
@@ -523,14 +507,12 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
   <section class="tabpanel" role="tabpanel" id="panel-isometries" aria-labelledby="tab-isometries" tabindex="0" data-panel="isometries"><h2>Isometries</h2><div id="isometryList" class="isometry-list"></div><button id="addIsometry" class="wide">New isometry</button><p class="small">Hover a row to preview it on the selected objects. Images stay linked to their defining isometry.</p></section>
   <section class="tabpanel" role="tabpanel" id="panel-objects" aria-labelledby="tab-objects" tabindex="0" data-panel="objects"><h2>Objects</h2><div id="objectList" class="list"></div></section>
   <section class="tabpanel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" data-panel="settings"><h2>Settings</h2>
-   <div class="row"><label for="gridSelect">Grid</label><select id="gridSelect"><option value="none">none</option><option value="euclidean">Euclidean</option><option value="hyperbolic">hyperbolic</option></select></div>
-   <div class="row"><label for="gridStep">Grid spacing</label><input id="gridStep" type="text" value="0.25"></div>
    <div class="row"><label for="angleSnap">Angle snap (degrees)</label><input id="angleSnap" type="text" value="0"></div>
    <div class="row"><label for="decimals">Readout decimals</label><input id="decimals" type="number" min="0" max="12" value="2"></div>
    <div class="row"><label for="angleUnit">Angle units</label><select id="angleUnit"><option value="radians">Radians</option><option value="degrees">Degrees</option><option value="pi">Multiples of π</option></select></div>
    <div class="row"><label for="valueLabels">Measurement values</label><select id="valueLabels"><option value="decimal">decimal</option><option value="exact">exact when possible</option></select></div>
    <h2>Parameters</h2><div id="parameters"></div><div class="row"><button id="addParameter">Add parameter</button><button id="framesBtn">Export frames</button></div>
-   <h3>Export and print</h3><div class="row"><label for="exportBoundary"><input id="exportBoundary" type="checkbox" checked> Draw model boundary</label></div><div class="row"><label for="svgMargin">Crop margin (px)</label><input id="svgMargin" type="number" min="0" step="1" value="18.9"></div>
+   <h3>Export and print</h3><div class="row"><label for="exportBoundary"><input id="exportBoundary" type="checkbox" checked> Draw model boundary</label></div><div class="row"><label for="svgMargin">Crop margin (px)</label><input id="svgMargin" type="number" min="0" step="1" value="18.9"></div><div class="row"><label for="svgBackground">SVG background</label><select id="svgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
    <h3>Persistent settings</h3><p class="small">These defaults apply to new figures, not to objects or styles in the current scene. They are stored separately in localStorage.</p>
    <h4>LaTeX</h4><div class="row"><label for="latexPreamble">Extra preamble</label><textarea id="latexPreamble" rows="2" spellcheck="false" placeholder="\usepackage{amssymb}"></textarea></div><div class="row"><label for="latexMacros">Macros</label><textarea id="latexMacros" rows="4" spellcheck="false" placeholder="\newcommand{\Lsys}{L_{\mathrm{sys}}}"></textarea></div>
    <p class="small">Packages affect only standalone and beamer exports; KaTeX cannot load them. Macros are used in labels and exports. The scene keeps its own copies and overrides global macros.</p><div class="small" id="latexMacroWarning" role="status"></div>
@@ -541,7 +523,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
    <h4>Default styles</h4><div class="row"><label for="prefPointSize">Point size</label><input id="prefPointSize" type="number" min="0.5" max="20" step="0.5"></div><div class="row"><label for="prefPointShape">Point shape</label><select id="prefPointShape"></select></div><div class="row"><label for="prefWidth">Line width (pt)</label><input id="prefWidth" type="number" min="0.2" max="8" step="0.1"></div><div class="row"><label for="prefLabelSize">Label size (px)</label><input id="prefLabelSize" type="number" min="6" max="50" step="1"></div>
    <div class="row"><label for="prefMainColour">Main colour</label><input id="prefMainColour" value="black" spellcheck="false"></div><div class="row"><label for="prefAccentColour">Accent colour</label><input id="prefAccentColour" value="blue" spellcheck="false"></div><div class="row"><label for="prefMeasureColour">Measurement colour</label><input id="prefMeasureColour" value="red!70!black" spellcheck="false"></div>
    <h4>Export defaults</h4><div class="row"><label for="prefExportOutput">Format</label><select id="prefExportOutput"><option value="standalone">Standalone document</option><option value="picture">tikzpicture only</option></select></div><div class="row"><label for="prefExportMacros">Macros</label><select id="prefExportMacros"><option value="inline">inline</option><option value="sty">separate hyperfig.sty</option></select></div><div class="row"><label for="prefExportSize">Size</label><select id="prefExportSize"><option value="natural">natural</option><option value="width">fixed width</option></select></div><div class="row"><label for="prefExportWidth">Width</label><input id="prefExportWidth" value="0.6\textwidth" spellcheck="false"></div>
-   <div class="row"><label for="prefExportBoundary"><input id="prefExportBoundary" type="checkbox"> Draw boundary</label></div><div class="row"><label for="prefExportMargin">Crop margin</label><input id="prefExportMargin" value="2mm" spellcheck="false"></div><div class="row"><label for="prefSvgMargin">SVG margin (px)</label><input id="prefSvgMargin" type="number" min="0" step="0.1"></div>
+   <div class="row"><label for="prefExportBoundary"><input id="prefExportBoundary" type="checkbox"> Draw boundary</label></div><div class="row"><label for="prefExportMargin">Crop margin</label><input id="prefExportMargin" value="2mm" spellcheck="false"></div><div class="row"><label for="prefSvgMargin">SVG margin (px)</label><input id="prefSvgMargin" type="number" min="0" step="0.1"></div><div class="row"><label for="prefSvgBackground">SVG background</label><select id="prefSvgBackground"><option value="transparent">Transparent</option><option value="white">White</option></select></div>
    <div class="row"><button id="resetAppSettings">Reset to defaults</button><button id="exportAppSettings">Export settings (JSON)</button><button id="importAppSettings">Import settings</button></div>
   </section>
  </div>
@@ -831,16 +813,7 @@ function autosaveSceneIsMeaningful(record) {
     )
       return true;
     const fresh = initialState(),
-      keys = [
-        'activeLayer',
-        'layers',
-        'styles',
-        'grid',
-        'gridStep',
-        'angleUnit',
-        'valueLabels',
-        'theme',
-      ];
+      keys = ['activeLayer', 'layers', 'styles', 'angleUnit', 'valueLabels', 'theme'];
     return keys.some(
       (k) => JSON.stringify(data[k] === undefined ? fresh[k] : data[k]) !== JSON.stringify(fresh[k])
     );
@@ -1230,9 +1203,10 @@ const GTRI = (() => {
       crossable: pattern.includes('U'),
     };
   }
-  // Patterns with a V vertex always use the plain Gram matrix (spec 3b/3c): a crossed figure is selected
+  // Patterns with an I vertex always use the plain Gram matrix: a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
   function signs(p, crossed) {
+    // Every entry starts at −1 before the crossed flips.
     const s = p.types.map((t) => (t === 'I' || t === 'A' ? -1 : -1));
     if (!crossed || p.types.includes('I')) return s;
     const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0);
@@ -1362,9 +1336,6 @@ const GTRI = (() => {
       center: Math.abs(h) < 1e-12 ? { x: 0, y: 0 } : { x: a / h, y: b / h },
       radius: Math.abs(h) < 1e-12 ? Infinity : Math.sqrt(Math.max(0, 1 / (h * h) - 1)),
     };
-  }
-  function vertexValueFromDual(types, k, M) {
-    return M[k][k];
   }
   function sidesFromGram(p, crossed, G) {
     const M = inverse(G),
@@ -1602,7 +1573,7 @@ const GTRI = (() => {
         solutions: [makeSolution(p, crossed, [0, 0, 0])],
         method: 'unique ideal triangle',
       };
-    // All vertex data determine G directly. VVV SSS and UUU six-side data use the dual cosine law.
+    // All vertex data determine G directly. III and UUU data use the dual cosine law.
     if (givenIds.every((i) => i < 3)) {
       if (!realizable(p, crossed, target.slice(0, 3)))
         return {
@@ -3233,26 +3204,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       x = q.x - a.x - t * dx,
       y = q.y - a.y - t * dy;
     return x * x + y * y;
-  }
-  function pointSegmentDistance(q, a, b) {
-    const dx = b.x - a.x,
-      dy = b.y - a.y,
-      d = dx * dx + dy * dy;
-    const t = d ? clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / d, 0, 1) : 0;
-    return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
-  }
-  function segmentIntersection(a, b, c, d) {
-    const x = b.x - a.x,
-      y = b.y - a.y,
-      u = d.x - c.x,
-      v = d.y - c.y,
-      den = x * v - y * u;
-    if (Math.abs(den) < 1e-13) return null;
-    const t = ((c.x - a.x) * v - (c.y - a.y) * u) / den,
-      s = ((c.x - a.x) * y - (c.y - a.y) * x) / den;
-    return t > 1e-6 && t < 1 - 1e-6 && s > 1e-6 && s < 1 - 1e-6
-      ? { x: a.x + t * x, y: a.y + t * y }
-      : null;
   }
   function boxSegmentDistance(box, a, b, suppliedCorners = null) {
     const cs = suppliedCorners || [
@@ -8116,25 +8067,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       out = tileCoronaLayers({ points: seed.points, center: C() }, q, layers);
     return details ? out : out.map((layer) => layer.map((tile) => tile.points));
   }
-  function coronaTriangleLayers(layers, regular) {
-    return layers.map((layer) =>
-      layer.flatMap((tile) => {
-        const c = tile.center,
-          p = tile.points;
-        if (!regular)
-          return p.map((a, i) => ({ points: [c, a, p[(i + 1) % p.length]], shaded: false }));
-        return p.flatMap((a, i) => {
-          const b = p[(i + 1) % p.length],
-            mid = geodesicMidpoint(geodesicFromPoints(a, b), a, b);
-          return [
-            { points: [c, a, mid], shaded: false },
-            { points: [c, mid, b], shaded: false },
-          ];
-        });
-      })
-    );
-  }
-
   function regularTiling(p, q, layers = 1, radius = null) {
     p = Number(p);
     q = Number(q);
@@ -8333,6 +8265,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 // ==== END GEOMETRY ====
+const H = window.HyperGeometry,
+  $ = (id) => document.getElementById(id);
 // ==== EXPORT (pure, Node-testable) ====
 const HYPERFIG_VERSION = '1.1.0';
 const HYPERFIG_VERSION_LABEL = 'HyperFig ' + HYPERFIG_VERSION;
@@ -9183,9 +9117,6 @@ function tikzDiameterLike(points) {
     len = Math.hypot(b.x - a.x, b.y - a.y);
   return cross < 1e-8 * len || Math.hypot(a.x + b.x, a.y + b.y) > 1e4;
 }
-function tikzCommentedComment(it, comment) {
-  return comment || it.id || 'object';
-}
 function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = false, latex = {}) {
   const insideKlein = model === 'klein',
     klein = (z) => {
@@ -9839,21 +9770,6 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     copyOnlyPicture: macroMode === 'sty',
   };
 }
-function tikzTextNode(it, s) {
-  const align = it.align === 'center' ? 'center' : it.align === 'right' ? 'right' : 'left';
-  const size = it.fs === 'small' ? '\\small' : it.fs === 'large' ? '\\large' : '';
-  // a text node is text: no frame, and no extra inner separation (the on-screen box sets its own spacing)
-  const opts = [
-    s,
-    `anchor=${it.anchor || (align === 'center' ? 'base' : align === 'right' ? 'base east' : 'base west')}`,
-    'draw=none',
-    'inner sep=0pt',
-    'outer sep=0pt',
-  ];
-  if (it.display) opts.push('align=center');
-  else opts.push(`align=${align}`);
-  return `\\node[${opts.filter(Boolean).join(',')}] at (${it.point.x.toFixed(6)},${it.point.y.toFixed(6)}) {${size} ${it.math && it.text.includes('$') ? textTikzContent(it.text, true) : it.math ? '$' + textTikzContent(it.text, true) + '$' : textTikzContent(it.text, false)}};`;
-}
 // Naming rule used by the editor; kept here beside the export helpers so tests can load it without a DOM.
 function pointLabelNameSequence(count, existing) {
   // Pure naming rule: A..Z, then A_1..Z_1, A_2.. ; names already in use (any object) are skipped.
@@ -10214,30 +10130,12 @@ const STYLE_PRESETS = {
 const PRESET_NAMES = Object.keys(STYLE_PRESETS);
 const DEFAULT_NEW_SCENE_PRESET = 'plain';
 const STYLE_KEYS = ['main', 'construction', 'accent', 'measure', 'measurement'];
-const OVERRIDE_KEYS = [
-  'color',
-  'width',
-  'dash',
-  'fill',
-  'fillColor',
-  'fillOpacity',
-  'secondFill',
-  'secondFillOpacity',
-  'pointSize',
-  'pointShape',
-  'labelVisible',
-  'labelSize',
-  'arrows',
-  'ticks',
-  'marks',
-];
 const ARROW_MODES = ['none', 'end', 'start', 'both', 'middle', 'middle2'],
   TICK_COUNTS = [0, 1, 2, 3],
   ANGLE_MARK_MODES = ['arc1', 'arc2', 'arc3', 'tick1', 'tick2'];
 // Dash names used by the context menu and the picker; the stored form is an SVG dash array (pt).
 const DASH_PATTERNS = { solid: '', dashed: '5 3', dotted: '1.2 2', dashdotted: '5 2 1.2 2' };
 const POINT_SHAPES = ['disk', 'circle', 'square', 'cross'];
-const FILL_NAMES = ['none', 'light', 'palette'];
 function presetOf(name) {
   if (name && typeof name === 'object')
     return { ...(STYLE_PRESETS[name.preset] || STYLE_PRESETS.paper), ...name };
@@ -10598,7 +10496,6 @@ function svgPaintFor(stylesheet, styleName, override, theme = 'light') {
 // ==== MEASUREMENTS AND ANNOTATIONS (pure, Node-testable) ====
 // A measurement is an object of type 'measure' with parents, a mode and a 'show' switch. When shown it is drawn
 // (and exported) as an annotation in the 'measurement' style; a hidden one is kept but not drawn.
-const MEASURE_MODES = ['auto', 'length', 'angle', 'area', 'pointGeo', 'geoGeo'];
 // Which measurement a set of parent resolutions makes: the same pairing the measure tool uses.
 function measureKind(parents, mode = 'auto') {
   const k = (r) =>
@@ -10883,30 +10780,6 @@ function annotationText(
     body: tex.startsWith('$') ? tex.slice(1, -1) : tex,
   };
 }
-const MEASUREMENT_FIELD = [
-  'colours',
-  'dash',
-  'width',
-  'pointSize',
-  'pointShape',
-  'labelSize',
-  'labelVisible',
-  'fill',
-  'fillOpacity',
-];
-function measurementStyle() {
-  return {
-    color: '#a33a16',
-    width: 0.6,
-    dash: '',
-    fill: 'none',
-    fillOpacity: 0.08,
-    pointSize: 2,
-    pointShape: 'disk',
-    labelSize: 12,
-    labelVisible: true,
-  };
-}
 // ==== TEXT OBJECTS (pure, Node-testable) ====
 // A text object's content is LaTeX: text mode with $...$ maths, or (fs='math') one display formula without the $.
 // sizes follow ipe's text presets; the point sizes are the on-screen ones (TeX's 10pt/12pt/17.28pt, scaled).
@@ -11081,8 +10954,6 @@ function polygonGeodesicOutline(points, model) {
   return out.map(M);
 }
 // ==== END ANNOTATION GEOMETRY ====
-const H = window.HyperGeometry,
-  $ = (id) => document.getElementById(id);
 // ==== ISOMETRY (pure, Node-testable) ====
 // Each transform is (a,b,reflection): z -> M(z) or M(conj(z)), with M(z)=(a z+b)/(conj(b) z+conj(a)).
 const ISO = (() => {
@@ -14814,9 +14685,6 @@ var HyperDomain = (() => {
   function area(pts) {
     return H.polygonArea(pts);
   }
-  function angleSum(pts, start) {
-    return start + area(pts) - TAU;
-  }
   function shortlex(a, b) {
     if (a.length !== b.length) return a.length - b.length;
     for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -14930,9 +14798,6 @@ var HyperDomain = (() => {
   }
   function tileTransform(poly, T) {
     return poly.map((z) => apply(T, z));
-  }
-  function pairSpec(polygon, source, target, reflection = true) {
-    return pairingIsometric(polygon, source, target, reflection);
   }
   function makePairs(polygon, recipe) {
     const maps = [];
@@ -15080,10 +14945,6 @@ var HyperDomain = (() => {
     return { ...extra, key, n, points, pairs, recipe, note, kind: 'surface', sideNumbers };
   }
 
-  function numericLabelPairs(pairs) {
-    const out = pairs.map((p) => ({ ...p, label: String(p.index % 7 || 7) }));
-    return out;
-  }
   const PAPER_SIDE_NUMBERS = {
     klein: [5, 2, 4, 1, 3, 7, 2, 6, 1, 5, 7, 4, 6, 3],
     bolza: [2, 1, 4, 3, 2, 1, 4, 3],
@@ -16063,10 +15924,6 @@ function currentLatex() {
     ? state.latex
     : { preamble: '', macros: '' };
 }
-function latexExtra(latex, key) {
-  const value = latex && latex[key];
-  return typeof value === 'string' && value.trim() ? value.trim() + '\n' : '';
-}
 function latexMacroSource(latex = currentLatex()) {
   return latex && typeof latex.macros === 'string' ? latex.macros : '';
 }
@@ -16098,8 +15955,6 @@ function initialState() {
     layers: [{ name: 'Layer 1', visible: true, locked: false }],
     styles: stylesForNewFigure(),
     view: { model: appSettings.model, cx: 0, cy: 0, scale: 300 },
-    grid: 'none',
-    gridStep: 0.25,
     snap: appSettings.snap,
     angleSnap: 0,
     decimals: appSettings.decimals,
@@ -16255,11 +16110,6 @@ function objectsInDrawOrder() {
     .sort((a, b) => rank(a.o) - rank(b.o) || a.index - b.index)
     .map((x) => x.o);
 }
-function labelNameTokens(label) {
-  const text = String(label || '').trim();
-  const m = /^\$?([A-Za-z]+)(?:_\{?(\d+)\}?)?\$?$/.exec(text);
-  return m ? { base: m[1], index: m[2] ? parseInt(m[2], 10) : 1 } : null;
-}
 function pointLabelName(existing = state.objects.map((o) => o.label)) {
   return pointLabelNameSequence(1, existing)[0];
 }
@@ -16342,9 +16192,6 @@ if (typeof window !== 'undefined')
     nudgeSelectionByScreen: (dx, dy) => nudgeSelectionByScreen(dx, dy),
     finishNudgeBurst: () => finishNudgeBurst(),
   };
-function hyperFigHandle() {
-  return typeof window !== 'undefined' ? window.HyperFig : null;
-}
 function addObject(type, props = {}, before = null) {
   before = before || snapshot();
   const o = newObject(type, props),
@@ -16443,6 +16290,23 @@ function projectPointOntoResult(z, r) {
     }
   return best;
 }
+// resolve(id) returns a model-independent result. Its kind determines its fields:
+// point: point; segment/ray/geodesic/arc: points, from, to and geo, with ray.through,
+// geodesic.directedGeo and optional arcCircle/arcKind/arcCarrier/arcAxis/arcRadius;
+// circle: center, radius, circle and radiusExpr; polygon: points;
+// hypercycle: hypercycle and distance; horocycle: horocycle, point and level;
+// commonPerp: the common-perpendicular fields plus cause; isometry: mode and transform;
+// rightAngleMarker/measure: the measurement fields; text: text and math plus point or missing;
+// tessellation: tessellation; groupOrbit: depth and clipMode;
+// triangleTiling: tiling, draw, colouring and shadeABC;
+// coordinateGrid: mode, items and showAxis; gtri: solution and internal; error: error.
+// freeGeometry supplies staticResult directly; image/groupImage, wrappedGeodesic and fundamental
+// retain the fields of their transformed, wrapped or domain result respectively.
+// renderCache memoizes results by id. Geometry, scene, model and parameter changes clear it,
+// dependent invalidation deletes selected entries, and preview/frame rendering saves or clears it.
+// stack is only the active recursion path used to detect dependency cycles, not a cache.
+// staticPoints[i] is a fixed disk point used in place of parent i, notably when a deleted point's
+// dependents are retained; an empty or null slot means resolve that parent normally.
 function resolve(id, stack = new Set()) {
   if (renderCache.has(id)) return renderCache.get(id);
   const o = objectById(id);
@@ -16856,9 +16720,6 @@ const GTRI_VARIANTS = ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU'];
 const GTRI_VERTEX_NAMES = ['α', 'β', 'γ'],
   GTRI_SIDE_NAMES = ['a', 'b', 'c'],
   GTRI_TEX_NAMES = ['\\alpha', '\\beta', '\\gamma'];
-function gtriInternal(name) {
-  return name;
-}
 function gtriDef(name) {
   return {
     name,
@@ -16912,6 +16773,7 @@ function gtriText(e) {
   if (H.isNumericExpr(e)) return String(Number(e.v));
   return H.pretty(e);
 }
+// Convert a vertex to ideal (A) when its supplied angle is numerically zero within 1e-12.
 function gtriInternalFromData(base, given) {
   const types = [...base];
   for (let i = 0; i < 3; i++) {
@@ -17146,6 +17008,9 @@ function gtriInitialPart(o, spec) {
     label: spec.label ?? '',
   };
 }
+// The selected solution owns a fixed set of child objects keyed by partKey. Re-solving reuses
+// those keyed objects and their ids and preserves fields absent from the new specification;
+// children whose keys disappear are removed. The other solutions remain only controller data.
 function gtriReconcile(controller) {
   const data = gtriSolveData(controller);
   if (!data.ok) return data;
@@ -17318,9 +17183,6 @@ function gtriReconcile(controller) {
     if (!seen.has(old.partKey)) state.objects = state.objects.filter((o) => o.id !== old.id);
   return { ok: true, solutions };
 }
-function ensureFoot(k, n) {
-  return 'foot' + k + n;
-}
 function gtriPlace(config, z) {
   const base = (config.base || config.internal).replace('×', ''),
     given = [...(config.given || [])],
@@ -17419,54 +17281,6 @@ function gtriOpenHash() {
   const result = gtriPlace(config, H.C());
   if (result.ok) message(`${config.internal} opened from HyperTrig.`);
   return result.ok;
-}
-const GTRI_SHOWCASE = {
-    III: [0.7, 0.8, 0.9],
-    IIU: [1.2, 1.2, 0.6],
-    IUU: [1.3, 0.7, 0.8],
-    UUU: [0.9, 0.9, 0.9],
-  },
-  GTRI_SHOWCASE_CROSSED = {
-    IIU: [0.08, 3.02, 1.73],
-    IUU: [3, 0.08, 1.73],
-    UUU: [0.68, 2.03, 0.68],
-  };
-function gtriPatternIcon(name, crossed) {
-  const vertices = (crossed ? GTRI_SHOWCASE_CROSSED : GTRI_SHOWCASE)[name],
-    f = GTRI.figure({ pattern: name, crossed, gramCrossed: crossed, vertices }),
-    T = (z) => {
-      const q = H.klein(z);
-      return { x: 32 + 23 * q.x, y: 26 - 23 * q.y };
-    },
-    point = (q) => `${q.x.toFixed(2)},${q.y.toFixed(2)}`;
-  let body = '';
-  for (const g of f.geodesics) {
-    const a = T(g.a),
-      b = T(g.b);
-    body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="currentColor" opacity=".7"/>`;
-  }
-  for (let k = 0; k < 3; k++)
-    if (f.orthogeodesics[k]) {
-      const a = T(f.feet[k][0].point),
-        b = T(f.feet[k][1].point);
-      body += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--accent)" stroke-width="1.4"/>`;
-    }
-  const corners = [];
-  for (const i of [0, 2, 1])
-    for (const z of [f.sides[i].a, f.sides[i].b])
-      if (z && (!corners.length || H.abs(H.sub(corners[corners.length - 1], z)) > 1e-8))
-        corners.push(z);
-  if (corners.length > 2)
-    body += `<polygon points="${corners.map((z) => point(T(z))).join(' ')}" fill-rule="nonzero" fill="var(--accent)" fill-opacity=".18" stroke="var(--accent)" stroke-width="1.3"/>`;
-  for (let k = 0; k < 3; k++)
-    if (f.points[k]) {
-      const q = T(f.points[k]);
-      body +=
-        name[k] === 'A'
-          ? `<circle cx="${q.x}" cy="${q.y}" r="2" fill="var(--panel)" stroke="var(--accent)"/>`
-          : `<circle cx="${q.x}" cy="${q.y}" r="1.9" fill="var(--accent)"/>`;
-    }
-  return `<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="23" fill="none" stroke="currentColor" opacity=".7"/>${body}</svg>`;
 }
 function gtriChooseVariant(variant) {
   cancelGtriPlacement();
@@ -17912,195 +17726,6 @@ const ISOMETRY_NAME_PREFIX = {
     matrix: 'M',
   },
   ISOMETRY_SUBSCRIPT = '₀₁₂₃₄₅₆₇₈₉';
-function autoIsometryName(mode, excludeId = null) {
-  const prefix = ISOMETRY_NAME_PREFIX[mode] || 'g',
-    used = new Set(
-      state.objects.filter((o) => o.type === 'isometry' && o.id !== excludeId).map((o) => o.label)
-    );
-  let n = 1,
-    name;
-  do {
-    const sub = String(n).replace(/\d/g, (d) => ISOMETRY_SUBSCRIPT[+d]);
-    name = prefix + sub;
-    n++;
-  } while (used.has(name));
-  return name;
-}
-function rotationAngleFromPoints(c, p, q) {
-  const a = H.mobiusMinus(p, c),
-    b = H.mobiusMinus(q, c);
-  if (H.abs(a) < 1e-12 || H.abs(b) < 1e-12)
-    throw Error('Choose points distinct from the rotation centre');
-  return Math.atan2(H.cross(a, b), H.dot(a, b));
-}
-function signedAxisDistance(g, p, q) {
-  const f = H.canonical(g),
-    x = f.phi(p).x,
-    y = f.phi(q).x,
-    d = 2 * (H.artanh(y) - H.artanh(x));
-  if (!Number.isFinite(d)) throw Error('Choose finite points on the axis');
-  return d;
-}
-function parabolicMapData(xi, p, q) {
-  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
-  if (H.abs(p) >= 1 - 1e-10 || H.abs(q) >= 1 - 1e-10) throw Error('Choose two finite points');
-  const chart = (z) => H.uhp(H.mul(H.conj(xi), z)),
-    a = chart(p),
-    b = chart(q),
-    target = H.mul(xi, H.fromUhp(H.C(b.x, a.y))),
-    t = b.x - a.x;
-  if (!Number.isFinite(t)) throw Error('The parabolic parameter is not finite');
-  return { t, target, projected: Math.abs(b.y - a.y) > 1e-9 };
-}
-function isometryTransform(o, stack) {
-  const geo = (id) => {
-      const r = resolve(id, stack);
-      if (!r || !r.geo) throw Error('Choose a geodesic');
-      return r.directedGeo || r.geo;
-    },
-    point = (id) => {
-      const fixed = o.staticPoints?.[o.parents.indexOf(id)];
-      if (fixed) return fixed;
-      const r = resolve(id, stack);
-      if (!r || !r.point) throw Error('Choose a point');
-      return r.point;
-    },
-    iso = (id) => {
-      const r = resolve(id, stack);
-      if (!r || !r.transform) throw Error('Choose an isometry');
-      return r.transform;
-    };
-  switch (o.mode) {
-    case 'reflect':
-      return ISO.reflection(geo(o.parents[0]));
-    case 'rotate':
-      return ISO.rotation(
-        point(o.parents[0]),
-        o.parents.length >= 3
-          ? rotationAngleFromPoints(point(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.angle)
-      );
-    case 'translate':
-      return ISO.translation(
-        geo(o.parents[0]),
-        o.parents.length >= 3 && !o.distanceEdited
-          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.distance)
-      );
-    case 'glide':
-      return ISO.glide(
-        geo(o.parents[0]),
-        o.parents.length >= 3 && !o.distanceEdited
-          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
-          : val(o.distance)
-      );
-    case 'parabolic': {
-      const xi = point(o.parents[0]);
-      if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
-      return ISO.parabolic(
-        xi,
-        o.parents.length >= 3
-          ? parabolicMapData(xi, point(o.parents[1]), point(o.parents[2])).t
-          : val(o.t)
-      );
-    }
-    case 'pair':
-      return ISO.pairMap(...o.parents.map(point), !!o.reflected);
-    case 'compose': {
-      let t = ISO.identity();
-      for (const id of o.components || []) t = ISO.compose(t, iso(id));
-      return t;
-    }
-    case 'inverse':
-      return ISO.inverse(iso(o.parents[0]));
-    case 'matrix':
-      if (o.matrixChart === 'disk') {
-        const re = o.matrix.map((row) => row.map(val)),
-          im = (
-            o.matrixImag || [
-              [0, 0],
-              [0, 0],
-            ]
-          ).map((row) => row.map(val));
-        return ISO.fromDiskMatrix(H.C(re[0][0], im[0][0]), H.C(re[0][1], im[0][1]), !!o.reflected);
-      }
-      return ISO.fromUhpMatrix(
-        o.matrix.map((row) => row.map(val)),
-        !!o.reflected
-      );
-    default:
-      throw Error('Unknown isometry definition');
-  }
-}
-function gridResolve(o) {
-  const r = resolve(o.parents[0]),
-    n = Math.floor(objectNumber(o.n)),
-    k = Math.floor(objectNumber(o.k));
-  if (o.mode === 'polar')
-    return GRID.polar(r.point, val(o.space), Math.max(1, n), Math.max(2, k), val(o.start));
-  if (o.mode === 'fermi') {
-    const base = o.parents[1] ? H.pointToGeodesic(resolve(o.parents[1]).point, r.geo).foot : null;
-    return GRID.fermi(
-      r.directedGeo || r.geo,
-      val(o.space),
-      Math.max(0, n),
-      val(o.second),
-      Math.max(0, k),
-      base
-    );
-  }
-  const xi = r.point;
-  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('Horocyclic grid needs an ideal point');
-  const base = o.parents[1] ? resolve(o.parents[1]).point : H.C();
-  return GRID.horocyclic(xi, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
-}
-function gridItemSamples(item, n = 64) {
-  if (state.view.model === 'band') {
-    if (item.kind === 'geodesic') return adaptiveBandGeodesic(item.geo);
-    if (item.kind === 'circle' && item.center && Number.isFinite(item.radius)) {
-      const centre = H.band(item.center);
-      return adaptiveBandSamples(
-        (theta) => H.fromBand(H.bandCirclePoint(centre.x, centre.y, item.radius, theta)),
-        0,
-        2 * Math.PI,
-        true
-      );
-    }
-    if (item.kind === 'circle')
-      return adaptiveBandCircle(item.euclidean.center, item.euclidean.radius);
-    if (item.kind === 'hypercycle') return adaptiveBandCircle(item.circle.c, item.circle.r);
-    return adaptiveBandCircle(item.horocycle.center, item.horocycle.radius);
-  }
-  if (item.kind === 'geodesic') return H.sampleGeodesic(item.geo, n);
-  if (item.kind === 'circle')
-    return H.sampleCircle(item.euclidean.center, item.euclidean.radius, n);
-  if (item.kind === 'hypercycle') return H.sampleCircle(item.circle.c, item.circle.r, n);
-  return H.sampleCircle(item.horocycle.center, item.horocycle.radius, n);
-}
-function finiteNonnegativeInteger(text, label) {
-  const expr = H.parseExpr(text),
-    value = finiteExpression(expr, label);
-  if (!Number.isInteger(value) || value < 0) throw Error(label + ' must be a non-negative integer');
-  return expr;
-}
-function gridOptions(mode) {
-  const positive = (text, name) => {
-      const e = H.parseExpr(text),
-        v = val(e);
-      if (!(v > 0 && Number.isFinite(v))) throw Error(name + ' must be positive');
-      return e;
-    },
-    n = finiteNonnegativeInteger($('gridN').value, 'Count'),
-    k = finiteNonnegativeInteger($('gridK').value, 'Second count');
-  return {
-    space: positive($('gridSpace').value, 'Spacing'),
-    second: positive($('gridSecond').value, 'Second spacing'),
-    n,
-    k,
-    start: parseAngleExpr($('gridStart').value || '0'),
-    axisMain: $('gridAxisMain').checked,
-  };
-}
 function addCoordinateGrid(mode, parents, before = snapshot()) {
   const o = newObject('coordinateGrid', {
     mode,
@@ -18248,7 +17873,76 @@ function coordinateGridContextItem() {
         })),
   };
 }
-// Named exact parameters, live dependency updates, animation and frame archives.
+
+function gridResolve(o) {
+  const r = resolve(o.parents[0]),
+    n = Math.floor(objectNumber(o.n)),
+    k = Math.floor(objectNumber(o.k));
+  if (o.mode === 'polar')
+    return GRID.polar(r.point, val(o.space), Math.max(1, n), Math.max(2, k), val(o.start));
+  if (o.mode === 'fermi') {
+    const base = o.parents[1] ? H.pointToGeodesic(resolve(o.parents[1]).point, r.geo).foot : null;
+    return GRID.fermi(
+      r.directedGeo || r.geo,
+      val(o.space),
+      Math.max(0, n),
+      val(o.second),
+      Math.max(0, k),
+      base
+    );
+  }
+  const xi = r.point;
+  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('Horocyclic grid needs an ideal point');
+  const base = o.parents[1] ? resolve(o.parents[1]).point : H.C();
+  return GRID.horocyclic(xi, val(o.space), Math.max(0, n), val(o.second), Math.max(0, k), base);
+}
+function gridItemSamples(item, n = 64) {
+  if (state.view.model === 'band') {
+    if (item.kind === 'geodesic') return adaptiveBandGeodesic(item.geo);
+    if (item.kind === 'circle' && item.center && Number.isFinite(item.radius)) {
+      const centre = H.band(item.center);
+      return adaptiveBandSamples(
+        (theta) => H.fromBand(H.bandCirclePoint(centre.x, centre.y, item.radius, theta)),
+        0,
+        2 * Math.PI,
+        true
+      );
+    }
+    if (item.kind === 'circle')
+      return adaptiveBandCircle(item.euclidean.center, item.euclidean.radius);
+    if (item.kind === 'hypercycle') return adaptiveBandCircle(item.circle.c, item.circle.r);
+    return adaptiveBandCircle(item.horocycle.center, item.horocycle.radius);
+  }
+  if (item.kind === 'geodesic') return H.sampleGeodesic(item.geo, n);
+  if (item.kind === 'circle')
+    return H.sampleCircle(item.euclidean.center, item.euclidean.radius, n);
+  if (item.kind === 'hypercycle') return H.sampleCircle(item.circle.c, item.circle.r, n);
+  return H.sampleCircle(item.horocycle.center, item.horocycle.radius, n);
+}
+function finiteNonnegativeInteger(text, label) {
+  const expr = H.parseExpr(text),
+    value = finiteExpression(expr, label);
+  if (!Number.isInteger(value) || value < 0) throw Error(label + ' must be a non-negative integer');
+  return expr;
+}
+function gridOptions(mode) {
+  const positive = (text, name) => {
+      const e = H.parseExpr(text),
+        v = val(e);
+      if (!(v > 0 && Number.isFinite(v))) throw Error(name + ' must be positive');
+      return e;
+    },
+    n = finiteNonnegativeInteger($('gridN').value, 'Count'),
+    k = finiteNonnegativeInteger($('gridK').value, 'Second count');
+  return {
+    space: positive($('gridSpace').value, 'Spacing'),
+    second: positive($('gridSecond').value, 'Second spacing'),
+    n,
+    k,
+    start: parseAngleExpr($('gridStart').value || '0'),
+    axisMain: $('gridAxisMain').checked,
+  };
+}
 function parameterByName(name) {
   return (state.parameters || []).find((p) => p.name === name);
 }
@@ -18290,11 +17984,6 @@ function objectParameters(o) {
   }
   visit(o);
   return out;
-}
-function setParameterValue(p, value) {
-  p.value = typeof value === 'number' ? numberExpr(value) : value;
-  invalidateParameters([p.name]);
-  syncParameterControls(p.name);
 }
 function invalidateParameters(names) {
   const wanted = new Set(names),
@@ -19151,7 +18840,130 @@ function detachImages(ids, before = snapshot(), record = true) {
   }
   return made;
 }
-// ---- Round 63: step-built saved isometries, their panel, selector and selection-only previews. ----
+// ---- Step-built saved isometries, their panel, selector and selection-only previews. ----
+function autoIsometryName(mode, excludeId = null) {
+  const prefix = ISOMETRY_NAME_PREFIX[mode] || 'g',
+    used = new Set(
+      state.objects.filter((o) => o.type === 'isometry' && o.id !== excludeId).map((o) => o.label)
+    );
+  let n = 1,
+    name;
+  do {
+    const sub = String(n).replace(/\d/g, (d) => ISOMETRY_SUBSCRIPT[+d]);
+    name = prefix + sub;
+    n++;
+  } while (used.has(name));
+  return name;
+}
+function rotationAngleFromPoints(c, p, q) {
+  const a = H.mobiusMinus(p, c),
+    b = H.mobiusMinus(q, c);
+  if (H.abs(a) < 1e-12 || H.abs(b) < 1e-12)
+    throw Error('Choose points distinct from the rotation centre');
+  return Math.atan2(H.cross(a, b), H.dot(a, b));
+}
+function signedAxisDistance(g, p, q) {
+  const f = H.canonical(g),
+    x = f.phi(p).x,
+    y = f.phi(q).x,
+    d = 2 * (H.artanh(y) - H.artanh(x));
+  if (!Number.isFinite(d)) throw Error('Choose finite points on the axis');
+  return d;
+}
+// The chart z ↦ i(1+ξ̄z)/(1−ξ̄z) sends ξ to infinity, where the parabolic map is
+// a horizontal translation. projected means q is not on p's horocycle, so the target
+// uses q's horizontal coordinate with p's horocycle level instead.
+function parabolicMapData(xi, p, q) {
+  if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
+  if (H.abs(p) >= 1 - 1e-10 || H.abs(q) >= 1 - 1e-10) throw Error('Choose two finite points');
+  const chart = (z) => H.uhp(H.mul(H.conj(xi), z)),
+    a = chart(p),
+    b = chart(q),
+    target = H.mul(xi, H.fromUhp(H.C(b.x, a.y))),
+    t = b.x - a.x;
+  if (!Number.isFinite(t)) throw Error('The parabolic parameter is not finite');
+  return { t, target, projected: Math.abs(b.y - a.y) > 1e-9 };
+}
+function isometryTransform(o, stack) {
+  const geo = (id) => {
+      const r = resolve(id, stack);
+      if (!r || !r.geo) throw Error('Choose a geodesic');
+      return r.directedGeo || r.geo;
+    },
+    point = (id) => {
+      const fixed = o.staticPoints?.[o.parents.indexOf(id)];
+      if (fixed) return fixed;
+      const r = resolve(id, stack);
+      if (!r || !r.point) throw Error('Choose a point');
+      return r.point;
+    },
+    iso = (id) => {
+      const r = resolve(id, stack);
+      if (!r || !r.transform) throw Error('Choose an isometry');
+      return r.transform;
+    };
+  switch (o.mode) {
+    case 'reflect':
+      return ISO.reflection(geo(o.parents[0]));
+    case 'rotate':
+      return ISO.rotation(
+        point(o.parents[0]),
+        o.parents.length >= 3
+          ? rotationAngleFromPoints(point(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
+          : val(o.angle)
+      );
+    case 'translate':
+      return ISO.translation(
+        geo(o.parents[0]),
+        o.parents.length >= 3 && !o.distanceEdited
+          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
+          : val(o.distance)
+      );
+    case 'glide':
+      return ISO.glide(
+        geo(o.parents[0]),
+        o.parents.length >= 3 && !o.distanceEdited
+          ? signedAxisDistance(geo(o.parents[0]), point(o.parents[1]), point(o.parents[2]))
+          : val(o.distance)
+      );
+    case 'parabolic': {
+      const xi = point(o.parents[0]);
+      if (Math.abs(H.abs(xi) - 1) > 1e-6) throw Error('A parabolic isometry needs an ideal point');
+      return ISO.parabolic(
+        xi,
+        o.parents.length >= 3
+          ? parabolicMapData(xi, point(o.parents[1]), point(o.parents[2])).t
+          : val(o.t)
+      );
+    }
+    case 'pair':
+      return ISO.pairMap(...o.parents.map(point), !!o.reflected);
+    case 'compose': {
+      let t = ISO.identity();
+      for (const id of o.components || []) t = ISO.compose(t, iso(id));
+      return t;
+    }
+    case 'inverse':
+      return ISO.inverse(iso(o.parents[0]));
+    case 'matrix':
+      if (o.matrixChart === 'disk') {
+        const re = o.matrix.map((row) => row.map(val)),
+          im = (
+            o.matrixImag || [
+              [0, 0],
+              [0, 0],
+            ]
+          ).map((row) => row.map(val));
+        return ISO.fromDiskMatrix(H.C(re[0][0], im[0][0]), H.C(re[0][1], im[0][1]), !!o.reflected);
+      }
+      return ISO.fromUhpMatrix(
+        o.matrix.map((row) => row.map(val)),
+        !!o.reflected
+      );
+    default:
+      throw Error('Unknown isometry definition');
+  }
+}
 const ISO_CREATOR_META = {
   reflect: {
     label: 'Reflection',
@@ -19271,6 +19083,11 @@ function isometryCreatorAxis(c) {
     return newObject('geodesic', { parents: [...c.refs], style: 'construction', label: '' }).id;
   throw Error('Choose an axis geodesic or two axis points');
 }
+// Build the saved definition from the creator. Parents are [axis] for reflection;
+// [centre] with a typed angle or [centre,P,Q] for rotation; [axis] with a typed distance or
+// [axis,P,Q] for translation/glide; [ideal] with typed t or [ideal,P,Q] for parabolic;
+// [A,B,A′,B′] for pair and [isometry] for inverse. Composition stores components instead;
+// matrix mode stores chart and matrix entries rather than point parents.
 function isometryCreatorProps(validate = true) {
   const c = isoCreator;
   if (!c) throw Error('No isometry is being edited');
@@ -19887,6 +19704,221 @@ function renderIsometryApplyChoices() {
   if (tool === 'applyIsometry') toolInstruction($('isoApplyPrompt').textContent);
 }
 // Euclidean carriers in the disk chart. Finite segments and arcs retain samples solely to restrict intersections to the drawn part.
+// Tool options fold away when a narrow window needs the room; the state is remembered for the session.
+let toolOptionsOpen = true;
+function setToolOptionsOpen(open) {
+  toolOptionsOpen = !!open;
+  const body = $('toolOptionsBody'),
+    btn = $('toolOptionsFold');
+  if (body) body.hidden = !toolOptionsOpen;
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(toolOptionsOpen));
+    btn.textContent = (toolOptionsOpen ? '▾ ' : '▸ ') + 'Tool options';
+  }
+}
+let isometrySelection = [];
+function isoOptionsFor(mode) {
+  if (['reflect', 'translate', 'glide'].includes(mode))
+    return state.objects.filter((o) => o.type === 'geodesic');
+  if (mode === 'parabolic') return state.objects.filter((o) => o.type === 'point' && o.ideal);
+  if (mode === 'inverse' || mode === 'compose')
+    return state.objects.filter((o) => o.type === 'isometry');
+  return state.objects.filter((o) => o.type === 'point');
+}
+function isoObjectName(o) {
+  if (o.groupId) {
+    const c = objectById(o.groupId),
+      names = {
+        g0: 'side a',
+        g1: 'side b',
+        g2: 'side c',
+        side0: 'side a',
+        side1: 'side b',
+        side2: 'side c',
+        perp0: 'α common perpendicular',
+        perp1: 'β common perpendicular',
+        perp2: 'γ common perpendicular',
+        'perp-side0': 'α common perpendicular',
+        'perp-side1': 'β common perpendicular',
+        'perp-side2': 'γ common perpendicular',
+      };
+    if (c) return (names[o.partKey] || o.partKey) + ' of ' + c.internal + ' generalized triangle';
+  }
+  if (o.label) return o.label;
+  if (o.type === 'geodesic') {
+    const pts = o.parents
+      .map((id) => objectById(id))
+      .filter((x) => x && x.type === 'point')
+      .map((x) => x.label)
+      .filter(Boolean);
+    if (pts.length === 2) return `geodesic through ${pts[0]} and ${pts[1]}`;
+  }
+  return o.type + ' ' + o.id;
+}
+let isoReferenceId = null,
+  isoCanvasPick = null;
+function isoPreview(id) {
+  isoReferenceId = id;
+  schedule();
+}
+function startIsoCanvasPick(index) {
+  isoCanvasPick = { index, mode: $('isoMode').value };
+  $('isometryDialog').close();
+  message(
+    `Click a ${$('isoMode').value === 'pair' ? ['source A', 'source B', 'target A′', 'target B′'][index] : 'reference'} on the canvas. Escape cancels.`
+  );
+}
+function isoCanvasPointer(ev) {
+  if (isoCanvasPick === null) return false;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  const id = pickAtScreenPoint(pointerPos(ev)),
+    options = isoOptionsFor(isoCanvasPick.mode);
+  if (!options.some((o) => o.id === id)) {
+    message(
+      'That is not a valid reference for this definition; choose another object or press Escape.',
+      true
+    );
+    return true;
+  }
+  $('isoRef' + isoCanvasPick.index).value = id;
+  isoPreview(id);
+  isoCanvasPick = null;
+  $('isometryDialog').showModal();
+  return true;
+}
+function refreshIsoDefinition() {
+  const mode = $('isoMode').value,
+    count =
+      mode === 'pair'
+        ? 4
+        : ['reflect', 'rotate', 'translate', 'glide', 'parabolic', 'inverse'].includes(mode)
+          ? 1
+          : 0,
+    host = $('isoReferences');
+  host.replaceChildren();
+  for (let i = 0; i < count; i++) {
+    const lab = document.createElement('label'),
+      select = document.createElement('select');
+    select.id = 'isoRef' + i;
+    lab.textContent =
+      mode === 'pair'
+        ? ['A', 'B', 'A′', 'B′'][i]
+        : mode === 'rotate' || mode === 'parabolic'
+          ? 'Point'
+          : 'Reference';
+    for (const o of isoOptionsFor(mode)) {
+      const op = document.createElement('option');
+      op.value = o.id;
+      op.textContent = isoObjectName(o);
+      op.title = op.textContent;
+      select.appendChild(op);
+    }
+    select.onfocus = select.onchange = () => isoPreview(select.value);
+    lab.onmouseenter = () => isoPreview(select.value);
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.textContent = 'Pick on canvas';
+    pick.title = 'Choose this reference by clicking an object on the canvas';
+    pick.onclick = () => startIsoCanvasPick(i);
+    lab.append(select, pick);
+    host.appendChild(lab);
+  }
+  if (count) isoPreview($('isoRef0').value);
+  $('isoParamRow').hidden = ['reflect', 'pair', 'compose', 'inverse', 'matrix'].includes(mode);
+  $('isoParamLabel').textContent =
+    mode === 'rotate' ? 'Angle (radians or degrees)' : 'Signed length / t';
+  $('isoReflectedRow').hidden = !['pair', 'matrix'].includes(mode);
+  $('isoMatrix').hidden = mode !== 'matrix';
+  const components = $('isoComponents');
+  components.replaceChildren();
+  if (mode === 'compose') {
+    const title = document.createElement('strong');
+    title.textContent = 'Components (selection order is composition order)';
+    components.appendChild(title);
+    for (const o of state.objects)
+      if (o.type === 'isometry') {
+        const lab = document.createElement('label');
+        lab.className = 'row';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = o.id;
+        cb.className = 'iso-component';
+        lab.onmouseenter = () => isoPreview(o.id);
+        lab.append(cb, document.createTextNode(isoObjectName(o)));
+        components.appendChild(lab);
+      }
+  }
+}
+function createInlineIsometry() {
+  const mode = $('isoMode').value,
+    parents = Array.from(
+      {
+        length:
+          mode === 'pair'
+            ? 4
+            : ['reflect', 'rotate', 'translate', 'glide', 'parabolic', 'inverse'].includes(mode)
+              ? 1
+              : 0,
+      },
+      (_, i) => $('isoRef' + i)?.value
+    ).filter(Boolean),
+    label =
+      $('isoName').value.trim() ||
+      `${ISOMETRY_TYPES[mode]} ${state.objects.filter((o) => o.type === 'isometry').length + 1}`,
+    props = { mode, parents, label };
+  if (mode === 'rotate') props.angle = parseAngleExpr($('isoParam').value);
+  else if (['translate', 'glide'].includes(mode)) props.distance = H.parseExpr($('isoParam').value);
+  else if (mode === 'parabolic') props.t = H.parseExpr($('isoParam').value);
+  props.reflected = $('isoReflected').checked;
+  if (mode === 'compose')
+    props.components = [...document.querySelectorAll('.iso-component:checked')].map((x) => x.value);
+  if (mode === 'compose' && !props.components.length)
+    throw Error('Select at least one isometry to compose');
+  if (mode === 'matrix')
+    props.matrix = [
+      ['isoM00', 'isoM01'],
+      ['isoM10', 'isoM11'],
+    ].map((row) => row.map((id) => H.parseExpr($(id).value)));
+  if (mode === 'matrix') isometryTransform(props, new Set());
+  return newObject('isometry', props).id;
+}
+function initIsometryDialog() {
+  $('isoExisting').onchange = () => {
+    $('isoInline').hidden = !!$('isoExisting').value;
+    $('isoError').textContent = '';
+  };
+  $('isoMode').onchange = refreshIsoDefinition;
+  $('isoCancel').onclick = () => {
+    isoReferenceId = null;
+    $('isometryDialog').close();
+  };
+  $('isometryDialog').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      $('isometryDialog').close();
+    }
+  });
+  $('isometryForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const before = snapshot();
+    try {
+      const id = $('isoExisting').value || createInlineIsometry();
+      applySelection(
+        isometrySelection,
+        id,
+        $('isoAction').value,
+        Math.max(1, parseInt($('isoCopies').value) || 1),
+        before
+      );
+      isoReferenceId = null;
+      $('isometryDialog').close();
+    } catch (err) {
+      restore(before);
+      $('isoError').textContent = err.message;
+    }
+  });
+}
 function resultCurveCarriers(r) {
   if (!r) return [];
   const out = [],
@@ -20322,14 +20354,11 @@ function domainSourceKey(o) {
     ? regularSourceKey(o.regularPreset || 'wiman1', domainGenusValue(o))
     : o.preset;
 }
+// Standard regular domains stop at genus 6; Wiman families continue through genus 8.
 function regularGenusLimit(o) {
   return o?.regularPreset === 'standard' ? 6 : 8;
 }
-function regularGenusChoices(o) {
-  const genus = domainGenusValue(o);
-  if (o.regularPreset === 'standard') return Array.from({ length: 5 }, (_, i) => i + 2);
-  return [...new Set([...(genus < 8 ? [genus] : []), 8])];
-}
+// Wiman type I uses triangle signature (2,2g+1,4g+2), and type II uses (2,4g,4g).
 function wimanTriangleAction(type, genus) {
   const signature =
       type === 'wiman1' ? [2, 2 * genus + 1, 4 * genus + 2] : [2, 4 * genus, 4 * genus],
@@ -20364,6 +20393,7 @@ function triangleActionsFor(o) {
   );
   return base ? HyperTriangle.aliasActions(base) : [];
 }
+// Named legacy presets use fixed embedded records: picard is T3.3 and bring is T4.2.
 function triangleAlias(preset, genus) {
   if (preset === 'picard') return 'T3.3';
   if (preset === 'bring') return 'T4.2';
@@ -20454,6 +20484,29 @@ function domainOptionValues() {
     saved: [...($('domainSaved')?.selectedOptions || [])].map((x) => x.value),
   };
 }
+function fundamentalPropsFromOptions(opts) {
+  return {
+    parents: [],
+    preset: opts.preset,
+    kind: opts.kind,
+    layers: opts.layers,
+    sideLabels: opts.labels,
+    sideNumbers: domainSourceSideNumbers(opts),
+    genus: opts.genus,
+    regularPreset: opts.regularPreset,
+    triangleFamily: opts.triangleFamily || null,
+    triangleId: opts.triangleId,
+    triangleCentre: opts.triangleCentre,
+    arrowClass: opts.arrowClass,
+    orientation: opts.orientation,
+    p: opts.p,
+    q: opts.q,
+    r: opts.r,
+    generators: opts.saved,
+    style: 'construction',
+  };
+}
+
 function syncDomainOptions(o) {
   const opts = o
     ? {
@@ -21708,292 +21761,7 @@ function measureAllPolygonAngles(polygonId) {
 
 // The status bar's message is the last thing that happened; a hint about the next pick replaces it (the tool's own
 // instruction is restored when the measurement completes).
-const TOOL_HINT = {
-  measure: 'Choose length, angle, area, point–geodesic or geodesic–geodesic in Tool options.',
-};
-let interactionMessage = false;
-const IS_MAC_PLATFORM = (() => {
-  try {
-    const nav = globalThis.navigator || {},
-      platform = String(nav.userAgentData?.platform || nav.platform || nav.userAgent || 'Android');
-    return /Mac|iPhone|iPad/i.test(platform);
-  } catch (e) {
-    return false;
-  }
-})();
-function shortcutChord(input, mac) {
-  if (!mac) return String(input);
-  const parts = String(input).split('+'),
-    last = parts.pop(),
-    names = { Control: '⌃', Ctrl: '⌘', Cmd: '⌘', Alt: '⌥', Option: '⌥', Shift: '⇧', Command: '⌘' },
-    order = { Control: 1, Alt: 2, Option: 2, Shift: 3, Ctrl: 4, Cmd: 4, Command: 4 },
-    glyphs = [];
-  for (const part of parts) {
-    if (!names[part]) return String(input);
-    glyphs.push([order[part], names[part]]);
-  }
-  const key = last.replace(/^-?(drag|click)$/, '-$1').replace(/^-?wheel$/, '-scroll');
-  return (
-    glyphs
-      .sort((a, b) => a[0] - b[0])
-      .map((x) => x[1])
-      .join('') + key
-  );
-}
-function formatShortcut(input, mac = IS_MAC_PLATFORM) {
-  const text = String(input);
-  if (!mac) return text;
-  if (text === 'Ctrl+Shift+Z / Ctrl+Y' || text === 'Ctrl+Y' || text === 'Ctrl+Shift+Z')
-    return '⇧⌘Z';
-  if (text === 'Home') return 'Fn←';
-  return shortcutChord(text, true);
-}
-function shortcutText(text) {
-  if (!IS_MAC_PLATFORM) return String(text);
-  if (text === 'Ctrl+Shift+Z / Ctrl+Y') return '⇧⌘Z';
-  return String(text)
-    .replace(
-      /(?:Ctrl|Control|Cmd|Command|Alt|Option)(?:\+(?:Shift|Ctrl|Control|Cmd|Command|Alt|Option|-?(?:[A-Za-z0-9]+|\[|\])))+/g,
-      (x) => formatShortcut(x)
-    )
-    .replace(/\bAlt\b/g, '⌥');
-}
-function formatShortcutLabels(root = document) {
-  for (const el of root.querySelectorAll(
-    '[title],[aria-label],[data-description],[data-tip],[data-shortcut],.shortcut'
-  )) {
-    for (const attr of ['title', 'aria-label', 'data-description', 'data-tip', 'data-shortcut'])
-      if (el.hasAttribute(attr)) el.setAttribute(attr, shortcutText(el.getAttribute(attr)));
-    if (el.classList.contains('shortcut')) el.textContent = shortcutText(el.textContent);
-  }
-}
-function toolInstruction(text, error = false) {
-  text = shortcutText(text);
-  const host = $('toolInstruction');
-  if (!host) return;
-  host.textContent = String(text || '');
-  host.title = String(text || '');
-  host.classList.toggle('error', !!error);
-  host.dataset.error = error ? 'true' : 'false';
-  interactionMessage = true;
-}
-function passiveMessage(text) {
-  const host = $('message');
-  if (!host) return;
-  host.textContent = shortcutText(text);
-  host.classList.remove('error');
-}
-function statusHint(t) {
-  toolInstruction(t);
-}
-// New measurements follow the persistent figure-visibility default. They are selected in the Measurements tab.
-// The name is shown with the measurement annotation; the name toggle clears it.
-function addMeasurement(parents, mode, options = {}) {
-  const before = snapshot(),
-    ordered =
-      parents.length >= 3 &&
-      measureKind(
-        parents.map((id) => resolve(id)),
-        mode
-      ) === 'angle',
-    o = newObject('measure', {
-      parents,
-      mode,
-      show: appSettings.showNewMeasurements,
-      annotateName: true,
-      style: 'measurement',
-      ...(ordered ? { angleOrder: 'ccw' } : {}),
-      ...options,
-    }),
-    d = measureData(o);
-  if (d.kind === 'unsupported') {
-    state.objects = state.objects.filter((x) => x.id !== o.id);
-    message('Measured: this selection cannot be measured.', true);
-    schedule();
-    return null;
-  }
-  selected = new Set([o.id]);
-  commit(before);
-  showTab('measurements');
-  lastSelectionForTab = o.id;
-  message(measureText(o, d));
-  return o;
-}
-// The one picking rule for every tool that picks an object from a click: a point within the pick tolerance wins,
-// then the nearest curve (a hit stroke within reach, else the nearest drawn path), then a polygon's interior.
-// Picking from the pixels the browser reports is not enough — a point sits on top of its geodesics, and the DOM
-// target at a vertex is whichever path happens to be drawn last.
-function pickAtScreenPoint(p) {
-  const tol = 10,
-    tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
-    ids = objectsInDrawOrder()
-      .filter(
-        (o) =>
-          (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) &&
-          layerOK(o) &&
-          !layerLocked(o)
-      )
-      .map((o) => o.id);
-  let pointId = null,
-    pd = tolPoint;
-  for (const id of ids) {
-    const o = objectById(id);
-    if (!o || o.type !== 'point') continue;
-    const r = resolve(id);
-    if (!r || !r.point) continue;
-    const s = toScreen(r.point);
-    if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
-    const d = Math.hypot(s.x - p.x, s.y - p.y);
-    if (d < pd) {
-      pd = d;
-      pointId = id;
-    }
-  }
-  if (pointId) return pointId;
-  // path coordinates round to .001, so a point on the exact edge of its own box needs a little slack
-  // a text object's box beats the curves under it (a label on a geodesic must be clickable)
-  for (const id of ids.slice().reverse()) {
-    const o = objectById(id);
-    if (!o || o.type !== 'text') continue;
-    const r = resolve(id);
-    if (!r || !r.point) continue;
-    const rect = textBoxScreen(o);
-    if (
-      rect &&
-      p.x >= rect.x - 2 &&
-      p.x <= rect.x + rect.w + 2 &&
-      p.y >= rect.y - 2 &&
-      p.y <= rect.y + rect.h + 2
-    )
-      return id;
-  }
-  // the nearest curve by its drawn path, polygons excluded: their edge is an alternative to their interior, below
-  let curveId = null,
-    cd = tol;
-  const order = ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
-  for (const id of order) {
-    const o = objectById(id);
-    if (!o || o.type === 'polygon') continue;
-    for (const branch of screenPaths.get(id) || [])
-      for (let k = 1; k < branch.length; k++) {
-        const a = toScreen(branch[k - 1]),
-          b = toScreen(branch[k]);
-        if (!Number.isFinite(a.x) || !Number.isFinite(b.x)) continue;
-        const d = segmentDistance(p, a, b);
-        if (d < cd) {
-          cd = d;
-          curveId = id;
-        }
-      }
-  }
-  if (curveId) return curveId;
-  // a polygon edge within reach, then its interior
-  let polyId = null,
-    bd = 12;
-  for (const id of order) {
-    const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    for (const branch of screenPaths.get(id) || [])
-      for (let k = 1; k < branch.length; k++) {
-        const a = toScreen(branch[k - 1]),
-          b = toScreen(branch[k]);
-        if (!Number.isFinite(a.x) || !Number.isFinite(b.x)) continue;
-        const d = segmentDistance(p, a, b);
-        if (d < bd) {
-          bd = d;
-          polyId = id;
-        }
-      }
-  }
-  if (polyId) return polyId;
-  for (const id of order) {
-    const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    const r = resolve(id);
-    if (!r || !r.points) continue;
-    if (pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
-  }
-  return null;
-}
-// Every pickable overlap, in click priority order. Space/Tab rotates this list without moving the pointer.
-function pickCandidatesAtScreenPoint(p) {
-  const first = pickAtScreenPoint(p),
-    tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
-    rank = [],
-    drawOrder = objectsInDrawOrder();
-  for (const o of drawOrder) {
-    if (
-      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
-      !layerOK(o) ||
-      layerLocked(o)
-    )
-      continue;
-    const r = resolve(o.id);
-    if (!r) continue;
-    let priority = 3,
-      distance = Infinity;
-    if (o.type === 'point' && r.point) {
-      const q = toScreen(r.point);
-      distance = Math.hypot(q.x - p.x, q.y - p.y);
-      priority = 0;
-      if (distance > tolPoint) continue;
-    } else if (o.type === 'text') {
-      const b = textBoxScreen(o);
-      if (!b || p.x < b.x - 2 || p.x > b.x + b.w + 2 || p.y < b.y - 2 || p.y > b.y + b.h + 2)
-        continue;
-      distance = 0;
-      priority = 1;
-    } else {
-      for (const branch of screenPaths.get(o.id) || [])
-        for (let k = 1; k < branch.length; k++) {
-          const a = toScreen(branch[k - 1]),
-            b = toScreen(branch[k]);
-          if (Number.isFinite(a.x) && Number.isFinite(b.x))
-            distance = Math.min(distance, segmentDistance(p, a, b));
-        }
-      if (o.type === 'polygon' && r.points && pointInDrawnPolygon(p, r.points.map(toScreen))) {
-        distance = Math.min(distance, 0);
-        priority = 4;
-      } else priority = o.type === 'polygon' ? 3 : 2;
-      if (distance > (o.type === 'polygon' ? 12 : 10)) continue;
-    }
-    rank.push({ id: o.id, priority, distance, index: drawOrder.indexOf(o) });
-  }
-  rank.sort((a, b) => a.priority - b.priority || a.distance - b.distance || b.index - a.index);
-  const ids = rank.map((x) => x.id);
-  if (first) {
-    const at = ids.indexOf(first);
-    if (at > 0) ids.unshift(...ids.splice(at, 1));
-    else if (at < 0) ids.unshift(first);
-  }
-  return ids;
-}
-// Point in polygon on screen, by the even-odd rule: the polygons are drawn with their geodesic edges sampled.
-function pointInDrawnPolygon(p, pts) {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const a = pts[i],
-      b = pts[j];
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
-      inside = !inside;
-  }
-  return inside;
-}
-// The click's screen position in the canvas, and the object the picking rule gives there (null for empty canvas).
-function pickFromEvent(ev) {
-  invalidateCanvasSize();
-  const r = $('canvas').getBoundingClientRect(),
-    p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
-  return { id: pickAtScreenPoint(p), p };
-}
-function polygonVertexAtEvent(polygon, ev) {
-  invalidateCanvasSize();
-  const rect = $('canvas').getBoundingClientRect(),
-    p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
-  return pickCandidatesAtScreenPoint(p).find(
-    (id) => polygon?.parents.includes(id) && objectById(id)?.type === 'point'
-  );
-}
+
 function measureClick(ev) {
   reconcileMeasurementPicks();
   if (measureAnglePolygonId && measurePlan() === 'angle') {
@@ -22292,6 +22060,119 @@ function measureResult(o) {
     data: d,
   };
 }
+let interactionMessage = false;
+const IS_MAC_PLATFORM = (() => {
+  try {
+    const nav = globalThis.navigator || {},
+      platform = String(nav.userAgentData?.platform || nav.platform || nav.userAgent || 'Android');
+    return /Mac|iPhone|iPad/i.test(platform);
+  } catch (e) {
+    return false;
+  }
+})();
+function shortcutChord(input, mac) {
+  if (!mac) return String(input);
+  const parts = String(input).split('+'),
+    last = parts.pop(),
+    names = { Control: '⌃', Ctrl: '⌘', Cmd: '⌘', Alt: '⌥', Option: '⌥', Shift: '⇧', Command: '⌘' },
+    order = { Control: 1, Alt: 2, Option: 2, Shift: 3, Ctrl: 4, Cmd: 4, Command: 4 },
+    glyphs = [];
+  for (const part of parts) {
+    if (!names[part]) return String(input);
+    glyphs.push([order[part], names[part]]);
+  }
+  const key = last.replace(/^-?(drag|click)$/, '-$1').replace(/^-?wheel$/, '-scroll');
+  return (
+    glyphs
+      .sort((a, b) => a[0] - b[0])
+      .map((x) => x[1])
+      .join('') + key
+  );
+}
+function formatShortcut(input, mac = IS_MAC_PLATFORM) {
+  const text = String(input);
+  if (!mac) return text;
+  if (text === 'Ctrl+Shift+Z / Ctrl+Y' || text === 'Ctrl+Y' || text === 'Ctrl+Shift+Z')
+    return '⇧⌘Z';
+  if (text === 'Home') return 'Fn←';
+  return shortcutChord(text, true);
+}
+function shortcutText(text) {
+  if (!IS_MAC_PLATFORM) return String(text);
+  if (text === 'Ctrl+Shift+Z / Ctrl+Y') return '⇧⌘Z';
+  return String(text)
+    .replace(
+      /(?:Ctrl|Control|Cmd|Command|Alt|Option)(?:\+(?:Shift|Ctrl|Control|Cmd|Command|Alt|Option|-?(?:[A-Za-z0-9]+|\[|\])))+/g,
+      (x) => formatShortcut(x)
+    )
+    .replace(/\bAlt\b/g, '⌥');
+}
+function formatShortcutLabels(root = document) {
+  for (const el of root.querySelectorAll(
+    '[title],[aria-label],[data-description],[data-tip],[data-shortcut],.shortcut'
+  )) {
+    for (const attr of ['title', 'aria-label', 'data-description', 'data-tip', 'data-shortcut'])
+      if (el.hasAttribute(attr)) el.setAttribute(attr, shortcutText(el.getAttribute(attr)));
+    if (el.classList.contains('shortcut')) el.textContent = shortcutText(el.textContent);
+  }
+}
+function toolInstruction(text, error = false) {
+  text = shortcutText(text);
+  const host = $('toolInstruction');
+  if (!host) return;
+  host.textContent = String(text || '');
+  host.title = String(text || '');
+  host.classList.toggle('error', !!error);
+  host.dataset.error = error ? 'true' : 'false';
+  interactionMessage = true;
+}
+function passiveMessage(text) {
+  const host = $('message');
+  if (!host) return;
+  host.textContent = shortcutText(text);
+  host.classList.remove('error');
+}
+function statusHint(t) {
+  toolInstruction(t);
+}
+// New measurements follow the persistent figure-visibility default. They are selected in the Measurements tab.
+// The name is shown with the measurement annotation; the name toggle clears it.
+function addMeasurement(parents, mode, options = {}) {
+  const before = snapshot(),
+    ordered =
+      parents.length >= 3 &&
+      measureKind(
+        parents.map((id) => resolve(id)),
+        mode
+      ) === 'angle',
+    o = newObject('measure', {
+      parents,
+      mode,
+      show: appSettings.showNewMeasurements,
+      annotateName: true,
+      style: 'measurement',
+      ...(ordered ? { angleOrder: 'ccw' } : {}),
+      ...options,
+    }),
+    d = measureData(o);
+  if (d.kind === 'unsupported') {
+    state.objects = state.objects.filter((x) => x.id !== o.id);
+    message('Measured: this selection cannot be measured.', true);
+    schedule();
+    return null;
+  }
+  selected = new Set([o.id]);
+  commit(before);
+  showTab('measurements');
+  lastSelectionForTab = o.id;
+  message(measureText(o, d));
+  return o;
+}
+// The one picking rule for every tool that picks an object from a click: a point within the pick tolerance wins,
+// then the nearest curve (a hit stroke within reach, else the nearest drawn path), then a polygon's interior.
+// Picking from the pixels the browser reports is not enough — a point sits on top of its geodesics, and the DOM
+// target at a vertex is whichever path happens to be drawn last.
+
 function curveTangent(r, p) {
   if (r.geo) {
     const samples = H.sampleGeodesic(r.geo),
@@ -23130,31 +23011,6 @@ function svgStyle(o, theme = state.theme) {
   if (o.override) attrs['data-override'] = Object.keys(o.override).join(' ');
   return attrs;
 }
-function unicodeLabel(s) {
-  const greek = {
-    alpha: 'α',
-    beta: 'β',
-    gamma: 'γ',
-    delta: 'δ',
-    epsilon: 'ε',
-    theta: 'θ',
-    lambda: 'λ',
-    mu: 'μ',
-    pi: 'π',
-    rho: 'ρ',
-    sigma: 'σ',
-    tau: 'τ',
-    phi: 'φ',
-    omega: 'ω',
-  };
-  let t = s.replace(/^\$|\$$/g, '').replace(/\\([A-Za-z]+)/g, (_, n) => greek[n] || n);
-  const sub = '₀₁₂₃₄₅₆₇₈₉',
-    sup = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-  t = t
-    .replace(/_\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sub[+d]).join(''))
-    .replace(/\^\{?([0-9]+)\}?/g, (_, n) => [...n].map((d) => sup[+d]).join(''));
-  return t;
-}
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
 function render() {
@@ -23805,9 +23661,6 @@ function tilingUniqueSides(polys, model) {
     }
   return [...seen.values()];
 }
-function kmap(z) {
-  return H.klein(z);
-}
 function drawKleinChord(o, parent, a, b) {
   const sa = toScreen(a),
     sb = toScreen(b);
@@ -23815,18 +23668,6 @@ function drawKleinChord(o, parent, a, b) {
   el('path', { d, ...svgStyle(o), class: 'object', 'data-id': o.id }, parent);
   el('path', { d, class: 'hit', 'data-id': o.id }, parent);
   screenPaths.set(o.id, [[a, b]]);
-}
-function polyKleinPath(vertices) {
-  const pieces = [];
-  for (let i = 0; i < vertices.length; i++) {
-    const a = vertices[i],
-      b = vertices[(i + 1) % vertices.length],
-      sa = toScreen(a),
-      sb = toScreen(b);
-    pieces.push((i ? 'L' : 'M') + sa.x.toFixed(2) + ' ' + sa.y.toFixed(2));
-    pieces.push('L' + sb.x.toFixed(2) + ' ' + sb.y.toFixed(2));
-  }
-  return pieces.join(' ') + ' Z';
 }
 function curveMarkAt(points, f) {
   if (!points || points.length < 2) return null;
@@ -23983,15 +23824,6 @@ function katexRender(src, display) {
 // The TeX for each piece of content, in order: a $...$ piece is maths (its dollars are TeX-source syntax, KaTeX takes
 // the formula itself), everything else in text mode is text. The pieces are typeset separately and laid side by side,
 // which is how text-mode LaTeX takes maths: KaTeX does not switch on $ inside \text{...}.
-function textPieces(content, math) {
-  const s = String(content == null ? '' : content);
-  if (!s.trim()) return [];
-  if (math) return [s];
-  return s
-    .split(/(\$[^$]*\$)/)
-    .filter((p) => p !== '')
-    .map((p) => (/^\$[\s\S]*\$$/.test(p) ? { math: p.slice(1, -1) } : { text: p }));
-}
 // Display HTML for a piece of LaTeX source, laid out piece by piece: a $...$ piece is maths (its dollars are TeX
 // source syntax, KaTeX takes the formula itself), anything else is text mode text.
 
@@ -24054,109 +23886,6 @@ function applyKatex(host, opts) {
   mark.title = 'This LaTeX cannot be rendered: ' + warning;
   host.appendChild(mark);
   return warning;
-}
-// A standalone SVG that carries the rendering, with the fonts inlined once: for a <text> the clone can carry (the
-// SVG export is a clone of the canvas, and a <foreignObject> would hold no fonts when opened elsewhere).
-let katexSvgCss = null;
-function katexSvgDocument(html, display) {
-  if (katexSvgCss === null) {
-    const css = [];
-    for (const sheet of document.styleSheets) {
-      let rules = null;
-      try {
-        rules = sheet.cssRules;
-      } catch (e) {
-        continue;
-      }
-      for (const rule of rules) {
-        const t = rule.cssText || '';
-        if (t.startsWith('@font-face') || /\.katex/.test(rule.selectorText || '')) css.push(t);
-      }
-    }
-    katexSvgCss = css.join('\n');
-  }
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" class="katex-svg"><style>' +
-    katexSvgCss.replace(/&/g, '&amp;').replace(/</g, '&lt;') +
-    '</style><foreignObject x="0" y="0" width="100" height="100">' +
-    '<div xmlns="http://www.w3.org/1999/xhtml" style="display:inline-block;line-height:1.2;font-size:inherit">' +
-    html +
-    '</div></foreignObject></svg>'
-  );
-}
-// A line of text at a screen point, typeset with KaTeX: an <svg> at the point, a <text>' for the export clone.
-// anchor: start|middle|end (the horizontal alignment of the box at the point); baseline: the CSS baseline of the box.
-function addKatex(
-  o,
-  parent,
-  p,
-  content,
-  math,
-  { anchor = 'start', baseline = 'auto', color, fontPx } = {}
-) {
-  const s = toScreen(p);
-  if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) return null;
-  const src = textSource(content, math);
-  if (!src) return null;
-  const paint = fontPx ? null : objectPaint(o);
-  const ink = color || (paint ? paint.stroke : styleColor('main'));
-  const r = katexRender(src.tex, src.display);
-  const wrap = el(
-    'g',
-    { class: 'tex', 'data-id': o.id, 'data-label': '1', transform: `translate(${s.x} ${s.y})` },
-    parent
-  );
-  const cssAnchor = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
-  if (r.html) {
-    // the export carries the same rendering as an image of itself, and the text as its accessible name
-    const foreign = el(
-      'foreignObject',
-      { x: 0, y: 0, width: 1, height: 1, overflow: 'visible' },
-      wrap
-    );
-    const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    div.setAttribute(
-      'style',
-      `display:inline-block;line-height:1.2;font-size:${fontPx || 13}px;color:${ink};text-align:${cssAnchor};position:relative;top:${baseline === 'auto' ? '0' : 'calc(' + baseline + ' * 1em)'}`
-    );
-    div.innerHTML = r.html;
-    foreign.appendChild(div);
-    // measured after it is in the document: a second task is never needed, the layout is read synchronously
-    const box = div.getBoundingClientRect();
-    const left = anchor === 'middle' ? -box.width / 2 : anchor === 'end' ? -box.width : 0;
-    const top = baseline === 'auto' ? -box.height : baseline === 'central' ? 0 : null;
-    foreign.setAttribute('x', String(left));
-    foreign.setAttribute(
-      'y',
-      String(top == null ? (baseline === 'middle' ? -box.height / 2 : -box.height) : top)
-    );
-    foreign.setAttribute('width', String(box.width));
-    foreign.setAttribute('height', String(box.height));
-    wrap.dataset.box = `${left} ${top} ${box.width} ${box.height}`;
-  } else {
-    const t = el(
-      'text',
-      {
-        x: 0,
-        y: 0,
-        'text-anchor': anchor === 'middle' ? 'middle' : anchor === 'end' ? 'end' : 'start',
-        fill: ink,
-        'font-family': 'ui-monospace,Menlo,Consolas,monospace',
-        'font-size': fontPx || 13,
-      },
-      wrap
-    );
-    t.textContent = String(content);
-    const mark = el(
-      'text',
-      { x: 0, y: -4, fill: '#b3261e', 'font-size': 11, 'font-weight': '700', 'data-warn': '1' },
-      wrap
-    );
-    mark.textContent = ' !';
-    mark.dataset.warn = r.warning || '';
-    wrap.dataset.warn = r.warning || 'cannot render';
-  }
-  return wrap;
 }
 // One text object on the figure: typeset at its place, aligned the way it is set, with its box as the hit target.
 function drawTextObject(o, group, r) {
@@ -24386,66 +24115,6 @@ function addText(o, parent, p, text, measure = false, isObjectLabel = false) {
     );
   t.textContent = text;
 }
-function renderGrid(parent) {
-  if (state.grid === 'none') return;
-  const gridStep = objectNumber(state.gridStep);
-  if (!(gridStep > 0 && Number.isFinite(gridStep))) return;
-  const { w, h } = size();
-  if (state.grid === 'euclidean') {
-    const step = gridStep * state.view.scale;
-    if (step < 4) return;
-    const cx = w / 2 - state.view.cx * state.view.scale,
-      cy = h / 2 + state.view.cy * state.view.scale;
-    for (let x = cx % step; x < w; x += step)
-      el(
-        'line',
-        {
-          x1: x,
-          y1: 0,
-          x2: x,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-    for (let y = cy % step; y < h; y += step)
-      el(
-        'line',
-        {
-          x1: 0,
-          y1: y,
-          x2: w,
-          y2: h,
-          stroke: 'var(--line)',
-          'stroke-width': 0.6,
-          'data-grid': '1',
-        },
-        parent
-      );
-  } else {
-    const g = el(
-      'g',
-      {
-        stroke: 'var(--line)',
-        'stroke-width': 0.6,
-        fill: 'none',
-        'data-grid': '1',
-        'clip-path': 'url(#modelClip)',
-      },
-      parent
-    );
-    for (let k = 1; k < 16; k++) {
-      const r = H.hyperbolicCircle(H.C(), k * gridStep);
-      el('path', { d: pathD(H.sampleCircle(r.center, r.radius)) }, g);
-    }
-    for (let k = 0; k < 16; k++) {
-      const u = H.rot(H.C(1, 0), (k * Math.PI) / 16);
-      el('path', { d: pathD(H.sampleGeodesic(H.geodesicFromPoints(u, H.neg(u)))) }, g);
-    }
-  }
-}
 // ---- Exported text: typeset boxes leave the app as glyph runs, not as foreignObject (a viewer with neither KaTeX
 // nor the fonts still shows them). Each box is typeset off-screen once, its glyph positions are read from the DOM,
 // and written as <text> runs; the KaTeX font faces the runs use travel with the file, inlined as data URLs.
@@ -24652,10 +24321,6 @@ function schedule() {
 function syncUI() {
   document.documentElement.dataset.theme = state.theme;
   syncHeader();
-  $('gridSelect').value = state.grid;
-  $('gridStep').value = H.pretty(
-    typeof state.gridStep === 'number' ? numberExpr(state.gridStep) : state.gridStep
-  );
   updateSnapButton();
   $('angleSnap').value = H.pretty(
     typeof state.angleSnap === 'number' ? numberExpr(state.angleSnap) : state.angleSnap
@@ -25283,7 +24948,7 @@ function shapeSpec(z, ev) {
     return {
       type: 'tessellation',
       props: { parents: [], p, q, layers, extent, radius },
-      message: () => tesselationMessage(p, q, layers),
+      message: () => tessellationMessage(p, q, layers),
     };
   }
   if ((tool === 'tiling' && tilingMode === 'triangleTiling') || tool === 'triangleTiling') {
@@ -25326,32 +24991,13 @@ function shapeSpec(z, ev) {
     const opts = domainOptionValues();
     return {
       type: 'fundamental',
-      props: {
-        parents: [],
-        preset: opts.preset,
-        kind: opts.kind,
-        layers: opts.layers,
-        sideLabels: opts.labels,
-        sideNumbers: domainSourceSideNumbers(opts),
-        genus: opts.genus,
-        regularPreset: opts.regularPreset,
-        triangleFamily: opts.triangleFamily || null,
-        triangleId: opts.triangleId,
-        triangleCentre: opts.triangleCentre,
-        arrowClass: opts.arrowClass,
-        orientation: opts.orientation,
-        p: opts.p,
-        q: opts.q,
-        r: opts.r,
-        generators: opts.saved,
-        style: 'construction',
-      },
+      props: fundamentalPropsFromOptions(opts),
       message: (o) => resolve(o.id).validation?.text || 'Domain placed.',
     };
   }
   return null;
 }
-function tesselationMessage(p, q, layers) {
+function tessellationMessage(p, q, layers) {
   const extent = $('tessExtent').value,
     radius = tilingModeInputNumber('tess'),
     t = cachedRegularTiling(
@@ -26765,6 +26411,17 @@ function cachedTriangleTiling(p, q, r, layers, extent = 'coronas', radius = DEFA
       )
   );
 }
+function triangleTilingFromInputs() {
+  return cachedTriangleTiling(
+    tilingInputNumber('triP'),
+    tilingInputNumber('triQ'),
+    tilingInputNumber('triR'),
+    tilingInputNumber('triLayers'),
+    $('triExtent').value,
+    tilingModeInputNumber('tri')
+  );
+}
+
 function finishOneShotBuilder(o) {
   if (!o || !objectById(o.id)) return;
   if (!['tiling', 'coordinateGrid', 'fundamental'].includes(tool)) return;
@@ -26814,14 +26471,7 @@ function updateTilingOptions() {
     tilingCount('tessCount', e.message, true);
   }
   try {
-    const t = cachedTriangleTiling(
-      tilingInputNumber('triP'),
-      tilingInputNumber('triQ'),
-      tilingInputNumber('triR'),
-      tilingInputNumber('triLayers'),
-      $('triExtent').value,
-      tilingModeInputNumber('tri')
-    );
+    const t = triangleTilingFromInputs();
     tilingCount(
       'triCount',
       t.triangles.length.toLocaleString() +
@@ -27684,7 +27334,6 @@ function gtriLabelLayout(o, d, tex) {
 function gtriLabelPlacement(o, d, tex) {
   return gtriLabelLayout(o, d, tex)?.positions[o.partKey] || null;
 }
-
 function labelDisplay(o) {
   const specific = o && o.valueDisplay;
   return specific === 'decimal' || specific === 'exact'
@@ -27747,11 +27396,6 @@ function measureText(o, d, decimals = state.decimals) {
     : `${measurementName(d.kind, d.labels)} = ${annotationText(null, d.kind, d.value, decimals, null, state.angleUnit, labelDisplay(o)).text}`;
 }
 // An exact value as LaTeX maths when it is exact, else a decimal; π/3 and ∞ use the maths font too.
-function texExact(v, decimals = state.decimals) {
-  if (!Number.isFinite(v)) return v === Infinity ? '$\\infty$' : String(v);
-  const t = exactTex(v, decimals);
-  return exactValue(v) ? (t === 'π' ? '$\\pi$' : '$' + t + '$') : t;
-}
 // What a measurement calls a parent: a point's label, else a short name (g1, g2, P1, ...) from a stable list of
 // the scene's non-point objects, in creation order. Hidden helpers describe the defining object instead.
 function polygonVertexForMeasurement(measurement) {
@@ -29068,14 +28712,6 @@ function textSubmenu() {
     },
   ];
 }
-// A one-line prompt, through window.prompt when it is there: returns the new value, or null for cancel/no answer.
-function askText(title, value) {
-  try {
-    return window.prompt(title, value);
-  } catch (e) {
-    return null;
-  }
-}
 function field(parent, label, value, onchange, placeholder = '') {
   const lab = document.createElement('label');
   lab.textContent = label;
@@ -30191,6 +29827,9 @@ function groupDomainInspector(root, o, wordValue = 'a b A B') {
   axis.onclick = () => createAxisObject(o.id, word.value);
   root.appendChild(axis);
 }
+// Lift one period of a quotient matrix axis to the disk: from the axis foot nearest the
+// origin to its image under the matrix. Validate that the matrix preserves the source axis
+// and that the lifted piece has the stated trace length.
 function matrixAxisLiftResult(o, source) {
   // If the axis is a train of domain sides/vertices, there need not be an unambiguous
   // side-following walk. Show one exact finite lift of its known period instead of
@@ -30243,6 +29882,9 @@ function systoleDomainAlignment(domain, data) {
   );
   return aligned ? ISO.rotation(H.C(), angle) : ISO.identity();
 }
+// Align each candidate quotient axis into the current Dirichlet domain and test whether it
+// lifts to this side's geodesic. A match returns that side as one wrapped-geodesic piece;
+// createSystoles searches the candidates generated from the surface's side pairings.
 function sideSystole(domainId, alignment, candidates, side) {
   const domain = resolve(domainId),
     a = domain.domain[side],
@@ -31301,19 +30943,6 @@ function updateInspector() {
   }
   root.appendChild(info);
 }
-// Shift-click adds to, or removes from, the selection; a plain click replaces it.
-function clickSelection(ev, id) {
-  if (id && ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
-    const units = selectionUnits([id], !ev.altKey),
-      whole = units.every((id) => selected.has(id));
-    const next = new Set(selected);
-    for (const id of units) whole ? next.delete(id) : next.add(id);
-    selected = next;
-    schedule();
-    return true;
-  }
-  return false;
-}
 // Stacking operates on drawing units, not dependency order. Other layers and saved isometries stay in place.
 function stackingDrawable(o) {
   return !['group', 'gtri', 'isometry'].includes(o.type);
@@ -31692,86 +31321,6 @@ function trimGeodesicToPoint(geoId, pointId, which) {
   commit(before);
   return s;
 }
-function contextCanCentre() {
-  const ids = contextIds();
-  return ids.length > 0 && !!centreTarget(ids);
-}
-function contextHasSavedIsometries() {
-  return (
-    state.objects.some((o) => o.type === 'isometry') && applySourceIds(contextIds()).length > 0
-  );
-}
-function makeContextStyleItems() {
-  const style = [
-      { header: 'Apply style' },
-      ...STYLE_KEYS.map((k) => ({ label: k, action: () => setStyleName(contextIds(), k) })),
-      { header: 'Preset' },
-      ...PRESET_NAMES.map((n) => ({
-        label: STYLE_PRESETS[n].label,
-        action: () => {
-          const b = snapshot();
-          state.styles = clonePreset(n);
-          commit(b);
-          renderStyles();
-        },
-      })),
-    ],
-    curveTypes = [
-      'geodesic',
-      'segment',
-      'ray',
-      'arc',
-      'circle',
-      'hypercycle',
-      'horocycle',
-      'polygon',
-      'commonPerp',
-    ],
-    targets = contextIds().map(objectById);
-  if (
-    targets.every(
-      (o) =>
-        curveTypes.includes(o.type) || (o.type === 'image' && curveTypes.includes(o.sourceType))
-    )
-  )
-    style.push(
-      { header: 'Arrows' },
-      ...ARROW_MODES.map((v) => ({
-        id: 'arrows-' + v,
-        label: v === 'middle2' ? 'middle ×2' : v,
-        action: () => setOverride(contextIds(), 'arrows', v),
-      }))
-    );
-  if (
-    targets.every(
-      (o) =>
-        ['segment', 'arc', 'polygon'].includes(o.type) ||
-        (o.type === 'image' && ['segment', 'arc', 'polygon'].includes(o.sourceType))
-    )
-  )
-    style.push(
-      { header: 'Ticks' },
-      ...TICK_COUNTS.map((v) => ({
-        id: 'ticks-' + v,
-        label: v ? String(v) : 'none',
-        action: () => setOverride(contextIds(), 'ticks', v),
-      }))
-    );
-  if (targets.every((o) => o.type === 'measure' && measureData(o).kind === 'angle'))
-    style.push(
-      { header: 'Angle marks' },
-      ...ANGLE_MARK_MODES.map((v) => ({
-        id: 'marks-' + v,
-        label: v,
-        action: () => setOverride(contextIds(), 'marks', v),
-      }))
-    );
-  style.push(
-    { header: 'Reset' },
-    { id: 'reset-all', label: 'Reset all overrides', action: () => resetAllOverrides(contextIds()) }
-  );
-  return style;
-}
 function coronaTargets() {
   const objects = contextIds().map((id) => {
     const o = objectById(id);
@@ -31921,6 +31470,87 @@ function setContextTilingExtent(extent) {
   coronaMenuSnapshot = null;
   commit(before);
 }
+function contextCanCentre() {
+  const ids = contextIds();
+  return ids.length > 0 && !!centreTarget(ids);
+}
+function contextHasSavedIsometries() {
+  return (
+    state.objects.some((o) => o.type === 'isometry') && applySourceIds(contextIds()).length > 0
+  );
+}
+function makeContextStyleItems() {
+  const style = [
+      { header: 'Apply style' },
+      ...STYLE_KEYS.map((k) => ({ label: k, action: () => setStyleName(contextIds(), k) })),
+      { header: 'Preset' },
+      ...PRESET_NAMES.map((n) => ({
+        label: STYLE_PRESETS[n].label,
+        action: () => {
+          const b = snapshot();
+          state.styles = clonePreset(n);
+          commit(b);
+          renderStyles();
+        },
+      })),
+    ],
+    curveTypes = [
+      'geodesic',
+      'segment',
+      'ray',
+      'arc',
+      'circle',
+      'hypercycle',
+      'horocycle',
+      'polygon',
+      'commonPerp',
+    ],
+    targets = contextIds().map(objectById);
+  if (
+    targets.every(
+      (o) =>
+        curveTypes.includes(o.type) || (o.type === 'image' && curveTypes.includes(o.sourceType))
+    )
+  )
+    style.push(
+      { header: 'Arrows' },
+      ...ARROW_MODES.map((v) => ({
+        id: 'arrows-' + v,
+        label: v === 'middle2' ? 'middle ×2' : v,
+        action: () => setOverride(contextIds(), 'arrows', v),
+      }))
+    );
+  if (
+    targets.every(
+      (o) =>
+        ['segment', 'arc', 'polygon'].includes(o.type) ||
+        (o.type === 'image' && ['segment', 'arc', 'polygon'].includes(o.sourceType))
+    )
+  )
+    style.push(
+      { header: 'Ticks' },
+      ...TICK_COUNTS.map((v) => ({
+        id: 'ticks-' + v,
+        label: v ? String(v) : 'none',
+        action: () => setOverride(contextIds(), 'ticks', v),
+      }))
+    );
+  if (targets.every((o) => o.type === 'measure' && measureData(o).kind === 'angle'))
+    style.push(
+      { header: 'Angle marks' },
+      ...ANGLE_MARK_MODES.map((v) => ({
+        id: 'marks-' + v,
+        label: v,
+        action: () => setOverride(contextIds(), 'marks', v),
+      }))
+    );
+  style.push(
+    { header: 'Reset' },
+    { id: 'reset-all', label: 'Reset all overrides', action: () => resetAllOverrides(contextIds()) }
+  );
+  return style;
+}
+
 const CONTEXT_ITEMS = [
   () => coordinateGridContextItem(),
   {
@@ -32647,10 +32277,8 @@ function openCanvasContextMenu(ev) {
 }
 let polyCursor = null,
   lastTranslationAxisId = null;
-let measureCycle = { sig: null, i: 0 };
 let pendingSegment = null;
 let rightPress = false;
-let contextAnchor = null;
 function segmentDistance(p, a, b) {
   const dx = b.x - a.x,
     dy = b.y - a.y,
@@ -32827,18 +32455,6 @@ function snapPoint(z, exclude = null, disable = false) {
     best = H.unit(z);
     on = 'boundary';
   }
-  if (state.grid === 'euclidean') {
-    const step = objectNumber(state.gridStep),
-      q = modelPoint(best),
-      rounded = H.C(Math.round(q.x / step) * step, Math.round(q.y / step) * step),
-      candidate =
-        state.view.model === 'disk'
-          ? rounded
-          : state.view.model === 'band'
-            ? H.fromBand(rounded)
-            : H.fromUhp(rounded);
-    if (H.abs(H.sub(candidate, z)) < bd) best = candidate;
-  }
   return { z: best, on };
 }
 function segmentIntersection(a, b, c, d) {
@@ -32847,14 +32463,6 @@ function segmentIntersection(a, b, c, d) {
   const t = H.cross(H.sub(c, a), H.sub(d, c)) / den,
     u = H.cross(H.sub(c, a), H.sub(b, a)) / den;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? H.lerp(a, b, t) : null;
-}
-function createPointAt(z, ideal = false) {
-  return newObject('point', {
-    x: numberExpr(z.x),
-    y: numberExpr(z.y),
-    ideal: ideal || Math.abs(H.abs(z) - 1) < 1e-6,
-    parents: [],
-  });
 }
 function helperPointProps() {
   // Only creations through this helper are affected by the setting. Saved scenes
@@ -32946,12 +32554,6 @@ function ensurePoint(ev, z, commitNow = true) {
 function isPlaceholderLabel(o) {
   return !!o.label && new RegExp('^' + o.type[0].toUpperCase() + '\\d+$').test(o.label);
 }
-function uniquePlaceholder(prefix) {
-  let name = prefix,
-    i = 2;
-  while (state.objects.some((x) => x.label === name)) name = prefix + i++;
-  return name;
-}
 function constructPoint(z, ideal = false, commitNow = true, helper = false) {
   const before = snapshot();
   const others = state.objects
@@ -33026,6 +32628,178 @@ function consumeQuantity() {
   $('quantity').value = '';
   $('quantityInfo').textContent =
     'Used by circle, distance, angle, hypercycle and horocycle tools.';
+}
+
+function pickAtScreenPoint(p) {
+  const tol = 10,
+    tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
+    ids = objectsInDrawOrder()
+      .filter(
+        (o) =>
+          (o.visible || figurePointEditActiveFor(o) || helperPointHandleActiveFor(o)) &&
+          layerOK(o) &&
+          !layerLocked(o)
+      )
+      .map((o) => o.id);
+  let pointId = null,
+    pd = tolPoint;
+  for (const id of ids) {
+    const o = objectById(id);
+    if (!o || o.type !== 'point') continue;
+    const r = resolve(id);
+    if (!r || !r.point) continue;
+    const s = toScreen(r.point);
+    if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
+    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    if (d < pd) {
+      pd = d;
+      pointId = id;
+    }
+  }
+  if (pointId) return pointId;
+  // path coordinates round to .001, so a point on the exact edge of its own box needs a little slack
+  // a text object's box beats the curves under it (a label on a geodesic must be clickable)
+  for (const id of ids.slice().reverse()) {
+    const o = objectById(id);
+    if (!o || o.type !== 'text') continue;
+    const r = resolve(id);
+    if (!r || !r.point) continue;
+    const rect = textBoxScreen(o);
+    if (
+      rect &&
+      p.x >= rect.x - 2 &&
+      p.x <= rect.x + rect.w + 2 &&
+      p.y >= rect.y - 2 &&
+      p.y <= rect.y + rect.h + 2
+    )
+      return id;
+  }
+  // the nearest curve by its drawn path, polygons excluded: their edge is an alternative to their interior, below
+  let curveId = null,
+    cd = tol;
+  const order = ids.slice().reverse(); // topmost first: a later object is drawn over an earlier one
+  for (const id of order) {
+    const o = objectById(id);
+    if (!o || o.type === 'polygon') continue;
+    for (const branch of screenPaths.get(id) || [])
+      for (let k = 1; k < branch.length; k++) {
+        const a = toScreen(branch[k - 1]),
+          b = toScreen(branch[k]);
+        if (!Number.isFinite(a.x) || !Number.isFinite(b.x)) continue;
+        const d = segmentDistance(p, a, b);
+        if (d < cd) {
+          cd = d;
+          curveId = id;
+        }
+      }
+  }
+  if (curveId) return curveId;
+  // a polygon edge within reach, then its interior
+  let polyId = null,
+    bd = 12;
+  for (const id of order) {
+    const o = objectById(id);
+    if (!o || o.type !== 'polygon') continue;
+    for (const branch of screenPaths.get(id) || [])
+      for (let k = 1; k < branch.length; k++) {
+        const a = toScreen(branch[k - 1]),
+          b = toScreen(branch[k]);
+        if (!Number.isFinite(a.x) || !Number.isFinite(b.x)) continue;
+        const d = segmentDistance(p, a, b);
+        if (d < bd) {
+          bd = d;
+          polyId = id;
+        }
+      }
+  }
+  if (polyId) return polyId;
+  for (const id of order) {
+    const o = objectById(id);
+    if (!o || o.type !== 'polygon') continue;
+    const r = resolve(id);
+    if (!r || !r.points) continue;
+    if (pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+  }
+  return null;
+}
+// Every pickable overlap, in click priority order. Space/Tab rotates this list without moving the pointer.
+function pickCandidatesAtScreenPoint(p) {
+  const first = pickAtScreenPoint(p),
+    tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
+    rank = [],
+    drawOrder = objectsInDrawOrder();
+  for (const o of drawOrder) {
+    if (
+      (!o.visible && !figurePointEditActiveFor(o) && !helperPointHandleActiveFor(o)) ||
+      !layerOK(o) ||
+      layerLocked(o)
+    )
+      continue;
+    const r = resolve(o.id);
+    if (!r) continue;
+    let priority = 3,
+      distance = Infinity;
+    if (o.type === 'point' && r.point) {
+      const q = toScreen(r.point);
+      distance = Math.hypot(q.x - p.x, q.y - p.y);
+      priority = 0;
+      if (distance > tolPoint) continue;
+    } else if (o.type === 'text') {
+      const b = textBoxScreen(o);
+      if (!b || p.x < b.x - 2 || p.x > b.x + b.w + 2 || p.y < b.y - 2 || p.y > b.y + b.h + 2)
+        continue;
+      distance = 0;
+      priority = 1;
+    } else {
+      for (const branch of screenPaths.get(o.id) || [])
+        for (let k = 1; k < branch.length; k++) {
+          const a = toScreen(branch[k - 1]),
+            b = toScreen(branch[k]);
+          if (Number.isFinite(a.x) && Number.isFinite(b.x))
+            distance = Math.min(distance, segmentDistance(p, a, b));
+        }
+      if (o.type === 'polygon' && r.points && pointInDrawnPolygon(p, r.points.map(toScreen))) {
+        distance = Math.min(distance, 0);
+        priority = 4;
+      } else priority = o.type === 'polygon' ? 3 : 2;
+      if (distance > (o.type === 'polygon' ? 12 : 10)) continue;
+    }
+    rank.push({ id: o.id, priority, distance, index: drawOrder.indexOf(o) });
+  }
+  rank.sort((a, b) => a.priority - b.priority || a.distance - b.distance || b.index - a.index);
+  const ids = rank.map((x) => x.id);
+  if (first) {
+    const at = ids.indexOf(first);
+    if (at > 0) ids.unshift(...ids.splice(at, 1));
+    else if (at < 0) ids.unshift(first);
+  }
+  return ids;
+}
+// Point in polygon on screen, by the even-odd rule: the polygons are drawn with their geodesic edges sampled.
+function pointInDrawnPolygon(p, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i],
+      b = pts[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+// The click's screen position in the canvas, and the object the picking rule gives there (null for empty canvas).
+function pickFromEvent(ev) {
+  invalidateCanvasSize();
+  const r = $('canvas').getBoundingClientRect(),
+    p = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  return { id: pickAtScreenPoint(p), p };
+}
+function polygonVertexAtEvent(polygon, ev) {
+  invalidateCanvasSize();
+  const rect = $('canvas').getBoundingClientRect(),
+    p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  return pickCandidatesAtScreenPoint(p).find(
+    (id) => polygon?.parents.includes(id) && objectById(id)?.type === 'point'
+  );
 }
 function constructionClick(ev) {
   const objectsBeforeAction = state.objects.length;
@@ -33348,14 +33122,7 @@ function constructionClick(ev) {
           ),
           layers = H.parseExpr($('triLayers').value);
         try {
-          const t = cachedTriangleTiling(
-            tilingInputNumber('triP'),
-            tilingInputNumber('triQ'),
-            tilingInputNumber('triR'),
-            tilingInputNumber('triLayers'),
-            $('triExtent').value,
-            tilingModeInputNumber('tri')
-          );
+          const t = triangleTilingFromInputs();
           addObject('triangleTiling', {
             parents: [],
             p,
@@ -33450,26 +33217,7 @@ function constructionClick(ev) {
       case 'fundamental': {
         const opts = domainOptionValues();
         if (opts.preset !== 'custom') {
-          const made = addObject('fundamental', {
-            parents: [],
-            preset: opts.preset,
-            kind: opts.kind,
-            layers: opts.layers,
-            sideLabels: opts.labels,
-            sideNumbers: domainSourceSideNumbers(opts),
-            genus: opts.genus,
-            regularPreset: opts.regularPreset,
-            triangleFamily: opts.triangleFamily || null,
-            triangleId: opts.triangleId,
-            triangleCentre: opts.triangleCentre,
-            arrowClass: opts.arrowClass,
-            orientation: opts.orientation,
-            p: opts.p,
-            q: opts.q,
-            r: opts.r,
-            generators: opts.saved,
-            style: 'construction',
-          });
+          const made = addObject('fundamental', fundamentalPropsFromOptions(opts));
           if (!made) break;
           const r = resolve(made.id);
           message(r.validation?.text || 'Domain placed.');
@@ -34637,8 +34385,6 @@ const EXPORT_QUANTITY_KEYS = [
   'figureSize',
 ];
 function validateSceneForExport() {
-  if (state.gridStep !== undefined && state.gridStep !== null)
-    validateScalarInput(state.gridStep, 'Grid spacing');
   for (const o of state.objects) {
     for (const key of EXPORT_QUANTITY_KEYS)
       if (o[key] !== undefined && o[key] !== null) validateScalarInput(o[key], isoObjectName(o));
@@ -35173,10 +34919,8 @@ function refreshScreenTextBoxes() {
   if (!layer) return;
   layoutLabelLayer();
 }
-function exportSvgSkeleton() {
-  refreshScreenTextBoxes();
-  const M = (z) => toScreen(z),
-    items = exportItems(true);
+function svgLabelAndTextItems(M) {
+  const items = [];
   for (const o of objectsInDrawOrder()) {
     if (
       !o.visible ||
@@ -35201,6 +34945,14 @@ function exportSvgSkeleton() {
     const it = textItem(o, state.view.model, M, null);
     if (it) texts.push(it);
   }
+  return { items, texts };
+}
+function exportSvgSkeleton() {
+  refreshScreenTextBoxes();
+  const M = (z) => toScreen(z),
+    items = exportItems(true);
+  const { items: labelItems, texts } = svgLabelAndTextItems(M);
+  items.push(...labelItems);
   const boxItems = texts.concat(items.filter((i) => i.kind === 'text' || i.annotation)),
     clone = $('canvas').cloneNode(true);
   flattenTextBoxes(clone, boxItems);
@@ -35277,37 +35029,14 @@ function resolveExportCssColours(clone) {
   for (const style of clone.querySelectorAll('style'))
     style.textContent = resolve(style.textContent);
 }
-function exportSVG() {
+function exportSVG(background = exportPrefs.svgBackground || 'transparent') {
   render();
   refreshScreenTextBoxes();
   // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
   const M = (z) => toScreen(z);
   const items = exportItems(true);
-  for (const o of objectsInDrawOrder()) {
-    if (
-      !o.visible ||
-      !layerOK(o) ||
-      o.type === 'measure' ||
-      o.sourceType === 'measure' ||
-      o.type === 'gtri' ||
-      o.type === 'isometry' ||
-      o.type === 'tessellation' ||
-      !o.label ||
-      !objectPaint(o).labelVisible
-    )
-      continue;
-    const r = resolve(o.id);
-    if (!r || r.kind === 'error') continue;
-    const it = labelItem(o, r, state.view.model, M);
-    if (it) items.push(it);
-  }
-  // text objects are added here, not by exportItems, so the SVG gets their boxes in the page's pixels
-  const texts = [];
-  for (const o of objectsInDrawOrder()) {
-    if (!o.visible || !layerOK(o) || o.type !== 'text') continue;
-    const it = textItem(o, state.view.model, M, null);
-    if (it) texts.push(it);
-  }
+  const { items: labelItems, texts } = svgLabelAndTextItems(M);
+  items.push(...labelItems);
   const boxItems = texts.concat(items.filter((i) => i.kind === 'text' || i.annotation));
   const clone = $('canvas').cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -35371,6 +35100,22 @@ function exportSVG() {
     clone.setAttribute('width', w);
     clone.setAttribute('height', h);
     clone.dataset.cropped = 'true';
+  }
+  if (background === 'white') {
+    const [x, y, width, height] = clone.getAttribute('viewBox').split(/\s+/).map(Number),
+      rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    for (const [name, value] of Object.entries({
+      x,
+      y,
+      width,
+      height,
+      fill: '#ffffff',
+      'data-export-background': '1',
+    }))
+      rect.setAttribute(name, String(value));
+    const defs = clone.querySelector('defs');
+    if (defs) defs.after(rect);
+    else clone.prepend(rect);
   }
   clone.setAttribute('data-generator', HYPERFIG_VERSION_LABEL);
   const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
@@ -35489,7 +35234,7 @@ async function exportPNG(scale = 1, background = 'transparent') {
   if (![1, 2, 4].includes(scale)) throw Error('PNG scale must be 1, 2 or 4');
   if (!['transparent', 'white'].includes(background))
     throw Error('PNG background must be transparent or white');
-  const source = exportSVG(),
+  const source = exportSVG('transparent'),
     url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
@@ -35583,6 +35328,7 @@ let exportPrefs = {
   boundary: appSettings.export.boundary,
   margin: appSettings.export.margin,
   svgMarginPx: appSettings.export.svgMarginPx,
+  svgBackground: appSettings.export.svgBackground || 'transparent',
 };
 try {
   const saved = JSON.parse(localStorage.getItem(EXPORT_PREFS_KEY) || 'null');
@@ -35590,7 +35336,9 @@ try {
 } catch (e) {}
 function saveExportPrefs() {
   try {
-    localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(exportPrefs));
+    const saved = { ...exportPrefs };
+    if (saved.svgBackground === 'transparent') delete saved.svgBackground;
+    localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(saved));
   } catch (e) {}
 }
 const TIKZ_PREFS_KEY = 'hyperfig.tikzExport';
@@ -35641,7 +35389,9 @@ function applyGlobalExportDefaults() {
     boundary: appSettings.export.boundary,
     margin: appSettings.export.margin,
     svgMarginPx: appSettings.export.svgMarginPx,
+    svgBackground: appSettings.export.svgBackground || 'transparent',
   };
+  $('svgBackground').value = exportPrefs.svgBackground;
   saveExportPrefs();
   try {
     localStorage.setItem(TIKZ_PREFS_KEY, JSON.stringify(tikzPrefs));
@@ -35753,12 +35503,14 @@ function loadScene(text) {
   activeFileName = null;
   hideAutosaveBanner();
   const data = JSON.parse(text);
+  delete data.grid;
+  delete data.gridStep;
   if (data.version !== 1 || !Array.isArray(data.objects)) throw Error('Not a HyperFig v1 scene');
   if (data.format !== undefined) data.format = 'HyperFig';
   if (data.app !== undefined) data.app = 'HyperFig';
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
-  // Round 129: old geodesics used constructor endpoint order, which points opposite P→Q.
+  // Old geodesics used constructor endpoint order, which points opposite P→Q.
   // Preserve every legacy signed result while making the loaded objects explicitly forward.
   if (!data.orientedGeodesics) {
     const negate = (expr) => ({ k: 'op', op: '*', l: H.Num(-1), r: expr });
@@ -35827,226 +35579,7 @@ function loadScene(text) {
   schedule();
   passiveMessage('Scene loaded.');
 }
-// Tool options fold away when a narrow window needs the room; the state is remembered for the session.
-let toolOptionsOpen = true;
-function setToolOptionsOpen(open) {
-  toolOptionsOpen = !!open;
-  const body = $('toolOptionsBody'),
-    btn = $('toolOptionsFold');
-  if (body) body.hidden = !toolOptionsOpen;
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(toolOptionsOpen));
-    btn.textContent = (toolOptionsOpen ? '▾ ' : '▸ ') + 'Tool options';
-  }
-}
-let isometrySelection = [];
-function isoOptionsFor(mode) {
-  if (['reflect', 'translate', 'glide'].includes(mode))
-    return state.objects.filter((o) => o.type === 'geodesic');
-  if (mode === 'parabolic') return state.objects.filter((o) => o.type === 'point' && o.ideal);
-  if (mode === 'inverse' || mode === 'compose')
-    return state.objects.filter((o) => o.type === 'isometry');
-  return state.objects.filter((o) => o.type === 'point');
-}
-function isoObjectName(o) {
-  if (o.groupId) {
-    const c = objectById(o.groupId),
-      names = {
-        g0: 'side a',
-        g1: 'side b',
-        g2: 'side c',
-        side0: 'side a',
-        side1: 'side b',
-        side2: 'side c',
-        perp0: 'α common perpendicular',
-        perp1: 'β common perpendicular',
-        perp2: 'γ common perpendicular',
-        'perp-side0': 'α common perpendicular',
-        'perp-side1': 'β common perpendicular',
-        'perp-side2': 'γ common perpendicular',
-      };
-    if (c) return (names[o.partKey] || o.partKey) + ' of ' + c.internal + ' generalized triangle';
-  }
-  if (o.label) return o.label;
-  if (o.type === 'geodesic') {
-    const pts = o.parents
-      .map((id) => objectById(id))
-      .filter((x) => x && x.type === 'point')
-      .map((x) => x.label)
-      .filter(Boolean);
-    if (pts.length === 2) return `geodesic through ${pts[0]} and ${pts[1]}`;
-  }
-  return o.type + ' ' + o.id;
-}
-let isoReferenceId = null,
-  isoCanvasPick = null;
-function isoPreview(id) {
-  isoReferenceId = id;
-  schedule();
-}
-function startIsoCanvasPick(index) {
-  isoCanvasPick = { index, mode: $('isoMode').value };
-  $('isometryDialog').close();
-  message(
-    `Click a ${$('isoMode').value === 'pair' ? ['source A', 'source B', 'target A′', 'target B′'][index] : 'reference'} on the canvas. Escape cancels.`
-  );
-}
-function isoCanvasPointer(ev) {
-  if (isoCanvasPick === null) return false;
-  ev.preventDefault();
-  ev.stopImmediatePropagation();
-  const id = pickAtScreenPoint(pointerPos(ev)),
-    options = isoOptionsFor(isoCanvasPick.mode);
-  if (!options.some((o) => o.id === id)) {
-    message(
-      'That is not a valid reference for this definition; choose another object or press Escape.',
-      true
-    );
-    return true;
-  }
-  $('isoRef' + isoCanvasPick.index).value = id;
-  isoPreview(id);
-  isoCanvasPick = null;
-  $('isometryDialog').showModal();
-  return true;
-}
-function refreshIsoDefinition() {
-  const mode = $('isoMode').value,
-    count =
-      mode === 'pair'
-        ? 4
-        : ['reflect', 'rotate', 'translate', 'glide', 'parabolic', 'inverse'].includes(mode)
-          ? 1
-          : 0,
-    host = $('isoReferences');
-  host.replaceChildren();
-  for (let i = 0; i < count; i++) {
-    const lab = document.createElement('label'),
-      select = document.createElement('select');
-    select.id = 'isoRef' + i;
-    lab.textContent =
-      mode === 'pair'
-        ? ['A', 'B', 'A′', 'B′'][i]
-        : mode === 'rotate' || mode === 'parabolic'
-          ? 'Point'
-          : 'Reference';
-    for (const o of isoOptionsFor(mode)) {
-      const op = document.createElement('option');
-      op.value = o.id;
-      op.textContent = isoObjectName(o);
-      op.title = op.textContent;
-      select.appendChild(op);
-    }
-    select.onfocus = select.onchange = () => isoPreview(select.value);
-    lab.onmouseenter = () => isoPreview(select.value);
-    const pick = document.createElement('button');
-    pick.type = 'button';
-    pick.textContent = 'Pick on canvas';
-    pick.title = 'Choose this reference by clicking an object on the canvas';
-    pick.onclick = () => startIsoCanvasPick(i);
-    lab.append(select, pick);
-    host.appendChild(lab);
-  }
-  if (count) isoPreview($('isoRef0').value);
-  $('isoParamRow').hidden = ['reflect', 'pair', 'compose', 'inverse', 'matrix'].includes(mode);
-  $('isoParamLabel').textContent =
-    mode === 'rotate' ? 'Angle (radians or degrees)' : 'Signed length / t';
-  $('isoReflectedRow').hidden = !['pair', 'matrix'].includes(mode);
-  $('isoMatrix').hidden = mode !== 'matrix';
-  const components = $('isoComponents');
-  components.replaceChildren();
-  if (mode === 'compose') {
-    const title = document.createElement('strong');
-    title.textContent = 'Components (selection order is composition order)';
-    components.appendChild(title);
-    for (const o of state.objects)
-      if (o.type === 'isometry') {
-        const lab = document.createElement('label');
-        lab.className = 'row';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.value = o.id;
-        cb.className = 'iso-component';
-        lab.onmouseenter = () => isoPreview(o.id);
-        lab.append(cb, document.createTextNode(isoObjectName(o)));
-        components.appendChild(lab);
-      }
-  }
-}
-function openIsometryDialog() {
-  setTool('applyIsometry');
-  return true;
-}
-function createInlineIsometry() {
-  const mode = $('isoMode').value,
-    parents = Array.from(
-      {
-        length:
-          mode === 'pair'
-            ? 4
-            : ['reflect', 'rotate', 'translate', 'glide', 'parabolic', 'inverse'].includes(mode)
-              ? 1
-              : 0,
-      },
-      (_, i) => $('isoRef' + i)?.value
-    ).filter(Boolean),
-    label =
-      $('isoName').value.trim() ||
-      `${ISOMETRY_TYPES[mode]} ${state.objects.filter((o) => o.type === 'isometry').length + 1}`,
-    props = { mode, parents, label };
-  if (mode === 'rotate') props.angle = parseAngleExpr($('isoParam').value);
-  else if (['translate', 'glide'].includes(mode)) props.distance = H.parseExpr($('isoParam').value);
-  else if (mode === 'parabolic') props.t = H.parseExpr($('isoParam').value);
-  props.reflected = $('isoReflected').checked;
-  if (mode === 'compose')
-    props.components = [...document.querySelectorAll('.iso-component:checked')].map((x) => x.value);
-  if (mode === 'compose' && !props.components.length)
-    throw Error('Select at least one isometry to compose');
-  if (mode === 'matrix')
-    props.matrix = [
-      ['isoM00', 'isoM01'],
-      ['isoM10', 'isoM11'],
-    ].map((row) => row.map((id) => H.parseExpr($(id).value)));
-  if (mode === 'matrix') isometryTransform(props, new Set());
-  return newObject('isometry', props).id;
-}
-function initIsometryDialog() {
-  $('isoExisting').onchange = () => {
-    $('isoInline').hidden = !!$('isoExisting').value;
-    $('isoError').textContent = '';
-  };
-  $('isoMode').onchange = refreshIsoDefinition;
-  $('isoCancel').onclick = () => {
-    isoReferenceId = null;
-    $('isometryDialog').close();
-  };
-  $('isometryDialog').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      $('isometryDialog').close();
-    }
-  });
-  $('isometryForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const before = snapshot();
-    try {
-      const id = $('isoExisting').value || createInlineIsometry();
-      applySelection(
-        isometrySelection,
-        id,
-        $('isoAction').value,
-        Math.max(1, parseInt($('isoCopies').value) || 1),
-        before
-      );
-      isoReferenceId = null;
-      $('isometryDialog').close();
-    } catch (err) {
-      restore(before);
-      $('isoError').textContent = err.message;
-    }
-  });
-}
-function bindUI() {
+function bindLifecycle() {
   setSideCollapsed(sideCollapsed);
   $('polygonVerticesMode').onclick = () => setPolygonMode('vertices');
   $('polygonRegularMode').onclick = () => setPolygonMode('regular');
@@ -36074,6 +35607,9 @@ function bindUI() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushAutosave();
   });
+}
+
+function bindCanvasPointer() {
   $('canvas').addEventListener('pointerdown', isoCanvasPointer, true);
   $('canvasWrap').addEventListener('pointerdown', movePlaneCaptureDown, true);
   $('canvasWrap').addEventListener('pointerup', movePlaneCaptureEnd, true);
@@ -36197,6 +35733,9 @@ function bindUI() {
     },
     true
   );
+}
+
+function bindMenus() {
   $('undoBtn').onclick = undo;
   $('redoBtn').onclick = redo;
   $('fitBtn').onclick = () => fitView();
@@ -36246,6 +35785,9 @@ function bindUI() {
       renderIsometryApplyChoices();
     };
   if (window.innerHeight < 760 || window.innerWidth < 1000) setToolOptionsOpen(false);
+}
+
+function bindFileExport() {
   $('newBtn').onclick = () => {
     if (!state.dirty || confirm('Discard the current unsaved scene?')) startNewAutosave();
   };
@@ -36340,6 +35882,11 @@ function bindUI() {
     exportPrefs.svgMarginPx = Math.max(0, Number(e.target.value) || 0);
     saveExportPrefs();
   };
+  $('svgBackground').value = exportPrefs.svgBackground;
+  $('svgBackground').onchange = (e) => {
+    exportPrefs.svgBackground = e.target.value === 'white' ? 'white' : 'transparent';
+    saveExportPrefs();
+  };
   $('tikzExportForm').addEventListener('submit', (e) => {
     e.preventDefault();
     downloadTikZ();
@@ -36357,16 +35904,15 @@ function bindUI() {
       downloadTikZ();
     }
   });
+}
+
+function bindPanels() {
   $('sceneName').addEventListener('input', (e) => {
     state.name = e.target.value.trim() || 'Untitled';
     if (state.name !== e.target.value) e.target.value = state.name;
     syncHeader();
   });
   $('sceneName').addEventListener('blur', () => syncHeader());
-  $('gridSelect').onchange = (e) => {
-    state.grid = e.target.value;
-    schedule();
-  };
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';
@@ -36374,18 +35920,6 @@ function bindUI() {
     renderCache.clear();
     updateInspector();
     schedule();
-  };
-  $('gridStep').onchange = (e) => {
-    try {
-      const expr = H.parseExpr(e.target.value),
-        n = val(expr);
-      if (!(n > 0 && Number.isFinite(n))) throw Error('Grid spacing must be positive and finite');
-      state.gridStep = expr;
-      schedule();
-    } catch (err) {
-      message(err.message, true);
-      syncUI();
-    }
   };
   $('snapToggle').setAttribute('aria-checked', String(!state.snap));
   $('snapToggle').addEventListener('click', toggleSnap);
@@ -36509,6 +36043,7 @@ function bindUI() {
       prefExportBoundary: appSettings.export.boundary,
       prefExportMargin: appSettings.export.margin,
       prefSvgMargin: appSettings.export.svgMarginPx,
+      prefSvgBackground: appSettings.export.svgBackground || 'transparent',
       latexPreamble: appSettings.latex.preamble,
       latexMacros: appSettings.latex.macros,
     })) {
@@ -36555,6 +36090,8 @@ function bindUI() {
       margin: $('prefExportMargin').value,
       svgMarginPx: Math.max(0, Number($('prefSvgMargin').value) || 0),
     };
+    if ($('prefSvgBackground').value === 'white') appSettings.export.svgBackground = 'white';
+    else delete appSettings.export.svgBackground;
     appSettings.latex = { preamble: $('latexPreamble').value, macros: $('latexMacros').value };
     applyGlobalExportDefaults();
     saveAppSettings();
@@ -36583,6 +36120,7 @@ function bindUI() {
     'prefExportBoundary',
     'prefExportMargin',
     'prefSvgMargin',
+    'prefSvgBackground',
     'latexPreamble',
     'latexMacros',
   ])
@@ -36721,6 +36259,9 @@ function bindUI() {
     renderStyles();
     message(`${STYLE_PRESETS[name].label} preset reset.`);
   };
+}
+
+function bindContextMenu() {
   $('canvas').addEventListener('contextmenu', (ev) => openCanvasContextMenu(ev));
   document.addEventListener(
     'pointerdown',
@@ -36732,6 +36273,29 @@ function bindUI() {
   );
   window.addEventListener('blur', () => closeContextMenu());
   window.addEventListener('resize', closeContextMenuOnResize);
+}
+
+function bindViewport() {
+  window.addEventListener('blur', () => {
+    finishNudgeBurst();
+    spaceHeld = false;
+    spaceDragged = false;
+  });
+  window.addEventListener('resize', maintainFit);
+  new ResizeObserver(maintainFit).observe($('canvasWrap'));
+}
+
+function bindUI() {
+  bindLifecycle();
+  bindCanvasPointer();
+  bindMenus();
+  bindFileExport();
+  bindPanels();
+  bindContextMenu();
+  bindKeyboard();
+  bindViewport();
+}
+function bindKeyboard() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && figureEditingGroup) {
       e.preventDefault();
@@ -36978,13 +36542,6 @@ function bindUI() {
       e.preventDefault();
     }
   });
-  window.addEventListener('blur', () => {
-    finishNudgeBurst();
-    spaceHeld = false;
-    spaceDragged = false;
-  });
-  window.addEventListener('resize', maintainFit);
-  new ResizeObserver(maintainFit).observe($('canvasWrap'));
 }
 window.HyperFigApp = window.HyperDrawApp = {
   getScene: () => JSON.parse(JSON.stringify(state)),

@@ -117,6 +117,11 @@ function isometryCreatorAxis(c) {
     return newObject('geodesic', { parents: [...c.refs], style: 'construction', label: '' }).id;
   throw Error('Choose an axis geodesic or two axis points');
 }
+// Build the saved definition from the creator. Parents are [axis] for reflection;
+// [centre] with a typed angle or [centre,P,Q] for rotation; [axis] with a typed distance or
+// [axis,P,Q] for translation/glide; [ideal] with typed t or [ideal,P,Q] for parabolic;
+// [A,B,A′,B′] for pair and [isometry] for inverse. Composition stores components instead;
+// matrix mode stores chart and matrix entries rather than point parents.
 function isometryCreatorProps(validate = true) {
   const c = isoCreator;
   if (!c) throw Error('No isometry is being edited');
