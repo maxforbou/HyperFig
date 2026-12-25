@@ -1,15 +1,15 @@
 ## Round 144d
 
-**Status:** stopped after the real-input dry run; no tutorial was recorded.
+**Status:** stopped after the amended real-input dry run; no tutorial was recorded.
 
 - **Branch:** `round144d`, based on `origin/round-144c` with `origin/main` `46c8685` merged.
 - **Commit:** `feb7c1c40ca8eb98e340de9ceee29bf70468e1d2`.
 - **Duration:** not recorded; per-chapter durations and shortest result hold do not apply.
-- **As written:** steps 1, 2.1–2.4, 3.1 and 3.2 passed with real mouse and keyboard input.
-- **Different:** step 3.3. Clicking A and then the foot does not complete a distance. The app prompts: “Click a third point for the angle at the second, or press Enter for the distance.”
+- **As written:** steps 1, 2.1–2.3, amended 2.4 (Point at distance) and 2.5 (Polygon), 3.1 and 3.2 passed with real mouse and keyboard input.
+- **Different:** amended step 3.3. Clicking the foot and then the exact-distance point does not complete a distance. The app prompts: “Click a third point for the angle at the second, or press Enter for the distance.”
 - **Not exercised:** steps 3.3–7.3, including the hidden-foot label, distance deletion, Objects-eye toggles, save and LaTeX compilation.
-- **Additional source finding:** the picture-only TikZ download is hard-coded as `hyperfig-figure.tex`, not `triangle.tex`. This was not reached in the dry run and is not the reason for the early stop.
+- **Additional source finding:** the picture-only TikZ download remains hard-coded as `hyperfig-figure.tex`, not `triangle.tex`. This was not reached in the dry run and is not the reason for the early stop.
 - **CI:** [HyperFig tests, run 51723232802 (success)](https://github.com/maxforbou/HyperFig/actions/runs/51723232802).
-- **Tests:** dry-run steps through 3.2 passed; step 3.3 failed as described. Both legacy recorder dry runs passed. CI reports HyperFig **384 passed, 0 failed** and a successful HyperTrig step. No application source was changed.
+- **Tests:** amended dry-run steps through 3.2 passed; amended step 3.3 failed as described. `node --check scripts/record-tutorial-d.mjs` passed. No application source was changed.
 
 See `steps.md`, `dry-run.json` and `dry-run-notes.md` for the exact step log.

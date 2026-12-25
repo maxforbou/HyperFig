@@ -174,6 +174,7 @@ async function main() {
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => console.error('APP ERROR', error.message));
+  page.on('dialog', async (dialog) => { console.log('NATIVE DIALOG', dialog.type(), dialog.message()); await dialog.accept(); });
   page.on('console', (message) => console.log('BROWSER', message.text()));
   try {
     await runStep('1', 'The screen', async () => {
@@ -228,29 +229,33 @@ async function main() {
       expect(foot && Number.isFinite(foot.x) && Number.isFinite(foot.y), 'No perpendicular foot');
       return 'A then the line creates a perpendicular and an intersection foot';
     });
-    await runStep('2.4', 'Polygon · Y, intersection and on-line snapping', async () => {
+    await runStep('2.4', 'Point at distance · D, exactly 1', async () => {
+      await clickSelector(page, '[data-tool="atDistance"]');
+      await clickSelector(page, '#quantity');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('1', { delay: 60 });
+      await clickModel(page, [foot.x, foot.y]);
+      await clickGeodesicX(page, geodesic.id, 0.2);
+      third = await firstObject(page, "o.type === 'point' && o.mode === 'atDistance'");
+      expect(third.resolved.point, 'Distance point did not resolve');
+      const d = await page.evaluate(({ a, b }) => H.dist(a, b), { a: foot, b: third.resolved.point });
+      expect(Math.abs(d - 1) < 1e-9, `Distance from foot is ${d}, not exactly 1`);
+      expect(third.resolved.point.x > foot.x, `Point is on the wrong side of the foot: ${third.resolved.point.x}`);
+      return `positive direction places the new point on the right of the foot at exact distance 1`;
+    });
+    await runStep('2.5', 'Polygon · Y (Vertices default)', async () => {
       await clickSelector(page, '[data-tool="polygon"]');
       await clickSelector(page, '#polygonVerticesMode');
       await clickModel(page, [foot.x, foot.y]);
       await clickModel(page, [0, 0.38]);
-      await clickGeodesicX(page, geodesic.id, 0.38);
+      await clickModel(page, [third.resolved.point.x, third.resolved.point.y]);
       await clickModel(page, [foot.x, foot.y]);
       polygon = await firstObject(page, "o.type === 'polygon' && o.parents.length === 3");
       expect(polygon.resolved.points.length === 3, 'Triangle did not close with three vertices');
-      const footPoint = await firstObject(
-        page,
-        `o.type === 'point' && o.parents.includes('${geodesic.id}') && o.parents.includes('${perpendicular.id}')`
-      );
-      third = await firstObject(
-        page,
-        `o.type === 'point' && o.parents.includes('${geodesic.id}') && !o.parents.includes('${perpendicular.id}') && o.id !== '${footPoint.id}'`
-      );
+      const footPoint = await firstObject(page, `o.type === 'point' && o.parents.includes('${geodesic.id}') && o.parents.includes('${perpendicular.id}')`);
       expect(footPoint.id !== A.id, 'First vertex was not tied to the intersection');
-      expect(
-        third.id !== A.id && third.id !== footPoint.id,
-        'Third vertex was not tied to the first geodesic'
-      );
-      return 'closed triangle: first vertex tied to the intersection, third constrained to the original geodesic';
+      expect(polygon.parents.includes(third.id), 'Third vertex is not the exact-distance point');
+      return 'closed triangle with the intersection foot, A and the exact-distance point';
     });
 
     await runStep('3.1', 'Show all interior angles', async () => {
@@ -283,16 +288,13 @@ async function main() {
       expect(Math.abs(data.value - (Math.PI - data.sum)) < 1e-7, 'Area is not π minus angle sum');
       return `area ${data.value}, perimeter ${data.perimeter}, angle sum ${data.sum}`;
     });
-    await runStep('3.3', 'Distance from A to the foot', async () => {
-      await clickModel(page, [0, 0.38]);
+    await runStep('3.3', 'Distance from the foot to the exact-distance point', async () => {
       await clickModel(page, [foot.x, foot.y]);
-      const distance = await firstObject(
-        page,
-        "o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'"
-      );
-      expect(Number.isFinite(distance.resolved.data.value), 'Distance did not resolve');
+      await clickModel(page, [third.resolved.point.x, third.resolved.point.y]);
+      const distance = await firstObject(page, "o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'");
+      expect(Math.abs(distance.resolved.data.value - 1) < 1e-9, `Measured distance is ${distance.resolved.data.value}, not 1`);
       distanceId = distance.id;
-      return 'distance annotation and a row in the Measurements tab';
+      return 'the figure and Measurements row read exactly 1, as typed';
     });
 
     await runStep('4.1', 'Select · V: drag A', async () => {
