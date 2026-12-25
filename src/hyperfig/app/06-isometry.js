@@ -168,15 +168,32 @@ const ISO = (() => {
   function info(t) {
     const M = toUhp(t),
       trace = M[0][0] + M[1][1];
+    const absTrace = Math.abs(trace),
+      traceEps = 4 * Number.EPSILON * Math.max(1, absTrace);
     let kind;
     if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
     else
       kind =
-        same(t, identity()) || Math.abs(trace) < 2 - 1e-8
+        same(t, identity()) || absTrace < 2 - traceEps
           ? 'elliptic'
-          : Math.abs(Math.abs(trace) - 2) < 1e-8
+          : Math.abs(absTrace - 2) <= traceEps
             ? 'parabolic'
             : 'hyperbolic';
+    const squaredTrace =
+      kind === 'glide' ? Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) : null;
+    const a = M[0][0],
+      b = M[0][1],
+      c = M[1][0],
+      d = M[1][1],
+      // At the upper-half-plane fixed point z0, c*z0+d has real part trace/2 and
+      // imaginary part sign(c)*root/2. This form of -2 arg(c*z0+d) avoids
+      // recovering a small angle from 2-|trace| by cancellation.
+      root = Math.sqrt(Math.max(0, -((d - a) * (d - a) + 4 * b * c))),
+      sign = c !== 0 ? -Math.sign(c) : b !== 0 ? Math.sign(b) : 0;
+    let angle = kind === 'elliptic' ? 2 * Math.atan2((sign * root) / 2, trace / 2) : null;
+    if (root === 0 && same(t, identity())) angle = 0;
+    if (angle <= -Math.PI) angle += 2 * Math.PI;
+    else if (angle > Math.PI) angle -= 2 * Math.PI;
     return {
       kind,
       trace,
@@ -184,12 +201,11 @@ const ISO = (() => {
       reflection: t.reflection,
       length:
         kind === 'hyperbolic'
-          ? 2 * Math.acosh(Math.abs(trace) / 2)
+          ? 4 * Math.asinh(Math.sqrt(Math.max(0, absTrace - 2)) / 2)
           : kind === 'glide'
-            ? Math.acosh(Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2)
+            ? 2 * Math.asinh(Math.sqrt(Math.max(0, squaredTrace - 2)) / 2)
             : null,
-      angle:
-        kind === 'elliptic' ? 2 * Math.acos(Math.max(-1, Math.min(1, Math.abs(trace) / 2))) : null,
+      angle,
     };
   }
   return {

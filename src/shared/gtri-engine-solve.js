@@ -61,7 +61,128 @@
     }
     return r;
   }
-  function solveRaw(pattern, crossed, given) {
+  function finiteAnglesFromSides(sides) {
+    if (!sides.every((side) => Number.isFinite(side) && side > 0)) return null;
+    const angles = [0, 1, 2].map((i) => {
+      const a = sides[i],
+        b = sides[(i + 1) % 3],
+        c = sides[(i + 2) % 3],
+        x = Math.sinh((a + b - c) / 2),
+        y = Math.sinh((a - b + c) / 2),
+        ratio = (x * y) / (Math.sinh(b) * Math.sinh(c));
+      if (!(ratio > 0)) return NaN;
+      return 2 * Math.asin(Math.min(1, Math.sqrt(ratio)));
+    });
+    return angles.every((angle) => Number.isFinite(angle) && angle > 0 && angle < Math.PI) &&
+      angles.reduce((sum, angle) => sum + angle, 0) < Math.PI - 1e-12
+      ? angles
+      : null;
+  }
+  function finiteTriangleMixedSolutions(target) {
+    const angleIds = [0, 1, 2].filter((i) => target[i] != null),
+      sideIds = [3, 4, 5].filter((i) => target[i] != null),
+      candidates = [];
+    if (angleIds.length === 1 && sideIds.length === 2) {
+      const k = angleIds[0],
+        oppositeIndex = sideIds.find((i) => i === k + 3),
+        otherSide = sideIds.find((i) => i !== k + 3),
+        opposite = oppositeIndex === undefined ? null : target[oppositeIndex];
+      if (oppositeIndex === undefined) {
+        const b = target[((k + 1) % 3) + 3],
+          c = target[((k + 2) % 3) + 3],
+          a =
+            2 *
+            Math.asinh(
+              Math.sqrt(
+                Math.sinh((b - c) / 2) ** 2 +
+                  Math.sinh(b) * Math.sinh(c) * Math.sin(target[k] / 2) ** 2
+              )
+            ),
+          sides = [0, 1, 2].map((i) => (i === k ? a : target[i + 3]));
+        candidates.push(sides);
+      } else {
+        const m = otherSide - 3,
+          ratio = (Math.sinh(target[otherSide]) * Math.sin(target[k])) / Math.sinh(opposite);
+        if (!(ratio > 0 && ratio <= 1 + 1e-14)) return [];
+        const principal = Math.asin(Math.min(1, ratio));
+        for (const angleM of [principal, Math.PI - principal]) {
+          // Write the cosine law as R cosh(side n − delta) = cosh(side m).
+          // This phase-shift form avoids a nearly singular quadratic when angle m is right.
+          const delta = Math.atanh(Math.tanh(opposite) * Math.cos(angleM)),
+            scale = Math.sqrt(1 + (Math.sinh(opposite) * Math.sin(angleM)) ** 2),
+            coshOffsetMinusOne =
+              (Math.sinh(target[otherSide]) * Math.cos(target[k])) ** 2 /
+              (scale * (Math.cosh(target[otherSide]) + scale)),
+            offset = 2 * Math.asinh(Math.sqrt(coshOffsetMinusOne / 2));
+          for (const sideN of [delta + offset, delta - offset]) {
+            if (!(sideN > 0)) continue;
+            const sides = [0, 1, 2].map((i) =>
+              i === k ? opposite : i === m ? target[otherSide] : sideN
+            );
+            candidates.push(sides);
+          }
+        }
+      }
+    } else if (angleIds.length === 2 && sideIds.length === 1) {
+      const sideIndex = sideIds[0] - 3,
+        side = target[sideIds[0]],
+        missing = 3 - angleIds[0] - angleIds[1],
+        known = angleIds.find((i) => i !== missing),
+        other = 3 - missing - known,
+        angleCandidates = [];
+      if (sideIndex === missing) {
+        const cosine =
+          -Math.cos(target[known]) * Math.cos(target[other]) +
+          Math.sin(target[known]) * Math.sin(target[other]) * Math.cosh(side);
+        if (cosine > -1 && cosine < 1) angleCandidates.push(Math.acos(cosine));
+      } else {
+        // Eliminate the unknown sides with the sine law, then apply the second cosine law.
+        const otherAngle = 3 - missing - sideIndex,
+          P = Math.sin(target[otherAngle]) * Math.cosh(side),
+          Q = -Math.cos(target[otherAngle]),
+          rhs = Math.cos(target[sideIndex]),
+          phase = Math.atan2(Q, P),
+          ratio = rhs / Math.hypot(P, Q);
+        if (Math.abs(ratio) <= 1 + 1e-14) {
+          const principal = Math.asin(Math.max(-1, Math.min(1, ratio)));
+          angleCandidates.push(principal - phase, Math.PI - principal - phase);
+        }
+      }
+      for (let angle of angleCandidates) {
+        angle = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        const angles = [0, 1, 2].map((i) => (i === missing ? angle : target[i]));
+        if (!(angles[missing] > 0 && angles[missing] < Math.PI)) continue;
+        const sides = [0, 1, 2].map((i) =>
+          i === sideIndex
+            ? side
+            : Math.asinh((Math.sinh(side) * Math.sin(angles[i])) / Math.sin(angles[sideIndex]))
+        );
+        candidates.push(sides);
+      }
+    }
+    const solutions = [];
+    for (const sides of candidates) {
+      const angles = finiteAnglesFromSides(sides);
+      if (!angles || !realizable(getPattern('III'), false, angles)) continue;
+      const quantities = angles.concat(sides);
+      if (
+        quantities.some(
+          (value, i) =>
+            target[i] != null &&
+            Math.abs(value - target[i]) > 2e-9 * Math.max(1, Math.abs(target[i]))
+        )
+      )
+        continue;
+      if (
+        !solutions.some((solution) =>
+          solution.every((value, i) => Math.abs(value - quantities[i]) < 1e-9)
+        )
+      )
+        solutions.push(quantities);
+    }
+    return solutions;
+  }
+  function solveRaw(pattern, crossed, given, enforceAngleSum = true) {
     const p = getPattern(pattern);
     if (!p) return { ok: false, error: 'Unknown pattern.' };
     crossed = !!crossed;
@@ -103,12 +224,36 @@
         ok: false,
         error: `No solution: the angle sum must be less than π (α + β + γ < π); the given sum is ${target[0] + target[1] + target[2]}.`,
       };
+    if (p.types.includes('A') && enforceAngleSum) {
+      const angleSum = [0, 1, 2]
+        .filter((i) => p.types[i] === 'I')
+        .reduce((sum, i) => sum + (target[i] || 0), 0);
+      if (angleSum >= Math.PI - 1e-12)
+        return {
+          ok: false,
+          error: `No solution: the non-ideal angles must sum to less than π; their sum is ${angleSum}.`,
+        };
+    }
     if (p.dof === 0)
       return {
         ok: true,
         solutions: [makeSolution(p, crossed, [0, 0, 0])],
         method: 'unique ideal triangle',
       };
+    if (p.name === 'III' && givenIds.some((i) => i < 3) && givenIds.some((i) => i >= 3)) {
+      const solutions = finiteTriangleMixedSolutions(target);
+      return solutions.length
+        ? {
+            ok: true,
+            solutions: solutions.map((q) => makeSolution(p, false, q.slice(0, 3))),
+            method: 'direct hyperbolic sine and cosine laws',
+          }
+        : {
+            ok: false,
+            error:
+              'No solution: these mixed side and angle data do not form a hyperbolic triangle.',
+          };
+    }
     // All vertex data determine G directly. III and UUU data use the dual cosine law.
     if (givenIds.every((i) => i < 3)) {
       if (!realizable(p, crossed, target.slice(0, 3)))
@@ -125,15 +270,8 @@
     }
     if (p.name === 'III' && givenIds.every((i) => i >= 3)) {
       const a = target.slice(3),
-        v = [0, 1, 2].map((i) => {
-          const j = (i + 1) % 3,
-            k = (i + 2) % 3,
-            c =
-              (Math.cosh(a[j]) * Math.cosh(a[k]) - Math.cosh(a[i])) /
-              (Math.sinh(a[j]) * Math.sinh(a[k]));
-          return Math.acos(Math.max(-1, Math.min(1, c)));
-        });
-      if (v.every(Number.isFinite) && realizable(p, false, v))
+        v = finiteAnglesFromSides(a);
+      if (v && realizable(p, false, v))
         return {
           ok: true,
           solutions: [makeSolution(p, false, v)],
@@ -491,8 +629,9 @@
         if ((mask >> b) & 1) t[k] = Math.PI - t[k];
       });
       const gramCrossed = p.types.includes('I') ? false : crossed,
-        r = solveRaw(p, gramCrossed, t);
+        r = solveRaw(p, gramCrossed, t, mask === 0);
       if (!r.ok) {
+        if (mask === 0 && /non-ideal angles/.test(r.error)) return r;
         lastError = r.error;
         continue;
       }
@@ -542,7 +681,7 @@
     return {
       ok: true,
       solutions: sols,
-      method: (method || '') + (masks > 1 ? ' (interior-angle convention, spec 3c)' : ''),
+      method: (method || '') + (masks > 1 ? ' (supplementary-angle branches)' : ''),
     };
   }
   // Measured check data: |side| from the Poincaré distance of the drawn endpoints, sign from L2.
@@ -557,15 +696,18 @@
       if (!Number.isFinite(L.signed[i]) || !sd.a || !sd.b) return Infinity;
       const rr = (x) => x.x * x.x + x.y * x.y,
         d2 = (sd.a.x - sd.b.x) ** 2 + (sd.a.y - sd.b.y) ** 2;
-      return Math.sign(L.signed[i]) * Math.acosh(1 + (2 * d2) / ((1 - rr(sd.a)) * (1 - rr(sd.b))));
+      return (
+        Math.sign(L.signed[i]) * 2 * Math.asinh(Math.sqrt(d2 / ((1 - rr(sd.a)) * (1 - rr(sd.b)))))
+      );
     });
   }
   function positiveCrossedMeasurements(solution) {
     const f = figure(solution),
       dist = (a, b) => {
         const aa = (z) => z.x * z.x + z.y * z.y;
-        return Math.acosh(
-          Math.max(1, 1 + (2 * ((a.x - b.x) ** 2 + (a.y - b.y) ** 2)) / ((1 - aa(a)) * (1 - aa(b))))
+        return (
+          2 *
+          Math.asinh(Math.sqrt(((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / ((1 - aa(a)) * (1 - aa(b)))))
         );
       },
       tangent = (g, at, target) => {

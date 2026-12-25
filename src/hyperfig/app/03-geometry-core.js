@@ -36,7 +36,8 @@
   const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
   const artanh = (x) => Math.atanh(clamp(x, -1 + 1e-15, 1 - 1e-15));
   const acosh = (x) => Math.acosh(Math.max(1, x));
-  const dist = (a, b) => acosh(1 + (2 * abs2(sub(a, b))) / ((1 - abs2(a)) * (1 - abs2(b))));
+  const dist = (a, b) =>
+    2 * Math.asinh(Math.sqrt(abs2(sub(a, b)) / ((1 - abs2(a)) * (1 - abs2(b)))));
   const klein = (z) => {
     const d = 1 + abs2(z);
     return C((2 * z.x) / d, (2 * z.y) / d);
@@ -77,9 +78,8 @@
     );
   }
   function bandDistance(a, b) {
-    const argument =
-      1 + (Math.cosh(a.x - b.x) - Math.cos(a.y - b.y)) / (Math.cos(a.y) * Math.cos(b.y));
-    return acosh(Math.max(1, argument));
+    const numerator = Math.sinh((a.x - b.x) / 2) ** 2 + Math.sin((a.y - b.y) / 2) ** 2;
+    return 2 * Math.asinh(Math.sqrt(numerator / (Math.cos(a.y) * Math.cos(b.y))));
   }
   // A nonvertical UHP geodesic has |zeta-m|=R. The quadratic in exp(x) has
   // two candidates; accepting only positive roots avoids spurious branches.

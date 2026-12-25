@@ -68,20 +68,21 @@ function measurementName(kind, labels) {
 }
 // Exact display for the values the expression layer keeps exact: a rational multiple of pi, a logarithm, a
 // rational. Anything else uses the configured decimals.
-const PIS = [1, 'π', '2π', '3π', '4π', '5π', '6π']; // multiples of π/6 kept symbolically up to π
-function exactPi(v, den = 6) {
+function exactPi(v, den = 24) {
   if (!Number.isFinite(v)) return null;
-  const t = v / Math.PI,
-    k = Math.round(t * den);
-  if (Math.abs(t - k / den) > 1e-9 || k === 0) return null;
-  const g = (a, b) => (b ? g(b, a % b) : a);
-  const n = Math.abs(k),
-    d = den,
-    gg = g(n, d);
-  const nn = n / gg,
-    dd = d / gg;
-  if (dd === 1) return nn === 1 ? 'π' : `${nn}π`;
-  return nn === 1 ? (dd === 2 ? 'π/2' : `π/${dd}`) : `${nn}π/${dd}`;
+  const ratio = v / Math.PI,
+    gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  for (let d = 1; d <= den; d++) {
+    const n = Math.round(ratio * d);
+    if (n !== 0 && Math.abs(ratio - n / d) < 1e-9) {
+      const g = gcd(Math.abs(n), d),
+        nn = n / g,
+        dd = d / g;
+      if (dd === 1) return nn === 1 ? 'π' : nn === -1 ? '-π' : `${nn}π`;
+      return nn === 1 ? `π/${dd}` : nn === -1 ? `-π/${dd}` : `${nn}π/${dd}`;
+    }
+  }
+  return null;
 }
 function exactLog(v) {
   // log n when e^v is the small integer n (log 2, log 3, ...); otherwise nothing
@@ -119,15 +120,15 @@ function exactTex(v, decimals = 6) {
   const l = exactLaTeX(v);
   if (l) return l;
   if (Number.isFinite(v)) return Number(v).toFixed(decimals);
-  return v > 0 ? '\\infty' : '\\text{undefined}';
+  return v > 0 ? '\\infty' : '\\textrm{undefined}';
 }
 // The LaTeX for a value where it is exact, null where it is not.
 function exactLaTeX(v) {
   const p = exactPi(v);
   if (p) {
-    const m = /^(\d*)π(?:\/(\d+))?$/.exec(p);
-    const n = m[1] ? m[1] + '\\pi' : '\\pi';
-    return m[2] ? `\\frac{${n}}{${m[2]}}` : n;
+    const m = /^(-?)(\d*)π(?:\/(\d+))?$/.exec(p),
+      n = m[2] ? m[2] + '\\pi' : '\\pi';
+    return m[3] ? `\\frac{${m[1]}${n}}{${m[3]}}` : m[1] + n;
   }
   const r = exactRational(v);
   if (r) {
@@ -137,7 +138,7 @@ function exactLaTeX(v) {
   const l = exactLog(v);
   if (l) return l.replace(/^log (\d+)$/, '\\log $1');
   const a = exactAcosH(v);
-  if (a !== null) return `\\operatorname{arccosh} ${a}`;
+  if (a !== null) return `\\mathop{\\mathrm{arccosh}}\\nolimits ${a}`;
   return v === 0 ? '0' : null;
 }
 // The text of an annotation: the value alone, or "name = value" when the object says so.
@@ -149,8 +150,8 @@ function texMeasName(kind, labels) {
       ? ['$\\angle(' + L[1] + ';' + L[0] + ',' + L[2] + ')$']
       : ['$\\angle(' + L[0] + ',' + L[1] + ')$'];
   const nm = measurementName(kind, L)
-    .replace(/^d\(/, '\\operatorname{d}(')
-    .replace(/^area\(/, '\\operatorname{area}(')
+    .replace(/^d\(/, '\\mathrm{d}(')
+    .replace(/^area\(/, '\\mathrm{area}(')
     .replace(/∠/g, '\\angle');
   return ['$' + nm + '$'];
 }
@@ -303,16 +304,18 @@ function textSource(content, math) {
   const s = String(content == null ? '' : content);
   if (!s.trim()) return null;
   if (math) return { tex: s, display: false, mode: 'math' };
-  // text mode: the text is LaTeX (accents, macros), so it goes into \text{...}; $...$ inside it is maths
-  // a $...$ piece inside the text is maths: KaTeX reads maths inside \text{...}, so the whole piece stays in one
+  // text mode: the text is LaTeX (accents, macros), so it goes into \textrm{...}; $...$ inside it is maths
+  // a $...$ piece inside the text is maths: KaTeX reads maths inside \textrm{...}, so the whole piece stays in one
   // text wrapper, and each piece is its own group (see tests: a bare $ piece at the top level is not accepted)
   const parts = s.split(/(\$[^$]*\$)/).filter((p) => p !== '');
-  // inside \text{...} these are still LaTeX's specials (a '#' alone ends the argument): they are escaped, nothing else
-  // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \text{...}
+  // inside \textrm{...} these are still LaTeX's specials (a '#' alone ends the argument): they are escaped, nothing else
+  // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \textrm{...}
   return {
     tex: parts
-      .map((p, i) =>
-        i % 2 ? p.replace(/^\$|\$$/g, '') : '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
+      .map((p) =>
+        /^\$[\s\S]*\$$/.test(p)
+          ? p.slice(1, -1)
+          : '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
       )
       .join(''),
     display: false,
@@ -402,22 +405,25 @@ function labelItem(o, r, model, M, screen) {
     paint: objectPaint(o, 'light'),
   };
 }
+function bareLabelFormula(s) {
+  return /^\\[A-Za-z]+(?:_(?:\{[A-Za-z0-9]+\}|[A-Za-z0-9]+)|')*$/.test(s);
+}
 function texLabel(s) {
   if (!s) return '';
   s = String(s).replaceAll('‴', "'''").replaceAll('″', "''").replaceAll('′', "'");
   // a label may be LaTeX already ($...$ or a bare control word); a short simple name reads as maths (A_1, D'); any
   // other text is text. The TikZ file gets the maths forms under \ensuremath, so a control word like \alpha compiles.
   if (/^\$[\s\S]*\$$/.test(s.trim())) return s.trim();
-  if (/^\\[A-Za-z]+\s*$/.test(s)) return s.trim();
+  if (bareLabelFormula(s.trim())) return '$' + s.trim() + '$';
   if (/^[A-Za-z0-9_^{}'\s.+-]*$/.test(s) && !s.includes(' ')) return '$' + s + '$';
-  return '\\text{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
+  return '\\textrm{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
 }
-// The same label for the TikZ file: maths forms under \ensuremath, the text form as it is (amsmath's \text).
+// The same label for TikZ: maths under \ensuremath and text under core LaTeX \textrm.
 function texLabelTikz(s) {
   const t = texLabel(s);
   if (/^\$[\s\S]*\$$/.test(t)) return '\\ensuremath{' + t.slice(1, -1) + '}';
   if (/^\\[A-Za-z]+\s*$/.test(t)) return '\\ensuremath{' + t.trim() + '}';
-  if (/^\\text\{/.test(t)) return t;
+  if (/^\\textrm\{/.test(t)) return t;
   return '\\ensuremath{' + t + '}';
 }
 function displayPiecesOf(s) {
@@ -428,8 +434,8 @@ function displayPiecesOf(s) {
     })
     .map(function (p) {
       if (/^\$[\s\S]*\$$/.test(p)) return p.slice(1, -1);
-      if (/^\\[A-Za-z]+$/.test(p)) return p; // a bare control word like \alpha in a label is already a formula
-      return '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
+      if (bareLabelFormula(p)) return p; // a bare control word like \alpha in a label is already a formula
+      return '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
     });
 }
 // ==== END TEXT OBJECTS ====

@@ -10,10 +10,28 @@ function segmentDistance(p, a, b) {
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
+function labelObjectAtScreenPoint(p) {
+  const layer = $('labelLayer');
+  if (!layer) return null;
+  const rect = $('canvas').getBoundingClientRect(),
+    x = rect.left + p.x,
+    y = rect.top + p.y,
+    labels = [...layer.querySelectorAll('.tex-overlay[data-id]')].reverse();
+  for (const label of labels) {
+    const box = label.getBoundingClientRect();
+    if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+      const id = label.dataset.measureLabel || label.dataset.id;
+      if (objectById(id)) return id;
+    }
+  }
+  return null;
+}
 // The object under the cursor for the context menu: the polyline distance to its drawn path, not just its
 // sample vertices, with the same 12 px tolerance the left-click hit stroke uses. Points are tested first
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
+  const labelId = labelObjectAtScreenPoint(p);
+  if (labelId) return labelId;
   const ids = objectsInDrawOrder()
     .filter(
       (o) =>
@@ -354,6 +372,8 @@ function consumeQuantity() {
 }
 
 function pickAtScreenPoint(p) {
+  const labelId = labelObjectAtScreenPoint(p);
+  if (labelId) return labelId;
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()

@@ -23,8 +23,8 @@ test('measurement and scene value display modes render exact or decimal values i
         (id) => annotationItems(objectById(id), 'disk', true).at(-1).text,
         setup.id
       );
-      assert(exactLabel === '$\\operatorname{arccosh} 2$', exactLabel);
-      assert(setup.tex.includes('\\operatorname{arccosh} 2'), 'TikZ arccosh export');
+      assert(exactLabel === '$\\mathop{\\mathrm{arccosh}}\\nolimits 2$', exactLabel);
+      assert(setup.tex.includes('\\mathop{\\mathrm{arccosh}}\\nolimits 2'), 'TikZ arccosh export');
       assert(setup.svg.includes('arccosh'), 'SVG arccosh rendering');
       await page.selectOption('#valueDisplay', 'decimal');
       await page.waitForFunction((id) => objectById(id).valueDisplay === 'decimal', setup.id);
@@ -59,7 +59,7 @@ test('measurement and scene value display modes render exact or decimal values i
         }),
         setup.id
       );
-      assert(specific.text === '$\\operatorname{arccosh} 2$', specific.text);
+      assert(specific.text === '$\\mathop{\\mathrm{arccosh}}\\nolimits 2$', specific.text);
       assert(
         specific.scene.objects[2].valueDisplay === 'exact' &&
           specific.scene.valueLabels === 'decimal',
@@ -76,7 +76,7 @@ test('measurement and scene value display modes render exact or decimal values i
       assert(
         roundtrip.mode === 'decimal' &&
           roundtrip.obj === 'exact' &&
-          roundtrip.text === '$\\operatorname{arccosh} 2$',
+          roundtrip.text === '$\\mathop{\\mathrm{arccosh}}\\nolimits 2$',
         'save/load preserves both value display settings'
       );
       const angle = await page.evaluate(() => {

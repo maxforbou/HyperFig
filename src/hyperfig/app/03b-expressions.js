@@ -122,6 +122,15 @@
     out.push({ t: 'end', v: '' });
     return out;
   }
+  // Conventional inverse-hyperbolic spellings and application without parentheses.
+  const FUNCTION_ALIASES = {
+    arccosh: 'acosh',
+    arcosh: 'acosh',
+    arsinh: 'asinh',
+    arcsinh: 'asinh',
+    artanh: 'atanh',
+    arctanh: 'atanh',
+  };
   function parseExpr(source) {
     const text = String(source).trim();
     if (!text) throw Error('Empty formula');
@@ -147,7 +156,8 @@
       }
       if (peek('id')) {
         const raw = ts[p++].v,
-          name = raw.toLowerCase();
+          requestedName = raw.toLowerCase(),
+          name = FUNCTION_ALIASES[requestedName] || requestedName;
         if (name === 'pi' || name === 'e') return Sym(name);
         if (
           [
@@ -164,13 +174,16 @@
             'atanh',
           ].includes(name)
         ) {
-          take('(');
-          const args = [expr()];
-          while (peek(',')) {
+          const args = [];
+          if (peek('(')) {
             p++;
             args.push(expr());
-          }
-          take(')');
+            while (peek(',')) {
+              p++;
+              args.push(expr());
+            }
+            take(')');
+          } else args.push(unary());
           if (name === 'log' ? args.length < 1 || args.length > 2 : args.length !== 1)
             throw Error('Wrong number of arguments for ' + name);
           if (name === 'abs' && isRat(args[0]))

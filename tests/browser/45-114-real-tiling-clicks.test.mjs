@@ -371,6 +371,7 @@ test("ordered angles preserve their sector in values, arcs, TikZ and unordered o
       assert(c.sameArc, 'TikZ uses exactly the canvas arc samples');
     }
     const legacy = await page.evaluate((id) => {
+      window.confirm = () => true;
       const scene = JSON.parse(saveText());
       for (const o of scene.objects) if (o.type === 'measure') delete o.angleOrder;
       openSceneText(JSON.stringify(scene), 'old-unordered-angle.json');

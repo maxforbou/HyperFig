@@ -2,6 +2,7 @@ import './tests/node/05-102b-formatting-is-enforced.test.mjs';
 import './tests/node/05-documented-upper-half-plane.test.mjs';
 import './tests/node/05-measurements-names-exact-values.test.mjs';
 import './tests/node/05-72-custom-pairing-rejects.test.mjs';
+import './tests/node/152-math.test.mjs';
 import {
   pendingTests,
   testConcurrency,
@@ -57,6 +58,7 @@ if (playwright) {
     './tests/browser/45-145-exact-geodesic-angle.test.mjs',
     './tests/browser/45-145-exact-tangent-ring.test.mjs',
     './tests/browser/45-147-nonconvex-polygons-exact.test.mjs',
+    './tests/browser/152-interaction.test.mjs',
   ])
     await import(file);
 }

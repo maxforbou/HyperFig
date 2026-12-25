@@ -452,12 +452,12 @@ test('generated toolbar icons are actually rendered and model glyphs stay geomet
       }));
       assert(review.cards, 'docs review sheet pairs 18 px and 64 px icons');
       assert(
-        review.models.length === 3 &&
+        review.models.length === 4 &&
           review.models.every(
             (m) =>
               m.width === 18 && m.main.length === 2 && m.main.every((w) => parseFloat(w) >= 1.3)
           ),
-        'all three model icons have two main-weight strokes at 18 px: ' +
+        'all four model icons have two main-weight strokes at 18 px: ' +
           JSON.stringify(review.models)
       );
       const bounded = await page

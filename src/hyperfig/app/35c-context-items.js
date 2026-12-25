@@ -149,10 +149,8 @@ const CONTEXT_ITEMS = [
       ...preset().palette.map((c, i) => ({
         label: `Palette ${i + 1}`,
         swatch: c,
-        action: () => {
-          setOverride(contextIds(), 'fill', 'palette');
-          setOverride(contextIds(), 'color', `palette:${i}`);
-        },
+        action: () =>
+          setOverrideValues(contextIds(), { fill: 'palette', fillColor: `palette:${i}` }),
       })),
       { header: 'Opacity' },
       ...[0.05, 0.1, 0.2, 0.35, 0.5].map((op) => ({

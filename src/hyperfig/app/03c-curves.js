@@ -476,7 +476,10 @@
   }
   function polygonAngles(vertices) {
     const orientation =
-      vertices.reduce((s, v, i) => s + cross(v, vertices[(i + 1) % vertices.length]), 0) < 0
+      vertices.reduce(
+        (s, v, i) => s + cross(klein(v), klein(vertices[(i + 1) % vertices.length])),
+        0
+      ) < 0
         ? -1
         : 1;
     return vertices.map((v, i) => {
