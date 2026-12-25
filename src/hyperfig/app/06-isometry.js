@@ -190,7 +190,7 @@ const ISO = (() => {
         kind === 'hyperbolic'
           ? 4 * Math.asinh(Math.sqrt(Math.max(0, absTrace - 2)) / 2)
           : kind === 'glide'
-            ? 2 * Math.asinh(Math.sqrt(Math.max(0, squaredTrace - 2) / 2))
+            ? 2 * Math.asinh(Math.sqrt(Math.max(0, squaredTrace - 2)) / 2)
             : null,
       angle: kind === 'elliptic' ? 2 * Math.atan2(M[0][1], M[0][0]) : null,
     };

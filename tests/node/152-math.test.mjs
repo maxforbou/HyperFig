@@ -185,6 +185,8 @@ test('152.7 small distances and isometry parameters remain accurate and signed',
     info = ISO.info(transform);
   assert(info.kind === 'hyperbolic', 'small translation type');
   close(info.length, length, 1e-11, 'small translation length');
+  const glide = ISO.glide(H.geodesicFromPoints(C(-0.5, 0), C(0.5, 0)), 1);
+  close(ISO.info(glide).length, 1, 1e-12, 'glide length');
 });
 
 test('152.18 parser aliases, applications and decimal exponents are accepted', () => {
