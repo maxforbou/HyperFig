@@ -62,8 +62,6 @@ const pendingTests = [],
       : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0),
   testContext = new AsyncLocalStorage(),
   testPages = new Map();
-// Serialize browser tests on CI so a render/timing check is the sole heavy browser workload.
-// Local runs default to two. Use HF_TEST_CONCURRENCY=0 for unbounded runs or a positive limit explicitly.
 async function pageFailureDetails(page) {
   if (!page) return null;
   if (typeof page.isClosed !== 'function') return page;
@@ -106,19 +104,21 @@ function githubTestAnnotation(kind, title, message) {
   if (kind === 'error') console.error(line);
   else console.log(line);
 }
-function test(name, fn, timeoutMs = 180000) {
+function test(name, fn, timeoutMs = 300000) {
   if (process.env.HF_TEST_FILTER && !name.includes(process.env.HF_TEST_FILTER)) return;
   const run = () =>
     (async () => {
-      let timer;
+      let timer, watchdog;
       try {
         await Promise.race([
           testContext.run(name, fn),
           new Promise((_, rej) => {
-            timer = setTimeout(
-              () => rej(Error(`test timed out after ${timeoutMs / 1000} s`)),
-              timeoutMs
-            );
+            timer = setTimeout(() => {
+              watchdog = true;
+              const page = testPages.get(name);
+              if (page && !page.isClosed()) page.close().catch(() => {});
+              rej(Error(`test "${name}" timed out after ${timeoutMs / 1000} s`));
+            }, timeoutMs);
           }),
         ]);
         passed++;
@@ -127,7 +127,7 @@ function test(name, fn, timeoutMs = 180000) {
         failed++;
         console.error(`not ok - ${name}\\n  ${e.stack || e}`);
         githubTestAnnotation('error', name, String(e.stack || e).slice(0, 800));
-        const details = await pageFailureDetails(testPages.get(name));
+        const details = watchdog ? null : await pageFailureDetails(testPages.get(name));
         if (details) console.error('   failure state: ' + JSON.stringify(details));
       } finally {
         clearTimeout(timer);

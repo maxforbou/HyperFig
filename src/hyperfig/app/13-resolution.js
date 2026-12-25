@@ -1,3 +1,20 @@
+// resolve(id) returns a model-independent result. Its kind determines its fields:
+// point: point; segment/ray/geodesic/arc: points, from, to and geo, with ray.through,
+// geodesic.directedGeo and optional arcCircle/arcKind/arcCarrier/arcAxis/arcRadius;
+// circle: center, radius, circle and radiusExpr; polygon: points;
+// hypercycle: hypercycle and distance; horocycle: horocycle, point and level;
+// commonPerp: the common-perpendicular fields plus cause; isometry: mode and transform;
+// rightAngleMarker/measure: the measurement fields; text: text and math plus point or missing;
+// tessellation: tessellation; groupOrbit: depth and clipMode;
+// triangleTiling: tiling, draw, colouring and shadeABC;
+// coordinateGrid: mode, items and showAxis; gtri: solution and internal; error: error.
+// freeGeometry supplies staticResult directly; image/groupImage, wrappedGeodesic and fundamental
+// retain the fields of their transformed, wrapped or domain result respectively.
+// renderCache memoizes results by id. Geometry, scene, model and parameter changes clear it,
+// dependent invalidation deletes selected entries, and preview/frame rendering saves or clears it.
+// stack is only the active recursion path used to detect dependency cycles, not a cache.
+// staticPoints[i] is a fixed disk point used in place of parent i, notably when a deleted point's
+// dependents are retained; an empty or null slot means resolve that parent normally.
 function resolve(id, stack = new Set()) {
   if (renderCache.has(id)) return renderCache.get(id);
   const o = objectById(id);

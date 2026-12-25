@@ -33,7 +33,7 @@ function loadScene(text) {
   if (data.app !== undefined) data.app = 'HyperFig';
   for (const o of data.objects)
     if (!o.id || !o.type || !Array.isArray(o.parents)) throw Error('Invalid scene object');
-  // Round 129: old geodesics used constructor endpoint order, which points opposite P→Q.
+  // Old geodesics used constructor endpoint order, which points opposite P→Q.
   // Preserve every legacy signed result while making the loaded objects explicitly forward.
   if (!data.orientedGeodesics) {
     const negate = (expr) => ({ k: 'op', op: '*', l: H.Num(-1), r: expr });

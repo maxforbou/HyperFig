@@ -9,10 +9,8 @@ function refreshScreenTextBoxes() {
   if (!layer) return;
   layoutLabelLayer();
 }
-function exportSvgSkeleton() {
-  refreshScreenTextBoxes();
-  const M = (z) => toScreen(z),
-    items = exportItems(true);
+function svgLabelAndTextItems(M) {
+  const items = [];
   for (const o of objectsInDrawOrder()) {
     if (
       !o.visible ||
@@ -37,6 +35,14 @@ function exportSvgSkeleton() {
     const it = textItem(o, state.view.model, M, null);
     if (it) texts.push(it);
   }
+  return { items, texts };
+}
+function exportSvgSkeleton() {
+  refreshScreenTextBoxes();
+  const M = (z) => toScreen(z),
+    items = exportItems(true);
+  const { items: labelItems, texts } = svgLabelAndTextItems(M);
+  items.push(...labelItems);
   const boxItems = texts.concat(items.filter((i) => i.kind === 'text' || i.annotation)),
     clone = $('canvas').cloneNode(true);
   flattenTextBoxes(clone, boxItems);
@@ -119,31 +125,8 @@ function exportSVG(background = exportPrefs.svgBackground || 'transparent') {
   // the items' model points are what the SVG page draws (model to screen, y down): the file's only geometry
   const M = (z) => toScreen(z);
   const items = exportItems(true);
-  for (const o of objectsInDrawOrder()) {
-    if (
-      !o.visible ||
-      !layerOK(o) ||
-      o.type === 'measure' ||
-      o.sourceType === 'measure' ||
-      o.type === 'gtri' ||
-      o.type === 'isometry' ||
-      o.type === 'tessellation' ||
-      !o.label ||
-      !objectPaint(o).labelVisible
-    )
-      continue;
-    const r = resolve(o.id);
-    if (!r || r.kind === 'error') continue;
-    const it = labelItem(o, r, state.view.model, M);
-    if (it) items.push(it);
-  }
-  // text objects are added here, not by exportItems, so the SVG gets their boxes in the page's pixels
-  const texts = [];
-  for (const o of objectsInDrawOrder()) {
-    if (!o.visible || !layerOK(o) || o.type !== 'text') continue;
-    const it = textItem(o, state.view.model, M, null);
-    if (it) texts.push(it);
-  }
+  const { items: labelItems, texts } = svgLabelAndTextItems(M);
+  items.push(...labelItems);
   const boxItems = texts.concat(items.filter((i) => i.kind === 'text' || i.annotation));
   const clone = $('canvas').cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');

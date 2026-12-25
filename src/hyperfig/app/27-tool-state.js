@@ -363,6 +363,17 @@ function cachedTriangleTiling(p, q, r, layers, extent = 'coronas', radius = DEFA
       )
   );
 }
+function triangleTilingFromInputs() {
+  return cachedTriangleTiling(
+    tilingInputNumber('triP'),
+    tilingInputNumber('triQ'),
+    tilingInputNumber('triR'),
+    tilingInputNumber('triLayers'),
+    $('triExtent').value,
+    tilingModeInputNumber('tri')
+  );
+}
+
 function finishOneShotBuilder(o) {
   if (!o || !objectById(o.id)) return;
   if (!['tiling', 'coordinateGrid', 'fundamental'].includes(tool)) return;
@@ -412,14 +423,7 @@ function updateTilingOptions() {
     tilingCount('tessCount', e.message, true);
   }
   try {
-    const t = cachedTriangleTiling(
-      tilingInputNumber('triP'),
-      tilingInputNumber('triQ'),
-      tilingInputNumber('triR'),
-      tilingInputNumber('triLayers'),
-      $('triExtent').value,
-      tilingModeInputNumber('tri')
-    );
+    const t = triangleTilingFromInputs();
     tilingCount(
       'triCount',
       t.triangles.length.toLocaleString() +

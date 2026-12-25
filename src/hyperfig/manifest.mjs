@@ -31,8 +31,8 @@ export const katexRecord = {
 };
 export const appRecords = [
   {
-    id: 'prelude',
-    path: 'src/hyperfig/app/00-prelude.js',
+    id: 'autosave',
+    path: 'src/hyperfig/app/00-autosave.js',
     syntax: 'javascript',
   },
   {
@@ -175,18 +175,33 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'resolution-gtri-gtri-placement',
+    id: 'gtri-placement',
     path: 'src/hyperfig/app/14-gtri-placement.js',
     syntax: 'javascript',
   },
   {
-    id: 'resolution-gtri-coordinate-grid',
+    id: 'coordinate-grid',
     path: 'src/hyperfig/app/15-coordinate-grid.js',
     syntax: 'javascript',
   },
   {
-    id: 'transform-domain-transform-helpers',
+    id: 'parameters',
+    path: 'src/hyperfig/app/15b-parameters.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'frames-export',
+    path: 'src/hyperfig/app/15c-frames-export.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'transform-helpers',
     path: 'src/hyperfig/app/16-transform-helpers.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'isometry-meta',
+    path: 'src/hyperfig/app/16b-isometry-meta.js',
     syntax: 'javascript',
   },
   {
@@ -210,8 +225,8 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'transform-domain-domain-export',
-    path: 'src/hyperfig/app/20-domain-export.js',
+    id: 'domain-clipping',
+    path: 'src/hyperfig/app/20-domain-clipping.js',
     syntax: 'javascript',
   },
   {
@@ -226,10 +241,20 @@ export const appRecords = [
     markers: [],
   },
   {
-    id: 'model-interaction-platform-shortcuts',
-    path: 'src/hyperfig/app/23-platform-shortcuts.js',
+    id: 'shortcuts-status',
+    path: 'src/hyperfig/app/23-shortcuts-status.js',
     syntax: 'javascript',
     markers: ['const IS_MAC_PLATFORM', 'function formatShortcutLabels'],
+  },
+  {
+    id: 'view-fit',
+    path: 'src/hyperfig/app/23b-view-fit.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'screen-coordinates',
+    path: 'src/hyperfig/app/23c-screen-coordinates.js',
+    syntax: 'javascript',
   },
   {
     id: 'render-helpers',
@@ -262,13 +287,28 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'menus-tools-polygon-tool',
+    id: 'polygon-tool',
     path: 'src/hyperfig/app/26-polygon-tool.js',
     syntax: 'javascript',
   },
   {
-    id: 'menus-tools-figure-bank',
-    path: 'src/hyperfig/app/26-figure-bank.js',
+    id: 'tiling-mode',
+    path: 'src/hyperfig/app/26b-tiling-mode.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'shape-placement',
+    path: 'src/hyperfig/app/26c-shape-placement.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'construction-preview',
+    path: 'src/hyperfig/app/26d-construction-preview.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'figure-bank',
+    path: 'src/hyperfig/app/25b-figure-bank.js',
     syntax: 'javascript',
   },
   {
@@ -282,8 +322,28 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'inspectors-measurement-annotations',
-    path: 'src/hyperfig/app/29-measurement-annotations.js',
+    id: 'measure-data',
+    path: 'src/hyperfig/app/29-measure-data.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'gtri-label-layout',
+    path: 'src/hyperfig/app/29b-gtri-label-layout.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'measurement-panel',
+    path: 'src/hyperfig/app/29c-measurement-panel.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'annotations',
+    path: 'src/hyperfig/app/29d-annotations.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'text-inline-edit',
+    path: 'src/hyperfig/app/29e-text-inline-edit.js',
     syntax: 'javascript',
   },
   {
@@ -312,8 +372,23 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'input-context-menu',
-    path: 'src/hyperfig/app/35-context-menu.js',
+    id: 'trim-tool',
+    path: 'src/hyperfig/app/35-trim-tool.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'corona-menu',
+    path: 'src/hyperfig/app/35b-corona-menu.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'context-items',
+    path: 'src/hyperfig/app/35c-context-items.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'context-menu-ui',
+    path: 'src/hyperfig/app/35d-context-menu-ui.js',
     syntax: 'javascript',
   },
   {
