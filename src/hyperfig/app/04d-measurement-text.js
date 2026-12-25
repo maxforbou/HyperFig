@@ -120,7 +120,7 @@ function exactTex(v, decimals = 6) {
   const l = exactLaTeX(v);
   if (l) return l;
   if (Number.isFinite(v)) return Number(v).toFixed(decimals);
-  return v > 0 ? '\\infty' : '\\text{undefined}';
+  return v > 0 ? '\\infty' : '\\textrm{undefined}';
 }
 // The LaTeX for a value where it is exact, null where it is not.
 function exactLaTeX(v) {
@@ -138,7 +138,7 @@ function exactLaTeX(v) {
   const l = exactLog(v);
   if (l) return l.replace(/^log (\d+)$/, '\\log $1');
   const a = exactAcosH(v);
-  if (a !== null) return `\\operatorname{arccosh} ${a}`;
+  if (a !== null) return `\\mathrm{arccosh} ${a}`;
   return v === 0 ? '0' : null;
 }
 // The text of an annotation: the value alone, or "name = value" when the object says so.
@@ -150,8 +150,8 @@ function texMeasName(kind, labels) {
       ? ['$\\angle(' + L[1] + ';' + L[0] + ',' + L[2] + ')$']
       : ['$\\angle(' + L[0] + ',' + L[1] + ')$'];
   const nm = measurementName(kind, L)
-    .replace(/^d\(/, '\\operatorname{d}(')
-    .replace(/^area\(/, '\\operatorname{area}(')
+    .replace(/^d\(/, '\\mathrm{d}(')
+    .replace(/^area\(/, '\\mathrm{area}(')
     .replace(/∠/g, '\\angle');
   return ['$' + nm + '$'];
 }
@@ -312,8 +312,10 @@ function textSource(content, math) {
   // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \text{...}
   return {
     tex: parts
-      .map((p, i) =>
-        i % 2 ? p.replace(/^\$|\$$/g, '') : '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
+      .map((p) =>
+        /^\$[\s\S]*\$$/.test(p)
+          ? p.slice(1, -1)
+          : '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
       )
       .join(''),
     display: false,
@@ -403,22 +405,25 @@ function labelItem(o, r, model, M, screen) {
     paint: objectPaint(o, 'light'),
   };
 }
+function bareLabelFormula(s) {
+  return /^\\[A-Za-z]+(?:_(?:\{[A-Za-z0-9]+\}|[A-Za-z0-9]+)|')*$/.test(s);
+}
 function texLabel(s) {
   if (!s) return '';
   s = String(s).replaceAll('‴', "'''").replaceAll('″', "''").replaceAll('′', "'");
   // a label may be LaTeX already ($...$ or a bare control word); a short simple name reads as maths (A_1, D'); any
   // other text is text. The TikZ file gets the maths forms under \ensuremath, so a control word like \alpha compiles.
   if (/^\$[\s\S]*\$$/.test(s.trim())) return s.trim();
-  if (/^\\[A-Za-z]+\s*$/.test(s)) return s.trim();
+  if (bareLabelFormula(s.trim())) return '$' + s.trim() + '$';
   if (/^[A-Za-z0-9_^{}'\s.+-]*$/.test(s) && !s.includes(' ')) return '$' + s + '$';
-  return '\\text{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
+  return '\\textrm{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
 }
-// The same label for the TikZ file: maths forms under \ensuremath, the text form as it is (amsmath's \text).
+// The same label for TikZ: maths under \ensuremath and text under core LaTeX \textrm.
 function texLabelTikz(s) {
   const t = texLabel(s);
   if (/^\$[\s\S]*\$$/.test(t)) return '\\ensuremath{' + t.slice(1, -1) + '}';
   if (/^\\[A-Za-z]+\s*$/.test(t)) return '\\ensuremath{' + t.trim() + '}';
-  if (/^\\text\{/.test(t)) return t;
+  if (/^\\textrm\{/.test(t)) return t;
   return '\\ensuremath{' + t + '}';
 }
 function displayPiecesOf(s) {
@@ -429,8 +434,8 @@ function displayPiecesOf(s) {
     })
     .map(function (p) {
       if (/^\$[\s\S]*\$$/.test(p)) return p.slice(1, -1);
-      if (/^\\[A-Za-z]+$/.test(p)) return p; // a bare control word like \alpha in a label is already a formula
-      return '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
+      if (bareLabelFormula(p)) return p; // a bare control word like \alpha in a label is already a formula
+      return '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
     });
 }
 // ==== END TEXT OBJECTS ====

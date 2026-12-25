@@ -107,7 +107,7 @@ const TOOLS = [
   ['fundamental', 'Group action', ''],
   ['text', 'Text', 'T'],
   ['label', 'Label', 'L'],
-  ['delete', 'Delete', 'Del'],
+  ['delete', 'Delete', ''],
 ];
 /* BEGIN GENERATED HYPERBOLIC ICONS */
 const GENERATED_ICONS={

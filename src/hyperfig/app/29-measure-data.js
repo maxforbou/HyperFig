@@ -110,7 +110,9 @@ function measureData(o) {
     out.value = H.polygonArea(v);
     out.perimeter = H.polygonPerimeter(v);
     out.sum = H.polygonAngles(v).reduce((a, b) => a + b, 0);
-    out.anchor = centroid(v.filter((q) => H.abs(q) < 1));
+    out.anchor = v.some((q) => H.abs(q) >= 1 - 1e-7)
+      ? H.fromKlein(centroid(v.map((q) => H.klein(q))))
+      : centroid(v);
     out.points = v;
   } else if (kind === 'length') {
     const r = rs[0],

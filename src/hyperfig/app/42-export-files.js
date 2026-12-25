@@ -171,7 +171,7 @@ function exportSVG(background = exportPrefs.svgBackground || 'transparent') {
         e.getAttribute('fill') !== 'none' &&
         e.getAttribute('fill') !== 'var(--canvas)'
       )
-        e.setAttribute('fill', paint.stroke);
+        e.setAttribute('fill', e.classList.contains('poly-fill') ? paint.fill : paint.stroke);
       if (e.hasAttribute('fill-opacity'))
         e.setAttribute('fill-opacity', paint['fill-opacity'] ?? 0.09);
     }
@@ -311,6 +311,7 @@ function openSceneText(text, name = '') {
   const isSVG =
     /\.svg$/i.test(name) || (!/\.json$/i.test(name) && /^(?:\s*<\?xml\b|\s*<svg\b)/i.test(text));
   const json = isSVG ? sceneTextFromEditableSVG(text) : text;
+  if (state.dirty && !confirm('Discard the current unsaved scene?')) return false;
   loadScene(json);
   activeFileName = name || null;
   activeFileFormat = isSVG ? 'svg' : 'json';

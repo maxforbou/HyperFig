@@ -2,7 +2,7 @@ import { settleView } from '../lib/harness.mjs';
 import { C, H, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test("real Fill > Palette menus export resolved TikZ that compiles", async () => {
+test("152.14 real Fill > Palette menus change fill only and export resolved TikZ", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -112,13 +112,13 @@ test("real Fill > Palette menus export resolved TikZ that compiles", async () =>
         await page.waitForFunction(
           ({ id, n }) =>
             !document.getElementById('contextMenu') &&
-            objectById(id).override?.color === `palette:${n - 1}`,
+            objectById(id).override?.fillColor === `palette:${n - 1}`,
           { id: setup.id, n }
         );
         await waitForInteraction(page);
         return capture();
       };
-      const check = (out, n, colour, hex) => {
+      const check = (out, n, colour, hex, strokeHex) => {
         const outline = out.tex
             .split('\\begin{document}')
             .at(-1)
@@ -127,7 +127,7 @@ test("real Fill > Palette menus export resolved TikZ that compiles", async () =>
           fill = out.tex.split('\n').find((l) => l.trim().startsWith('\\fill['));
         assert(
           outline &&
-            outline.trim().startsWith(`\\hypPolygon[main,${colour},line width=1.6pt,dotted]`) &&
+            outline.trim().startsWith('\\hypPolygon[main,line width=1.6pt,dotted]') &&
             !outline.includes('fill=palette'),
           `Palette ${n} generated outline: ${outline}`
         );
@@ -136,7 +136,7 @@ test("real Fill > Palette menus export resolved TikZ that compiles", async () =>
           `Palette ${n} generated fill: ${fill}`
         );
         assert(
-          out.canvas.stroke === hex &&
+          out.canvas.stroke === strokeHex &&
             out.canvas.fill === hex &&
             Number(out.canvas.opacity) === 0.35,
           `Palette ${n} canvas: ${JSON.stringify(out.canvas)}`
@@ -148,16 +148,17 @@ test("real Fill > Palette menus export resolved TikZ that compiles", async () =>
         const object = JSON.parse(out.saved).objects.find((o) => o.id === setup.id);
         assert(
           object.override.fill === 'palette' &&
-            object.override.color === `palette:${n - 1}` &&
+            object.override.fillColor === `palette:${n - 1}` &&
+            object.override.color === undefined &&
             object.override.fillOpacity === 0.35 &&
             object.override.width === 1.6 &&
             object.override.dash === '1.2 2',
           'scene JSON keeps the internal UI state and other overrides'
         );
       };
-      check(await choose(1), 1, 'black', '#000000');
+      check(await choose(1), 1, 'black', '#000000', '#000000');
       const second = await choose(2);
-      check(second, 2, 'red', '#ff0000');
+      check(second, 2, 'red', '#ff0000', '#000000');
       const optionLines = second.tex.split('\n').filter((l) => /^\\(?:hyp\w+|draw|fill)\[/.test(l));
       assert(
         optionLines.every((l) => !l.includes('fill=palette')),

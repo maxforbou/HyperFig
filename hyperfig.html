@@ -9748,9 +9748,8 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       const pts = it.points || [],
         closed = [...pts, pts[0]];
       if (it.filled) {
-        const colour =
-          tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
-          tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
+        const raw = it.fillColor ?? effectiveColorOf(it, preset),
+          colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
         tikzAppendPath(
           lines,
           nesting,
@@ -9840,7 +9839,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           `plot coordinates {${tikzCoordinates(it.points)}}`
         );
     } else if (it.kind === 'label' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
-      const hasOffset = it.direction !== undefined && it.shift !== undefined,
+      const canvasOffset =
+          it.paperFixedLabel && (!it.anchor || it.anchor === 'west')
+            ? tikzLabelPlacement({ angle: -Math.PI / 4, dist: 6 * Math.SQRT2 }, model)
+            : null,
+        hasOffset = (it.direction !== undefined && it.shift !== undefined) || !!canvasOffset,
+        anchor = canvasOffset?.anchor || it.anchor || 'west',
+        direction = it.direction ?? canvasOffset?.direction,
+        shift = it.shift ?? canvasOffset?.shift,
         at = registry.at(def),
         labelStyle = it.paperNodeSize
           ? [
@@ -9898,13 +9904,12 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzCall(lines, nesting, 'hypLabelD', labelStyle, [
             x,
             y,
-            it.anchor || 'west',
+            anchor,
             it.text,
-            it.direction,
-            it.shift,
+            direction,
+            shift,
           ]);
-        else if (it.anchor)
-          tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, it.anchor, it.text]);
+        else if (anchor) tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, anchor, it.text]);
         else tikzCall(lines, nesting, 'hypLabel', labelStyle, [x, y, it.text]);
       }
     } else if (it.kind === 'text' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))
@@ -10942,13 +10947,15 @@ function svgPaintFor(stylesheet, styleName, override, theme = 'light') {
     ov = override || {},
     eff = (k) => (ov[k] !== undefined && ov[k] !== null ? ov[k] : style[k]);
   let colour = resolveColourHex(eff('color') || '#000000', stylesheet);
-  const fill = eff('fill'),
+  const fillColour =
+      ov.fillColor !== undefined ? resolveColourHex(ov.fillColor, stylesheet) : colour,
+    fill = eff('fill'),
     op = Number(eff('fillOpacity'));
   return {
     stroke: colour,
     'stroke-width': Number(eff('width') || 0.6),
     'stroke-dasharray': eff('dash') || 'none',
-    fill: fill && fill !== 'none' ? colour : 'none',
+    fill: fill && fill !== 'none' ? fillColour : 'none',
     'fill-opacity': fill && fill !== 'none' && Number.isFinite(op) ? op : undefined,
     pointSize: Number(eff('pointSize') || 3),
     pointShape: eff('pointShape') || 'disk',
@@ -11082,7 +11089,7 @@ function exactTex(v, decimals = 6) {
   const l = exactLaTeX(v);
   if (l) return l;
   if (Number.isFinite(v)) return Number(v).toFixed(decimals);
-  return v > 0 ? '\\infty' : '\\text{undefined}';
+  return v > 0 ? '\\infty' : '\\textrm{undefined}';
 }
 // The LaTeX for a value where it is exact, null where it is not.
 function exactLaTeX(v) {
@@ -11100,7 +11107,7 @@ function exactLaTeX(v) {
   const l = exactLog(v);
   if (l) return l.replace(/^log (\d+)$/, '\\log $1');
   const a = exactAcosH(v);
-  if (a !== null) return `\\operatorname{arccosh} ${a}`;
+  if (a !== null) return `\\mathrm{arccosh} ${a}`;
   return v === 0 ? '0' : null;
 }
 // The text of an annotation: the value alone, or "name = value" when the object says so.
@@ -11112,8 +11119,8 @@ function texMeasName(kind, labels) {
       ? ['$\\angle(' + L[1] + ';' + L[0] + ',' + L[2] + ')$']
       : ['$\\angle(' + L[0] + ',' + L[1] + ')$'];
   const nm = measurementName(kind, L)
-    .replace(/^d\(/, '\\operatorname{d}(')
-    .replace(/^area\(/, '\\operatorname{area}(')
+    .replace(/^d\(/, '\\mathrm{d}(')
+    .replace(/^area\(/, '\\mathrm{area}(')
     .replace(/∠/g, '\\angle');
   return ['$' + nm + '$'];
 }
@@ -11274,8 +11281,10 @@ function textSource(content, math) {
   // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \text{...}
   return {
     tex: parts
-      .map((p, i) =>
-        i % 2 ? p.replace(/^\$|\$$/g, '') : '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
+      .map((p) =>
+        /^\$[\s\S]*\$$/.test(p)
+          ? p.slice(1, -1)
+          : '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}'
       )
       .join(''),
     display: false,
@@ -11365,22 +11374,25 @@ function labelItem(o, r, model, M, screen) {
     paint: objectPaint(o, 'light'),
   };
 }
+function bareLabelFormula(s) {
+  return /^\\[A-Za-z]+(?:_(?:\{[A-Za-z0-9]+\}|[A-Za-z0-9]+)|')*$/.test(s);
+}
 function texLabel(s) {
   if (!s) return '';
   s = String(s).replaceAll('‴', "'''").replaceAll('″', "''").replaceAll('′', "'");
   // a label may be LaTeX already ($...$ or a bare control word); a short simple name reads as maths (A_1, D'); any
   // other text is text. The TikZ file gets the maths forms under \ensuremath, so a control word like \alpha compiles.
   if (/^\$[\s\S]*\$$/.test(s.trim())) return s.trim();
-  if (/^\\[A-Za-z]+\s*$/.test(s)) return s.trim();
+  if (bareLabelFormula(s.trim())) return '$' + s.trim() + '$';
   if (/^[A-Za-z0-9_^{}'\s.+-]*$/.test(s) && !s.includes(' ')) return '$' + s + '$';
-  return '\\text{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
+  return '\\textrm{' + s.replace(/([%&#{}_])/g, '\\$1') + '}';
 }
-// The same label for the TikZ file: maths forms under \ensuremath, the text form as it is (amsmath's \text).
+// The same label for TikZ: maths under \ensuremath and text under core LaTeX \textrm.
 function texLabelTikz(s) {
   const t = texLabel(s);
   if (/^\$[\s\S]*\$$/.test(t)) return '\\ensuremath{' + t.slice(1, -1) + '}';
   if (/^\\[A-Za-z]+\s*$/.test(t)) return '\\ensuremath{' + t.trim() + '}';
-  if (/^\\text\{/.test(t)) return t;
+  if (/^\\textrm\{/.test(t)) return t;
   return '\\ensuremath{' + t + '}';
 }
 function displayPiecesOf(s) {
@@ -11391,8 +11403,8 @@ function displayPiecesOf(s) {
     })
     .map(function (p) {
       if (/^\$[\s\S]*\$$/.test(p)) return p.slice(1, -1);
-      if (/^\\[A-Za-z]+$/.test(p)) return p; // a bare control word like \alpha in a label is already a formula
-      return '\\text{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
+      if (bareLabelFormula(p)) return p; // a bare control word like \alpha in a label is already a formula
+      return '\\textrm{' + p.replace(/([#%&_{}])/g, '\\$1') + '}';
     });
 }
 // ==== END TEXT OBJECTS ====
@@ -16040,7 +16052,7 @@ const TOOLS = [
   ['fundamental', 'Group action', ''],
   ['text', 'Text', 'T'],
   ['label', 'Label', 'L'],
-  ['delete', 'Delete', 'Del'],
+  ['delete', 'Delete', ''],
 ];
 /* BEGIN GENERATED HYPERBOLIC ICONS */
 const GENERATED_ICONS={
@@ -22450,8 +22462,9 @@ function measureClick(ev) {
     // next click decides; a second click on the same segment measures it.
     if (!steps.length) {
       pendingSegment = id;
+      const noun = objectById(id)?.type === 'segment' ? 'Segment' : 'Geodesic';
       statusHint(
-        'Segment chosen: click another geodesic for the angle or distance, or it again for its length.'
+        `${noun} chosen: click another geodesic for the angle or distance, or it again for its length.`
       );
       steps.push(id);
       return;
@@ -23704,7 +23717,7 @@ function render() {
         'path',
         {
           d,
-          fill: paint.fill === 'none' ? 'none' : paint.stroke,
+          fill: paint.fill,
           'fill-opacity': paint['fill-opacity'] ?? 0.09,
           stroke: 'none',
           class: 'poly-fill',
@@ -26493,7 +26506,7 @@ function completeFigurePlacement(ev) {
   selected = new Set(selectedIds);
   commit(s.snapshot);
   $('menuBtn-insert')?.focus({ preventScroll: true });
-  updateToolOptions();
+  setTool('select');
   message(`${figureName(s.kind)} inserted as one group.`);
   schedule();
   return true;
@@ -27279,7 +27292,9 @@ function measureData(o) {
     out.value = H.polygonArea(v);
     out.perimeter = H.polygonPerimeter(v);
     out.sum = H.polygonAngles(v).reduce((a, b) => a + b, 0);
-    out.anchor = centroid(v.filter((q) => H.abs(q) < 1));
+    out.anchor = v.some((q) => H.abs(q) >= 1 - 1e-7)
+      ? H.fromKlein(centroid(v.map((q) => H.klein(q))))
+      : centroid(v);
     out.points = v;
   } else if (kind === 'length') {
     const r = rs[0],
@@ -27841,6 +27856,21 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
+function plainLabelText(text) {
+  const math = String(text || '')
+    .trim()
+    .replace(/^\$([\s\S]*)\$$/, '$1');
+  return math.replace(
+    /\\(alpha|beta|gamma|pi)(?![A-Za-z])/g,
+    (match, name) =>
+      ({
+        alpha: 'α',
+        beta: 'β',
+        gamma: 'γ',
+        pi: 'π',
+      })[name]
+  );
+}
 function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
@@ -27849,7 +27879,8 @@ function measurementCustomLabel(o, d) {
       vertex >= 0 && text === o.gtriName
         ? GTRI_TEX_NAMES[vertex]
         : text.replace(/^\$([\s\S]*)\$$/, '$1');
-  if (!o.annotateName) return { text, tex: '$' + math + '$' };
+  const plain = plainLabelText(text);
+  if (!o.annotateName) return { text: plain, tex: '$' + math + '$' };
   const value = annotationText(
     null,
     d.kind,
@@ -27859,7 +27890,7 @@ function measurementCustomLabel(o, d) {
     state.angleUnit,
     labelDisplay(o)
   );
-  return { text: text + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
+  return { text: plain + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
 }
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
@@ -27885,13 +27916,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label || (o ? isoObjectName(o) : '?');
+  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
   if (!x) return '?';
   if (x.type === 'point') {
-    if (x.label) return x.label;
+    if (x.label) return plainLabelText(x.label);
     const vertex = measurement && polygonVertexForMeasurement(measurement);
     if (vertex && x.id === vertex.polygon.parents[vertex.index])
       return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
@@ -27933,6 +27964,7 @@ function renderMeasurements() {
   }
   for (const o of ms) {
     const d = measureData(o),
+      custom = measurementCustomLabel(o, d),
       row = document.createElement('div');
     row.className = 'mrow' + (selected.has(o.id) ? ' selected' : '');
     row.dataset.measure = o.id;
@@ -27942,25 +27974,28 @@ function renderMeasurements() {
     name.className = 'mname';
     name.title = d.labels.join(', ');
     const n = o.gtriName || measurementName(d.kind, d.labels);
-    if (n) name.textContent = n + ' = ';
+    if (custom) name.style.display = 'none';
+    else if (n) name.textContent = n + ' = ';
     else name.style.display = 'none'; // plain text: d(A,B), ∠(g1,g2), area(P1)
     const val = document.createElement('span');
     val.className = 'mval';
-    val.textContent = o.gtriName
-      ? d.kind === 'angle'
-        ? formatAngle(d.value, state.decimals, state.angleUnit).text
-        : Number.isFinite(d.value)
-          ? Number(d.value).toFixed(state.decimals)
-          : '∞'
-      : annotationText(
-          null,
-          d.kind,
-          d.value,
-          state.decimals,
-          null,
-          state.angleUnit,
-          labelDisplay(o)
-        ).text;
+    val.textContent = custom
+      ? custom.text
+      : o.gtriName
+        ? d.kind === 'angle'
+          ? formatAngle(d.value, state.decimals, state.angleUnit).text
+          : Number.isFinite(d.value)
+            ? Number(d.value).toFixed(state.decimals)
+            : '∞'
+        : annotationText(
+            null,
+            d.kind,
+            d.value,
+            state.decimals,
+            null,
+            state.angleUnit,
+            labelDisplay(o)
+          ).text;
     main.append(name, val);
     if (d.kind === 'area') {
       const extra = document.createElement('span');
@@ -27974,7 +28009,7 @@ function renderMeasurements() {
       o.parents
         .map((id) => {
           const x = objectById(id);
-          return x ? x.label || x.label || x.id : '?';
+          return x ? plainLabelText(x.label) || x.id : '?';
         })
         .join(' · ') +
       '  ·  ' +
@@ -32095,10 +32130,8 @@ const CONTEXT_ITEMS = [
       ...preset().palette.map((c, i) => ({
         label: `Palette ${i + 1}`,
         swatch: c,
-        action: () => {
-          setOverride(contextIds(), 'fill', 'palette');
-          setOverride(contextIds(), 'color', `palette:${i}`);
-        },
+        action: () =>
+          setOverrideValues(contextIds(), { fill: 'palette', fillColor: `palette:${i}` }),
       })),
       { header: 'Opacity' },
       ...[0.05, 0.1, 0.2, 0.35, 0.5].map((op) => ({
@@ -32761,10 +32794,28 @@ function segmentDistance(p, a, b) {
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
+function labelObjectAtScreenPoint(p) {
+  const layer = $('labelLayer');
+  if (!layer) return null;
+  const rect = $('canvas').getBoundingClientRect(),
+    x = rect.left + p.x,
+    y = rect.top + p.y,
+    labels = [...layer.querySelectorAll('.tex-overlay[data-id]')].reverse();
+  for (const label of labels) {
+    const box = label.getBoundingClientRect();
+    if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+      const id = label.dataset.measureLabel || label.dataset.id;
+      if (objectById(id)) return id;
+    }
+  }
+  return null;
+}
 // The object under the cursor for the context menu: the polyline distance to its drawn path, not just its
 // sample vertices, with the same 12 px tolerance the left-click hit stroke uses. Points are tested first
 // (a point on a curve wins), then the nearest curve.
 function objectAtScreenPoint(p) {
+  const labelId = labelObjectAtScreenPoint(p);
+  if (labelId) return labelId;
   const ids = objectsInDrawOrder()
     .filter(
       (o) =>
@@ -33105,6 +33156,8 @@ function consumeQuantity() {
 }
 
 function pickAtScreenPoint(p) {
+  const labelId = labelObjectAtScreenPoint(p);
+  if (labelId) return labelId;
   const tol = 10,
     tolPoint = Math.max(7, Math.min(14, state.view.scale * 0.028)),
     ids = objectsInDrawOrder()
@@ -33402,16 +33455,9 @@ function constructionClick(ev) {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
           const q = exactQuantity(1, { positive: true, label: 'Distance' }),
-            a = resolve(steps[0]).point,
-            g = resolve(o.id).directedGeo || resolve(o.id).geo,
-            foot = H.pointToGeodesic(a, g).foot,
-            x = H.canonical(g).phi(foot).x;
-          q.sign = window.confirm(
-            'Positive direction along the geodesic? OK = positive, Cancel = negative'
-          )
-            ? 1
-            : -1;
-          const d = val(q.expr) * (x < 0 ? -q.sign : q.sign);
+            qName = objectById(o.parents[1])?.label || 'Q';
+          q.sign = window.confirm(`Towards ${qName} (OK) or away from ${qName} (Cancel)?`) ? 1 : -1;
+          const d = val(q.expr) * q.sign;
           q.signExpr = d === val(q.expr) ? q.expr : H.Op('*', H.R(-1), q.expr);
           addObject('point', {
             parents: [steps[0], o.id],
@@ -33795,7 +33841,7 @@ function constructionClick(ev) {
         break;
       }
       case 'label': {
-        id = targetId(ev);
+        id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
         o = objectById(id);
         if (!o) {
           message('Choose an object to label.', true);
@@ -34034,6 +34080,12 @@ function textTangentAt(o) {
 }
 function startObjectLabelDrag(ev, o) {
   if (ev.currentTarget?.dataset.groupLetter || ev.target?.closest?.('[data-group-letter]')) return;
+  if (tool === 'label' && ev.button === 0) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    constructionClick(ev);
+    return;
+  }
   if (tool !== 'select' || textEditor || ev.button !== 0) return;
   if (layerLocked(o)) return message('Layer is locked.', true);
   ev.preventDefault();
@@ -34628,7 +34680,11 @@ function labelItemsFor(o, r, model) {
 }
 function polygonExportFill(o) {
   const paint = objectPaint(o, 'light');
-  return { filled: paint.fill !== 'none', fillOpacity: paint['fill-opacity'] ?? 0.09 };
+  return {
+    filled: paint.fill !== 'none',
+    fillColor: paint.fill !== 'none' ? paint.fill : undefined,
+    fillOpacity: paint['fill-opacity'] ?? 0.09,
+  };
 }
 function triangleTilingResult(o) {
   const domain = o.clipId && objectById(o.clipId),
@@ -35126,7 +35182,7 @@ function exportItems(forSvg = false) {
         kind: 'label',
         point: chartPoint(at),
         text:
-          (r.primitive ? '$\\text{primitive }L = ' : '$L = ') +
+          (r.primitive ? '$\\textrm{primitive }L = ' : '$L = ') +
           Number(r.length).toFixed(state.decimals) +
           '$',
         styleName: 'measurementLabel',
@@ -35360,9 +35416,9 @@ function texMeasurementName(kind, labels) {
     return L.length >= 3 ? `\\angle(${L[1]};${L[0]},${L[2]})` : `\\angle(${L[0]},${L[1]})`;
   const nm = measurementName(kind, L);
   return nm
-    .replace(/^d\(/, '\\operatorname{d}(')
+    .replace(/^d\(/, '\\mathrm{d}(')
     .replace(/^s\(/, 's(')
-    .replace(/^area\(/, '\\operatorname{area}(');
+    .replace(/^area\(/, '\\mathrm{area}(');
 }
 function tlabel(name, val) {
   const body = (name ? name.replace(' = ', ' = ') : '') + val;
@@ -35555,7 +35611,7 @@ function exportSVG(background = exportPrefs.svgBackground || 'transparent') {
         e.getAttribute('fill') !== 'none' &&
         e.getAttribute('fill') !== 'var(--canvas)'
       )
-        e.setAttribute('fill', paint.stroke);
+        e.setAttribute('fill', e.classList.contains('poly-fill') ? paint.fill : paint.stroke);
       if (e.hasAttribute('fill-opacity'))
         e.setAttribute('fill-opacity', paint['fill-opacity'] ?? 0.09);
     }
@@ -35695,6 +35751,7 @@ function openSceneText(text, name = '') {
   const isSVG =
     /\.svg$/i.test(name) || (!/\.json$/i.test(name) && /^(?:\s*<\?xml\b|\s*<svg\b)/i.test(text));
   const json = isSVG ? sceneTextFromEditableSVG(text) : text;
+  if (state.dirty && !confirm('Discard the current unsaved scene?')) return false;
   loadScene(json);
   activeFileName = name || null;
   activeFileFormat = isSVG ? 'svg' : 'json';
@@ -36812,6 +36869,11 @@ function bindKeyboard() {
       return;
     }
     if (nudgeKeyEvent(e)) return;
+    if (!(e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyN') {
+      e.preventDefault();
+      $('newBtn').click();
+      return;
+    }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase(),
       mod = e.ctrlKey || e.metaKey,
@@ -36892,7 +36954,7 @@ function bindKeyboard() {
       $('openBtn').click();
       return;
     }
-    if (!mod && e.altKey && e.code === 'KeyN' && !nudgeKeyboardWidget(e.target)) {
+    if (!mod && e.altKey && e.code === 'KeyN') {
       e.preventDefault();
       $('newBtn').click();
       return;

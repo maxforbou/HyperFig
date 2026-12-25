@@ -27,7 +27,11 @@ function labelItemsFor(o, r, model) {
 }
 function polygonExportFill(o) {
   const paint = objectPaint(o, 'light');
-  return { filled: paint.fill !== 'none', fillOpacity: paint['fill-opacity'] ?? 0.09 };
+  return {
+    filled: paint.fill !== 'none',
+    fillColor: paint.fill !== 'none' ? paint.fill : undefined,
+    fillOpacity: paint['fill-opacity'] ?? 0.09,
+  };
 }
 function triangleTilingResult(o) {
   const domain = o.clipId && objectById(o.clipId),

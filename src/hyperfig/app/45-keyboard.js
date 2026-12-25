@@ -41,6 +41,11 @@ function bindKeyboard() {
       return;
     }
     if (nudgeKeyEvent(e)) return;
+    if (!(e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyN') {
+      e.preventDefault();
+      $('newBtn').click();
+      return;
+    }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase(),
       mod = e.ctrlKey || e.metaKey,
@@ -121,7 +126,7 @@ function bindKeyboard() {
       $('openBtn').click();
       return;
     }
-    if (!mod && e.altKey && e.code === 'KeyN' && !nudgeKeyboardWidget(e.target)) {
+    if (!mod && e.altKey && e.code === 'KeyN') {
       e.preventDefault();
       $('newBtn').click();
       return;

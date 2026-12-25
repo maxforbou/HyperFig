@@ -125,16 +125,9 @@ function constructionClick(ev) {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
           const q = exactQuantity(1, { positive: true, label: 'Distance' }),
-            a = resolve(steps[0]).point,
-            g = resolve(o.id).directedGeo || resolve(o.id).geo,
-            foot = H.pointToGeodesic(a, g).foot,
-            x = H.canonical(g).phi(foot).x;
-          q.sign = window.confirm(
-            'Positive direction along the geodesic? OK = positive, Cancel = negative'
-          )
-            ? 1
-            : -1;
-          const d = val(q.expr) * (x < 0 ? -q.sign : q.sign);
+            qName = objectById(o.parents[1])?.label || 'Q';
+          q.sign = window.confirm(`Towards ${qName} (OK) or away from ${qName} (Cancel)?`) ? 1 : -1;
+          const d = val(q.expr) * q.sign;
           q.signExpr = d === val(q.expr) ? q.expr : H.Op('*', H.R(-1), q.expr);
           addObject('point', {
             parents: [steps[0], o.id],
@@ -518,7 +511,7 @@ function constructionClick(ev) {
         break;
       }
       case 'label': {
-        id = targetId(ev);
+        id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
         o = objectById(id);
         if (!o) {
           message('Choose an object to label.', true);

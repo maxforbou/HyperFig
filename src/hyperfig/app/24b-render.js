@@ -225,7 +225,7 @@ function render() {
         'path',
         {
           d,
-          fill: paint.fill === 'none' ? 'none' : paint.stroke,
+          fill: paint.fill,
           'fill-opacity': paint['fill-opacity'] ?? 0.09,
           stroke: 'none',
           class: 'poly-fill',
