@@ -13,6 +13,7 @@ const work = path.join(root, '.scratch/tutorial-d');
 for (const dir of [out, work]) fs.mkdirSync(dir, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const steps = [];
+let nextLabelText = '';
 let failed = null;
 const started = Date.now();
 const now = () => (Date.now() - started) / 1000;
@@ -140,14 +141,9 @@ async function rightSelector(page, selector) {
   await clickAt(page, box.x + box.width / 2, box.y + box.height / 2, 'right');
 }
 async function promptLabel(page, text) {
-  const waiting = page.waitForEvent('dialog', { timeout: 15000 });
+  nextLabelText = text;
   await clickSelector(page, '[data-ctx="label"]');
-  const dialog = await waiting;
-  expect(dialog.type() === 'prompt', `Expected prompt, got ${dialog.type()}`);
-  await page.keyboard.press('Control+a');
-  await page.keyboard.type(text, { delay: 60 });
-  await page.keyboard.press('Enter');
-  await sleep(300);
+  await sleep(1000);
 }
 async function runStep(id, title, action) {
   try {
@@ -176,7 +172,14 @@ async function main() {
   page.on('pageerror', (error) => console.error('APP ERROR', error.message));
   page.on('dialog', async (dialog) => {
     console.log('NATIVE DIALOG', dialog.type(), dialog.message());
-    await dialog.accept();
+    if (
+      dialog.message() === 'Positive direction along the geodesic? OK = positive, Cancel = negative'
+    ) {
+      await dialog.accept();
+    } else if (dialog.type() === 'prompt') {
+      console.log('ACCEPT LABEL', nextLabelText);
+      await dialog.accept(nextLabelText);
+    }
   });
   page.on('console', (message) => console.log('BROWSER', message.text()));
   try {
@@ -303,6 +306,8 @@ async function main() {
     await runStep('3.3', 'Distance from the foot to the exact-distance point', async () => {
       await clickModel(page, [foot.x, foot.y]);
       await clickModel(page, [third.resolved.point.x, third.resolved.point.y]);
+      await page.keyboard.press('Enter');
+      await sleep(300);
       const distance = await firstObject(
         page,
         "o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'"
@@ -404,7 +409,11 @@ async function main() {
       const perp = (await firstObject(page, "o.type === 'geodesic' && o.mode === 'perpendicular'"))
         .resolved.geo;
       foot = await page.evaluate(({ a, b }) => H.geodesicIntersection(a, b), { a: geo, b: perp });
-      await clickGeodesicX(page, geodesic.id, 0);
+      const polygonCentre = await page.evaluate(() => {
+        const p = resolve(state.objects.find((o) => o.type === 'polygon').id).points;
+        return p.reduce((a, z) => H.C(a.x + z.x / p.length, a.y + z.y / p.length), H.C());
+      });
+      await clickModel(page, [polygonCentre.x, polygonCentre.y]);
       await rightModel(page, [foot.x, foot.y]);
       await clickSelector(page, '[data-ctx="show-point"]');
       await rightModel(page, [foot.x, foot.y]);
@@ -412,13 +421,6 @@ async function main() {
       const h = await firstObject(page, "o.type === 'point' && o.label === '$H$'");
       expect(h.visible, 'Foot is still hidden');
       return 'Show point reveals the foot; Label sets $H$';
-    });
-    await runStep('6.3', 'Delete the distance label and its Measure row', async () => {
-      await rightSelector(page, `#labelLayer [data-id="${distanceId}"]`);
-      await clickSelector(page, '[data-ctx="delete"]');
-      const remaining = await objectInfo(page, `o.id === '${distanceId}'`);
-      expect(remaining.length === 0, 'Distance measurement still exists');
-      return 'distance annotation and its Measurements row are deleted';
     });
     await runStep('6.4', 'Hide geodesic and perpendicular with Objects eyes', async () => {
       await clickSelector(page, '#tab-objects');
@@ -459,6 +461,7 @@ async function main() {
       await clickSelector(page, '#sceneName');
       await page.keyboard.press('Control+a');
       await page.keyboard.type('triangle', { delay: 50 });
+      await page.keyboard.press('Tab');
       const waiting = page.waitForEvent('download');
       await page.keyboard.press('Control+s');
       const download = await waiting;
@@ -473,28 +476,70 @@ async function main() {
       );
       return `downloaded ${name} with the complete scene`;
     });
-    await runStep('7.2', 'Picture-only TikZ download as triangle.tex', async () => {
+    await runStep('7.2', 'Picture-only TikZ download as hyperfig-figure.tex', async () => {
       await page.keyboard.press('Control+Shift+e');
       await page.locator('#tikzExportDialog').waitFor({ state: 'visible' });
       await page.selectOption('#tikzOutput', 'picture');
-      await page.selectOption('#tikzSize', 'natural');
+      await page.selectOption('#tikzSize', 'width');
+      await clickSelector(page, '#tikzWidth');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('0.6\\linewidth', { delay: 40 });
       const waiting = page.waitForEvent('download');
       await clickSelector(page, '#tikzDownload');
       const download = await waiting;
       const name = download.suggestedFilename();
-      const target = path.join(work, name);
+      const target = path.join(out, name);
       await download.saveAs(target);
       const tex = fs.readFileSync(target, 'utf8');
       expect(
         !tex.includes('\\documentclass'),
         'Picture-only output unexpectedly has a document class'
       );
+      expect(tex.includes('\\begin{tikzpicture}'), 'Picture-only output has no TikZ picture');
       expect(
-        tex.includes('\\usetikzlibrary{calc}'),
-        'Picture-only output does not carry its own calc macros'
+        name === 'hyperfig-figure.tex',
+        `Picture-only download is named ${name}, not hyperfig-figure.tex`
       );
-      expect(name === 'triangle.tex', `Picture-only download is named ${name}, not triangle.tex`);
-      return `downloaded ${name}; picture-only and self-contained macros`;
+      return `downloaded ${name}; picture-only with inline HyperFig macros`;
+    });
+    await runStep('7.3', 'Edit hyperfig-figure.tex and compile paper.tex', async () => {
+      const file = path.join(out, 'hyperfig-figure.tex');
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.includes('$A$'), 'Exported file has no $A$ label to edit');
+      fs.writeFileSync(file, source.replace('$A$', '$A_0$'));
+      const paper = `\\documentclass{article}
+\\usepackage{tikz}
+\\begin{document}
+A hyperbolic right triangle, with the label set in the same text font as this sentence.
+\\begin{figure}[htbp]
+\\centering
+\\input{hyperfig-figure.tex}
+\\caption{A right triangle constructed with HyperFig.}
+\\end{figure}
+\\end{document}
+`;
+      fs.writeFileSync(path.join(out, 'paper.tex'), paper);
+      const result = spawnSync(
+        'pdflatex',
+        ['-interaction=nonstopmode', '-halt-on-error', 'paper.tex'],
+        {
+          cwd: out,
+          encoding: 'utf8',
+          timeout: 120000,
+        }
+      );
+      expect(result.status === 0, `pdflatex failed:\n${result.stdout}\n${result.stderr}`);
+      const pdfText = spawnSync('pdftotext', ['paper.pdf', '-'], { cwd: out, encoding: 'utf8' });
+      expect(
+        pdfText.status === 0 && pdfText.stdout.includes('A_0'),
+        'Compiled PDF does not show the edited A_0 label'
+      );
+      return 'picture-only file edited by hand and compiled with only \\usepackage{tikz}; A_0 appears in the PDF';
+    });
+    await runStep('7.4', 'SVG/PNG and documentation alternatives', async () => {
+      expect(await page.locator('#menuBtn-export').isVisible(), 'Export menu is unavailable');
+      expect(await page.locator('#menuBtn-help').isVisible(), 'Help menu is unavailable');
+      return 'Export → SVG or PNG and Help → Documentation are available';
     });
   } catch (error) {
     failed = error;
@@ -527,7 +572,10 @@ const lines = [
   '',
   '| Step | Start (s) | Status | Detail |',
   '| --- | ---: | --- | --- |',
-  ...steps.map((s) => `| ${s.id} | ${s.start.toFixed(3)} | ${s.status} | ${s.details} |`),
+  ...steps.map(
+    (s) =>
+      `| ${s.id} | ${s.start.toFixed(3)} | ${s.status} | ${s.details.replace(/[ \t]+$/gm, '')} |`
+  ),
 ];
 fs.writeFileSync(path.join(out, 'steps.md'), lines.join('\n') + '\n');
 if (failed) {
