@@ -1,4 +1,4 @@
-import { C, DOMAIN, H, assert, close, test, fs, vm, path, root } from '../lib/harness.mjs';
+import { C, DOMAIN, H, P, assert, close, test, fs, vm, path, root } from '../lib/harness.mjs';
 
 test('152.1 polygon angles use Klein orientation for area and vertex cycles', () => {
   const vertices = [
@@ -88,4 +88,42 @@ test('152.4 every finite-triangle data triple solves small sides', () => {
           );
       }
   assert(!failures.length, failures.join('\n'));
+});
+
+test('152.6 pi formatting keeps signs and denominators through 24', () => {
+  const exactValue = P('exactValue'),
+    exactLaTeX = P('exactLaTeX'),
+    formatAngle = P('formatAngle');
+  assert(exactValue(-Math.PI / 24) === '-π/24', 'signed exact value');
+  assert(exactLaTeX(-Math.PI / 24) === '\\frac{-\\pi}{24}', 'signed exact LaTeX');
+  assert(formatAngle(-Math.PI / 24, 6, 'pi').text === '-π/24', 'signed pi mode');
+  assert(formatAngle(5 * Math.PI / 24, 6, 'pi').body === '\\frac{5\\pi}{24}', 'denominator 24');
+  assert(GTRI.formatPiFraction(-Math.PI / 24) === '-π/24', 'shared signed fraction');
+  assert(GTRI.formatPiFraction(5 * Math.PI / 24, true) === '\\frac{5\\pi}{24}', 'shared TeX fraction');
+});
+
+test('152.7 small distances and isometry parameters remain accurate and signed', () => {
+  const a = C(0.2, 0.1),
+    b = C(a.x + 1e-9, a.y - 2e-9),
+    expected = 2 * Math.asinh(
+      Math.hypot(b.x - a.x, b.y - a.y) /
+        Math.sqrt((1 - H.abs2(a)) * (1 - H.abs2(b)))
+    );
+  close(H.dist(a, b), expected, 1e-20, 'small disk distance');
+  assert(H.dist(a, b) > 0, 'distinct points do not round to zero distance');
+  const ISO = P('ISO');
+  for (const angle of [1e-8, -1e-8, 0.3, -0.3]) {
+    const info = ISO.info(ISO.rotation(C(0, 0), angle));
+    close(info.angle, angle, 1e-15, `signed rotation ${angle}`);
+  }
+  const length = 1e-4,
+    cosh = Math.cosh(length / 2),
+    sinh = Math.sinh(length / 2),
+    transform = ISO.fromUhpMatrix([
+      [cosh, sinh],
+      [sinh, cosh],
+    ]),
+    info = ISO.info(transform);
+  assert(info.kind === 'hyperbolic', 'small translation type');
+  close(info.length, length, 1e-11, 'small translation length');
 });

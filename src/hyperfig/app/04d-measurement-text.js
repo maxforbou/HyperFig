@@ -68,20 +68,21 @@ function measurementName(kind, labels) {
 }
 // Exact display for the values the expression layer keeps exact: a rational multiple of pi, a logarithm, a
 // rational. Anything else uses the configured decimals.
-const PIS = [1, 'π', '2π', '3π', '4π', '5π', '6π']; // multiples of π/6 kept symbolically up to π
-function exactPi(v, den = 6) {
+function exactPi(v, den = 24) {
   if (!Number.isFinite(v)) return null;
-  const t = v / Math.PI,
-    k = Math.round(t * den);
-  if (Math.abs(t - k / den) > 1e-9 || k === 0) return null;
-  const g = (a, b) => (b ? g(b, a % b) : a);
-  const n = Math.abs(k),
-    d = den,
-    gg = g(n, d);
-  const nn = n / gg,
-    dd = d / gg;
-  if (dd === 1) return nn === 1 ? 'π' : `${nn}π`;
-  return nn === 1 ? (dd === 2 ? 'π/2' : `π/${dd}`) : `${nn}π/${dd}`;
+  const ratio = v / Math.PI,
+    gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  for (let d = 1; d <= den; d++) {
+    const n = Math.round(ratio * d);
+    if (n !== 0 && Math.abs(ratio - n / d) < 1e-9) {
+      const g = gcd(Math.abs(n), d),
+        nn = n / g,
+        dd = d / g;
+      if (dd === 1) return nn === 1 ? 'π' : nn === -1 ? '-π' : `${nn}π`;
+      return nn === 1 ? `π/${dd}` : nn === -1 ? `-π/${dd}` : `${nn}π/${dd}`;
+    }
+  }
+  return null;
 }
 function exactLog(v) {
   // log n when e^v is the small integer n (log 2, log 3, ...); otherwise nothing
@@ -125,9 +126,9 @@ function exactTex(v, decimals = 6) {
 function exactLaTeX(v) {
   const p = exactPi(v);
   if (p) {
-    const m = /^(\d*)π(?:\/(\d+))?$/.exec(p);
-    const n = m[1] ? m[1] + '\\pi' : '\\pi';
-    return m[2] ? `\\frac{${n}}{${m[2]}}` : n;
+    const m = /^(-?)(\d*)π(?:\/(\d+))?$/.exec(p),
+      n = m[2] ? m[2] + '\\pi' : '\\pi';
+    return m[3] ? `\\frac{${m[1]}${n}}{${m[3]}}` : m[1] + n;
   }
   const r = exactRational(v);
   if (r) {

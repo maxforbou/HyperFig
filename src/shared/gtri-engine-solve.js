@@ -696,15 +696,18 @@
       if (!Number.isFinite(L.signed[i]) || !sd.a || !sd.b) return Infinity;
       const rr = (x) => x.x * x.x + x.y * x.y,
         d2 = (sd.a.x - sd.b.x) ** 2 + (sd.a.y - sd.b.y) ** 2;
-      return Math.sign(L.signed[i]) * Math.acosh(1 + (2 * d2) / ((1 - rr(sd.a)) * (1 - rr(sd.b))));
+      return (
+        Math.sign(L.signed[i]) * 2 * Math.asinh(Math.sqrt(d2 / ((1 - rr(sd.a)) * (1 - rr(sd.b)))))
+      );
     });
   }
   function positiveCrossedMeasurements(solution) {
     const f = figure(solution),
       dist = (a, b) => {
         const aa = (z) => z.x * z.x + z.y * z.y;
-        return Math.acosh(
-          Math.max(1, 1 + (2 * ((a.x - b.x) ** 2 + (a.y - b.y) ** 2)) / ((1 - aa(a)) * (1 - aa(b))))
+        return (
+          2 *
+          Math.asinh(Math.sqrt(((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / ((1 - aa(a)) * (1 - aa(b)))))
         );
       },
       tangent = (g, at, target) => {

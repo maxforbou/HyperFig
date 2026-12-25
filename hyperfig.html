@@ -2190,15 +2190,18 @@ const GTRI = (() => {
       if (!Number.isFinite(L.signed[i]) || !sd.a || !sd.b) return Infinity;
       const rr = (x) => x.x * x.x + x.y * x.y,
         d2 = (sd.a.x - sd.b.x) ** 2 + (sd.a.y - sd.b.y) ** 2;
-      return Math.sign(L.signed[i]) * Math.acosh(1 + (2 * d2) / ((1 - rr(sd.a)) * (1 - rr(sd.b))));
+      return (
+        Math.sign(L.signed[i]) * 2 * Math.asinh(Math.sqrt(d2 / ((1 - rr(sd.a)) * (1 - rr(sd.b)))))
+      );
     });
   }
   function positiveCrossedMeasurements(solution) {
     const f = figure(solution),
       dist = (a, b) => {
         const aa = (z) => z.x * z.x + z.y * z.y;
-        return Math.acosh(
-          Math.max(1, 1 + (2 * ((a.x - b.x) ** 2 + (a.y - b.y) ** 2)) / ((1 - aa(a)) * (1 - aa(b))))
+        return (
+          2 *
+          Math.asinh(Math.sqrt(((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / ((1 - aa(a)) * (1 - aa(b)))))
         );
       },
       tangent = (g, at, target) => {
@@ -6846,7 +6849,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
   const artanh = (x) => Math.atanh(clamp(x, -1 + 1e-15, 1 - 1e-15));
   const acosh = (x) => Math.acosh(Math.max(1, x));
-  const dist = (a, b) => acosh(1 + (2 * abs2(sub(a, b))) / ((1 - abs2(a)) * (1 - abs2(b))));
+  const dist = (a, b) =>
+    2 * Math.asinh(Math.sqrt(abs2(sub(a, b)) / ((1 - abs2(a)) * (1 - abs2(b)))));
   const klein = (z) => {
     const d = 1 + abs2(z);
     return C((2 * z.x) / d, (2 * z.y) / d);
@@ -6887,9 +6891,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     );
   }
   function bandDistance(a, b) {
-    const argument =
-      1 + (Math.cosh(a.x - b.x) - Math.cos(a.y - b.y)) / (Math.cos(a.y) * Math.cos(b.y));
-    return acosh(Math.max(1, argument));
+    const numerator = Math.sinh((a.x - b.x) / 2) ** 2 + Math.sin((a.y - b.y) / 2) ** 2;
+    return 2 * Math.asinh(Math.sqrt(numerator / (Math.cos(a.y) * Math.cos(b.y))));
   }
   // A nonvertical UHP geodesic has |zeta-m|=R. The quadratic in exp(x) has
   // two candidates; accepting only positive roots avoids spurious branches.
@@ -11027,20 +11030,21 @@ function measurementName(kind, labels) {
 }
 // Exact display for the values the expression layer keeps exact: a rational multiple of pi, a logarithm, a
 // rational. Anything else uses the configured decimals.
-const PIS = [1, 'π', '2π', '3π', '4π', '5π', '6π']; // multiples of π/6 kept symbolically up to π
-function exactPi(v, den = 6) {
+function exactPi(v, den = 24) {
   if (!Number.isFinite(v)) return null;
-  const t = v / Math.PI,
-    k = Math.round(t * den);
-  if (Math.abs(t - k / den) > 1e-9 || k === 0) return null;
-  const g = (a, b) => (b ? g(b, a % b) : a);
-  const n = Math.abs(k),
-    d = den,
-    gg = g(n, d);
-  const nn = n / gg,
-    dd = d / gg;
-  if (dd === 1) return nn === 1 ? 'π' : `${nn}π`;
-  return nn === 1 ? (dd === 2 ? 'π/2' : `π/${dd}`) : `${nn}π/${dd}`;
+  const ratio = v / Math.PI,
+    gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  for (let d = 1; d <= den; d++) {
+    const n = Math.round(ratio * d);
+    if (n !== 0 && Math.abs(ratio - n / d) < 1e-9) {
+      const g = gcd(Math.abs(n), d),
+        nn = n / g,
+        dd = d / g;
+      if (dd === 1) return nn === 1 ? 'π' : nn === -1 ? '-π' : `${nn}π`;
+      return nn === 1 ? `π/${dd}` : nn === -1 ? `-π/${dd}` : `${nn}π/${dd}`;
+    }
+  }
+  return null;
 }
 function exactLog(v) {
   // log n when e^v is the small integer n (log 2, log 3, ...); otherwise nothing
@@ -11084,9 +11088,9 @@ function exactTex(v, decimals = 6) {
 function exactLaTeX(v) {
   const p = exactPi(v);
   if (p) {
-    const m = /^(\d*)π(?:\/(\d+))?$/.exec(p);
-    const n = m[1] ? m[1] + '\\pi' : '\\pi';
-    return m[2] ? `\\frac{${n}}{${m[2]}}` : n;
+    const m = /^(-?)(\d*)π(?:\/(\d+))?$/.exec(p),
+      n = m[2] ? m[2] + '\\pi' : '\\pi';
+    return m[3] ? `\\frac{${m[1]}${n}}{${m[3]}}` : m[1] + n;
   }
   const r = exactRational(v);
   if (r) {
@@ -11588,15 +11592,19 @@ const ISO = (() => {
   function info(t) {
     const M = toUhp(t),
       trace = M[0][0] + M[1][1];
+    const absTrace = Math.abs(trace),
+      traceEps = 4 * Number.EPSILON * Math.max(1, absTrace);
     let kind;
     if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
     else
       kind =
-        same(t, identity()) || Math.abs(trace) < 2 - 1e-8
+        same(t, identity()) || absTrace < 2 - traceEps
           ? 'elliptic'
-          : Math.abs(Math.abs(trace) - 2) < 1e-8
+          : Math.abs(absTrace - 2) <= traceEps
             ? 'parabolic'
             : 'hyperbolic';
+    const squaredTrace =
+      kind === 'glide' ? Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) : null;
     return {
       kind,
       trace,
@@ -11604,12 +11612,11 @@ const ISO = (() => {
       reflection: t.reflection,
       length:
         kind === 'hyperbolic'
-          ? 2 * Math.acosh(Math.abs(trace) / 2)
+          ? 4 * Math.asinh(Math.sqrt(Math.max(0, absTrace - 2)) / 2)
           : kind === 'glide'
-            ? Math.acosh(Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2)
+            ? 2 * Math.asinh(Math.sqrt(Math.max(0, squaredTrace - 2) / 2))
             : null,
-      angle:
-        kind === 'elliptic' ? 2 * Math.acos(Math.max(-1, Math.min(1, Math.abs(trace) / 2))) : null,
+      angle: kind === 'elliptic' ? 2 * Math.atan2(M[0][1], M[0][0]) : null,
     };
   }
   return {

@@ -168,15 +168,19 @@ const ISO = (() => {
   function info(t) {
     const M = toUhp(t),
       trace = M[0][0] + M[1][1];
+    const absTrace = Math.abs(trace),
+      traceEps = 4 * Number.EPSILON * Math.max(1, absTrace);
     let kind;
     if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
     else
       kind =
-        same(t, identity()) || Math.abs(trace) < 2 - 1e-8
+        same(t, identity()) || absTrace < 2 - traceEps
           ? 'elliptic'
-          : Math.abs(Math.abs(trace) - 2) < 1e-8
+          : Math.abs(absTrace - 2) <= traceEps
             ? 'parabolic'
             : 'hyperbolic';
+    const squaredTrace =
+      kind === 'glide' ? Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) : null;
     return {
       kind,
       trace,
@@ -184,12 +188,11 @@ const ISO = (() => {
       reflection: t.reflection,
       length:
         kind === 'hyperbolic'
-          ? 2 * Math.acosh(Math.abs(trace) / 2)
+          ? 4 * Math.asinh(Math.sqrt(Math.max(0, absTrace - 2)) / 2)
           : kind === 'glide'
-            ? Math.acosh(Math.abs(toUhp(power(t, 2))[0][0] + toUhp(power(t, 2))[1][1]) / 2)
+            ? 2 * Math.asinh(Math.sqrt(Math.max(0, squaredTrace - 2) / 2))
             : null,
-      angle:
-        kind === 'elliptic' ? 2 * Math.acos(Math.max(-1, Math.min(1, Math.abs(trace) / 2))) : null,
+      angle: kind === 'elliptic' ? 2 * Math.atan2(M[0][1], M[0][0]) : null,
     };
   }
   return {
