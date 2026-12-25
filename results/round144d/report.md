@@ -3,7 +3,7 @@
 **Status:** stopped after the real-input dry run; no tutorial was recorded.
 
 - **Branch:** `round144d`, based on `origin/round-144c` with `origin/main` `46c8685` merged.
-- **Commit:** `60f463457566f0e8d707ad9157004f849eda742e`.
+- **Commit:** `feb7c1c40ca8eb98e340de9ceee29bf70468e1d2`.
 - **Duration:** not recorded; per-chapter durations and shortest result hold do not apply.
 - **As written:** steps 1, 2.1–2.4, 3.1 and 3.2 passed with real mouse and keyboard input.
 - **Different:** step 3.3. Clicking A and then the foot does not complete a distance. The app prompts: “Click a third point for the angle at the second, or press Enter for the distance.”
