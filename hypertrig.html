@@ -7415,6 +7415,7 @@ function pattern(){return pagePatternDef();}
 function fixedQuantity(i){const t=currentPattern;if(i<3)return idealPairs.has(i)?'0':null;
  const j=(i-3+1)%3,k=(i-3+2)%3;if(idealPairs.has(j)||idealPairs.has(k))return '∞';return null;}
 function quantityName(i){return i<3?vertexNames[i]:sideNames[i-3];}
+// Presets solve immediately; clear them before entering custom or symbolic data.
 function clearInputs(){document.querySelectorAll('.quantity').forEach(input=>{input.value='';input.dataset.source='';input.disabled=false;});solutions=[];currentFigure=null;symbolicResult=null;renderSolutions();renderFormulas();renderFigure();}
 function renderGtriPanelDiagram(){const host=$('gtriPanelDiagram'),name=internalOfPage();host.dataset.pattern=(window.crossedOn?'×':'')+name;try{host.innerHTML=GTRIDiagram.svg(name,!!window.crossedOn,{figure:currentFigure&&currentFigure.pattern===name?currentFigure:null});GTRIDiagram.bind(host,[...document.querySelectorAll('.quantity[data-gd-feature]')]);}catch(e){host.textContent=e.message;}}
 function refreshPanel(){const previousQuantities=[...document.querySelectorAll('.quantity')].reduce((out,input)=>(out[input.dataset.i]=input.value,out),{});const p=pattern();$('dofText').textContent=`Fill exactly ${p.dof} of the six quantities.`;$('crossedState').textContent=window.crossedOn?'crossed figure':'';$('pairNames').textContent='Pairs: '+pairText.join(' · ')+' / sides: '+sideText.join(' · ');const host=$('quantityInputs');host.innerHTML='';
