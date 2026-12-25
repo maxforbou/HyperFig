@@ -122,6 +122,7 @@
     out.push({ t: 'end', v: '' });
     return out;
   }
+  // Conventional inverse-hyperbolic spellings and application without parentheses.
   const FUNCTION_ALIASES = {
     arccosh: 'acosh',
     arcosh: 'acosh',

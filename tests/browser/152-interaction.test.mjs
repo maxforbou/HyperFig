@@ -391,7 +391,7 @@ test('152.22 Wiman lookups share records without changing them', async () => {
     );
     for (const entry of result) {
       assert(entry.name.includes('Wiman') && entry.genus === 2, JSON.stringify(entry));
-      assert(entry.alias === entry.label, entry.type + ' alias agrees');
+      assert(entry.alias === (entry.type === 'wiman1' ? entry.label : null), entry.type + ' alias agrees');
       assert(entry.beyond === null, entry.type + ' keeps the embedded range');
     }
   } finally {
