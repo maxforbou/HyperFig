@@ -2166,7 +2166,6 @@ test('the crossed icon path has no fallback to the plain figure', () => {
   );
   assert(/const SHOWCASE_CROSSED=\{/.test(pageSource2), 'crossed icon data');
 });
-
 test('× buttons act as presets of vertex modes and the conditional Crossed checkbox', async () => {
   await withPage(async (page, errors) => {
     const buttons = await page.evaluate(() =>
@@ -2205,6 +2204,7 @@ test('× buttons act as presets of vertex modes and the conditional Crossed chec
     for (const [btn, given, name] of cases) {
       await page.click(`.pattern[data-pattern="${btn}"]`);
       await waitForInteraction(page);
+      await page.evaluate(() => clearInputs());
       for (let i = 0; i < 6; i++)
         if (given[i] != null)
           await page.evaluate(([i, v]) => window.GTRIPage.set(i, String(v)), [i, given[i]]);
@@ -2223,6 +2223,7 @@ test('× buttons act as presets of vertex modes and the conditional Crossed chec
     // a cross-type message still comes from the × button path
     await page.click('.pattern[data-pattern="×IIU"]');
     await waitForInteraction(page);
+    await page.evaluate(() => clearInputs());
     for (const [i, v] of [
       [0, '1.0'],
       [1, '0.8'],
@@ -2393,7 +2394,6 @@ test('vertex values infer ideal and right angles, with no checkbox controls and 
     assert(!errors.length, errors.join(' | '));
   });
 });
-
 test('reduced pi fractions share the main app denominator and TeX rules', () => {
   for (const [ratio, plain] of [
     [1 / 2, 'π/2'],
@@ -2481,7 +2481,6 @@ test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fraction
     assert(!errors.length, errors.join(' | '));
   });
 });
-
 test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and invalid data disables exports', async () => {
   await withPage(async (page, errors) => {
     assert.equal(
@@ -2559,7 +2558,6 @@ test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and inv
     assert(!errors.length, errors.join(' | '));
   });
 });
-
 const ROUND97_PLAIN = {
   III: [0.7, 0.8, 0.9],
   IIA: [1.2, 1, 0],
@@ -2580,7 +2578,6 @@ const ROUND97_CROSSED = {
   AUU: [0, 2.8894272916609123, 0.9785840445634558],
   UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
 };
-
 test('Round 97 every canonical pattern is reachable in HyperTrig, derived from the same solver values', async () => {
   await withPage(async (page, errors) => {
     function GTRIPageSolver(base, ide, vertices, crossed) {
@@ -2669,7 +2666,6 @@ test('Round 97 every canonical pattern is reachable in HyperTrig, derived from t
     assert(!errors.length, errors.join(' | '));
   });
 });
-
 test('Round 97 old HyperTrig scene files map patterns back into vertex toggles', async () => {
   await withPage(async (page, errors) => {
     for (const [name, crossed] of [
@@ -2716,7 +2712,6 @@ test('Round 97 old HyperTrig scene files map patterns back into vertex toggles',
     assert(!errors.length, errors.join(' | '));
   });
 });
-
 if (pwPath)
   test('Round 114 ideal/right-angle data stay ordered through drawing, identities, TikZ and handoff', async () => {
     await withPage(async (page, errors) => {
@@ -2893,7 +2888,6 @@ if (pwPath)
       }
     });
   });
-
 if (pwPath)
   test('Round 115 every HyperTrig preset leaves the first Data field visible', async () => {
     await withPage(async (page, errors) => {
@@ -3624,6 +3618,7 @@ if (pwPath)
     await withPage(async (page, errors) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.click('.pattern[data-pattern="III"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [2, 'gamma'],
         [3, 'a_1'],
@@ -3656,6 +3651,7 @@ if (pwPath)
       const firstCopy = page.locator('.formula-row button').first();
       assert.equal(await firstCopy.textContent(), 'Copy LaTeX');
       await page.click('.pattern[data-pattern="IIU"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [0, String.fromCharCode(92) + 'alpha'],
         [1, String.fromCharCode(92) + 'beta'],
@@ -3668,6 +3664,7 @@ if (pwPath)
       assert.equal(await page.locator('#formulas .formula-branch').count(), 1);
       assert.equal(await page.locator('#formulas .katex-error').count(), 0);
       await page.click('.pattern[data-pattern="III"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [0, 'theta'],
         [3, 'a'],
@@ -3938,6 +3935,7 @@ if (pwPath)
   test('Round 130c visible formula labels are KaTeX, not raw commands', async () => {
     await withPage(async (page, errors) => {
       await page.click('.pattern[data-pattern="UUU"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [0, 'theta'],
         [4, 'b'],
@@ -3975,11 +3973,11 @@ if (pwPath)
       assert(!errors.length, errors.join(' | '));
     });
   });
-
 if (pwPath)
   test('Round 131 live symbolic invalidation and branch-specific notation', async () => {
     await withPage(async (page, errors) => {
       await page.click('.pattern[data-pattern="IUU"]');
+      await page.evaluate(() => clearInputs());
       await page.locator('[data-vertex-mode="1"][data-mode="U"]').click();
       for (const [i, v] of ['d0', 'angle', 'd2'].entries()) await page.locator('#q' + i).fill(v);
       await page.waitForFunction(
@@ -3995,6 +3993,7 @@ if (pwPath)
       assert(await page.locator('#solutions').isHidden());
       assert(!(await page.locator('#formulas').textContent()).includes('No solution computed.'));
       await page.click('.pattern[data-pattern="III"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [2, 'gamma'],
         [3, 'a'],
@@ -4019,6 +4018,7 @@ if (pwPath)
         await page.evaluate(() => window.__changedFormulaDefinitions)
       );
       await page.click('.pattern[data-pattern="III"]');
+      await page.evaluate(() => clearInputs());
       for (const [i, v] of [
         [0, 'alpha'],
         [3, 'a'],
