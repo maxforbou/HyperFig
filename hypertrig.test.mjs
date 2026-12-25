@@ -82,7 +82,6 @@ test('Round 96 consolidated controls and paper styling remain wired', () => {
     'invalid solves clear the figure and synchronize both export buttons'
   );
 });
-
 test('HyperTrig branding and links use the current app filenames', () => {
   assert(html.includes('<title>HyperTrig — Generalized triangles</title>'), 'HyperTrig page title');
   assert(html.includes('<h1>HyperTrig · Generalized triangles</h1>'), 'HyperTrig page header');
@@ -116,7 +115,8 @@ function randomVertices(p, crossed = false) {
     if (
       G.realizable(p, crossed, v) &&
       G.det(G.gram(p, crossed, v)) < -0.00001 &&
-      (p.name !== 'III' || v[0] + v[1] + v[2] < Math.PI)
+      (p.name !== 'III' || v[0] + v[1] + v[2] < Math.PI) &&
+      (p.name !== 'IIA' || v[0] + v[1] < Math.PI - 1e-12)
     )
       return v;
   }
@@ -311,14 +311,7 @@ function randomFigure(p, crossed) {
   for (let n = 0; n < 200000; n++) {
     const v = randomVertices(p, gc),
       c = G.classify(p, gc, v);
-    if (
-      c.type === 'invalid' ||
-      (c.type === 'crossed') !== crossed ||
-      (p.types.includes('A') &&
-        !p.types.includes('U') &&
-        c.figureVertices.reduce((sum, angle) => sum + angle, 0) >= Math.PI - 1e-12)
-    )
-      continue;
+    if (c.type === 'invalid' || (c.type === 'crossed') !== crossed) continue;
     if (c.signed.some((x) => Number.isFinite(x) && Math.abs(x) < 0.03)) continue;
     const q = c.figureVertices.concat(
       p.name === 'UUU' && crossed
