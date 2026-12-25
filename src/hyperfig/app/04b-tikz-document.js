@@ -258,7 +258,7 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
             ? tikzLabelPlacement({ angle: -Math.PI / 4, dist: 6 * Math.SQRT2 }, model)
             : null,
         hasOffset = (it.direction !== undefined && it.shift !== undefined) || !!canvasOffset,
-        anchor = canvasOffset?.anchor || it.anchor || 'west',
+        anchor = canvasOffset?.anchor || it.anchor || (hasOffset ? 'west' : null),
         direction = it.direction ?? canvasOffset?.direction,
         shift = it.shift ?? canvasOffset?.shift,
         at = registry.at(def),

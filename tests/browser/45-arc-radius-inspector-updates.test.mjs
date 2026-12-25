@@ -468,20 +468,20 @@ test('TikZ sources and SVG preserve measurement-label and named-style colours', 
         'measurement arcs keep base then named style: ' + arcLines.join(' | ')
       );
       assert(
-        labelColours(out.tex, out.a).trim().startsWith('\\hypLabelA[measurementLabel]') &&
-          labelColours(out.tex, out.d).trim().startsWith('\\hypLabelA[measurementLabel]') &&
+        labelColours(out.tex, out.a).trim().startsWith('\\hypLabelD[measurementLabel]') &&
+          labelColours(out.tex, out.d).trim().startsWith('\\hypLabelD[measurementLabel]') &&
           out.tex.includes('measurementLabel/.style={text=red!70!black'),
         'each default measurement label uses the named red!70!black style: ' +
           JSON.stringify(labelColours(out.tex))
       );
       assert(
         labelColours(out.customTex, out.a)?.trim() === '\\definecolor{hypLn}{RGB}{23,105,170}' &&
-          labelColours(out.customTex, out.d).trim().startsWith('\\hypLabelA[measurementLabel]'),
+          labelColours(out.customTex, out.d).trim().startsWith('\\hypLabelD[measurementLabel]'),
         'per-measurement override colours only its own label: ' +
           JSON.stringify(labelColours(out.customTex))
       );
       assert(
-        lines.some((l) => l.trim().startsWith('\\hypLabelA[measurementLabel]')),
+        lines.some((l) => l.trim().startsWith('\\hypLabelD[measurementLabel]')),
         'measurementLabel follows hypLabelStyle'
       );
       assert(
@@ -545,7 +545,7 @@ test('measurement value labels drag in model coordinates, export, crop, reset, p
         .split(/\n[ \t]*% /)[0];
     };
     const naturalPoint = (tex, id) => {
-      const m = /\\hypLabelA\[[^\]]*\]\{(-?[\d.]+)\}\{(-?[\d.]+)\}/.exec(labelBlock(tex, id));
+      const m = /\\hypLabelD\[[^\]]*\]\{(-?[\d.]+)\}\{(-?[\d.]+)\}/.exec(labelBlock(tex, id));
       assert(m, labelBlock(tex, id));
       return { x: +m[1], y: +m[2] };
     };

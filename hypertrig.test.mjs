@@ -990,16 +990,16 @@ test('three data are always required: a zero pair counts, and the panel fixes it
     /function pagePatternDef\(\)\{const t=currentPattern,types=\[...t\],dof=3;/.test(pageSource2),
     'every page pattern has three data'
   );
-  // Round 14: the page opens on the pattern whose example is in the fields (UUU), and switching patterns clears them.
+  // The page opens on UUU; each preset loads and solves its example.
   assert(
     /setPickerButton\('UUU'\);currentPattern='UUU';buildPatterns\(\)/.test(pageSource2),
     'the page must open on UUU, the pattern its example data belong to'
   );
   assert(
-    /function clearInputs\(\)\{document\.querySelectorAll\('\.quantity'\)\.forEach\(input=>\{input\.value='';/.test(
+    /solveAndDraw\(\);setPickerButton\(\(window\.crossedOn\?'×':''\)\+currentPattern\)/.test(
       pageSource2
     ),
-    'switching patterns must clear every free field, not only the fixed ones'
+    'presets solve their examples and highlight the actual pattern'
   );
   assert(
     /if\(i<3\)return idealPairs\.has\(i\)\?'0':null/.test(pageSource2),

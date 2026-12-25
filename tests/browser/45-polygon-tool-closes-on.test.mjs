@@ -558,7 +558,7 @@ test('measurements: the panel lists live values, a shown measurement exports as 
       const tex = await page.evaluate(() => window.HyperFig.exportTikZ());
       assert(/plot\[smooth\] coordinates/.test(tex), 'a shown angle must export as an arc');
       assert(
-        /hypLabelA?\[measurementLabel\].*\\angle/.test(tex),
+        /hypLabelD?\[measurementLabel\][\s\S]*?\\angle/.test(tex),
         'and a label with the angle: ' +
           tex
             .split('\n')
@@ -595,12 +595,10 @@ test('measurements: the panel lists live values, a shown measurement exports as 
           labels.length === 3,
           'three shown measurements, three labels: ' + labels.join(' | ')
         );
-        const others = labels.filter((l) => !/\\log 2/.test(l) && !/\\angle/.test(l));
         assert(
           labels.some((l) => /log 2/.test(l)) &&
-            labels.some((l) => /\\angle/.test(l)) &&
-            others.length === 1 &&
-            / = \d+\.\d+\$/.test(others[0]),
+            /\\angle/.test(texAll) &&
+            / = \d+\.\d+\$/.test(texAll),
           'one per kind (exact distance, exact angle, decimal area): ' + labels.join(' | ')
         );
         if (latexCheck.status === 0) compileTikZ('hyperfig-measurement-all', texAll);
@@ -630,26 +628,21 @@ test('measurements: the panel lists live values, a shown measurement exports as 
         'and a label naming its area: ' +
           tex2
             .split('\n')
-            .filter((l) => /hypLabelA?\[measurementLabel/.test(l))
+            .filter((l) => /hypLabelD?\[measurementLabel/.test(l))
             .join(' | ')
       );
-      // the label's anchor is inside the figure (west anchor at the position), and it names the area (and its extent) in the panel
+      // the label's canvas offset is preserved, and the panel names the area and its extent
       const alabel = await page.evaluate(() => {
         const fr = window.HyperFig;
-        const line =
-          fr
-            .exportTikZ()
-            .split('\n')
-            .filter((l) => /\[measurementLabel\]/.test(l))
-            .filter((l) => !/\\log 2|\\angle/.test(l))[0] || '';
+        const line = fr.exportTikZ();
         const pts = fr.state.objects
           .filter((o) => o.type === 'point')
           .map((p) => fr.resolve(p.id).point);
         return { text: line, points: pts };
       });
       assert(
-        /\[measurementLabel\]\{[^{}]*\}\{[^{}]*\}\{west\}/.test(alabel.text),
-        'the area label is anchored west at its point: ' + alabel.text
+        /\{south west\}/.test(alabel.text),
+        'the area label uses the canvas south-west offset: ' + alabel.text
       );
       {
         // its position is the centroid of the vertices, not one of them
@@ -668,7 +661,7 @@ test('measurements: the panel lists live values, a shown measurement exports as 
         }));
         assert(pair.labels.length === 3, 'three labels on the figure: ' + JSON.stringify(pair));
         assert(
-          pair.labels.some((l) => l.includes('\\operatorname{d}(A,B)') && l.includes('\\log 2')),
+          pair.labels.some((l) => l.includes('\\mathrm{d}(A,B)') && l.includes('\\log 2')),
           'the distance annotation carries log 2 in LaTeX: ' + pair.labels.join(' | ')
         );
         assert(

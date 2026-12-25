@@ -38,7 +38,7 @@ test('measurements: names and exact values as the panel and the annotation show 
   // the LaTeX form: the name is maths, the value is maths when it is exact
   eq(
     annTex({ annotateName: true }, 'distance', Math.PI / 2, 6, ['A', 'B']),
-    '$\\operatorname{d}(A,B)$ = $\\frac{\\pi}{2}$'
+    '$\\mathrm{d}(A,B)$ = $\\frac{\\pi}{2}$'
   );
   eq(annTex(null, 'length', Math.log(2), 3), '$\\log 2$');
   eq(annTex(null, 'length', 1.234567, 3), '$1.235$');
@@ -46,12 +46,12 @@ test('measurements: names and exact values as the panel and the annotation show 
   const ts = exact('textSource');
   eq(
     ts('the geodesic $\\gamma$ has length $\\log 2$', false).tex,
-    '\\text{the geodesic }\\gamma\\text{ has length }\\log 2'
+    '\\textrm{the geodesic }\\gamma\\textrm{ has length }\\log 2'
   );
   eq(ts('E = mc^2', true).tex, 'E = mc^2');
   eq(ts('   ', false), null);
-  // LaTeX's specials would end \\text{...} early: they are escaped, and nothing else is touched
-  eq(ts('100% #1 & a_b', false).tex, '\\text{100\\% \\#1 \\& a\\_b}');
+  // LaTeX's specials would end \\textrm{...} early: they are escaped, and nothing else is touched
+  eq(ts('100% #1 & a_b', false).tex, '\\textrm{100\\% \\#1 \\& a\\_b}');
   // tilde is a non-breaking space in LaTeX: the classic paper is written without; < is not (it would open a );
   eq(exact('textTikzContent')('a~b', false), 'a\\textasciitilde{}b');
   eq(exact('textTikzContent')('E = mc^2', true), 'E = mc^2');
@@ -65,15 +65,15 @@ test('measurements: names and exact values as the panel and the annotation show 
   eq(exact('textAlign')({}), 'left');
   // a label's TeX: $...$ already, a bare control word, a short name as maths, else text
   const tl = exact('texLabel');
-  eq(tl('\\alpha'), '\\alpha');
+  eq(tl('\\alpha'), '$\\alpha$');
   eq(tl('A'), '$A$');
   eq(tl('A_1'), '$A_1$');
-  eq(tl('two words'), '\\text{two words}');
+  eq(tl('two words'), '\\textrm{two words}');
   eq(tl('$x+y$'), '$x+y$');
   // the TikZ form compiles on its own: maths under \\ensuremath, text as it is
   eq(exact('texLabelTikz')('\\alpha'), '\\ensuremath{\\alpha}');
   eq(exact('texLabelTikz')('A'), '\\ensuremath{A}');
-  eq(exact('texLabelTikz')('two words'), '\\text{two words}');
+  eq(exact('texLabelTikz')('two words'), '\\textrm{two words}');
   // a pinned text follows its object: a point's offset, or a curve's parameter and signed distance along the normal
   const tp = exact('textPlacement');
   const cur = {
@@ -90,7 +90,7 @@ test('measurements: names and exact values as the panel and the annotation show 
   // the display pieces: a $...$ piece is maths, the rest text; nothing is wrapped twice
   const dp = exact('displayPiecesOf');
   eq(dp(String.raw`$\log 2$`).join('|'), String.raw`\log 2`);
-  eq(dp('a $x$ b').join('|'), String.raw`\text{a }|x|\text{ b}`);
+  eq(dp('a $x$ b').join('|'), String.raw`\textrm{a }|x|\textrm{ b}`);
 });
 
 test('a measurement is only made for a pairing that can be measured', () => {
@@ -130,7 +130,7 @@ test('no preset draws a frame around a label: node styles set text=, never draw=
 test('exact and decimal measurement values include arccosh and respect their display mode', () => {
   const ac = Math.acosh(2);
   eq(P('exactValue')(ac), 'acosh 2');
-  eq(P('exactLaTeX')(ac), '\\operatorname{arccosh} 2');
+  eq(P('exactLaTeX')(ac), '\\mathrm{arccosh} 2');
   const exact = vm.runInContext('annotationText', context)(
     null,
     'length',
@@ -141,7 +141,7 @@ test('exact and decimal measurement values include arccosh and respect their dis
     'exact'
   );
   eq(exact.text, 'acosh 2');
-  eq(exact.tex, '$\\operatorname{arccosh} 2$');
+  eq(exact.tex, '$\\mathrm{arccosh} 2$');
   const decimal = vm.runInContext('annotationText', context)(
     null,
     'length',
