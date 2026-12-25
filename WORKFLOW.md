@@ -170,7 +170,7 @@ Rounds queue: the reviewer sends the next brief when the builder's current turn 
 
 Releases are milestones, not rounds: the reviewer prepares one when the owner asks, never the builder.
 1. **Start from green.** All planned rounds and beta findings are merged, and CI on `main` passes.
-2. **Bump the version in one place.** `HYPERFIG_VERSION` (`src/hyperfig/app/04-export.js`) feeds the built app,
+2. **Bump the version in one place.** `HYPERFIG_VERSION` (`src/hyperfig/app/04-tikz-names-macros.js`) feeds the built app,
    the documentation footer and the SVG and TikZ headers. Update with it: the version test in `test.mjs`,
    `CITATION.cff` (`version`, `date-released`), and `CHANGELOG.md`, whose **Unreleased** entries become the dated
    release (one Added, Changed and Fixed section, with a two-line summary) under an empty Unreleased. Rebuild,

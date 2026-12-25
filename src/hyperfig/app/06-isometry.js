@@ -1,5 +1,3 @@
-const H = window.HyperGeometry,
-  $ = (id) => document.getElementById(id);
 // ==== ISOMETRY (pure, Node-testable) ====
 // Each transform is (a,b,reflection): z -> M(z) or M(conj(z)), with M(z)=(a z+b)/(conj(b) z+conj(a)).
 const ISO = (() => {

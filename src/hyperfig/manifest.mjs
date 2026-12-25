@@ -66,14 +66,31 @@ export const appRecords = [
     ],
   },
   {
-    id: 'export',
-    path: 'src/hyperfig/app/04-export.js',
+    id: 'globals',
+    path: 'src/hyperfig/app/03z-globals.js',
     syntax: 'javascript',
-    markers: [
-      '// ==== EXPORT (pure, Node-testable) ====',
-      'const HYPERFIG_VERSION =',
-      '// ==== END EXPORT ====',
-    ],
+  },
+  {
+    id: 'export-tikz-names-macros',
+    path: 'src/hyperfig/app/04-tikz-names-macros.js',
+    syntax: 'javascript',
+    markers: ['// ==== EXPORT (pure, Node-testable) ====', 'const HYPERFIG_VERSION ='],
+  },
+  {
+    id: 'export-tikz-document',
+    path: 'src/hyperfig/app/04b-tikz-document.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'export-style-presets',
+    path: 'src/hyperfig/app/04c-style-presets.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'export-measurement-text',
+    path: 'src/hyperfig/app/04d-measurement-text.js',
+    syntax: 'javascript',
+    markers: ['// ==== END EXPORT ===='],
   },
   {
     id: 'annotation-isometry-annotation-format',
@@ -178,6 +195,11 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
+    id: 'isometry-dialog',
+    path: 'src/hyperfig/app/17b-isometry-dialog.js',
+    syntax: 'javascript',
+  },
+  {
     id: 'transform-domain-geometry-samples',
     path: 'src/hyperfig/app/18-geometry-samples.js',
     syntax: 'javascript',
@@ -210,8 +232,28 @@ export const appRecords = [
     markers: ['const IS_MAC_PLATFORM', 'function formatShortcutLabels'],
   },
   {
-    id: 'rendering',
-    path: 'src/hyperfig/app/24-rendering.js',
+    id: 'render-helpers',
+    path: 'src/hyperfig/app/24-render-helpers.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'render',
+    path: 'src/hyperfig/app/24b-render.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'render-katex',
+    path: 'src/hyperfig/app/24c-katex.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'render-export-text',
+    path: 'src/hyperfig/app/24d-export-text.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'render-schedule-sync',
+    path: 'src/hyperfig/app/24e-schedule-sync.js',
     syntax: 'javascript',
   },
   {
@@ -300,8 +342,33 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
-    id: 'io-bootstrap',
-    path: 'src/hyperfig/app/41-io-bootstrap.js',
+    id: 'export-items',
+    path: 'src/hyperfig/app/41-export-items.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'export-files',
+    path: 'src/hyperfig/app/42-export-files.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'scene-files',
+    path: 'src/hyperfig/app/43-scene-files.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'bind-ui',
+    path: 'src/hyperfig/app/44-bind-ui.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'keyboard',
+    path: 'src/hyperfig/app/45-keyboard.js',
+    syntax: 'javascript',
+  },
+  {
+    id: 'bootstrap',
+    path: 'src/hyperfig/app/46-bootstrap.js',
     syntax: 'javascript',
     markers: ['window.HyperFigApp'],
   },
