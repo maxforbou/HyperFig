@@ -2,7 +2,6 @@
   "allowlist": {
     "src/hyperfig/app/14-gtri-placement.js": 1005,
     "src/shared/gtri-diagram.js": 2557,
-    "test.mjs": 39870,
     "hypertrig.test.mjs": 4248
   },
   "exempt": {
