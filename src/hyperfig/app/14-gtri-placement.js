@@ -4,13 +4,7 @@ const GTRI_VERTEX_NAMES = ['α', 'β', 'γ'],
   GTRI_SIDE_NAMES = ['a', 'b', 'c'],
   GTRI_TEX_NAMES = ['\\alpha', '\\beta', '\\gamma'];
 function gtriDef(name) {
-  return {
-    name,
-    types: [...name],
-    ideal: [...name].filter((t) => 'A'.includes(t)).length,
-    dof: 3 - [...name].filter((t) => 'A'.includes(t)).length,
-    crossable: name.includes('U'),
-  };
+  return GTRI.getPattern(name);
 }
 const gtriIdentity = () => ({ a: H.C(1, 0), b: H.C() });
 function gtriCompose(s, t) {
