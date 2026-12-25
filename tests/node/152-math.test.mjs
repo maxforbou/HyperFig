@@ -1,4 +1,4 @@
-import { C, DOMAIN, H, assert, close, test } from '../lib/harness.mjs';
+import { C, DOMAIN, H, assert, close, test, fs, vm, path, root } from '../lib/harness.mjs';
 
 test('152.1 polygon angles use Klein orientation for area and vertex cycles', () => {
   const vertices = [
@@ -35,4 +35,19 @@ test('152.1 polygon angles use Klein orientation for area and vertex cycles', ()
     assert(area > 0, `simple polygon has positive area ${trial}`);
     close(a.reduce((x, y) => x + y, 0), (n - 2) * Math.PI - area, 1e-8, `angle sum ${trial}`);
   }
+});
+const engineContext = { console };
+vm.createContext(engineContext);
+for (const file of ['gtri-engine-core', 'gtri-engine-solve', 'gtri-engine-identities', 'gtri-engine-state'])
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/shared', file + '.js'), 'utf8'), engineContext);
+const GTRI = vm.runInContext('GTRI', engineContext);
+
+test('152.3 ideal-vertex patterns reject non-ideal angle sums at least pi', () => {
+  const rejected = GTRI.solve('IIA', false, [2, 2]);
+  assert(!rejected.ok, 'IIA alpha+beta=4 is not a triangle');
+  assert(/angle sum|non-ideal angles/.test(rejected.error), rejected.error);
+  const other = GTRI.solve('IAU', false, [2, 2]);
+  assert(!other.ok, 'the same condition applies to IAU');
+  const valid = GTRI.solve('IAA', false, [2]);
+  assert(valid.ok && valid.solutions.length > 0, 'IAA retains its valid one-angle case');
 });

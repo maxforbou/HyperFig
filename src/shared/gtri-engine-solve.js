@@ -103,6 +103,16 @@
         ok: false,
         error: `No solution: the angle sum must be less than π (α + β + γ < π); the given sum is ${target[0] + target[1] + target[2]}.`,
       };
+    if (p.types.includes('A')) {
+      const angleSum = [0, 1, 2]
+        .filter((i) => p.types[i] !== 'A')
+        .reduce((sum, i) => sum + (target[i] || 0), 0);
+      if (angleSum >= Math.PI - 1e-12)
+        return {
+          ok: false,
+          error: `No solution: the non-ideal angles must sum to less than π; their sum is ${angleSum}.`,
+        };
+    }
     if (p.dof === 0)
       return {
         ok: true,
