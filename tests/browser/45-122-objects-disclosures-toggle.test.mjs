@@ -1,19 +1,19 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, context, fs, path, round104SettleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round122ClickModel, round122ClickObject, round122NoPreview } from './45-120-helper-geodesics-select.test.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, assert, close, context, fs, path, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { clickModel, clickObjectAtIndex, assertNoPreview } from './45-120-helper-geodesics-select.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
-import { round119CanvasPoint } from './45-118b-letter-f-has.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
+import { canvasPointForFigure } from './45-118b-letter-f-has.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 122 Objects disclosures toggle by click, Enter and Space and reset with the scene', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(-0.15, 0.1));
-    await round122ClickModel(page, H.C(0.2, 0.15));
+    await clickModel(page, H.C(-0.15, 0.1));
+    await clickModel(page, H.C(0.2, 0.15));
     await page.click('button.tool[data-tool="select"]');
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Control+g');
@@ -52,18 +52,18 @@ test('Round 122 Objects disclosures toggle by click, Enter and Space and reset w
 });
 
 test('Round 122 polygon angle rows identify vertices and highlight the chosen vertex', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
     });
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(-0.6, 0.5));
-    await round122ClickModel(page, H.C(-0.35, 0.55));
+    await clickModel(page, H.C(-0.6, 0.5));
+    await clickModel(page, H.C(-0.35, 0.55));
     await page.click('button.tool[data-tool="measure"]');
-    await round122ClickModel(page, H.C(-0.6, 0.5));
-    await round122ClickModel(page, H.C(-0.35, 0.55));
+    await clickModel(page, H.C(-0.6, 0.5));
+    await clickModel(page, H.C(-0.35, 0.55));
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'measure'));
     const preserved = await page.evaluate(() =>
@@ -73,14 +73,14 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
       )
     );
     await page.click('button.tool[data-tool="polygon"]');
-    await round122ClickModel(page, H.C(-0.3, -0.2));
-    await round122ClickModel(page, H.C(0.25, -0.15));
-    const third = await round119CanvasPoint(page, H.C(0.05, 0.3));
+    await clickModel(page, H.C(-0.3, -0.2));
+    await clickModel(page, H.C(0.25, -0.15));
+    const third = await canvasPointForFigure(page, H.C(0.05, 0.3));
     await page.mouse.click(third.x, third.y);
     await page.keyboard.press('Enter');
     await waitForInteraction(page);
     const polygon = await page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
-    const inside = await round119CanvasPoint(page, H.C(0, -1 / 60));
+    const inside = await canvasPointForFigure(page, H.C(0, -1 / 60));
     await page.evaluate(
       ({ x, y }) =>
         openCanvasContextMenu({
@@ -193,7 +193,7 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
 });
 
 test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.addInitScript(() => {
       window.__nativePrintCalls = 0;
@@ -205,8 +205,8 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
     await page.waitForFunction(() => window.HyperFig?.state);
     await page.evaluate(() => document.fonts.ready);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     await page.keyboard.press('Control+p');
     const frame = await page.waitForSelector('iframe', { state: 'attached', timeout: 3000 });
     // The iframe is attached before its srcdoc has loaded; wait for the figure inside it.
@@ -308,23 +308,23 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
 });
 
 test('Round 122b grouped Reflect Rotate and Translate previews draw every member on one mouse move', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
       HyperFig.syncUI();
     });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('#menuBtn-insert');
     await page.click('#insertFigureMenu');
     await page.locator('[data-insert-figure="stick"]').click();
     await page.locator('#figureSize').fill('1');
     await page.locator('#figureSize').press('Tab');
-    await round122ClickModel(page, H.C(-0.3, 0));
+    await clickModel(page, H.C(-0.3, 0));
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(0.35, -0.65));
-    await round122ClickModel(page, H.C(0.35, 0.65));
+    await clickModel(page, H.C(0.35, -0.65));
+    await clickModel(page, H.C(0.35, 0.65));
     const setup = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -353,10 +353,10 @@ test('Round 122b grouped Reflect Rotate and Translate previews draw every member
         await page.fill('#quantity', quantity);
         await page.locator('#quantity').press('Tab');
       }
-      await round122ClickObject(page, setup.member, 20);
+      await clickObjectAtIndex(page, setup.member, 20);
       const target =
         mode === 'rotate'
-          ? await round119CanvasPoint(page, H.C(0, 0))
+          ? await canvasPointForFigure(page, H.C(0, 0))
           : await page.evaluate((id) => {
               const z = samplesFor(resolve(id))[0][20],
                 p = toScreen(z),
@@ -404,7 +404,7 @@ test('Round 122b grouped Reflect Rotate and Translate previews draw every member
         quality: 85,
       });
       await page.keyboard.press('Escape');
-      await round122NoPreview(page);
+      await assertNoPreview(page);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -412,23 +412,23 @@ test('Round 122b grouped Reflect Rotate and Translate previews draw every member
   }
 });
 
-export async function round122bAngleFixture(page) {
+export async function angleFixture(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => {
     appSettings.helperPoints = 'hidden';
     HyperFig.syncUI();
     window.confirm = () => true;
   });
-  await round104SettleView(page);
+  await settleView(page);
   await page.click('button.tool[data-tool="polygon"]');
   for (const z of [
     [0.1, -0.2],
     [0.65, -0.25],
     [0.4, 0.25],
   ])
-    await round122ClickModel(page, H.C(...z));
+    await clickModel(page, H.C(...z));
   await page.keyboard.press('Enter');
-  const inside = await round119CanvasPoint(page, H.C(0.35, -0.1));
+  const inside = await canvasPointForFigure(page, H.C(0.35, -0.1));
   const polygon = await page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
   await page.evaluate(({ inside, polygon }) => openContextMenu(inside.x, inside.y, [polygon]), {
     inside,
@@ -436,14 +436,14 @@ export async function round122bAngleFixture(page) {
   });
   await page.locator('[data-ctx="polygon-all-angles"]').click();
   await page.click('button.tool[data-tool="geodesic"]');
-  await round122ClickModel(page, H.C(-0.55, 0.1));
-  await round122ClickModel(page, H.C(-0.05, 0.1));
+  await clickModel(page, H.C(-0.55, 0.1));
+  await clickModel(page, H.C(-0.05, 0.1));
   await page.click('button.tool[data-tool="measure"]');
-  await round122ClickModel(page, H.C(-0.55, 0.1));
-  await round122ClickModel(page, H.C(-0.05, 0.1));
+  await clickModel(page, H.C(-0.55, 0.1));
+  await clickModel(page, H.C(-0.05, 0.1));
   await page.keyboard.press('Enter');
   await page.selectOption('#measureMode', 'area');
-  await round122ClickObject(page, polygon, 20);
+  await clickObjectAtIndex(page, polygon, 20);
   await page.click('#tab-measurements');
   if (await page.locator('.measure-name:not(:checked)').count())
     await page.locator('.measure-name:not(:checked)').first().check();
@@ -466,9 +466,9 @@ export async function round122bAngleFixture(page) {
 }
 
 test('Round 122b unnamed annotation values never acquire a dangling equals in any export', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
-    await round122bAngleFixture(page);
+    await angleFixture(page);
     for (const display of ['exact', 'decimal']) {
       for (const nameOn of [true, false]) {
         await page.click('#tab-settings');
@@ -589,22 +589,22 @@ test('Round 122b unnamed annotation values never acquire a dangling equals in an
   }
 });
 
-export async function round124Settle(page) {
-  await round104SettleView(page);
+export async function settleTilingView(page) {
+  await settleView(page);
 }
 
-export async function round124Click(page, z) {
-  await round104SettleView(page);
-  const p = await round119CanvasPoint(page, z);
+export async function clickObject(page, z) {
+  await settleView(page);
+  const p = await canvasPointForFigure(page, z);
   await page.mouse.click(p.x, p.y);
   await waitForInteraction(page);
 }
 
-export async function round124ObjectClick(page, id, index = 20) {
-  return round122ClickObject(page, id, index);
+export async function clickObjectAtPoint(page, id, index = 20) {
+  return clickObjectAtIndex(page, id, index);
 }
 
-export async function round124TilingContext(page, id) {
+export async function tilingContext(page, id) {
   await page.evaluate((id) => {
     selected = new Set([id]);
     openContextMenu(700, 390, [id]);
@@ -615,26 +615,26 @@ export async function round124TilingContext(page, id) {
   );
 }
 
-export async function round124ContextAction(page, parent, child) {
+export async function contextAction(page, parent, child) {
   await page.locator('.ctx-item', { hasText: parent }).first().click();
   if (child) await page.locator('.ctx-submenu .ctx-item', { hasText: child }).first().click();
   await waitForInteraction(page);
 }
 
-export async function round124Tiling(page, layers = 2) {
+export async function tilingOverrides(page, layers = 2) {
   await page.click('button.tool[data-tool="tiling"]');
   await page.click('#tilingTessellationMode');
   await page.fill('#tessP', '7');
   await page.fill('#tessQ', '3');
-  await round137UseCoronas(page);
+  await useCoronas(page);
   await page.fill('#tessLayers', String(layers));
-  await round124Click(page, H.C(0.1, 0.02));
+  await clickObject(page, H.C(0.1, 0.02));
   const id = await page.evaluate(() => state.objects.find((o) => o.type === 'tessellation').id);
-  await round124TilingContext(page, id);
+  await tilingContext(page, id);
   return id;
 }
 
-export async function round124PixelFile(page, name, scale = 2) {
+export async function pixelFile(page, name, scale = 2) {
   const bytes = await page.evaluate(
     async (scale) =>
       Array.from(new Uint8Array(await (await exportPNG(scale, 'white')).blob.arrayBuffer())),
@@ -645,7 +645,7 @@ export async function round124PixelFile(page, name, scale = 2) {
   return target;
 }
 
-export function round124ColourPixels(file) {
+export function colourPixels(file) {
   const stats = spawnSync(
     'python3',
     [
@@ -660,7 +660,7 @@ export function round124ColourPixels(file) {
 }
 
 test('Round 124 circle radius and formula validation protects inputs and every exporter', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
@@ -668,11 +668,11 @@ test('Round 124 circle radius and formula validation protects inputs and every e
       window.confirm = () => true;
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round124Settle(page);
+    await settleView(page);
     await page.click('button.tool[data-tool="circle"]');
     await page.fill('#quantity', '0.5');
     await page.locator('#quantity').press('Tab');
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(0, 0));
     assert(
       (await page.evaluate(() => state.objects.filter((o) => o.type === 'circle').length)) === 1
     );
@@ -706,7 +706,7 @@ test('Round 124 circle radius and formula validation protects inputs and every e
         }
       }, bad);
       assert(/positive and finite/.test(rejection), 'construction also rejects ' + bad);
-      await round124Click(page, H.C(0.1, 0));
+      await clickObject(page, H.C(0.1, 0));
       const circles = await page.evaluate(() =>
         state.objects.filter((o) => o.type === 'circle').map((o) => val(o.radius))
       );
@@ -806,7 +806,7 @@ test('Round 124 circle radius and formula validation protects inputs and every e
     await page.click('button.tool[data-tool="coordinateGrid"]');
     await page.fill('#gridN', '-1');
     await page.fill('#gridK', '2.5');
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(0, 0));
     assert(
       (await page.evaluate(
         () => state.objects.filter((o) => o.type === 'coordinateGrid').length
@@ -832,7 +832,7 @@ test('Round 124 circle radius and formula validation protects inputs and every e
     );
     await page.selectOption('#regularPolygonMode', 'angle');
     await page.fill('#regularPolygonAngle', 'pi/0');
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(0, 0));
     assert(
       (await page.evaluate(() => state.objects.filter((o) => o.type === 'polygon').length)) === 0,
       'non-finite regular polygon angle cannot produce geometry'

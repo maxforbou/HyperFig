@@ -1,9 +1,9 @@
-import { C, DOMAIN, H, ISO, assert, close, fs, geo, launch, path, round104SettleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, DOMAIN, H, ISO, assert, close, fs, geo, launchPage, path, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 72 saved-isometry generators include inverses and legacy fundamental scenes stay reflection groups', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const iso = await page.evaluate(() => {
@@ -99,7 +99,7 @@ test('Round 72 saved-isometry generators include inverses and legacy fundamental
   });
 
 test('Round 72 inspector propagation, small-tile suppression and all arrow labels compile', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => {
@@ -146,7 +146,7 @@ test('Round 72 inspector propagation, small-tile suppression and all arrow label
       );
       await page.selectOption('#domainKind', 'surface');
       await page.locator('#domainKind').evaluate((element) => element.blur());
-      await round104SettleView(page);
+      await settleView(page);
       await page.locator('#domainPanelLabels').press('End');
       await page.waitForFunction(() => HyperFig.state.objects[0].sideLabels === 'none');
       await page.waitForFunction(() => document.querySelectorAll('.tex-object-label').length === 0);
@@ -159,7 +159,7 @@ test('Round 72 inspector propagation, small-tile suppression and all arrow label
         HyperFig.commit();
         HyperFig.updateInspector();
       });
-      await round104SettleView(page);
+      await settleView(page);
       await page.locator('#domainPanelLabels').press('Home');
       await page.waitForFunction(() => HyperFig.state.objects[0].sideLabels === 'numbers');
       await page.waitForFunction(
@@ -229,7 +229,7 @@ test('Round 72 inspector propagation, small-tile suppression and all arrow label
   });
 
 test('Round 75 aligned domain filling stops at the first empty layer and exports exact clipped arcs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const cfg of [
@@ -555,7 +555,7 @@ test('Round 76 diameter intersections return the root on the finite side and Kle
   });
 
 test('Round 76 paper curves close with exact piece and trace lengths and save every link', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const cfg of [
@@ -729,7 +729,7 @@ test('Round 76 paper curves close with exact piece and trace lengths and save ev
   });
 
 test('Round 76 menu wrapping, cap and vertex diagnostics, axis words and linked group orbits work', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => {
@@ -819,7 +819,7 @@ test('Round 76 menu wrapping, cap and vertex diagnostics, axis words and linked 
       });
       await page.click('[data-tab="group"]');
       await page.fill('#groupWordInput', 'd C b A');
-      await round104SettleView(page);
+      await settleView(page);
       await page.click('#groupWordAxis');
       await page.waitForFunction(() =>
         HyperFig.state.objects.some((o) => o.type === 'wrappedGeodesic' && o.axisFallback)

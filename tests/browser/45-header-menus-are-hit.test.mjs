@@ -1,5 +1,5 @@
 import { eq } from '../lib/harness.mjs';
-import { C, H, ISO, assert, close, launch, test } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, launchPage, test } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 export const scene = async (page) =>
@@ -16,7 +16,7 @@ export const scene = async (page) =>
     });
 
 test('header menus are hit-testable above the scrolling header at desktop and narrow widths', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const viewport of [
         { width: 1024, height: 768 },
@@ -73,7 +73,7 @@ test('header menus are hit-testable above the scrolling header at desktop and na
   });
 
 test('generalized triangles place all variants with grouped ordinary objects and engine-exact measurements', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const variant of ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']) {
         const got = await page.evaluate((variant) => {
@@ -180,7 +180,7 @@ test('generalized triangles place all variants with grouped ordinary objects and
   });
 
 test('generalized triangle editing preserves stable parts, styles, label positions, rigid transforms and JSON history', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const start = await page.evaluate(() => {
         renderCache.clear();
@@ -335,7 +335,7 @@ test('generalized triangle editing preserves stable parts, styles, label positio
   });
 
 test('a placed UUU exports only its drawn geometry with decimal standard-triangle labels', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const setup = await page.evaluate(() => {
         renderCache.clear();
@@ -444,7 +444,7 @@ test('a placed UUU exports only its drawn geometry with decimal standard-triangl
   });
 
 test('isometry copies follow sources and parameters, detach, move freely, save and undo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const initial = await page.evaluate(() => {
         renderCache.clear();
@@ -637,7 +637,7 @@ test('isometry copies follow sources and parameters, detach, move freely, save a
   });
 
 test('the saved-isometry selector applies linked powers and mixed exports compile in all models', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         renderCache.clear();
@@ -740,7 +740,7 @@ test('the saved-isometry selector applies linked powers and mixed exports compil
   });
 
 test('coordinate grids construct, follow references, transform, undo, load and export in every model', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.click('[data-tool="coordinateGrid"]');
       await page.evaluate(() => setToolOptionsOpen(true));

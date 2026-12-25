@@ -1,10 +1,10 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, geo, launch, root, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, assert, close, geo, launchPage, root, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('tiling TikZ fills use connected paths and both custom colours in source, SVG and rendered PDF', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = window.HyperFig;
@@ -117,7 +117,7 @@ test('tiling TikZ fills use connected paths and both custom colours in source, S
   });
 
 test('triangle tilings use two independent fills in inspector, canvas, SVG, compiled TikZ, swap and legacy JSON', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const change = async (id, value) =>
       page.locator('#' + id).evaluate((el, value) => {
         el.value = value;
@@ -399,7 +399,7 @@ test('triangle tilings use two independent fills in inspector, canvas, SVG, comp
   });
 
 test('tiling tool preserves input order and R, rejects invalid input without placing an object, and loads legacy depth', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         window.prompt = () => {
@@ -412,7 +412,7 @@ test('tiling tool preserves input order and R, rejects invalid input without pla
       await page.fill('#triP', '2');
       await page.fill('#triQ', '3');
       await page.fill('#triR', '6');
-      await round137UseCoronas(page, true);
+      await useCoronas(page, true);
       await page.fill('#triLayers', '1');
       assert(
         (await page.textContent('#triCount')).includes('1/p'),
@@ -481,7 +481,7 @@ test('tiling tool preserves input order and R, rejects invalid input without pla
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.fill('#tessP', '3');
       await page.fill('#tessQ', '7');
-      await round137UseCoronas(page);
+      await useCoronas(page);
       await page.fill('#tessLayers', '4');
       assert(
         (await page.textContent('#tessCount')).startsWith('181 polygons'),
@@ -508,7 +508,7 @@ test('tiling tool preserves input order and R, rejects invalid input without pla
   });
 
 test('the context menu does not move the app layout', async () => {
-    const { browser, page } = await launch();
+    const { browser, page } = await launchPage();
     try {
       const boxes = () =>
         page.evaluate(() =>
@@ -538,7 +538,7 @@ test('the context menu does not move the app layout', async () => {
   });
 
 test('tool and header icons keep visible outlines and descriptive tooltips in both themes', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const theme of ['light', 'dark']) {
         const result = await page.evaluate((theme) => {
@@ -604,7 +604,7 @@ test('tool and header icons keep visible outlines and descriptive tooltips in bo
   });
 
 test('tool options have no horizontal overflow at 1280x800 for any tool', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const tools = await page
@@ -650,7 +650,7 @@ test('tool options have no horizontal overflow at 1280x800 for any tool', async 
   });
 
 test('R activates Measure, T activates Text, and M still cycles models', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.keyboard.press('r');
       await page.waitForFunction(
@@ -685,7 +685,7 @@ test('R activates Measure, T activates Text, and M still cycles models', async (
   });
 
 test('boundary-off crop covers every exported point and label anchor, and compiled PDFs keep A, B, C', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
       await page.evaluate(() => document.fonts.ready);
@@ -771,7 +771,7 @@ test('boundary-off crop covers every exported point and label anchor, and compil
   });
 
 test('boundary-off SVG and TikZ crops use the full given margin in all three models', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
       for (const model of ['disk', 'halfplane', 'klein']) {

@@ -39,13 +39,13 @@ export async function waitForState(page, fn, arg, message, observed = fn, timeou
   }
 }
 
-export async function round104WaitForRender(page) {
+export async function waitForRender(page) {
   await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
 }
 
-export async function round104SettleView(page) {
+export async function settleView(page) {
   for (let attempt = 0; attempt < 8; attempt++) {
-    await round104WaitForRender(page);
+    await waitForRender(page);
     const before = await page.evaluate(() => {
       const rect = document.getElementById('canvas').getBoundingClientRect();
       return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
@@ -53,7 +53,7 @@ export async function round104SettleView(page) {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     );
-    await round104WaitForRender(page);
+    await waitForRender(page);
     const after = await page.evaluate(() => {
       const rect = document.getElementById('canvas').getBoundingClientRect();
       return JSON.stringify([state.view, rect.x, rect.y, rect.width, rect.height]);
@@ -107,12 +107,12 @@ try {
     );
   }
 
-launch = async () => {
+launch = async ({ viewport = { width: 800, height: 600 }, throttle = 0 } = {}) => {
     // Each test owns a browser, not just a context: background pages can blur,
     // close menus, throttle rendering and change computed styles in a shared browser.
     const browser = await chromium.launch({ args: ['--no-sandbox'] });
     try {
-      const context = await browser.newContext({ viewport: { width: 800, height: 600 } }),
+      const context = await browser.newContext({ viewport }),
         page = await context.newPage(),
         errors = [];
       testPages.set(testContext.getStore(), page);
@@ -121,6 +121,10 @@ launch = async () => {
         if (m.type() === 'error') errors.push(m.text());
       });
       await throttleBrowserPage(page);
+      if (throttle > 1) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+      }
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
       await page.waitForFunction(() => window.HyperFig && HyperFig.state);
       await page.evaluate(() => HyperFig.syncUI());
@@ -134,7 +138,7 @@ launch = async () => {
         },
         String(testContext.getStore() || '').startsWith('Round 120') ? 'hidden' : 'shown'
       );
-      await round104SettleView(page);
+      await settleView(page);
       if (process.env.HF_TEST_DIAGNOSTICS === '1') {
         const close = browser.close.bind(browser),
           key = testContext.getStore();
@@ -150,7 +154,23 @@ launch = async () => {
     }
   };
 
-export async function round137UseCoronas(page, triangle = false) {
+export async function clickModel(page, z, { button = 'left', hover = false, settle = true } = {}) {
+  if (settle) await waitForInteraction(page);
+  const at = await page.evaluate(({ z, hover }) => {
+    const point = typeof z === 'string' ? resolve(z).point : Array.isArray(z) ? H.C(...z) : z,
+      p = toScreen(point),
+      r = document.getElementById('canvas').getBoundingClientRect();
+    return hover === 'read' ? p : { x: r.left + p.x, y: r.top + p.y };
+  }, { z, hover });
+  if (hover) await page.mouse.move(at.x, at.y);
+  else await page.mouse.click(at.x, at.y, { button });
+  if (settle) await waitForInteraction(page);
+  if (button && !hover && typeof z === 'string')
+    await page.waitForFunction((id) => selected.size === 1 && selected.has(id), z);
+  return at;
+}
+
+export async function useCoronas(page, triangle = false) {
   const prefix = triangle ? 'tri' : 'tess';
   await page.evaluate(() => setToolOptionsOpen(true));
   await page.locator('#' + prefix + 'Extent').waitFor({ state: 'visible' });
@@ -159,4 +179,4 @@ export async function round137UseCoronas(page, triangle = false) {
   await waitForInteraction(page);
 }
 
-export { launch };
+export { launch, launch as launchPage };

@@ -1,9 +1,10 @@
-import { C, H, assert, close, fs, launch, os, path, root, round104SettleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { clickModel } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, launchPage, os, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 93 persistent defaults, export/import/reset and scene LaTeX isolation', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const change = async (id, type = 'fill', value) => {
       const loc = page.locator('#' + id);
       if (type === 'select') await loc.selectOption(value);
@@ -225,7 +226,7 @@ test('Round 93 persistent defaults, export/import/reset and scene LaTeX isolatio
   });
 
 test('Round 94 labelled GTRI diagrams cover every type and link matching fields in both apps', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -351,7 +352,7 @@ test('Round 94 labelled GTRI diagrams cover every type and link matching fields 
   });
 
 test('Round 94 Place at centre works in every model and undoes once without preview leakage', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const mean = (points) => ({
       x: points.reduce((s, q) => s + q.x, 0) / points.length,
       y: points.reduce((s, q) => s + q.y, 0) / points.length,
@@ -457,7 +458,7 @@ test('Round 94 Place at centre works in every model and undoes once without prev
   });
 
 test('Round 95 sources, Advanced options and style-only Selection are explicit', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -532,7 +533,7 @@ test('Round 95 sources, Advanced options and style-only Selection are explicit',
       await page.click('[data-tab="group"]');
       await page.selectOption('#groupDomainPicker', domainId);
       await page.selectOption('#domainPanelLabels', 'letters');
-      await round104SettleView(page);
+      await settleView(page);
       await page.locator('[data-group-letter="a"]').first().click();
       assert(
         (await page.locator('#groupWordInput').inputValue()).endsWith(' a'),
@@ -550,7 +551,7 @@ test('Round 95 sources, Advanced options and style-only Selection are explicit',
   });
 
 test('Round 95 custom gluing guides and edits real side pairs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => {
@@ -622,7 +623,7 @@ test('Round 95 custom gluing guides and edits real side pairs', async () => {
   });
 
 test('Round 95 Show all systoles creates ordinary persistent objects with measured counts', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -725,20 +726,10 @@ test('Round 95 Show all systoles creates ordinary persistent objects with measur
     }
   });
 
-export const round96At = async (page, z, hover = false) => {
-    await waitForInteraction(page);
-    const at = await page.evaluate((z) => {
-      const p = toScreen(z),
-        r = document.getElementById('canvas').getBoundingClientRect();
-      return { x: r.left + p.x, y: r.top + p.y };
-    }, z);
-    if (hover) await page.mouse.move(at.x, at.y);
-    else await page.mouse.click(at.x, at.y);
-    await waitForInteraction(page);
-  };
+export { clickModel } from '../lib/harness.mjs';
 
 test('Round 96 automatic distance waits for Enter/Escape or a third point, with persistent visibility controls', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.evaluate(() => {
@@ -753,8 +744,8 @@ test('Round 96 automatic distance waits for Enter/Escape or a third point, with 
       });
       await page.click('[data-tool="measure"]');
       await selectRound96MeasureMode(page, 'auto');
-      await round96At(page, H.C(0, 0));
-      await round96At(page, H.C(0.3, 0));
+      await clickModel(page, H.C(0, 0));
+      await clickModel(page, H.C(0.3, 0));
       let got = await page.evaluate(() => ({
         ids: [...steps],
         measures: HyperFig.state.objects.filter((o) => o.type === 'measure').length,
@@ -786,8 +777,8 @@ test('Round 96 automatic distance waits for Enter/Escape or a third point, with 
       );
       await page.click('[data-tool="measure"]');
       await selectRound96MeasureMode(page, 'auto');
-      await round96At(page, H.C(0, 0));
-      await round96At(page, H.C(0.3, 0));
+      await clickModel(page, H.C(0, 0));
+      await clickModel(page, H.C(0.3, 0));
       const before = await page.evaluate(
         () => HyperFig.state.objects.filter((o) => o.type === 'measure').length
       );
@@ -805,7 +796,7 @@ test('Round 96 automatic distance waits for Enter/Escape or a third point, with 
       );
       await page.click('[data-tool="measure"]');
       await selectRound96MeasureMode(page, 'auto');
-      for (const z of [H.C(0, 0.3), H.C(0, 0), H.C(0.3, 0)]) await round96At(page, z);
+      for (const z of [H.C(0, 0.3), H.C(0, 0), H.C(0.3, 0)]) await clickModel(page, z);
       got = await page.evaluate(() => {
         const m = HyperFig.state.objects.at(-1);
         return { type: m.type, value: measureData(m).value, parents: m.parents };
@@ -838,8 +829,8 @@ test('Round 96 automatic distance waits for Enter/Escape or a third point, with 
         fr.commit();
       });
       await page.click('[data-tool="measure"]');
-      await round96At(page, H.C(0, 0));
-      await round96At(page, H.C(0.3, 0));
+      await clickModel(page, H.C(0, 0));
+      await clickModel(page, H.C(0.3, 0));
       await page.keyboard.press('Enter');
       got = await page.evaluate(() => HyperFig.state.objects.at(-1));
       assert(
@@ -870,7 +861,7 @@ export async function selectRound96MeasureMode(page, mode) {
     await page.selectOption('#measureMode', mode);
   }
 
-export async function round96PolygonAngle(page) {
+export async function polygonAngle(page) {
     await page.evaluate(() => setToolOptionsOpen(true));
     await page.evaluate(() => {
       const fr = HyperFig;
@@ -885,8 +876,8 @@ export async function round96PolygonAngle(page) {
     await page.waitForTimeout(250);
     await page.click('[data-tool="measure"]');
     await page.selectOption('#measureMode', 'angle');
-    await round96At(page, H.C(0.0333333333, 0));
-    await round96At(page, H.C(0.45, -0.25));
+    await clickModel(page, H.C(0.0333333333, 0));
+    await clickModel(page, H.C(0.45, -0.25));
     return page.evaluate(() => {
       const m = HyperFig.state.objects.at(-1),
         p = HyperFig.state.objects.find((o) => o.type === 'polygon');

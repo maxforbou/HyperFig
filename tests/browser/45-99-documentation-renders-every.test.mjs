@@ -1,4 +1,4 @@
-import { C, H, KEYS, P, PRESETS, assert, close, context, findInvalidInlineMath, fs, geo, html, launch, path, root, round104WaitForRender, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, KEYS, P, PRESETS, assert, close, context, findInvalidInlineMath, fs, geo, html, launchPage, path, root, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
@@ -98,7 +98,7 @@ test('Round 99 documentation renders every literal math span and cites the bibli
       ),
       'complete() names the source of its finite systole bound'
     );
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.goto('file://' + path.join(root, 'docs.html'));
       const out = await page.evaluate(() => {
@@ -149,7 +149,7 @@ test('Round 99 documentation renders every literal math span and cites the bibli
   });
 
 test('Round 102 Move plane mouse-only toggle matches Alt+drag in all models and cannot construct by clicking', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const place = async (z = { x: 0.1, y: 0.095 }) =>
       page.evaluate((z) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -387,7 +387,7 @@ test('Round 102 Move plane mouse-only toggle matches Alt+drag in all models and 
   });
 
 test('Round 102 every ordinary curve tool uses the main style and Paper resolves black solid curves', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const cases = [
       {
         name: 'geodesic',
@@ -568,7 +568,7 @@ test('Round 102 every ordinary curve tool uses the main style and Paper resolves
               { x, y, i, name: c.name }
             );
             await page.mouse.click(q.x, q.y);
-            await round104WaitForRender(page);
+            await waitForRender(page);
             if (c.double && x === c.points.at(-2)[0] && y === c.points.at(-2)[1]) break;
           }
           if (c.double)
@@ -658,7 +658,7 @@ test('Round 102 Plain is the new-scene default, preserves legacy sheets and expo
     );
     assert(!/dash pattern|dashed|dotted|dashdot/.test(tex), 'plain TikZ contains no dash pattern');
     if (latexCheck.status === 0) compileTikZ('round102-plain', tex, true);
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = HyperFig;
@@ -731,7 +731,7 @@ test('Round 102 Plain is the new-scene default, preserves legacy sheets and expo
   });
 
 test('Round 102 combined Polygon keeps both modes, remembers Regular and supports legacy tool names and scenes', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       assert(
         (await page.locator('[data-tool="polygon"]').count()) === 1 &&

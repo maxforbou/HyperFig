@@ -1,9 +1,9 @@
-import { C, H, assert, close, context, fs, geo, launch, path, root, round104SettleView, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, context, fs, geo, launchPage, path, root, settleView, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('TikZ dialog disables Margin with the boundary on and TeX width in natural mode', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => openTikZExport());
       let fields = await page.evaluate(() => ({
@@ -54,7 +54,7 @@ test('TikZ dialog disables Margin with the boundary on and TeX width in natural 
   });
 
 test('TikZ dialog remembers choices, owns keyboard, downloads package files, and copies only the picture in sty mode', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         window.__downloads = [];
@@ -136,7 +136,7 @@ test('TikZ dialog remembers choices, owns keyboard, downloads package files, and
 
       await page.click('[data-tool="point"]');
       await page.locator('#canvas').click();
-      await round104SettleView(page);
+      await settleView(page);
       await page.keyboard.press('Control+Shift+E');
       await page.waitForFunction(() => document.getElementById('tikzExportDialog').open);
       await page.selectOption('#tikzOutput', 'standalone');
@@ -163,7 +163,7 @@ test('TikZ dialog remembers choices, owns keyboard, downloads package files, and
   });
 
 test('Help and ? open offline docs in noopener tabs; docs search filters tools and sections', async () => {
-    const { browser, page, errors } = await launch(),
+    const { browser, page, errors } = await launchPage(),
       external = [],
       popupErrors = [];
     try {
@@ -297,7 +297,7 @@ test('Help and ? open offline docs in noopener tabs; docs search filters tools a
   });
 
 test('standard colours reach overrides, recent swatches, TikZ and SVG; legacy sheets stay saved', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const setup = await page.evaluate(() => {
         const fr = HyperFig;
@@ -422,7 +422,7 @@ test('standard colours reach overrides, recent swatches, TikZ and SVG; legacy sh
   });
 
 test('parameters update only dependents, save, undo once per drag/play and export frame ZIPs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.click('#tab-settings');
       await page.click('#addParameter');
@@ -645,7 +645,7 @@ test('parameters update only dependents, save, undo once per drag/play and expor
   });
 
 test('band model maps all object paths, boundaries and exports consistently', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = HyperFig,
@@ -749,7 +749,7 @@ test('band model maps all object paths, boundaries and exports consistently', as
   });
 
 test('PNG scales and backgrounds, clipboard actions and compressed scene links', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     let other;
     try {
       const setup = await page.evaluate(() => {

@@ -1,14 +1,14 @@
-import { C, H, assert, close, launch, path, root, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
-import { pilot1Point, pilot1ScreenPoint, pilot1Select } from './45-96-polygon-vertex-angle.test.mjs';
+import { C, H, assert, close, launchPage, path, root, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+import { pointAt, clickModel, selectObjects } from './45-96-polygon-vertex-angle.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Pilot 1 autosave serializes across a continuous nudge burst without splitting undo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 800 });
-      const A = await pilot1Point(page, [0.05, 0.05]);
-      await pilot1Select(page, [A]);
+      const A = await pointAt(page, [0.05, 0.05]);
+      await selectObjects(page, [A]);
       await page.evaluate(() => {
         autoFit = false;
       });
@@ -21,7 +21,7 @@ test('Pilot 1 autosave serializes across a continuous nudge burst without splitt
           }),
           A
         ),
-        origin = await pilot1ScreenPoint(page, A);
+        origin = await clickModel(page, A, { hover: 'read' });
       assert(initial.autosave, 'the regression runs with autosave enabled');
       // Keep repeats on the browser's event loop so unrelated concurrent browsers cannot inject a false quiet pause.
       await page.evaluate(() => scheduleAutosave());
@@ -86,7 +86,7 @@ test('Pilot 1 autosave serializes across a continuous nudge burst without splitt
       );
       const finalText = burst.text,
         finalScene = burst.snapshot,
-        final = await pilot1ScreenPoint(page, A);
+        final = await clickModel(page, A, { hover: 'read' });
       close(final.x - origin.x, 16, 1e-8, 'continuous burst final x');
       close(final.y - origin.y, 0, 1e-8, 'continuous burst final y');
       assert(
@@ -104,7 +104,7 @@ test('Pilot 1 autosave serializes across a continuous nudge burst without splitt
         await page.evaluate((before) => HyperFig.snapshot() === before, finalScene),
         'Ctrl+Y restores the exact final position after the whole burst'
       );
-      await pilot1Select(page, [A]);
+      await selectObjects(page, [A]);
       const separated = await page.evaluate(() => history.length);
       await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(700);
@@ -160,7 +160,7 @@ export const ROUND97_CROSSED = {
   };
 
 test('Round 97 every canonical pattern is reachable by HyperFig toggles, with unchanged solutions and a compact live diagram', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       for (const crossed of [false, true])
@@ -262,7 +262,7 @@ test('Round 97 every canonical pattern is reachable by HyperFig toggles, with un
   });
 
 test('Round 97 old pattern share links restore HyperFig controls and inspector edits preserve the solver', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const [name, crossed] of [
         ['III', false],
@@ -362,7 +362,7 @@ test('Round 97 old pattern share links restore HyperFig controls and inspector e
     }
   });
 
-export async function pilot2Screen(page, x, y) {
+export async function screenPointWithOption(page, x, y) {
     return page.evaluate(
       ({ x, y }) => {
         const q = toScreen(H.C(x, y)),
@@ -373,19 +373,19 @@ export async function pilot2Screen(page, x, y) {
     );
   }
 
-export async function pilot2Click(page, x, y) {
-    const q = await pilot2Screen(page, x, y);
+export async function clickWithOption(page, x, y) {
+    const q = await screenPointWithOption(page, x, y);
     await page.mouse.click(q.x, q.y);
     await waitForInteraction(page);
   }
 
-export async function pilot2Move(page, x, y) {
-    const q = await pilot2Screen(page, x, y);
+export async function moveWithOption(page, x, y) {
+    const q = await screenPointWithOption(page, x, y);
     await page.mouse.move(q.x, q.y);
     await waitForInteraction(page);
   }
 
-export async function pilot2Reset(page) {
+export async function resetWithOption(page) {
     await page.evaluate(() => {
       const fr = HyperFig;
       fr.state.objects = [];
@@ -409,10 +409,10 @@ export async function pilot2Reset(page) {
   }
 
 test('Pilot 2 tool ordering, accessible name, compact options and invalid input keep ghosts and scenes empty', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
-      await pilot2Reset(page);
+      await resetWithOption(page);
       const initial = await page.evaluate(() => ({
         order: [...document.querySelectorAll('[aria-label="Shapes"] [data-tool]')].map(
           (b) => b.dataset.tool
@@ -446,7 +446,7 @@ test('Pilot 2 tool ordering, accessible name, compact options and invalid input 
       );
       for (const bad of ['2', '5.5', '']) {
         await page.fill('#regularPolygonSides', bad);
-        await pilot2Click(page, 0.2, 0.1);
+        await clickWithOption(page, 0.2, 0.1);
         const out = await page.evaluate(() => ({
           objects: HyperFig.state.objects.length,
           ghosts: document.querySelectorAll(
@@ -478,7 +478,7 @@ test('Pilot 2 tool ordering, accessible name, compact options and invalid input 
       );
       for (const bad of ['-0.1', '3*pi/5', '1.9']) {
         await page.fill('#regularPolygonAngle', bad);
-        await pilot2Click(page, 0.2, 0.1);
+        await clickWithOption(page, 0.2, 0.1);
         const out = await page.evaluate(() => ({
           objects: HyperFig.state.objects.length,
           ghosts: document.querySelectorAll(
@@ -529,17 +529,17 @@ test('Pilot 2 tool ordering, accessible name, compact options and invalid input 
   });
 
 test('Pilot 2 centre-first real clicks create ordinary linked polygons with exact first vertex and one-step history', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
-      await pilot2Reset(page);
-      await pilot2Click(page, 0, 0);
-      await pilot2Move(page, 0.35, 0);
+      await resetWithOption(page);
+      await clickWithOption(page, 0, 0);
+      await moveWithOption(page, 0.35, 0);
       assert(
         (await page.locator('[data-regular-ghost="pointer"]').count()) === 1,
         'a live geodesic ghost follows the prospective first vertex'
       );
-      await pilot2Click(page, 0.35, 0);
+      await clickWithOption(page, 0.35, 0);
       const made = await page.evaluate(() => {
         const fr = HyperFig,
           poly = fr.state.objects.find((o) => o.type === 'polygon'),
@@ -650,8 +650,8 @@ test('Pilot 2 centre-first real clicks create ordinary linked polygons with exac
         setTool('regularPolygon');
         return { c: c.id, v: v.id };
       });
-      await pilot2Click(page, 0.1, -0.05);
-      await pilot2Click(page, 0.42, 0.03);
+      await clickWithOption(page, 0.1, -0.05);
+      await clickWithOption(page, 0.42, 0.03);
       const off = await page.evaluate(({ c, v }) => {
         const poly = HyperFig.state.objects.find((o) => o.type === 'polygon'),
           points = resolve(poly.id).points;
@@ -688,18 +688,18 @@ test('Pilot 2 centre-first real clicks create ordinary linked polygons with exac
   });
 
 test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals and cancels without partial objects', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
-      await pilot2Reset(page);
+      await resetWithOption(page);
       await page.selectOption('#regularPolygonMode', 'angle');
-      await pilot2Click(page, 0.13, -0.09);
-      await pilot2Move(page, 0.42, -0.03);
+      await clickWithOption(page, 0.13, -0.09);
+      await moveWithOption(page, 0.42, -0.03);
       assert(
         (await page.locator('[data-regular-ghost="pointer"]').count()) === 1,
         'angle mode has a live direction ghost'
       );
-      await pilot2Click(page, 0.42, -0.03);
+      await clickWithOption(page, 0.42, -0.03);
       const direction = await page.evaluate(() => {
         const poly = HyperFig.state.objects.find((o) => o.type === 'polygon'),
           points = resolve(poly.id).points,
@@ -727,12 +727,12 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
         'right-angled pentagon follows the chosen ray'
       );
       close(direction.cross, 0, 2e-7, 'first vertex lies on the direction ray');
-      await pilot2Reset(page);
+      await resetWithOption(page);
       await page.selectOption('#regularPolygonMode', 'angle');
       await page.fill('#regularPolygonSides', '8');
       await page.fill('#regularPolygonAngle', '45deg');
-      await pilot2Click(page, 0, 0);
-      await pilot2Click(page, 0.4, 0.1);
+      await clickWithOption(page, 0, 0);
+      await clickWithOption(page, 0.4, 0.1);
       const degrees = await page.evaluate(() => {
         const poly = HyperFig.state.objects.find((o) => o.type === 'polygon');
         return {
@@ -751,12 +751,12 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
         [0, 0],
         [0.13, -0.09],
       ]) {
-        await pilot2Reset(page);
+        await resetWithOption(page);
         await page.selectOption('#regularPolygonMode', 'angle');
         await page.fill('#regularPolygonSides', '6');
         await page.fill('#regularPolygonAngle', '0');
-        await pilot2Click(page, ...centre);
-        await pilot2Click(page, 0.42, -0.03);
+        await clickWithOption(page, ...centre);
+        await clickWithOption(page, 0.42, -0.03);
         const ideal = await page.evaluate(() => {
           const poly = HyperFig.state.objects.find((o) => o.type === 'polygon');
           return {
@@ -774,11 +774,11 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
           'angle zero gives six distinct ideal vertices at and off centre'
         );
       }
-      await pilot2Reset(page);
+      await resetWithOption(page);
       await page.selectOption('#regularPolygonMode', 'angle');
-      await pilot2Click(page, 0, 0);
+      await clickWithOption(page, 0, 0);
       await page.keyboard.down('Alt');
-      await pilot2Click(page, 0, 0);
+      await clickWithOption(page, 0, 0);
       await page.keyboard.up('Alt');
       const rejected = await page.evaluate(() => ({
         objects: HyperFig.state.objects.length,
@@ -795,7 +795,7 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
           /direction must differ/.test(rejected.text),
         'coincident direction rolls back the whole attempted construction'
       );
-      await pilot2Click(page, 0, 0);
+      await clickWithOption(page, 0, 0);
       await page.focus('#regularPolygonAngle');
       await page.keyboard.press('Escape');
       assert(
@@ -808,7 +808,7 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
         ),
         'Escape rolls back the uncommitted centre and leaves no history or objects'
       );
-      await pilot2Click(page, 0, 0);
+      await clickWithOption(page, 0, 0);
       await page.click('[data-tool="point"]');
       await waitForInteraction(page);
       assert(
@@ -829,10 +829,10 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
   });
 
 test('Pilot 2 Place at centre uses radius one or the current angle, is atomic and remains ghost-free in exports', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
-      await pilot2Reset(page);
+      await resetWithOption(page);
       const before = await page.evaluate(() => JSON.stringify(HyperFig.state.objects));
       await page.fill('#regularPolygonSides', '7');
       await page.selectOption('#regularPolygonMode', 'angle');
@@ -880,7 +880,7 @@ test('Pilot 2 Place at centre uses radius one or the current angle, is atomic an
         await page.evaluate((before) => HyperFig.snapshot() === before, centred.snapshot),
         'Place at centre redo restores the exact objects'
       );
-      await pilot2Reset(page);
+      await resetWithOption(page);
       await page.selectOption('#regularPolygonMode', 'angle');
       await page.fill('#regularPolygonAngle', '0');
       await page.click('#regularPolygonPlaceCentre');

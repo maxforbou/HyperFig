@@ -1,19 +1,19 @@
-import { C, H, assert, close, context, fs, geo, path, root, round104SettleView, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
-import { round119CanvasPoint, round119ClickCanvasPoint, round119ObjectPoint, round120ClickModel, round120Launch, round120NewScene, round120ObjectPoint, round120Shot } from './45-118b-letter-f-has.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { C, H, assert, close, context, fs, geo, path, root, settleView, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { canvasPointForFigure, clickModel, objectPointForFigure, launchWithHiddenPointsCheck, newScene, objectPointForPreview, captureScreenshot } from './45-118b-letter-f-has.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 120 helper geodesics select, hover, drag, reveal and respect shown', async () => {
-  const { browser, page, errors } = await round120Launch();
+  const { browser, page, errors } = await launchWithHiddenPointsCheck();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('button.tool[data-tool="point"]');
     const A = H.C(-0.72, 0.45),
       B = H.C(-0.5, 0.45);
-    await round120ClickModel(page, A);
-    await round120ClickModel(page, B);
+    await clickModel(page, A);
+    await clickModel(page, B);
     const explicit = await page.evaluate(() =>
       state.objects.map((o) => ({ id: o.id, label: o.label, visible: o.visible }))
     );
@@ -22,8 +22,8 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       'the intentional points use A and B: ' + JSON.stringify(explicit)
     );
     await page.click('button.tool[data-tool="geodesic"]');
-    await round120ClickModel(page, A);
-    await round120ClickModel(page, B);
+    await clickModel(page, A);
+    await clickModel(page, B);
     const reused = await page.evaluate(() => {
       const g = state.objects.find((o) => o.type === 'geodesic');
       return {
@@ -40,7 +40,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       'clicked points keep their names'
     );
     const reusedIds = reused.parents;
-    await round120ClickModel(page, H.C(0.08, -0.4));
+    await clickModel(page, H.C(0.08, -0.4));
     assert(
       await page.evaluate(
         () =>
@@ -50,7 +50,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       ),
       'a pending construction helper remains visible as a faint handle'
     );
-    await round120ClickModel(page, H.C(0.4, -0.2));
+    await clickModel(page, H.C(0.4, -0.2));
     const setup = await page.evaluate((reusedIds) => {
       const g = state.objects.filter((o) => o.type === 'geodesic').at(-1);
       selected = new Set([g.id]);
@@ -104,8 +104,8 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       (await page.locator('[data-helper-handle]').count()) === 0,
       'deselecting the line hides temporary handles'
     );
-    await round120Shot(page, 'geodesic-unselected');
-    let p = await round120ObjectPoint(page, setup.id, 24);
+    await captureScreenshot(page, 'geodesic-unselected');
+    let p = await objectPointForPreview(page, setup.id, 24);
     await page.mouse.move(p.x, p.y);
     await waitForInteraction(page);
     assert(
@@ -122,7 +122,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       (id) => ({ point: { ...resolve(id).point }, history: history.length }),
       setup.helpers[0].id
     );
-    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    p = await objectPointForPreview(page, setup.helpers[0].id);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
     await page.mouse.move(p.x + 24, p.y - 12, { steps: 7 });
@@ -146,16 +146,16 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
         duringDragHandles
     );
     assert(afterDrag.history === beforeDrag.history + 1, 'the helper drag is one undo step');
-    await round120Shot(page, 'geodesic-selected');
+    await captureScreenshot(page, 'geodesic-selected');
     await page.click('button.tool[data-tool="segment"]');
-    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    p = await objectPointForPreview(page, setup.helpers[0].id);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
     assert(
       await page.evaluate((helper) => steps.includes(helper), setup.helpers[0].id),
       'another tool reuses the active hidden helper'
     );
-    await round120ClickModel(page, H.C(0.15, 0.25));
+    await clickModel(page, H.C(0.15, 0.25));
     const extraPoints = await page.evaluate(
       () => state.objects.filter((o) => o.type === 'point').length
     );
@@ -164,7 +164,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       'reusing a hidden helper does not create an additional point; only the second endpoint is new'
     );
     await page.click('button.tool[data-tool="select"]');
-    p = await round120ObjectPoint(page, setup.helpers[0].id);
+    p = await objectPointForPreview(page, setup.helpers[0].id);
     await page.mouse.click(p.x, p.y, { button: 'right' });
     await page.locator('[data-ctx="show-point"]').click();
     await waitForInteraction(page);
@@ -195,7 +195,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       'Redo restores the revealed point and C'
     );
     await page.click('button.tool[data-tool="point"]');
-    await round120ClickModel(page, H.C(-0.65, -0.15));
+    await clickModel(page, H.C(-0.65, -0.15));
     assert(
       await page.evaluate(
         () => state.objects.filter((o) => o.type === 'point').at(-1).label === 'D'
@@ -208,11 +208,11 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
       await page.evaluate(() => appSettings.helperPoints === 'shown'),
       'Settings changes the default for new helpers'
     );
-    await round120Shot(page, 'helper-setting', '#panel-settings');
-    await round120NewScene(page);
+    await captureScreenshot(page, 'helper-setting', '#panel-settings');
+    await newScene(page);
     await page.click('button.tool[data-tool="geodesic"]');
-    await round120ClickModel(page, H.C(-0.2, -0.1));
-    await round120ClickModel(page, H.C(0.3, 0.2));
+    await clickModel(page, H.C(-0.2, -0.1));
+    await clickModel(page, H.C(0.3, 0.2));
     const oldBehaviour = await page.evaluate(() => {
       const g = state.objects.find((o) => o.type === 'geodesic');
       return g.parents.map(objectById).map((o) => ({ label: o.label, visible: o.visible }));
@@ -250,13 +250,13 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
 });
 
 test('Round 120 circle helpers are hidden until selection and export cleanly', async () => {
-  const { browser, page, errors } = await round120Launch();
+  const { browser, page, errors } = await launchWithHiddenPointsCheck();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('button.tool[data-tool="circle"]');
-    await round120ClickModel(page, H.C(-0.08, 0.1));
-    await round120ClickModel(page, H.C(0.25, 0.1));
+    await clickModel(page, H.C(-0.08, 0.1));
+    await clickModel(page, H.C(0.25, 0.1));
     const data = await page.evaluate(() => {
       const c = state.objects.find((o) => o.type === 'circle');
       return {
@@ -278,7 +278,7 @@ test('Round 120 circle helpers are hidden until selection and export cleanly', a
       JSON.stringify(data.handles) === JSON.stringify([data.centre]),
       'the selected circle exposes its centre handle only'
     );
-    await round120Shot(page, 'circle-selected');
+    await captureScreenshot(page, 'circle-selected');
     const exported = await page.evaluate(
       (ids) => {
         const saved = saveText();
@@ -310,7 +310,7 @@ test('Round 120 circle helpers are hidden until selection and export cleanly', a
       (await page.locator('[data-helper-handle]').count()) === 0,
       'an unselected circle has no visible helper handles'
     );
-    await round120Shot(page, 'circle-unselected');
+    await captureScreenshot(page, 'circle-unselected');
     await page.locator(`[data-object-id="${data.centre}"][data-icon-action="visibility"]`).click();
     await waitForInteraction(page);
     assert(
@@ -326,11 +326,11 @@ test('Round 120 circle helpers are hidden until selection and export cleanly', a
   }
 });
 
-export async function round122ObjectPoint(page, id, index = 0) {
-  return round119ObjectPoint(page, id, index);
+export async function objectPointAtIndex(page, id, index = 0) {
+  return objectPointForFigure(page, id, index);
 }
 
-export async function round122ClickObject(page, id, index = 0) {
+export async function clickObjectAtIndex(page, id, index = 0) {
   if (
     await page.evaluate(
       (id) =>
@@ -339,7 +339,7 @@ export async function round122ClickObject(page, id, index = 0) {
       id
     )
   ) {
-    const p = await round122ObjectPoint(page, id, index || 32);
+    const p = await objectPointAtIndex(page, id, index || 32);
     await page.mouse.click(p.x, p.y);
   } else {
     await waitForInteraction(page);
@@ -363,9 +363,9 @@ export async function round122ClickObject(page, id, index = 0) {
   await waitForInteraction(page);
 }
 
-export async function round122HoverObject(page, id, index = 0) {
+export async function hoverObjectAtIndex(page, id, index = 0) {
   if (await page.evaluate((id) => objectById(id)?.type === 'point', id)) {
-    const p = await round122ObjectPoint(page, id);
+    const p = await objectPointAtIndex(page, id);
     await page.mouse.move(p.x, p.y);
   } else {
     // Transparent SVG hit paths are zero-opacity, not an invalid test selector.
@@ -376,42 +376,36 @@ export async function round122HoverObject(page, id, index = 0) {
   await waitForInteraction(page);
 }
 
-export async function round122ClickModel(page, z) {
-  return round119ClickCanvasPoint(page, z);
-}
+export { clickModel } from '../lib/harness.mjs';
 
-export async function round122Fixture(page, kind, model) {
-  const browser = page.context().browser();
-  await page.context().close();
-  page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.on('pageerror', (error) => console.error('Round 122 browser error: ' + error.message));
-  await page.goto('file://' + path.join(root, 'hyperfig.html'));
-  await page.waitForFunction(() => window.HyperFig?.state);
-  await page.evaluate(() => document.fonts.ready);
+export async function figureAndGroupFixture(page, kind, model) {
+  const launched = await launchPage({ viewport: { width: 1440, height: 900 } }),
+    browser = launched.browser;
+  page = launched.page;
   await page.evaluate((model) => {
     appSettings.helperPoints = 'hidden';
     if (state.view.model !== model) setModel(model);
   }, model);
-  await round104SettleView(page);
+  await settleView(page);
   if (kind === 'ordinary') {
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(-0.2, 0.1));
-    await round122ClickModel(page, H.C(0.25, 0.15));
+    await clickModel(page, H.C(-0.2, 0.1));
+    await clickModel(page, H.C(0.25, 0.15));
     await page.click('button.tool[data-tool="select"]');
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Control+g');
   } else {
     await page.click('[data-model="disk"]');
-    await round104SettleView(page);
-    await round118Place(page, kind, 'disk');
+    await settleView(page);
+    await placeFigure(page, kind, 'disk');
     await page.click(`[data-model="${model}"]`);
-    await round104SettleView(page);
+    await settleView(page);
   }
   await page.click('button.tool[data-tool="point"]');
-  await round122ClickModel(page, H.C(0, 0));
+  await clickModel(page, H.C(0, 0));
   await page.click('button.tool[data-tool="geodesic"]');
-  await round122ClickModel(page, H.C(0, -0.65));
-  await round122ClickModel(page, H.C(0, 0.65));
+  await clickModel(page, H.C(0, -0.65));
+  await clickModel(page, H.C(0, 0.65));
   await page.click('button.tool[data-tool="newIsometry"]');
   const setup = await page.evaluate((kind) => {
     const group = state.objects.find(
@@ -428,9 +422,9 @@ export async function round122Fixture(page, kind, model) {
         .id,
     };
   }, kind);
-  await round122ClickObject(page, setup.centre);
+  await clickObjectAtIndex(page, setup.centre);
   const endpoint = await page.evaluate((id) => objectById(id).parents[0], setup.axis);
-  await round122ClickObject(page, endpoint);
+  await clickObjectAtIndex(page, endpoint);
   await page.click('#isoCreatorSave');
   try {
     await page.waitForFunction(() =>
@@ -459,13 +453,14 @@ export async function round122Fixture(page, kind, model) {
   }
   return {
     page,
+    browser,
     ...setup,
     iso: await page.evaluate(() => state.objects.find((o) => o.type === 'isometry').id),
     saved: await page.evaluate(() => saveText()),
   };
 }
 
-export async function round122TransformAndCheck(page, fixture, mode) {
+export async function transformAndCheck(page, fixture, mode) {
   await page.evaluate((saved) => loadScene(saved), fixture.saved);
   await waitForInteraction(page);
   const baseline = await page.evaluate(() => ({
@@ -479,12 +474,12 @@ export async function round122TransformAndCheck(page, fixture, mode) {
   }
   if (mode === 'apply') await page.click(`[data-iso-apply-id="${fixture.iso}"]`);
   if (mode === 'apply') {
-    const p = await round122ObjectPoint(page, fixture.member, 20);
+    const p = await objectPointAtIndex(page, fixture.member, 20);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
-  } else await round122ClickObject(page, fixture.member, 20);
-  if (mode === 'reflect' || mode === 'translate') await round122ClickObject(page, fixture.axis, 20);
-  else if (mode === 'rotate') await round122ClickObject(page, fixture.centre);
+  } else await clickObjectAtIndex(page, fixture.member, 20);
+  if (mode === 'reflect' || mode === 'translate') await clickObjectAtIndex(page, fixture.axis, 20);
+  else if (mode === 'rotate') await clickObjectAtIndex(page, fixture.centre);
   await waitForInteraction(page);
   const report = await page.evaluate(
     ({ fixture, mode }) => {
@@ -565,8 +560,8 @@ export async function round122TransformAndCheck(page, fixture, mode) {
         ) || objectById(id).parents[0],
       report.group
     );
-    await round122ClickObject(page, secondMember, 20);
-    await round122ClickObject(page, fixture.axis, 20);
+    await clickObjectAtIndex(page, secondMember, 20);
+    await clickObjectAtIndex(page, fixture.axis, 20);
     const groups = await page.evaluate(() => state.objects.filter((o) => o.sourceGroup).length);
     assert(
       groups === 2,
@@ -628,20 +623,27 @@ export async function round122TransformAndCheck(page, fixture, mode) {
 
 for (const model of ['disk', 'klein'])
   test(`Round 122 all figure and ordinary-group transforms retain every member in ${model}`, async () => {
-    const { browser, page: firstPage, errors } = await round107Launch();
-    let page = firstPage;
+    const { browser: initialBrowser, page: firstPage, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+    let browser = initialBrowser,
+      page = firstPage;
     try {
       for (const kind of ['stick', 'flag', 'letterF', 'arrow', 'ordinary']) {
-        const fixture = await round122Fixture(page, kind, model);
+        const fixture = await figureAndGroupFixture(page, kind, model);
+        await browser.close();
+        browser = fixture.browser;
         page = fixture.page;
         delete fixture.page;
+        delete fixture.browser;
         for (const mode of ['reflect', 'rotate', 'translate', 'apply'])
-          await round122TransformAndCheck(page, fixture, mode);
+          await transformAndCheck(page, fixture, mode);
       }
-      const fixture = await round122Fixture(page, 'stick', model);
+      const fixture = await figureAndGroupFixture(page, 'stick', model);
+      await browser.close();
+      browser = fixture.browser;
       page = fixture.page;
       delete fixture.page;
-      const p = await round122ObjectPoint(page, fixture.member, 20);
+      delete fixture.browser;
+      const p = await objectPointAtIndex(page, fixture.member, 20);
       await page.mouse.dblclick(p.x, p.y);
       await waitForInteraction(page);
       await waitForState(
@@ -652,8 +654,8 @@ for (const model of ['disk', 'klein'])
         () => ({ figureEditingGroup })
       );
       await page.click('button.tool[data-tool="reflect"]');
-      await round122ClickObject(page, fixture.member, 20);
-      await round122ClickObject(page, fixture.axis, 20);
+      await clickObjectAtIndex(page, fixture.member, 20);
+      await clickObjectAtIndex(page, fixture.axis, 20);
       const local = await page.evaluate(
         (id) => ({
           editing: figureEditingGroup === id,
@@ -675,7 +677,7 @@ for (const model of ['disk', 'klein'])
     }
   });
 
-export async function round122PreviewCheck(page, name, before) {
+export async function previewCheck(page, name, before) {
   await waitForInteraction(page);
   await waitForState(
     page,
@@ -702,7 +704,7 @@ export async function round122PreviewCheck(page, name, before) {
   return after;
 }
 
-export async function round122NoPreview(page) {
+export async function assertNoPreview(page) {
   await waitForInteraction(page);
   assert(
     (await page.evaluate(() => document.querySelectorAll('[data-preview]').length)) === 0,
@@ -711,18 +713,18 @@ export async function round122NoPreview(page) {
 }
 
 test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previews stay ephemeral', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
     });
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(0.2, 0.15));
+    await clickModel(page, H.C(0.2, 0.15));
     const point = await page.evaluate(() => state.objects.find((o) => o.type === 'point').id);
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.65, 0));
-    await round122ClickModel(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const setup = await page.evaluate(() => ({
       axis: state.objects.find((o) => o.type === 'geodesic').id,
       scene: saveText(),
@@ -732,29 +734,29 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
       history: history.length,
     }));
     await page.click('button.tool[data-tool="midpoint"]');
-    await round122ClickObject(page, point);
-    await page.mouse.move(...Object.values(await round119CanvasPoint(page, H.C(0.3, 0.2))));
-    await round122PreviewCheck(page, 'midpoint', before);
+    await clickObjectAtIndex(page, point);
+    await page.mouse.move(...Object.values(await canvasPointForFigure(page, H.C(0.3, 0.2))));
+    await previewCheck(page, 'midpoint', before);
     await page.keyboard.press('Escape');
-    await round122NoPreview(page);
+    await assertNoPreview(page);
     assert(
       (await page.evaluate(() => ({ objects: state.objects.length, history: history.length })))
         .objects === before.objects
     );
 
     await page.click('button.tool[data-tool="reflect"]');
-    await round122ClickObject(page, point);
-    await round122HoverObject(page, setup.axis, 24);
-    before = await round122PreviewCheck(page, 'reflect', before);
+    await clickObjectAtIndex(page, point);
+    await hoverObjectAtIndex(page, setup.axis, 24);
+    before = await previewCheck(page, 'reflect', before);
     await page.click('button.tool[data-tool="rotate"]');
-    await round122NoPreview(page);
+    await assertNoPreview(page);
     await page.fill('#quantity', 'pi/3');
-    await round122ClickObject(page, point);
-    const origin = await round119CanvasPoint(page, H.C(0, 0));
+    await clickObjectAtIndex(page, point);
+    const origin = await canvasPointForFigure(page, H.C(0, 0));
     await page.mouse.move(origin.x, origin.y);
-    before = await round122PreviewCheck(page, 'rotate', before);
+    before = await previewCheck(page, 'rotate', before);
     await page.keyboard.press('Control+z');
-    await round122NoPreview(page);
+    await assertNoPreview(page);
 
     await page.evaluate((scene) => loadScene(scene), setup.scene);
     before = await page.evaluate(() => ({
@@ -764,12 +766,12 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
     await page.click('button.tool[data-tool="translate"]');
     await page.fill('#quantity', '0.4');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, point);
-    await round122HoverObject(page, setup.axis, 24);
-    before = await round122PreviewCheck(page, 'translate', before);
+    await clickObjectAtIndex(page, point);
+    await hoverObjectAtIndex(page, setup.axis, 24);
+    before = await previewCheck(page, 'translate', before);
     await page.click('[data-model="klein"]');
-    await round104SettleView(page);
-    await round122NoPreview(page);
+    await settleView(page);
+    await assertNoPreview(page);
     assert(
       (await page.evaluate(() => history.length)) === before.history,
       'model switching clears ghosts without a history entry'
@@ -783,17 +785,17 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
     await page.click('button.tool[data-tool="atDistance"]');
     await page.fill('#quantity', '0.5');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, point);
-    await round122HoverObject(page, setup.axis, 24);
-    before = await round122PreviewCheck(page, 'atDistance', before);
+    await clickObjectAtIndex(page, point);
+    await hoverObjectAtIndex(page, setup.axis, 24);
+    before = await previewCheck(page, 'atDistance', before);
     await page.keyboard.press('Escape');
-    await round122NoPreview(page);
+    await assertNoPreview(page);
     await page.click('[data-model="disk"]');
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.65, 0));
-    await round122ClickModel(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const grouped = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -807,8 +809,8 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
       history: history.length,
     }));
     await page.click('button.tool[data-tool="reflect"]');
-    await round122ClickObject(page, grouped.member, 20);
-    await round122HoverObject(page, grouped.axis, 24);
+    await clickObjectAtIndex(page, grouped.member, 20);
+    await hoverObjectAtIndex(page, grouped.axis, 24);
     await waitForInteraction(page);
     await waitForState(
       page,
@@ -817,9 +819,9 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
       'a grouped Reflection preview mirrors each drawable member',
       () => ({ count: document.querySelectorAll('[data-preview="reflect"]').length })
     );
-    await round122PreviewCheck(page, 'reflect', before);
+    await previewCheck(page, 'reflect', before);
     await page.keyboard.press('Escape');
-    await round122NoPreview(page);
+    await assertNoPreview(page);
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
@@ -827,16 +829,16 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
 });
 
 test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
     });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.35, 0));
-    await round122ClickModel(page, H.C(0.35, 0));
+    await clickModel(page, H.C(-0.35, 0));
+    await clickModel(page, H.C(0.35, 0));
     const geo = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
     const saved = async (n) => {
       await page.click('#isoCreatorSave');
@@ -850,30 +852,30 @@ test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', a
       );
     };
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickModel(page, H.C(0, 0));
+    await clickModel(page, H.C(0, 0));
     await saved(1);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickObject(page, geo, 48);
+    await clickObjectAtIndex(page, geo, 48);
     await saved(2);
     await page.click('button.tool[data-tool="select"]');
-    await round122ClickObject(page, geo, 32);
+    await clickObjectAtIndex(page, geo, 32);
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickObject(page, geo, 48);
+    await clickObjectAtIndex(page, geo, 48);
     await saved(3);
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(-0.25, -0.25));
-    await round122ClickModel(page, H.C(0.25, -0.25));
+    await clickModel(page, H.C(-0.25, -0.25));
+    await clickModel(page, H.C(0.25, -0.25));
     const points = await page.evaluate(() =>
       state.objects.filter((o) => o.type === 'point' && o.visible).map((o) => o.id)
     );
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickObject(page, points.at(-2));
+    await clickObjectAtIndex(page, points.at(-2));
     assert(
       (await page.evaluate(() => document.getElementById('toolInstruction').textContent)).includes(
         'second axis point'
       )
     );
-    await round122ClickObject(page, points.at(-1));
+    await clickObjectAtIndex(page, points.at(-1));
     await saved(4);
     assert(!errors.length, errors.join(' | '));
   } finally {

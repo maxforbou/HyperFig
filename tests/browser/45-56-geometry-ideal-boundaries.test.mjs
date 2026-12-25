@@ -1,9 +1,9 @@
-import { C, H, assert, close, context, geo, launch, path, root, round104SettleView, test, waitAutosave, waitForInteraction, waitForPrompt } from '../lib/harness.mjs';
+import { C, H, assert, close, context, geo, launchPage, path, root, settleView, test, waitAutosave, waitForInteraction, waitForPrompt } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 56 geometry: ideal boundaries, reused vertices, stable diameters, valid constructions', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.evaluate(() => fitView());
@@ -159,7 +159,7 @@ test('Round 56 geometry: ideal boundaries, reused vertices, stable diameters, va
         ['geo', 'ab', 'Choose the second curve through the vertex'],
         ['geo', 'ac', 'Angle measured.'],
       ]) {
-        await round104SettleView(page);
+        await settleView(page);
         q = await page.evaluate(
           ({ kind, id }) => {
             const R = window.__angleCase,
@@ -288,7 +288,7 @@ test('Round 56 geometry: ideal boundaries, reused vertices, stable diameters, va
   });
 
 test('Round 56 editing: Shift selection, ordinary label reset, live layers and single HyperFig handoff', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       const ids = await page.evaluate(() => {
@@ -337,7 +337,7 @@ test('Round 56 editing: Shift selection, ordinary label reset, live layers and s
       await page.waitForSelector(`#labelLayer .tex-object-label[data-id="${ids.A}"]`, {
         state: 'visible',
       });
-      await round104SettleView(page);
+      await settleView(page);
       await page.evaluate(() => (autoFit = false));
       const handle = await page
         .locator(`#labelLayer .tex-object-label[data-id="${ids.A}"]`)
@@ -407,7 +407,7 @@ test('Round 56 editing: Shift selection, ordinary label reset, live layers and s
   });
 
 test('Round 57 autosave restores exactly, abandons only the stored backup, unloads dirty state and handles quotas', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       assert(
         await page.evaluate(() => window.onbeforeunload === null),
@@ -543,7 +543,7 @@ test('Round 57 autosave restores exactly, abandons only the stored backup, unloa
   });
 
 test('Round 58 context submenus and keyboard edges without automatically opening top menus', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.hover('#menuBtn-help');
       await page.waitForTimeout(230);
@@ -635,20 +635,20 @@ test('Round 58 context submenus and keyboard edges without automatically opening
   });
 
 test('Round 59 wheel direction and step, named palette and parameter layout', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.evaluate(() => fitView());
       await waitForInteraction(page);
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-      await round104SettleView(page);
+      await settleView(page);
       const before = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
       }));
       await page.mouse.wheel(0, 100);
-      await round104SettleView(page);
+      await settleView(page);
       const moved = await page.evaluate(() => ({
         ...HyperFig.state.view,
         screenY: toScreen(H.C()).y,
@@ -773,7 +773,7 @@ test('Round 59 wheel direction and step, named palette and parameter layout', as
   });
 
 test('Round 60 object labels drag without a visible handle and reset cleanly', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       const id = await page.evaluate(() => {
@@ -791,7 +791,7 @@ test('Round 60 object labels drag without a visible handle and reset cleanly', a
         return style && element.getBoundingClientRect().width > 0;
       }, id);
       await page.evaluate(() => (autoFit = false));
-      await round104SettleView(page);
+      await settleView(page);
       const style = await page.locator(selector).evaluate((e) => ({
         events: getComputedStyle(e).pointerEvents,
         cursor: getComputedStyle(e).cursor,

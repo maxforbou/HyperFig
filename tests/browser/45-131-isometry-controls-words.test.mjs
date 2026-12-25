@@ -1,9 +1,9 @@
 import { C, H, P, assert, close, path, root, test, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-export async function round129SquareCheck(scope) {
-  const { browser, page, errors } = await round107Launch();
+export async function squareCheck(scope) {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(async (scope) => {
       const examples = [
@@ -213,10 +213,10 @@ export async function round129SquareCheck(scope) {
 }
 
 for (const scope of ['special', 'plain', 'crossed'])
-  test(`Round 129 square size and label gaps (${scope})`, () => round129SquareCheck(scope));
+  test(`Round 129 square size and label gaps (${scope})`, () => squareCheck(scope));
 
 test('Round 131 isometry controls use words and wait for explicit Save', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('[data-tool="newIsometry"]');
     for (const word of [
@@ -279,7 +279,7 @@ test('Round 131 isometry controls use words and wait for explicit Save', async (
   }
 });
 
-export function round134CompareTileLayers(actual, expected, label) {
+export function compareTileLayers(actual, expected, label) {
   const eps = 1e-9;
   function close(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y) <= eps;
@@ -332,7 +332,7 @@ export function round134CompareTileLayers(actual, expected, label) {
   }
 }
 
-export function round135cCompareStars(actual, expected, label) {
+export function compareStars(actual, expected, label) {
   const eps = 1e-9;
   assert(actual.length === expected.length, `${label}: corona count`);
   let maxCentre = 0,
@@ -473,7 +473,7 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
         }
       while (expected.flat().length * 2 * R > 200000) expected.pop();
       const got = H.triangleTiling(P, Q, R, expected.length),
-        errors = round135cCompareStars(got.polygonLayers, expected, key);
+        errors = compareStars(got.polygonLayers, expected, key);
       maxCentre = Math.max(maxCentre, errors.maxCentre);
       maxPoint = Math.max(maxPoint, errors.maxPoint);
       if (expected.length < target) {
@@ -522,8 +522,8 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
     }
     const got = H.regularTiling(p, q, expected.length);
     assert(got.branch === 'triangle-group', `{${p},${q}} generator branch`);
-    round134CompareTileLayers(got.layers, expected, `{${p},${q}}`);
-    const errors = round135cCompareStars(
+    compareTileLayers(got.layers, expected, `{${p},${q}}`);
+    const errors = compareStars(
       H.triangleTiling(2, q, p, expected.length).polygonLayers,
       expected,
       `{${p},${q}}`
@@ -541,7 +541,7 @@ test('Round 135c every valid ordered triple and regular family matches the oracl
   );
 });
 
-export function round138RegularCentre(points) {
+export function regularCentre(points) {
   function bisector(a, b) {
     const carrier = H.geodesicFromPoints(a, b),
       midpoint = H.geodesicMidpoint(carrier, a, b),
@@ -663,7 +663,7 @@ for (const { P, Q, R, regular, family } of [
             `${family} at ${rho}: next corona ${level + 1} meets the ball`
           );
       }
-      const centreOf = regular ? round138RegularCentre : (tile) => tile.center,
+      const centreOf = regular ? regularCentre : (tile) => tile.center,
         key = (point) => [point.x, point.y].map((v) => Math.round(v * 1e8)).join(','),
         actualLayers = regular ? got.layers : got.polygonLayers;
       for (const [level, layer] of actualLayers.entries()) {
@@ -713,7 +713,7 @@ test('Round 137 negative radius and regular extent validation stay explicit', ()
 });
 
 test('Round 138 inspector selects refresh dependent fields while focused', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const fixture = await page.evaluate(() => {
@@ -834,4 +834,3 @@ test('Round 138 inspector selects refresh dependent fields while focused', async
     await browser.close();
   }
 });
-

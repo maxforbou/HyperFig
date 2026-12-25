@@ -1,17 +1,17 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, fs, geo, githubTestAnnotation, hasNonfiniteExportText, path, root, round104SettleView, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
-import { round122ClickModel, round122ClickObject } from './45-120-helper-geodesics-select.test.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, geo, githubTestAnnotation, hasNonfiniteExportText, path, root, settleView, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
+import { clickModel, clickObjectAtIndex } from './45-120-helper-geodesics-select.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
-import { round124Click } from './45-122-objects-disclosures-toggle.test.mjs';
+import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 129 directed repeated translations compose numerically and legacy scenes stay fixed', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round118Place(page, 'stick');
+    await placeFigure(page, 'stick');
     const original = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -21,8 +21,8 @@ test('Round 129 directed repeated translations compose numerically and legacy sc
       };
     });
     await page.click('[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.62, 0));
-    await round122ClickModel(page, H.C(0.62, 0));
+    await clickModel(page, H.C(-0.62, 0));
+    await clickModel(page, H.C(0.62, 0));
     const axis = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
     assert(
       await page.evaluate((id) => {
@@ -43,13 +43,13 @@ test('Round 129 directed repeated translations compose numerically and legacy sc
     for (const distance of [0.4, 0.4, 0.25]) {
       await page.fill('#quantity', String(distance));
       await page.locator('#quantity').press('Tab');
-      await round122ClickObject(page, previous.member, 20);
+      await clickObjectAtIndex(page, previous.member, 20);
       if (distance === 0.4 && previous.id === original.id)
         assert(
           await page.evaluate(() => nextToolInstruction().includes('from A to B')),
           'hint uses actual P and Q names'
         );
-      await round122ClickObject(page, axis, 3);
+      await clickObjectAtIndex(page, axis, 3);
       const copy = await page.evaluate((source) => {
         const g = state.objects
           .filter((o) => o.figureKind === 'stick' && o.sourceGroup === source)
@@ -182,7 +182,7 @@ test('Round 129 directed repeated translations compose numerically and legacy sc
 });
 
 test('Round 129 every grid type has worded controls and real one-shot builders return to Select', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const expected = {
@@ -211,22 +211,22 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
         await page.locator('#gridSpace').getAttribute('title'),
         'descriptive tooltip retained'
       );
-      if (mode === 'polar') await round124Click(page, H.C(0.05, 0.05));
+      if (mode === 'polar') await clickObject(page, H.C(0.05, 0.05));
       else if (mode === 'fermi') {
         await page.click('[data-tool="geodesic"]');
-        await round124Click(page, H.C(-0.5, 0));
-        await round124Click(page, H.C(0.5, 0));
+        await clickObject(page, H.C(-0.5, 0));
+        await clickObject(page, H.C(0.5, 0));
         const axis = await page.evaluate(
           () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
         );
         await page.click('[data-tool="coordinateGrid"]');
         await page.selectOption('#gridMode', 'fermi');
-        await round122ClickObject(page, axis, 20);
-        await round122ClickObject(page, axis, 20);
+        await clickObjectAtIndex(page, axis, 20);
+        await clickObjectAtIndex(page, axis, 20);
       } else {
-        await round124Click(page, H.C(0, 1));
+        await clickObject(page, H.C(0, 1));
         await page.waitForFunction(() => tool === 'coordinateGrid' && steps.length === 1);
-        await round124Click(page, H.C(0, 1));
+        await clickObject(page, H.C(0, 1));
       }
       await page.waitForFunction(
         () =>
@@ -264,9 +264,9 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
     }
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTessellationMode');
-    await round137UseCoronas(page);
+    await useCoronas(page);
     await page.fill('#tessLayers', '1');
-    await round124Click(page, H.C());
+    await clickObject(page, H.C());
     assert(
       await page.evaluate(
         () =>
@@ -277,7 +277,7 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
     );
     await page.click('[data-tool="fundamental"]');
     await page.selectOption('#domainPreset', 'known');
-    await round124Click(page, H.C());
+    await clickObject(page, H.C());
     assert(
       await page.evaluate(
         () =>
@@ -293,7 +293,7 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
 });
 
 test('Round 129 spinner previews update each step within typical frame budget and cache geometry', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const reports = [];
@@ -303,7 +303,7 @@ test('Round 129 spinner previews update each step within typical frame budget an
       await page.click(kind === 'polar' ? '[data-tool="coordinateGrid"]' : '[data-tool="tiling"]');
       if (kind !== 'polar') {
         await page.click(kind === 'regular' ? '#tilingTessellationMode' : '#tilingTrianglesMode');
-        await round137UseCoronas(page, kind === 'triangle');
+        await useCoronas(page, kind === 'triangle');
       }
       if (kind === 'regular') {
         await page.fill('#tessP', '7');
@@ -389,10 +389,10 @@ test('Round 129 spinner previews update each step within typical frame budget an
 });
 
 test('Round 129 verifies exact band formulas, adaptive exports and visible clipping', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('[data-model="band"]');
-    await round104SettleView(page);
+    await settleView(page);
     const report = await page.evaluate(() => {
       let residual = 0,
         distanceError = 0,
@@ -495,7 +495,7 @@ test('Round 129 verifies exact band formulas, adaptive exports and visible clipp
 });
 
 test('Round 129 sixteen variants and ten sheets keep actual label paint clear in canvas and exports', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
       const failures = [],

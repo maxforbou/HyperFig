@@ -1,8 +1,9 @@
-import { C, DOMAIN, H, P, assert, close, geo, launch, path, round104SettleView, round104WaitForRender, test, waitForInteraction } from '../lib/harness.mjs';
+import { clickModel } from '../lib/harness.mjs';
+import { C, DOMAIN, H, P, assert, close, geo, launchPage, path, settleView, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 83 neutral centred scrollbars, right-panel collapse and final toolbar arrangement', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const style = await page
@@ -138,7 +139,7 @@ test('Round 83 neutral centred scrollbars, right-panel collapse and final toolba
   });
 
 test('Round 84 circle-geodesic intersections win on-curve snaps in disk and half-plane', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       for (const model of ['disk', 'halfplane']) {
@@ -212,7 +213,7 @@ test('Round 84 circle-geodesic intersections win on-curve snaps in disk and half
   });
 
 test('Round 84 disk and half-plane strokes and TikZ use exact circular arcs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const ids = await page.evaluate(() => {
@@ -306,7 +307,7 @@ test('Round 84 disk and half-plane strokes and TikZ use exact circular arcs', as
   });
 
 test('Round 85 independent Unsnap, attached inspector tab and disk centre icon', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const initial = await page.locator('#snapToggle').evaluate((e) => ({
@@ -410,7 +411,7 @@ test('Round 85 independent Unsnap, attached inspector tab and disk centre icon',
   });
 
 test('Round 86 ideal boundary point marks are not clipped in any model', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       await page.click('[data-tool="point"]');
@@ -470,7 +471,7 @@ test('Round 86 ideal boundary point marks are not clipped in any model', async (
   });
 
 test('Round 86 point at distance accepts a nearby geodesic pick and preserves exact distance', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const made = await page.evaluate(() => {
@@ -531,7 +532,7 @@ test('Round 86 point at distance accepts a nearby geodesic pick and preserves ex
   });
 
 test('Round 86 Backspace and Delete remove the selection with dependent objects and single undo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
         const fr = HyperFig;
@@ -588,7 +589,7 @@ test('Round 86 Backspace and Delete remove the selection with dependent objects 
   });
 
 test('Round 87 curves default to black and filtered full circles stay round', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const made = await page.evaluate(() => {
@@ -664,7 +665,7 @@ test('Round 87 curves default to black and filtered full circles stay round', as
     }
   });
 
-export const round104FreshEditorScene = async (page, kind) => {
+export const freshEditorScene = async (page, kind) => {
     const ids = await page.evaluate((kind) => {
       const data = HyperFigApp.getScene();
       data.objects = [];
@@ -698,22 +699,13 @@ export const round104FreshEditorScene = async (page, kind) => {
       HyperFig.render();
       return { target: HyperFig.state.objects[0].id, B: B.id };
     }, kind);
-    await round104SettleView(page);
+    await settleView(page);
     return ids;
   };
 
-export const round104ClickCanvasPoint = async (page, id) => {
-    await round104SettleView(page);
-    const point = await page.evaluate((id) => {
-      const box = document.getElementById('canvas').getBoundingClientRect(),
-        q = toScreen(resolve(id).point);
-      return { x: box.left + q.x, y: box.top + q.y };
-    }, id);
-    await page.mouse.click(point.x, point.y);
-    await page.waitForFunction((id) => selected.size === 1 && selected.has(id), id);
-  };
+export { clickModel } from '../lib/harness.mjs';
 
-export const round104WaitForPointInspector = async (page, id) => {
+export const waitForPointInspector = async (page, id) => {
     await page.waitForFunction((id) => {
       const input = document.querySelector('#inspector > label:first-child input');
       return (
@@ -727,18 +719,18 @@ export const round104WaitForPointInspector = async (page, id) => {
   };
 
 test('Round 104 point-label editors commit before canvas selection and menu undo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const label of ['A', 'Renamed A']) {
-        const ids = await round104FreshEditorScene(page, 'point');
-        await round104ClickCanvasPoint(page, ids.target);
+        const ids = await freshEditorScene(page, 'point');
+        await clickModel(page, ids.target);
         const field = page.locator('#inspector > label:first-child input');
         await field.waitFor({ state: 'visible' });
         if (label === 'A') await field.focus();
         else await field.fill(label);
-        await round104ClickCanvasPoint(page, ids.B);
-        await round104WaitForPointInspector(page, ids.B);
+        await clickModel(page, ids.B);
+        await waitForPointInspector(page, ids.B);
         assert(
           await page.evaluate(
             ([id, expected]) => objectById(id).label === expected,
@@ -749,8 +741,8 @@ test('Round 104 point-label editors commit before canvas selection and menu undo
             : 'a typed label commits to its original point before selecting another'
         );
       }
-      const ids = await round104FreshEditorScene(page, 'point');
-      await round104ClickCanvasPoint(page, ids.target);
+      const ids = await freshEditorScene(page, 'point');
+      await clickModel(page, ids.target);
       await page.locator('#inspector > label:first-child input').fill('Undo this label');
       await page.click('#menuBtn-edit');
       await page.waitForFunction(() => !document.getElementById('menuList-edit').hidden);
@@ -759,7 +751,7 @@ test('Round 104 point-label editors commit before canvas selection and menu undo
         ([id]) => objectById(id).label === 'A' && selected.size === 0,
         [ids.target]
       );
-      await round104WaitForRender(page);
+      await waitForRender(page);
       assert(
         /Nothing selected/.test(await page.textContent('#inspector')) &&
           !/\$?Undo this label\$?/.test(await page.textContent('#inspector')),
@@ -772,10 +764,10 @@ test('Round 104 point-label editors commit before canvas selection and menu undo
   });
 
 test('Round 104 side-number editors commit before canvas selection', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
-      const ids = await round104FreshEditorScene(page, 'domain'),
+      const ids = await freshEditorScene(page, 'domain'),
         initial = DOMAIN.preset('bolza').sideNumbers,
         custom = initial.map((_, i) => i + 11);
       for (const expected of [initial, custom]) {
@@ -788,8 +780,8 @@ test('Round 104 side-number editors commit before canvas selection', async () =>
         const field = page.locator('#domainPanelNumbers');
         if (expected === initial) await field.focus();
         else await field.fill(expected.join(', '));
-        await round104ClickCanvasPoint(page, ids.B);
-        await round104WaitForPointInspector(page, ids.B);
+        await clickModel(page, ids.B);
+        await waitForPointInspector(page, ids.B);
         const edited = await page.evaluate((id) => objectById(id).sideNumbers, ids.target);
         assert(
           JSON.stringify(edited) === JSON.stringify(expected),
@@ -803,10 +795,10 @@ test('Round 104 side-number editors commit before canvas selection', async () =>
   });
 
 test('Round 104 isometry-name editors commit before canvas selection', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
-      const ids = await round104FreshEditorScene(page, 'isometry');
+      const ids = await freshEditorScene(page, 'isometry');
       for (const label of ['Original map', 'Renamed map']) {
         await page.click('[data-tab="isometries"]');
         await waitForInteraction(page);
@@ -820,8 +812,8 @@ test('Round 104 isometry-name editors commit before canvas selection', async () 
           },
           { id: ids.target, expected: label }
         );
-        await round104ClickCanvasPoint(page, ids.B);
-        await round104WaitForPointInspector(page, ids.B);
+        await clickModel(page, ids.B);
+        await waitForPointInspector(page, ids.B);
         await page.waitForFunction(
           ([id, expected]) => objectById(id).label === expected,
           [ids.target, label]
@@ -834,7 +826,7 @@ test('Round 104 isometry-name editors commit before canvas selection', async () 
   });
 
 test('Round 104 context menus survive unchanged resize and close on a real viewport change', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
         const A = HyperFig.constructPoint(H.C(-0.4, 0)),
@@ -860,7 +852,7 @@ test('Round 104 context menus survive unchanged resize and close on a real viewp
   });
 
 test('Round 90 geodesic arcs extend to complete geodesics', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
         const fr = HyperFig;

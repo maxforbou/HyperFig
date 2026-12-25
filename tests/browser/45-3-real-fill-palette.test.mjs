@@ -1,8 +1,8 @@
-import { C, H, assert, close, context, fs, html, launch, path, root, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Pilot 3 real Fill > Palette menus export resolved TikZ that compiles', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
       const setup = await page.evaluate(() => {
@@ -212,7 +212,7 @@ test('Round 98 has one version shared by TikZ, SVG, documentation, the changelog
       ),
       'the generated docs footer links the version to its history'
     );
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const svg = await page.evaluate(() => {
         window.confirm = () => true;
@@ -240,7 +240,7 @@ test('Round 98 has one version shared by TikZ, SVG, documentation, the changelog
   });
 
 test('Round 100 Mac shortcut labels, page-reachable commands and persistent plane guidance', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const point = () =>
       page.evaluate(() => {
         const o = HyperFig.constructPoint(H.C(0.12, 0.06));
@@ -500,7 +500,7 @@ test('Round 100 Mac shortcut labels, page-reachable commands and persistent plan
   });
 
 test('Round 100 Mac Alt+N dead-key simulation preserves guards and the TikZ replacement', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'userAgentData', {
@@ -595,7 +595,7 @@ test('Round 100 Mac Alt+N dead-key simulation preserves guards and the TikZ repl
   });
 
 test('Round 107 shared generalized-triangle labels are KaTeX SVG glyphs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));
       await page.reload();
@@ -643,7 +643,7 @@ test('Round 107 shared generalized-triangle labels are KaTeX SVG glyphs', async 
   });
 
 test('Round 100 generalized-triangle floating diagram, compact controls and cleared labels', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));
       await page.reload();

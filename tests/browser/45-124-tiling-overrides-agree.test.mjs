@@ -1,27 +1,27 @@
-import { C, H, assert, close, failed, fs, path, pathToFileURL, root, round104SettleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round124Click, round124ColourPixels, round124ContextAction, round124PixelFile, round124Settle, round124Tiling, round124TilingContext } from './45-122-objects-disclosures-toggle.test.mjs';
+import { C, H, assert, close, failed, fs, path, pathToFileURL, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { clickObject, colourPixels, contextAction, pixelFile, settleTilingView, tilingOverrides, tilingContext } from './45-122-objects-disclosures-toggle.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
-import { round120NewScene } from './45-118b-letter-f-has.test.mjs';
+import { newScene } from './45-118b-letter-f-has.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
-import { round122ClickModel, round122ClickObject } from './45-120-helper-geodesics-select.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
+import { clickModel, clickObjectAtIndex } from './45-120-helper-geodesics-select.test.mjs';
 
 test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and TikZ', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const layers of [1, 2]) {
-      const id = await round124Tiling(page, layers);
-      const before = round124ColourPixels(await round124PixelFile(page, 'tiling-before-' + layers));
-      await round124ContextAction(page, 'Fill', 'Palette 3');
-      const after = round124ColourPixels(await round124PixelFile(page, 'tiling-palette-' + layers));
+      const id = await tilingOverrides(page, layers);
+      const before = colourPixels(await pixelFile(page, 'tiling-before-' + layers));
+      await contextAction(page, 'Fill', 'Palette 3');
+      const after = colourPixels(await pixelFile(page, 'tiling-palette-' + layers));
       assert(
         after.blue > before.blue,
         'Palette 3 visibly changes tile pixels: ' + JSON.stringify({ before, after })
       );
-      await round124TilingContext(page, id);
-      await round124ContextAction(page, 'Fill', 'light');
+      await tilingContext(page, id);
+      await contextAction(page, 'Fill', 'light');
       const palette = await page.evaluate((id) => {
         const o = objectById(id),
           spec = tilingFirstFill(o);
@@ -33,8 +33,8 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
           Math.abs(palette.opacity - 0.16) < 1e-12,
         'Fill > light retains the chosen palette colour and opacity: ' + JSON.stringify(palette)
       );
-      await round124TilingContext(page, id);
-      await round124ContextAction(page, 'Fill', 'Palette 3');
+      await tilingContext(page, id);
+      await contextAction(page, 'Fill', 'Palette 3');
       const exports = await page.evaluate((id) => {
         const o = objectById(id),
           spec = tilingFirstFill(o);
@@ -114,7 +114,7 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
         { encoding: 'utf8' }
       );
       assert(compile.status === 0, 'tiling TikZ compiles: ' + compile.stdout.slice(-4000));
-      const png = round124ColourPixels(await round124PixelFile(page, 'tiling-combined-' + layers));
+      const png = colourPixels(await pixelFile(page, 'tiling-combined-' + layers));
       assert(png.blue > 0, 'PNG includes the visible palette fill: ' + JSON.stringify(png));
       await page.click('#tab-objects');
       const row = page.locator('#objectList .obj[data-id="' + id + '"]').first();
@@ -134,14 +134,14 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
       assert(red === '#ff0000', 'Selection Fill and Colour apply to the whole tiling');
       const whole = await page.evaluate(() => exportTikZ());
       assert(whole.includes('fill[red,fill opacity=0.16]'), 'TikZ uses the whole-tiling red fill');
-      const redPixels = round124ColourPixels(
-        await round124PixelFile(page, 'tiling-selection-red-' + layers)
+      const redPixels = colourPixels(
+        await pixelFile(page, 'tiling-selection-red-' + layers)
       );
       assert(
         redPixels.red > 0,
         'PNG contains the whole-tiling Selection red: ' + JSON.stringify(redPixels)
       );
-      await round120NewScene(page);
+      await newScene(page);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -150,7 +150,7 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
 });
 
 test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and row changes', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
@@ -176,7 +176,7 @@ test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and r
       ],
     ]) {
       await page.click('button.tool[data-tool="polygon"]');
-      for (const z of positions) await round124Click(page, z);
+      for (const z of positions) await clickObject(page, z);
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
       const id = await page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
@@ -219,7 +219,7 @@ test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and r
         remaining.length === 2 && new Set(remaining).size === 2,
         'deleting a row does not change other vertex names: ' + JSON.stringify(remaining)
       );
-      await round120NewScene(page);
+      await newScene(page);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -228,14 +228,14 @@ test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and r
 });
 
 test('Round 124 helper-only autosave does not offer empty restoration', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
       HyperFig.syncUI();
     });
     await page.click('button.tool[data-tool="circle"]');
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(0, 0));
     assert((await page.evaluate(() => autosaveSceneIsMeaningful({ scene: saveText() }))) === false);
     await page.evaluate(() => flushAutosave());
     await page.reload();
@@ -321,26 +321,26 @@ test('Round 124 generated documentation has no placeholders and rejects injected
 });
 
 test('Round 124 finite horocycle label follows its point in all four models', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round124Settle(page);
+    await settleView(page);
     await page.evaluate(() => {
       appSettings.helperPoints = 'hidden';
       HyperFig.syncUI();
       window.confirm = () => true;
     });
     await page.click('button.tool[data-tool="point"]');
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(0, 0));
     await page.click('button.tool[data-tool="horocycle"]');
-    await round124Click(page, H.C(1, 0));
-    await round124Click(page, H.C(0, 0));
+    await clickObject(page, H.C(1, 0));
+    await clickObject(page, H.C(0, 0));
     const id = await page.evaluate(
       () => state.objects.find((o) => o.type === 'point' && o.label).id
     );
     for (const model of ['disk', 'halfplane', 'band', 'klein']) {
       await page.click(`[data-model="${model}"]`);
-      await round124Settle(page);
+      await settleView(page);
       const label = await page.locator(`.tex-object-label[data-id="${id}"]`);
       assert(
         (await label.count()) === 1 && (await label.isVisible()),
@@ -355,7 +355,7 @@ test('Round 124 finite horocycle label follows its point in all four models', as
 });
 
 test('Round 124 HyperTrig direct Gram construction supplies identities', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.goto('file://' + path.join(root, 'hypertrig.html'));
     await page.waitForFunction(() => window.GTRIPage?.state());
@@ -381,7 +381,7 @@ test('Round 124 HyperTrig direct Gram construction supplies identities', async (
 });
 
 test('Round 124 transformed-copy names are live panel-only descriptions', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
@@ -389,8 +389,8 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       HyperFig.syncUI();
       window.confirm = () => true;
     });
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     const setup = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -400,7 +400,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     });
     const setLabel = async (id, text) => {
       await page.click('button.tool[data-tool="select"]');
-      await round122ClickObject(page, id, 32);
+      await clickObjectAtIndex(page, id, 32);
       const input = page
         .locator('#inspector label')
         .filter({ hasText: 'Label' })
@@ -412,21 +412,21 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       await waitForInteraction(page);
     };
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.65, 0));
-    await round122ClickModel(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const mirror = await page.evaluate(
       () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
     );
     await setLabel(mirror, 'g');
     await page.click('button.tool[data-tool="reflect"]');
-    await round122ClickObject(page, setup.member, 20);
-    await round122ClickObject(page, mirror, 24);
+    await clickObjectAtIndex(page, setup.member, 20);
+    await clickObjectAtIndex(page, mirror, 24);
     await page.waitForFunction(
       (source) => state.objects.filter((o) => o.sourceGroup === source).length === 1,
       setup.source
     );
     await page.click('button.tool[data-tool="point"]');
-    await round122ClickModel(page, H.C(0.55, 0.45));
+    await clickModel(page, H.C(0.55, 0.45));
     const centre = await page.evaluate(
       () =>
         state.objects.filter((o) => o.type === 'point' && o.visible && !o.parents.length).at(-1).id
@@ -435,8 +435,8 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     await page.click('button.tool[data-tool="rotate"]');
     await page.fill('#quantity', 'pi/5');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, setup.member, 20);
-    await round122ClickObject(page, centre);
+    await clickObjectAtIndex(page, setup.member, 20);
+    await clickObjectAtIndex(page, centre);
     await page.waitForFunction(
       (source) => state.objects.filter((o) => o.sourceGroup === source).length === 2,
       setup.source
@@ -529,10 +529,10 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       'editable-SVG restoration also recomputes the descriptions'
     );
     await page.click('button.tool[data-tool="select"]');
-    await round122ClickObject(page, centre);
+    await clickObjectAtIndex(page, centre);
     await page.click('button.tool[data-tool="reflect"]');
-    await round122ClickObject(page, centre);
-    await round122ClickObject(page, mirror, 24);
+    await clickObjectAtIndex(page, centre);
+    await clickObjectAtIndex(page, mirror, 24);
     await page.waitForFunction(
       (id) =>
         objectById(id)?.type === 'point' &&
@@ -556,12 +556,12 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       'a single transformed object carries the description in Objects'
     );
     await page.click('button.tool[data-tool="select"]');
-    await round122ClickObject(page, centre);
+    await clickObjectAtIndex(page, centre);
     await page.click('button.tool[data-tool="translate"]');
     await page.fill('#quantity', '0.8');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, centre);
-    await round122ClickObject(page, mirror, 24);
+    await clickObjectAtIndex(page, centre);
+    await clickObjectAtIndex(page, mirror, 24);
     await page.waitForFunction(
       (id) =>
         state.objects.some(
@@ -589,7 +589,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
       })
     );
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickObject(page, mirror, 24);
+    await clickObjectAtIndex(page, mirror, 24);
     await page.click('#isoCreatorSave');
     await page.waitForFunction(
       () => state.objects.filter((o) => o.type === 'isometry').length === 1
@@ -601,7 +601,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
     await isoName.press('Tab');
     await waitForInteraction(page);
     await page.click('button.tool[data-tool="select"]');
-    await round122ClickObject(page, setup.member, 20);
+    await clickObjectAtIndex(page, setup.member, 20);
     await page.click('button.tool[data-tool="applyIsometry"]');
     await page.fill('#isoApplyCopies', '2');
     await page.click('#isoApplyNow');
@@ -654,7 +654,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
 });
 
 test('Round 125 copy-name fallbacks never show internal identifiers', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
@@ -662,8 +662,8 @@ test('Round 125 copy-name fallbacks never show internal identifiers', async () =
       HyperFig.syncUI();
       window.confirm = () => true;
     });
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     const setup = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -672,25 +672,25 @@ test('Round 125 copy-name fallbacks never show internal identifiers', async () =
       };
     });
     await page.click('button.tool[data-tool="geodesic"]');
-    await round122ClickModel(page, H.C(-0.65, 0));
-    await round122ClickModel(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const axis = await page.evaluate(
       () => state.objects.filter((o) => o.type === 'geodesic').at(-1).id
     );
     await page.click('button.tool[data-tool="reflect"]');
-    await round122ClickObject(page, setup.member, 20);
-    await round122ClickObject(page, axis, 48);
+    await clickObjectAtIndex(page, setup.member, 20);
+    await clickObjectAtIndex(page, axis, 48);
     await page.click('button.tool[data-tool="rotate"]');
     await page.fill('#quantity', 'pi/5');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, setup.member, 20);
+    await clickObjectAtIndex(page, setup.member, 20);
     // Deliberately leave the centre helper unnamed and hidden.
-    await round122ClickModel(page, H.C(0.55, 0.45));
+    await clickModel(page, H.C(0.55, 0.45));
     await page.click('button.tool[data-tool="translate"]');
     await page.fill('#quantity', '0.8');
     await page.locator('#quantity').press('Tab');
-    await round122ClickObject(page, setup.member, 20);
-    await round122ClickObject(page, axis, 48);
+    await clickObjectAtIndex(page, setup.member, 20);
+    await clickObjectAtIndex(page, axis, 48);
     await page.waitForFunction(
       (source) =>
         ['reflect', 'rotate', 'translate'].every((mode) =>
@@ -725,13 +725,13 @@ test('Round 125 copy-name fallbacks never show internal identifiers', async () =
       'the Group tab uses the same unnamed-axis fallback'
     );
     await page.click('button.tool[data-tool="newIsometry"]');
-    await round122ClickObject(page, axis, 48);
+    await clickObjectAtIndex(page, axis, 48);
     await page.click('#isoCreatorSave');
     await page.waitForFunction(
       () => state.objects.filter((o) => o.type === 'isometry').length === 1
     );
     await page.click('button.tool[data-tool="select"]');
-    await round122ClickObject(page, setup.member, 20);
+    await clickObjectAtIndex(page, setup.member, 20);
     await page.click('button.tool[data-tool="applyIsometry"]');
     await page.click('#isoApplyNow');
     await page.waitForFunction(

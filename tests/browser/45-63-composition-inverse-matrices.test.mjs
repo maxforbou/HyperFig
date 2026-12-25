@@ -1,8 +1,8 @@
-import { C, H, ISO, assert, close, launch, round104SettleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, launchPage, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 63 composition, inverse, matrices and pair mismatch validation', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickId = async (id) => {
       const q = await page.evaluate((id) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -153,7 +153,7 @@ test('Round 63 composition, inverse, matrices and pair mismatch validation', asy
   });
 
 test('Round 63 legacy names, row edit, duplicate and one-step detach/delete undo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -214,7 +214,7 @@ test('Round 63 legacy names, row edit, duplicate and one-step detach/delete undo
         }),
         'row Edit preserves ID and changes matrix data'
       );
-      await round104SettleView(page);
+      await settleView(page);
       await page.waitForFunction(() => {
         const input = document.querySelector('[data-isometry-id="old"] .isometry-name');
         return (
@@ -280,7 +280,7 @@ test('Round 63 legacy names, row edit, duplicate and one-step detach/delete undo
   });
 
 test('Round 69 Edit menu duplicates nested groups, hides their members and ungroups one level', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickEdit = async (id) => {
       await page.click('#menuBtn-edit');
       await page.click('#' + id);
@@ -425,7 +425,7 @@ test('Round 69 Edit menu duplicates nested groups, hides their members and ungro
   });
 
 test('Round 69 clipboard round-trips nested structure, external geometry and exact parameters into a fresh scene', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const source = await page.evaluate(() => {
@@ -546,7 +546,7 @@ test('Round 69 clipboard round-trips nested structure, external geometry and exa
   });
 
 test('Round 69 pasted text pins to a materialized local target, not the old scene', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const source = await page.evaluate(() => {
         renderCache.clear();
@@ -613,7 +613,7 @@ test('Round 69 pasted text pins to a materialized local target, not the old scen
   });
 
 test('Round 70 ray and midpoint tools construct linked geometry, infinite length and ideal validation', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickRaw = async (z) => {
       const q = await page.evaluate((z) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -621,11 +621,11 @@ test('Round 70 ray and midpoint tools construct linked geometry, infinite length
         return { x: p.x + r.left, y: p.y + r.top };
       }, z);
       await page.mouse.click(q.x, q.y);
-      await round104SettleView(page);
+      await settleView(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await round104SettleView(page);
+      await settleView(page);
       await page.evaluate(() => {
         renderCache.clear();
         history = [];
@@ -637,7 +637,7 @@ test('Round 70 ray and midpoint tools construct linked geometry, infinite length
         HyperFig.render();
       });
       await page.click('[data-tool="ray"]');
-      await round104SettleView(page);
+      await settleView(page);
       await clickRaw([-0.2, 0]);
       await clickRaw([0.4, 0]);
       const made = await page.evaluate(() => {

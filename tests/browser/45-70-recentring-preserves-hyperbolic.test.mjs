@@ -1,10 +1,10 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, ISO, assert, close, launch, round104SettleView, round104WaitForRender, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, launchPage, settleView, waitForRender, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 70 recentring preserves hyperbolic relationships, supports gestures and exports every model', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const ids = await page.evaluate(() => {
@@ -93,7 +93,7 @@ test('Round 70 recentring preserves hyperbolic relationships, supports gestures 
       await page.mouse.move(start.x + 80, start.y - 40, { steps: 8 });
       await page.mouse.up();
       await page.keyboard.up('Alt');
-      await round104WaitForRender(page);
+      await waitForRender(page);
       const dragError = await page.evaluate(
         ({ x, y, z }) => {
           const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -139,7 +139,7 @@ test('Round 70 recentring preserves hyperbolic relationships, supports gestures 
       await page.mouse.up();
       await page.keyboard.up('Shift');
       await page.keyboard.up('Alt');
-      await round104WaitForRender(page);
+      await waitForRender(page);
       const screenEpsilon = await page.evaluate(() => 0.001 / state.view.scale),
         rotated = await page.evaluate(() => sceneMotionPoint(H.C(1, 0)));
       close(rotated.x, 0, screenEpsilon, 'Alt+Shift+drag rotation x');
@@ -158,7 +158,7 @@ test('Round 70 recentring preserves hyperbolic relationships, supports gestures 
   });
 
 test('Round 70 arrows, ticks and angle marks reach Selection, named styles, SVG, PNG and compiled TikZ', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const source = await page.evaluate(() => {
@@ -305,7 +305,7 @@ test('Round 70 arrows, ticks and angle marks reach Selection, named styles, SVG,
   });
 
 test('Round 71 tiling placement reports numeric coronas without expression-object text', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => {
@@ -321,7 +321,7 @@ test('Round 71 tiling placement reports numeric coronas without expression-objec
       await page.click('#tilingTessellationMode');
       await page.fill('#tessP', '7');
       await page.fill('#tessQ', '3');
-      await round137UseCoronas(page);
+      await useCoronas(page);
       await page.fill('#tessLayers', '2');
       await page.click('#canvas', { position: { x: 450, y: 320 } });
       await page.waitForFunction(() =>
@@ -350,7 +350,7 @@ test('Round 71 tiling placement reports numeric coronas without expression-objec
   });
 
 test('Round 71 text editor hint and aria-label use an explicit maths example', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.click('[data-tool="text"]');
       await page.click('#canvas', { position: { x: 380, y: 290 } });
@@ -381,10 +381,10 @@ test('Round 71 text editor hint and aria-label use an explicit maths example', a
   });
 
 test('Round 71 clicking one group member selects and duplicates the outermost group', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickMember = async (id, modifiers = []) => {
       // Derive the real click position after the viewport's pending render settles.
-      await round104SettleView(page);
+      await settleView(page);
       const q = await page.evaluate((id) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
           v = resolve(id),
@@ -475,7 +475,7 @@ test('Round 71 clicking one group member selects and duplicates the outermost gr
   });
 
 test('Round 71b Centre here moves the rendered point while the model boundary stays fixed', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const centreClick = async () => {
       await page.click('[data-ctx="centre-here"]');
       await page.waitForFunction(
@@ -492,7 +492,7 @@ test('Round 71b Centre here moves the rendered point while the model boundary st
       await page.mouse.up();
       if (shift) await page.keyboard.up('Shift');
       await page.keyboard.up('Alt');
-      await round104SettleView(page);
+      await settleView(page);
     };
     try {
       await page.setViewportSize({ width: 1000, height: 700 });
@@ -646,7 +646,7 @@ test('Round 71b Centre here moves the rendered point while the model boundary st
   });
 
 test('Round 72 presets keep Tool options, render every tile and export inverse-aware side labels', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const [preset, expected, total, sides] of [
@@ -744,7 +744,7 @@ test('Round 72 presets keep Tool options, render every tile and export inverse-a
   });
 
 test('Round 72 real polygon clicks append live custom side pairs and refuse duplicates', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickModel = async (z) => {
       const q = await page.evaluate((z) => {
         const box = document.getElementById('canvas').getBoundingClientRect(),
@@ -752,7 +752,7 @@ test('Round 72 real polygon clicks append live custom side pairs and refuse dupl
         return { x: box.left + p.x, y: box.top + p.y };
       }, z);
       await page.mouse.click(q.x, q.y);
-      await round104SettleView(page);
+      await settleView(page);
     };
     try {
       await page.setViewportSize({ width: 1280, height: 800 });

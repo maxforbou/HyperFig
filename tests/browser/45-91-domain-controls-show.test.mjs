@@ -1,8 +1,8 @@
-import { C, H, assert, close, fs, geo, launch, path, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, geo, launchPage, path, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 91 Domain controls show only relevant fields and retain current legacy presets', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -167,7 +167,7 @@ test('Round 91 Domain controls show only relevant fields and retain current lega
   });
 
 test('Round 92/93 Polygon preset retains standard 4g-gons and Wiman only at genus 8', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -286,7 +286,7 @@ test('Round 92/93 Polygon preset retains standard 4g-gons and Wiman only at genu
   });
 
 test('Round 79/91 aliases draw their own centred domains and complete kernel tilings', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => {
@@ -407,7 +407,7 @@ test('Round 79/91 aliases draw their own centred domains and complete kernel til
   });
 
 test('Round 81 left View controls, click-only menus, accessible scrollbars and construction highlights', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       assert(
@@ -633,7 +633,7 @@ test('Round 81 left View controls, click-only menus, accessible scrollbars and c
   });
 
 test('Round 82 Select Snap toggle, curve-intersection point and single submenu arrow', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       assert((await page.locator('#snapToggle').count()) === 1, 'one Unsnap control');

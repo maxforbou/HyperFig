@@ -1,8 +1,8 @@
-import { C, H, P, assert, close, launch, path, root, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, P, assert, close, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { M, compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('polygon tool: closes on the first vertex, double-click, Enter; Escape cancels; rubber band while drawing', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const sq = [
         [300, 250],
@@ -130,7 +130,7 @@ test('polygon tool: closes on the first vertex, double-click, Enter; Escape canc
   });
 
 test('measure tool, automatic: two points give their distance, a segment its length, a polygon its area, two geodesics angle or distance', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const build = async (src) => {
         await page.evaluate(src);
@@ -386,7 +386,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
   });
 
 test('the Measurements tab: Enter makes a visible measurement, its switch toggles it, Delete removes it, JSON keeps the switches', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -467,7 +467,7 @@ test('the Measurements tab: Enter makes a visible measurement, its switch toggle
   });
 
 test('measurements: the panel lists live values, a shown measurement exports as an arc + label, a hidden one does not', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       // A scene whose values are exact (d = log 2, an angle of π/2), spread over the canvas: the default view fits the
       // drawing into the shorter side, so points at tanh(log 2 / 2) ≈ 0.33 of the radius would sit on the frame's edge.

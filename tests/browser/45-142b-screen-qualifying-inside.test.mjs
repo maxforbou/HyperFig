@@ -1,8 +1,8 @@
 import { C, H, assert, close, fs, githubTestAnnotation, path, root, test } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
 test('Round 142b screen keeps qualifying inside layouts and paper uses the local ring', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const records = [];
   try {
     for (const labelVariant of ['III', 'III09', 'IIU', 'IUU', 'UUU'])
@@ -141,7 +141,7 @@ test('Round 142b screen keeps qualifying inside layouts and paper uses the local
 }, 600000);
 
 test('Round 142b UUU Disk screen layout is identical to main 908fdea', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const actual = await page.evaluate(() => {
       state.objects = [];
@@ -199,7 +199,7 @@ test('Round 142b UUU Disk screen layout is identical to main 908fdea', async () 
 });
 
 test('Round 142b local rings are short, cyclic and distinct from carriers', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   let maximumLeader = 0;
   try {
     for (const labelVariant of ['III', 'III09', 'IIU', 'IUU', 'UUU'])
@@ -306,7 +306,7 @@ test('Round 143 documentation and model selectors use Disk, Half-plane, Band, Kl
 });
 
 test('Round 143 model buttons, M cycle and saved scenes use the new order', async () => {
-  const { browser, page, errors } = await round107Launch(),
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } }),
     expected = ['disk', 'halfplane', 'band', 'klein'];
   try {
     const controls = await page.evaluate(() => ({

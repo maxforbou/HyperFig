@@ -1,8 +1,8 @@
-import { C, H, ISO, P, assert, close, fs, geo, launch, path, root, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, P, assert, close, fs, geo, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { M, compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('generalized triangle fields infer asymptotic and right-angle data and restore Angle mode', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const baseline = await page.evaluate(() => {
         renderCache.clear();
@@ -143,7 +143,7 @@ test('generalized triangle fields infer asymptotic and right-angle data and rest
   });
 
 test('Round 68 segment constructs a linked finite curve in all models and exports', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 850 });
       await page.waitForTimeout(400);
@@ -313,7 +313,7 @@ test('Round 68 segment constructs a linked finite curve in all models and export
   });
 
 test('Round 67 width-mode band and half-plane TikZ preserve model bounds', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const model of ['band', 'halfplane']) {
         const out = await page.evaluate((model) => {
@@ -418,7 +418,7 @@ test('Round 67 width-mode band and half-plane TikZ preserve model bounds', async
   });
 
 test('Round 64 status height, guided ghost placement, Escape and centre placement', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const width of [800, 1100, 1400]) {
         await page.setViewportSize({ width, height: 900 });
@@ -591,7 +591,7 @@ test('Round 64 status height, guided ghost placement, Escape and centre placemen
   });
 
 test('Round 63 click-built isometries match their engine maps and stay live', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const near = (a, b, msg) => close(H.abs(H.sub(a, b)), 0, 2e-7, msg);
     const clickId = async (id) => {
       const q = await page.evaluate((id) => {

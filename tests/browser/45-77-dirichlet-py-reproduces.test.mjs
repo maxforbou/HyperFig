@@ -1,7 +1,7 @@
-import { C, DOMAIN, H, ISO, TRIANGLE, TRIANGLE_DATA, assert, close, fs, launch, path, root, spawnSync, test, testFile } from '../lib/harness.mjs';
+import { C, DOMAIN, H, ISO, TRIANGLE, TRIANGLE_DATA, assert, close, fs, launchPage, path, root, spawnSync, test, testFile } from '../lib/harness.mjs';
 import { M, compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-export function round77Dirichlet(p, q, r, rels) {
+export function dirichlet(p, q, r, rels) {
     const run = spawnSync(
       'python3',
       [path.join(root, 'scripts', 'dirichlet.py'), String(p), String(q), String(r), rels],
@@ -33,7 +33,7 @@ export function round77Dirichlet(p, q, r, rels) {
     };
   }
 
-export function round77SourceMatch(actual, data, target, label) {
+export function sourceMatch(actual, data, target, label) {
     const n = data.points.length,
       expected = Array(n);
     for (const pair of data.pairs) {
@@ -71,7 +71,7 @@ export function round77SourceMatch(actual, data, target, label) {
     close(actual.systole, target, 1e-8, label + ' script systole');
   }
 
-export function round77AxisSystole(data) {
+export function axisSystole(data) {
     const polygon = data.points,
       maps = data.pairs.flatMap((pair) => {
         const a = polygon[pair.source],
@@ -155,10 +155,10 @@ test('Round 77 dirichlet.py reproduces every preset vertex, pairing, area and sy
       }
     );
     for (const cfg of cases) {
-      const out = round77Dirichlet(cfg.p, cfg.q, cfg.r, cfg.rels),
+      const out = dirichlet(cfg.p, cfg.q, cfg.r, cfg.rels),
         data = DOMAIN.preset(cfg.key, cfg.g);
       assert(out.order === cfg.order, cfg.key + ' quotient order');
-      round77SourceMatch(out, data, cfg.target, `${cfg.key} g=${cfg.g || data.genus}`);
+      sourceMatch(out, data, cfg.target, `${cfg.key} g=${cfg.g || data.genus}`);
     }
   });
 
@@ -205,7 +205,7 @@ test('Round 77 polygons pass validity through genus 8 and independent axis words
     ]) {
       const d = DOMAIN.preset(key, g),
         v = DOMAIN.validateSurface(d.points, d.pairs),
-        best = round77AxisSystole(d);
+        best = axisSystole(d);
       assert(
         v.valid && v.text === `closed surface of genus ${g}` && best.depth <= 4,
         key + ' axis enumeration'
@@ -224,7 +224,7 @@ test('Round 77 polygons pass validity through genus 8 and independent axis words
   });
 
 test('Round 77 genus controls, scene persistence and all natural tiling defaults work in Chromium', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -471,7 +471,7 @@ test('Round 93 Wiman regular domains map to the named triangle surfaces, unlike 
           kind + ' angles'
         );
       close(
-        round77AxisSystole(polygon).length,
+        axisSystole(polygon).length,
         TRIANGLE.domain(entry).systole,
         2e-6,
         kind + ' g=' + genus + ' independent systole'
@@ -479,7 +479,7 @@ test('Round 93 Wiman regular domains map to the named triangle surfaces, unlike 
     }
     const expected = { 2: 2.256768, 3: 2.471802, 4: 2.5437, 5: 2.576455, 6: 2.594116 };
     for (let genus = 2; genus <= 6; genus++) {
-      const best = round77AxisSystole(DOMAIN.preset('g' + genus));
+      const best = axisSystole(DOMAIN.preset('g' + genus));
       close(best.length, expected[genus], 2e-6, 'standard 4g systole ' + genus);
       assert(
         TRIANGLE_DATA.every(
@@ -569,7 +569,7 @@ test('Round 77 named domains agree with their triangle-action data', () => {
           area: H.polygonArea(result.points),
           systole: result.systole,
         };
-      round77SourceMatch(actual, old, systole, `${key} triangle-action equivalence (${id})`);
+      sourceMatch(actual, old, systole, `${key} triangle-action equivalence (${id})`);
     }
     function triangleAliasForTest(key, g) {
       if (key === 'picard') return 'T3.3';
@@ -586,7 +586,7 @@ test('Round 77 named domains agree with their triangle-action data', () => {
   });
 
 test('Round 78/91 sorted surface picker, aliases and kernel triangle tiling in Chromium', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));

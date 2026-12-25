@@ -1,12 +1,12 @@
-import { C, H, assert, close, geo, launch, path, root, round104SettleView, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
-import { round96At, round96PolygonAngle } from './45-93-persistent-defaults-export.test.mjs';
+import { C, H, assert, close, geo, launchPage, path, root, settleView, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+import { clickModel, polygonAngle } from './45-93-persistent-defaults-export.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 96 polygon + vertex angle uses the true polygon angle and construction ghosts stay ephemeral', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
-      const angle = await round96PolygonAngle(page);
+      const angle = await polygonAngle(page);
       assert(
         angle.mode === 'angle' && Math.abs(angle.value - angle.expected) < 1e-10,
         'polygon + vertex matches polygonAngles exactly: ' + JSON.stringify(angle)
@@ -21,17 +21,17 @@ test('Round 96 polygon + vertex angle uses the true polygon angle and constructi
       ]) {
         if (await page.evaluate((name) => tool !== name, tool))
           await page.click(`[data-tool="${tool}"]`);
-        await round96At(page, H.C(...first));
-        await round96At(page, H.C(...second), true);
+        await clickModel(page, H.C(...first));
+        await clickModel(page, H.C(...second), { hover: true });
         assert(
           (await page.locator(`[data-preview="${name}"]`).count()) > 0,
           tool + ' shows a useful ghost: ' + name
         );
       }
       await page.click('[data-tool="angleBisector"]');
-      await round96At(page, H.C(-0.4, 0.2));
-      await round96At(page, H.C(0, 0));
-      await round96At(page, H.C(0, 0.4), true);
+      await clickModel(page, H.C(-0.4, 0.2));
+      await clickModel(page, H.C(0, 0));
+      await clickModel(page, H.C(0, 0.4), { hover: true });
       assert(
         (await page.locator('[data-preview="angle-bisector"]').count()) === 1,
         'the third-click angle bisector is previewed'
@@ -39,11 +39,11 @@ test('Round 96 polygon + vertex angle uses the true polygon angle and constructi
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
       await page.waitForTimeout(500);
       await page.click('[data-tool="geodesic"]');
-      await round96At(page, H.C(-0.4, 0));
-      await round96At(page, H.C(0.4, 0));
+      await clickModel(page, H.C(-0.4, 0));
+      await clickModel(page, H.C(0.4, 0));
       await page.click('[data-tool="hypercycle"]');
-      await round96At(page, H.C(0, 0));
-      await round96At(page, H.C(0, 0.25), true);
+      await clickModel(page, H.C(0, 0));
+      await clickModel(page, H.C(0, 0.25), { hover: true });
       assert(
         (await page.locator('[data-preview="hypercycle"]').count()) === 2,
         'both hypercycle branches are previewed'
@@ -55,7 +55,7 @@ test('Round 96 polygon + vertex angle uses the true polygon angle and constructi
   });
 
 test('Round 96 options grow without scrolling or clipping, footer stays visible and HyperFig stays bounded', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));
       for (const [width, height] of [
@@ -120,7 +120,7 @@ test('Round 96 options grow without scrolling or clipping, footer stays visible 
     }
   });
 
-export const round96bClick = async (page, coords) => {
+export const clickObject = async (page, coords) => {
     const q = await page.evaluate((coords) => {
       const p = toScreen(H.C(...coords)),
         r = document.getElementById('canvas').getBoundingClientRect();
@@ -130,7 +130,7 @@ export const round96bClick = async (page, coords) => {
     await page.waitForTimeout(110);
   };
 
-export const round96bClickFor = {
+export const clickForMeasurement = {
     select: [-0.4, 0],
     point: [-0.22, 0.22],
     geodesic: [0.2, 0.15],
@@ -163,7 +163,7 @@ export const round96bClickFor = {
     delete: [0.4, 0],
   };
 
-export async function round96bSeed(page) {
+export async function seedMeasurements(page) {
     await page.evaluate(() => {
       setToolOptionsOpen(true);
       const A = HyperFig.constructPoint(H.C(-0.4, 0)),
@@ -181,12 +181,12 @@ export async function round96bSeed(page) {
   }
 
 test('Round 96b every tool has one shared top prompt that changes after a real click at 1024x768', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const tool of await page.evaluate(() => TOOLS.map((t) => t[0]))) {
         await page.goto('file://' + path.join(root, 'hyperfig.html'));
         await page.waitForTimeout(500);
-        await round96bSeed(page);
+        await seedMeasurements(page);
         if (await page.evaluate((name) => tool !== name, tool))
           await page.click(`[data-tool="${tool}"]`);
         if (tool === 'generalizedTriangle')
@@ -200,7 +200,7 @@ test('Round 96b every tool has one shared top prompt that changes after a real c
           .locator('#toolInstruction')
           .evaluate((e) => ({ text: e.textContent, error: e.dataset.error }));
         assert(before.text.trim(), tool + ' has an initial instruction');
-        await round96bClick(page, round96bClickFor[tool]);
+        await clickObject(page, clickForMeasurement[tool]);
         const out = await page.evaluate(() => {
           const e = document.getElementById('toolInstruction'),
             r = e.getBoundingClientRect();
@@ -244,9 +244,9 @@ test('Round 96b every tool has one shared top prompt that changes after a real c
       // An intermediate on-object point is still step one of a geodesic, not completion.
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
       await page.waitForTimeout(500);
-      await round96bSeed(page);
+      await seedMeasurements(page);
       await page.click('[data-tool="geodesic"]');
-      await round96bClick(page, [0.2, 0.15]);
+      await clickObject(page, [0.2, 0.15]);
       assert(
         /^Direction is from .+ to Q: choose the second point\.$/.test(
           await page.locator('#toolInstruction').textContent()
@@ -260,7 +260,7 @@ test('Round 96b every tool has one shared top prompt that changes after a real c
   });
 
 test('Round 96b errors stay at the top until the next action; the footer keeps only passive results', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.evaluate(() => {
@@ -268,7 +268,7 @@ test('Round 96b errors stay at the top until the next action; the footer keeps o
         HyperFig.commit();
       });
       await page.click('[data-tool="geodesic"]');
-      for (let i = 0; i < 2; i++) await round96bClick(page, [0, 0]);
+      for (let i = 0; i < 2; i++) await clickObject(page, [0, 0]);
       let out = await page.evaluate(() => ({
         text: document.getElementById('toolInstruction').textContent,
         error: document.getElementById('toolInstruction').dataset.error,
@@ -279,7 +279,7 @@ test('Round 96b errors stay at the top until the next action; the footer keeps o
         'current error is a coloured top-line warning without a footer duplicate: ' +
           JSON.stringify(out)
       );
-      await round96bClick(page, [0.3, 0.1]);
+      await clickObject(page, [0.3, 0.1]);
       assert(
         (await page.locator('#toolInstruction').getAttribute('data-error')) === 'false' &&
           (await page.locator('#toolInstruction').textContent()).includes('second point'),
@@ -314,43 +314,43 @@ test('Round 96b errors stay at the top until the next action; the footer keeps o
     }
   });
 
-export async function pilot1ClickScreen(page, q) {
+export async function clickScreen(page, q) {
     await page.mouse.click(q.x, q.y);
     await waitForInteraction(page);
   }
 
-export async function pilot1ClickModel(page, z) {
+export async function clickModelPoint(page, z) {
     const q = await page.evaluate((z) => {
       const p = toScreen(H.C(z[0], z[1])),
         r = document.getElementById('canvas').getBoundingClientRect();
       return { x: r.left + p.x, y: r.top + p.y };
     }, z);
-    await pilot1ClickScreen(page, q);
+    await clickScreen(page, q);
   }
 
-export async function pilot1ClickPointId(page, id) {
+export async function clickPointId(page, id) {
     const q = await page.evaluate((id) => {
       const p = toScreen(resolve(id).point),
         r = document.getElementById('canvas').getBoundingClientRect();
       return { x: r.left + p.x, y: r.top + p.y };
     }, id);
-    await pilot1ClickScreen(page, q);
+    await clickScreen(page, q);
   }
 
-export async function pilot1Point(page, z) {
+export async function pointAt(page, z) {
     const count = await page.evaluate(() => HyperFig.state.objects.length);
     await page.click('[data-tool="point"]');
-    await pilot1ClickModel(page, z);
+    await clickModelPoint(page, z);
     await page.waitForFunction((n) => HyperFig.state.objects.length > n, count);
     return page.evaluate(() => HyperFig.state.objects.at(-1).id);
   }
 
-export async function pilot1Polygon(page, ids) {
+export async function polygonAt(page, ids) {
     const count = await page.evaluate(
       () => HyperFig.state.objects.filter((o) => o.type === 'polygon').length
     );
     await page.click('[data-tool="polygon"]');
-    for (const id of ids) await pilot1ClickPointId(page, id);
+    for (const id of ids) await clickPointId(page, id);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
       (n) => HyperFig.state.objects.filter((o) => o.type === 'polygon').length > n,
@@ -361,7 +361,7 @@ export async function pilot1Polygon(page, ids) {
     );
   }
 
-export async function pilot1StackingScene(page) {
+export async function stackingScene(page) {
     const coords = [
         [-0.55, -0.35],
         [0.05, -0.35],
@@ -374,27 +374,27 @@ export async function pilot1StackingScene(page) {
         [-0.25, 0.65],
       ],
       points = [];
-    for (const z of coords) points.push(await pilot1Point(page, z));
+    for (const z of coords) points.push(await pointAt(page, z));
     return [
-      await pilot1Polygon(page, points.slice(0, 3)),
-      await pilot1Polygon(page, points.slice(3, 6)),
-      await pilot1Polygon(page, points.slice(6, 9)),
+      await polygonAt(page, points.slice(0, 3)),
+      await polygonAt(page, points.slice(3, 6)),
+      await polygonAt(page, points.slice(6, 9)),
     ];
   }
 
-export async function pilot1NudgeScene(page) {
-    const A = await pilot1Point(page, [-0.4, -0.15]),
-      B = await pilot1Point(page, [0.35, 0.2]);
+export async function nudgeScene(page) {
+    const A = await pointAt(page, [-0.4, -0.15]),
+      B = await pointAt(page, [0.35, 0.2]);
     await page.click('[data-tool="geodesic"]');
-    await pilot1ClickPointId(page, A);
-    await pilot1ClickPointId(page, B);
+    await clickPointId(page, A);
+    await clickPointId(page, B);
     await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.type === 'geodesic'));
     const g = await page.evaluate(
       () => HyperFig.state.objects.find((o) => o.type === 'geodesic').id
     );
     await page.click('[data-tool="midpoint"]');
-    await pilot1ClickPointId(page, A);
-    await pilot1ClickPointId(page, B);
+    await clickPointId(page, A);
+    await clickPointId(page, B);
     await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.mode === 'midpoint'));
     const mid = await page.evaluate(
       () => HyperFig.state.objects.find((o) => o.mode === 'midpoint').id
@@ -405,18 +405,15 @@ export async function pilot1NudgeScene(page) {
         return H.geodesicSegmentSamples(r.geo, r.from, r.to, 4)[1];
       }, g);
     await page.click('[data-tool="point"]');
-    await pilot1ClickModel(page, [z.x, z.y]);
+    await clickModelPoint(page, [z.x, z.y]);
     await page.waitForFunction((n) => HyperFig.state.objects.length > n, count);
     const C = await page.evaluate(() => HyperFig.state.objects.at(-1).id);
     return { A, B, g, mid, C };
   }
 
-export async function pilot1ScreenPoint(page, id) {
-    await round104SettleView(page);
-    return page.evaluate((id) => toScreen(pointValue(objectById(id))), id);
-  }
+export { clickModel } from '../lib/harness.mjs';
 
-export async function pilot1Select(page, ids) {
+export async function selectObjects(page, ids) {
     await page.evaluate((ids) => {
       HyperFig.selected = new Set(ids);
       setTool('select');
@@ -426,10 +423,10 @@ export async function pilot1Select(page, ids) {
   }
 
 test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persistence, SVG and TikZ', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
-      const [p1, p2, p3] = await pilot1StackingScene(page),
+      const [p1, p2, p3] = await stackingScene(page),
         selected = [p1, p2],
         polygons = () =>
           page.evaluate(() =>
@@ -439,7 +436,7 @@ test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persis
         JSON.stringify(await polygons()) === JSON.stringify([p1, p2, p3]),
         'UI creates three polygons in draw order'
       );
-      await pilot1Select(page, selected);
+      await selectObjects(page, selected);
       for (const [key, expected, label] of [
         ['Control+]', [p3, p1, p2], 'forward'],
         ['Control+Shift+[', [p1, p2, p3], 'back'],
@@ -452,7 +449,7 @@ test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persis
           key + ' moves the selection ' + label
         );
       }
-      await pilot1Select(page, selected);
+      await selectObjects(page, selected);
       await page.evaluate((ids) => openContextMenu(430, 170, ids), selected);
       for (const id of ['bring-front', 'bring-forward', 'send-backward', 'send-back'])
         assert(
@@ -576,7 +573,7 @@ test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persis
           JSON.stringify(layer.visual) === JSON.stringify([p1, p2, p3]),
         'stacking respects authoritative layer order and no-op extremes'
       );
-      await pilot1Select(page, [p1, p2]);
+      await selectObjects(page, [p1, p2]);
       await page.keyboard.press('Control+g');
       const group = await page.evaluate(() => {
         const g = HyperFig.state.objects.find((o) => o.type === 'group');
@@ -614,11 +611,11 @@ test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persis
   });
 
 test('Pilot 1 arrow nudges are screen-exact across zooms and models and constraints stay linked', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
-      const ids = await pilot1NudgeScene(page);
-      await pilot1Select(page, [ids.g, ids.mid, ids.C]);
+      const ids = await nudgeScene(page);
+      await selectObjects(page, [ids.g, ids.mid, ids.C]);
       const cases = [
         ['disk', null, 'ArrowRight', 1, 0],
         ['disk', null, 'Shift+ArrowDown', 0, 10],
@@ -634,7 +631,7 @@ test('Pilot 1 arrow nudges are screen-exact across zooms and models and constrai
       for (const [model, control, key, dx, dy] of cases) {
         if (control) await page.click(control);
         await page.evaluate(() => document.activeElement?.blur());
-        const before = await pilot1ScreenPoint(page, ids.A);
+        const before = await clickModel(page, ids.A, { hover: 'read' });
         const viewBefore = await page.evaluate(() => JSON.stringify(state.view));
         await page.keyboard.press(key);
         await page.waitForFunction(
@@ -645,7 +642,7 @@ test('Pilot 1 arrow nudges are screen-exact across zooms and models and constrai
           },
           { id: ids.A, before, view: viewBefore, dx, dy }
         );
-        const after = await pilot1ScreenPoint(page, ids.A);
+        const after = await clickModel(page, ids.A, { hover: 'read' });
         const viewAfter = await page.evaluate(() => JSON.stringify(state.view));
         assert(
           viewAfter === viewBefore,
@@ -690,18 +687,18 @@ test('Pilot 1 arrow nudges are screen-exact across zooms and models and constrai
   });
 
 test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified arrows are guarded', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 800 });
-      const A = await pilot1Point(page, [0.05, 0.05]);
-      await pilot1Select(page, [A]);
+      const A = await pointAt(page, [0.05, 0.05]);
+      await selectObjects(page, [A]);
       await page.evaluate(() => {
         autoFit = false;
         history = [];
         future = [];
       });
       const originalScene = await page.evaluate(() => HyperFig.snapshot()),
-        origin = await pilot1ScreenPoint(page, A);
+        origin = await clickModel(page, A, { hover: 'read' });
       await page.evaluate(() => {
         for (const [key, repeat] of [
           ['ArrowRight', false],
@@ -719,7 +716,7 @@ test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified 
         'rapid mixed and auto-repeat arrows produce one undo entry'
       );
       const firstScene = await page.evaluate(() => HyperFig.snapshot()),
-        first = await pilot1ScreenPoint(page, A);
+        first = await clickModel(page, A, { hover: 'read' });
       close(first.x - origin.x, 1, 1e-8);
       close(first.y - origin.y, 1, 1e-8);
       await page.evaluate(() => {
@@ -739,7 +736,7 @@ test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified 
         'a later quiet-separated burst produces a second undo entry'
       );
       const secondScene = await page.evaluate(() => HyperFig.snapshot()),
-        second = await pilot1ScreenPoint(page, A);
+        second = await clickModel(page, A, { hover: 'read' });
       close(second.x - origin.x, -9, 1e-8);
       close(second.y - origin.y, 0, 1e-8);
       await page.keyboard.press('Control+z');
@@ -758,7 +755,7 @@ test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified 
         await page.evaluate((before) => HyperFig.snapshot() === before, secondScene),
         'redo reaches the exact final scene after burst two'
       );
-      await pilot1Select(page, [A]);
+      await selectObjects(page, [A]);
       await page.evaluate(() => {
         const host = document.createElement('div');
         host.id = 'pilotEditableFields';
@@ -783,7 +780,7 @@ test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified 
         'menu arrow navigation never nudges'
       );
       await page.keyboard.press('Escape');
-      await pilot1Select(page, [A]);
+      await selectObjects(page, [A]);
       for (const key of ['Control+ArrowRight', 'Meta+ArrowRight', 'Alt+ArrowRight']) {
         const before = await page.evaluate(() => HyperFig.snapshot());
         await page.keyboard.press(key);
@@ -807,7 +804,7 @@ test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified 
         await page.evaluate(() => history.length === 1),
         'a tool change flushes the pending burst before the next edit'
       );
-      await pilot1Select(page, [A]);
+      await selectObjects(page, [A]);
       await page.evaluate(() => {
         history = [];
         future = [];

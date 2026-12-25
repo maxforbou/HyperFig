@@ -1,8 +1,9 @@
-import { C, H, ISO, assert, close, geo, path, round104SettleView, test, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { clickModel } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, geo, path, settleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
 test('Round 109 Backspace removes a pending vertex without losing polygon history', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   const triangle = [
     [-0.45, -0.25],
     [0.2, -0.3],
@@ -171,7 +172,7 @@ test('Round 109 Backspace removes a pending vertex without losing polygon histor
 });
 
 test('Round 109 Backspace preserves committed edits after polygon vertices', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   const clickModel = async (z, button = 'left') => {
     const p = await page.evaluate((z) => {
       const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -209,7 +210,7 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
       HyperFig.selected = new Set([id]);
       HyperFig.updateInspector();
     }, ids.first);
-    await round104SettleView(page);
+    await settleView(page);
     const label = page.locator('#inspector > label:first-child input');
     await label.fill('Q');
     await page.waitForFunction(
@@ -266,7 +267,7 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
 });
 
 test('Round 109 Backspace keeps edit identity when history is capped', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   const clickModel = async (z) => {
     const q = await page.evaluate((z) => {
       const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -359,21 +360,9 @@ test('Round 109 Backspace keeps edit identity when history is capped', async () 
   }
 });
 
-export async function round110Screen(page, z, button = null) {
-  const q = await page.evaluate((z) => {
-    const r = document.getElementById('canvas').getBoundingClientRect(),
-      p = toScreen(H.C(...z));
-    return { x: r.left + p.x, y: r.top + p.y };
-  }, z);
-  await page.mouse.move(q.x, q.y);
-  if (button) {
-    await page.mouse.click(q.x, q.y, { button });
-    await waitForInteraction(page);
-  }
-  return q;
-}
+export { clickModel } from '../lib/harness.mjs';
 
-export async function round110AtObject(page, id, button = null) {
+export async function clickObject(page, id, button = null) {
   const q = await page.evaluate((id) => {
     const r = document.getElementById('canvas').getBoundingClientRect(),
       p = toScreen(worldResult(resolve(id)).point);
@@ -387,7 +376,7 @@ export async function round110AtObject(page, id, button = null) {
   return q;
 }
 
-export async function round110Reset(page, model = 'disk') {
+export async function resetTriangleTool(page, model = 'disk') {
   await page.evaluate((model) => {
     HyperFig.state.objects = [];
     HyperFig.state.nextId = 1;
@@ -410,7 +399,7 @@ export async function round110Reset(page, model = 'disk') {
   await waitForInteraction(page);
 }
 
-export function round110Sources(page) {
+export function sources(page) {
   return page.evaluate(() => {
     const fr = HyperFig,
       a = fr.constructPoint(H.C(-0.35, -0.2)),
@@ -428,14 +417,14 @@ export function round110Sources(page) {
   });
 }
 
-export async function round110CopyTriangle(page, target) {
+export async function copyTriangle(page, target) {
   await page.keyboard.press('Control+c');
-  await round110Screen(page, target);
+  await clickModel(page, target, { hover: true });
   await page.keyboard.press('Control+v');
   await page.waitForFunction(() => !!pastePlacement);
 }
 
-export function round110Lengths(page, ids) {
+export function measureLengths(page, ids) {
   return page.evaluate(
     (ids) =>
       ids.map((id, i) => {
@@ -447,14 +436,14 @@ export function round110Lengths(page, ids) {
   );
 }
 
-export function round110MappedPoints(page, coordinates) {
+export function mappedPoints(page, coordinates) {
   return page.evaluate((coordinates) => {
     const t = diskTranslation(pastePlacement.reference, pastePlacement.cursor);
     return coordinates.map((z) => ISO.apply(t, z));
   }, coordinates);
 }
 
-export function round110PointError(page, ids, expected) {
+export function pointError(page, ids, expected) {
   return page.evaluate(
     ({ ids, expected }) =>
       Math.max(
@@ -468,11 +457,11 @@ export function round110PointError(page, ids, expected) {
 }
 
 test('Round 110 Shift+C recentres at the pointer and keeps construction state', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
-    await round110Reset(page);
+    await resetTriangleTool(page);
     const point = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.45, 0.1)).id);
-    await round110Screen(page, [-0.45, 0.1]);
+    await clickModel(page, [-0.45, 0.1], { hover: true });
     const before = await page.evaluate(() => JSON.stringify(state.view.motion || null));
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() => !centreAnimation);
@@ -505,15 +494,15 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
       [-0.45, -0.2],
       [0.4, -0.2],
     ])
-      await round110Screen(page, z, 'left');
-    await round110Screen(page, [0.05, -0.3], null);
+      await clickModel(page, z, { button: 'left' });
+    await clickModel(page, [0.05, -0.3], { hover: true });
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() => !centreAnimation);
     assert(
       (await page.evaluate(() => steps.length)) === 2,
       'two polygon vertices survive recentring'
     );
-    await round110Screen(page, [0.05, 0.3], 'left');
+    await clickModel(page, [0.05, 0.3], { button: 'left' });
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
     const third = await page.evaluate(() => {
@@ -525,8 +514,8 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
       'the third vertex lands at the visible clicked spot'
     );
 
-    await round110Reset(page);
-    await round110Screen(page, [1, 0]);
+    await resetTriangleTool(page);
+    await clickModel(page, [1, 0], { hover: true });
     const boundaryBefore = await page.evaluate(() => JSON.stringify(state.view.motion || null));
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() =>
@@ -536,7 +525,7 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
       (await page.evaluate(() => JSON.stringify(state.view.motion || null))) === boundaryBefore,
       'a boundary pointer makes no view motion'
     );
-    await round110Screen(page, [-0.3, 0]);
+    await clickModel(page, [-0.3, 0], { hover: true });
     await page.keyboard.press('c');
     await page.waitForFunction(() => tool === 'circle', 'plain C still selects Circle');
     const input = await page.evaluate(() => {
@@ -545,7 +534,7 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
       HyperFig.updateInspector();
       return p.id;
     });
-    await round104SettleView(page);
+    await settleView(page);
     const field = page.locator('#inspector > label:first-child input');
     await field.fill('ab');
     await page.waitForFunction(
@@ -558,11 +547,11 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
     assert((await field.inputValue()) === 'abC', 'Shift+C in a text field types C');
 
     for (const model of ['halfplane', 'band']) {
-      await round110Reset(page, model);
+      await resetTriangleTool(page, model);
       const id = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.3, 0.2)).id);
       const base = await page.evaluate(() => sceneMotion());
       const target = await page.evaluate((id) => sceneMotionPoint(resolve(id).point), id);
-      await round110AtObject(page, id);
+      await clickObject(page, id);
       await page.keyboard.press('Shift+C');
       await page.waitForFunction(() => !centreAnimation);
       const expected = await page.evaluate(
@@ -585,20 +574,20 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
 });
 
 test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
-    await round110Reset(page);
-    const source = await round110Sources(page);
+    await resetTriangleTool(page);
+    const source = await sources(page);
     const before = source;
     await page.keyboard.press('Control+Shift+C');
     assert(
       await page.evaluate((id) => readClipboard().selected.includes(id), before.polygon),
       'Ctrl/Cmd+Shift+C keeps its existing copy behaviour'
     );
-    const original = await round110Lengths(page, before.points);
+    const original = await measureLengths(page, before.points);
     await page.evaluate(() => setTool('point'));
-    await round110CopyTriangle(page, [0.1, -0.1]);
-    await round110Screen(page, [0.35, -0.25]);
+    await copyTriangle(page, [0.1, -0.1]);
+    await clickModel(page, [0.35, -0.25], { hover: true });
     assert(
       (await page.evaluate(() => !!pastePlacement)) &&
         (await page.evaluate(() =>
@@ -606,8 +595,8 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
         )) < 1e-5,
       'the ghost follows the raw pointer without snapping'
     );
-    const placedExpected = await round110MappedPoints(page, source.coordinates);
-    await round110Screen(page, [0.35, -0.25], 'left');
+    const placedExpected = await mappedPoints(page, source.coordinates);
+    await clickModel(page, [0.35, -0.25], { button: 'left' });
     await page.waitForFunction(
       (sourceId) =>
         !pastePlacement && state.objects.some((o) => o.type === 'polygon' && o.id !== sourceId),
@@ -624,11 +613,11 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
         tool,
       };
     });
-    const lengths = await round110Lengths(page, pasted.points);
+    const lengths = await measureLengths(page, pasted.points);
     for (let i = 0; i < original.length; i++)
       assert(Math.abs(original[i] - lengths[i]) < 1e-9, `triangle side ${i} stays congruent`);
     assert(
-      (await round110PointError(page, pasted.points, placedExpected)) < 1e-9,
+      (await pointError(page, pasted.points, placedExpected)) < 1e-9,
       'the source reference centroid is carried to the pointer without distorting the copy'
     );
     assert(
@@ -641,7 +630,7 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       'one undo removes the whole paste'
     );
 
-    await round110CopyTriangle(page, [-0.15, -0.2]);
+    await copyTriangle(page, [-0.15, -0.2]);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !pastePlacement);
     assert(
@@ -655,8 +644,8 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       'Escape restores the scene objects and parameters'
     );
 
-    await round110CopyTriangle(page, [-0.25, -0.2]);
-    await round110Screen(page, [-0.25, -0.2], 'right');
+    await copyTriangle(page, [-0.25, -0.2]);
+    await clickModel(page, [-0.25, -0.2], { button: 'right' });
     await page.waitForFunction(() => !pastePlacement);
     assert(
       await page.evaluate((baseline) => {
@@ -675,7 +664,7 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       future: [...future],
       motion: JSON.stringify(state.view.motion || null),
     }));
-    await round110CopyTriangle(page, [0.1, 0.1]);
+    await copyTriangle(page, [0.1, 0.1]);
     await page.click('[data-tool="circle"]');
     await page.waitForFunction(() => !pastePlacement);
     assert(
@@ -698,8 +687,8 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       'tool-change cancellation also preserves history and view motion'
     );
 
-    await round110Reset(page);
-    const inPlaceSource = await round110Sources(page);
+    await resetTriangleTool(page);
+    const inPlaceSource = await sources(page);
     await page.keyboard.press('Control+Shift+C');
     await page.click('#menuBtn-edit');
     await page.click('#pastePlaceBtn');
@@ -711,7 +700,7 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       return { id: copy.id, points: copy.parents };
     }, inPlaceSource.polygon);
     assert(
-      JSON.stringify(await round110Lengths(page, inPlace.points)) === JSON.stringify(original),
+      JSON.stringify(await measureLengths(page, inPlace.points)) === JSON.stringify(original),
       'Paste in place retains the original triangle sides'
     );
     await page.click('#menuBtn-edit');
@@ -726,11 +715,11 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
       return { id: p.id, points: p.parents };
     });
     assert(
-      (await round110Lengths(page, menuPaste.points)).every(
+      (await measureLengths(page, menuPaste.points)).every(
         (v, i) => Math.abs(v - original[i]) < 1e-9
       ),
       'menu Paste at cursor completes its ghost placement: ' +
-        JSON.stringify({ source: original, pasted: await round110Lengths(page, menuPaste.points) })
+        JSON.stringify({ source: original, pasted: await measureLengths(page, menuPaste.points) })
     );
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -739,17 +728,17 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
 });
 
 test('Round 110 paste respects view motion and ideal points', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
-    await round110Reset(page);
-    const movedSource = await round110Sources(page);
-    await round110Screen(page, [-0.35, -0.2]);
+    await resetTriangleTool(page);
+    const movedSource = await sources(page);
+    await clickModel(page, [-0.35, -0.2], { hover: true });
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() => !centreAnimation);
-    await round110CopyTriangle(page, [-0.15, -0.05]);
-    await round110Screen(page, [0.4, 0.2]);
-    const movedExpected = await round110MappedPoints(page, movedSource.coordinates);
-    await round110Screen(page, [0.4, 0.2], 'left');
+    await copyTriangle(page, [-0.15, -0.05]);
+    await clickModel(page, [0.4, 0.2], { hover: true });
+    const movedExpected = await mappedPoints(page, movedSource.coordinates);
+    await clickModel(page, [0.4, 0.2], { button: 'left' });
     await page.waitForFunction(() => !pastePlacement);
     const moved = await page.evaluate(() => {
       const p = state.objects.filter((o) => o.type === 'polygon').at(-1);
@@ -760,11 +749,11 @@ test('Round 110 paste respects view motion and ideal points', async () => {
       };
     });
     assert(
-      (await round110PointError(page, moved.points, movedExpected)) < 1e-9,
+      (await pointError(page, moved.points, movedExpected)) < 1e-9,
       'the source reference centroid remains under the pointer after view motion'
     );
 
-    await round110Reset(page);
+    await resetTriangleTool(page);
     const ideal = await page.evaluate(() => {
       const fr = HyperFig,
         a = fr.constructPoint(H.C(-0.4, -0.2)),
@@ -775,8 +764,8 @@ test('Round 110 paste respects view motion and ideal points', async () => {
       fr.render();
       return c.id;
     });
-    await round110CopyTriangle(page, [0.05, -0.15]);
-    await round110Screen(page, [0.05, -0.15], 'left');
+    await copyTriangle(page, [0.05, -0.15]);
+    await clickModel(page, [0.05, -0.15], { button: 'left' });
     await page.waitForFunction(() => !pastePlacement);
     const copiedIdeal = await page.evaluate(() => {
       const p = state.objects.filter((o) => o.type === 'point' && o.ideal);
@@ -787,8 +776,8 @@ test('Round 110 paste respects view motion and ideal points', async () => {
       'ideal points remain ideal after placement'
     );
 
-    await round110Reset(page);
-    await round110Screen(page, [-0.4, 0]);
+    await resetTriangleTool(page);
+    await clickModel(page, [-0.4, 0], { hover: true });
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => history.length === 0);
     assert(!errors.length, errors.join(' | '));
@@ -798,9 +787,9 @@ test('Round 110 paste respects view motion and ideal points', async () => {
 });
 
 test('Round 110 Shift+C preserves Backspace history and view motion', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
-    await round110Reset(page);
+    await resetTriangleTool(page);
     await page.evaluate(() => {
       setPolygonMode('vertices');
       setTool('polygon');
@@ -809,8 +798,8 @@ test('Round 110 Shift+C preserves Backspace history and view motion', async () =
       [-0.4, -0.2],
       [0.35, -0.25],
     ])
-      await round110Screen(page, z, 'left');
-    await round110Screen(page, [0.0, 0.2]);
+      await clickModel(page, z, { button: 'left' });
+    await clickModel(page, [0.0, 0.2], { hover: true });
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() => !centreAnimation);
     const motion = await page.evaluate(() => JSON.stringify(state.view.motion));
@@ -833,7 +822,7 @@ test('Round 110 Shift+C preserves Backspace history and view motion', async () =
 });
 
 test('Round 110 Move plane exits replace only their own status message', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
     const turnOn = async () => {
       await page.click('#movePlaneBtn');
@@ -864,7 +853,7 @@ test('Round 110 Move plane exits replace only their own status message', async (
     await page.click('[data-tool="point"]');
     await expectOff('choosing a tool');
 
-    await round110Screen(page, [0.1, 0.1], 'left');
+    await clickModel(page, [0.1, 0.1], { button: 'left' });
     await page.waitForFunction(() => history.length > 0);
     await turnOn();
     await page.keyboard.press('Control+z');
@@ -896,15 +885,3 @@ test('Round 110 Move plane exits replace only their own status message', async (
     await browser.close();
   }
 });
-
-export async function round111ClickModel(page, z, button = null) {
-  const p = await page.evaluate((z) => {
-    const r = $('canvas').getBoundingClientRect(),
-      s = toScreen(H.C(...z));
-    return { x: s.x + r.left, y: s.y + r.top };
-  }, z);
-  if (button) await page.mouse.click(p.x, p.y, { button });
-  else await page.mouse.move(p.x, p.y);
-  if (button) await waitForInteraction(page);
-  return p;
-}

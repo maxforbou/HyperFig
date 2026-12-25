@@ -1,15 +1,15 @@
-import { C, H, P, assert, close, context, fs, geo, githubTestAnnotation, html, path, root, round104SettleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round135cCompareStars } from './45-131-isometry-controls-words.test.mjs';
-import { round137UseCoronas } from '../lib/harness.mjs';
+import { C, H, P, assert, close, context, fs, geo, githubTestAnnotation, html, path, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { compareStars } from './45-131-isometry-controls-words.test.mjs';
+import { useCoronas } from '../lib/harness.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
-import { round111RightOnObject } from './45-111-free-polygon-previews.test.mjs';
+import { rightOnObject } from './45-111-free-polygon-previews.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
-import { round124Click } from './45-122-objects-disclosures-toggle.test.mjs';
-import { round119CanvasPoint } from './45-118b-letter-f-has.test.mjs';
+import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
+import { canvasPointForFigure } from './45-118b-letter-f-has.test.mjs';
 
 test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   page.on('dialog', (dialog) => dialog.accept());
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -41,7 +41,7 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
     );
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTessellationMode');
-    await round137UseCoronas(page);
+    await useCoronas(page);
     assert(
       await page.locator('#tessRadius').isHidden(),
       'the radius field is hidden in corona mode'
@@ -49,7 +49,7 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
 
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTrianglesMode');
-    await round137UseCoronas(page, true);
+    await useCoronas(page, true);
     await page.fill('#triLayers', '2');
     await page.locator('#triLayers').press('Tab');
     await waitForInteraction(page);
@@ -200,18 +200,18 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
     );
     await page.click('#tab-selection');
 
-    await round111RightOnObject(page, exact.id);
+    await rightOnObject(page, exact.id);
     await page.waitForSelector('[data-ctx="extent-coronas"]');
     await page.click('[data-ctx="extent-coronas"]');
     await page.waitForFunction((id) => objectById(id).extent === 'coronas', exact.id);
-    await round111RightOnObject(page, exact.id);
+    await rightOnObject(page, exact.id);
     await page.click('[data-ctx="extent-radius"]');
     await page.waitForFunction((id) => objectById(id).extent === 'radius', exact.id);
     await page.click('#undoBtn');
     await page.waitForFunction((id) => objectById(id).extent === 'coronas', exact.id);
     await page.click('#redoBtn');
     await page.waitForFunction((id) => objectById(id).extent === 'radius', exact.id);
-    await round111RightOnObject(page, exact.id);
+    await rightOnObject(page, exact.id);
     assert(
       (await page.locator('[data-ctx="add-corona"]').getAttribute('title')) ===
         'Switch Extent to Coronas before changing coronas.' &&
@@ -357,7 +357,7 @@ test('Round 135c direct states carry exact parent words through corona seven for
         P === 2 ? Q : Array.from({ length: 2 * R }, (_, i) => (i % 2 ? Q : P)),
         7
       );
-    const errors = round135cCompareStars(got.polygonLayers, expected, `(${P},${Q},${R}) at 7`);
+    const errors = compareStars(got.polygonLayers, expected, `(${P},${Q},${R}) at 7`);
     console.log(
       `   (${P},${Q},${R}) at 7: ${got.polygons.length} stars; centre ${errors.maxCentre.toExponential(3)}, point ${errors.maxPoint.toExponential(3)}`
     );
@@ -443,10 +443,10 @@ test('Round 135c generation is coordinate-free and the source has no precomputed
 });
 
 test('Round 134 placed-tiling rendering batches paths and reads canvas size once', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const results = [];
@@ -479,16 +479,16 @@ test('Round 134 placed-tiling rendering batches paths and reads canvas size once
             await page.locator('#triQ').fill(String(q));
             await page.locator('#triR').fill(String(r));
           }
-          await round137UseCoronas(page, true);
+          await useCoronas(page, true);
           await page.locator('#triLayers').fill(String(layers));
-          await round104SettleView(page);
+          await settleView(page);
           await page.click('#triPlaceCentre');
         } else {
           await page.locator('#tessP').fill(String(p));
           await page.locator('#tessQ').fill(String(q));
-          await round137UseCoronas(page);
+          await useCoronas(page);
           await page.locator('#tessLayers').fill(String(layers));
-          await round104SettleView(page);
+          await settleView(page);
           await page.click('#tessPlaceCentre');
         }
         await page.waitForFunction(() => tool === 'select');
@@ -597,7 +597,7 @@ test('Round 134 placed-tiling rendering batches paths and reads canvas size once
 });
 
 test('Round 133 arrow apex follows the defining P to Q direction', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   async function check(type) {
     const result = await page.evaluate((type) => {
       const arrow = document.querySelector(`[data-geodesic-arrow="${type}"]`),
@@ -636,15 +636,15 @@ test('Round 133 arrow apex follows the defining P to Q direction', async () => {
         await page.goto('file://' + path.join(root, 'hyperfig.html'));
         await page.waitForFunction(() => window.HyperFig && HyperFig.state);
         await page.evaluate((model) => setModel(model), model);
-        await round104SettleView(page);
+        await settleView(page);
         const first = H.C(leftToRight ? -0.35 : 0.35, model === 'disk' ? 0 : 0.12),
           second = H.C(leftToRight ? 0.35 : -0.35, model === 'disk' ? 0 : 0.05);
         await page.click('button.tool[data-tool="geodesic"]');
-        await round124Click(page, first);
-        await page.mouse.move(...Object.values(await round119CanvasPoint(page, second)));
+        await clickObject(page, first);
+        await page.mouse.move(...Object.values(await canvasPointForFigure(page, second)));
         await page.locator('[data-geodesic-arrow="preview"]').waitFor({ state: 'attached' });
         await check('preview');
-        await round124Click(page, second);
+        await clickObject(page, second);
         for (const tool of ['translate', 'newIsometry', 'atDistance']) {
           await page.click(`[data-tool="${tool}"]`);
           await page.locator('[data-geodesic-arrow="axis"]').first().waitFor({ state: 'attached' });
@@ -657,7 +657,7 @@ test('Round 133 arrow apex follows the defining P to Q direction', async () => {
   }
 });
 
-export async function round133GtriExport(page, name, given, crossed = false) {
+export async function gtriExport(page, name, given, crossed = false) {
   return page.evaluate(
     ({ name, given, crossed }) => {
       state.objects = [];
@@ -742,7 +742,7 @@ export async function round133GtriExport(page, name, given, crossed = false) {
 }
 
 test('Round 133 generalized triangle labels stay near the model and width crops keep all glyphs', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const cases = [
     ['III', [0.45, 0.6, Math.PI / 2], false],
     ['IIU', [1, 0.9, 0.45], false],
@@ -757,7 +757,7 @@ test('Round 133 generalized triangle labels stay near the model and width crops 
   ];
   try {
     for (const [name, given, crossed] of cases) {
-      const { documents, labelChecks } = await round133GtriExport(page, name, given, crossed);
+      const { documents, labelChecks } = await gtriExport(page, name, given, crossed);
       for (const label of labelChecks) {
         if (label.sideDistance !== null && !label.orbital)
           assert(

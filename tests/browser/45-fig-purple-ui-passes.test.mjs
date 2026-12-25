@@ -1,4 +1,4 @@
-import { C, H, assert, close, fs, geo, launch, path, root, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, geo, launchPage, path, root, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
@@ -16,7 +16,7 @@ test('fig-purple UI passes contrast checks, keeps scene JSON stable and exports 
           y = lum(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
       };
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const file of ['hyperfig.html', 'hypertrig.html', 'docs.html']) {
         await page.goto('file://' + path.join(root, file));
@@ -143,7 +143,7 @@ test('fig-purple UI passes contrast checks, keeps scene JSON stable and exports 
   });
 
 test('measurement sources never paint and generalized-triangle arcs stay inside plain and crossed figures', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const variant of ['IUU', '×IUU']) {
         const out = await page.evaluate((variant) => {
@@ -212,7 +212,7 @@ test('measurement sources never paint and generalized-triangle arcs stay inside 
   });
 
 test('Ctrl+A selects visible unlocked objects, Escape clears, and text-input selection is unchanged', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -264,7 +264,7 @@ test('Ctrl+A selects visible unlocked objects, Escape clears, and text-input sel
   });
 
 test('isometry rows preview safely and the selector and context submenu use saved definitions', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -366,7 +366,7 @@ test('generated toolbar icons are actually rendered and model glyphs stay geomet
       timeout: 120000,
     });
     assert(generated.status === 0, generated.stderr || generated.stdout);
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const canonical = (body) =>
@@ -500,7 +500,7 @@ test('generated toolbar icons are actually rendered and model glyphs stay geomet
   });
 
 test('ideal-point tools snap to the boundary and horocyclic defaults use the disk centre', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       const canvasPoint = async (z, inset = 0) =>
@@ -602,7 +602,7 @@ test('ideal-point tools snap to the boundary and horocyclic defaults use the dis
   });
 
 test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new saves and SVG exports say HyperFig', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const result = await page.evaluate(() => {
         if (window.HyperDraw !== window.HyperFig || window.HyperDrawApp !== window.HyperFigApp)
@@ -652,7 +652,7 @@ test('HyperFig globals preserve HyperDraw aliases, old JSON tags load, and new s
   });
 
 test('old HyperDraw localStorage keys migrate once to theme, boundary, margin, and TikZ choices', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         localStorage.removeItem('hyperfig.theme');
@@ -719,7 +719,7 @@ test('old HyperDraw localStorage keys migrate once to theme, boundary, margin, a
   });
 
 test('angle marks keep default and per-angle paper radii in SVG, natural and 8cm TikZ', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const scene = await page.evaluate(() => {
         const fr = window.HyperFig,

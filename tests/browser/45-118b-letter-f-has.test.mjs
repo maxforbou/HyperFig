@@ -1,13 +1,14 @@
-import { C, H, ISO, assert, close, fs, geo, path, round104SettleView, test, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
+import { clickModel } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, fs, geo, path, settleView, test, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 118b Letter F has a vertical stem and a shorter interior horizontal crossbar', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round118Place(page, 'letterF');
+    await placeFigure(page, 'letterF');
     const result = await page.evaluate(() => {
       const g = state.objects.find((o) => o.figureKind === 'letterF'),
         pairs = g.parents
@@ -56,7 +57,7 @@ test('Round 118b Letter F has a vertical stem and a shorter interior horizontal 
   }
 });
 
-export async function round119CanvasPoint(page, z) {
+export async function canvasPointForFigure(page, z) {
   return page.evaluate((z) => {
     const p = toScreen(z),
       r = document.getElementById('canvas').getBoundingClientRect();
@@ -64,13 +65,9 @@ export async function round119CanvasPoint(page, z) {
   }, z);
 }
 
-export async function round119ClickCanvasPoint(page, z) {
-  const p = await round119CanvasPoint(page, z);
-  await page.mouse.click(p.x, p.y);
-  await waitForInteraction(page);
-}
+export { clickModel } from '../lib/harness.mjs';
 
-export async function round119ObjectPoint(page, id, pointIndex = 0) {
+export async function objectPointForFigure(page, id, pointIndex = 0) {
   return page.evaluate(
     ({ id, pointIndex }) => {
       const r = resolve(id),
@@ -85,10 +82,10 @@ export async function round119ObjectPoint(page, id, pointIndex = 0) {
 }
 
 test('Round 119 Objects uses remaining panel height with 30 objects', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('button.tool[data-tool="point"]');
     const canvas = await page.locator('#canvas').boundingBox();
     for (let i = 0; i < 30; i++) {
@@ -138,14 +135,14 @@ test('Round 119 Objects uses remaining panel height with 30 objects', async () =
 });
 
 test('Round 119 frozen circle centre and segment endpoint stay native and undoable', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('[data-model="disk"]');
     await page.click('button.tool[data-tool="circle"]');
-    await round119ClickCanvasPoint(page, H.C(-0.2, 0.15));
-    await round119ClickCanvasPoint(page, H.C(0.1, 0.15));
+    await clickModel(page, H.C(-0.2, 0.15));
+    await clickModel(page, H.C(0.1, 0.15));
     await page.click('button.tool[data-tool="select"]');
     const ids = await page.evaluate(() => ({
       centre: state.objects.find((o) => o.type === 'point').id,
@@ -155,7 +152,7 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
       const r = resolve(id);
       return { centre: { ...r.center }, radius: r.radius, history: history.length };
     }, ids.circle);
-    let p = await round119CanvasPoint(page, before.centre);
+    let p = await canvasPointForFigure(page, before.centre);
     await page.mouse.click(p.x, p.y, { button: 'right' });
     await page.locator('[data-ctx="delete-point-keep"]').click();
     await waitForInteraction(page);
@@ -210,7 +207,7 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
       type: 'jpeg',
       quality: 82,
     });
-    p = await round119ObjectPoint(page, ids.circle, 30);
+    p = await objectPointForFigure(page, ids.circle, 30);
     const beforeDrag = await page.evaluate(
       (id) => ({
         centre: { ...resolve(id).center },
@@ -278,14 +275,14 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
     const radiusRead = await page.evaluate((id) => resolve(id).radius, ids.circle);
     close(radiusRead, dragged.radius * 0.8, 1e-9, 'radius remains independently editable');
     await page.click('button.tool[data-tool="geodesic"]');
-    await round119ClickCanvasPoint(page, H.C(-0.65, 0));
-    await round119ClickCanvasPoint(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const axis = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
     await page.click('button.tool[data-tool="reflect"]');
-    p = await round119ObjectPoint(page, ids.circle, 30);
+    p = await objectPointForFigure(page, ids.circle, 30);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
-    p = await round119ObjectPoint(page, axis, 20);
+    p = await objectPointForFigure(page, axis, 20);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
     const image = await page.evaluate((source) => {
@@ -310,8 +307,8 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
         JSON.stringify(image)
     );
     await page.click('button.tool[data-tool="segment"]');
-    await round119ClickCanvasPoint(page, H.C(-0.5, -0.25));
-    await round119ClickCanvasPoint(page, H.C(0.2, -0.4));
+    await clickModel(page, H.C(-0.5, -0.25));
+    await clickModel(page, H.C(0.2, -0.4));
     const segment = await page.evaluate(() => {
       const s = state.objects.find((o) => o.type === 'segment');
       return { a: s.parents[0], b: s.parents[1], s: s.id };
@@ -324,7 +321,7 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
       }),
       segment.s
     );
-    p = await round119CanvasPoint(page, segmentBefore.from);
+    p = await canvasPointForFigure(page, segmentBefore.from);
     await page.mouse.click(p.x, p.y, { button: 'right' });
     await page.locator('[data-ctx="delete-point-keep"]').click();
     await waitForInteraction(page);
@@ -401,7 +398,7 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
 });
 
 test('Round 119 frozen geodesic and polygon data survive point deletion', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const result = await page.evaluate(() => {
       const a = HyperFig.constructPoint(H.C(-0.5, -0.2)),
@@ -474,11 +471,11 @@ test('Round 119 frozen geodesic and polygon data survive point deletion', async 
 });
 
 test('Round 119 real stick-figure point editing has hidden exports and exact reflections', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     const setup = await page.evaluate(() => {
       const g = state.objects.find((o) => o.figureKind === 'stick'),
         points = g.parents.map(objectById).filter((o) => o.type === 'point'),
@@ -493,7 +490,7 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       };
     });
     const original = await page.evaluate((id) => ({ ...resolve(id).point }), setup.fingers);
-    let p = await round119ObjectPoint(page, setup.spine, 20);
+    let p = await objectPointForFigure(page, setup.spine, 20);
     await page.mouse.dblclick(p.x, p.y);
     await waitForInteraction(page);
     await waitForState(
@@ -545,7 +542,7 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     );
     // Use the head's defining handle, not an arc sample next to the raised arm.
     const headHandle = await page.evaluate((id) => objectById(id).parents[0], setup.head);
-    p = await round119ObjectPoint(page, headHandle);
+    p = await objectPointForFigure(page, headHandle);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
     await page.mouse.move(p.x + 20, p.y - 10, { steps: 8 });
@@ -574,7 +571,7 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     await page.keyboard.press('Control+Shift+z');
     await waitForInteraction(page);
     const historyBeforeDrag = await page.evaluate(() => history.length);
-    p = await round119ObjectPoint(page, setup.fingers);
+    p = await objectPointForFigure(page, setup.fingers);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
     // Move the hand outward from the head, rather than into a neighbouring handle.
@@ -607,7 +604,7 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
     await page.keyboard.press('Control+Shift+z');
     await waitForInteraction(page);
     close(await page.evaluate((id) => resolve(id).point.x, setup.fingers), moved.point.x, 1e-12);
-    p = await round119ObjectPoint(page, setup.fingers);
+    p = await objectPointForFigure(page, setup.fingers);
 
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
@@ -686,8 +683,8 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
       'the stored point visibility is unchanged'
     );
     await page.click('button.tool[data-tool="geodesic"]');
-    await round119ClickCanvasPoint(page, H.C(-0.65, 0));
-    await round119ClickCanvasPoint(page, H.C(0.65, 0));
+    await clickModel(page, H.C(-0.65, 0));
+    await clickModel(page, H.C(0.65, 0));
     const axis = await page.evaluate(() => state.objects.find((o) => o.type === 'geodesic').id);
     const reflectionResult = await page.evaluate(
       ({ axis, group }) => {
@@ -735,8 +732,8 @@ test('Round 119 real stick-figure point editing has hidden exports and exact ref
   }
 });
 
-export async function round120Launch() {
-  const result = await round107Launch();
+export async function launchWithHiddenPointsCheck() {
+  const result = await launchPage({ viewport: { width: 1024, height: 768 } });
   const helperSetting = await result.page.evaluate(() => appSettings.helperPoints);
   assert(
     helperSetting === 'hidden',
@@ -745,14 +742,14 @@ export async function round120Launch() {
   return result;
 }
 
-export async function round120NewScene(page) {
+export async function newScene(page) {
   page.once('dialog', (dialog) => dialog.accept());
   await page.click('#menuBtn-file');
   await page.click('#newBtn');
   await waitForInteraction(page);
 }
 
-export async function round120CanvasPoint(page, z) {
+export async function canvasPointForPreview(page, z) {
   return page.evaluate((z) => {
     const p = toScreen(z),
       r = document.getElementById('canvas').getBoundingClientRect();
@@ -760,13 +757,8 @@ export async function round120CanvasPoint(page, z) {
   }, z);
 }
 
-export async function round120ClickModel(page, z) {
-  const p = await round120CanvasPoint(page, z);
-  await page.mouse.click(p.x, p.y);
-  await waitForInteraction(page);
-}
 
-export async function round120ObjectPoint(page, id, index = 24) {
+export async function objectPointForPreview(page, id, index = 24) {
   return page.evaluate(
     ({ id, index }) => {
       const r = resolve(id),
@@ -779,7 +771,7 @@ export async function round120ObjectPoint(page, id, index = 24) {
   );
 }
 
-export async function round120Shot(page, name, target = '#canvasWrap') {
+export async function captureScreenshot(page, name, target = '#canvasWrap') {
   fs.mkdirSync(testFile('round120'), { recursive: true });
   await page.locator(target).screenshot({
     path: testFile('round120', name + '.jpg'),

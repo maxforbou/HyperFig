@@ -1,11 +1,11 @@
-import { C, GRID, H, ISO, P, assert, close, createHash, geo, root, round104SettleView, spawnSync, test, testFile } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { C, GRID, H, ISO, P, assert, close, createHash, geo, root, settleView, spawnSync, test, testFile } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
-import { round122ClickModel } from './45-120-helper-geodesics-select.test.mjs';
+import { clickModel } from './45-120-helper-geodesics-select.test.mjs';
 
 test('Round 145 exact-tangent ring labels preserve fced269 layouts and backgrounds', async () => {
-  const { browser, page, errors } = await round107Launch(),
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } }),
     // Round 145 exact carrier tangents refine angle positions without changing the fced269 layout.
     expected = {
       'III/disk': {
@@ -249,7 +249,7 @@ test('rendered TikZ geometry matches main in all four models', () => {
 });
 
 test('Round 150b legacy grid fields load without snapping or persistence', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('#tab-settings');
     const controls = await page.evaluate(() => ({
@@ -282,7 +282,7 @@ test('Round 150b legacy grid fields load without snapping or persistence', async
       { x: 0.13, y: 0.11 },
       { x: 0.41, y: 0.27 },
     ];
-    for (const z of expected) await round122ClickModel(page, H.C(z.x, z.y));
+    for (const z of expected) await clickModel(page, H.C(z.x, z.y));
     const points = await page.evaluate(() =>
       state.objects
         .filter((o) => o.type === 'point')
@@ -305,10 +305,10 @@ test('Round 150b legacy grid fields load without snapping or persistence', async
 });
 
 test('Round 150 SVG white background is exact, editable and persistent without changing defaults', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await round104SettleView(page);
+    await settleView(page);
     const baseline = await page.evaluate(() => {
       state.objects = [];
       state.nextId = 1;
@@ -479,7 +479,7 @@ test('Round 150 SVG white background is exact, editable and persistent without c
 });
 
 test('Round 148 exported SVG resolves all CSS colours in every model, preset and theme', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     let cases = 0;
     for (const model of ['disk', 'halfplane', 'band', 'klein'])
@@ -555,7 +555,7 @@ test('Round 148 exported SVG resolves all CSS colours in every model, preset and
 });
 
 test('Round 147 isometries: fixed points, glide data, composition and stable matrices', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
       const g = H.geodesicFromPoints(H.C(-0.5, 0), H.C(0.5, 0)),
@@ -711,7 +711,7 @@ test('Round 147 isometries: fixed points, glide data, composition and stable mat
 });
 
 test('Round 147 exact constructions, transformed axes and curve snapping', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
       state.objects = [];

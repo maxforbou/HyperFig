@@ -1,18 +1,18 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, geo, path, root, round104SettleView, test, waitForInteraction, waitForState } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, assert, close, geo, path, root, settleView, test, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 114 real tiling clicks, numeric Group fields and keyboard focus survive complete interactions', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('[data-tool="tiling"]');
-    await round137UseCoronas(page);
+    await useCoronas(page);
     await page.click('#tessPlaceCentre');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
-    await round104SettleView(page);
+    await settleView(page);
     const centre = await page.evaluate(() => {
       const r = document.getElementById('canvas').getBoundingClientRect(),
         tiling = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
@@ -164,7 +164,7 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
 });
 
 test('Round 114 edited measurement labels export and compact angle labels keep separate paper boxes', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const fixture = await page.evaluate(() => {
       const pts = [
@@ -258,7 +258,7 @@ test('Round 114 edited measurement labels export and compact angle labels keep s
   }
 });
 
-export async function round115Fixture(page) {
+export async function fixture(page) {
   return page.evaluate(() => {
     const A = HyperFig.constructPoint(H.C(-0.38, -0.12)),
       B = HyperFig.constructPoint(H.C(0.28, -0.05)),
@@ -270,9 +270,9 @@ export async function round115Fixture(page) {
   });
 }
 
-export async function round115Pick(page, id) {
+export async function pick(page, id) {
   // Compute the click target after the view and ResizeObserver have settled.
-  await round104SettleView(page);
+  await settleView(page);
   const points = await page.evaluate((id) => {
     const r = resolve(id),
       zs = r.point ? [r.point] : H.sampleGeodesic(r.geo).filter((_, i) => i % 12 === 0),
@@ -285,14 +285,14 @@ export async function round115Pick(page, id) {
   return points[Math.floor(points.length / 2)];
 }
 
-export async function round115Measure(page, ids, mode = 'angle') {
+export async function measure(page, ids, mode = 'angle') {
   const previous = await page.evaluate(() =>
     state.objects.filter((o) => o.type === 'measure').map((o) => o.id)
   );
   await page.click('[data-tool="measure"]');
   await page.selectOption('#measureMode', mode);
   for (const [index, id] of ids.entries()) {
-    const p = await round115Pick(page, id);
+    const p = await pick(page, id);
     await page.mouse.click(p.x, p.y);
     await waitForInteraction(page);
     await page.waitForFunction(
@@ -316,10 +316,10 @@ export async function round115Measure(page, ids, mode = 'angle') {
 }
 
 test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and unordered old files', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const ids = await round115Fixture(page);
+    const ids = await fixture(page);
     await page.click('[data-tool="measure"]');
     await page.selectOption('#measureMode', 'angle');
     assert(
@@ -327,15 +327,15 @@ test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and u
         'counterclockwise from the first choice'
       )
     );
-    const forward = await round115Measure(page, [ids.A, ids.AB, ids.AC]),
-      reverse = await round115Measure(page, [ids.A, ids.AC, ids.AB]);
+    const forward = await measure(page, [ids.A, ids.AB, ids.AC]),
+      reverse = await measure(page, [ids.A, ids.AC, ids.AB]);
     close(reverse.data.value, 2 * Math.PI - forward.data.value, 1e-12);
     assert(forward.order === 'ccw' && reverse.order === 'ccw');
     assert(forward.data.value < Math.PI && reverse.data.value > Math.PI);
-    const threePoints = await round115Measure(page, [ids.B, ids.A, ids.C]);
+    const threePoints = await measure(page, [ids.B, ids.A, ids.C]);
     close(threePoints.data.value, forward.data.value, 1e-12);
-    const automatic = await round115Measure(page, [ids.AB, ids.AC], 'auto'),
-      automaticReverse = await round115Measure(page, [ids.AC, ids.AB], 'auto');
+    const automatic = await measure(page, [ids.AB, ids.AC], 'auto'),
+      automaticReverse = await measure(page, [ids.AC, ids.AB], 'auto');
     close(automatic.data.value, automaticReverse.data.value, 1e-12);
     assert(!automatic.order && !automaticReverse.order && automatic.data.value <= Math.PI / 2);
     const arcs = await page.evaluate(
@@ -392,7 +392,7 @@ test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and u
 });
 
 test('Round 115 Edit menu ordering, availability, Paste at cursor, Redo and Save As shortcuts', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const expected = [
@@ -480,7 +480,7 @@ test('Round 115 Edit menu ordering, availability, Paste at cursor, Redo and Save
 });
 
 test('Round 115 tab order, persistence and grouped context menu keep keyboard submenus', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     assert(
@@ -511,8 +511,8 @@ test('Round 115 tab order, persistence and grouped context menu keep keyboard su
     );
     assert((await page.evaluate(() => activeTab)) === 'measurements');
     const id = await page.evaluate(() => HyperFig.constructPoint(H.C(0.2, 0.1)).id);
-    await round104SettleView(page);
-    const p = await round115Pick(page, id);
+    await settleView(page);
+    const p = await pick(page, id);
     await page.mouse.click(p.x, p.y, { button: 'right' });
     const ctx = await page
       .locator('#contextMenu [data-ctx]')
@@ -560,14 +560,14 @@ test('Round 115 tab order, persistence and grouped context menu keep keyboard su
 });
 
 test('Round 115 {7,3} corona menu opens in under 200 ms from three through five coronas', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('[data-tool="tiling"]');
-    await round137UseCoronas(page);
+    await useCoronas(page);
     await page.click('#tessPlaceCentre');
     await page.waitForFunction(() => state.objects.some((o) => o.type === 'tessellation'));
-    await round104SettleView(page);
+    await settleView(page);
     const centre = await page.evaluate(() => {
       const r = document.getElementById('canvas').getBoundingClientRect(),
         tiling = HyperFig.state.objects.find((o) => o.type === 'tessellation'),
@@ -598,7 +598,7 @@ test('Round 115 {7,3} corona menu opens in under 200 ms from three through five 
       }).observe(document.getElementById('app'), { childList: true, subtree: true });
     });
     for (let layers = 3; layers <= 5; layers++) {
-      await round104SettleView(page);
+      await settleView(page);
       const start = Date.now();
       await page.mouse.click(centre.x, centre.y, { button: 'right' });
       await page.waitForSelector('[data-ctx="add-corona"]', { timeout: 2000 });
@@ -621,7 +621,7 @@ test('Round 115 {7,3} corona menu opens in under 200 ms from three through five 
   }
 });
 
-export async function round115PreviewFixture(page) {
+export async function previewFixture(page) {
   return page.evaluate(() => {
     const point = HyperFig.constructPoint(H.C(0.4, 0.1)),
       a = HyperFig.constructPoint(H.C(0, -0.8)),
@@ -649,7 +649,7 @@ export async function round115PreviewFixture(page) {
   });
 }
 
-export async function round115Cursor(page, id, pointer = false) {
+export async function cursor(page, id, pointer = false) {
   if (pointer)
     return page.evaluate((id) => {
       const s = toScreen(
@@ -661,12 +661,12 @@ export async function round115Cursor(page, id, pointer = false) {
         r = document.getElementById('canvas').getBoundingClientRect();
       return { x: r.left + s.x, y: r.top + s.y };
     }, id);
-  const pt = await round115Pick(page, id);
+  const pt = await pick(page, id);
   await page.mouse.move(pt.x, pt.y);
   await waitForInteraction(page);
 }
 
-export async function round115PreviewPoint(page, id) {
+export async function previewPoint(page, id) {
   const p = await page.evaluate((id) => {
     const s = toScreen(
         (() => {
@@ -682,17 +682,17 @@ export async function round115PreviewPoint(page, id) {
 }
 
 test('Round 115 Perpendicular and Horocycle previews use exact temporary geometry without creating history', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const ids = await round115PreviewFixture(page);
-    await round104SettleView(page);
+    const ids = await previewFixture(page);
+    await settleView(page);
     const count = await page.evaluate(() => state.objects.length),
       historyBefore = await page.evaluate(() => history.length);
-    let p = await round115Cursor(page, ids.point, true);
+    let p = await cursor(page, ids.point, true);
     await page.click('[data-tool="perpendicular"]');
     await page.mouse.click(p.x, p.y);
-    await round115Cursor(page, ids.geo);
+    await cursor(page, ids.geo);
     assert(
       await page.evaluate(() =>
         [...document.querySelectorAll('[data-preview="perpendicular"]')].every(
@@ -705,9 +705,9 @@ test('Round 115 Perpendicular and Horocycle previews use exact temporary geometr
       'perpendicular preview adds no scene objects'
     );
     await page.click('[data-tool="horocycle"]');
-    p = await round115Cursor(page, ids.ideal, true);
+    p = await cursor(page, ids.ideal, true);
     await page.mouse.click(p.x, p.y);
-    await round115PreviewPoint(page, ids.point);
+    await previewPoint(page, ids.point);
     assert(
       await page.evaluate(() =>
         [...document.querySelectorAll('[data-preview="horocycle"]')].every(
@@ -730,21 +730,21 @@ test('Round 115 Perpendicular and Horocycle previews use exact temporary geometr
 });
 
 test('Round 115 remaining cursor-determined construction previews use the committed resolvers', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const ids = await round115PreviewFixture(page),
+    const ids = await previewFixture(page),
       before = await page.evaluate(() => state.objects.length);
     const first = async (tool, id) => {
       if (await page.evaluate((name) => tool !== name, tool))
         await page.click(`[data-tool="${tool}"]`);
-      const p = await round115Cursor(page, id, true);
+      const p = await cursor(page, id, true);
       await page.mouse.click(p.x, p.y);
       await waitForInteraction(page);
     };
     const preview = async (name, id) => {
-      await round115Cursor(page, id);
-      // round115Cursor waits for the app's render, then the next animation frame; do not impose a shorter wall-clock timeout.
+      await cursor(page, id);
+      // cursor waits for the app's render, then the next animation frame; do not impose a shorter wall-clock timeout.
       await waitForState(
         page,
         (name) => document.querySelectorAll(`[data-preview="${name}"]`).length > 0,
@@ -783,10 +783,10 @@ test('Round 115 remaining cursor-determined construction previews use the commit
     await first('translate', ids.point);
     await preview('translate', ids.geo);
     await page.click('[data-tool="select"]');
-    const source = await round115Pick(page, ids.point);
+    const source = await pick(page, ids.point);
     await page.mouse.click(source.x, source.y);
     await first('newIsometry', ids.a);
-    await round115Cursor(page, ids.b);
+    await cursor(page, ids.b);
     // Wait for the preview element (the state under test), not for one particular frame:
     // on a loaded CI runner the scheduled render can land a frame later.
     await waitForState(
@@ -807,17 +807,17 @@ test('Round 115 remaining cursor-determined construction previews use the commit
 });
 
 test('Round 115 Rotate preview follows a fresh pending centre without committing', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const id = await page.evaluate(() => HyperFig.constructPoint(H.C(-0.2, 0.05)).id);
-    await round104SettleView(page);
+    await settleView(page);
     const before = await page.evaluate(() => ({
       count: state.objects.length,
       history: history.length,
     }));
     await page.click('[data-tool="rotate"]');
-    const p = await round115Pick(page, id);
+    const p = await pick(page, id);
     await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => steps.length === 1);
     await page.mouse.move(800, 400);
@@ -841,7 +841,7 @@ test('Round 115 Rotate preview follows a fresh pending centre without committing
 });
 
 test('Round 115 Reflect preview uses the hovered mirror with no committed image', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const ids = await page.evaluate(() => {
@@ -852,16 +852,16 @@ test('Round 115 Reflect preview uses the hovered mirror with no committed image'
       HyperFig.render();
       return { p: p.id, g: g.id };
     });
-    await round104SettleView(page);
+    await settleView(page);
     const before = await page.evaluate(() => ({
       count: state.objects.length,
       history: history.length,
     }));
     await page.click('[data-tool="reflect"]');
-    const p = await round115Pick(page, ids.p);
+    const p = await pick(page, ids.p);
     await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => steps.length === 1);
-    const mirror = await round115Pick(page, ids.g);
+    const mirror = await pick(page, ids.g);
     await page.mouse.move(mirror.x, mirror.y);
     await page.waitForSelector('[data-preview="reflect"]', { state: 'attached', timeout: 2000 });
     assert((await page.evaluate(() => state.objects.length)) === before.count);

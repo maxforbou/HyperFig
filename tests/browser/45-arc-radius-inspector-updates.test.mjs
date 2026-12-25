@@ -1,8 +1,8 @@
-import { C, H, assert, close, launch, round104SettleView, test } from '../lib/harness.mjs';
+import { C, H, assert, close, launchPage, settleView, test } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('arc radius inspector updates several angles and measurement styles supply defaults', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -82,7 +82,7 @@ test('arc radius inspector updates several angles and measurement styles supply 
   });
 
 test('angle-unit setting updates TikZ/SVG, JSON, localStorage and degree input', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -183,7 +183,7 @@ test('angle-unit setting updates TikZ/SVG, JSON, localStorage and degree input',
   });
 
 test('readout decimals default to two, saved values win, and exact readouts stay exact', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const out = await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -247,7 +247,7 @@ test('readout decimals default to two, saved values win, and exact readouts stay
   });
 
 test('angle arcs use defining-point sectors and value labels sit outside them without covering point labels', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => document.fonts.ready);
       const out = await page.evaluate(() => {
@@ -361,7 +361,7 @@ test('angle arcs use defining-point sectors and value labels sit outside them wi
   });
 
 test('TikZ sources and SVG preserve measurement-label and named-style colours', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const labelColours = (tex, id) => {
       const lines = tex.split('\n'),
         out = {};
@@ -534,7 +534,7 @@ test('TikZ sources and SVG preserve measurement-label and named-style colours', 
   });
 
 test('measurement value labels drag in model coordinates, export, crop, reset, persist, and undo/redo', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const labelBlock = (tex, id) => {
       const lines = tex.split('\n'),
         i = lines.findIndex((line) => line.trim() === '% ' + id + ' measurement label');
@@ -620,7 +620,7 @@ test('measurement value labels drag in model coordinates, export, crop, reset, p
       await page.mouse.down();
       await page.mouse.move(end.x, end.y, { steps: 8 });
       await page.mouse.up();
-      await round104SettleView(page);
+      await settleView(page);
       const moved = await page.evaluate(
         ({ id, end }) => {
           const fr = window.HyperFig,
@@ -744,7 +744,7 @@ test('measurement value labels drag in model coordinates, export, crop, reset, p
           'TikZ measures the complete picture instead of imposing a second bounding box'
         );
       }
-      await round104SettleView(page);
+      await settleView(page);
       const current = await page.evaluate((id) => {
           const o = HyperFig.state.objects.find((x) => x.id === id);
           return {

@@ -1,15 +1,15 @@
 import { root } from '../lib/harness.mjs';
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, githubTestAnnotation, path, round104SettleView, test, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, assert, close, githubTestAnnotation, path, settleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { M, tex } from '../node/05-documented-upper-half-plane.test.mjs';
-import { round126bCheck } from './45-126-ordinary-right-angle.test.mjs';
-import { round124Click } from './45-122-objects-disclosures-toggle.test.mjs';
-import { round122ClickObject, round122ObjectPoint } from './45-120-helper-geodesics-select.test.mjs';
-import { round118Place } from './45-116-reflex-labels-sector.test.mjs';
+import { checkRightAngleMarks } from './45-126-ordinary-right-angle.test.mjs';
+import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
+import { clickObjectAtIndex, objectPointAtIndex } from './45-120-helper-geodesics-select.test.mjs';
+import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 
 test('Round 128 GTRI labels and crossed fills agree on screen and in every export model', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const result = await page.evaluate(async () => {
       let seed = 0x128c0ffee;
@@ -316,7 +316,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
 }, 600000);
 
 test('Round 128 real label dragging survives solve and keeps centre-anchored exports', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const target = new URL('./hyperfig.html', import.meta.url);
@@ -405,7 +405,7 @@ test('Round 128 real label dragging survives solve and keeps centre-anchored exp
 });
 
 test('Round 128b TikZ centres match canvas and crossed fills match plain pixels', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const cases = [
       ['III', [0.5, 0.6, 0.7], false, null],
@@ -659,20 +659,20 @@ for (const [scope, name] of [
 ])
   test(
     `Round 126b ${name}`,
-    () => round126bCheck(scope),
+    () => checkRightAngleMarks(scope),
     name.startsWith('counterexample') ? 1200000 : 600000
   );
 
 test('Round 129 real pointer drags move tiling parents and whole stick figures only', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     await page.click('[data-tool="tiling"]');
     await page.click('#tilingTrianglesMode');
-    await round137UseCoronas(page, true);
+    await useCoronas(page, true);
     await page.fill('#triLayers', '1');
-    await round124Click(page, H.C());
+    await clickObject(page, H.C());
     const setup = await page.evaluate(() => {
       const tiling = state.objects.find((o) => o.type === 'triangleTiling');
       return {
@@ -686,7 +686,7 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
       await page.evaluate((id) => tool === 'select' && selected.has(id), setup.id),
       'a completed tiling is selected by Select'
     );
-    const centrePoint = await round122ObjectPoint(page, setup.centre);
+    const centrePoint = await objectPointAtIndex(page, setup.centre);
     const oldCentre = await page.evaluate((id) => resolve(id).point, setup.centre);
     await page.mouse.move(centrePoint.x, centrePoint.y);
     await page.mouse.down();
@@ -713,12 +713,12 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
     close((await page.evaluate((id) => resolve(id).point, setup.centre)).x, oldCentre.x, 1e-10);
 
     await page.click('[data-tool="point"]');
-    await round124Click(page, H.C(0.4, 0.13));
+    await clickObject(page, H.C(0.4, 0.13));
     const free = await page.evaluate(
       () => state.objects.filter((o) => o.type === 'point' && !o.parents.length).at(-1).id
     );
     await page.click('[data-tool="select"]');
-    const freeAt = await round122ObjectPoint(page, free),
+    const freeAt = await objectPointAtIndex(page, free),
       freeBefore = await page.evaluate((id) => resolve(id).point, free);
     await page.mouse.move(freeAt.x, freeAt.y);
     await page.mouse.down();
@@ -742,8 +742,8 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
     );
 
     await page.evaluate(() => startNewAutosave());
-    await round104SettleView(page);
-    await round118Place(page, 'stick');
+    await settleView(page);
+    await placeFigure(page, 'stick');
     const stick = await page.evaluate(() => {
       const group = state.objects.find((o) => o.figureKind === 'stick');
       return {
@@ -757,12 +757,12 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
       };
     });
     assert(stick.visible === 0 && stick.handles === 0, 'no normal-selection joints appear');
-    await round122ClickObject(page, stick.member, 20);
+    await clickObjectAtIndex(page, stick.member, 20);
     assert(
       await page.evaluate((id) => selectionTopUnits([...selected]).join() === id, stick.group),
       'part click selects the whole group'
     );
-    const at = await round122ObjectPoint(page, stick.member, 20);
+    const at = await objectPointAtIndex(page, stick.member, 20);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await page.mouse.move(at.x + 42, at.y + 21, { steps: 8 });
@@ -773,7 +773,7 @@ test('Round 129 real pointer drags move tiling parents and whole stick figures o
       stick.group
     );
     assert(H.dist(stick.centre, movedStick) > 0.1, 'part drag moves the complete figure');
-    await round122ClickObject(page, stick.member, 20);
+    await clickObjectAtIndex(page, stick.member, 20);
     await page.keyboard.press('Delete');
     assert(
       await page.evaluate(() => !state.objects.some((o) => o.figureKind === 'stick')),

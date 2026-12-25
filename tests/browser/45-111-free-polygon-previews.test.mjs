@@ -1,10 +1,10 @@
-import { C, H, assert, close, fs, path, root, round104SettleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
-import { round111ClickModel } from './45-109-backspace-removes-a.test.mjs';
+import { C, H, assert, close, fs, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
+import { clickModel } from './45-109-backspace-removes-a.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-export async function round111Reset(page, model = 'disk') {
+export async function resetPolygonTool(page, model = 'disk') {
   await page.evaluate((model) => {
     closeContextMenu();
     state.objects = [];
@@ -22,10 +22,10 @@ export async function round111Reset(page, model = 'disk') {
     renderCache.clear();
     HyperFig.render();
   }, model);
-  await round104SettleView(page);
+  await settleView(page);
 }
 
-export function round111GeodesicPixelDistance(point, g, a, b) {
+export function geodesicPixelDistance(point, g, a, b) {
   const samples = H.geodesicSegmentSamples(g, a, b, 512).map(toScreen);
   let best = Infinity;
   for (let i = 1; i < samples.length; i++) {
@@ -42,7 +42,7 @@ export function round111GeodesicPixelDistance(point, g, a, b) {
   return best;
 }
 
-export async function round111PreviewGeometry(page) {
+export async function previewGeometry(page) {
   // setModel schedules a new SVG frame. Do not sample the preceding model's paths.
   await page.waitForFunction(() => {
     const path = document.querySelector('[data-preview="poly-side"]');
@@ -71,7 +71,7 @@ export async function round111PreviewGeometry(page) {
       let local = 0;
       for (let i = 1; i < 40; i++) {
         const s = path.getPointAtLength((length * i) / 40),
-          error = round111GeodesicPixelDistance(s, g, a, b);
+          error = geodesicPixelDistance(s, g, a, b);
         local = Math.max(local, error);
       }
       worst = Math.max(worst, local);
@@ -81,7 +81,7 @@ export async function round111PreviewGeometry(page) {
   });
 }
 
-export async function round111RightOnObject(page, id) {
+export async function rightOnObject(page, id) {
   const p = await page.evaluate((id) => {
     const r = resolve(id);
     let z;
@@ -101,12 +101,12 @@ export async function round111RightOnObject(page, id) {
 }
 
 test('Round 111 free polygon previews follow true geodesics and never export', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
     // This pure measurement helper belongs to the page, not the Node-side test harness.
-    await page.addScriptTag({ content: round111GeodesicPixelDistance.toString() });
+    await page.addScriptTag({ content: geodesicPixelDistance.toString() });
     await page.setViewportSize({ width: 1024, height: 768 });
-    await round111Reset(page);
+    await resetPolygonTool(page);
     assert(
       (await page.locator('[data-preview="poly-side"]').count()) === 0,
       'no vertices means no construction sides'
@@ -116,8 +116,8 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
       [0.3, -0.25],
       [0.05, 0.3],
     ])
-      await round111ClickModel(page, z, 'left');
-    await round111ClickModel(page, [0.55, 0.15]);
+      await clickModel(page, z, { button: 'left' });
+    await clickModel(page, [0.55, 0.15], { hover: true });
     await page.waitForFunction(
       () =>
         document.querySelectorAll('[data-preview="poly-side"]').length === 2 &&
@@ -151,7 +151,7 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
     );
     for (const model of ['disk', 'halfplane']) {
       if (model === 'halfplane') await page.click('[data-model="halfplane"]');
-      const geometry = await round111PreviewGeometry(page);
+      const geometry = await previewGeometry(page);
       assert(
         geometry.worst < 0.5,
         model + ' preview paths follow geodesics: ' + JSON.stringify(geometry)
@@ -177,7 +177,7 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
         state.objects.some((o) => o.type === 'polygon') &&
         !document.querySelector('[data-preview^="poly-"]')
     );
-    await round104SettleView(page);
+    await settleView(page);
     await page.waitForFunction(() => {
       const polygon = state.objects.find((o) => o.type === 'polygon'),
         outline =
@@ -202,7 +202,7 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
         for (let j = 0; j < geodesics.length; j++)
           error = Math.min(
             error,
-            round111GeodesicPixelDistance(
+            geodesicPixelDistance(
               q,
               geodesics[j],
               vertices[j],
@@ -221,46 +221,46 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
       'closed polygon covers the placed previews: ' + JSON.stringify(covered)
     );
 
-    await round111Reset(page, 'halfplane');
+    await resetPolygonTool(page, 'halfplane');
     for (const z of [
       [-0.4, -0.2],
       [0.3, -0.25],
       [0.05, 0.3],
     ])
-      await round111ClickModel(page, z, 'left');
+      await clickModel(page, z, { button: 'left' });
     await page.keyboard.press('Backspace');
     await page.waitForFunction(
       () => document.querySelectorAll('[data-preview="poly-side"]').length === 1
     );
     assert(
-      (await round111PreviewGeometry(page)).worst < 0.5,
+      (await previewGeometry(page)).worst < 0.5,
       'Backspace removes only the last side'
     );
     await page.click('#zoomInBtn');
-    await round111ClickModel(page, [0.55, 0.15]);
+    await clickModel(page, [0.55, 0.15], { hover: true });
     await page.keyboard.press('Shift+C');
     await page.waitForFunction(() => !centreAnimation);
-    const recentred = await round111PreviewGeometry(page);
+    const recentred = await previewGeometry(page);
     assert(
       recentred.worst < 0.5,
       'recentring and zoom update the preview: ' + JSON.stringify(recentred)
     );
     const beforePlane = await page.evaluate(() => JSON.stringify(state.view));
     await page.click('#movePlaneBtn');
-    const start = await round111ClickModel(page, [0.2, 0.1]);
+    const start = await clickModel(page, [0.2, 0.1], { hover: true });
     await page.mouse.down();
     await page.mouse.move(start.x + 18, start.y - 12, { steps: 3 });
     await page.mouse.up();
     await waitForInteraction(page);
     assert(
       (await page.evaluate((before) => JSON.stringify(state.view) !== before, beforePlane)) &&
-        (await round111PreviewGeometry(page)).worst < 0.5,
+        (await previewGeometry(page)).worst < 0.5,
       'Move plane updates the preview without adding it to the scene'
     );
 
-    await round111Reset(page);
-    await round111ClickModel(page, [-0.35, -0.15], 'left');
-    await round111ClickModel(page, [1, 0], 'left');
+    await resetPolygonTool(page);
+    await clickModel(page, [-0.35, -0.15], { button: 'left' });
+    await clickModel(page, [1, 0], { button: 'left' });
     await page.waitForFunction(
       () => document.querySelectorAll('[data-preview="poly-side"]').length === 1
     );
@@ -276,7 +276,7 @@ test('Round 111 free polygon previews follow true geodesics and never export', a
   }
 });
 
-export async function round111ClearState(page) {
+export async function clearState(page) {
   await page.evaluate(() => {
     closeContextMenu();
     state.objects = [];
@@ -291,8 +291,8 @@ export async function round111ClearState(page) {
   });
 }
 
-export async function round111RegularFixture(page, p, q, layers, clip = false) {
-  await round111ClearState(page);
+export async function regularFixture(page, p, q, layers, clip = false) {
+  await clearState(page);
   return page.evaluate(
     ({ p, q, layers, clip }) => {
       let domainId = null;
@@ -321,8 +321,8 @@ export async function round111RegularFixture(page, p, q, layers, clip = false) {
   );
 }
 
-export async function round111PolygonTilingFixture(page, addRegular = false) {
-  await round111ClearState(page);
+export async function polygonTilingFixture(page, addRegular = false) {
+  await clearState(page);
   return page.evaluate((addRegular) => {
     const triangle = HyperFig.newObject('triangleTiling', {
       parents: [],
@@ -348,9 +348,9 @@ export async function round111PolygonTilingFixture(page, addRegular = false) {
 }
 
 test('Round 111 corona menus add and remove linked tilings in one undo', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
-    const source = await round111RegularFixture(page, 7, 3, 1, true);
+    const source = await regularFixture(page, 7, 3, 1, true);
     const before = await page.evaluate(
       (id) => ({
         history: history.length,
@@ -358,7 +358,7 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
       }),
       source.id
     );
-    await round111RightOnObject(page, source.id);
+    await rightOnObject(page, source.id);
     assert(
       (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (1 → 2)',
       'the command describes its current and next corona'
@@ -402,8 +402,8 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
       'one undo restores the source corona and style'
     );
 
-    const triangle = await round111PolygonTilingFixture(page, true);
-    await round111RightOnObject(page, triangle.regular);
+    const triangle = await polygonTilingFixture(page, true);
+    await rightOnObject(page, triangle.regular);
     await page.click('[data-ctx="add-corona"]');
     await page.waitForFunction(
       ({ triangle, regular }) =>
@@ -450,7 +450,7 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
       };
     });
     const oldSource = await page.evaluate((id) => JSON.stringify(objectById(id)), orbit.source);
-    await round111RightOnObject(page, orbit.child);
+    await rightOnObject(page, orbit.child);
     assert(
       (await page.locator('[data-ctx="add-corona"]').textContent()) === 'Add corona (2 → 3)',
       'right-clicking an orbit image reaches its corona controller'
@@ -494,7 +494,7 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
       HyperFig.render();
       window.round111OrdinaryPoint = p.id;
     });
-    await round111RightOnObject(page, await page.evaluate(() => round111OrdinaryPoint));
+    await rightOnObject(page, await page.evaluate(() => round111OrdinaryPoint));
     assert(
       (await page.locator('[data-ctx="add-corona"]').count()) === 0 &&
         (await page.locator('[data-ctx="remove-corona"]').count()) === 0,
@@ -507,7 +507,7 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
 });
 
 test('Round 111 corona limits and JSON terminology remain stable', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   try {
     for (const fixture of [
       {
@@ -523,9 +523,9 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
         limit: 'More than 20,000 polygons or 200,000 triangles; reduce Coronas.',
       },
     ]) {
-      const source = await round111RegularFixture(page, fixture.p, fixture.q, fixture.layers);
+      const source = await regularFixture(page, fixture.p, fixture.q, fixture.layers);
       const before = await page.evaluate(() => history.length);
-      await round111RightOnObject(page, source.id);
+      await rightOnObject(page, source.id);
       const add = page.locator('[data-ctx="add-corona"]');
       assert(await add.isDisabled(), 'an over-cap corona is disabled: ' + fixture.limit);
       const title = await add.getAttribute('title');
@@ -533,7 +533,7 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
       assert((await page.evaluate(() => history.length)) === before, 'the cap makes no history');
       await page.keyboard.press('Escape');
     }
-    const source = await round111RegularFixture(page, 7, 3, 1);
+    const source = await regularFixture(page, 7, 3, 1);
     const oldScene = await page.evaluate(() => saveText());
     await page.evaluate((text) => {
       HyperFigApp.loadScene(text);
@@ -590,7 +590,7 @@ test('Round 111 corona terminology leaves drawing layers alone', () => {
 });
 
 test('Round 111 context-menu opening never accelerates a right-button pan', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   const fire = async (type, x, y, button = 2) =>
     page.evaluate(
       ({ type, x, y, button }) => {
@@ -714,13 +714,13 @@ test('Round 112 only the active tool options render and GT layout is unchanged',
     },
     { unit: [574, 157.28125, 196, 29.546875], input: [590.15625, 157.28125, 179.84375, 29.546875] },
   ];
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage();
   const openOptions = async (name) => {
     await page.click(`[data-tool="${name}"]`);
     await page.waitForFunction((name) => tool === name, name);
     if ((await page.locator('#toolOptionsFold').getAttribute('aria-expanded')) !== 'true')
       await page.click('#toolOptionsFold');
-    await round104SettleView(page);
+    await settleView(page);
   };
   try {
     await page.setViewportSize({ width: 1024, height: 768 });

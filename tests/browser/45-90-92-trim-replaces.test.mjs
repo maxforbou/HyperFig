@@ -1,9 +1,9 @@
-import { C, H, assert, close, context, geo, launch, round104SettleView, spawnSync, test, testFile, waitAutosave } from '../lib/harness.mjs';
+import { C, H, assert, close, context, geo, launchPage, settleView, spawnSync, test, testFile, waitAutosave } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 90/92 trim replaces geodesics and arcs, hides dependent carriers and undoes once', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       const ids = await page.evaluate(() => {
@@ -208,7 +208,7 @@ test('Round 90/92 trim replaces geodesics and arcs, hides dependent carriers and
   });
 
 test('Round 89 angled rays respect CCW direction, clicked side and changes of base object', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const setup = await page.evaluate(() => {
@@ -299,7 +299,7 @@ test('Round 89 angled rays respect CCW direction, clicked side and changes of ba
   });
 
 test('Round 89 context menus offer Extend and only relevant actions', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       const ids = await page.evaluate(() => {
@@ -385,7 +385,7 @@ test('Round 89 context menus offer Extend and only relevant actions', async () =
   });
 
 test('Builder 2 Objects rows select and render the inspector without an exception', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.evaluate(() => {
@@ -418,7 +418,7 @@ test('Builder 2 Objects rows select and render the inspector without an exceptio
   });
 
 test('Builder 2 wrapped length labels avoid collisions and have an independent show switch', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       const ids = await page.evaluate(() => {
@@ -498,7 +498,7 @@ test('Builder 2 wrapped length labels avoid collisions and have an independent s
   });
 
 test('Round 88 Abandon and close preserve new drawing while clearing the old autosave', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
       for (const control of ['startNewAutosave', 'closeAutosaveBanner']) {
@@ -551,7 +551,7 @@ test('Round 88 Abandon and close preserve new drawing while clearing the old aut
   });
 
 test('Round 75 preset tilings are group-invariant and alignment repairs a misaligned stored scene', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const cfg of [
@@ -697,7 +697,7 @@ test('Round 75 preset tilings are group-invariant and alignment repairs a misali
   });
 
 test('Round 74 paper side numbering is editable without changing pairings and survives scene JSON', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
       for (const cfg of [
@@ -752,7 +752,7 @@ test('Round 74 paper side numbering is editable without changing pairings and su
           cfg.preset + ' paper numbering: ' + JSON.stringify(initial)
         );
         await page.click('[data-tab="group"]');
-        await round104SettleView(page);
+        await settleView(page);
         await page.selectOption('#domainPanelLabels', 'letters');
         await page.waitForFunction((expected) => {
           const o = HyperFig.state.objects[0];

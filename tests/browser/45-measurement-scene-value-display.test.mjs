@@ -1,9 +1,9 @@
-import { C, H, assert, close, geo, launch, path, root, round104SettleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, geo, launchPage, path, root, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('measurement and scene value display modes render exact or decimal values in every export', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const setup = await page.evaluate(() => {
         const fr = HyperFig,
@@ -113,7 +113,7 @@ test('measurement and scene value display modes render exact or decimal values i
   });
 
 test('Round 51 tooltips avoid controls and Ipe selection stays visible behind objects', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const clickAt = async (q, opts = {}) => page.mouse.click(q.x, q.y, opts);
     try {
       const delayed = await page.evaluate(() => {
@@ -392,7 +392,7 @@ test('Round 51 tooltips avoid controls and Ipe selection stays visible behind ob
   });
 
 test('Round 54 wheel scroll pans, Ctrl zooms at the cursor, and Recentre recovers clamped views', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.evaluate(() => fitView());
@@ -552,7 +552,7 @@ test('Round 54 wheel scroll pans, Ctrl zooms at the cursor, and Recentre recover
   });
 
 test('Round 55 construction hover is tool-filtered and snapped points stay constrained', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const refresh = async () => {
         await page.waitForTimeout(150);
@@ -702,7 +702,7 @@ test('Round 55 construction hover is tool-filtered and snapped points stay const
   });
 
 test('Round 108 measurement picks reset on tool, mode and scene changes', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const setup = await page.evaluate(() => {
         setTool('measure');
@@ -728,7 +728,7 @@ test('Round 108 measurement picks reset on tool, mode and scene changes', async 
           r = document.getElementById('canvas').getBoundingClientRect();
         return { id: nextA.id, x: r.left + p.x, y: r.top + p.y };
       });
-      await round104SettleView(page);
+      await settleView(page);
       await page.evaluate((id) => {
         const r = document.getElementById('canvas').getBoundingClientRect(),
           p = toScreen(resolve(id).point);

@@ -1,10 +1,10 @@
-import { C, H, ISO, assert, close, geo, path, root, round104SettleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { C, H, ISO, assert, close, geo, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
-import { round115Cursor, round115Measure, round115Pick, round115PreviewFixture } from './45-114-real-tiling-clicks.test.mjs';
+import { cursor, measure, pick, previewFixture } from './45-114-real-tiling-clicks.test.mjs';
 
 test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ anchors', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const paper = (id, model) =>
     page.evaluate(
       ({ id, model }) => {
@@ -113,7 +113,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
     await page.waitForFunction(() => window.HyperFig && HyperFig.state);
     if (model !== 'disk') await page.evaluate((m) => setModel(m), model);
     await page.evaluate(() => document.fonts.ready);
-    await round104SettleView(page);
+    await settleView(page);
     return page.evaluate(() => {
       const A = HyperFig.constructPoint(H.C(0.4, 0)),
         B = HyperFig.constructPoint(H.C(0, 0)),
@@ -125,7 +125,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
     });
   };
   const settleFixture = async (ids) => {
-    await round104SettleView(page);
+    await settleView(page);
     return ids;
   };
   const measureVertexCurves = async (ids) => {
@@ -142,7 +142,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const model of ['disk', 'halfplane', 'band', 'klein']) {
       let ids = await settleFixture(await fixture(model));
-      const three = await round115Measure(page, [ids.C, ids.B, ids.A]);
+      const three = await measure(page, [ids.C, ids.B, ids.A]);
       assert(
         JSON.stringify(three.parents) === JSON.stringify([ids.C, ids.B, ids.A]),
         model + ' real three-point selection order'
@@ -159,7 +159,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
       await page.evaluate((id) => {
         objectById(id).show = false;
       }, three.id);
-      const convexMeasurement = await round115Measure(page, [ids.A, ids.B, ids.C]);
+      const convexMeasurement = await measure(page, [ids.A, ids.B, ids.C]);
       const convex = await paper(convexMeasurement.id, model);
       close(convex.value, Math.PI / 2, 1e-10, model + ' convex value');
       assert(convex.anchor === 'west', model + ' convex anchor unchanged');
@@ -284,20 +284,20 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
 });
 
 test('Round 117 Point at distance uses the typed exact distance in its preview', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const ids = await round115PreviewFixture(page);
-    await round104SettleView(page);
+    const ids = await previewFixture(page);
+    await settleView(page);
     const before = await page.evaluate(() => ({
       objects: state.objects.length,
       history: history.length,
     }));
     await page.click('[data-tool="atDistance"]');
     await page.locator('#quantity').fill('acosh(2)');
-    const origin = await round115Pick(page, ids.point);
+    const origin = await pick(page, ids.point);
     await page.mouse.click(origin.x, origin.y);
-    await round115Cursor(page, ids.geo);
+    await cursor(page, ids.geo);
     await page.waitForSelector('[data-preview="atDistance"]', { state: 'attached' });
     const preview = await page.evaluate(({ point, geo }) => {
       const node = document.querySelector('[data-preview="atDistance"]'),
@@ -332,7 +332,7 @@ test('Round 117 Point at distance uses the typed exact distance in its preview',
 });
 
 test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a model switch', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const [name, mode] of [
@@ -343,21 +343,21 @@ test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a mod
     ]) {
       await page.reload();
       await page.waitForFunction(() => window.HyperFig && HyperFig.state);
-      const ids = await round115PreviewFixture(page);
-      await round104SettleView(page);
+      const ids = await previewFixture(page);
+      await settleView(page);
       const before = await page.evaluate(() => ({
         objects: state.objects.length,
         history: history.length,
       }));
       await page.click(`[data-tool="${name}"]`);
       if (name === 'hypercycle' || name === 'horocycle') await page.locator('#quantity').fill('');
-      const first = await round115Pick(
+      const first = await pick(
         page,
         name === 'hypercycle' ? ids.geo : name === 'horocycle' ? ids.ideal : ids.point
       );
       await page.mouse.click(first.x, first.y);
-      await round104SettleView(page);
-      await round115Cursor(page, name === 'geodesic' ? ids.nearA : ids.other);
+      await settleView(page);
+      await cursor(page, name === 'geodesic' ? ids.nearA : ids.other);
       await page.waitForFunction((mode) => {
         const node = document.querySelector(`[data-preview="${mode}"]`);
         return node && (mode === 'horocycle' || (node.getAttribute('d') || '').trim().length > 0);
@@ -395,14 +395,14 @@ export const ROUND118_KINDS = ['stick', 'flag', 'letterF', 'arrow'];
 
 export const ROUND118_MODELS = ['disk', 'halfplane', 'band', 'klein'];
 
-export async function round118CanvasPoint(page) {
+export async function canvasPointForModel(page) {
   return page.evaluate(() => {
     const r = document.getElementById('canvas').getBoundingClientRect();
     return { x: r.left + r.width * 0.45, y: r.top + r.height * 0.48 };
   });
 }
 
-export async function round118Begin(page, kind) {
+export async function beginFigure(page, kind) {
   await page.click('#menuBtn-insert');
   await page.click('#insertFigureMenu');
   await page.locator(`[data-insert-figure="${kind}"]`).click();
@@ -412,17 +412,17 @@ export async function round118Begin(page, kind) {
   await waitForInteraction(page);
 }
 
-export async function round118Place(page, kind, model = 'disk') {
+export async function placeFigure(page, kind, model = 'disk') {
   if (await page.evaluate((model) => state.view.model !== model, model)) {
     await page.click(`[data-model="${model}"]`);
-    await round104SettleView(page);
+    await settleView(page);
   }
   const before = await page.evaluate(() => ({
     objects: state.objects.length,
     history: history.length,
   }));
-  await round118Begin(page, kind);
-  const q = await round118CanvasPoint(page);
+  await beginFigure(page, kind);
+  const q = await canvasPointForModel(page);
   q.diskTarget = await page.evaluate((q) => {
     const r = document.getElementById('canvas').getBoundingClientRect();
     return fromScreen({ x: q.x - r.left, y: q.y - r.top });
@@ -435,7 +435,7 @@ export async function round118Place(page, kind, model = 'disk') {
   return { before, q };
 }
 
-export async function round118VerifyPlacement(page, kind, before, q) {
+export async function verifyPlacement(page, kind, before, q) {
   const result = await page.evaluate(
     ({ kind, q }) => {
       const groups = state.objects.filter((o) => o.figureKind === kind),
@@ -472,10 +472,10 @@ export async function round118VerifyPlacement(page, kind, before, q) {
 }
 
 test('Round 118 menus and all four figures place as one hidden-point group in four models', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await round104SettleView(page);
+    await settleView(page);
     assert(
       JSON.stringify(
         await page.locator('header [data-menu]').evaluateAll((b) => b.map((x) => x.dataset.menu))
@@ -509,7 +509,7 @@ test('Round 118 menus and all four figures place as one hidden-point group in fo
       ) === JSON.stringify({ objects: empty.objects, history: empty.history, ghost: false }),
       'Escape restores both original empty scene and history'
     );
-    const q = await round118CanvasPoint(page);
+    const q = await canvasPointForModel(page);
     await page.evaluate(
       ({ x, y }) =>
         openCanvasContextMenu({
@@ -534,8 +534,8 @@ test('Round 118 menus and all four figures place as one hidden-point group in fo
       if (kind === 'flag') await page.keyboard.press('Escape');
       let first = true;
       for (const model of ROUND118_MODELS) {
-        const { before, q } = await round118Place(page, kind, model);
-        const placed = await round118VerifyPlacement(page, kind, before, q);
+        const { before, q } = await placeFigure(page, kind, model);
+        const placed = await verifyPlacement(page, kind, before, q);
         assert(placed.model === model, `${kind}/${model} stays in its selected chart`);
         assert(placed.size === 0.5, `${kind}/${model} uses the default 0.5 hyperbolic size`);
         await page.click('#tab-group');
@@ -553,7 +553,7 @@ test('Round 118 menus and all four figures place as one hidden-point group in fo
           'placement Size hides again afterwards'
         );
         if (kind === 'stick' && model === 'disk' && first) {
-          await round118Begin(page, kind);
+          await beginFigure(page, kind);
           await page.locator('#figureSize').fill('0.75');
           await page.locator('#figureSize').press('Tab');
           await page.waitForFunction(
@@ -587,7 +587,7 @@ test('Round 118 menus and all four figures place as one hidden-point group in fo
 });
 
 test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every figure', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const kind of ROUND118_KINDS) {
@@ -596,9 +596,9 @@ test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every
         document.getElementById('newBtn').click();
       });
       const bundle = await (async () => {
-        const placed = await round118Place(page, kind);
+        const placed = await placeFigure(page, kind);
         const before = placed.before;
-        await round118VerifyPlacement(page, kind, before, placed.q);
+        await verifyPlacement(page, kind, before, placed.q);
         return page.evaluate((kind) => {
           const g = state.objects.find((o) => o.figureKind === kind);
           return {
@@ -676,11 +676,11 @@ test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every
 });
 
 test('Round 118 grouped reflection reverses orientation while rotation preserves exact congruence', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const kind of ROUND118_KINDS) {
-      await round118Place(page, kind);
+      await placeFigure(page, kind);
       const data = await page.evaluate((kind) => {
         const g = state.objects.find((o) => o.figureKind === kind),
           axisA = HyperFig.constructPoint(H.C(-0.6, 0)),
@@ -818,7 +818,7 @@ test('Round 118 grouped reflection reverses orientation while rotation preserves
 });
 
 test('Round 118b head scales with Size and contacts only the neck endpoint', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const radii = [];
@@ -827,8 +827,8 @@ test('Round 118b head scales with Size and contacts only the neck endpoint', asy
         window.confirm = () => true;
         document.getElementById('newBtn').click();
       });
-      await round118Begin(page, 'stick');
-      const q = await round118CanvasPoint(page);
+      await beginFigure(page, 'stick');
+      const q = await canvasPointForModel(page);
       await page.locator('#figureSize').fill(String(size));
       await page.waitForFunction(
         (n) => state.objects.filter((o) => o.figureKind === 'stick').at(-1)?.figureSize === n,
@@ -839,7 +839,7 @@ test('Round 118b head scales with Size and contacts only the neck endpoint', asy
       await waitForInteraction(page);
       await page.mouse.click(q.x, q.y);
       await page.waitForFunction(() => !figurePlacement);
-      await round104SettleView(page);
+      await settleView(page);
       const result = await page.evaluate(() => {
         const group = state.objects.find((o) => o.figureKind === 'stick'),
           head = state.objects.find((o) => o.type === 'circle'),

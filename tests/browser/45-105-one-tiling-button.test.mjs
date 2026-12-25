@@ -1,9 +1,9 @@
-import { round137UseCoronas } from '../lib/harness.mjs';
-import { C, H, ISO, assert, chromium, close, fs, html, iconData, launch, path, playwright, root, round104SettleView, spawnSync, test, testContext, testFile, throttleBrowserPage, waitForInteraction } from '../lib/harness.mjs';
+import { useCoronas } from '../lib/harness.mjs';
+import { C, H, ISO, assert, chromium, close, fs, html, iconData, launchPage, path, playwright, root, settleView, spawnSync, test, testContext, testFile, throttleBrowserPage, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test('Round 105 one Tiling button preserves both constructions and all legacy entry paths', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const metadata = await page.evaluate(
         (tessellationIcon) => ({
@@ -28,7 +28,7 @@ test('Round 105 one Tiling button preserves both constructions and all legacy en
       );
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.click('[data-tool="tiling"]');
-      await round137UseCoronas(page);
+      await useCoronas(page);
       for (const [id, value] of [
         ['tessP', '5'],
         ['tessQ', '4'],
@@ -38,7 +38,7 @@ test('Round 105 one Tiling button preserves both constructions and all legacy en
       await page.click('#tessPlaceCentre');
       await page.click('[data-tool="tiling"]');
       await page.click('#tilingTrianglesMode');
-      await round137UseCoronas(page, true);
+      await useCoronas(page, true);
       for (const [id, value] of [
         ['triP', '2'],
         ['triQ', '4'],
@@ -167,7 +167,7 @@ test('Round 105 one Tiling button preserves both constructions and all legacy en
         HyperFig.selected = new Set([o.id]);
         setTool('fundamental');
       }, legacyReflections.objects);
-      await round104SettleView(page);
+      await settleView(page);
       assert(
         (await page.locator('#domainPreset').inputValue()) === 'pq' &&
           (await page.locator('#domainPreset option[value="pq"]').count()) === 1,
@@ -180,14 +180,14 @@ test('Round 105 one Tiling button preserves both constructions and all legacy en
   });
 
 test('Round 105 Group type uses resolved generators and updates custom orientability', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.click('[data-tool="fundamental"]');
       await page.selectOption('#domainPreset', 'known');
       await page.selectOption('#knownFamily', 'triangleSurface');
       await page.selectOption('#triangleSurface', 'T2.1');
-      await round104SettleView(page);
+      await settleView(page);
       await page.locator('#canvas').click();
       await page.evaluate(() => {
         const bolza = HyperFig.state.objects[0];
@@ -314,7 +314,7 @@ test('Round 105 Group type uses resolved generators and updates custom orientabi
         setTool('fundamental');
       });
       await page.selectOption('#domainPreset', 'custom');
-      await round104SettleView(page);
+      await settleView(page);
       await page.locator('[data-glue-arrow="0"]').first().click();
       await page.waitForFunction(
         () => !HyperFig.state.objects.find((o) => o.preset === 'custom').sidePairs[0].reflected
@@ -421,7 +421,7 @@ test('Round 105 Group type uses resolved generators and updates custom orientabi
   });
 
 test('Round 102 scrollbars have no native appearance and flat track colour at all four pixels of both ends', async () => {
-    const { browser, page, errors } = await launch(),
+    const { browser, page, errors } = await launchPage(),
       probes = [];
     try {
       await fs.promises.mkdir(testFile('round102'), { recursive: true });
@@ -542,7 +542,7 @@ print(len(probes),'bar images passed both endpoint probes')`,
     }
   });
 
-export const round103RegularPolygon = async (page) => {
+export const regularPolygon = async (page) => {
     await page.click('[data-tool="polygon"]');
     await page.evaluate(() => setToolOptionsOpen(true));
     await page.click('#polygonRegularMode');
@@ -554,9 +554,9 @@ export const round103RegularPolygon = async (page) => {
   };
 
 test('Round 103 right-click opens a filled polygon context menu in the interior and on its edge', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
-      const polygon = await round103RegularPolygon(page);
+      const polygon = await regularPolygon(page);
       await page.click('[data-tool="select"]');
       const position = await page.evaluate((id) => {
         const r = resolve(id),
@@ -598,7 +598,7 @@ test('Round 103 right-click opens a filled polygon context menu in the interior 
   });
 
 test('Round 103 right-click never creates objects in any tool, including Polygon', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => TOOLS.map((entry) => entry[0]));
       for (const id of ids) {
@@ -630,9 +630,9 @@ test('Round 103 right-click never creates objects in any tool, including Polygon
   });
 
 test('Round 103 editable SVG preserves the scene and picture, rejects unsafe files and keeps Save format', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
-      await round103RegularPolygon(page);
+      await regularPolygon(page);
       await page.fill('#sceneName', 'Editable ]]> <script>window.__svgExecuted = true;</script>');
       await page.evaluate(() => {
         document.getElementById('sceneName').blur();
@@ -767,24 +767,4 @@ test('Round 103 editable SVG preserves the scene and picture, rejects unsafe fil
     }
   });
 
-export async function round107Launch() {
-  const { chromium } = await import(playwright),
-    browser = await chromium.launch({ args: ['--no-sandbox'] }),
-    page = await browser.newPage({ viewport: { width: 1024, height: 768 } }),
-    errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await throttleBrowserPage(page);
-  await page.goto('file://' + path.join(root, 'hyperfig.html'));
-  await page.waitForFunction(() => window.HyperFig && HyperFig.state);
-  await page.evaluate(() => HyperFig.syncUI());
-  await page.evaluate(() => document.fonts.ready);
-  // Keep pre-Round-120 fixtures on the old shown behaviour, without changing fresh defaults.
-  await page.evaluate(
-    (mode) => {
-      appSettings.helperPoints = mode;
-      HyperFig.syncUI();
-    },
-    String(testContext.getStore() || '').startsWith('Round 120') ? 'hidden' : 'shown'
-  );
-  return { browser, page, errors };
-}
+export { launchPage } from '../lib/harness.mjs';

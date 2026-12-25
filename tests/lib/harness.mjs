@@ -132,8 +132,10 @@ export function githubTestAnnotation(kind, title, message) {
   else console.log(line);
 }
 
-export function test(name, fn, timeoutMs = 300000) {
+export function test(name, fn, options = {}) {
   if (process.env.HF_TEST_FILTER && !name.includes(process.env.HF_TEST_FILTER)) return;
+  const timeoutMs = typeof options === 'number' ? options : (options.timeoutMs ?? 300000),
+    exclusive = typeof options === 'object' && options.exclusive === true;
   const run = () =>
     (async () => {
       let timer, watchdog;
@@ -161,7 +163,7 @@ export function test(name, fn, timeoutMs = 300000) {
         clearTimeout(timer);
       }
     })();
-  if (name.startsWith('Round 139c and 139e'))
+  if (exclusive)
     pendingTests.push(async () => {
       await Promise.all(pendingTests.splice(0).map((task) => task()));
       return run();
@@ -253,4 +255,4 @@ for (const [id, body] of Object.entries(iconData.buttons))
 
 export { fs, vm, path, os, createHash, pathToFileURL, spawnSync, fileURLToPath, AsyncLocalStorage, findInvalidInlineMath };
 export { assertSameLayers, assertUniqueTiles, assertVertexTouch, coronaOracle, eq, lorentzDot, lorentzEdgeNormal, lorentzLift, pilot2RegularCheck, sideMidpoint } from './oracles.mjs';
-export { chromium, launch, playwright, round137UseCoronas, round104SettleView, round104WaitForRender, throttleBrowserPage, waitAutosave, waitForInteraction, waitForPrompt, waitForState } from './browser.mjs';
+export { chromium, clickModel, launch, launchPage, playwright, useCoronas, settleView, waitForRender, throttleBrowserPage, waitAutosave, waitForInteraction, waitForPrompt, waitForState } from './browser.mjs';

@@ -930,4 +930,3 @@ if (latexCheck.status === 0)
 else console.log('ok - pdflatex unavailable; TikZ compilation skipped');
 
 export const M = (key) => vm.runInContext(key, context);
-

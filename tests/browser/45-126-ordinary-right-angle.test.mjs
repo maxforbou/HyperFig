@@ -1,16 +1,16 @@
-import { C, H, assert, close, fs, geo, path, root, round104SettleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { C, H, assert, close, fs, geo, path, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 126 ordinary right-angle marks, persistence and every export route', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       window.confirm = () => true;
     });
-    await round104SettleView(page);
+    await settleView(page);
     const click = async (z) => {
       const p = await page.evaluate((z) => {
         const p = toScreen(z),
@@ -33,7 +33,7 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
         measurement && selected.has(measurement.id) && document.getElementById('rightAngleMark')
       );
     });
-    await round104SettleView(page);
+    await settleView(page);
     assert(
       (await page.locator('#rightAngleMark').inputValue()) === 'square',
       'new angles default to square'
@@ -165,13 +165,13 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
 });
 
 test('Round 126 generalized-triangle markers survive inspector changes, undo and paper export', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       window.confirm = () => true;
     });
-    await round104SettleView(page);
+    await settleView(page);
     const all = await page.evaluate(() => {
       const plain = {
         III: [0.7, 0.8, 0.9],
@@ -464,8 +464,8 @@ ${minimalLatex.stderr}`
   }
 });
 
-export async function round126bCheck(scope) {
-  const { browser, page, errors } = await round107Launch();
+export async function checkRightAngleMarks(scope) {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const svgPage = await browser.newPage();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -524,7 +524,7 @@ export async function round126bCheck(scope) {
         },
         { name, cr, values }
       );
-      await round104SettleView(page);
+      await settleView(page);
       await waitForInteraction(page);
     }
     async function model(name) {
@@ -812,7 +812,7 @@ export async function round126bCheck(scope) {
     await place('IIU', exact[0][1].map(String), true);
     await page.click('[data-tool="select"]');
     await waitForInteraction(page);
-    await round104SettleView(page);
+    await settleView(page);
     await inspect(2, 'crossed group before dragging');
     const grab = await page.evaluate(() => {
       const part = state.objects.find(

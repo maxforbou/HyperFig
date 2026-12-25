@@ -1,8 +1,8 @@
-import { C, H, P, assert, close, fs, launch, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, P, assert, close, fs, launchPage, test, waitForInteraction } from '../lib/harness.mjs';
 import { M, compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('selection opens its own tab; the context strip shows the active tool only', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       // no active options with the select tool
       const start = await page.evaluate(() => ({
@@ -76,7 +76,7 @@ test('selection opens its own tab; the context strip shows the active tool only'
   });
 
 test('text objects: the tool creates LaTeX text, it pins and drags, and both exports carry it', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const external = [];
     try {
       await page.route(/^https?:\/\//, (r) => {
@@ -321,7 +321,7 @@ test('text objects: the tool creates LaTeX text, it pins and drags, and both exp
   });
 
 test('Klein paths and polygons meet their own vertices (model map applied once)', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -395,7 +395,7 @@ test('Klein paths and polygons meet their own vertices (model map applied once)'
   });
 
 test('the half-plane boundary really is the real axis (all points above it)', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -427,7 +427,7 @@ test('the half-plane boundary really is the real axis (all points above it)', as
   });
 
 test('polygon strokes, fills and exports share one sampled geodesic outline', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -478,7 +478,7 @@ test('polygon strokes, fills and exports share one sampled geodesic outline', as
   });
 
 test('panel tab labels fit in three compact rows with full names on hover', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const tabs = await page.evaluate(() =>
         [...document.querySelectorAll('.tabstrip .tab')].map((t) => ({
@@ -516,7 +516,7 @@ test('panel tab labels fit in three compact rows with full names on hover', asyn
   });
 
 test('TikZ keeps labels outside the clip scope and fills an area outline', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -568,7 +568,7 @@ test('TikZ keeps labels outside the clip scope and fills an area outline', async
   });
 
 test('TikZ emits every clipped geometry item before ending the scope', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -632,7 +632,7 @@ test('TikZ emits every clipped geometry item before ending the scope', async () 
   });
 
 test('three-layer {7,3} and (2,3,7) exact SVG/TikZ exports contain every tile and unique edge, stay small and compile', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       const regular = await page.evaluate(() => {
         const fr = window.HyperFig;
@@ -804,7 +804,7 @@ test('three-layer {7,3} and (2,3,7) exact SVG/TikZ exports contain every tile an
   });
 
 test('unordered triangle and polygon families match in both display and export modes', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       for (const [P, Q, R, triangles, polygons, sides] of [
         [2, 5, 4, 104, 13, 4],

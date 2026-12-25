@@ -1,8 +1,8 @@
-import { C, H, ISO, P, assert, close, fs, geo, path, round104SettleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { C, H, ISO, P, assert, close, fs, geo, path, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
 test('Round 107 direct trims use arbitrary curve points, retain styles and undo atomically', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickModel = async (z) => {
     const at = await page.evaluate((z) => {
       const p = toScreen(H.C(...z)),
@@ -43,7 +43,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
     await page.setViewportSize({ width: 1024, height: 768 });
     let ids = await reset(true);
     await page.evaluate((id) => beginTrim(id, true, []), ids.geo);
-    await round104SettleView(page);
+    await settleView(page);
     await clickModel([0.1, 0]);
     await clickModel([-0.15, 0]);
     let result = await page.evaluate(() => ({
@@ -86,7 +86,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
       openContextMenu(400, 400, ['o3']);
     });
     await page.locator('#contextMenu .ctx-item').filter({ hasText: 'Trim to segment…' }).click();
-    await round104SettleView(page);
+    await settleView(page);
     await clickModel([-0.25, 0]);
     await clickModel([0.05, 0]);
     assert(
@@ -178,7 +178,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
 });
 
 test('Round 107 trim accepts existing points in either order, including polygon vertices', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickModel = async (z) => {
     const at = await page.evaluate((z) => {
       const p = toScreen(H.C(...z)),
@@ -302,7 +302,7 @@ test('Round 107 trim accepts existing points in either order, including polygon 
 });
 
 test('Round 107 repeated and bulk polygon interior angles work with one-step undo', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickVertex = async (index) => {
     const point = await page.evaluate((index) => {
       const polygon = HyperFig.state.objects.find((o) => o.type === 'polygon'),
@@ -392,7 +392,7 @@ test('Round 107 repeated and bulk polygon interior angles work with one-step und
 });
 
 test('Round 107 compact strips, SVG margin precision and list-icon accessibility', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1024, height: 768 });
     for (const model of ['disk', 'klein']) {
@@ -539,7 +539,7 @@ test('Round 107 compact strips, SVG margin precision and list-icon accessibility
 });
 
 test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidelity', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const absolute = async (z) =>
     page.evaluate((z) => {
       const p = toScreen(H.C(...z)),
@@ -657,7 +657,7 @@ test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidel
 });
 
 test('Round 109 right-click places the last free-polygon vertex and closes', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const screen = async (z) =>
     page.evaluate((z) => {
       const r = document.getElementById('canvas').getBoundingClientRect(),

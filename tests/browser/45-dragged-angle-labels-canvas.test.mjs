@@ -1,10 +1,10 @@
-import { C, H, assert, close, fs, geo, launch, path, round104SettleView, spawnSync, test, testFile } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, geo, launchPage, path, settleView, spawnSync, test, testFile } from '../lib/harness.mjs';
 import { assertNoNodeFrames, compileTikZ, latexCheck, nodeStyleText, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { buildRound8Scene } from '../node/05-measurements-names-exact-values.test.mjs';
 
 test('dragged angle labels keep canvas-relative positions in natural and cropped 8cm PDFs', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const words = (name) => {
       const xml = spawnSync('pdftotext', ['-bbox', testFile(name + '.pdf'), '-'], {
         encoding: 'utf8',
@@ -205,7 +205,7 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
   });
 
 test('dragged angle labels follow the vertex and arc bisector after figure edits', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     const words = (name) => {
       const xml = spawnSync('pdftotext', ['-bbox', testFile(name + '.pdf'), '-'], {
         encoding: 'utf8',
@@ -280,7 +280,7 @@ test('dragged angle labels follow the vertex and arc bisector after figure edits
         return window.__round33;
       });
       const capture = async () => {
-        await round104SettleView(page);
+        await settleView(page);
         return page.evaluate(() => {
           const fr = window.HyperFig,
             H = window.HyperGeometry,
@@ -450,7 +450,7 @@ test('dragged angle labels follow the vertex and arc bisector after figure edits
   });
 
 test('point drags do not select measurement labels, while inline text inputs stay selectable', async () => {
-    const { browser, page, errors } = await launch();
+    const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => {
         const fr = window.HyperFig,
@@ -544,7 +544,7 @@ for (const name of [
     'right-click ▸ Dash ▸ dotted on a geodesic shows in SVG and TikZ, and undo restores it',
   ]) {
     test(name, async () => {
-      const { browser, page, errors } = await launch();
+      const { browser, page, errors } = await launchPage();
       try {
         const ids = await scene(page);
         if (/^switching/.test(name)) {
@@ -652,7 +652,7 @@ for (const name of [
               JSON.stringify(both)
           );
         } else {
-          await round104SettleView(page);
+          await settleView(page);
           const pt = await page.evaluate(
             ({ ids }) => {
               const fr = window.HyperFig,
@@ -751,7 +751,7 @@ for (const name of [
   }
 
 test('the TikZ export of a real scene (points, labels, geodesic, circle, override) compiles and is disk-sized', async () => {
-    const { browser, page } = await launch();
+    const { browser, page } = await launchPage();
     try {
       await buildRound8Scene(page);
       const tex = await page.evaluate(() => window.HyperFig.exportTikZ());
@@ -806,7 +806,7 @@ test('the TikZ export of a real scene (points, labels, geodesic, circle, overrid
   });
 
 test('right-click on a long geodesic between two sample vertices opens its menu', async () => {
-    const { browser, page } = await launch();
+    const { browser, page } = await launchPage();
     try {
       const info = await page.evaluate(() => {
         const fr = window.HyperFig;

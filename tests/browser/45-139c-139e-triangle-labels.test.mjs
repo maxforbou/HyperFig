@@ -1,9 +1,9 @@
 import { C, H, assert, close, fs, githubTestAnnotation, path, spawnSync, test, testDirectory, testFile } from '../lib/harness.mjs';
-import { round107Launch } from './45-105-one-tiling-button.test.mjs';
+import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test('Round 139c and 139e triangle labels plus Round 140 real-size screen and paper placements', async () => {
-  const { browser, page, errors } = await round107Launch();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const artefactDirectory =
     process.env.HF_ROUND139E_ARTIFACTS ||
     process.env.HF_ROUND139C_ARTIFACTS ||
