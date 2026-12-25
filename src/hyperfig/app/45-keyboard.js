@@ -41,7 +41,12 @@ function bindKeyboard() {
       return;
     }
     if (nudgeKeyEvent(e)) return;
-    if (!(e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyN') {
+    if (
+      !(e.ctrlKey || e.metaKey) &&
+      e.altKey &&
+      e.code === 'KeyN' &&
+      (!nudgeKeyboardWidget(e.target) || e.target.closest('[role="tablist"]'))
+    ) {
       e.preventDefault();
       $('newBtn').click();
       return;
@@ -124,11 +129,6 @@ function bindKeyboard() {
     if (mod && k === 'o') {
       e.preventDefault();
       $('openBtn').click();
-      return;
-    }
-    if (!mod && e.altKey && e.code === 'KeyN') {
-      e.preventDefault();
-      $('newBtn').click();
       return;
     }
     if (mod && k === 'p') {

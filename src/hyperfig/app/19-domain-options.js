@@ -115,6 +115,7 @@ function triangleActionsFor(o) {
 function triangleAlias(preset, genus) {
   if (preset === 'picard') return 'T3.3';
   if (preset === 'bring') return 'T4.2';
+  // Wiman II uses its regular-domain preset, not a triangle-surface alias.
   if (preset !== 'wiman1' || genus > 7) return null;
   return wimanSurface(preset, genus)?.label || null;
 }
