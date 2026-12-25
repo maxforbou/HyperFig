@@ -7,7 +7,7 @@ import { canvasPointForFigure } from './45-118b-letter-f-has.test.mjs';
 import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 122 Objects disclosures toggle by click, Enter and Space and reset with the scene', async () => {
+test("Objects disclosures toggle by click, Enter and Space and reset with the scene", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -51,7 +51,7 @@ test('Round 122 Objects disclosures toggle by click, Enter and Space and reset w
   }
 });
 
-test('Round 122 polygon angle rows identify vertices and highlight the chosen vertex', async () => {
+test("polygon angle rows identify vertices and highlight the chosen vertex", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -192,7 +192,7 @@ test('Round 122 polygon angle rows identify vertices and highlight the chosen ve
   }
 });
 
-test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
+test("Ctrl+P prints only the figure on one A4 page", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.addInitScript(() => {
@@ -307,7 +307,7 @@ test('Round 122 Ctrl+P prints only the figure on one A4 page', async () => {
   }
 });
 
-test('Round 122b grouped Reflect Rotate and Translate previews draw every member on one mouse move', async () => {
+test("grouped Reflect Rotate and Translate previews draw every member on one mouse move", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -465,7 +465,7 @@ export async function angleFixture(page) {
   );
 }
 
-test('Round 122b unnamed annotation values never acquire a dangling equals in any export', async () => {
+test("unnamed annotation values never acquire a dangling equals in any export", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await angleFixture(page);
@@ -659,7 +659,7 @@ export function colourPixels(file) {
   return JSON.parse(stats.stdout);
 }
 
-test('Round 124 circle radius and formula validation protects inputs and every exporter', async () => {
+test("circle radius and formula validation protects inputs and every exporter", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {

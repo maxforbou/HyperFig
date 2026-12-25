@@ -149,7 +149,7 @@ test('TikZ export contains preamble and all semantic object macros', () => {
   fs.writeFileSync(testFile('hyperfig-export.tex'), tex);
 });
 
-test('Round 106 named coordinates are shared and emitted with semantic macros', () => {
+test("named coordinates are shared and emitted with semantic macros", () => {
   const ref = (id, label, x, y) => ({ id, label, point: C(x, y) }),
     a = ref('o1', 'A', 0.1, 0.1),
     b = ref('o2', '$P_2$', 0.3, 0.2),
@@ -241,7 +241,7 @@ test('Round 106 named coordinates are shared and emitted with semantic macros', 
   );
 });
 
-test('Round 106 readable paths stay within four decimals and one operation per line', () => {
+test("readable paths stay within four decimals and one operation per line", () => {
   const tile = {
       id: 'o12-triangle-0',
       kind: 'tilePolygon',
@@ -274,7 +274,7 @@ test('Round 106 readable paths stay within four decimals and one operation per l
   }
 });
 
-test('Round 106 resolved clipped curves close their scope', () => {
+test("resolved clipped curves close their scope", () => {
   const a = { id: 'a', label: 'A', point: C(-0.4, 0.2) },
     b = { id: 'b', label: 'B', point: C(0.35, -0.25) },
     tex = context.tikzDocument([

@@ -1,7 +1,7 @@
 import { C, H, ISO, P, assert, close, fs, geo, path, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
-test('Round 107 direct trims use arbitrary curve points, retain styles and undo atomically', async () => {
+test("direct trims use arbitrary curve points, retain styles and undo atomically", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickModel = async (z) => {
     const at = await page.evaluate((z) => {
@@ -177,7 +177,7 @@ test('Round 107 direct trims use arbitrary curve points, retain styles and undo 
   }
 });
 
-test('Round 107 trim accepts existing points in either order, including polygon vertices', async () => {
+test("trim accepts existing points in either order, including polygon vertices", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickModel = async (z) => {
     const at = await page.evaluate((z) => {
@@ -301,7 +301,7 @@ test('Round 107 trim accepts existing points in either order, including polygon 
   }
 });
 
-test('Round 107 repeated and bulk polygon interior angles work with one-step undo', async () => {
+test("repeated and bulk polygon interior angles work with one-step undo", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickVertex = async (index) => {
     const point = await page.evaluate((index) => {
@@ -391,7 +391,7 @@ test('Round 107 repeated and bulk polygon interior angles work with one-step und
   }
 });
 
-test('Round 107 compact strips, SVG margin precision and list-icon accessibility', async () => {
+test("compact strips, SVG margin precision and list-icon accessibility", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -538,7 +538,7 @@ test('Round 107 compact strips, SVG margin precision and list-icon accessibility
   }
 });
 
-test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidelity', async () => {
+test("band/half-plane boundaries, wheel direction and move-plane fidelity", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const absolute = async (z) =>
     page.evaluate((z) => {
@@ -656,7 +656,7 @@ test('Round 107 band/half-plane boundaries, wheel direction and move-plane fidel
   }
 });
 
-test('Round 109 right-click places the last free-polygon vertex and closes', async () => {
+test("right-click places the last free-polygon vertex and closes", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const screen = async (z) =>
     page.evaluate((z) => {

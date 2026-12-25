@@ -207,7 +207,7 @@ test('Round 90/92 trim replaces geodesics and arcs, hides dependent carriers and
     }
   });
 
-test('Round 89 angled rays respect CCW direction, clicked side and changes of base object', async () => {
+test("angled rays respect CCW direction, clicked side and changes of base object", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -298,7 +298,7 @@ test('Round 89 angled rays respect CCW direction, clicked side and changes of ba
     }
   });
 
-test('Round 89 context menus offer Extend and only relevant actions', async () => {
+test("context menus offer Extend and only relevant actions", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -497,7 +497,7 @@ test('Builder 2 wrapped length labels avoid collisions and have an independent s
     }
   });
 
-test('Round 88 Abandon and close preserve new drawing while clearing the old autosave', async () => {
+test("Abandon and close preserve new drawing while clearing the old autosave", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -550,7 +550,7 @@ test('Round 88 Abandon and close preserve new drawing while clearing the old aut
     }
   });
 
-test('Round 75 preset tilings are group-invariant and alignment repairs a misaligned stored scene', async () => {
+test("preset tilings are group-invariant and alignment repairs a misaligned stored scene", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -696,7 +696,7 @@ test('Round 75 preset tilings are group-invariant and alignment repairs a misali
     }
   });
 
-test('Round 74 paper side numbering is editable without changing pairings and survives scene JSON', async () => {
+test("paper side numbering is editable without changing pairings and survives scene JSON", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -846,7 +846,7 @@ test('Round 74 paper side numbering is editable without changing pairings and su
     }
   });
 
-test('Round 93 custom LaTeX packages and macros reach every TikZ route and compile', () => {
+test("custom LaTeX packages and macros reach every TikZ route and compile", () => {
     const latex = {
       preamble: '\\usepackage{amssymb}',
       macros: '\\newcommand{\\Lsys}{L_{\\mathrm{sys}}}',

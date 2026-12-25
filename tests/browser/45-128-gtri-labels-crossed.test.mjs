@@ -8,7 +8,7 @@ import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
 import { clickObjectAtIndex, objectPointAtIndex } from './45-120-helper-geodesics-select.test.mjs';
 import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 
-test('Round 128 GTRI labels and crossed fills agree on screen and in every export model', async () => {
+test("GTRI labels and crossed fills agree on screen and in every export model", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const result = await page.evaluate(async () => {
@@ -315,7 +315,7 @@ test('Round 128 GTRI labels and crossed fills agree on screen and in every expor
   }
 }, 600000);
 
-test('Round 128 real label dragging survives solve and keeps centre-anchored exports', async () => {
+test("real label dragging survives solve and keeps centre-anchored exports", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -404,7 +404,7 @@ test('Round 128 real label dragging survives solve and keeps centre-anchored exp
   }
 });
 
-test('Round 128b TikZ centres match canvas and crossed fills match plain pixels', async () => {
+test("TikZ centres match canvas and crossed fills match plain pixels", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const cases = [
@@ -658,12 +658,12 @@ for (const [scope, name] of [
   ['interaction', 'target persistence, fallback, dragging, undo and visibility'],
 ])
   test(
-    `Round 126b ${name}`,
+    `Right-angle mark export and controls (${name})`,
     () => checkRightAngleMarks(scope),
     name.startsWith('counterexample') ? 1200000 : 600000
   );
 
-test('Round 129 real pointer drags move tiling parents and whole stick figures only', async () => {
+test("real pointer drags move tiling parents and whole stick figures only", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

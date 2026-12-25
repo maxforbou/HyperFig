@@ -2,7 +2,7 @@ import { clickModel } from '../lib/harness.mjs';
 import { C, H, ISO, assert, close, geo, path, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
-test('Round 109 Backspace removes a pending vertex without losing polygon history', async () => {
+test("Backspace removes a pending vertex without losing polygon history", async () => {
   const { browser, page, errors } = await launchPage();
   const triangle = [
     [-0.45, -0.25],
@@ -171,7 +171,7 @@ test('Round 109 Backspace removes a pending vertex without losing polygon histor
   }
 });
 
-test('Round 109 Backspace preserves committed edits after polygon vertices', async () => {
+test("Backspace preserves committed edits after polygon vertices", async () => {
   const { browser, page, errors } = await launchPage();
   const clickModel = async (z, button = 'left') => {
     const p = await page.evaluate((z) => {
@@ -266,7 +266,7 @@ test('Round 109 Backspace preserves committed edits after polygon vertices', asy
   }
 });
 
-test('Round 109 Backspace keeps edit identity when history is capped', async () => {
+test("Backspace keeps edit identity when history is capped", async () => {
   const { browser, page, errors } = await launchPage();
   const clickModel = async (z) => {
     const q = await page.evaluate((z) => {
@@ -456,7 +456,7 @@ export function pointError(page, ids, expected) {
   );
 }
 
-test('Round 110 Shift+C recentres at the pointer and keeps construction state', async () => {
+test("Shift+C recentres at the pointer and keeps construction state", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     await resetTriangleTool(page);
@@ -573,7 +573,7 @@ test('Round 110 Shift+C recentres at the pointer and keeps construction state', 
   }
 });
 
-test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', async () => {
+test("CTRL/Cmd+V places a ghost at the pointer and commits once", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     await resetTriangleTool(page);
@@ -727,7 +727,7 @@ test('Round 110 CTRL/Cmd+V places a ghost at the pointer and commits once', asyn
   }
 });
 
-test('Round 110 paste respects view motion and ideal points', async () => {
+test("paste respects view motion and ideal points", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     await resetTriangleTool(page);
@@ -786,7 +786,7 @@ test('Round 110 paste respects view motion and ideal points', async () => {
   }
 });
 
-test('Round 110 Shift+C preserves Backspace history and view motion', async () => {
+test("Shift+C preserves Backspace history and view motion", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     await resetTriangleTool(page);
@@ -821,7 +821,7 @@ test('Round 110 Shift+C preserves Backspace history and view motion', async () =
   }
 });
 
-test('Round 110 Move plane exits replace only their own status message', async () => {
+test("Move plane exits replace only their own status message", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     const turnOn = async () => {

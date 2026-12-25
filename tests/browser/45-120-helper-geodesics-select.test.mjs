@@ -4,7 +4,7 @@ import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 120 helper geodesics select, hover, drag, reveal and respect shown', async () => {
+test("helper geodesics select, hover, drag, reveal and respect shown", async () => {
   const { browser, page, errors } = await launchWithHiddenPointsCheck();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -249,7 +249,7 @@ test('Round 120 helper geodesics select, hover, drag, reveal and respect shown',
   }
 });
 
-test('Round 120 circle helpers are hidden until selection and export cleanly', async () => {
+test("circle helpers are hidden until selection and export cleanly", async () => {
   const { browser, page, errors } = await launchWithHiddenPointsCheck();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -622,7 +622,7 @@ export async function transformAndCheck(page, fixture, mode) {
 }
 
 for (const model of ['disk', 'klein'])
-  test(`Round 122 all figure and ordinary-group transforms retain every member in ${model}`, async () => {
+  test(`all figure and ordinary-group transforms retain every member in ${model}`, async () => {
     const { browser: initialBrowser, page: firstPage, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
     let browser = initialBrowser,
       page = firstPage;
@@ -712,7 +712,7 @@ export async function assertNoPreview(page) {
   );
 }
 
-test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previews stay ephemeral', async () => {
+test("midpoint, Reflect, Rotate, Translate and Point at distance previews stay ephemeral", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -828,7 +828,7 @@ test('Round 122 midpoint, Reflect, Rotate, Translate and Point at distance previ
   }
 });
 
-test('Round 122 Reflect creator accepts all four reported HFR.11 axis routes', async () => {
+test("Reflect creator accepts all four reported HFR.11 axis routes", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -3,7 +3,7 @@ import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { cursor, measure, pick, previewFixture } from './45-114-real-tiling-clicks.test.mjs';
 
-test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ anchors', async () => {
+test("reflex labels use the sector bisector and outward canvas/TikZ anchors", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const paper = (id, model) =>
     page.evaluate(
@@ -283,7 +283,7 @@ test('Round 116 reflex labels use the sector bisector and outward canvas/TikZ an
   }
 });
 
-test('Round 117 Point at distance uses the typed exact distance in its preview', async () => {
+test("Point at distance uses the typed exact distance in its preview", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -331,7 +331,7 @@ test('Round 117 Point at distance uses the typed exact distance in its preview',
   }
 });
 
-test('Round 117 Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a model switch', async () => {
+test("Geodesic, Circle, Hypercycle and Horocycle ghosts clear on a model switch", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -471,7 +471,7 @@ export async function verifyPlacement(page, kind, before, q) {
   return result;
 }
 
-test('Round 118 menus and all four figures place as one hidden-point group in four models', async () => {
+test("menus and all four figures place as one hidden-point group in four models", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -586,7 +586,7 @@ test('Round 118 menus and all four figures place as one hidden-point group in fo
   }
 });
 
-test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every figure', async () => {
+test("JSON, editable SVG, light fills and compiled TikZ preserve every figure", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -675,7 +675,7 @@ test('Round 118 JSON, editable SVG, light fills and compiled TikZ preserve every
   }
 });
 
-test('Round 118 grouped reflection reverses orientation while rotation preserves exact congruence', async () => {
+test("grouped reflection reverses orientation while rotation preserves exact congruence", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -817,7 +817,7 @@ test('Round 118 grouped reflection reverses orientation while rotation preserves
   }
 });
 
-test('Round 118b head scales with Size and contacts only the neck endpoint', async () => {
+test("head scales with Size and contacts only the neck endpoint", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

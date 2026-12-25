@@ -4,7 +4,7 @@ import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 118b Letter F has a vertical stem and a shorter interior horizontal crossbar', async () => {
+test("Letter F has a vertical stem and a shorter interior horizontal crossbar", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -81,7 +81,7 @@ export async function objectPointForFigure(page, id, pointIndex = 0) {
   );
 }
 
-test('Round 119 Objects uses remaining panel height with 30 objects', async () => {
+test("Objects uses remaining panel height with 30 objects", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -134,7 +134,7 @@ test('Round 119 Objects uses remaining panel height with 30 objects', async () =
   }
 });
 
-test('Round 119 frozen circle centre and segment endpoint stay native and undoable', async () => {
+test("frozen circle centre and segment endpoint stay native and undoable", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -397,7 +397,7 @@ test('Round 119 frozen circle centre and segment endpoint stay native and undoab
   }
 });
 
-test('Round 119 frozen geodesic and polygon data survive point deletion', async () => {
+test("frozen geodesic and polygon data survive point deletion", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const result = await page.evaluate(() => {
@@ -470,7 +470,7 @@ test('Round 119 frozen geodesic and polygon data survive point deletion', async 
   }
 });
 
-test('Round 119 real stick-figure point editing has hidden exports and exact reflections', async () => {
+test("real stick-figure point editing has hidden exports and exact reflections", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

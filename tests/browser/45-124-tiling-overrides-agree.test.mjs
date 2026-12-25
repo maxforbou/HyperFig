@@ -7,7 +7,7 @@ import { scene } from './45-header-menus-are-hit.test.mjs';
 import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
 import { clickModel, clickObjectAtIndex } from './45-120-helper-geodesics-select.test.mjs';
 
-test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and TikZ', async () => {
+test("tiling overrides agree on canvas, SVG, editable SVG, PNG and TikZ", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -149,7 +149,7 @@ test('Round 124 tiling overrides agree on canvas, SVG, editable SVG, PNG and Tik
   }
 });
 
-test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and row changes', async () => {
+test("ideal and mixed polygon angle names follow true vertex IDs and row changes", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
@@ -227,7 +227,7 @@ test('Round 124 ideal and mixed polygon angle names follow true vertex IDs and r
   }
 });
 
-test('Round 124 helper-only autosave does not offer empty restoration', async () => {
+test("helper-only autosave does not offer empty restoration", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
@@ -259,7 +259,7 @@ test('Round 124 helper-only autosave does not offer empty restoration', async ()
   }
 });
 
-test('Round 124 generated documentation has no placeholders and rejects injected ones', async () => {
+test("generated documentation has no placeholders and rejects injected ones", async () => {
   const committed = fs.readFileSync(path.join(root, 'docs.html'), 'utf8'),
     readable = committed
       .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
@@ -320,7 +320,7 @@ test('Round 124 generated documentation has no placeholders and rejects injected
   );
 });
 
-test('Round 124 finite horocycle label follows its point in all four models', async () => {
+test("finite horocycle label follows its point in all four models", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -354,7 +354,7 @@ test('Round 124 finite horocycle label follows its point in all four models', as
   }
 });
 
-test('Round 124 HyperTrig direct Gram construction supplies identities', async () => {
+test("HyperTrig direct Gram construction supplies identities", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.goto('file://' + path.join(root, 'hypertrig.html'));
@@ -380,7 +380,7 @@ test('Round 124 HyperTrig direct Gram construction supplies identities', async (
   }
 });
 
-test('Round 124 transformed-copy names are live panel-only descriptions', async () => {
+test("transformed-copy names are live panel-only descriptions", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -653,7 +653,7 @@ test('Round 124 transformed-copy names are live panel-only descriptions', async 
   }
 });
 
-test('Round 125 copy-name fallbacks never show internal identifiers', async () => {
+test("copy-name fallbacks never show internal identifiers", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

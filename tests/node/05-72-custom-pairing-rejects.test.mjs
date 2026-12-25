@@ -1,6 +1,6 @@
 import { C, DOMAIN, H, assert, test } from '../lib/harness.mjs';
 
-test('Round 72 custom pairing rejects unequal sides with both hyperbolic measurements', () => {
+test("custom pairing rejects unequal sides with both hyperbolic measurements", () => {
   const polygon = [
       [-0.4, -0.2],
       [0.5, -0.2],

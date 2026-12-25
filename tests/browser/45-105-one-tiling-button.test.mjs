@@ -2,7 +2,7 @@ import { useCoronas } from '../lib/harness.mjs';
 import { C, H, ISO, assert, chromium, close, fs, html, iconData, launchPage, path, playwright, root, settleView, spawnSync, test, testContext, testFile, throttleBrowserPage, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 105 one Tiling button preserves both constructions and all legacy entry paths', async () => {
+test("one Tiling button preserves both constructions and all legacy entry paths", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const metadata = await page.evaluate(
@@ -179,7 +179,7 @@ test('Round 105 one Tiling button preserves both constructions and all legacy en
     }
   });
 
-test('Round 105 Group type uses resolved generators and updates custom orientability', async () => {
+test("Group type uses resolved generators and updates custom orientability", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -420,7 +420,7 @@ test('Round 105 Group type uses resolved generators and updates custom orientabi
     }
   });
 
-test('Round 102 scrollbars have no native appearance and flat track colour at all four pixels of both ends', async () => {
+test("scrollbars have no native appearance and flat track colour at all four pixels of both ends", async () => {
     const { browser, page, errors } = await launchPage(),
       probes = [];
     try {
@@ -553,7 +553,7 @@ export const regularPolygon = async (page) => {
     return page.evaluate(() => HyperFig.state.objects.find((o) => o.type === 'polygon').id);
   };
 
-test('Round 103 right-click opens a filled polygon context menu in the interior and on its edge', async () => {
+test("right-click opens a filled polygon context menu in the interior and on its edge", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const polygon = await regularPolygon(page);
@@ -597,7 +597,7 @@ test('Round 103 right-click opens a filled polygon context menu in the interior 
     }
   });
 
-test('Round 103 right-click never creates objects in any tool, including Polygon', async () => {
+test("right-click never creates objects in any tool, including Polygon", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => TOOLS.map((entry) => entry[0]));
@@ -629,7 +629,7 @@ test('Round 103 right-click never creates objects in any tool, including Polygon
     }
   });
 
-test('Round 103 editable SVG preserves the scene and picture, rejects unsafe files and keeps Save format', async () => {
+test("editable SVG preserves the scene and picture, rejects unsafe files and keeps Save format", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await regularPolygon(page);

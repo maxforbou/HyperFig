@@ -2,7 +2,7 @@ import { C, DOMAIN, H, ISO, assert, close, fs, geo, launchPage, path, settleView
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 72 saved-isometry generators include inverses and legacy fundamental scenes stay reflection groups', async () => {
+test("saved-isometry generators include inverses and legacy fundamental scenes stay reflection groups", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -98,7 +98,7 @@ test('Round 72 saved-isometry generators include inverses and legacy fundamental
     }
   });
 
-test('Round 72 inspector propagation, small-tile suppression and all arrow labels compile', async () => {
+test("inspector propagation, small-tile suppression and all arrow labels compile", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -228,7 +228,7 @@ test('Round 72 inspector propagation, small-tile suppression and all arrow label
     }
   });
 
-test('Round 75 aligned domain filling stops at the first empty layer and exports exact clipped arcs', async () => {
+test("aligned domain filling stops at the first empty layer and exports exact clipped arcs", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -511,7 +511,7 @@ test('Round 75 aligned domain filling stops at the first empty layer and exports
     }
   });
 
-test('Round 76 diameter intersections return the root on the finite side and Klein has a top side', () => {
+test("diameter intersections return the root on the finite side and Klein has a top side", () => {
     for (const p of ['klein', 'bolza']) {
       const d = DOMAIN.preset(p);
       assert(
@@ -554,7 +554,7 @@ test('Round 76 diameter intersections return the root on the finite side and Kle
     );
   });
 
-test('Round 76 paper curves close with exact piece and trace lengths and save every link', async () => {
+test("paper curves close with exact piece and trace lengths and save every link", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -728,7 +728,7 @@ test('Round 76 paper curves close with exact piece and trace lengths and save ev
     }
   });
 
-test('Round 76 menu wrapping, cap and vertex diagnostics, axis words and linked group orbits work', async () => {
+test("menu wrapping, cap and vertex diagnostics, axis words and linked group orbits work", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });

@@ -4,7 +4,7 @@ import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mj
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { clickModel } from './45-120-helper-geodesics-select.test.mjs';
 
-test('Round 145 exact-tangent ring labels preserve fced269 layouts and backgrounds', async () => {
+test("exact-tangent ring labels preserve fced269 layouts and backgrounds", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } }),
     // Round 145 exact carrier tangents refine angle positions without changing the fced269 layout.
     expected = {
@@ -248,7 +248,7 @@ test('rendered TikZ geometry matches main in all four models', () => {
   );
 });
 
-test('Round 150b legacy grid fields load without snapping or persistence', async () => {
+test("legacy grid fields load without snapping or persistence", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('#tab-settings');
@@ -304,7 +304,7 @@ test('Round 150b legacy grid fields load without snapping or persistence', async
   }
 });
 
-test('Round 150 SVG white background is exact, editable and persistent without changing defaults', async () => {
+test("SVG white background is exact, editable and persistent without changing defaults", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -478,7 +478,7 @@ test('Round 150 SVG white background is exact, editable and persistent without c
   }
 });
 
-test('Round 148 exported SVG resolves all CSS colours in every model, preset and theme', async () => {
+test("exported SVG resolves all CSS colours in every model, preset and theme", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     let cases = 0;
@@ -554,7 +554,7 @@ test('Round 148 exported SVG resolves all CSS colours in every model, preset and
   }
 });
 
-test('Round 147 isometries: fixed points, glide data, composition and stable matrices', async () => {
+test("isometries: fixed points, glide data, composition and stable matrices", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -710,7 +710,7 @@ test('Round 147 isometries: fixed points, glide data, composition and stable mat
   }
 });
 
-test('Round 147 exact constructions, transformed axes and curve snapping', async () => {
+test("exact constructions, transformed axes and curve snapping", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {

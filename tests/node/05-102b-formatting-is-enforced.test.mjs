@@ -1,7 +1,7 @@
 import { eq } from '../lib/harness.mjs';
 import { C, GRID, H, ISO, P, assert, assertSameLayers, assertUniqueTiles, assertVertexTouch, close, context, coronaOracle, fs, geo, html, path, pilot2RegularCheck, root, sideMidpoint, spawnSync, test, testFile, vm } from '../lib/harness.mjs';
 
-test('Round 102b formatting is enforced', () => {
+test("formatting is enforced", () => {
   const npm = fs.existsSync(testFile('node', 'bin', 'npm'))
     ? testFile('node', 'bin', 'npm')
     : 'npm';
@@ -29,7 +29,7 @@ test('Round 102b formatting is enforced', () => {
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });
 
-test('Round 151 budgets and duplicate declarations are enforced', () => {
+test("budgets and duplicate declarations are enforced", () => {
   const result = spawnSync(process.execPath, ['scripts/check-budgets.mjs'], {
     cwd: root,
     encoding: 'utf8',
@@ -38,7 +38,7 @@ test('Round 151 budgets and duplicate declarations are enforced', () => {
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });
 
-test('Round 101 source assembly is deterministic, syntax-valid and checked without writes', () => {
+test("source assembly is deterministic, syntax-valid and checked without writes", () => {
   const checked = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
     encoding: 'utf8',
@@ -53,7 +53,7 @@ test('Round 101 source assembly is deterministic, syntax-valid and checked witho
   assert(isolated.status === 0, isolated.stderr || isolated.stdout);
 });
 
-test('Round 95 finite Dirichlet-axis systoles match all five length and unoriented-class counts', () => {
+test("finite Dirichlet-axis systoles match all five length and unoriented-class counts", () => {
   const synced = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
     encoding: 'utf8',
@@ -466,7 +466,7 @@ test('circular arc fitting preserves lines, open arcs and full circles but rejec
   );
 });
 
-test('Round 87 closed arcs compute an antipodal midpoint after uneven chart filtering', () => {
+test("closed arcs compute an antipodal midpoint after uneven chart filtering", () => {
   const c = C(0.55 * Math.cos(0.6), 0.55 * Math.sin(0.6)),
     e = H.hyperbolicCircle(c, 4),
     points = H.sampleCircle(e.center, e.radius, 180)
@@ -526,7 +526,7 @@ test('translation and rotation preserve hyperbolic distance', () => {
   close(H.dist(a, b), H.dist(ra, rb), 1e-8);
 });
 
-test('Pilot 2 centre-first construction preserves its first vertex and passes Lorentz/Gram checks at and off centre', () => {
+test("centre-first construction preserves its first vertex and passes Lorentz/Gram checks at and off centre", () => {
   for (const [centre, first] of [
     [C(), C(0.32, 0.11)],
     [C(0.17, -0.12), C(0.45, 0.07)],
@@ -543,7 +543,7 @@ test('Pilot 2 centre-first construction preserves its first vertex and passes Lo
   for (const angle of H.polygonAngles(points)) close(angle, 0, 1e-10, 'ideal interior angle');
 });
 
-test('Pilot 2 angle-mode owner examples use independent Gram angles and the half-side law', () => {
+test("angle-mode owner examples use independent Gram angles and the half-side law", () => {
   for (const [n, theta, centre] of [
     [5, Math.PI / 2, C()],
     [5, Math.PI / 2, C(0.13, -0.09)],
@@ -570,7 +570,7 @@ test('Pilot 2 angle-mode owner examples use independent Gram angles and the half
   }
 });
 
-test('Pilot 2 geometry rejects invalid side counts and the complete angle boundary', () => {
+test("geometry rejects invalid side counts and the complete angle boundary", () => {
   for (const n of [2, 2.5, NaN])
     assert(
       (() => {

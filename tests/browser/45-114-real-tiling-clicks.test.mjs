@@ -4,7 +4,7 @@ import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 114 real tiling clicks, numeric Group fields and keyboard focus survive complete interactions', async () => {
+test("real tiling clicks, numeric Group fields and keyboard focus survive complete interactions", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -163,7 +163,7 @@ test('Round 114 real tiling clicks, numeric Group fields and keyboard focus surv
   }
 });
 
-test('Round 114 edited measurement labels export and compact angle labels keep separate paper boxes', async () => {
+test("edited measurement labels export and compact angle labels keep separate paper boxes", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const fixture = await page.evaluate(() => {
@@ -315,7 +315,7 @@ export async function measure(page, ids, mode = 'angle') {
   return measured.jsonValue();
 }
 
-test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and unordered old files', async () => {
+test("ordered angles preserve their sector in values, arcs, TikZ and unordered old files", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -391,7 +391,7 @@ test('Round 115 ordered angles preserve their sector in values, arcs, TikZ and u
   }
 });
 
-test('Round 115 Edit menu ordering, availability, Paste at cursor, Redo and Save As shortcuts', async () => {
+test("Edit menu ordering, availability, Paste at cursor, Redo and Save As shortcuts", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -479,7 +479,7 @@ test('Round 115 Edit menu ordering, availability, Paste at cursor, Redo and Save
   }
 });
 
-test('Round 115 tab order, persistence and grouped context menu keep keyboard submenus', async () => {
+test("tab order, persistence and grouped context menu keep keyboard submenus", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -559,7 +559,7 @@ test('Round 115 tab order, persistence and grouped context menu keep keyboard su
   }
 });
 
-test('Round 115 {7,3} corona menu opens in under 200 ms from three through five coronas', async () => {
+test("{7,3} corona menu opens in under 200 ms from three through five coronas", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -681,7 +681,7 @@ export async function previewPoint(page, id) {
   await waitForInteraction(page);
 }
 
-test('Round 115 Perpendicular and Horocycle previews use exact temporary geometry without creating history', async () => {
+test("Perpendicular and Horocycle previews use exact temporary geometry without creating history", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -729,7 +729,7 @@ test('Round 115 Perpendicular and Horocycle previews use exact temporary geometr
   }
 });
 
-test('Round 115 remaining cursor-determined construction previews use the committed resolvers', async () => {
+test("remaining cursor-determined construction previews use the committed resolvers", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -806,7 +806,7 @@ test('Round 115 remaining cursor-determined construction previews use the commit
   }
 });
 
-test('Round 115 Rotate preview follows a fresh pending centre without committing', async () => {
+test("Rotate preview follows a fresh pending centre without committing", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -840,7 +840,7 @@ test('Round 115 Rotate preview follows a fresh pending centre without committing
   }
 });
 
-test('Round 115 Reflect preview uses the hovered mirror with no committed image', async () => {
+test("Reflect preview uses the hovered mirror with no committed image", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

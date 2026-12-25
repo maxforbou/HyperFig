@@ -2,7 +2,7 @@ import { C, H, assert, close, geo, path, root, test } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 147 nonconvex polygons and exact arcs', async () => {
+test("nonconvex polygons and exact arcs", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -107,7 +107,7 @@ test('Round 147 nonconvex polygons and exact arcs', async () => {
   }
 });
 
-test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async () => {
+test("gluing topology, Dirichlet centres and vertex coronas", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -252,7 +252,7 @@ test('Round 147 gluing topology, Dirichlet centres and vertex coronas', async ()
   }
 }, 240000);
 
-test('Round 147 dark ink, unconditional export content and ideal handoff', async () => {
+test("dark ink, unconditional export content and ideal handoff", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -338,7 +338,7 @@ test('Round 147 dark ink, unconditional export content and ideal handoff', async
   }
 });
 
-test('Round 146 bisectors, angle values, readable names and common perpendiculars', async () => {
+test("bisectors, angle values, readable names and common perpendiculars", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -452,7 +452,7 @@ test('Round 146 bisectors, angle values, readable names and common perpendicular
   }
 });
 
-test('Round 146 generalized triangles propagate infinity and reject degeneracy', async () => {
+test("generalized triangles propagate infinity and reject degeneracy", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {
@@ -563,7 +563,7 @@ test('Round 146 generalized triangles propagate infinity and reject degeneracy',
   }
 });
 
-test('Round 146 point validation, tool quantities, gluing and inverse labels', async () => {
+test("point validation, tool quantities, gluing and inverse labels", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.evaluate(() => {
@@ -710,7 +710,7 @@ test('Round 146 point validation, tool quantities, gluing and inverse labels', a
   }
 });
 
-test('Round 146 Bolza systoles, both routes, word axes and partial traces', async () => {
+test("Bolza systoles, both routes, word axes and partial traces", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {

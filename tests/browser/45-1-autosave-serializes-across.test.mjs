@@ -3,7 +3,7 @@ import { pointAt, clickModel, selectObjects } from './45-96-polygon-vertex-angle
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Pilot 1 autosave serializes across a continuous nudge burst without splitting undo', async () => {
+test("autosave serializes across a continuous nudge burst without splitting undo", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 800 });
@@ -159,7 +159,7 @@ export const ROUND97_CROSSED = {
     UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
   };
 
-test('Round 97 every canonical pattern is reachable by HyperFig toggles, with unchanged solutions and a compact live diagram', async () => {
+test("every canonical pattern is reachable by HyperFig toggles, with unchanged solutions and a compact live diagram", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -261,7 +261,7 @@ test('Round 97 every canonical pattern is reachable by HyperFig toggles, with un
     }
   });
 
-test('Round 97 old pattern share links restore HyperFig controls and inspector edits preserve the solver', async () => {
+test("old pattern share links restore HyperFig controls and inspector edits preserve the solver", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       for (const [name, crossed] of [
@@ -408,7 +408,7 @@ export async function resetWithOption(page) {
     await waitForInteraction(page);
   }
 
-test('Pilot 2 tool ordering, accessible name, compact options and invalid input keep ghosts and scenes empty', async () => {
+test("tool ordering, accessible name, compact options and invalid input keep ghosts and scenes empty", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -528,7 +528,7 @@ test('Pilot 2 tool ordering, accessible name, compact options and invalid input 
     }
   });
 
-test('Pilot 2 centre-first real clicks create ordinary linked polygons with exact first vertex and one-step history', async () => {
+test("centre-first real clicks create ordinary linked polygons with exact first vertex and one-step history", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -687,7 +687,7 @@ test('Pilot 2 centre-first real clicks create ordinary linked polygons with exac
     }
   });
 
-test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals and cancels without partial objects', async () => {
+test("angle mode uses direction only, accepts degrees, constructs ideals and cancels without partial objects", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -828,7 +828,7 @@ test('Pilot 2 angle mode uses direction only, accepts degrees, constructs ideals
     }
   });
 
-test('Pilot 2 Place at centre uses radius one or the current angle, is atomic and remains ghost-free in exports', async () => {
+test("Place at centre uses radius one or the current angle, is atomic and remains ghost-free in exports", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });

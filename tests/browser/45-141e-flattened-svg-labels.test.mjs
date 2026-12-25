@@ -2,7 +2,7 @@ import { C, H, assert, close, context, fs, githubTestAnnotation, path, root, spa
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 141e flattened SVG labels match canvas boxes and spacing', async () => {
+test("flattened SVG labels match canvas boxes and spacing", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const svgPage = await browser.newPage();
   let checked = 0;
@@ -139,7 +139,7 @@ test('Round 141e flattened SVG labels match canvas boxes and spacing', async () 
   }
 });
 
-test('Round 142b TikZ local-ring labels', async () => {
+test("TikZ local-ring labels", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const artefactDirectory = testDirectory('round141e-tikz');
   const records = [];

@@ -2,7 +2,7 @@ import { C, H, KEYS, P, PRESETS, assert, close, context, findInvalidInlineMath, 
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 99 documentation renders every literal math span and cites the bibliography sources', async () => {
+test("documentation renders every literal math span and cites the bibliography sources", async () => {
     const docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8');
     const sections = [...docs.matchAll(/<section class="doc-section"[^>]*>[\s\S]*?<\/section>/g)];
     assert(sections.length >= 20, 'documentation checks cover every section, not just Isometries');
@@ -148,7 +148,7 @@ test('Round 99 documentation renders every literal math span and cites the bibli
     }
   });
 
-test('Round 102 Move plane mouse-only toggle matches Alt+drag in all models and cannot construct by clicking', async () => {
+test("Move plane mouse-only toggle matches Alt+drag in all models and cannot construct by clicking", async () => {
     const { browser, page, errors } = await launchPage();
     const place = async (z = { x: 0.1, y: 0.095 }) =>
       page.evaluate((z) => {
@@ -386,7 +386,7 @@ test('Round 102 Move plane mouse-only toggle matches Alt+drag in all models and 
     }
   });
 
-test('Round 102 every ordinary curve tool uses the main style and Paper resolves black solid curves', async () => {
+test("every ordinary curve tool uses the main style and Paper resolves black solid curves", async () => {
     const { browser, page, errors } = await launchPage();
     const cases = [
       {
@@ -626,7 +626,7 @@ test('Round 102 every ordinary curve tool uses the main style and Paper resolves
     }
   });
 
-test('Round 102 Plain is the new-scene default, preserves legacy sheets and exports only black solid geometry', async () => {
+test("Plain is the new-scene default, preserves legacy sheets and exports only black solid geometry", async () => {
     assert(
       Object.keys(PRESETS)[0] === 'plain' && P('DEFAULT_NEW_SCENE_PRESET') === 'plain',
       'Plain is first and controlled by the new-scene default constant'
@@ -730,7 +730,7 @@ test('Round 102 Plain is the new-scene default, preserves legacy sheets and expo
     }
   });
 
-test('Round 102 combined Polygon keeps both modes, remembers Regular and supports legacy tool names and scenes', async () => {
+test("combined Polygon keeps both modes, remembers Regular and supports legacy tool names and scenes", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       assert(

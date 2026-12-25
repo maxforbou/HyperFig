@@ -3,7 +3,7 @@ import { C, H, ISO, assert, close, launchPage, settleView, waitForRender, spawnS
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 70 recentring preserves hyperbolic relationships, supports gestures and exports every model', async () => {
+test("recentring preserves hyperbolic relationships, supports gestures and exports every model", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -157,7 +157,7 @@ test('Round 70 recentring preserves hyperbolic relationships, supports gestures 
     }
   });
 
-test('Round 70 arrows, ticks and angle marks reach Selection, named styles, SVG, PNG and compiled TikZ', async () => {
+test("arrows, ticks and angle marks reach Selection, named styles, SVG, PNG and compiled TikZ", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -304,7 +304,7 @@ test('Round 70 arrows, ticks and angle marks reach Selection, named styles, SVG,
     }
   });
 
-test('Round 71 tiling placement reports numeric coronas without expression-object text', async () => {
+test("tiling placement reports numeric coronas without expression-object text", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -349,7 +349,7 @@ test('Round 71 tiling placement reports numeric coronas without expression-objec
     }
   });
 
-test('Round 71 text editor hint and aria-label use an explicit maths example', async () => {
+test("text editor hint and aria-label use an explicit maths example", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.click('[data-tool="text"]');
@@ -380,7 +380,7 @@ test('Round 71 text editor hint and aria-label use an explicit maths example', a
     }
   });
 
-test('Round 71 clicking one group member selects and duplicates the outermost group', async () => {
+test("clicking one group member selects and duplicates the outermost group", async () => {
     const { browser, page, errors } = await launchPage();
     const clickMember = async (id, modifiers = []) => {
       // Derive the real click position after the viewport's pending render settles.
@@ -474,7 +474,7 @@ test('Round 71 clicking one group member selects and duplicates the outermost gr
     }
   });
 
-test('Round 71b Centre here moves the rendered point while the model boundary stays fixed', async () => {
+test("Centre here moves the rendered point while the model boundary stays fixed", async () => {
     const { browser, page, errors } = await launchPage();
     const centreClick = async () => {
       await page.click('[data-ctx="centre-here"]');
@@ -645,7 +645,7 @@ test('Round 71b Centre here moves the rendered point while the model boundary st
     }
   });
 
-test('Round 72 presets keep Tool options, render every tile and export inverse-aware side labels', async () => {
+test("presets keep Tool options, render every tile and export inverse-aware side labels", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -743,7 +743,7 @@ test('Round 72 presets keep Tool options, render every tile and export inverse-a
     }
   });
 
-test('Round 72 real polygon clicks append live custom side pairs and refuse duplicates', async () => {
+test("real polygon clicks append live custom side pairs and refuse duplicates", async () => {
     const { browser, page, errors } = await launchPage();
     const clickModel = async (z) => {
       const q = await page.evaluate((z) => {

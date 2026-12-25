@@ -3,7 +3,7 @@ import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 126 ordinary right-angle marks, persistence and every export route', async () => {
+test("ordinary right-angle marks, persistence and every export route", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -164,7 +164,7 @@ test('Round 126 ordinary right-angle marks, persistence and every export route',
   }
 });
 
-test('Round 126 generalized-triangle markers survive inspector changes, undo and paper export', async () => {
+test("generalized-triangle markers survive inspector changes, undo and paper export", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

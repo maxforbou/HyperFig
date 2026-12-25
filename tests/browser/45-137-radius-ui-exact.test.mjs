@@ -8,7 +8,7 @@ import { scene } from './45-header-menus-are-hit.test.mjs';
 import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
 import { canvasPointForFigure } from './45-118b-letter-f-has.test.mjs';
 
-test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports', async () => {
+test("radius UI, exact expressions, legacy JSON and filtered exports", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   page.on('dialog', (dialog) => dialog.accept());
   try {
@@ -325,7 +325,7 @@ test('Round 137 radius UI, exact expressions, legacy JSON and filtered exports',
   }
 });
 
-test('Round 136 fan colouring matches the independent checker', () => {
+test("fan colouring matches the independent checker", () => {
   for (const [P, Q, R] of [
     [2, 3, 7],
     [3, 5, 7],
@@ -343,7 +343,7 @@ test('Round 136 fan colouring matches the independent checker', () => {
   }
 });
 
-test('Round 135c direct states carry exact parent words through corona seven for smaller families', () => {
+test("direct states carry exact parent words through corona seven for smaller families", () => {
   for (const [P, Q, R] of [
     [2, 3, 7],
     [2, 7, 3],
@@ -364,7 +364,7 @@ test('Round 135c direct states carry exact parent words through corona seven for
   }
 });
 
-test('Round 135c generation is coordinate-free and the source has no precomputed tables', () => {
+test("generation is coordinate-free and the source has no precomputed tables", () => {
   for (const [P, Q, R] of [
     [2, 3, 9],
     [2, 3, 11],
@@ -442,7 +442,7 @@ test('Round 135c generation is coordinate-free and the source has no precomputed
   );
 });
 
-test('Round 134 placed-tiling rendering batches paths and reads canvas size once', async () => {
+test("placed-tiling rendering batches paths and reads canvas size once", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -596,7 +596,7 @@ test('Round 134 placed-tiling rendering batches paths and reads canvas size once
   }
 });
 
-test('Round 133 arrow apex follows the defining P to Q direction', async () => {
+test("arrow apex follows the defining P to Q direction", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   async function check(type) {
     const result = await page.evaluate((type) => {
@@ -741,7 +741,7 @@ export async function gtriExport(page, name, given, crossed = false) {
   );
 }
 
-test('Round 133 generalized triangle labels stay near the model and width crops keep all glyphs', async () => {
+test("generalized triangle labels stay near the model and width crops keep all glyphs", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const cases = [
     ['III', [0.45, 0.6, Math.PI / 2], false],

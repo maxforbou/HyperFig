@@ -103,7 +103,7 @@ export function axisSystole(data) {
     return best;
   }
 
-test('Round 77 dirichlet.py reproduces every preset vertex, pairing, area and systole', () => {
+test("dirichlet.py reproduces every preset vertex, pairing, area and systole", () => {
     const cases = [];
     for (const g of [2, 3]) {
       const q = 2 * g + 1,
@@ -162,7 +162,7 @@ test('Round 77 dirichlet.py reproduces every preset vertex, pairing, area and sy
     }
   });
 
-test('Round 77 polygons pass validity through genus 8 and independent axis words give the systoles', () => {
+test("polygons pass validity through genus 8 and independent axis words give the systoles", () => {
     for (const key of ['wiman1', 'wiman2'])
       for (let g = 2; g <= 8; g++) {
         const d = DOMAIN.preset(key, g),
@@ -223,7 +223,7 @@ test('Round 77 polygons pass validity through genus 8 and independent axis words
     }
   });
 
-test('Round 77 genus controls, scene persistence and all natural tiling defaults work in Chromium', async () => {
+test("genus controls, scene persistence and all natural tiling defaults work in Chromium", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -366,7 +366,7 @@ test('Round 77 genus controls, scene persistence and all natural tiling defaults
     }
   });
 
-test('Round 92 triangle-surface aliases preserve the three L=7 merges and reject the other candidates', () => {
+test("triangle-surface aliases preserve the three L=7 merges and reject the other candidates", () => {
     assert(
       TRIANGLE_DATA.length === 70,
       '70 distinct surfaces after recomputing every equal-systole pair'
@@ -419,7 +419,7 @@ test('Round 92 triangle-surface aliases preserve the three L=7 merges and reject
       );
   });
 
-test('Round 93 Wiman regular domains map to the named triangle surfaces, unlike standard 4g-gons', () => {
+test("Wiman regular domains map to the named triangle surfaces, unlike standard 4g-gons", () => {
     const cases = [
       ['wiman1', 2, 'T2.4', 'T2.4'],
       ['wiman1', 3, 'T3.9', 'T3.9'],
@@ -490,7 +490,7 @@ test('Round 93 Wiman regular domains map to the named triangle surfaces, unlike 
     }
   });
 
-test('Round 78 every distinct triangle surface has valid area, vertex cycles and a recomputed systole', () => {
+test("every distinct triangle surface has valid area, vertex cycles and a recomputed systole", () => {
     assert(TRIANGLE_DATA.length > 53, 'new small-group surfaces extend the named list');
     const labels = new Set(TRIANGLE_DATA.map((a) => a.label));
     assert(labels.size === TRIANGLE_DATA.length, 'no duplicate action representatives');
@@ -550,7 +550,7 @@ test('Round 78 every distinct triangle surface has valid area, vertex cycles and
     );
   });
 
-test('Round 77 named domains agree with their triangle-action data', () => {
+test("named domains agree with their triangle-action data", () => {
     for (const [key, genus, systole] of [
       ['wiman1', 2, 2.765142618158002],
       ['wiman1', 3, 3.154824456082699],
@@ -778,7 +778,7 @@ test('Round 78/91 sorted surface picker, aliases and kernel triangle tiling in C
     }
   });
 
-test('Round 91 kernel layers use exact quotient membership and established automaton vertices', () => {
+test("kernel layers use exact quotient membership and established automaton vertices", () => {
     const wordKey = (seq) => JSON.stringify(seq),
       matrixFor = (seq, mats) => {
         let M = ISO.identity();

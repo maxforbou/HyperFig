@@ -7,7 +7,7 @@ import { scene } from './45-header-menus-are-hit.test.mjs';
 import { clickObject } from './45-122-objects-disclosures-toggle.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 129 directed repeated translations compose numerically and legacy scenes stay fixed', async () => {
+test("directed repeated translations compose numerically and legacy scenes stay fixed", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -181,7 +181,7 @@ test('Round 129 directed repeated translations compose numerically and legacy sc
   }
 });
 
-test('Round 129 every grid type has worded controls and real one-shot builders return to Select', async () => {
+test("every grid type has worded controls and real one-shot builders return to Select", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -292,7 +292,7 @@ test('Round 129 every grid type has worded controls and real one-shot builders r
   }
 });
 
-test('Round 129 spinner previews update each step within typical frame budget and cache geometry', async () => {
+test("spinner previews update each step within typical frame budget and cache geometry", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -388,7 +388,7 @@ test('Round 129 spinner previews update each step within typical frame budget an
   }
 });
 
-test('Round 129 verifies exact band formulas, adaptive exports and visible clipping', async () => {
+test("verifies exact band formulas, adaptive exports and visible clipping", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('[data-model="band"]');
@@ -494,7 +494,7 @@ test('Round 129 verifies exact band formulas, adaptive exports and visible clipp
   }
 });
 
-test('Round 129 sixteen variants and ten sheets keep actual label paint clear in canvas and exports', async () => {
+test("sixteen variants and ten sheets keep actual label paint clear in canvas and exports", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const report = await page.evaluate(() => {

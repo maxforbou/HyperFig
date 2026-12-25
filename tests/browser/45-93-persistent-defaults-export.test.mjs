@@ -3,7 +3,7 @@ import { C, H, assert, close, fs, launchPage, os, path, root, settleView, test, 
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 93 persistent defaults, export/import/reset and scene LaTeX isolation', async () => {
+test("persistent defaults, export/import/reset and scene LaTeX isolation", async () => {
     const { browser, page, errors } = await launchPage();
     const change = async (id, type = 'fill', value) => {
       const loc = page.locator('#' + id);
@@ -225,7 +225,7 @@ test('Round 93 persistent defaults, export/import/reset and scene LaTeX isolatio
     }
   });
 
-test('Round 94 labelled GTRI diagrams cover every type and link matching fields in both apps', async () => {
+test("labelled GTRI diagrams cover every type and link matching fields in both apps", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -351,7 +351,7 @@ test('Round 94 labelled GTRI diagrams cover every type and link matching fields 
     }
   });
 
-test('Round 94 Place at centre works in every model and undoes once without preview leakage', async () => {
+test("Place at centre works in every model and undoes once without preview leakage", async () => {
     const { browser, page, errors } = await launchPage();
     const mean = (points) => ({
       x: points.reduce((s, q) => s + q.x, 0) / points.length,
@@ -457,7 +457,7 @@ test('Round 94 Place at centre works in every model and undoes once without prev
     }
   });
 
-test('Round 95 sources, Advanced options and style-only Selection are explicit', async () => {
+test("sources, Advanced options and style-only Selection are explicit", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -550,7 +550,7 @@ test('Round 95 sources, Advanced options and style-only Selection are explicit',
     }
   });
 
-test('Round 95 custom gluing guides and edits real side pairs', async () => {
+test("custom gluing guides and edits real side pairs", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -622,7 +622,7 @@ test('Round 95 custom gluing guides and edits real side pairs', async () => {
     }
   });
 
-test('Round 95 Show all systoles creates ordinary persistent objects with measured counts', async () => {
+test("Show all systoles creates ordinary persistent objects with measured counts", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -728,7 +728,7 @@ test('Round 95 Show all systoles creates ordinary persistent objects with measur
 
 export { clickModel } from '../lib/harness.mjs';
 
-test('Round 96 automatic distance waits for Enter/Escape or a third point, with persistent visibility controls', async () => {
+test("automatic distance waits for Enter/Escape or a third point, with persistent visibility controls", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));

@@ -394,7 +394,7 @@ test('override options reset the preset first so a dash override is not shadowed
   );
 });
 
-test('Pilot 3 palette-fill markers stay out of TikZ options while resolved paint and other options remain', () => {
+test("palette-fill markers stay out of TikZ options while resolved paint and other options remain", () => {
   for (const [slot, colour, hex] of [
     [0, 'black', '#000000'],
     [1, 'red', '#ff0000'],
@@ -622,7 +622,7 @@ test('natural logarithm is log in docs, visible app strings, and TikZ of typed l
   );
 });
 
-test('Round 73 user-visible spelling is Canadian while technical tokens and keys stay unchanged', () => {
+test("user-visible spelling is Canadian while technical tokens and keys stay unchanged", () => {
   const docsGenerator = fs.readFileSync(path.join(root, 'scripts/generate-docs.mjs'), 'utf8'),
     docs = fs.readFileSync(path.join(root, 'docs.html'), 'utf8');
   for (const forbidden of [
@@ -735,7 +735,7 @@ test('angle units cover radians, degrees, pi coefficients and exact small-denomi
   eq(a.tex, '$\\frac{\\pi}{3}$');
 });
 
-test('Round 72 group-domain engine stays in sync and its preset topology and areas are exact', () => {
+test("group-domain engine stays in sync and its preset topology and areas are exact", () => {
   const synced = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
     encoding: 'utf8',
@@ -786,7 +786,7 @@ test('Round 72 group-domain engine stays in sync and its preset topology and are
   for (const c of kv.cycles) close(c.sum, H.TAU, 3e-9, 'Klein cycle angle sum');
 });
 
-test('Round 105 preset generators are hyperbolic and reverse each paired side’s endpoint order', () => {
+test("preset generators are hyperbolic and reverse each paired side’s endpoint order", () => {
   for (const [key, genus, sides] of [
     ['bolza', 2, 8],
     ['g3', 3, 12],
@@ -829,7 +829,7 @@ test('Round 105 preset generators are hyperbolic and reverse each paired side’
   }
 });
 
-test('Round 72 normal forms preserve random group words through length twelve', () => {
+test("normal forms preserve random group words through length twelve", () => {
   let seed = 0x72d04a1;
   const random = () => {
     seed = (1664525 * seed + 1013904223) >>> 0;
@@ -878,7 +878,7 @@ test('Round 72 normal forms preserve random group words through length twelve', 
   }
 });
 
-test('Round 72 exact and geometric group expansions contain the same tiles, not just the same counts', () => {
+test("exact and geometric group expansions contain the same tiles, not just the same counts", () => {
   for (const key of ['g2', 'g3', 'bolza', 'klein']) {
     const d = DOMAIN.preset(key),
       exact = DOMAIN.normalSurfaceLayers(d.points, d.pairs, 3),

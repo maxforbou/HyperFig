@@ -213,9 +213,9 @@ export async function squareCheck(scope) {
 }
 
 for (const scope of ['special', 'plain', 'crossed'])
-  test(`Round 129 square size and label gaps (${scope})`, () => squareCheck(scope));
+  test(`Right-angle square size and label gaps (${scope})`, () => squareCheck(scope));
 
-test('Round 131 isometry controls use words and wait for explicit Save', async () => {
+test("isometry controls use words and wait for explicit Save", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.click('[data-tool="newIsometry"]');
@@ -396,7 +396,7 @@ export function compareStars(actual, expected, label) {
   return { maxCentre, maxPoint };
 }
 
-test('Round 135c every valid ordered triple and regular family matches the oracle without tables', () => {
+test("every valid ordered triple and regular family matches the oracle without tables", () => {
   function permutations(values) {
     const out = [];
     function visit(prefix, rest) {
@@ -558,7 +558,7 @@ export function regularCentre(points) {
   return centre;
 }
 
-test('Round 138 exact polygon distance distinguishes full geodesics from edges', () => {
+test("exact polygon distance distinguishes full geodesics from edges", () => {
   const segmentA = H.C(0.2709597367419339, 0.1304873319336851),
     segmentB = H.C(0.06692152840391205, 0.29320237339850147),
     sampledGeodesic = H.geodesicFromPoints(segmentA, segmentB),
@@ -606,7 +606,7 @@ for (const { P, Q, R, regular, family } of [
   { P: 2, Q: 3, R: 7, regular: [7, 3], family: '{7,3}' },
   { P: 2, Q: 4, R: 5, regular: [5, 4], family: '{5,4}' },
 ]) {
-  test(`Round 138 exact radius and stopping for ${family}`, () => {
+  test(`exact radius and stopping for ${family}`, () => {
     const summary = [],
       samples = [];
     for (const rho of [0.5, 1.5, 2.5, 3.75, 4.5]) {
@@ -696,7 +696,7 @@ for (const { P, Q, R, regular, family } of [
   });
 }
 
-test('Round 137 negative radius and regular extent validation stay explicit', () => {
+test("negative radius and regular extent validation stay explicit", () => {
   for (const fn of [
     () => H.triangleTiling(2, 3, 7, 1, true, -1),
     () => H.regularTiling(3, 7, 1, -1),
@@ -712,7 +712,7 @@ test('Round 137 negative radius and regular extent validation stay explicit', ()
   }
 });
 
-test('Round 138 inspector selects refresh dependent fields while focused', async () => {
+test("inspector selects refresh dependent fields while focused", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

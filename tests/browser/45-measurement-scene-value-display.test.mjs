@@ -112,7 +112,7 @@ test('measurement and scene value display modes render exact or decimal values i
     }
   });
 
-test('Round 51 tooltips avoid controls and Ipe selection stays visible behind objects', async () => {
+test("tooltips avoid controls and Ipe selection stays visible behind objects", async () => {
     const { browser, page, errors } = await launchPage();
     const clickAt = async (q, opts = {}) => page.mouse.click(q.x, q.y, opts);
     try {
@@ -391,7 +391,7 @@ test('Round 51 tooltips avoid controls and Ipe selection stays visible behind ob
     }
   });
 
-test('Round 54 wheel scroll pans, Ctrl zooms at the cursor, and Recentre recovers clamped views', async () => {
+test("wheel scroll pans, Ctrl zooms at the cursor, and Recentre recovers clamped views", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -551,7 +551,7 @@ test('Round 54 wheel scroll pans, Ctrl zooms at the cursor, and Recentre recover
     }
   });
 
-test('Round 55 construction hover is tool-filtered and snapped points stay constrained', async () => {
+test("construction hover is tool-filtered and snapped points stay constrained", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const refresh = async () => {
@@ -701,7 +701,7 @@ test('Round 55 construction hover is tool-filtered and snapped points stay const
     }
   });
 
-test('Round 108 measurement picks reset on tool, mode and scene changes', async () => {
+test("measurement picks reset on tool, mode and scene changes", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const setup = await page.evaluate(() => {

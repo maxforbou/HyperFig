@@ -142,7 +142,7 @@ test('generalized triangle fields infer asymptotic and right-angle data and rest
     }
   });
 
-test('Round 68 segment constructs a linked finite curve in all models and exports', async () => {
+test("segment constructs a linked finite curve in all models and exports", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 850 });
@@ -312,7 +312,7 @@ test('Round 68 segment constructs a linked finite curve in all models and export
     }
   });
 
-test('Round 67 width-mode band and half-plane TikZ preserve model bounds', async () => {
+test("width-mode band and half-plane TikZ preserve model bounds", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       for (const model of ['band', 'halfplane']) {
@@ -417,7 +417,7 @@ test('Round 67 width-mode band and half-plane TikZ preserve model bounds', async
     }
   });
 
-test('Round 64 status height, guided ghost placement, Escape and centre placement', async () => {
+test("status height, guided ghost placement, Escape and centre placement", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       for (const width of [800, 1100, 1400]) {
@@ -590,7 +590,7 @@ test('Round 64 status height, guided ghost placement, Escape and centre placemen
     }
   });
 
-test('Round 63 click-built isometries match their engine maps and stay live', async () => {
+test("click-built isometries match their engine maps and stay live", async () => {
     const { browser, page, errors } = await launchPage();
     const near = (a, b, msg) => close(H.abs(H.sub(a, b)), 0, 2e-7, msg);
     const clickId = async (id) => {

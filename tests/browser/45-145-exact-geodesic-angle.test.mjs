@@ -2,7 +2,7 @@ import { C, H, assert, close, geo, test, waitForInteraction } from '../lib/harne
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 145 exact geodesic angle tangents and drawn sectors', async () => {
+test("exact geodesic angle tangents and drawn sectors", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const clickModel = async (z, options = {}) => {
     const point = await page.evaluate((z) => {

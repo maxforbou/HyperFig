@@ -2,7 +2,7 @@ import { C, H, assert, close, context, geo, launchPage, path, root, settleView, 
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
-test('Round 56 geometry: ideal boundaries, reused vertices, stable diameters, valid constructions', async () => {
+test("geometry: ideal boundaries, reused vertices, stable diameters, valid constructions", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -287,7 +287,7 @@ test('Round 56 geometry: ideal boundaries, reused vertices, stable diameters, va
     }
   });
 
-test('Round 56 editing: Shift selection, ordinary label reset, live layers and single HyperFig handoff', async () => {
+test("editing: Shift selection, ordinary label reset, live layers and single HyperFig handoff", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -406,7 +406,7 @@ test('Round 56 editing: Shift selection, ordinary label reset, live layers and s
     }
   });
 
-test('Round 57 autosave restores exactly, abandons only the stored backup, unloads dirty state and handles quotas', async () => {
+test("autosave restores exactly, abandons only the stored backup, unloads dirty state and handles quotas", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       assert(
@@ -542,7 +542,7 @@ test('Round 57 autosave restores exactly, abandons only the stored backup, unloa
     }
   });
 
-test('Round 58 context submenus and keyboard edges without automatically opening top menus', async () => {
+test("context submenus and keyboard edges without automatically opening top menus", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.hover('#menuBtn-help');
@@ -634,7 +634,7 @@ test('Round 58 context submenus and keyboard edges without automatically opening
     }
   });
 
-test('Round 59 wheel direction and step, named palette and parameter layout', async () => {
+test("wheel direction and step, named palette and parameter layout", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -772,7 +772,7 @@ test('Round 59 wheel direction and step, named palette and parameter layout', as
     }
   });
 
-test('Round 60 object labels drag without a visible handle and reset cleanly', async () => {
+test("object labels drag without a visible handle and reset cleanly", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });

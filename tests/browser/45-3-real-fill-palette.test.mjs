@@ -1,7 +1,7 @@
 import { C, H, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Pilot 3 real Fill > Palette menus export resolved TikZ that compiles', async () => {
+test("real Fill > Palette menus export resolved TikZ that compiles", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -169,7 +169,7 @@ test('Pilot 3 real Fill > Palette menus export resolved TikZ that compiles', asy
     }
   });
 
-test('Round 98 has one version shared by TikZ, SVG, documentation, the changelog and the PR guide', async () => {
+test("has one version shared by TikZ, SVG, documentation, the changelog and the PR guide", async () => {
     const versionMatches = [...html.matchAll(/const HYPERFIG_VERSION\s*=\s*'([^']+)'/g)];
     assert(
       versionMatches.length === 1 && versionMatches[0][1] === '1.1.0',
@@ -239,7 +239,7 @@ test('Round 98 has one version shared by TikZ, SVG, documentation, the changelog
     }
   });
 
-test('Round 100 Mac shortcut labels, page-reachable commands and persistent plane guidance', async () => {
+test("Mac shortcut labels, page-reachable commands and persistent plane guidance", async () => {
     const { browser, page, errors } = await launchPage();
     const point = () =>
       page.evaluate(() => {
@@ -499,7 +499,7 @@ test('Round 100 Mac shortcut labels, page-reachable commands and persistent plan
     }
   });
 
-test('Round 100 Mac Alt+N dead-key simulation preserves guards and the TikZ replacement', async () => {
+test("Mac Alt+N dead-key simulation preserves guards and the TikZ replacement", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.addInitScript(() => {
@@ -594,7 +594,7 @@ test('Round 100 Mac Alt+N dead-key simulation preserves guards and the TikZ repl
     }
   });
 
-test('Round 107 shared generalized-triangle labels are KaTeX SVG glyphs', async () => {
+test("shared generalized-triangle labels are KaTeX SVG glyphs", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));
@@ -642,7 +642,7 @@ test('Round 107 shared generalized-triangle labels are KaTeX SVG glyphs', async 
     }
   });
 
-test('Round 100 generalized-triangle floating diagram, compact controls and cleared labels', async () => {
+test("generalized-triangle floating diagram, compact controls and cleared labels", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));

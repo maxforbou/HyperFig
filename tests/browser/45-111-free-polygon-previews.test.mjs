@@ -100,7 +100,7 @@ export async function rightOnObject(page, id) {
   await page.waitForSelector('#contextMenu');
 }
 
-test('Round 111 free polygon previews follow true geodesics and never export', async () => {
+test("free polygon previews follow true geodesics and never export", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     // This pure measurement helper belongs to the page, not the Node-side test harness.
@@ -347,7 +347,7 @@ export async function polygonTilingFixture(page, addRegular = false) {
   }, addRegular);
 }
 
-test('Round 111 corona menus add and remove linked tilings in one undo', async () => {
+test("corona menus add and remove linked tilings in one undo", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     const source = await regularFixture(page, 7, 3, 1, true);
@@ -506,7 +506,7 @@ test('Round 111 corona menus add and remove linked tilings in one undo', async (
   }
 });
 
-test('Round 111 corona limits and JSON terminology remain stable', async () => {
+test("corona limits and JSON terminology remain stable", async () => {
   const { browser, page, errors } = await launchPage();
   try {
     for (const fixture of [
@@ -559,7 +559,7 @@ test('Round 111 corona limits and JSON terminology remain stable', async () => {
   }
 });
 
-test('Round 111 corona terminology leaves drawing layers alone', () => {
+test("corona terminology leaves drawing layers alone", () => {
   const forbidden = [
     'Layers (vertex coronas)',
     'Layers (nonempty kernel)',
@@ -589,7 +589,7 @@ test('Round 111 corona terminology leaves drawing layers alone', () => {
   }
 });
 
-test('Round 111 context-menu opening never accelerates a right-button pan', async () => {
+test("context-menu opening never accelerates a right-button pan", async () => {
   const { browser, page, errors } = await launchPage();
   const fire = async (type, x, y, button = 2) =>
     page.evaluate(
@@ -693,7 +693,7 @@ test('Round 111 context-menu opening never accelerates a right-button pan', asyn
   }
 });
 
-test('Round 112 only the active tool options render and GT layout is unchanged', async () => {
+test("only the active tool options render and GT layout is unchanged", async () => {
   const expected = [
     {
       unit: [158, 123.734375, 196, 29.546875],

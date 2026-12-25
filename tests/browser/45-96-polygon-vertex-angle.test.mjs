@@ -3,7 +3,7 @@ import { clickModel, polygonAngle } from './45-93-persistent-defaults-export.tes
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 96 polygon + vertex angle uses the true polygon angle and construction ghosts stay ephemeral', async () => {
+test("polygon + vertex angle uses the true polygon angle and construction ghosts stay ephemeral", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const angle = await polygonAngle(page);
@@ -54,7 +54,7 @@ test('Round 96 polygon + vertex angle uses the true polygon angle and constructi
     }
   });
 
-test('Round 96 options grow without scrolling or clipping, footer stays visible and HyperFig stays bounded', async () => {
+test("options grow without scrolling or clipping, footer stays visible and HyperFig stays bounded", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.evaluate(() => setToolOptionsOpen(true));
@@ -180,7 +180,7 @@ export async function seedMeasurements(page) {
     });
   }
 
-test('Round 96b every tool has one shared top prompt that changes after a real click at 1024x768', async () => {
+test("every tool has one shared top prompt that changes after a real click at 1024x768", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       for (const tool of await page.evaluate(() => TOOLS.map((t) => t[0]))) {
@@ -259,7 +259,7 @@ test('Round 96b every tool has one shared top prompt that changes after a real c
     }
   });
 
-test('Round 96b errors stay at the top until the next action; the footer keeps only passive results', async () => {
+test("errors stay at the top until the next action; the footer keeps only passive results", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -422,7 +422,7 @@ export async function selectObjects(page, ids) {
     }, ids);
   }
 
-test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persistence, SVG and TikZ', async () => {
+test("stacking menus and shortcuts preserve multi-order, history, persistence, SVG and TikZ", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -610,7 +610,7 @@ test('Pilot 1 stacking menus and shortcuts preserve multi-order, history, persis
     }
   });
 
-test('Pilot 1 arrow nudges are screen-exact across zooms and models and constraints stay linked', async () => {
+test("arrow nudges are screen-exact across zooms and models and constraints stay linked", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 850 });
@@ -686,7 +686,7 @@ test('Pilot 1 arrow nudges are screen-exact across zooms and models and constrai
     }
   });
 
-test('Pilot 1 nudge bursts coalesce undo/redo and editable targets and modified arrows are guarded', async () => {
+test("nudge bursts coalesce undo/redo and editable targets and modified arrows are guarded", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1100, height: 800 });

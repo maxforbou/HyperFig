@@ -2,7 +2,7 @@ import { clickModel } from '../lib/harness.mjs';
 import { C, DOMAIN, H, P, assert, close, geo, launchPage, path, settleView, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
-test('Round 83 neutral centred scrollbars, right-panel collapse and final toolbar arrangement', async () => {
+test("neutral centred scrollbars, right-panel collapse and final toolbar arrangement", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -138,7 +138,7 @@ test('Round 83 neutral centred scrollbars, right-panel collapse and final toolba
     }
   });
 
-test('Round 84 circle-geodesic intersections win on-curve snaps in disk and half-plane', async () => {
+test("circle-geodesic intersections win on-curve snaps in disk and half-plane", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -212,7 +212,7 @@ test('Round 84 circle-geodesic intersections win on-curve snaps in disk and half
     }
   });
 
-test('Round 84 disk and half-plane strokes and TikZ use exact circular arcs', async () => {
+test("disk and half-plane strokes and TikZ use exact circular arcs", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -306,7 +306,7 @@ test('Round 84 disk and half-plane strokes and TikZ use exact circular arcs', as
     }
   });
 
-test('Round 85 independent Unsnap, attached inspector tab and disk centre icon', async () => {
+test("independent Unsnap, attached inspector tab and disk centre icon", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -410,7 +410,7 @@ test('Round 85 independent Unsnap, attached inspector tab and disk centre icon',
     }
   });
 
-test('Round 86 ideal boundary point marks are not clipped in any model', async () => {
+test("ideal boundary point marks are not clipped in any model", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -470,7 +470,7 @@ test('Round 86 ideal boundary point marks are not clipped in any model', async (
     }
   });
 
-test('Round 86 point at distance accepts a nearby geodesic pick and preserves exact distance', async () => {
+test("point at distance accepts a nearby geodesic pick and preserves exact distance", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -531,7 +531,7 @@ test('Round 86 point at distance accepts a nearby geodesic pick and preserves ex
     }
   });
 
-test('Round 86 Backspace and Delete remove the selection with dependent objects and single undo', async () => {
+test("Backspace and Delete remove the selection with dependent objects and single undo", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
@@ -588,7 +588,7 @@ test('Round 86 Backspace and Delete remove the selection with dependent objects 
     }
   });
 
-test('Round 87 curves default to black and filtered full circles stay round', async () => {
+test("curves default to black and filtered full circles stay round", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1200, height: 800 });
@@ -718,7 +718,7 @@ export const waitForPointInspector = async (page, id) => {
     }, id);
   };
 
-test('Round 104 point-label editors commit before canvas selection and menu undo', async () => {
+test("point-label editors commit before canvas selection and menu undo", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -763,7 +763,7 @@ test('Round 104 point-label editors commit before canvas selection and menu undo
     }
   });
 
-test('Round 104 side-number editors commit before canvas selection', async () => {
+test("side-number editors commit before canvas selection", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -794,7 +794,7 @@ test('Round 104 side-number editors commit before canvas selection', async () =>
     }
   });
 
-test('Round 104 isometry-name editors commit before canvas selection', async () => {
+test("isometry-name editors commit before canvas selection", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -825,7 +825,7 @@ test('Round 104 isometry-name editors commit before canvas selection', async () 
     }
   });
 
-test('Round 104 context menus survive unchanged resize and close on a real viewport change', async () => {
+test("context menus survive unchanged resize and close on a real viewport change", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
@@ -851,7 +851,7 @@ test('Round 104 context menus survive unchanged resize and close on a real viewp
     }
   });
 
-test('Round 90 geodesic arcs extend to complete geodesics', async () => {
+test("geodesic arcs extend to complete geodesics", async () => {
     const { browser, page, errors } = await launchPage();
     try {
       const ids = await page.evaluate(() => {
