@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeAtomicFile } from './lib/text-utils.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const prettier = await import('prettier');
@@ -99,9 +100,7 @@ async function main() {
     if (after === before) continue;
     changed.push(file);
     if (!check) {
-      const temporary = `${target}.${process.pid}.format-tmp`;
-      fs.writeFileSync(temporary, after, { flag: 'wx' });
-      fs.renameSync(temporary, target);
+      writeAtomicFile(target, after, `${target}.${process.pid}.format-tmp`);
     }
   }
   console.log(JSON.stringify({ check, files: files.length, changed }, null, 2));

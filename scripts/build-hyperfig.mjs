@@ -6,22 +6,13 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { appRecords, templateRecords, requiredSpans } from '../src/hyperfig/manifest.mjs';
 import { expandKatex, validateKatex, validateLabels } from './katex-inline.mjs';
+import { count, writeAtomicFile } from './lib/text-utils.mjs';
 
 const defaultRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outputName = path.join('hyperfig.html');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const utf8 = (data) =>
   Buffer.isBuffer(data) ? data.toString('utf8') : Buffer.from(data).toString('utf8');
-function count(text, needle) {
-  if (!needle) throw Error('A required marker is empty');
-  let n = 0,
-    at = 0;
-  while ((at = text.indexOf(needle, at)) >= 0) {
-    n++;
-    at += needle.length;
-  }
-  return n;
-}
 function sourcePath(root, relative, owner) {
   if (typeof relative !== 'string' || !relative || path.isAbsolute(relative))
     throw Error(`${owner}: invalid repository-relative source path`);
@@ -170,13 +161,7 @@ function main() {
       );
     }
   } else {
-    const temp = path.join(defaultRoot, `hyperfig.html.${process.pid}.tmp`);
-    try {
-      fs.writeFileSync(temp, result.html, { flag: 'wx' });
-      fs.renameSync(temp, output);
-    } finally {
-      if (fs.existsSync(temp)) fs.unlinkSync(temp);
-    }
+    writeAtomicFile(output, result.html);
   }
   console.log(
     JSON.stringify({

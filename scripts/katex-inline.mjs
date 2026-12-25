@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { count } from './lib/text-utils.mjs';
+
+export { count } from './lib/text-utils.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const KATEX_SOURCE = 'src/shared/katex-0.16.25.html';
@@ -11,15 +14,6 @@ export const LABELS_SOURCE = 'src/shared/katex-figure-labels.js';
 export const LABELS_BEGIN = '// ==== KATEX FIGURE LABELS (shared) ====';
 export const LABELS_END = '// ==== END KATEX FIGURE LABELS (shared) ====';
 
-export function count(text, fragment) {
-  let total = 0,
-    at = 0;
-  while ((at = text.indexOf(fragment, at)) >= 0) {
-    total++;
-    at += fragment.length;
-  }
-  return total;
-}
 export function source(relative) {
   const text = fs.readFileSync(path.join(root, relative), 'utf8');
   if (!text) throw Error('Empty generated include: ' + relative);

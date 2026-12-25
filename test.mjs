@@ -474,7 +474,7 @@ test('Round 101 source assembly is deterministic, syntax-valid and checked witho
 });
 
 test('Round 95 finite Dirichlet-axis systoles match all five length and unoriented-class counts', () => {
-  const synced = spawnSync(process.execPath, ['scripts/sync-action.mjs', '--check'], {
+  const synced = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
     encoding: 'utf8',
     timeout: 30000,
@@ -2981,7 +2981,7 @@ test('angle units cover radians, degrees, pi coefficients and exact small-denomi
   eq(a.tex, '$\\frac{\\pi}{3}$');
 });
 test('Round 72 group-domain engine stays in sync and its preset topology and areas are exact', () => {
-  const synced = spawnSync(process.execPath, ['scripts/sync-domain.mjs', '--check'], {
+  const synced = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
     encoding: 'utf8',
     timeout: 30000,

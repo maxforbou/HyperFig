@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { evaluateGtriLatex } from './scripts/evaluate-gtri-latex.mjs';
+import { regions } from './scripts/build-hypertrig.mjs';
+import { source } from './scripts/katex-inline.mjs';
+const regionSource = (index) => regions[index][0].map(source).join('');
 const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hypertrig-tests-'));
 function testDirectory() {
   fs.mkdirSync(testArtifactRoot, { recursive: true });
@@ -26,11 +29,8 @@ const context = { Math, console };
 vm.createContext(context);
 vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', context);
 const G = context.GTRI;
-const symbolicSource = fs.readFileSync(
-  new URL('./src/shared/gtri-symbolic.js', import.meta.url),
-  'utf8'
-);
-assert(html.includes(symbolicSource), 'HyperTrig embeds the exact shared symbolic source');
+const symbolicSource = regionSource(2);
+assert(html.includes(symbolicSource), 'HyperTrig embeds the exact shared symbolic sources');
 vm.runInContext(symbolicSource + '\nthis.GTRISymbolic=GTRISymbolic;', context);
 const SF = context.GTRISymbolic;
 
@@ -147,7 +147,7 @@ for (const p of G.patterns) {
     });
   }
 }
-const diagram = fs.readFileSync(new URL('./src/shared/gtri-diagram.js', import.meta.url), 'utf8');
+const diagram = regionSource(1);
 test('Round 94 all ten patterns and their six crossed variants have true engine diagrams with six matching labels', () => {
   const dc = { console };
   vm.createContext(dc);
@@ -270,9 +270,9 @@ test('the single canonical GTRI engine and shared diagram code agree across both
     'the two offline pages contain the same engine'
   );
   assert.equal(
-    fs.readFileSync(new URL('./src/shared/gtri-engine.js', import.meta.url), 'utf8').trim(),
+    regionSource(0).trim(),
     ('// ==== GTRI ENGINE (pure) ====' + source[1] + '// ==== END GTRI ENGINE ====').trim(),
-    'src/shared/gtri-engine.js is the source of truth'
+    'the ordered GTRI engine sources are the source of truth'
   );
 });
 const diagramMarkers =
