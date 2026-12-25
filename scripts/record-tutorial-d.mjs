@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const { chromium } = await import(path.join(root, '.scratch/browser/node_modules/playwright/index.mjs'));
+const { chromium } = await import(
+  path.join(root, '.scratch/browser/node_modules/playwright/index.mjs')
+);
 const out = path.join(root, 'results/round144d');
 const work = path.join(root, '.scratch/tutorial-d');
 for (const dir of [out, work]) fs.mkdirSync(dir, { recursive: true });
@@ -44,7 +46,9 @@ async function clickSelector(page, selector) {
   const box = await locator.boundingBox();
   expect(box, `No box for ${selector}`);
   await clickAt(page, box.x + box.width / 2, box.y + box.height / 2);
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
   await sleep(650);
 }
 async function modelScreen(page, z) {
@@ -62,25 +66,55 @@ async function clickCanvasFraction(page, x, y, button = 'left') {
   await clickAt(page, rect.x + rect.width * x, rect.y + rect.height * y, button);
 }
 async function geodesicPointAtX(page, id, x) {
-  return page.evaluate(({ id, x }) => {
-    const o = objectById(id), r = resolve(id);
-    const a = resolve(o.parents[0]).point, b = resolve(o.parents[1]).point;
-    const points = H.geodesicSegmentSamples(r.geo, a, b, 256);
-    const result = points.reduce((best, z) => Math.abs(z.x - x) < Math.abs(best.x - x) ? z : best, points[0]);
-    const sp = toScreen(result), rect = document.querySelector('#canvas').getBoundingClientRect(), hit = document.elementFromPoint(rect.x + sp.x, rect.y + sp.y);
-    console.log('geodesicPointAtX', id, x, result, 'screen', sp, 'pick', objectAtScreenPoint(sp), 'hit', hit?.outerHTML?.slice(0,200));
-    return result;
-  }, { id, x });
+  return page.evaluate(
+    ({ id, x }) => {
+      const o = objectById(id),
+        r = resolve(id);
+      const a = resolve(o.parents[0]).point,
+        b = resolve(o.parents[1]).point;
+      const points = H.geodesicSegmentSamples(r.geo, a, b, 256);
+      const result = points.reduce(
+        (best, z) => (Math.abs(z.x - x) < Math.abs(best.x - x) ? z : best),
+        points[0]
+      );
+      const sp = toScreen(result),
+        rect = document.querySelector('#canvas').getBoundingClientRect(),
+        hit = document.elementFromPoint(rect.x + sp.x, rect.y + sp.y);
+      console.log(
+        'geodesicPointAtX',
+        id,
+        x,
+        result,
+        'screen',
+        sp,
+        'pick',
+        objectAtScreenPoint(sp),
+        'hit',
+        hit?.outerHTML?.slice(0, 200)
+      );
+      return result;
+    },
+    { id, x }
+  );
 }
 async function clickGeodesicX(page, id, x, button = 'left') {
-  const point = await page.evaluate(({ id, x }) => {
-    const o = objectById(id), r = resolve(id);
-    const a = resolve(o.parents[0]).point, b = resolve(o.parents[1]).point;
-    const points = H.geodesicSegmentSamples(r.geo, a, b, 256);
-    const z = points.reduce((best, q) => Math.abs(q.x - x) < Math.abs(best.x - x) ? q : best, points[0]);
-    const p = toScreen(z), rect = document.querySelector('#canvas').getBoundingClientRect();
-    return { x: rect.x + p.x, y: rect.y + p.y, model: z };
-  }, { id, x });
+  const point = await page.evaluate(
+    ({ id, x }) => {
+      const o = objectById(id),
+        r = resolve(id);
+      const a = resolve(o.parents[0]).point,
+        b = resolve(o.parents[1]).point;
+      const points = H.geodesicSegmentSamples(r.geo, a, b, 256);
+      const z = points.reduce(
+        (best, q) => (Math.abs(q.x - x) < Math.abs(best.x - x) ? q : best),
+        points[0]
+      );
+      const p = toScreen(z),
+        rect = document.querySelector('#canvas').getBoundingClientRect();
+      return { x: rect.x + p.x, y: rect.y + p.y, model: z };
+    },
+    { id, x }
+  );
   console.log('CLICK GEODESIC', point);
   await clickAt(page, point.x, point.y, button);
 }
@@ -173,12 +207,24 @@ async function main() {
     });
     await runStep('2.3', 'Drop perpendicular · E', async () => {
       await clickSelector(page, '[data-tool="perpendicular"]');
-      await page.evaluate(() => document.querySelector('#canvas').addEventListener('pointerdown', (ev) => console.log('DOWN', targetId(ev), JSON.stringify(pickFromEvent(ev)))));
+      await page.evaluate(() =>
+        document
+          .querySelector('#canvas')
+          .addEventListener('pointerdown', (ev) =>
+            console.log('DOWN', targetId(ev), JSON.stringify(pickFromEvent(ev)))
+          )
+      );
       await clickModel(page, [0, 0.38]);
       await clickGeodesicX(page, geodesic.id, 0);
-      perpendicular = await firstObject(page, "o.type === 'geodesic' && o.mode === 'perpendicular'");
+      perpendicular = await firstObject(
+        page,
+        "o.type === 'geodesic' && o.mode === 'perpendicular'"
+      );
       expect(perpendicular.resolved.geo, 'Perpendicular did not resolve');
-      foot = await page.evaluate((ids) => H.geodesicIntersection(resolve(ids[0]).geo, resolve(ids[1]).geo), [geodesic.id, perpendicular.id]);
+      foot = await page.evaluate(
+        (ids) => H.geodesicIntersection(resolve(ids[0]).geo, resolve(ids[1]).geo),
+        [geodesic.id, perpendicular.id]
+      );
       expect(foot && Number.isFinite(foot.x) && Number.isFinite(foot.y), 'No perpendicular foot');
       return 'A then the line creates a perpendicular and an intersection foot';
     });
@@ -191,10 +237,19 @@ async function main() {
       await clickModel(page, [foot.x, foot.y]);
       polygon = await firstObject(page, "o.type === 'polygon' && o.parents.length === 3");
       expect(polygon.resolved.points.length === 3, 'Triangle did not close with three vertices');
-      const footPoint = await firstObject(page, `o.type === 'point' && o.parents.includes('${geodesic.id}') && o.parents.includes('${perpendicular.id}')`);
-      third = await firstObject(page, `o.type === 'point' && o.parents.includes('${geodesic.id}') && !o.parents.includes('${perpendicular.id}') && o.id !== '${footPoint.id}'`);
+      const footPoint = await firstObject(
+        page,
+        `o.type === 'point' && o.parents.includes('${geodesic.id}') && o.parents.includes('${perpendicular.id}')`
+      );
+      third = await firstObject(
+        page,
+        `o.type === 'point' && o.parents.includes('${geodesic.id}') && !o.parents.includes('${perpendicular.id}') && o.id !== '${footPoint.id}'`
+      );
       expect(footPoint.id !== A.id, 'First vertex was not tied to the intersection');
-      expect(third.id !== A.id && third.id !== footPoint.id, 'Third vertex was not tied to the first geodesic');
+      expect(
+        third.id !== A.id && third.id !== footPoint.id,
+        'Third vertex was not tied to the first geodesic'
+      );
       return 'closed triangle: first vertex tied to the intersection, third constrained to the original geodesic';
     });
 
@@ -207,22 +262,34 @@ async function main() {
       await clickSelector(page, '[data-ctx="polygon-all-angles"]');
       const angles = await objectInfo(page, "o.type === 'measure' && o.mode === 'angle'");
       expect(angles.length === 3, `Expected three angles, got ${angles.length}`);
-      expect(angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7), 'No exact π/2 angle');
+      expect(
+        angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7),
+        'No exact π/2 angle'
+      );
       return 'three interior angles, including exactly π/2 at the foot';
     });
     await runStep('3.2', 'Measure · R: area, perimeter and angle sum', async () => {
       await clickSelector(page, '[data-tool="measure"]');
       await clickModel(page, [0.12, 0.03]);
-      const area = await firstObject(page, `o.type === 'measure' && o.parents.length === 1 && o.parents[0] === '${polygon.id}'`);
+      const area = await firstObject(
+        page,
+        `o.type === 'measure' && o.parents.length === 1 && o.parents[0] === '${polygon.id}'`
+      );
       const data = area.resolved.data;
-      expect(Number.isFinite(data.value) && Number.isFinite(data.perimeter) && Number.isFinite(data.sum), 'Area/perimeter/sum missing');
+      expect(
+        Number.isFinite(data.value) && Number.isFinite(data.perimeter) && Number.isFinite(data.sum),
+        'Area/perimeter/sum missing'
+      );
       expect(Math.abs(data.value - (Math.PI - data.sum)) < 1e-7, 'Area is not π minus angle sum');
       return `area ${data.value}, perimeter ${data.perimeter}, angle sum ${data.sum}`;
     });
     await runStep('3.3', 'Distance from A to the foot', async () => {
       await clickModel(page, [0, 0.38]);
       await clickModel(page, [foot.x, foot.y]);
-      const distance = await firstObject(page, "o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'");
+      const distance = await firstObject(
+        page,
+        "o.type === 'measure' && o.parents.length === 2 && o.mode === 'auto'"
+      );
       expect(Number.isFinite(distance.resolved.data.value), 'Distance did not resolve');
       distanceId = distance.id;
       return 'distance annotation and a row in the Measurements tab';
@@ -239,15 +306,28 @@ async function main() {
       A = await firstObject(page, "o.type === 'point' && o.label === 'A'");
       expect(A.x.v > 0.05, `A did not move: ${A.x.v}`);
       const angles = await objectInfo(page, "o.type === 'measure' && o.mode === 'angle'");
-      expect(angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7), 'Right angle did not stay exact');
+      expect(
+        angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7),
+        'Right angle did not stay exact'
+      );
       return 'triangle, perpendicular and all measurements follow A; π/2 remains exact';
     });
     await runStep('4.2', 'Defining-point handles and one undo', async () => {
       await clickGeodesicX(page, geodesic.id, 0);
-      expect(await page.evaluate(() => selected.has(state.objects.find((o) => o.type === 'geodesic' && o.mode !== 'perpendicular').id)), 'Original geodesic is not selected');
+      expect(
+        await page.evaluate(() =>
+          selected.has(
+            state.objects.find((o) => o.type === 'geodesic' && o.mode !== 'perpendicular').id
+          )
+        ),
+        'Original geodesic is not selected'
+      );
       const handles = await page.locator('[data-helper-handle]').count();
       expect(handles >= 2, `Expected faint defining handles, got ${handles}`);
-      const endpoint = await firstObject(page, `o.type === 'point' && o.id === '${geodesic.parents[0]}'`);
+      const endpoint = await firstObject(
+        page,
+        `o.type === 'point' && o.id === '${geodesic.parents[0]}'`
+      );
       const from = await modelScreen(page, [endpoint.x.v, endpoint.y.v]);
       const to = await modelScreen(page, [endpoint.x.v - 0.06, endpoint.y.v - 0.06]);
       await move(page, from.x, from.y, 600);
@@ -267,16 +347,28 @@ async function main() {
 
     await runStep('5.1', 'Upper half-plane', async () => {
       await clickSelector(page, '#modelHalf');
-      expect(await page.evaluate(() => state.view.model === 'halfplane'), 'Model did not switch to half-plane');
+      expect(
+        await page.evaluate(() => state.view.model === 'halfplane'),
+        'Model did not switch to half-plane'
+      );
       return 'same figure in the upper half-plane';
     });
     await runStep('5.2', 'Klein and back to Disk', async () => {
       await clickSelector(page, '#modelKlein');
-      expect(await page.evaluate(() => state.view.model === 'klein'), 'Model did not switch to Klein');
+      expect(
+        await page.evaluate(() => state.view.model === 'klein'),
+        'Model did not switch to Klein'
+      );
       const angles = await objectInfo(page, "o.type === 'measure' && o.mode === 'angle'");
-      expect(angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7), 'π/2 is not preserved in Klein');
+      expect(
+        angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7),
+        'π/2 is not preserved in Klein'
+      );
       await clickSelector(page, '#modelDisk');
-      expect(await page.evaluate(() => state.view.model === 'disk'), 'Model did not return to disk');
+      expect(
+        await page.evaluate(() => state.view.model === 'disk'),
+        'Model did not return to disk'
+      );
       return 'straight Klein chords, with the measured right angle unchanged; return to Disk';
     });
 
@@ -289,7 +381,8 @@ async function main() {
     await runStep('6.2', 'Show and label the hidden foot H', async () => {
       const line = await firstObject(page, "o.type === 'geodesic' && o.mode !== 'perpendicular'");
       const geo = line.resolved.geo;
-      const perp = (await firstObject(page, "o.type === 'geodesic' && o.mode === 'perpendicular'")).resolved.geo;
+      const perp = (await firstObject(page, "o.type === 'geodesic' && o.mode === 'perpendicular'"))
+        .resolved.geo;
       foot = await page.evaluate(({ a, b }) => H.geodesicIntersection(a, b), { a: geo, b: perp });
       await clickGeodesicX(page, geodesic.id, 0);
       await rightModel(page, [foot.x, foot.y]);
@@ -310,9 +403,18 @@ async function main() {
     await runStep('6.4', 'Hide geodesic and perpendicular with Objects eyes', async () => {
       await clickSelector(page, '#tab-objects');
       await clickSelector(page, `[data-object-id="${geodesic.id}"][data-icon-action="visibility"]`);
-      await clickSelector(page, `[data-object-id="${perpendicular.id}"][data-icon-action="visibility"]`);
-      const visible = await page.evaluate((ids) => ids.map((id) => objectById(id).visible), [geodesic.id, perpendicular.id]);
-      expect(visible.every((x) => x === false), 'One or both construction lines are still visible');
+      await clickSelector(
+        page,
+        `[data-object-id="${perpendicular.id}"][data-icon-action="visibility"]`
+      );
+      const visible = await page.evaluate(
+        (ids) => ids.map((id) => objectById(id).visible),
+        [geodesic.id, perpendicular.id]
+      );
+      expect(
+        visible.every((x) => x === false),
+        'One or both construction lines are still visible'
+      );
       const poly = await firstObject(page, "o.type === 'polygon'");
       expect(poly.visible && poly.parents.length === 3, 'Triangle disappeared or became detached');
       return 'both construction lines hidden; linked triangle, angles, A and H remain';
@@ -326,7 +428,10 @@ async function main() {
       await clickSelector(page, '#tab-selection');
       await page.selectOption('#ovFill', 'light');
       const updated = await firstObject(page, "o.type === 'polygon'");
-      expect(updated.override?.fill === 'light', `Fill override not set: ${JSON.stringify(updated.override)}`);
+      expect(
+        updated.override?.fill === 'light',
+        `Fill override not set: ${JSON.stringify(updated.override)}`
+      );
       return 'Selection fill is light on this triangle only';
     });
 
@@ -342,7 +447,10 @@ async function main() {
       const target = path.join(work, name);
       await download.saveAs(target);
       const scene = JSON.parse(fs.readFileSync(target, 'utf8'));
-      expect(scene.objects.some((o) => o.type === 'polygon'), 'Saved JSON lacks the triangle');
+      expect(
+        scene.objects.some((o) => o.type === 'polygon'),
+        'Saved JSON lacks the triangle'
+      );
       return `downloaded ${name} with the complete scene`;
     });
     await runStep('7.2', 'Picture-only TikZ download as triangle.tex', async () => {
@@ -357,19 +465,35 @@ async function main() {
       const target = path.join(work, name);
       await download.saveAs(target);
       const tex = fs.readFileSync(target, 'utf8');
-      expect(!tex.includes('\\documentclass'), 'Picture-only output unexpectedly has a document class');
-      expect(tex.includes('\\usetikzlibrary{calc}'), 'Picture-only output does not carry its own calc macros');
+      expect(
+        !tex.includes('\\documentclass'),
+        'Picture-only output unexpectedly has a document class'
+      );
+      expect(
+        tex.includes('\\usetikzlibrary{calc}'),
+        'Picture-only output does not carry its own calc macros'
+      );
       expect(name === 'triangle.tex', `Picture-only download is named ${name}, not triangle.tex`);
       return `downloaded ${name}; picture-only and self-contained macros`;
     });
   } catch (error) {
     failed = error;
-    console.error('STATE', await page.evaluate(() => ({
-      tool,
-      steps,
-      instruction: document.querySelector('#toolInstruction')?.textContent,
-      objects: state.objects.map((o) => ({ id: o.id, type: o.type, mode: o.mode, parents: o.parents, label: o.label, visible: o.visible })),
-    })));
+    console.error(
+      'STATE',
+      await page.evaluate(() => ({
+        tool,
+        steps,
+        instruction: document.querySelector('#toolInstruction')?.textContent,
+        objects: state.objects.map((o) => ({
+          id: o.id,
+          type: o.type,
+          mode: o.mode,
+          parents: o.parents,
+          label: o.label,
+          visible: o.visible,
+        })),
+      }))
+    );
   } finally {
     await context.close();
     await browser.close();
@@ -378,7 +502,13 @@ async function main() {
 await main();
 const report = { startedAt: new Date().toISOString(), steps, failed: failed?.message || null };
 fs.writeFileSync(path.join(out, 'dry-run.json'), JSON.stringify(report, null, 2) + '\n');
-const lines = ['# Round 144d dry-run steps', '', '| Step | Start (s) | Status | Detail |', '| --- | ---: | --- | --- |', ...steps.map((s) => `| ${s.id} | ${s.start.toFixed(3)} | ${s.status} | ${s.details} |`)];
+const lines = [
+  '# Round 144d dry-run steps',
+  '',
+  '| Step | Start (s) | Status | Detail |',
+  '| --- | ---: | --- | --- |',
+  ...steps.map((s) => `| ${s.id} | ${s.start.toFixed(3)} | ${s.status} | ${s.details} |`),
+];
 fs.writeFileSync(path.join(out, 'steps.md'), lines.join('\n') + '\n');
 if (failed) {
   console.error(failed.stack || failed);

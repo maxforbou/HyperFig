@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { findInvalidInlineMath } from './scripts/docs-math.mjs';
-
 const root = path.dirname(fileURLToPath(import.meta.url));
 const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperfig-tests-'));
 function testDirectory(...parts) {
@@ -279,7 +278,6 @@ for (const [id, body] of Object.entries(iconData.buttons))
     ),
     'current supplied button icon reached ' + id
   );
-
 const lorentzDot = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2];
 function lorentzLift(z) {
   const q = z.x * z.x + z.y * z.y,
@@ -420,7 +418,6 @@ function assertVertexTouch(layers, label) {
       );
   }
 }
-
 test('Round 102b formatting is enforced', () => {
   const npm = fs.existsSync(testFile('node', 'bin', 'npm'))
     ? testFile('node', 'bin', 'npm')
@@ -448,7 +445,6 @@ test('Round 102b formatting is enforced', () => {
   });
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });
-
 test('Round 151 budgets and duplicate declarations are enforced', () => {
   const result = spawnSync(process.execPath, ['scripts/check-budgets.mjs'], {
     cwd: root,
@@ -457,7 +453,6 @@ test('Round 151 budgets and duplicate declarations are enforced', () => {
   });
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });
-
 test('Round 101 source assembly is deterministic, syntax-valid and checked without writes', () => {
   const checked = spawnSync(process.execPath, ['scripts/build-hyperfig.mjs', '--check'], {
     cwd: root,
@@ -472,7 +467,6 @@ test('Round 101 source assembly is deterministic, syntax-valid and checked witho
   });
   assert(isolated.status === 0, isolated.stderr || isolated.stdout);
 });
-
 test('Round 95 finite Dirichlet-axis systoles match all five length and unoriented-class counts', () => {
   const synced = spawnSync(process.execPath, ['scripts/sync-action.mjs', '--check'], {
     cwd: root,
@@ -512,7 +506,6 @@ test('Round 95 finite Dirichlet-axis systoles match all five length and unorient
       );
   }
 });
-
 test('Round 57-58 labels remove only trailing ellipses, while mathematical sequences keep theirs', () => {
   for (const file of ['hyperfig.html', 'docs.html', 'scripts/generate-docs.mjs'])
     assert(
@@ -535,7 +528,6 @@ test('Round 57-58 labels remove only trailing ellipses, while mathematical seque
     'File Open keeps its action and shortcut but loses the trailing ellipsis'
   );
 });
-
 test('named expression parameters support exact references, Unicode, evaluation and dependency scans', () => {
   const t = H.parseExpr('acosh(2)+t');
   close(H.evalExpr(t, { t: 1 }), Math.acosh(2) + 1, 1e-12);
@@ -557,7 +549,6 @@ test('named expression parameters support exact references, Unicode, evaluation 
   const legacy = H.parseExpr('acosh(2)+1/4');
   close(H.evalExpr(legacy), Math.acosh(2) + 0.25, 1e-12, 'existing formula grammar is unchanged');
 });
-
 test('TikZ parameter formulas use portable PGF Math without unsupported functions', () => {
   const pgf = P('pgfExpression'),
     acosh = pgf(H.parseExpr('acosh(2)+t'), { t: 0.25 });
@@ -38313,37 +38304,17 @@ test('Round 145 exact-tangent ring labels preserve fced269 layouts and backgroun
     await browser.close();
   }
 }, 600000);
-
-test('Round 144 tutorial dry run loads every scene and selector', () => {
-  const result = spawnSync(process.execPath, ['scripts/record-tutorial.mjs', '--dry-run'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 60000,
-  });
-  assert(result.status === 0, result.stderr + result.stdout);
-  assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
+test('Round 144/144b/144c tutorial dry runs load every scene and selector', () => {
+  for (const script of ['record-tutorial.mjs', 'record-tutorial-b.mjs', 'record-tutorial-c.mjs']) {
+    const result = spawnSync(process.execPath, ['scripts/' + script, '--dry-run'], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    assert(result.status === 0, result.stderr + result.stdout);
+    assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
+  }
 });
-
-test('Round 144b tutorial dry run needs no media tools', () => {
-  const result = spawnSync(process.execPath, ['scripts/record-tutorial-b.mjs', '--dry-run'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 60000,
-  });
-  assert(result.status === 0, result.stderr + result.stdout);
-  assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
-});
-
-test('Round 144c tutorial dry run needs no media tools', () => {
-  const result = spawnSync(process.execPath, ['scripts/record-tutorial-c.mjs', '--dry-run'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 60000,
-  });
-  assert(result.status === 0, result.stderr + result.stdout);
-  assert(result.stdout.includes('All 9 tutorial scenes and selectors passed'), result.stdout);
-});
-
 test('rendered TikZ geometry matches main in all four models', () => {
   const comparison = spawnSync(process.execPath, ['scripts/tikz-compare.mjs'], {
     cwd: root,
@@ -38361,7 +38332,6 @@ test('rendered TikZ geometry matches main in all four models', () => {
     'rendered TikZ comparison: ' + comparison.stderr + comparison.stdout
   );
 });
-
 test('Round 150b legacy grid fields load without snapping or persistence', async () => {
   const { browser, page, errors } = await round107Launch();
   try {
