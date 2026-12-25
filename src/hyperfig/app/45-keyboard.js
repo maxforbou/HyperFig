@@ -41,6 +41,7 @@ function bindKeyboard() {
       return;
     }
     if (nudgeKeyEvent(e)) return;
+    // Alt+N stays available on side-panel tabs, but not in editing, menu or dialog widgets.
     if (
       !(e.ctrlKey || e.metaKey) &&
       e.altKey &&
