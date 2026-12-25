@@ -46,8 +46,46 @@ test('152.3 ideal-vertex patterns reject non-ideal angle sums at least pi', () =
   const rejected = GTRI.solve('IIA', false, [2, 2]);
   assert(!rejected.ok, 'IIA alpha+beta=4 is not a triangle');
   assert(/angle sum|non-ideal angles/.test(rejected.error), rejected.error);
-  const other = GTRI.solve('IAU', false, [2, 2]);
-  assert(!other.ok, 'the same condition applies to IAU');
+  const other = GTRI.solve('IAI', false, [2, null, 2]);
+  assert(!other.ok, 'the same condition applies around an ideal vertex');
+  const distance = GTRI.solve('IAU', false, [2, 2]);
+  assert(!/non-ideal angles/.test(distance.error || ''), 'an ultraparallel distance is not added to the angle sum');
   const valid = GTRI.solve('IAA', false, [2]);
   assert(valid.ok && valid.solutions.length > 0, 'IAA retains its valid one-angle case');
+});
+
+test('152.4 every finite-triangle data triple solves small sides', () => {
+  const sides = [0.003, 0.004, 0.005],
+    angles = [0, 1, 2].map((i) => {
+      const b = sides[(i + 1) % 3],
+        c = sides[(i + 2) % 3],
+        a = sides[i],
+        sineHalf = Math.sqrt(
+          (Math.sinh((a + b - c) / 2) * Math.sinh((a - b + c) / 2)) /
+            (Math.sinh(b) * Math.sinh(c))
+        );
+      return 2 * Math.asin(sineHalf);
+    }),
+    expected = angles.concat(sides),
+    failures = [];
+  for (let i = 0; i < 6; i++)
+    for (let j = i + 1; j < 6; j++)
+      for (let k = j + 1; k < 6; k++) {
+        const ids = [i, j, k],
+          given = Array(6).fill(null);
+        for (const id of ids) given[id] = expected[id];
+        const result = GTRI.solve('III', false, given),
+          matched =
+            result.ok &&
+            result.solutions.some((solution) =>
+              solution.quantities.every(
+                (value, index) => Math.abs(value - expected[index]) < 2e-9
+              )
+            );
+        if (!matched)
+          failures.push(
+            `${ids.join(',')}: ${result.ok ? JSON.stringify(result.solutions.map((s) => s.quantities)) : result.error}`
+          );
+      }
+  assert(!failures.length, failures.join('\n'));
 });

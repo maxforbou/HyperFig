@@ -117,9 +117,17 @@ function measureData(o) {
       a = r.from || (r.geo && r.geo.endpoints[0]),
       b = r.to || (r.geo && r.geo.endpoints[1]);
     if (r.kind === 'arc' && r.arcCircle) {
-      if (r.arcKind === 'circle')
-        out.value = Math.sinh(r.arcCarrier.radius) * Math.abs(r.arcRadius);
-      else if (r.arcKind === 'hypercycle') {
+      if (r.arcKind === 'circle') {
+        const centre = r.arcCarrier.center,
+          a = H.mobiusMinus(r.from, centre),
+          b = H.mobiusMinus(r.to, centre),
+          alpha = Math.atan2(a.y, a.x),
+          beta = Math.atan2(b.y, b.x);
+        let delta = Math.atan2(Math.sin(beta - alpha), Math.cos(beta - alpha));
+        if (r.arcRadius < 0 && delta > 0) delta -= 2 * Math.PI;
+        if (r.arcRadius > 0 && delta < 0) delta += 2 * Math.PI;
+        out.value = Math.sinh(r.arcCarrier.radius) * Math.abs(delta);
+      } else if (r.arcKind === 'hypercycle') {
         const footA = H.pointToGeodesic(r.from, r.arcAxis).foot,
           footB = H.pointToGeodesic(r.to, r.arcAxis).foot;
         out.value = Math.cosh(r.arcCarrier.distance) * H.dist(footA, footB);

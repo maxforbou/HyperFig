@@ -311,7 +311,14 @@ function randomFigure(p, crossed) {
   for (let n = 0; n < 200000; n++) {
     const v = randomVertices(p, gc),
       c = G.classify(p, gc, v);
-    if (c.type === 'invalid' || (c.type === 'crossed') !== crossed) continue;
+    if (
+      c.type === 'invalid' ||
+      (c.type === 'crossed') !== crossed ||
+      (p.types.includes('A') &&
+        !p.types.includes('U') &&
+        c.figureVertices.reduce((sum, angle) => sum + angle, 0) >= Math.PI - 1e-12)
+    )
+      continue;
     if (c.signed.some((x) => Number.isFinite(x) && Math.abs(x) < 0.03)) continue;
     const q = c.figureVertices.concat(
       p.name === 'UUU' && crossed
