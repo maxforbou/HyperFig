@@ -14,29 +14,55 @@ import {
   KATEX_SOURCE,
   LABELS_SOURCE,
 } from './katex-inline.mjs';
+import { writeAtomicFile } from './lib/text-utils.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const file = path.join(root, 'hypertrig.html');
-const regions = [
-  ['src/shared/gtri-engine.js', '// ==== GTRI ENGINE (pure) ====', '// ==== END GTRI ENGINE ===='],
+export const regions = [
   [
-    'src/shared/gtri-diagram.js',
+    [
+      'src/shared/gtri-engine-core.js',
+      'src/shared/gtri-engine-solve.js',
+      'src/shared/gtri-engine-identities.js',
+      'src/shared/gtri-engine-state.js',
+    ],
+    '// ==== GTRI ENGINE (pure) ====',
+    '// ==== END GTRI ENGINE ====',
+  ],
+  [
+    [
+      'src/shared/gtri-diagram-figures.js',
+      'src/shared/gtri-diagram-boxes.js',
+      'src/shared/gtri-diagram-unbounded.js',
+      'src/shared/gtri-diagram.js',
+      'src/shared/gtri-diagram-svg.js',
+    ],
     '// ==== GTRI DIAGRAM (shared) ====',
     '// ==== END GTRI DIAGRAM (shared) ====',
   ],
   [
-    'src/shared/gtri-symbolic.js',
-    '// ==== BEGIN SYMBOLIC FORMULAS (HyperTrig only) ====',
+    [
+      'src/hypertrig/gtri-symbolic-algebra.js',
+      'src/hypertrig/gtri-symbolic-tex.js',
+      'src/hypertrig/gtri-symbolic-laws.js',
+    ],
+    '// ==== BEGIN GTRI SYMBOLIC FORMULAS (HyperTrig only) ====',
     '// ==== END GTRI SYMBOLIC FORMULAS (HyperTrig only) ====',
   ],
 ];
 export function assembleHyperTrig(current = fs.readFileSync(file, 'utf8')) {
   let html = expandKatex(current, 'HyperTrig');
   html = expandLabelHelpers(html, 'HyperTrig');
-  for (const [relative, begin, end] of regions) {
-    html = expandMarked(html, 'HyperTrig', begin, end, source(relative));
+  for (const [relatives, begin, end] of regions) {
+    html = expandMarked(
+      html,
+      'HyperTrig',
+      begin,
+      end,
+      relatives.map((relative) => source(relative)).join('')
+    );
     if (count(html, begin) !== 1 || count(html, end) !== 1)
-      throw Error(`HyperTrig: ${relative} must be embedded exactly once`);
+      throw Error(`HyperTrig: ${relatives.join(', ')} must be embedded exactly once`);
   }
   validateKatex(html, 'generated HyperTrig');
   validateLabels(html, 'generated HyperTrig');
@@ -53,21 +79,13 @@ if (invoked) {
     updated = assembleHyperTrig(current);
   if (check && updated !== current)
     throw Error('Generated HyperTrig shared regions differ; run node scripts/build-hypertrig.mjs');
-  if (!check) {
-    const temp = file + '.' + process.pid + '.tmp';
-    try {
-      fs.writeFileSync(temp, updated, { flag: 'wx' });
-      fs.renameSync(temp, file);
-    } finally {
-      if (fs.existsSync(temp)) fs.unlinkSync(temp);
-    }
-  }
+  if (!check) writeAtomicFile(file, updated);
   console.log(
     JSON.stringify({
       ok: true,
       mode: check ? 'check' : 'write',
       bytes: Buffer.byteLength(updated),
-      shared: [KATEX_SOURCE, LABELS_SOURCE, ...regions.map((r) => r[0])],
+      shared: [KATEX_SOURCE, LABELS_SOURCE, ...regions.flatMap((r) => r[0])],
     })
   );
 }

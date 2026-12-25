@@ -25,6 +25,7 @@ try {
   copy('hyperfig.html');
   copy('scripts/build-hyperfig.mjs');
   copy('scripts/katex-inline.mjs');
+  copy('scripts/lib/text-utils.mjs');
   copy('src/hyperfig/manifest.mjs');
   copy(katexRecord.path);
   for (const record of [...appRecords, ...templateRecords]) copy(record.path);
@@ -33,6 +34,7 @@ try {
     'scripts/build-hyperfig.mjs',
     'scripts/test-hyperfig-build.mjs',
     'scripts/katex-inline.mjs',
+    'scripts/lib/text-utils.mjs',
     ...appRecords.map((record) => record.path),
   ];
   for (const file of syntaxTargets) {

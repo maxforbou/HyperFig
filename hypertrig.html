@@ -347,13 +347,7 @@ const GTRI = (() => {
   const EPS = 1e-10,
     TAU = 2 * Math.PI;
   const patternNames = ['III', 'IIA', 'IAA', 'AAA', 'IIU', 'IAU', 'AAU', 'IUU', 'AUU', 'UUU'];
-  const patterns = patternNames.map((name) => ({
-    name,
-    types: name.split(''),
-    ideal: [...name].filter((x) => x === 'A').length,
-    dof: 3 - [...name].filter((x) => x === 'A').length,
-    crossable: name.includes('U'),
-  }));
+  const patterns = patternNames.map(getPattern);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
   const norm = (a, k = 1) => {
     const s = Math.sqrt(Math.abs(dot(a, a)));
@@ -384,8 +378,6 @@ const GTRI = (() => {
   }
   function getPattern(pattern) {
     if (typeof pattern !== 'string') return pattern;
-    const canonical = patterns.find((p) => p.name === pattern);
-    if (canonical) return canonical;
     if (!/^[IUA]{3}$/.test(pattern)) return null;
     return {
       name: pattern,
@@ -673,6 +665,44 @@ const GTRI = (() => {
     rec(0, []);
     return out;
   }
+  return {
+    patterns,
+    getPattern,
+    signs,
+    gram,
+    realizable,
+    det,
+    inverse,
+    eigenSymmetric,
+    normalsFromGram,
+    gramOfRows,
+    quantities,
+    sidesFromGram,
+    geodesic,
+    figure,
+    combinations,
+    EPS,
+  };
+})();
+(() => {
+  const {
+    patterns,
+    getPattern,
+    signs,
+    gram,
+    realizable,
+    det,
+    inverse,
+    eigenSymmetric,
+    normalsFromGram,
+    gramOfRows,
+    quantities,
+    sidesFromGram,
+    geodesic,
+    figure,
+    combinations,
+    EPS,
+  } = GTRI;
   function linearSolve(A, b) {
     const n = b.length,
       M = A.map((r, i) => r.concat(b[i]));
@@ -1264,6 +1294,58 @@ const GTRI = (() => {
       ? positiveCrossedMeasurements(solution)
       : [...(solution?.quantities || [])];
   }
+  Object.assign(GTRI, {
+    solve,
+    solveRaw,
+    lawData,
+    signedSides,
+    classify,
+    measuredSides,
+    displayQuantities,
+    positiveCrossedMeasurements,
+    lawC,
+    lawS,
+    sameType,
+    finiteSide,
+    sidesL2,
+    makeSolution,
+    decorate,
+    sameSolution,
+  });
+})();
+(() => {
+  const {
+    getPattern,
+    signs,
+    gram,
+    realizable,
+    det,
+    inverse,
+    eigenSymmetric,
+    normalsFromGram,
+    gramOfRows,
+    quantities,
+    sidesFromGram,
+    geodesic,
+    figure,
+    combinations,
+    solve,
+    solveRaw,
+    lawData,
+    signedSides,
+    classify,
+    measuredSides,
+    displayQuantities,
+    positiveCrossedMeasurements,
+    lawC,
+    lawS,
+    sameType,
+    finiteSide,
+    sidesL2,
+    makeSolution,
+    decorate,
+    sameSolution,
+  } = GTRI;
   function crossedIdentityLaws(p, sol, add) {
     const vertexNames = ['α', 'β', 'γ'],
       vertexTex = ['\\alpha', '\\beta', '\\gamma'],
@@ -1769,7 +1851,10 @@ const GTRI = (() => {
     }
     return out;
   }
-  // Exact reduced multiples of pi, shared with HyperFig's angle-readout convention.
+  Object.assign(GTRI, { identities });
+})();
+(() => {
+  const { getPattern } = GTRI;
   function exactPiFraction(v, maxDenominator = 24) {
     if (!Number.isFinite(v)) return null;
     const ratio = v / Math.PI,
@@ -1839,36 +1924,7 @@ const GTRI = (() => {
       (s.pattern === 'IUU' && (!s.given[0] || Number(s.given[0]) === 0));
     return idealData ? { ...s, pattern: renamed, legacyPattern: s.pattern } : s;
   }
-  return {
-    patterns,
-    signs,
-    gram,
-    realizable,
-    det,
-    inverse,
-    eigenSymmetric,
-    normalsFromGram,
-    gramOfRows,
-    quantities,
-    sidesFromGram,
-    geodesic,
-    figure,
-    solve,
-    solveRaw,
-    lawData,
-    signedSides,
-    classify,
-    measuredSides,
-    displayQuantities,
-    positiveCrossedMeasurements,
-    identities,
-    combinations,
-    exactPiFraction,
-    formatPiFraction,
-    serializeState,
-    parseState,
-    EPS,
-  };
+  Object.assign(GTRI, { exactPiFraction, formatPiFraction, serializeState, parseState });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
 // ==== END GTRI ENGINE ====
@@ -1982,24 +2038,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     throw Error('Representative figure unavailable for ' + (crossed ? '×' : '') + name);
   }
-  function feature(k, name, type, point, extra = {}) {
-    return {
-      index: k < 3 ? k : k - 3,
-      key: name,
-      name,
-      type,
-      colour: type === 'side' ? '#1769aa' : 'var(--draw-accent)',
-      ...extra,
-    };
-  }
-  function tangent(f, k, end) {
-    const q = f.points[k],
-      other =
-        end ||
-        f.sides.flatMap((s) => (s.line === k ? [s.a, s.b] : [])).find((z) => z && pair(z, q));
-    if (!other) return { x: 1, y: 0 };
-    return unit(other.x - q.x, other.y - q.y);
-  }
   function diskCarrierTangent(g, at, toward) {
     if (!g || !at || !toward) return null;
     const vx = toward.x - at.x,
@@ -2095,146 +2133,43 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     return out;
   }
-  function data(name, crossed = false, opts = {}) {
-    const f = opts.figure || figure(name, crossed),
-      types = [...name],
-      corners = outline(f),
-      points = corners.concat(
-        f.points.filter(Boolean).map(K),
-        f.feet.filter(Boolean).flatMap((x) => x.map((y) => K(y.point)))
-      );
-    let radius = 1.08;
-    for (const q of points) radius = Math.max(radius, Math.hypot(q.x, q.y) * 1.05);
-    radius = clamp(radius, 1.08, 1.6);
-    const S = 70 / radius,
-      T = (q) => ({ x: 80 + S * q.x, y: 80 - S * q.y }),
-      features = [],
-      marks = [],
-      lines = [];
-    for (let i = 0; i < 3; i++) {
-      const [a, b] = idealEnds(f.normals[i]);
-      lines.push({ a: T(a), b: T(b) });
-    }
-    const centroid = corners.length
-      ? corners.reduce(
-          (s, q) => ({ x: s.x + q.x / corners.length, y: s.y + q.y / corners.length }),
-          { x: 0, y: 0 }
-        )
-      : { x: 0, y: 0 };
-    for (let k = 0; k < 3; k++) {
-      const name = NAMES[k],
-        type = types[k];
-      if (type === 'I') {
-        const at = K(f.points[k]),
-          t1 = tangent(f, k, f.sides.find((s) => s.line === k)?.a),
-          t2 = tangent(f, k, f.sides.find((s) => s.line === k)?.b),
-          a = Math.atan2(t1.y, t1.x),
-          b = Math.atan2(t2.y, t2.x),
-          delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-        const arc = Array.from({ length: 21 }, (_, j) => {
-          const x = a + (delta * j) / 20;
-          return { x: at.x + 0.095 * Math.cos(x), y: at.y + 0.095 * Math.sin(x) };
-        }).map(T);
-        const mid = arc[Math.floor(arc.length / 2)],
-          dir = unit(mid.x - 80, mid.y - 80);
-        features.push(
-          feature(k, name, 'vertex', T(at), {
-            location: 'angle',
-            anchor: { x: mid.x + dir.x * 12, y: mid.y + dir.y * 12 },
-            vertex: at,
-          })
-        );
-        marks.push({ kind: 'path', feature: k, points: arc });
-      } else if (type === 'A') {
-        const q = K(f.points[k]),
-          at = T(q),
-          dir = unit(at.x - centroid.x, at.y - centroid.y);
-        features.push(
-          feature(k, name, 'vertex', at, {
-            location: 'cusp',
-            anchor: { x: at.x + dir.x * 13, y: at.y + dir.y * 13 },
-          })
-        );
-        marks.push({ kind: 'cusp', feature: k, point: at });
-      } else {
-        const feet = f.feet[k].map((x) => K(x.point)),
-          a = T(feet[0]),
-          b = T(feet[1]),
-          mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-          dir = unit(mid.x - centroid.x, mid.y - centroid.y);
-        features.push(
-          feature(k, name, 'vertex', mid, {
-            location: 'perpendicular',
-            anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
-          })
-        );
-        marks.push({ kind: 'perpendicular', feature: k, a, b });
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      const side = f.sides[i],
-        a = side.a && K(side.a),
-        b = side.b && K(side.b),
-        mid = pair(a, b)
-          ? T({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-          : T(K(side.geodesic ? side.geodesic.mid : side.a)),
-        dir = unit(mid.x - centroid.x, mid.y - centroid.y),
-        infinite = !pair(a, b);
-      features.push(
-        feature(i + 3, NAMES[i + 3], 'side', mid, {
-          location: 'side',
-          anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
-          infinite,
-          line: i,
-        })
-      );
-      marks.push({ kind: 'side', feature: i + 3, a, b, infinite: a ? T(a) : null, line: lines[i] });
-    }
-    for (const f of features)
-      f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
-    const Kf = (q) => q && K(q),
-      straight = (g) => ({ diameter: true, a: K(g.a), b: K(g.b) }),
-      placementFigure = {
-        ...f,
-        crossed,
-        points: f.points.map(Kf),
-        sides: f.sides.map((side) => ({ ...side, a: Kf(side.a), b: Kf(side.b) })),
-        geodesics: f.geodesics.map(straight),
-        feet: f.feet.map(
-          (feet) => feet && feet.map((foot) => ({ ...foot, point: Kf(foot.point) }))
-        ),
-        orthogeodesics: f.orthogeodesics.map((g) => g && straight(g)),
-      },
-      labelLayout = figureLabelPlacement(placementFigure, {
-        scale: S,
-        fontSize: 13,
-        arcRadius: 0.095,
-      });
-    for (const feature of features) {
-      const at = labelLayout.positions[feature.key],
-        box = labelLayout.boxes[feature.key];
-      if (!at) continue;
-      feature.anchor = feature.location === 'angle' ? feature.vertex : T(at);
-      feature.layoutBox = {
-        x0: 80 + S * box.x0,
-        x1: 80 + S * box.x1,
-        y0: 80 - S * box.y1,
-        y1: 80 - S * box.y0,
-      };
-    }
-    clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
-    return {
-      pattern: name,
-      crossed,
-      types,
-      f,
-      corners: corners.map(T),
-      lines,
-      features,
-      marks,
-      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map((z) => T(K(z))) })),
-    };
+
+  function placementGeoSamples(g, a, b, count = 64) {
+    if (!a || !b) return [];
+    if (g.diameter)
+      return Array.from({ length: count + 1 }, (_, i) => ({
+        x: a.x + ((b.x - a.x) * i) / count,
+        y: a.y + ((b.y - a.y) * i) / count,
+      }));
+    const start = Math.atan2(a.y - g.center.y, a.x - g.center.x),
+      raw = Math.atan2(b.y - g.center.y, b.x - g.center.x),
+      delta = Math.atan2(Math.sin(raw - start), Math.cos(raw - start));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const t = start + (delta * i) / count;
+      return { x: g.center.x + g.radius * Math.cos(t), y: g.center.y + g.radius * Math.sin(t) };
+    });
   }
+  root.GTRIDiagram = {
+    NAMES,
+    PLAIN,
+    CROSSED,
+    engine,
+    clamp,
+    unit,
+    K,
+    pair,
+    idealEnds,
+    outline,
+    candidates,
+    figure,
+    rightAngleMarks,
+    rightAngleFeet: rightAngleMarks,
+    diskCarrierTangent,
+    placementGeoSamples,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (root) {
+  const { clamp, unit } = root.GTRIDiagram;
   function turn(a, b, c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   }
@@ -2589,6 +2524,448 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
   }
   // Exterior orbital labels for a circular disk boundary. Every candidate is checked against
   // the actual finite obstacle paths and current label boxes before a bounded nearest-angle search.
+
+  function boundaryCentre(input, boundary) {
+    return (
+      input.centre ||
+      (() => {
+        const all = boundary.flat();
+        return all.length
+          ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
+              x: 0,
+              y: 0,
+            })
+          : { x: 0, y: 0 };
+      })()
+    );
+  }
+  function labelsAndOrder(input) {
+    const labels = (input.labels || []).filter(
+      (l) =>
+        l.visible !== false &&
+        Number.isFinite(l.width) &&
+        Number.isFinite(l.height) &&
+        (l.kind === 'angle' ? l.at : l.path?.length)
+    );
+    const order = labels
+      .slice()
+      .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1));
+    return { labels, order };
+  }
+  Object.assign(root.GTRIDiagram, {
+    turn,
+    segmentHitsBox,
+    clearLabelAnchors,
+    labelBox,
+    boxesOverlap,
+    pointSegmentDistance,
+    segmentIntersection,
+    pointSegmentDistanceSquared,
+    boxSegmentDistance,
+    boxSegmentPenetration,
+    boxDistanceSquared,
+    boxDistance,
+    samplePath,
+    boxOutsideUnitCircle,
+    indexSampledPaths,
+    boxEdgeToward,
+    segmentsMeetBeyondOrigin,
+    boundaryCentre,
+    labelsAndOrder,
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (root) {
+  const {
+    clamp,
+    unit,
+    labelBox,
+    boxesOverlap,
+    pointSegmentDistance,
+    segmentIntersection,
+    pointSegmentDistanceSquared,
+    boxSegmentDistance,
+    boxSegmentPenetration,
+    boxDistanceSquared,
+    boxDistance,
+    samplePath,
+    boxOutsideUnitCircle,
+    indexSampledPaths,
+    boxEdgeToward,
+    segmentsMeetBeyondOrigin,
+    boundaryCentre,
+    labelsAndOrder,
+  } = root.GTRIDiagram;
+  function placeLabelsUnbounded(input) {
+    const boundary = input.boundary || [],
+      segments = [];
+    for (const path of boundary)
+      for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
+    const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
+    for (let i = 0; i < boundary.length; i++)
+      for (let j = i + 1; j < boundary.length; j++)
+        for (let a = 0; a + 1 < boundary[i].length; a++)
+          for (let b = 0; b + 1 < boundary[j].length; b++) {
+            const q = segmentIntersection(
+              boundary[i][a],
+              boundary[i][a + 1],
+              boundary[j][b],
+              boundary[j][b + 1]
+            );
+            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
+              crossings.push(q);
+          }
+    const vertices = (input.vertices || []).concat(crossings),
+      centre = boundaryCentre(input, boundary),
+      { labels, order } = labelsAndOrder(input),
+      positions = {},
+      boxes = {},
+      placed = [],
+      evaluate = (label, p, prior, outside) => {
+        const box = labelBox(p, label.width, label.height);
+        if (
+          input.clipToBoundary &&
+          !label.allowOutside &&
+          [
+            [box.x0, box.y0],
+            [box.x0, box.y1],
+            [box.x1, box.y0],
+            [box.x1, box.y1],
+          ].some(([x, y]) => Math.hypot(x, y) > 1 - 1e-10)
+        )
+          return { p, box, outside, value: -1e9 };
+        let score = Infinity,
+          fatal = 0;
+        for (const q of vertices)
+          if (
+            q.x >= box.x0 - 1e-10 &&
+            q.x <= box.x1 + 1e-10 &&
+            q.y >= box.y0 - 1e-10 &&
+            q.y <= box.y1 + 1e-10
+          )
+            fatal += 1e8;
+        for (const [a, b] of segments) {
+          const d = boxSegmentDistance(box, a, b);
+          score = Math.min(score, d);
+          if (d < (label.gap || 0)) fatal += 1e5 * (1 + (label.gap || 0) - d);
+        }
+        for (const other of prior) {
+          if (boxesOverlap(box, other)) fatal += 1e8;
+          score = Math.min(score, boxDistance(box, other));
+        }
+        if (!Number.isFinite(score)) score = 1;
+        // Beyond a small painted-box margin, farther is not better: preserve the requested
+        // nearby arc/normal placement instead of drifting to infinitely distant clear space.
+        const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
+        return { p, box, outside, value: clearance - fatal + (outside ? 1e-7 : 0) };
+      };
+    for (const label of order) {
+      if (label.position) {
+        const chosen = {
+          p: label.position,
+          box: labelBox(label.position, label.width, label.height),
+          custom: true,
+        };
+        positions[label.key] = chosen.p;
+        boxes[label.key] = chosen.box;
+        placed.push({ label, ...chosen });
+        continue;
+      }
+      let base = null,
+        sharp = false,
+        delta = 0,
+        a0 = 0,
+        required = 0,
+        normal = null,
+        basePoint = null,
+        outsideSign = 1;
+      if (label.kind === 'angle') {
+        const u = unit(label.tangents[0].x, label.tangents[0].y),
+          v = unit(label.tangents[1].x, label.tangents[1].y);
+        a0 = Math.atan2(u.y, u.x);
+        delta = Math.atan2(
+          Math.sin(Math.atan2(v.y, v.x) - a0),
+          Math.cos(Math.atan2(v.y, v.x) - a0)
+        );
+        const theta = Math.abs(delta),
+          r = label.arcRadius ?? input.arcRadius ?? 0.1;
+        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
+        const distance = Math.max(r + label.height, required);
+        sharp = distance > 1.5 * (r + label.height);
+        label.sharp = sharp;
+        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
+        normal = { x: Math.cos(mid), y: Math.sin(mid) };
+        base = {
+          x: label.at.x + normal.x * (sharp ? r + label.height : distance),
+          y: label.at.y + normal.y * (sharp ? r + label.height : distance),
+        };
+      } else {
+        const sampled = samplePath(label.path, 0.5);
+        basePoint = sampled.point;
+        const tangent = sampled.tangent;
+        normal = { x: -tangent.y, y: tangent.x };
+        outsideSign =
+          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
+        const offset =
+          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
+        base = {
+          x: basePoint.x + normal.x * outsideSign * offset,
+          y: basePoint.y + normal.y * outsideSign * offset,
+        };
+      }
+      const initial = evaluate(
+          label,
+          base,
+          placed.map((x) => x.box),
+          true
+        ),
+        crowded =
+          input.crossed ||
+          initial.value < Math.min(Math.max(label.width, label.height) * 0.2, label.gap || 0);
+      let chosen = initial;
+      if (crowded) {
+        const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
+          factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
+        search: for (const factor of factors) {
+          let safe = null;
+          for (const t of ts) {
+            const candidates = [];
+            if (label.kind === 'angle') {
+              const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                distance = sharp
+                  ? (r + label.height) * factor
+                  : Math.max(r + label.height * factor, required);
+              candidates.push({
+                p: {
+                  x: label.at.x + Math.cos(angle) * distance,
+                  y: label.at.y + Math.sin(angle) * distance,
+                },
+                outside: true,
+              });
+            } else {
+              const sampled = samplePath(label.path, t),
+                n = { x: -sampled.tangent.y, y: sampled.tangent.x },
+                offset =
+                  (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
+                  factor;
+              for (const sign of [outsideSign, -outsideSign])
+                candidates.push({
+                  p: {
+                    x: sampled.point.x + n.x * sign * offset,
+                    y: sampled.point.y + n.y * sign * offset,
+                  },
+                  outside: sign === outsideSign,
+                });
+            }
+            for (const c of candidates) {
+              const radius = Math.hypot(c.p.x, c.p.y),
+                p =
+                  input.clipToBoundary && !label.allowOutside && radius > 1
+                    ? { x: (c.p.x / radius) * (1 - 1e-8), y: (c.p.y / radius) * (1 - 1e-8) }
+                    : c.p,
+                next = evaluate(
+                  label,
+                  p,
+                  placed.map((x) => x.box),
+                  c.outside
+                );
+              if (
+                next.value > chosen.value + 1e-12 ||
+                (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
+              )
+                chosen = next;
+              if (
+                next.value >= Math.max(label.width, label.height) * 0.25 &&
+                (!safe || next.value > safe.value)
+              )
+                safe = next;
+            }
+          }
+          if (safe) {
+            chosen = safe;
+            break search;
+          }
+        }
+      }
+      if (input.clipToBoundary && label.kind !== 'angle' && chosen.value < 0) {
+        // A normal offset can be squeezed between an ideal vertex and the other labels. As a last
+        // resort search the whole disk, still requiring the same box clearance and non-overlap.
+        // Prefer the feasible point nearest this side, leaving distant space for subsequent labels.
+        const occupied = placed.map((x) => x.box);
+        let nearest = null,
+          nearestDistance = Infinity;
+        for (let ring = 0; ring <= 49; ring++) {
+          const radius = ring / 50,
+            count = radius ? Math.ceil(72 * radius) : 1;
+          for (let j = 0; j < count; j++) {
+            const angle = (2 * Math.PI * j) / count,
+              p = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
+              next = evaluate(label, p, occupied, false),
+              distance = Math.hypot(p.x - base.x, p.y - base.y);
+            if (next.value >= 0 && distance < nearestDistance) {
+              nearest = next;
+              nearestDistance = distance;
+            }
+          }
+        }
+        if (nearest) chosen = nearest;
+      }
+      positions[label.key] = chosen.p;
+      boxes[label.key] = chosen.box;
+      placed.push({ label, ...chosen });
+    }
+    if (input.clipToBoundary && placed.some((entry) => !entry.custom && entry.value < 0)) {
+      // Greedy normal placement can paint itself into a corner. Recover with a finite constraint
+      // search: every candidate already clears the drawn geometry, then backtrack on box overlap.
+      const fixed = placed.filter((entry) => entry.custom),
+        fixedBoxes = fixed.map((entry) => entry.box),
+        candidateSets = order
+          .filter((label) => !label.position)
+          .map((label) => {
+            const seed = positions[label.key],
+              candidates = [],
+              append = (p, outside = false) => {
+                const radius = Math.hypot(p.x, p.y);
+                if (radius > 1 && !label.allowOutside) {
+                  p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
+                }
+                if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
+                const next = evaluate(label, p, fixedBoxes, outside);
+                if (next.value >= 0) candidates.push(next);
+              };
+            if (label.kind === 'angle') {
+              const u = unit(label.tangents[0].x, label.tangents[0].y),
+                v = unit(label.tangents[1].x, label.tangents[1].y),
+                a0 = Math.atan2(u.y, u.x),
+                delta = Math.atan2(
+                  Math.sin(Math.atan2(v.y, v.x) - a0),
+                  Math.cos(Math.atan2(v.y, v.x) - a0)
+                ),
+                r = label.arcRadius ?? input.arcRadius ?? 0.1,
+                required = label.width / (2 * Math.max(1e-8, Math.sin(Math.abs(delta) / 2)));
+              for (let j = 0; j <= 20; j++) {
+                if (label.sharp && j !== 10) continue;
+                const angle = label.sharp ? a0 + delta / 2 + Math.PI : a0 + (delta * j) / 20;
+                const coarseFactors = [
+                    0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
+                  ],
+                  factors = [];
+                for (const [index, factor] of coarseFactors.entries()) {
+                  // A wide rung can jump from a carrier collision to beyond the disk.
+                  // Retain every original candidate and interpolate the narrow annulus.
+                  if (index && input.clipToBoundary)
+                    for (let part = 1; part < 4; part++)
+                      factors.push(
+                        coarseFactors[index - 1] + ((factor - coarseFactors[index - 1]) * part) / 4
+                      );
+                  factors.push(factor);
+                }
+                for (const factor of factors) {
+                  const distance = label.sharp
+                    ? (r + label.height) * factor
+                    : Math.max(r + label.height * factor, required);
+                  append(
+                    {
+                      x: label.at.x + Math.cos(angle) * distance,
+                      y: label.at.y + Math.sin(angle) * distance,
+                    },
+                    true
+                  );
+                }
+              }
+            } else {
+              for (let ring = 0; ring <= 40; ring++) {
+                const radius = Math.min(1 - 1e-6, ring / 40),
+                  count = radius ? Math.ceil(96 * radius) : 1;
+                for (let j = 0; j < count; j++) {
+                  const angle = (2 * Math.PI * j) / count;
+                  append({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
+                }
+              }
+            }
+            if (seed) append(seed, true);
+            const feature = label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point;
+            candidates.sort(
+              (a, b) =>
+                Math.hypot(a.p.x - feature.x, a.p.y - feature.y) -
+                  Math.hypot(b.p.x - feature.x, b.p.y - feature.y) || b.value - a.value
+            );
+            return { label, candidates };
+          });
+      const selected = new Map(),
+        selectedBoxes = [];
+      let visits = 0;
+      const search = (remaining) => {
+        if (!remaining.length) return true;
+        if (++visits > 100000) return false;
+        const options = remaining
+          .map((item) => ({
+            ...item,
+            available: item.candidates.filter(
+              (candidate) => !selectedBoxes.some((box) => boxesOverlap(candidate.box, box))
+            ),
+          }))
+          .sort((a, b) => a.available.length - b.available.length);
+        if (!options[0].available.length) return false;
+        const { label, available } = options[0],
+          rest = remaining.filter((item) => item.label !== label);
+        for (const candidate of available) {
+          selected.set(label.key, candidate);
+          selectedBoxes.push(candidate.box);
+          if (search(rest)) return true;
+          selectedBoxes.pop();
+          selected.delete(label.key);
+        }
+        return false;
+      };
+      const recovered = search(candidateSets);
+      if (recovered) {
+        for (const key of Object.keys(positions)) delete positions[key];
+        for (const key of Object.keys(boxes)) delete boxes[key];
+        placed.length = 0;
+        for (const entry of fixed) {
+          positions[entry.label.key] = entry.p;
+          boxes[entry.label.key] = entry.box;
+          placed.push(entry);
+        }
+        for (const { label } of candidateSets) {
+          const entry = { label, ...selected.get(label.key) };
+          positions[label.key] = entry.p;
+          boxes[label.key] = entry.box;
+          placed.push(entry);
+        }
+      }
+    }
+    return { positions, boxes, placed, vertices, crossings, boundary };
+  }
+  Object.assign(root.GTRIDiagram, { placeLabelsUnbounded });
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (root) {
+  const {
+    clamp,
+    unit,
+    placementGeoSamples,
+    turn,
+    segmentHitsBox,
+    clearLabelAnchors,
+    labelBox,
+    boxesOverlap,
+    pointSegmentDistance,
+    segmentIntersection,
+    pointSegmentDistanceSquared,
+    boxSegmentDistance,
+    boxSegmentPenetration,
+    boxDistanceSquared,
+    boxDistance,
+    samplePath,
+    boxOutsideUnitCircle,
+    indexSampledPaths,
+    boxEdgeToward,
+    segmentsMeetBeyondOrigin,
+    boundaryCentre,
+    labelsAndOrder,
+    placeLabelsUnbounded,
+  } = root.GTRIDiagram;
   function orbitalPaperLayout(
     input,
     entries,
@@ -4049,370 +4426,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       arcLimit: usedArcLimit,
     };
   }
-  function placeLabelsLegacy(input) {
-    const boundary = input.boundary || [],
-      segments = [];
-    for (const path of boundary)
-      for (let i = 0; i + 1 < path.length; i++) segments.push([path[i], path[i + 1]]);
-    const crossings = (input.crossings || []).map((q) => ({ x: q.x, y: q.y }));
-    for (let i = 0; i < boundary.length; i++)
-      for (let j = i + 1; j < boundary.length; j++)
-        for (let a = 0; a + 1 < boundary[i].length; a++)
-          for (let b = 0; b + 1 < boundary[j].length; b++) {
-            const q = segmentIntersection(
-              boundary[i][a],
-              boundary[i][a + 1],
-              boundary[j][b],
-              boundary[j][b + 1]
-            );
-            if (q && !crossings.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6))
-              crossings.push(q);
-          }
-    const vertices = (input.vertices || []).concat(crossings),
-      centre =
-        input.centre ||
-        (() => {
-          const all = boundary.flat();
-          return all.length
-            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
-                x: 0,
-                y: 0,
-              })
-            : { x: 0, y: 0 };
-        })(),
-      labels = (input.labels || []).filter(
-        (l) =>
-          l.visible !== false &&
-          Number.isFinite(l.width) &&
-          Number.isFinite(l.height) &&
-          (l.kind === 'angle' ? l.at : l.path?.length)
-      ),
-      order = labels
-        .slice()
-        .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1)),
-      positions = {},
-      boxes = {},
-      placed = [],
-      evaluate = (label, p, prior, outside) => {
-        const box = labelBox(p, label.width, label.height);
-        if (
-          input.clipToBoundary &&
-          !label.allowOutside &&
-          [
-            [box.x0, box.y0],
-            [box.x0, box.y1],
-            [box.x1, box.y0],
-            [box.x1, box.y1],
-          ].some(([x, y]) => Math.hypot(x, y) > 1 - 1e-10)
-        )
-          return { p, box, outside, value: -1e9 };
-        let score = Infinity,
-          fatal = 0;
-        for (const q of vertices)
-          if (
-            q.x >= box.x0 - 1e-10 &&
-            q.x <= box.x1 + 1e-10 &&
-            q.y >= box.y0 - 1e-10 &&
-            q.y <= box.y1 + 1e-10
-          )
-            fatal += 1e8;
-        for (const [a, b] of segments) {
-          const d = boxSegmentDistance(box, a, b);
-          score = Math.min(score, d);
-          if (d < (label.gap || 0)) fatal += 1e5 * (1 + (label.gap || 0) - d);
-        }
-        for (const other of prior) {
-          if (boxesOverlap(box, other)) fatal += 1e8;
-          score = Math.min(score, boxDistance(box, other));
-        }
-        if (!Number.isFinite(score)) score = 1;
-        // Beyond a small painted-box margin, farther is not better: preserve the requested
-        // nearby arc/normal placement instead of drifting to infinitely distant clear space.
-        const clearance = Math.min(score, Math.max(label.width, label.height) * 0.25);
-        return { p, box, outside, value: clearance - fatal + (outside ? 1e-7 : 0) };
-      };
-    for (const label of order) {
-      if (label.position) {
-        const chosen = {
-          p: label.position,
-          box: labelBox(label.position, label.width, label.height),
-          custom: true,
-        };
-        positions[label.key] = chosen.p;
-        boxes[label.key] = chosen.box;
-        placed.push({ label, ...chosen });
-        continue;
-      }
-      let base = null,
-        sharp = false,
-        delta = 0,
-        a0 = 0,
-        required = 0,
-        normal = null,
-        basePoint = null,
-        outsideSign = 1;
-      if (label.kind === 'angle') {
-        const u = unit(label.tangents[0].x, label.tangents[0].y),
-          v = unit(label.tangents[1].x, label.tangents[1].y);
-        a0 = Math.atan2(u.y, u.x);
-        delta = Math.atan2(
-          Math.sin(Math.atan2(v.y, v.x) - a0),
-          Math.cos(Math.atan2(v.y, v.x) - a0)
-        );
-        const theta = Math.abs(delta),
-          r = label.arcRadius ?? input.arcRadius ?? 0.1;
-        required = label.width / (2 * Math.max(1e-8, Math.sin(theta / 2)));
-        const distance = Math.max(r + label.height, required);
-        sharp = distance > 1.5 * (r + label.height);
-        label.sharp = sharp;
-        const mid = a0 + delta / 2 + (sharp ? Math.PI : 0);
-        normal = { x: Math.cos(mid), y: Math.sin(mid) };
-        base = {
-          x: label.at.x + normal.x * (sharp ? r + label.height : distance),
-          y: label.at.y + normal.y * (sharp ? r + label.height : distance),
-        };
-      } else {
-        const sampled = samplePath(label.path, 0.5);
-        basePoint = sampled.point;
-        const tangent = sampled.tangent;
-        normal = { x: -tangent.y, y: tangent.x };
-        outsideSign =
-          normal.x * (basePoint.x - centre.x) + normal.y * (basePoint.y - centre.y) < 0 ? -1 : 1;
-        const offset =
-          label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(normal.x);
-        base = {
-          x: basePoint.x + normal.x * outsideSign * offset,
-          y: basePoint.y + normal.y * outsideSign * offset,
-        };
-      }
-      const initial = evaluate(
-          label,
-          base,
-          placed.map((x) => x.box),
-          true
-        ),
-        crowded =
-          input.crossed ||
-          initial.value < Math.min(Math.max(label.width, label.height) * 0.2, label.gap || 0);
-      let chosen = initial;
-      if (crowded) {
-        const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
-          factors = [1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16];
-        search: for (const factor of factors) {
-          let safe = null;
-          for (const t of ts) {
-            const candidates = [];
-            if (label.kind === 'angle') {
-              const angle = sharp ? a0 + delta / 2 + Math.PI : a0 + delta * t,
-                r = label.arcRadius ?? input.arcRadius ?? 0.1,
-                distance = sharp
-                  ? (r + label.height) * factor
-                  : Math.max(r + label.height * factor, required);
-              candidates.push({
-                p: {
-                  x: label.at.x + Math.cos(angle) * distance,
-                  y: label.at.y + Math.sin(angle) * distance,
-                },
-                outside: true,
-              });
-            } else {
-              const sampled = samplePath(label.path, t),
-                n = { x: -sampled.tangent.y, y: sampled.tangent.x },
-                offset =
-                  (label.height + 0.35 * Math.max(0, label.width - label.height) * Math.abs(n.x)) *
-                  factor;
-              for (const sign of [outsideSign, -outsideSign])
-                candidates.push({
-                  p: {
-                    x: sampled.point.x + n.x * sign * offset,
-                    y: sampled.point.y + n.y * sign * offset,
-                  },
-                  outside: sign === outsideSign,
-                });
-            }
-            for (const c of candidates) {
-              const radius = Math.hypot(c.p.x, c.p.y),
-                p =
-                  input.clipToBoundary && !label.allowOutside && radius > 1
-                    ? { x: (c.p.x / radius) * (1 - 1e-8), y: (c.p.y / radius) * (1 - 1e-8) }
-                    : c.p,
-                next = evaluate(
-                  label,
-                  p,
-                  placed.map((x) => x.box),
-                  c.outside
-                );
-              if (
-                next.value > chosen.value + 1e-12 ||
-                (Math.abs(next.value - chosen.value) < 1e-12 && Math.abs(t - 0.5) < 1e-12)
-              )
-                chosen = next;
-              if (
-                next.value >= Math.max(label.width, label.height) * 0.25 &&
-                (!safe || next.value > safe.value)
-              )
-                safe = next;
-            }
-          }
-          if (safe) {
-            chosen = safe;
-            break search;
-          }
-        }
-      }
-      if (input.clipToBoundary && label.kind !== 'angle' && chosen.value < 0) {
-        // A normal offset can be squeezed between an ideal vertex and the other labels. As a last
-        // resort search the whole disk, still requiring the same box clearance and non-overlap.
-        // Prefer the feasible point nearest this side, leaving distant space for subsequent labels.
-        const occupied = placed.map((x) => x.box);
-        let nearest = null,
-          nearestDistance = Infinity;
-        for (let ring = 0; ring <= 49; ring++) {
-          const radius = ring / 50,
-            count = radius ? Math.ceil(72 * radius) : 1;
-          for (let j = 0; j < count; j++) {
-            const angle = (2 * Math.PI * j) / count,
-              p = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
-              next = evaluate(label, p, occupied, false),
-              distance = Math.hypot(p.x - base.x, p.y - base.y);
-            if (next.value >= 0 && distance < nearestDistance) {
-              nearest = next;
-              nearestDistance = distance;
-            }
-          }
-        }
-        if (nearest) chosen = nearest;
-      }
-      positions[label.key] = chosen.p;
-      boxes[label.key] = chosen.box;
-      placed.push({ label, ...chosen });
-    }
-    if (input.clipToBoundary && placed.some((entry) => !entry.custom && entry.value < 0)) {
-      // Greedy normal placement can paint itself into a corner. Recover with a finite constraint
-      // search: every candidate already clears the drawn geometry, then backtrack on box overlap.
-      const fixed = placed.filter((entry) => entry.custom),
-        fixedBoxes = fixed.map((entry) => entry.box),
-        candidateSets = order
-          .filter((label) => !label.position)
-          .map((label) => {
-            const seed = positions[label.key],
-              candidates = [],
-              append = (p, outside = false) => {
-                const radius = Math.hypot(p.x, p.y);
-                if (radius > 1 && !label.allowOutside) {
-                  p = { x: (p.x / radius) * (1 - 1e-8), y: (p.y / radius) * (1 - 1e-8) };
-                }
-                if (candidates.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) < 1e-7)) return;
-                const next = evaluate(label, p, fixedBoxes, outside);
-                if (next.value >= 0) candidates.push(next);
-              };
-            if (label.kind === 'angle') {
-              const u = unit(label.tangents[0].x, label.tangents[0].y),
-                v = unit(label.tangents[1].x, label.tangents[1].y),
-                a0 = Math.atan2(u.y, u.x),
-                delta = Math.atan2(
-                  Math.sin(Math.atan2(v.y, v.x) - a0),
-                  Math.cos(Math.atan2(v.y, v.x) - a0)
-                ),
-                r = label.arcRadius ?? input.arcRadius ?? 0.1,
-                required = label.width / (2 * Math.max(1e-8, Math.sin(Math.abs(delta) / 2)));
-              for (let j = 0; j <= 20; j++) {
-                if (label.sharp && j !== 10) continue;
-                const angle = label.sharp ? a0 + delta / 2 + Math.PI : a0 + (delta * j) / 20;
-                const coarseFactors = [
-                    0.5, 0.75, 1, 1.3, 1.75, 2.4, 3.2, 4.25, 5.5, 7, 9, 12, 16, 24,
-                  ],
-                  factors = [];
-                for (const [index, factor] of coarseFactors.entries()) {
-                  // A wide rung can jump from a carrier collision to beyond the disk.
-                  // Retain every original candidate and interpolate the narrow annulus.
-                  if (index && input.clipToBoundary)
-                    for (let part = 1; part < 4; part++)
-                      factors.push(
-                        coarseFactors[index - 1] + ((factor - coarseFactors[index - 1]) * part) / 4
-                      );
-                  factors.push(factor);
-                }
-                for (const factor of factors) {
-                  const distance = label.sharp
-                    ? (r + label.height) * factor
-                    : Math.max(r + label.height * factor, required);
-                  append(
-                    {
-                      x: label.at.x + Math.cos(angle) * distance,
-                      y: label.at.y + Math.sin(angle) * distance,
-                    },
-                    true
-                  );
-                }
-              }
-            } else {
-              for (let ring = 0; ring <= 40; ring++) {
-                const radius = Math.min(1 - 1e-6, ring / 40),
-                  count = radius ? Math.ceil(96 * radius) : 1;
-                for (let j = 0; j < count; j++) {
-                  const angle = (2 * Math.PI * j) / count;
-                  append({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) });
-                }
-              }
-            }
-            if (seed) append(seed, true);
-            const feature = label.kind === 'angle' ? label.at : samplePath(label.path, 0.5).point;
-            candidates.sort(
-              (a, b) =>
-                Math.hypot(a.p.x - feature.x, a.p.y - feature.y) -
-                  Math.hypot(b.p.x - feature.x, b.p.y - feature.y) || b.value - a.value
-            );
-            return { label, candidates };
-          });
-      const selected = new Map(),
-        selectedBoxes = [];
-      let visits = 0;
-      const search = (remaining) => {
-        if (!remaining.length) return true;
-        if (++visits > 100000) return false;
-        const options = remaining
-          .map((item) => ({
-            ...item,
-            available: item.candidates.filter(
-              (candidate) => !selectedBoxes.some((box) => boxesOverlap(candidate.box, box))
-            ),
-          }))
-          .sort((a, b) => a.available.length - b.available.length);
-        if (!options[0].available.length) return false;
-        const { label, available } = options[0],
-          rest = remaining.filter((item) => item.label !== label);
-        for (const candidate of available) {
-          selected.set(label.key, candidate);
-          selectedBoxes.push(candidate.box);
-          if (search(rest)) return true;
-          selectedBoxes.pop();
-          selected.delete(label.key);
-        }
-        return false;
-      };
-      const recovered = search(candidateSets);
-      if (recovered) {
-        for (const key of Object.keys(positions)) delete positions[key];
-        for (const key of Object.keys(boxes)) delete boxes[key];
-        placed.length = 0;
-        for (const entry of fixed) {
-          positions[entry.label.key] = entry.p;
-          boxes[entry.label.key] = entry.box;
-          placed.push(entry);
-        }
-        for (const { label } of candidateSets) {
-          const entry = { label, ...selected.get(label.key) };
-          positions[label.key] = entry.p;
-          boxes[label.key] = entry.box;
-          placed.push(entry);
-        }
-      }
-    }
-    return { positions, boxes, placed, vertices, crossings, boundary };
-  }
+
   function placeLabels(input) {
-    if (input.bounded === false) return placeLabelsLegacy(input);
+    if (input.bounded === false) return placeLabelsUnbounded(input);
     const boundary = input.boundary || [],
       softBoundary = input.softBoundary || [],
       indexedPaths = indexSampledPaths(boundary),
@@ -4565,27 +4581,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
         cached.set(cacheKey, metrics);
         return metrics;
       },
-      centre =
-        input.centre ||
-        (() => {
-          const all = boundary.flat();
-          return all.length
-            ? all.reduce((s, q) => ({ x: s.x + q.x / all.length, y: s.y + q.y / all.length }), {
-                x: 0,
-                y: 0,
-              })
-            : { x: 0, y: 0 };
-        })();
-    const labels = (input.labels || []).filter(
-      (l) =>
-        l.visible !== false &&
-        Number.isFinite(l.width) &&
-        Number.isFinite(l.height) &&
-        (l.kind === 'angle' ? l.at : l.path?.length)
-    );
-    const order = labels
-      .slice()
-      .sort((a, b) => (a.kind === 'angle' ? 0 : 1) - (b.kind === 'angle' ? 0 : 1));
+      centre = boundaryCentre(input, boundary);
+    const { labels, order } = labelsAndOrder(input);
     const positions = {};
     const boxes = {};
     const placed = [];
@@ -5498,20 +5495,205 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       },
     };
   }
-  function placementGeoSamples(g, a, b, count = 64) {
-    if (!a || !b) return [];
-    if (g.diameter)
-      return Array.from({ length: count + 1 }, (_, i) => ({
-        x: a.x + ((b.x - a.x) * i) / count,
-        y: a.y + ((b.y - a.y) * i) / count,
-      }));
-    const start = Math.atan2(a.y - g.center.y, a.x - g.center.x),
-      raw = Math.atan2(b.y - g.center.y, b.x - g.center.x),
-      delta = Math.atan2(Math.sin(raw - start), Math.cos(raw - start));
-    return Array.from({ length: count + 1 }, (_, i) => {
-      const t = start + (delta * i) / count;
-      return { x: g.center.x + g.radius * Math.cos(t), y: g.center.y + g.radius * Math.sin(t) };
-    });
+  Object.assign(root.GTRIDiagram, { orbitalPaperLayout, placeLabels });
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (root) {
+  const {
+    NAMES,
+    PLAIN,
+    CROSSED,
+    engine,
+    clamp,
+    unit,
+    K,
+    pair,
+    idealEnds,
+    outline,
+    candidates,
+    figure,
+    rightAngleMarks,
+    diskCarrierTangent,
+    placementGeoSamples,
+    turn,
+    segmentHitsBox,
+    clearLabelAnchors,
+    labelBox,
+    boxesOverlap,
+    pointSegmentDistance,
+    segmentIntersection,
+    pointSegmentDistanceSquared,
+    boxSegmentDistance,
+    boxSegmentPenetration,
+    boxDistanceSquared,
+    boxDistance,
+    samplePath,
+    boxOutsideUnitCircle,
+    indexSampledPaths,
+    boxEdgeToward,
+    segmentsMeetBeyondOrigin,
+    boundaryCentre,
+    labelsAndOrder,
+    placeLabelsUnbounded,
+    orbitalPaperLayout,
+    placeLabels,
+  } = root.GTRIDiagram;
+  function feature(k, name, type, point, extra = {}) {
+    return {
+      index: k < 3 ? k : k - 3,
+      key: name,
+      name,
+      type,
+      colour: type === 'side' ? '#1769aa' : 'var(--draw-accent)',
+      ...extra,
+    };
+  }
+  function tangent(f, k, end) {
+    const q = f.points[k],
+      other =
+        end ||
+        f.sides.flatMap((s) => (s.line === k ? [s.a, s.b] : [])).find((z) => z && pair(z, q));
+    if (!other) return { x: 1, y: 0 };
+    return unit(other.x - q.x, other.y - q.y);
+  }
+  function data(name, crossed = false, opts = {}) {
+    const f = opts.figure || figure(name, crossed),
+      types = [...name],
+      corners = outline(f),
+      points = corners.concat(
+        f.points.filter(Boolean).map(K),
+        f.feet.filter(Boolean).flatMap((x) => x.map((y) => K(y.point)))
+      );
+    let radius = 1.08;
+    for (const q of points) radius = Math.max(radius, Math.hypot(q.x, q.y) * 1.05);
+    radius = clamp(radius, 1.08, 1.6);
+    const S = 70 / radius,
+      T = (q) => ({ x: 80 + S * q.x, y: 80 - S * q.y }),
+      features = [],
+      marks = [],
+      lines = [];
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = idealEnds(f.normals[i]);
+      lines.push({ a: T(a), b: T(b) });
+    }
+    const centroid = corners.length
+      ? corners.reduce(
+          (s, q) => ({ x: s.x + q.x / corners.length, y: s.y + q.y / corners.length }),
+          { x: 0, y: 0 }
+        )
+      : { x: 0, y: 0 };
+    for (let k = 0; k < 3; k++) {
+      const name = NAMES[k],
+        type = types[k];
+      if (type === 'I') {
+        const at = K(f.points[k]),
+          t1 = tangent(f, k, f.sides.find((s) => s.line === k)?.a),
+          t2 = tangent(f, k, f.sides.find((s) => s.line === k)?.b),
+          a = Math.atan2(t1.y, t1.x),
+          b = Math.atan2(t2.y, t2.x),
+          delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        const arc = Array.from({ length: 21 }, (_, j) => {
+          const x = a + (delta * j) / 20;
+          return { x: at.x + 0.095 * Math.cos(x), y: at.y + 0.095 * Math.sin(x) };
+        }).map(T);
+        const mid = arc[Math.floor(arc.length / 2)],
+          dir = unit(mid.x - 80, mid.y - 80);
+        features.push(
+          feature(k, name, 'vertex', T(at), {
+            location: 'angle',
+            anchor: { x: mid.x + dir.x * 12, y: mid.y + dir.y * 12 },
+            vertex: at,
+          })
+        );
+        marks.push({ kind: 'path', feature: k, points: arc });
+      } else if (type === 'A') {
+        const q = K(f.points[k]),
+          at = T(q),
+          dir = unit(at.x - centroid.x, at.y - centroid.y);
+        features.push(
+          feature(k, name, 'vertex', at, {
+            location: 'cusp',
+            anchor: { x: at.x + dir.x * 13, y: at.y + dir.y * 13 },
+          })
+        );
+        marks.push({ kind: 'cusp', feature: k, point: at });
+      } else {
+        const feet = f.feet[k].map((x) => K(x.point)),
+          a = T(feet[0]),
+          b = T(feet[1]),
+          mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+          dir = unit(mid.x - centroid.x, mid.y - centroid.y);
+        features.push(
+          feature(k, name, 'vertex', mid, {
+            location: 'perpendicular',
+            anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
+          })
+        );
+        marks.push({ kind: 'perpendicular', feature: k, a, b });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = f.sides[i],
+        a = side.a && K(side.a),
+        b = side.b && K(side.b),
+        mid = pair(a, b)
+          ? T({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+          : T(K(side.geodesic ? side.geodesic.mid : side.a)),
+        dir = unit(mid.x - centroid.x, mid.y - centroid.y),
+        infinite = !pair(a, b);
+      features.push(
+        feature(i + 3, NAMES[i + 3], 'side', mid, {
+          location: 'side',
+          anchor: { x: mid.x + dir.x * 13, y: mid.y + dir.y * 13 },
+          infinite,
+          line: i,
+        })
+      );
+      marks.push({ kind: 'side', feature: i + 3, a, b, infinite: a ? T(a) : null, line: lines[i] });
+    }
+    for (const f of features)
+      f.anchor = { x: clamp(f.anchor.x, 9, 151), y: clamp(f.anchor.y, 11, 149) };
+    const Kf = (q) => q && K(q),
+      straight = (g) => ({ diameter: true, a: K(g.a), b: K(g.b) }),
+      placementFigure = {
+        ...f,
+        crossed,
+        points: f.points.map(Kf),
+        sides: f.sides.map((side) => ({ ...side, a: Kf(side.a), b: Kf(side.b) })),
+        geodesics: f.geodesics.map(straight),
+        feet: f.feet.map(
+          (feet) => feet && feet.map((foot) => ({ ...foot, point: Kf(foot.point) }))
+        ),
+        orthogeodesics: f.orthogeodesics.map((g) => g && straight(g)),
+      },
+      labelLayout = figureLabelPlacement(placementFigure, {
+        scale: S,
+        fontSize: 13,
+        arcRadius: 0.095,
+      });
+    for (const feature of features) {
+      const at = labelLayout.positions[feature.key],
+        box = labelLayout.boxes[feature.key];
+      if (!at) continue;
+      feature.anchor = feature.location === 'angle' ? feature.vertex : T(at);
+      feature.layoutBox = {
+        x0: 80 + S * box.x0,
+        x1: 80 + S * box.x1,
+        y0: 80 - S * box.y1,
+        y1: 80 - S * box.y0,
+      };
+    }
+    clearLabelAnchors({ features, marks, lines, corners: corners.map(T) });
+    return {
+      pattern: name,
+      crossed,
+      types,
+      f,
+      corners: corners.map(T),
+      lines,
+      features,
+      marks,
+      rightMarks: rightAngleMarks(f).map((m) => ({ ...m, points: m.points.map((z) => T(K(z))) })),
+    };
   }
   function figureLabelPlacement(f, options = {}) {
     const scale = options.scale || 280,
@@ -5677,26 +5859,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     }
     return on;
   }
-  root.GTRIDiagram = {
-    NAMES,
-    figure,
-    data,
-    svg,
-    bind,
-    rightAngleMarks,
-    rightAngleFeet: rightAngleMarks,
-    samplePath,
-    boxEdgeToward,
-    placeLabels,
-    figureLabelPlacement,
-    labelBox,
-    boxesOverlap,
-    boxSegmentDistance,
-    segmentsMeetBeyondOrigin,
-    boxSegmentPenetration,
-    placementGeoSamples,
-    diskCarrierTangent,
-  };
+  Object.assign(root.GTRIDiagram, { data, figureLabelPlacement, svg, bind });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ==== END GTRI DIAGRAM (shared) ====
@@ -5715,7 +5878,7 @@ function viewType(pagePattern,k){return pagePattern[k];}
 function internalPattern(pagePattern,ideal){const isIdeal=k=>ideal&&typeof ideal.has==='function'?ideal.has(k):Array.isArray(ideal)?!!ideal[k]:false;return [...pagePattern].map((t,k)=>isIdeal(k)?'A':t).join('');}
 // The engine's own pattern object for a type triplet the page produced (AII, IAI, ... are not in its list, but
 // its laws only need the types). Named engine patterns are passed through.
-// ==== BEGIN SYMBOLIC FORMULAS (HyperTrig only) ====
+// ==== BEGIN GTRI SYMBOLIC FORMULAS (HyperTrig only) ====
 // Closed-form substitution through the same three unified laws as GTRI.lawData.
 // C[i] is a vertex cosine/cosh; C[i+3] is Phi_i, not always cosh(side).
 const GTRISymbolic = (() => {
@@ -6083,9 +6246,74 @@ const GTRISymbolic = (() => {
     }
     return { C, order };
   }
-  // Display the exact internal expression with the sign conventions of the
-  // identity sheet, never with its implementation-only square roots and abs.
-  // The algebraic/numerical AST is intentionally left unchanged.
+  return {
+    texNames,
+    E,
+    is,
+    number,
+    zero,
+    one,
+    variable,
+    name,
+    evaluate,
+    sum,
+    neg,
+    sub,
+    mul,
+    div,
+    power,
+    pow2,
+    sqrt,
+    abs,
+    definition,
+    mathNames,
+    fn,
+    literal,
+    sameType,
+    finiteSide,
+    epsilon,
+    psi,
+    sigma,
+    substitute,
+    depends,
+    initial,
+    forward,
+  };
+})();
+(() => {
+  const {
+    texNames,
+    E,
+    is,
+    number,
+    zero,
+    one,
+    variable,
+    name,
+    evaluate,
+    sum,
+    neg,
+    sub,
+    mul,
+    div,
+    power,
+    pow2,
+    sqrt,
+    abs,
+    definition,
+    mathNames,
+    fn,
+    literal,
+    sameType,
+    finiteSide,
+    epsilon,
+    psi,
+    sigma,
+    substitute,
+    depends,
+    initial,
+    forward,
+  } = GTRISymbolic;
   function sumParts(x) {
     if (x.kind === 'neg') return sumParts(x.args[0]).map((part) => ({ ...part, sign: -part.sign }));
     if (x.kind === 'sum') return x.args.flatMap(sumParts);
@@ -6325,6 +6553,45 @@ const GTRISymbolic = (() => {
     return neg(x);
   }
 
+  Object.assign(GTRISymbolic, { prettyTex, productParts, compactCrossedTerm });
+})();
+(() => {
+  const {
+    texNames,
+    E,
+    is,
+    number,
+    zero,
+    one,
+    variable,
+    name,
+    evaluate,
+    sum,
+    neg,
+    sub,
+    mul,
+    div,
+    power,
+    pow2,
+    sqrt,
+    abs,
+    definition,
+    mathNames,
+    fn,
+    literal,
+    sameType,
+    finiteSide,
+    epsilon,
+    psi,
+    sigma,
+    substitute,
+    depends,
+    initial,
+    forward,
+    prettyTex,
+    productParts,
+    compactCrossedTerm,
+  } = GTRISymbolic;
   function rowsFor(p, law, base, C, order, context) {
     return [...new Set(order)]
       .filter((i) => !base.C[i] && C[i] && (i < 3 ? p.types[i] !== 'A' : finiteSide(p, i - 3)))
@@ -6807,7 +7074,7 @@ const GTRISymbolic = (() => {
     productParts,
     compactCrossedTerm,
   };
-  return { solve, parseName, texNames, _test };
+  Object.assign(GTRISymbolic, { solve, parseName, texNames, _test });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GTRISymbolic;
 // ==== END GTRI SYMBOLIC FORMULAS (HyperTrig only) ====

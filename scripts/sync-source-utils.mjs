@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { count, writeAtomicFile } from './lib/text-utils.mjs';
+
+export { count } from './lib/text-utils.mjs';
 
 export const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const checkRequested = () => process.argv.includes('--check');
@@ -34,16 +37,6 @@ export function syncHyperFig(label, sources, extra = {}) {
     })
   );
 }
-export function count(text, needle) {
-  let n = 0,
-    at = 0;
-  if (!needle) throw Error('Empty sync marker');
-  while ((at = text.indexOf(needle, at)) >= 0) {
-    n++;
-    at += needle.length;
-  }
-  return n;
-}
 export function exactlyOnce(text, marker, file) {
   if (count(text, marker) !== 1) throw Error(`${file}: expected exactly one ${marker}`);
 }
@@ -60,14 +53,11 @@ export function replaceMarkedBlock(html, file, begin, end, block, insertAfterEnd
   return html.replace(insertAfterEnd, insertAfterEnd + '\n' + block);
 }
 export function writeAtomic(relative, text) {
-  const target = path.join(repoRoot, relative),
-    temp = path.join(repoRoot, `${path.basename(relative)}.${process.pid}.tmp`);
-  try {
-    fs.writeFileSync(temp, text, { flag: 'wx' });
-    fs.renameSync(temp, target);
-  } finally {
-    if (fs.existsSync(temp)) fs.unlinkSync(temp);
-  }
+  writeAtomicFile(
+    path.join(repoRoot, relative),
+    text,
+    path.join(repoRoot, `${path.basename(relative)}.${process.pid}.tmp`)
+  );
 }
 export function syncHypertrig(updated, check = checkRequested()) {
   const relative = 'hypertrig.html',
@@ -85,20 +75,30 @@ export function syncHypertrig(updated, check = checkRequested()) {
 }
 export function syncStandalone(label, relative, begin, end, block, insertAfterEnd = null) {
   const check = checkRequested(),
-    engine = sourceText(relative);
-  if (!engine.length) throw Error('Empty canonical source: ' + relative);
-  exactlyOnce(block, begin, relative);
-  exactlyOnce(block, end, relative);
+    relatives = Array.isArray(relative) ? relative : [relative];
+  for (const file of relatives) {
+    const engine = sourceText(file);
+    if (!engine.length) throw Error('Empty canonical source: ' + file);
+  }
+  exactlyOnce(block, begin, relatives.join(', '));
+  exactlyOnce(block, end, relatives.join(', '));
   const html = sourceText('hypertrig.html'),
     updated = replaceMarkedBlock(html, 'hypertrig.html', begin, end, block, insertAfterEnd);
   syncHypertrig(updated, check);
-  syncHyperFig(label, [relative]);
+  syncHyperFig(label, relatives);
 }
 import { appRecords } from '../src/hyperfig/manifest.mjs';
 const manifestPaths = new Set(appRecords.map((record) => record.path));
 for (const required of [
-  'src/shared/gtri-engine.js',
+  'src/shared/gtri-engine-core.js',
+  'src/shared/gtri-engine-solve.js',
+  'src/shared/gtri-engine-identities.js',
+  'src/shared/gtri-engine-state.js',
+  'src/shared/gtri-diagram-figures.js',
+  'src/shared/gtri-diagram-boxes.js',
+  'src/shared/gtri-diagram-unbounded.js',
   'src/shared/gtri-diagram.js',
+  'src/shared/gtri-diagram-svg.js',
   'src/shared/triangle-surfaces-data.js',
   'src/shared/triangle-surfaces-engine.js',
   'src/shared/group-domain.js',

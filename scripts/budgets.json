@@ -1,10 +1,7 @@
 {
   "allowlist": {
-    "src/hyperfig/app/03-geometry.js": 1759,
-    "src/hyperfig/app/14-gtri-placement.js": 1011,
-    "src/shared/gtri-diagram.js": 3825,
-    "src/shared/gtri-engine.js": 1539,
-    "src/shared/gtri-symbolic.js": 1096,
+    "src/hyperfig/app/14-gtri-placement.js": 1005,
+    "src/shared/gtri-diagram.js": 2557,
     "test.mjs": 39870,
     "hypertrig.test.mjs": 4248
   },
