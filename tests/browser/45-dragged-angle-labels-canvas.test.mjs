@@ -364,10 +364,13 @@ test('dragged angle labels follow the vertex and arc bisector after figure edits
             x: r.left + c.x + 0.55 * HyperFig.state.view.scale,
             y: r.top + c.y + 0.08 * HyperFig.state.view.scale,
           };
-        }),
-        box = await page
-          .locator(`#labelLayer .tex-measure[data-measure-label="${ids.a}"]`)
-          .boundingBox();
+        });
+      await page
+        .locator(`#labelLayer .tex-measure[data-measure-label="${ids.a}"]`)
+        .waitFor({ state: 'visible' });
+      const box = await page
+        .locator(`#labelLayer .tex-measure[data-measure-label="${ids.a}"]`)
+        .boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
       await page.mouse.move(target.x, target.y, { steps: 8 });

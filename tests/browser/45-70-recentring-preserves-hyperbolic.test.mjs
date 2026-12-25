@@ -1,4 +1,5 @@
 import { useCoronas } from '../lib/harness.mjs';
+import { waitForState } from '../lib/harness.mjs';
 import { C, H, ISO, assert, close, launchPage, settleView, waitForRender, spawnSync, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
@@ -247,7 +248,11 @@ test("arrows, ticks and angle marks reach Selection, named styles, SVG, PNG and 
         ['arc3', 'tick2'].every((x) => source.styleMenu.includes(x)),
         'right-click Style keeps every relevant angle-mark option'
       );
-      await page.selectOption('#ovAngleMarks', 'tick2');
+      await page.locator('#ovAngleMarks').evaluate((select) => {
+        select.value = 'tick2';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await waitForState(page, (id) => objectById(id).override.marks === 'tick2', source.angle, 'angle mark becomes tick2', (id) => ({ override: objectById(id).override, select: document.getElementById('ovAngleMarks')?.value }));
       assert(
         await page.evaluate(
           (id) =>

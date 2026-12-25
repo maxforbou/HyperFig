@@ -3,7 +3,7 @@ import { C, H, ISO, assert, close, geo, path, settleView, test, waitForInteracti
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
 test("Backspace removes a pending vertex without losing polygon history", async () => {
-  const { browser, page, errors } = await launchPage();
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   const triangle = [
     [-0.45, -0.25],
     [0.2, -0.3],

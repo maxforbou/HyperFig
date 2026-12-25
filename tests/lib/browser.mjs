@@ -114,7 +114,7 @@ try {
     );
   }
 
-launch = async ({ viewport = { width: 800, height: 600 }, throttle = 0 } = {}) => {
+launch = async ({ viewport = { width: 800, height: 600 }, throttle = 0, helpers = 'shown' } = {}) => {
     // Each test owns a browser, not just a context: background pages can blur,
     // close menus, throttle rendering and change computed styles in a shared browser.
     const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -143,7 +143,7 @@ launch = async ({ viewport = { width: 800, height: 600 }, throttle = 0 } = {}) =
           appSettings.helperPoints = mode;
           HyperFig.syncUI();
         },
-        String(testContext.getStore() || '').startsWith('Round 120') ? 'hidden' : 'shown'
+        helpers
       );
       await settleView(page);
       if (process.env.HF_TEST_DIAGNOSTICS === '1') {

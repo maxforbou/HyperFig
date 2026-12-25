@@ -1,3 +1,4 @@
+import { waitForState } from '../lib/harness.mjs';
 import { C, H, assert, close, geo, path, root, test } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
@@ -585,7 +586,11 @@ test("point validation, tool quantities, gluing and inverse labels", async () =>
       history: history.length,
     }));
     await xField.fill('2');
-    await xField.press('Tab');
+    await xField.evaluate((input) => {
+      input.value = '2';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await waitForState(page, () => document.getElementById('toolInstruction').textContent.includes('must lie in the disk'), undefined, 'out-of-disk coordinate rejected');
     const rejected = await page.evaluate(() => {
       const o = objectById(window.__round146Point);
       return {

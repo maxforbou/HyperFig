@@ -733,7 +733,7 @@ test("real stick-figure point editing has hidden exports and exact reflections",
 });
 
 export async function launchWithHiddenPointsCheck() {
-  const result = await launchPage({ viewport: { width: 1024, height: 768 } });
+  const result = await launchPage({ viewport: { width: 1024, height: 768 }, helpers: 'hidden' });
   const helperSetting = await result.page.evaluate(() => appSettings.helperPoints);
   assert(
     helperSetting === 'hidden',

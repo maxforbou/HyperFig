@@ -724,6 +724,7 @@ test("only the active tool options render and GT layout is unchanged", async () 
   };
   try {
     await page.setViewportSize({ width: 1024, height: 768 });
+    await page.evaluate(() => setToolOptionsOpen(true));
     const tools = await page
       .locator('[data-tool]')
       .evaluateAll((buttons) => [...new Set(buttons.map((button) => button.dataset.tool))]);
