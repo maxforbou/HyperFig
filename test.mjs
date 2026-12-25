@@ -34804,7 +34804,7 @@ test('Round 135c generation is coordinate-free and the source has no precomputed
       }
     }
   }
-  const source = fs.readFileSync(path.join(root, 'src/hyperfig/app/03-geometry.js'), 'utf8'),
+  const source = html.match(/\/\/ ==== GEOMETRY[\s\S]*?\/\/ ==== END GEOMETRY ====/)[0],
     begin = source.indexOf('  function coronaStarLayers'),
     end = source.indexOf('  function triangleTiling', begin),
     pure = source.slice(begin, end),

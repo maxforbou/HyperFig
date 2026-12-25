@@ -7,8 +7,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { evaluateGtriLatex } from './scripts/evaluate-gtri-latex.mjs';
 import { regions } from './scripts/build-hypertrig.mjs';
-import { source } from './scripts/katex-inline.mjs';
-const regionSource = (index) => regions[index][0].map(source).join('');
+import { source as readSharedSource } from './scripts/katex-inline.mjs';
+const regionSource = (index) => regions[index][0].map(readSharedSource).join('');
 const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hypertrig-tests-'));
 function testDirectory() {
   fs.mkdirSync(testArtifactRoot, { recursive: true });
