@@ -1,3 +1,4 @@
+import { settleView } from '../lib/harness.mjs';
 import { C, H, KEYS, P, PRESETS, assert, close, context, findInvalidInlineMath, fs, geo, html, launchPage, path, root, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -835,7 +836,7 @@ test("combined Polygon keeps both modes, remembers Regular and supports legacy t
         'legacy setTool aliases to Regular mode'
       );
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.keyboard.press('y');
       assert(
         await page.evaluate(
@@ -847,7 +848,7 @@ test("combined Polygon keeps both modes, remembers Regular and supports legacy t
         'Regular is remembered across reloads'
       );
       await page.goto('file://' + path.join(root, 'hyperfig.html') + '?tool=regularPolygon');
-      await page.waitForTimeout(400);
+      await settleView(page);
       assert(
         await page.evaluate(() => polygonMode === 'regular'),
         'old URL tool name opens Regular mode'

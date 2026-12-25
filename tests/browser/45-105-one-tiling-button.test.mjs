@@ -229,24 +229,22 @@ test("Group type uses resolved generators and updates custom orientability", asy
           bolzaMaps.pairErrors.every((error) => error < 1e-10),
         'all eight T2.1 generators are holomorphic hyperbolics with reversed endpoint order'
       );
-      await page.waitForFunction(() => {
+      const bolzaVisible = await page.waitForFunction(() => {
         const element = document.getElementById('groupTypeInfo');
-        return (
-          element &&
-          element.offsetParent !== null &&
-          element.parentElement.id === 'groupPanel' &&
-          element.previousElementSibling?.contains(document.getElementById('groupDomainPicker'))
-        );
-      });
-      const bolzaVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
-        parent: element.parentElement.id,
-        visible: element.offsetParent !== null,
-        width: element.getBoundingClientRect().width,
-        height: element.getBoundingClientRect().height,
-        afterPicker: element.previousElementSibling.contains(
-          document.getElementById('groupDomainPicker')
-        ),
-      }));
+        if (!element || element.offsetParent === null) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.height > 0
+          ? {
+              parent: element.parentElement.id,
+              visible: true,
+              width: rect.width,
+              height: rect.height,
+              afterPicker: element.previousElementSibling.contains(
+                document.getElementById('groupDomainPicker')
+              ),
+            }
+          : false;
+      }).then((handle) => handle.jsonValue());
       assert(
         bolzaVisible.parent === 'groupPanel' &&
           bolzaVisible.visible &&
@@ -400,16 +398,12 @@ test("Group type uses resolved generators and updates custom orientability", asy
             'Group: Fuchsian (orientation-preserving) · orientable, genus 2.',
         'orientable genus is 1 − χ/2 = 1 + Area/(4π) = 2'
       );
-      await page.waitForFunction(() => {
+      const restoredVisible = await page.waitForFunction(() => {
         const element = document.getElementById('groupTypeInfo');
-        return (
-          element && element.offsetParent !== null && element.getBoundingClientRect().height > 0
-        );
-      });
-      const restoredVisible = await page.locator('#groupTypeInfo').evaluate((element) => ({
-        visible: element.offsetParent !== null,
-        height: element.getBoundingClientRect().height,
-      }));
+        if (!element || element.offsetParent === null) return false;
+        const height = element.getBoundingClientRect().height;
+        return height > 0 ? { visible: true, height } : false;
+      }).then((handle) => handle.jsonValue());
       assert(
         restoredVisible.visible && restoredVisible.height > 0,
         'the restored gluing type and genus remain visible in the Group tab'

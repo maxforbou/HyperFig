@@ -40,10 +40,17 @@ export async function waitForState(page, fn, arg, message, observed = fn, timeou
 }
 
 export async function waitForRender(page) {
-  await page.waitForFunction(() => !renderQueued && !renderDirty && !centreAnimation);
+  await page.waitForFunction(
+    () =>
+      (typeof renderQueued === 'undefined' || !renderQueued) &&
+      (typeof renderDirty === 'undefined' || !renderDirty) &&
+      (typeof centreAnimation === 'undefined' || !centreAnimation)
+  );
 }
 
 export async function settleView(page) {
+  await page.waitForFunction(() => document.readyState === 'complete');
+  if (!(await page.locator('#canvas').count())) return;
   for (let attempt = 0; attempt < 8; attempt++) {
     await waitForRender(page);
     const before = await page.evaluate(() => {

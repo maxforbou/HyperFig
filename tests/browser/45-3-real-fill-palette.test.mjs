@@ -1,3 +1,4 @@
+import { settleView } from '../lib/harness.mjs';
 import { C, H, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
@@ -270,13 +271,13 @@ test("Mac shortcut labels, page-reachable commands and persistent plane guidance
         });
       });
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.evaluate(() => {
         for (const key of ['hyperfig.gtriDiagramCollapsed', 'hyperfig.planeGestureHintSeen'])
           localStorage.removeItem(key);
       });
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       const formatting = await page.evaluate(() => {
         const brackets = ['Ctrl+Shift+]', 'Ctrl+]', 'Ctrl+[', 'Ctrl+Shift+['];
         return {
@@ -414,7 +415,7 @@ test("Mac shortcut labels, page-reachable commands and persistent plane guidance
         'hint is remembered'
       );
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       assert(
         await page.evaluate(() => planeGestureHintShown),
         'remembered plane hint survives reload'
@@ -431,7 +432,7 @@ test("Mac shortcut labels, page-reachable commands and persistent plane guidance
       );
       await fallback.close();
       await page.goto('file://' + path.join(root, 'docs.html'));
-      await page.waitForTimeout(250);
+      await settleView(page);
       const help = await page
         .locator('#shortcuts-application + .shortcut-table')
         .evaluate((table) => ({
@@ -509,7 +510,7 @@ test("Mac Alt+N dead-key simulation preserves guards and the TikZ replacement", 
         });
       });
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       assert(
         await page.evaluate(() => IS_MAC_PLATFORM),
         'targeted Mac platform simulation is active'
@@ -647,7 +648,7 @@ test("generalized-triangle floating diagram, compact controls and cleared labels
     try {
       await page.evaluate(() => localStorage.removeItem('hyperfig.gtriDiagramCollapsed'));
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.click('[data-tool="generalizedTriangle"]');
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.waitForTimeout(200);
@@ -821,7 +822,7 @@ test("generalized-triangle floating diagram, compact controls and cleared labels
         'collapse hides and remembers content'
       );
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.click('[data-tool="generalizedTriangle"]');
       assert(
         await page.evaluate(() => document.getElementById('gtDiagram').hidden),

@@ -1,3 +1,4 @@
+import { settleView } from '../lib/harness.mjs';
 import { C, H, assert, close, launchPage, path, root, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
 import { pointAt, clickModel, selectObjects } from './45-96-polygon-vertex-angle.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -168,7 +169,7 @@ test("every canonical pattern is reachable by HyperFig toggles, with unchanged s
           if (crossed && !name.includes('U')) continue;
           const vertices = crossed ? ROUND97_CROSSED[name] : input;
           await page.goto('file://' + path.join(root, 'hyperfig.html'));
-          await page.waitForTimeout(500);
+          await settleView(page);
           await page.evaluate(() => setToolOptionsOpen(true));
           await page.click('[data-tool="generalizedTriangle"]');
           for (let k = 0; k < 3; k++) {
@@ -240,7 +241,7 @@ test("every canonical pattern is reachable by HyperFig toggles, with unchanged s
         }
       // A noncanonical permutation has the same vertex-specific meaning, not an unknown-pattern error.
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.evaluate(() => setToolOptionsOpen(true));
       await page.click('[data-tool="generalizedTriangle"]');
       for (let k = 0; k < 3; k++)

@@ -1,3 +1,4 @@
+import { settleView } from '../lib/harness.mjs';
 import { C, H, P, assert, close, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { M, compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
@@ -219,7 +220,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
       // Two points ON a geodesic (the reported bug): clicking A then B, where both lie on one geodesic, measures their
       // distance — a point within the pick tolerance beats the curve it lies on.
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;
@@ -238,7 +239,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
       );
       // Two vertices of one polygon give their distance; one click inside the polygon measures it once.
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;
@@ -285,7 +286,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
       );
       // one segment -> its length (two clicks on the same segment: the automatic mode's own reading)
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;
@@ -306,7 +307,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
       );
       // a polygon -> area, perimeter and angles
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;
@@ -327,7 +328,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
       );
       // two disjoint geodesics -> distance; two crossing -> angle
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;
@@ -347,7 +348,7 @@ test('measure tool, automatic: two points give their distance, a segment its len
         'disjoint geodesics must give their distance: ' + t.join(' | ')
       );
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(400);
+      await settleView(page);
       await build(() => {
         const fr = window.HyperFig,
           H = window.HyperGeometry;

@@ -455,7 +455,7 @@ test("autosave restores exactly, abandons only the stored backup, unloads dirty 
         'Abandon clears only the stored autosave'
       );
       await page.reload();
-      await page.waitForTimeout(500);
+      await settleView(page);
       assert(
         (await page.evaluate(async () => !(await readAutosave()))) &&
           (await page.locator('#autosaveBanner').isHidden()),
@@ -508,7 +508,7 @@ test("autosave restores exactly, abandons only the stored backup, unloads dirty 
         return location.href.split('#')[0] + '#scene=' + encoded;
       });
       await page.goto(link);
-      await page.waitForTimeout(1300);
+      await settleView(page);
       assert(
         await page.locator('#autosaveBanner').isHidden(),
         'a shared link takes priority over the autosave offer'

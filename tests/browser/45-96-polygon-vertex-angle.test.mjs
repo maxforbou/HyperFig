@@ -37,7 +37,7 @@ test("polygon + vertex angle uses the true polygon angle and construction ghosts
         'the third-click angle bisector is previewed'
       );
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(500);
+      await settleView(page);
       await page.click('[data-tool="geodesic"]');
       await clickModel(page, H.C(-0.4, 0));
       await clickModel(page, H.C(0.4, 0));
@@ -185,7 +185,7 @@ test("every tool has one shared top prompt that changes after a real click at 10
     try {
       for (const tool of await page.evaluate(() => TOOLS.map((t) => t[0]))) {
         await page.goto('file://' + path.join(root, 'hyperfig.html'));
-        await page.waitForTimeout(500);
+        await settleView(page);
         await seedMeasurements(page);
         if (await page.evaluate((name) => tool !== name, tool))
           await page.click(`[data-tool="${tool}"]`);
@@ -243,7 +243,7 @@ test("every tool has one shared top prompt that changes after a real click at 10
       }
       // An intermediate on-object point is still step one of a geodesic, not completion.
       await page.goto('file://' + path.join(root, 'hyperfig.html'));
-      await page.waitForTimeout(500);
+      await settleView(page);
       await seedMeasurements(page);
       await page.click('[data-tool="geodesic"]');
       await clickObject(page, [0.2, 0.15]);

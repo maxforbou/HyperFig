@@ -813,7 +813,7 @@ test("automatic distance waits for Enter/Escape or a third point, with persisten
         'preference disables new figure annotations'
       );
       await page.reload();
-      await page.waitForTimeout(550);
+      await settleView(page);
       assert(
         await page.evaluate(
           () =>
