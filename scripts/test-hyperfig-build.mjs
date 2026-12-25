@@ -55,7 +55,7 @@ try {
   );
   assert.equal(appSyntax.status, 0, appSyntax.stderr || appSyntax.stdout);
   const before = sha(path.join(fixture, 'hyperfig.html'));
-  const victim = path.join(fixture, 'src/hyperfig/app/00-prelude.js');
+  const victim = path.join(fixture, 'src/hyperfig/app/00-autosave.js');
   fs.appendFileSync(victim, '// Deliberate isolated assembler perturbation.\n');
   const rejected = run();
   assert.equal(

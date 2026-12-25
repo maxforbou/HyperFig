@@ -238,7 +238,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #domainToolOptions .row{white-space:nowrap}
 #domainToolOptions #triangleSurface{max-width:min(580px,48vw)}
 #domainToolOptions #regularPolygonNote{font-size:11px;color:var(--muted);max-width:390px;overflow:hidden;text-overflow:ellipsis}
-/* Round 96: option strips grow instead of scrolling. */
+/* Option strips grow instead of scrolling. */
 #toolStrip{overflow:visible}
 #domainToolOptions{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr);gap:3px 7px;align-items:start;width:100%;min-width:0}
 #domainToolOptions>.domain-options-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px}
@@ -300,7 +300,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 #toolStrip [data-options-for="fundamental"]{width:100%;min-width:0}
 @media(max-width:1199px){#domainToolOptions{grid-template-columns:minmax(0,2.1fr) minmax(0,.9fr)}}
 
-/* Round 96: keep measurements and option text complete as the strip grows. */
+/* Keep measurements and option text complete as the strip grows. */
 #toolStrip #gtStatus{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
 #domainToolOptions #regularPolygonNote{max-width:100%;overflow:hidden;text-overflow:clip;max-height:2.6em;white-space:normal}
 #domainToolOptions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 6px;align-items:center}

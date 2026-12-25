@@ -319,14 +319,7 @@ function constructionClick(ev) {
           ),
           layers = H.parseExpr($('triLayers').value);
         try {
-          const t = cachedTriangleTiling(
-            tilingInputNumber('triP'),
-            tilingInputNumber('triQ'),
-            tilingInputNumber('triR'),
-            tilingInputNumber('triLayers'),
-            $('triExtent').value,
-            tilingModeInputNumber('tri')
-          );
+          const t = triangleTilingFromInputs();
           addObject('triangleTiling', {
             parents: [],
             p,
@@ -421,26 +414,7 @@ function constructionClick(ev) {
       case 'fundamental': {
         const opts = domainOptionValues();
         if (opts.preset !== 'custom') {
-          const made = addObject('fundamental', {
-            parents: [],
-            preset: opts.preset,
-            kind: opts.kind,
-            layers: opts.layers,
-            sideLabels: opts.labels,
-            sideNumbers: domainSourceSideNumbers(opts),
-            genus: opts.genus,
-            regularPreset: opts.regularPreset,
-            triangleFamily: opts.triangleFamily || null,
-            triangleId: opts.triangleId,
-            triangleCentre: opts.triangleCentre,
-            arrowClass: opts.arrowClass,
-            orientation: opts.orientation,
-            p: opts.p,
-            q: opts.q,
-            r: opts.r,
-            generators: opts.saved,
-            style: 'construction',
-          });
+          const made = addObject('fundamental', fundamentalPropsFromOptions(opts));
           if (!made) break;
           const r = resolve(made.id);
           message(r.validation?.text || 'Domain placed.');

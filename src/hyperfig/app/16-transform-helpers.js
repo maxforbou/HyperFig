@@ -363,4 +363,4 @@ function detachImages(ids, before = snapshot(), record = true) {
   }
   return made;
 }
-// ---- Round 63: step-built saved isometries, their panel, selector and selection-only previews. ----
+// ---- Step-built saved isometries, their panel, selector and selection-only previews. ----
