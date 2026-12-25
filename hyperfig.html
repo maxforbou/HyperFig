@@ -11283,12 +11283,12 @@ function textSource(content, math) {
   const s = String(content == null ? '' : content);
   if (!s.trim()) return null;
   if (math) return { tex: s, display: false, mode: 'math' };
-  // text mode: the text is LaTeX (accents, macros), so it goes into \text{...}; $...$ inside it is maths
-  // a $...$ piece inside the text is maths: KaTeX reads maths inside \text{...}, so the whole piece stays in one
+  // text mode: the text is LaTeX (accents, macros), so it goes into \textrm{...}; $...$ inside it is maths
+  // a $...$ piece inside the text is maths: KaTeX reads maths inside \textrm{...}, so the whole piece stays in one
   // text wrapper, and each piece is its own group (see tests: a bare $ piece at the top level is not accepted)
   const parts = s.split(/(\$[^$]*\$)/).filter((p) => p !== '');
-  // inside \text{...} these are still LaTeX's specials (a '#' alone ends the argument): they are escaped, nothing else
-  // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \text{...}
+  // inside \textrm{...} these are still LaTeX's specials (a '#' alone ends the argument): they are escaped, nothing else
+  // a maths piece goes in as the formula itself: KaTeX does not switch on $ inside \textrm{...}
   return {
     tex: parts
       .map((p) =>

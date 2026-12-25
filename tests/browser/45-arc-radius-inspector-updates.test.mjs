@@ -545,7 +545,7 @@ test('measurement value labels drag in model coordinates, export, crop, reset, p
         .split(/\n[ \t]*% /)[0];
     };
     const naturalPoint = (tex, id) => {
-      const m = /\\hypLabelD\[[^\]]*\]\{(-?[\d.]+)\}\{(-?[\d.]+)\}/.exec(labelBlock(tex, id));
+      const m = /\\hypLabel[AD]\[[^\]]*\]\s*\{(-?[\d.]+)\}\s*\{(-?[\d.]+)\}/.exec(labelBlock(tex, id));
       assert(m, labelBlock(tex, id));
       return { x: +m[1], y: +m[2] };
     };
