@@ -231,3 +231,49 @@ test('152.22 crossed sign cleanup preserves the UUU Gram matrix', () => {
   close(G[1][2], Math.cosh(v[0]), 1e-14, 'G12');
   for (let i = 0; i < 3; i++) close(G[i][i], 1, 1e-14, 'diagonal');
 });
+
+test('152b.1 off-centre and composite elliptic angles use the fixed-point derivative', () => {
+  const ISO = P('ISO'),
+    centres = [C(0.2, 0.1), C(-0.5, 0.3), C(0.9, Math.sqrt(0.95 ** 2 - 0.9 ** 2))],
+    angles = [Math.PI / 2, -Math.PI / 2, 3, -3, 1e-4, 1e-7];
+  for (const centre of centres)
+    for (const expected of angles) {
+      const info = ISO.info(ISO.rotation(centre, expected));
+      assert(info.kind === 'elliptic', 'rotation remains elliptic');
+      close(info.angle, expected, 2e-12, `rotation at ${H.abs(centre)} by ${expected}`);
+    }
+
+  const composite = ISO.compose(
+      ISO.rotation(C(0.2, 0.1), 0.7),
+      ISO.rotation(C(-0.35, 0.25), 0.4)
+    ),
+    info = ISO.info(composite);
+  assert(info.kind === 'elliptic', 'the independent composite fixture is elliptic');
+  let fixed = C(0.05, 0.05);
+  // Independent of ISO.info: solve apply(T,z)=z numerically, then conjugate that fixed point to 0.
+  for (let iteration = 0; iteration < 20; iteration++) {
+    const at = ISO.apply(composite, fixed),
+      rx = at.x - fixed.x,
+      ry = at.y - fixed.y,
+      h = 1e-6,
+      atX = ISO.apply(composite, C(fixed.x + h, fixed.y)),
+      atY = ISO.apply(composite, C(fixed.x, fixed.y + h)),
+      j00 = (atX.x - at.x) / h - 1,
+      j10 = (atX.y - at.y) / h,
+      j01 = (atY.x - at.x) / h,
+      j11 = (atY.y - at.y) / h - 1,
+      determinant = j00 * j11 - j01 * j10,
+      dx = (-rx * j11 + ry * j01) / determinant,
+      dy = (-j00 * ry + j10 * rx) / determinant;
+    fixed = C(fixed.x + dx, fixed.y + dy);
+    if (Math.hypot(dx, dy) < 1e-14) break;
+  }
+  close(H.abs(H.sub(ISO.apply(composite, fixed), fixed)), 0, 1e-12, 'composite fixed point');
+  const toOrigin = ISO.make(C(1), H.neg(fixed)),
+    centred = ISO.compose(toOrigin, ISO.compose(composite, ISO.inverse(toOrigin)));
+  close(H.abs(centred.b), 0, 1e-12, 'conjugated composite fixes the origin');
+  let expected = 2 * Math.atan2(centred.a.y, centred.a.x);
+  if (expected <= -Math.PI) expected += 2 * Math.PI;
+  else if (expected > Math.PI) expected -= 2 * Math.PI;
+  close(info.angle, expected, 2e-12, 'composite angle after conjugating to the origin');
+});

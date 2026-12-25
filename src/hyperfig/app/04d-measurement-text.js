@@ -138,7 +138,7 @@ function exactLaTeX(v) {
   const l = exactLog(v);
   if (l) return l.replace(/^log (\d+)$/, '\\log $1');
   const a = exactAcosH(v);
-  if (a !== null) return `\\mathrm{arccosh} ${a}`;
+  if (a !== null) return `\\mathop{\\mathrm{arccosh}}\\nolimits ${a}`;
   return v === 0 ? '0' : null;
 }
 // The text of an annotation: the value alone, or "name = value" when the object says so.

@@ -152,6 +152,42 @@ test('152.10 picture export compiles in an article with only TikZ', async () => 
   }
 });
 
+test('152b.2 exact arccosh keeps operator spacing in panel and TikZ without amsmath', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    const result = await page.evaluate(() => {
+      const a = constructPoint(H.C(0, 0)),
+        b = constructPoint(H.C(Math.tanh(Math.acosh(2) / 2), 0)),
+        measure = newObject('measure', {
+          parents: [a.id, b.id],
+          mode: 'distance',
+          show: true,
+        }),
+        data = measureData(measure);
+      commit();
+      render();
+      return {
+        panel: document.getElementById('measureList').textContent,
+        panelMath: measurementCustomLabel({ ...measure, label: 'L', annotateName: true }, data).tex,
+        annotation: annotationItems(measure, 'disk', true).at(-1).text,
+        tikz: makeTikZSources({ output: 'picture', macros: 'inline', size: 'natural', boundary: true }).tex,
+      };
+    });
+    const expected = '\\mathop{\\mathrm{arccosh}}\\nolimits 2';
+    assert(result.panel.includes('acosh 2'), 'plain panel has a word boundary: ' + result.panel);
+    assert(result.panelMath.includes(expected), 'panel LaTeX has operator spacing: ' + result.panelMath);
+    assert(result.annotation === '$' + expected + '$', result.annotation);
+    assert(result.tikz.includes(expected), 'TikZ has operator spacing');
+    assert(!result.tikz.includes('\\usepackage{amsmath}'), 'picture needs no amsmath');
+    compileLatex(
+      '152b-arccosh-tikz-only',
+      '\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n' + result.tikz + '\n\\end{document}\n'
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
 test('152.11 natural-size measurement labels keep the canvas offset', async () => {
   const { browser, page } = await launchPage();
   try {

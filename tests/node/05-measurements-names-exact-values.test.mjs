@@ -130,7 +130,7 @@ test('no preset draws a frame around a label: node styles set text=, never draw=
 test('exact and decimal measurement values include arccosh and respect their display mode', () => {
   const ac = Math.acosh(2);
   eq(P('exactValue')(ac), 'acosh 2');
-  eq(P('exactLaTeX')(ac), '\\mathrm{arccosh} 2');
+  eq(P('exactLaTeX')(ac), '\\mathop{\\mathrm{arccosh}}\\nolimits 2');
   const exact = vm.runInContext('annotationText', context)(
     null,
     'length',
@@ -141,7 +141,7 @@ test('exact and decimal measurement values include arccosh and respect their dis
     'exact'
   );
   eq(exact.text, 'acosh 2');
-  eq(exact.tex, '$\\mathrm{arccosh} 2$');
+  eq(exact.tex, '$\\mathop{\\mathrm{arccosh}}\\nolimits 2$');
   const decimal = vm.runInContext('annotationText', context)(
     null,
     'length',
