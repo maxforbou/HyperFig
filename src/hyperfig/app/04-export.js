@@ -848,9 +848,6 @@ function tikzDiameterLike(points) {
     len = Math.hypot(b.x - a.x, b.y - a.y);
   return cross < 1e-8 * len || Math.hypot(a.x + b.x, a.y + b.y) > 1e4;
 }
-function tikzCommentedComment(it, comment) {
-  return comment || it.id || 'object';
-}
 function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = false, latex = {}) {
   const insideKlein = model === 'klein',
     klein = (z) => {
@@ -1504,21 +1501,6 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     copyOnlyPicture: macroMode === 'sty',
   };
 }
-function tikzTextNode(it, s) {
-  const align = it.align === 'center' ? 'center' : it.align === 'right' ? 'right' : 'left';
-  const size = it.fs === 'small' ? '\\small' : it.fs === 'large' ? '\\large' : '';
-  // a text node is text: no frame, and no extra inner separation (the on-screen box sets its own spacing)
-  const opts = [
-    s,
-    `anchor=${it.anchor || (align === 'center' ? 'base' : align === 'right' ? 'base east' : 'base west')}`,
-    'draw=none',
-    'inner sep=0pt',
-    'outer sep=0pt',
-  ];
-  if (it.display) opts.push('align=center');
-  else opts.push(`align=${align}`);
-  return `\\node[${opts.filter(Boolean).join(',')}] at (${it.point.x.toFixed(6)},${it.point.y.toFixed(6)}) {${size} ${it.math && it.text.includes('$') ? textTikzContent(it.text, true) : it.math ? '$' + textTikzContent(it.text, true) + '$' : textTikzContent(it.text, false)}};`;
-}
 // Naming rule used by the editor; kept here beside the export helpers so tests can load it without a DOM.
 function pointLabelNameSequence(count, existing) {
   // Pure naming rule: A..Z, then A_1..Z_1, A_2.. ; names already in use (any object) are skipped.
@@ -1879,30 +1861,12 @@ const STYLE_PRESETS = {
 const PRESET_NAMES = Object.keys(STYLE_PRESETS);
 const DEFAULT_NEW_SCENE_PRESET = 'plain';
 const STYLE_KEYS = ['main', 'construction', 'accent', 'measure', 'measurement'];
-const OVERRIDE_KEYS = [
-  'color',
-  'width',
-  'dash',
-  'fill',
-  'fillColor',
-  'fillOpacity',
-  'secondFill',
-  'secondFillOpacity',
-  'pointSize',
-  'pointShape',
-  'labelVisible',
-  'labelSize',
-  'arrows',
-  'ticks',
-  'marks',
-];
 const ARROW_MODES = ['none', 'end', 'start', 'both', 'middle', 'middle2'],
   TICK_COUNTS = [0, 1, 2, 3],
   ANGLE_MARK_MODES = ['arc1', 'arc2', 'arc3', 'tick1', 'tick2'];
 // Dash names used by the context menu and the picker; the stored form is an SVG dash array (pt).
 const DASH_PATTERNS = { solid: '', dashed: '5 3', dotted: '1.2 2', dashdotted: '5 2 1.2 2' };
 const POINT_SHAPES = ['disk', 'circle', 'square', 'cross'];
-const FILL_NAMES = ['none', 'light', 'palette'];
 function presetOf(name) {
   if (name && typeof name === 'object')
     return { ...(STYLE_PRESETS[name.preset] || STYLE_PRESETS.paper), ...name };
@@ -2263,7 +2227,6 @@ function svgPaintFor(stylesheet, styleName, override, theme = 'light') {
 // ==== MEASUREMENTS AND ANNOTATIONS (pure, Node-testable) ====
 // A measurement is an object of type 'measure' with parents, a mode and a 'show' switch. When shown it is drawn
 // (and exported) as an annotation in the 'measurement' style; a hidden one is kept but not drawn.
-const MEASURE_MODES = ['auto', 'length', 'angle', 'area', 'pointGeo', 'geoGeo'];
 // Which measurement a set of parent resolutions makes: the same pairing the measure tool uses.
 function measureKind(parents, mode = 'auto') {
   const k = (r) =>
@@ -2546,30 +2509,6 @@ function annotationText(
               : String(value)),
     tex: o && o.annotateName && labels?.length ? texName + ' = ' + tex : tex,
     body: tex.startsWith('$') ? tex.slice(1, -1) : tex,
-  };
-}
-const MEASUREMENT_FIELD = [
-  'colours',
-  'dash',
-  'width',
-  'pointSize',
-  'pointShape',
-  'labelSize',
-  'labelVisible',
-  'fill',
-  'fillOpacity',
-];
-function measurementStyle() {
-  return {
-    color: '#a33a16',
-    width: 0.6,
-    dash: '',
-    fill: 'none',
-    fillOpacity: 0.08,
-    pointSize: 2,
-    pointShape: 'disk',
-    labelSize: 12,
-    labelVisible: true,
   };
 }
 // ==== TEXT OBJECTS (pure, Node-testable) ====

@@ -60,9 +60,10 @@ const GTRI = (() => {
       crossable: pattern.includes('U'),
     };
   }
-  // Patterns with a V vertex always use the plain Gram matrix (spec 3b/3c): a crossed figure is selected
+  // Patterns with an I vertex always use the plain Gram matrix: a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
   function signs(p, crossed) {
+    // Every entry starts at −1 before the crossed flips.
     const s = p.types.map((t) => (t === 'I' || t === 'A' ? -1 : -1));
     if (!crossed || p.types.includes('I')) return s;
     const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0);
@@ -192,9 +193,6 @@ const GTRI = (() => {
       center: Math.abs(h) < 1e-12 ? { x: 0, y: 0 } : { x: a / h, y: b / h },
       radius: Math.abs(h) < 1e-12 ? Infinity : Math.sqrt(Math.max(0, 1 / (h * h) - 1)),
     };
-  }
-  function vertexValueFromDual(types, k, M) {
-    return M[k][k];
   }
   function sidesFromGram(p, crossed, G) {
     const M = inverse(G),
@@ -432,7 +430,7 @@ const GTRI = (() => {
         solutions: [makeSolution(p, crossed, [0, 0, 0])],
         method: 'unique ideal triangle',
       };
-    // All vertex data determine G directly. VVV SSS and UUU six-side data use the dual cosine law.
+    // All vertex data determine G directly. III and UUU data use the dual cosine law.
     if (givenIds.every((i) => i < 3)) {
       if (!realizable(p, crossed, target.slice(0, 3)))
         return {

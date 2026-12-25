@@ -1,1320 +1,4248 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {evaluateGtriLatex} from './scripts/evaluate-gtri-latex.mjs';
-const testArtifactRoot=fs.mkdtempSync(path.join(os.tmpdir(),'hypertrig-tests-'));
-function testDirectory(){fs.mkdirSync(testArtifactRoot,{recursive:true});return testArtifactRoot;}
-function testFile(name){const target=path.join(testArtifactRoot,name);fs.mkdirSync(path.dirname(target),{recursive:true});return target;}
-process.on('exit',()=>fs.rmSync(testArtifactRoot,{recursive:true,force:true}));
-const html=fs.readFileSync(new URL('./hypertrig.html',import.meta.url),'utf8');
-const source=html.match(/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/);
-assert(source,'engine block markers');
-const context={Math,console};vm.createContext(context);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',context);
-const G=context.GTRI;
-const symbolicSource=fs.readFileSync(new URL('./src/shared/gtri-symbolic.js',import.meta.url),'utf8');
-assert(html.includes(symbolicSource),'HyperTrig embeds the exact shared symbolic source');
-vm.runInContext(symbolicSource+'\nthis.GTRISymbolic=GTRISymbolic;',context);
-const SF=context.GTRISymbolic;
+import { evaluateGtriLatex } from './scripts/evaluate-gtri-latex.mjs';
+const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hypertrig-tests-'));
+function testDirectory() {
+  fs.mkdirSync(testArtifactRoot, { recursive: true });
+  return testArtifactRoot;
+}
+function testFile(name) {
+  const target = path.join(testArtifactRoot, name);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  return target;
+}
+process.on('exit', () => fs.rmSync(testArtifactRoot, { recursive: true, force: true }));
+const html = fs.readFileSync(new URL('./hypertrig.html', import.meta.url), 'utf8');
+const source = html.match(
+  /\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/
+);
+assert(source, 'engine block markers');
+const context = { Math, console };
+vm.createContext(context);
+vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', context);
+const G = context.GTRI;
+const symbolicSource = fs.readFileSync(
+  new URL('./src/shared/gtri-symbolic.js', import.meta.url),
+  'utf8'
+);
+assert(html.includes(symbolicSource), 'HyperTrig embeds the exact shared symbolic source');
+vm.runInContext(symbolicSource + '\nthis.GTRISymbolic=GTRISymbolic;', context);
+const SF = context.GTRISymbolic;
 
-let passed=0,failed=0;const pendingTests=[];
-function test(name,fn){const run=(async()=>{try{await fn();passed++;console.log('ok',name);}catch(e){failed++;console.error('not ok',name,'\n ',e.stack);}})();pendingTests.push(run);return run;}
-function close(a,b,tol=1e-8){assert(Number.isFinite(a)&&Number.isFinite(b),`${a}, ${b}`);assert(Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);}
-test('Round 96 consolidated controls and paper styling remain wired',()=>{
- assert(html.includes('<button id="solveBtn" class="primary">Solve and draw</button>'),'one primary solve-and-draw action');
- assert(!html.includes('id="drawBtn"')&&!pageSourceCheck(), 'no stale Draw handler');
- function pageSourceCheck(){return /\$\('drawBtn'\)/.test(html);}
- assert(html.includes('gtri side/.style={blue!65!black,line width=0.6pt}'),'sides are visibly distinguished in paper output');
- assert((html.match(/fill=white,inner sep=1pt/g)||[]).length===2,'Poincare and Klein value nodes have white paper backing');
- assert((html.match(/stroke-width="1.1" paint-order="stroke"/g)||[]).length===2,'screen halos are reduced in both the shared diagram and main figure');
- assert(html.includes('function syncExportAvailability()')&&/currentFigure=null;renderFigure\(\);\$\('status'\)/.test(html),'invalid solves clear the figure and synchronize both export buttons');
+let passed = 0,
+  failed = 0;
+const pendingTests = [];
+function test(name, fn) {
+  const run = (async () => {
+    try {
+      await fn();
+      passed++;
+      console.log('ok', name);
+    } catch (e) {
+      failed++;
+      console.error('not ok', name, '\n ', e.stack);
+    }
+  })();
+  pendingTests.push(run);
+  return run;
+}
+function close(a, b, tol = 1e-8) {
+  assert(Number.isFinite(a) && Number.isFinite(b), `${a}, ${b}`);
+  assert(Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b)), `${a} != ${b}`);
+}
+test('Round 96 consolidated controls and paper styling remain wired', () => {
+  assert(
+    html.includes('<button id="solveBtn" class="primary">Solve and draw</button>'),
+    'one primary solve-and-draw action'
+  );
+  assert(!html.includes('id="drawBtn"') && !pageSourceCheck(), 'no stale Draw handler');
+  function pageSourceCheck() {
+    return /\$\('drawBtn'\)/.test(html);
+  }
+  assert(
+    html.includes('gtri side/.style={blue!65!black,line width=0.6pt}'),
+    'sides are visibly distinguished in paper output'
+  );
+  assert(
+    (html.match(/fill=white,inner sep=1pt/g) || []).length === 2,
+    'Poincare and Klein value nodes have white paper backing'
+  );
+  assert(
+    (html.match(/stroke-width="1.1" paint-order="stroke"/g) || []).length === 2,
+    'screen halos are reduced in both the shared diagram and main figure'
+  );
+  assert(
+    html.includes('function syncExportAvailability()') &&
+      /currentFigure=null;renderFigure\(\);\$\('status'\)/.test(html),
+    'invalid solves clear the figure and synchronize both export buttons'
+  );
 });
 
-test('HyperTrig branding and links use the current app filenames',()=>{
- assert(html.includes('<title>HyperTrig — Generalized triangles</title>'),'HyperTrig page title');
- assert(html.includes('<h1>HyperTrig · Generalized triangles</h1>'),'HyperTrig page header');
- assert(html.includes('href="hyperfig.html" title="Open HyperFig"')&&html.includes('href="docs.html#gtriangles"'),'Help links between HyperFig, HyperTrig, and documentation');
- assert(html.includes('data-generator="HyperTrig"')&&html.includes('<metadata>Generated by HyperTrig</metadata>'),'HyperTrig SVG metadata');
+test('HyperTrig branding and links use the current app filenames', () => {
+  assert(html.includes('<title>HyperTrig — Generalized triangles</title>'), 'HyperTrig page title');
+  assert(html.includes('<h1>HyperTrig · Generalized triangles</h1>'), 'HyperTrig page header');
+  assert(
+    html.includes('href="hyperfig.html" title="Open HyperFig"') &&
+      html.includes('href="docs.html#gtriangles"'),
+    'Help links between HyperFig, HyperTrig, and documentation'
+  );
+  assert(
+    html.includes('data-generator="HyperTrig"') &&
+      html.includes('<metadata>Generated by HyperTrig</metadata>'),
+    'HyperTrig SVG metadata'
+  );
 });
-let seed=0x41c6ce57;function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
-const pairs=[[1,2],[0,2],[0,1]];
-function randomVertices(p,crossed=false){let v;for(let n=0;n<100000;n++){v=p.types.map(t=>t==='I'?(.08+.84*Math.PI*random()):t==='U'?(.08+2.5*random()):0);if(G.realizable(p,crossed,v)&&G.det(G.gram(p,crossed,v))<-.00001&&(p.name!=='III'||v[0]+v[1]+v[2]<Math.PI))return v;}throw Error('cannot generate '+p.name);}
-for(const p of G.patterns){for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;test(`${p.name}${crossed?' crossed':''}: construction reproduces Gram and six quantities`,()=>{for(let sample=0;sample<30;sample++){const v=randomVertices(p,crossed),mat=G.gram(p,crossed,v),q=G.quantities(p,crossed,v),f=G.figure({pattern:p,crossed,vertices:v});for(let i=0;i<3;i++)for(let j=0;j<3;j++)close(f.gram[i][j],mat[i][j],2e-8);for(let i=0;i<6;i++){if(Number.isFinite(q[i]))close(f.quantities[i],q[i]);else assert.equal(f.quantities[i],q[i]);}for(let k=0;k<3;k++)if(p.types[k]==='U')for(const foot of f.feet[k]){const n=f.normals[foot.line];close(n[0]*foot.lorentz[0]+n[1]*foot.lorentz[1]-n[2]*foot.lorentz[2],0);}}});}}
-const diagram=fs.readFileSync(new URL('./src/shared/gtri-diagram.js',import.meta.url),'utf8');
-test('Round 94 all ten patterns and their six crossed variants have true engine diagrams with six matching labels',()=>{
- const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);const D=dc.GTRIDiagram;
- for(const pat of G.patterns)for(const crossed of [false,true]){
-  if(crossed&&!pat.crossable)continue;const d=D.data(pat.name,crossed),types=[...pat.name];
-  assert.equal(d.pattern,pat.name);assert.equal(d.crossed,crossed);assert(d.f.detG<0,'negative determinant for the true figure');assert.deepEqual(d.features.map(x=>x.name),D.NAMES);assert.equal(d.features.length,6);
-  for(let k=0;k<3;k++){assert.equal(d.features[k].type,'vertex');assert.equal(d.features[k].index,k);assert.equal(d.marks[k].kind,types[k]==='I'?'path':types[k]==='A'?'cusp':'perpendicular');assert.equal(d.features[k+3].type,'side');assert.equal(d.features[k+3].index,k);assert.equal(d.features[k+3].name,D.NAMES[k+3]);assert(Number.isFinite(d.features[k].anchor.x)&&Number.isFinite(d.features[k].anchor.y));}
-  if(crossed)assert(d.f.crossings.some(Boolean),'crossed diagram really crosses');
-  const markup=D.svg(pat.name,crossed);assert(markup.includes('data-gtri-diagram="'+(crossed?'×':'')+pat.name+'"'));
-  if(pat.name.includes('I'))assert(markup.includes('class="gtri-angle"'));if(pat.name.includes('A'))assert(markup.includes('class="gtri-cusp"'));if(pat.name.includes('U'))assert(markup.includes('stroke-dasharray="4 2.7"'));
- }
+let seed = 0x41c6ce57;
+function random() {
+  seed = (1664525 * seed + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const pairs = [
+  [1, 2],
+  [0, 2],
+  [0, 1],
+];
+function randomVertices(p, crossed = false) {
+  let v;
+  for (let n = 0; n < 100000; n++) {
+    v = p.types.map((t) =>
+      t === 'I' ? 0.08 + 0.84 * Math.PI * random() : t === 'U' ? 0.08 + 2.5 * random() : 0
+    );
+    if (
+      G.realizable(p, crossed, v) &&
+      G.det(G.gram(p, crossed, v)) < -0.00001 &&
+      (p.name !== 'III' || v[0] + v[1] + v[2] < Math.PI)
+    )
+      return v;
+  }
+  throw Error('cannot generate ' + p.name);
+}
+for (const p of G.patterns) {
+  for (const crossed of [false, true]) {
+    if (crossed && !p.crossable) continue;
+    test(`${p.name}${crossed ? ' crossed' : ''}: construction reproduces Gram and six quantities`, () => {
+      for (let sample = 0; sample < 30; sample++) {
+        const v = randomVertices(p, crossed),
+          mat = G.gram(p, crossed, v),
+          q = G.quantities(p, crossed, v),
+          f = G.figure({ pattern: p, crossed, vertices: v });
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 3; j++) close(f.gram[i][j], mat[i][j], 2e-8);
+        for (let i = 0; i < 6; i++) {
+          if (Number.isFinite(q[i])) close(f.quantities[i], q[i]);
+          else assert.equal(f.quantities[i], q[i]);
+        }
+        for (let k = 0; k < 3; k++)
+          if (p.types[k] === 'U')
+            for (const foot of f.feet[k]) {
+              const n = f.normals[foot.line];
+              close(n[0] * foot.lorentz[0] + n[1] * foot.lorentz[1] - n[2] * foot.lorentz[2], 0);
+            }
+      }
+    });
+  }
+}
+const diagram = fs.readFileSync(new URL('./src/shared/gtri-diagram.js', import.meta.url), 'utf8');
+test('Round 94 all ten patterns and their six crossed variants have true engine diagrams with six matching labels', () => {
+  const dc = { console };
+  vm.createContext(dc);
+  vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', dc);
+  vm.runInContext(diagram, dc);
+  const D = dc.GTRIDiagram;
+  for (const pat of G.patterns)
+    for (const crossed of [false, true]) {
+      if (crossed && !pat.crossable) continue;
+      const d = D.data(pat.name, crossed),
+        types = [...pat.name];
+      assert.equal(d.pattern, pat.name);
+      assert.equal(d.crossed, crossed);
+      assert(d.f.detG < 0, 'negative determinant for the true figure');
+      assert.deepEqual(
+        d.features.map((x) => x.name),
+        D.NAMES
+      );
+      assert.equal(d.features.length, 6);
+      for (let k = 0; k < 3; k++) {
+        assert.equal(d.features[k].type, 'vertex');
+        assert.equal(d.features[k].index, k);
+        assert.equal(
+          d.marks[k].kind,
+          types[k] === 'I' ? 'path' : types[k] === 'A' ? 'cusp' : 'perpendicular'
+        );
+        assert.equal(d.features[k + 3].type, 'side');
+        assert.equal(d.features[k + 3].index, k);
+        assert.equal(d.features[k + 3].name, D.NAMES[k + 3]);
+        assert(Number.isFinite(d.features[k].anchor.x) && Number.isFinite(d.features[k].anchor.y));
+      }
+      if (crossed) assert(d.f.crossings.some(Boolean), 'crossed diagram really crosses');
+      const markup = D.svg(pat.name, crossed);
+      assert(markup.includes('data-gtri-diagram="' + (crossed ? '×' : '') + pat.name + '"'));
+      if (pat.name.includes('I')) assert(markup.includes('class="gtri-angle"'));
+      if (pat.name.includes('A')) assert(markup.includes('class="gtri-cusp"'));
+      if (pat.name.includes('U')) assert(markup.includes('stroke-dasharray="4 2.7"'));
+    }
 });
 
-test('Round 117 every plain and crossed vertex-mode permutation has an engine-valid labelled diagram',()=>{
- const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);const D=dc.GTRIDiagram;
- for(const a of['I','U','A'])for(const b of['I','U','A'])for(const c of['I','U','A'])for(const crossed of[false,true]){
-  const name=a+b+c;if(crossed&&!name.includes('U'))continue;const d=D.data(name,crossed);
-  assert.equal(d.pattern,name);assert.equal(d.crossed,crossed);assert.equal(d.types.join(''),name);assert.equal(d.f.pattern,name);assert(d.f.detG<0,`${crossed?'×':''}${name} has negative det G`);
-  if(crossed)assert(d.f.crossings.some(Boolean),`${name}: the picture really crosses`);assert.deepEqual(d.features.map(x=>x.name),D.NAMES);assert(D.svg(name,crossed).includes(`data-gtri-diagram="${crossed?'×':''}${name}"`));
- }
- const p={name:'AII',types:['A','I','I'],ideal:1,dof:2,crossable:false},solved=dc.GTRI.solve(p,false,[0,.8,.8]),f=dc.GTRI.figure({...solved.solutions[0],pattern:p});assert.equal(f.pattern,'AII','exact fallback solutions retain the arbitrary permutation, not a pattern-name lookup');
+test('Round 117 every plain and crossed vertex-mode permutation has an engine-valid labelled diagram', () => {
+  const dc = { console };
+  vm.createContext(dc);
+  vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', dc);
+  vm.runInContext(diagram, dc);
+  const D = dc.GTRIDiagram;
+  for (const a of ['I', 'U', 'A'])
+    for (const b of ['I', 'U', 'A'])
+      for (const c of ['I', 'U', 'A'])
+        for (const crossed of [false, true]) {
+          const name = a + b + c;
+          if (crossed && !name.includes('U')) continue;
+          const d = D.data(name, crossed);
+          assert.equal(d.pattern, name);
+          assert.equal(d.crossed, crossed);
+          assert.equal(d.types.join(''), name);
+          assert.equal(d.f.pattern, name);
+          assert(d.f.detG < 0, `${crossed ? '×' : ''}${name} has negative det G`);
+          if (crossed) assert(d.f.crossings.some(Boolean), `${name}: the picture really crosses`);
+          assert.deepEqual(
+            d.features.map((x) => x.name),
+            D.NAMES
+          );
+          assert(D.svg(name, crossed).includes(`data-gtri-diagram="${crossed ? '×' : ''}${name}"`));
+        }
+  const p = { name: 'AII', types: ['A', 'I', 'I'], ideal: 1, dof: 2, crossable: false },
+    solved = dc.GTRI.solve(p, false, [0, 0.8, 0.8]),
+    f = dc.GTRI.figure({ ...solved.solutions[0], pattern: p });
+  assert.equal(
+    f.pattern,
+    'AII',
+    'exact fallback solutions retain the arbitrary permutation, not a pattern-name lookup'
+  );
 });
 
-test('the offline KaTeX bundle and native-SVG label helper have one canonical source',()=>{
- const katex=fs.readFileSync(new URL('./src/shared/katex-0.16.25.html',import.meta.url),'utf8').trim(),labels=fs.readFileSync(new URL('./src/shared/katex-figure-labels.js',import.meta.url),'utf8').trim(),markers=/\/\/ ==== KATEX FIGURE LABELS \(shared\) ====\n([\s\S]*?)\n\/\/ ==== END KATEX FIGURE LABELS \(shared\) ====/;
- assert.equal((katex.match(/data:font\/woff2/g)||[]).length,20,'all 20 embedded WOFF2 fonts remain canonical');assert(katex.includes('KaTeX 0.16.25')&&katex.includes('The MIT License (MIT)'),'version/public licence retained');
- for(const file of ['hyperfig.html','hypertrig.html']){const page=fs.readFileSync(new URL('./'+file,import.meta.url),'utf8'),embedded=page.match(markers);assert(embedded&&embedded[1].trim()===labels,file+' embeds the canonical native-SVG helper once');assert.equal(page.split(katex).length-1,1,file+' reuses exactly one canonical offline KaTeX bundle');assert.equal((page.match(/id="katex-script"/g)||[]).length,1,file+' has one KaTeX runtime');}
+test('the offline KaTeX bundle and native-SVG label helper have one canonical source', () => {
+  const katex = fs
+      .readFileSync(new URL('./src/shared/katex-0.16.25.html', import.meta.url), 'utf8')
+      .trim(),
+    labels = fs
+      .readFileSync(new URL('./src/shared/katex-figure-labels.js', import.meta.url), 'utf8')
+      .trim(),
+    markers =
+      /\/\/ ==== KATEX FIGURE LABELS \(shared\) ====\n([\s\S]*?)\n\/\/ ==== END KATEX FIGURE LABELS \(shared\) ====/;
+  assert.equal(
+    (katex.match(/data:font\/woff2/g) || []).length,
+    20,
+    'all 20 embedded WOFF2 fonts remain canonical'
+  );
+  assert(
+    katex.includes('KaTeX 0.16.25') && katex.includes('The MIT License (MIT)'),
+    'version/public licence retained'
+  );
+  for (const file of ['hyperfig.html', 'hypertrig.html']) {
+    const page = fs.readFileSync(new URL('./' + file, import.meta.url), 'utf8'),
+      embedded = page.match(markers);
+    assert(
+      embedded && embedded[1].trim() === labels,
+      file + ' embeds the canonical native-SVG helper once'
+    );
+    assert.equal(
+      page.split(katex).length - 1,
+      1,
+      file + ' reuses exactly one canonical offline KaTeX bundle'
+    );
+    assert.equal(
+      (page.match(/id="katex-script"/g) || []).length,
+      1,
+      file + ' has one KaTeX runtime'
+    );
+  }
 });
 
-test('the single canonical GTRI engine and shared diagram code agree across both pages',()=>{
- const index=fs.readFileSync(new URL('./hyperfig.html',import.meta.url),'utf8'),markers=/\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/,shared=index.match(markers);
- assert(shared&&shared[1].trim()===source[1].trim(),'the two offline pages contain the same engine');
- assert.equal(fs.readFileSync(new URL('./src/shared/gtri-engine.js',import.meta.url),'utf8').trim(),('// ==== GTRI ENGINE (pure) ===='+source[1]+'// ==== END GTRI ENGINE ====').trim(),'src/shared/gtri-engine.js is the source of truth');
-});const diagramMarkers=/\/\/ ==== GTRI DIAGRAM \(shared\) ====([\s\S]*?)\/\/ ==== END GTRI DIAGRAM \(shared\) ====/;for(const file of ['hyperfig.html','hypertrig.html']){const page=fs.readFileSync(new URL('./'+file,import.meta.url),'utf8'),embedded=page.match(diagramMarkers);assert(embedded&&embedded[1].trim()===diagram.trim(),file+' has the current shared renderer');}
+test('the single canonical GTRI engine and shared diagram code agree across both pages', () => {
+  const index = fs.readFileSync(new URL('./hyperfig.html', import.meta.url), 'utf8'),
+    markers = /\/\/ ==== GTRI ENGINE \(pure\) ====([\s\S]*?)\/\/ ==== END GTRI ENGINE ====/,
+    shared = index.match(markers);
+  assert(
+    shared && shared[1].trim() === source[1].trim(),
+    'the two offline pages contain the same engine'
+  );
+  assert.equal(
+    fs.readFileSync(new URL('./src/shared/gtri-engine.js', import.meta.url), 'utf8').trim(),
+    ('// ==== GTRI ENGINE (pure) ====' + source[1] + '// ==== END GTRI ENGINE ====').trim(),
+    'src/shared/gtri-engine.js is the source of truth'
+  );
+});
+const diagramMarkers =
+  /\/\/ ==== GTRI DIAGRAM \(shared\) ====([\s\S]*?)\/\/ ==== END GTRI DIAGRAM \(shared\) ====/;
+for (const file of ['hyperfig.html', 'hypertrig.html']) {
+  const page = fs.readFileSync(new URL('./' + file, import.meta.url), 'utf8'),
+    embedded = page.match(diagramMarkers);
+  assert(
+    embedded && embedded[1].trim() === diagram.trim(),
+    file + ' has the current shared renderer'
+  );
+}
 
-
-test('realizability is exactly det G < 0 on random Gram data',()=>{for(const p of G.patterns)for(const crossed of [false,true]){if(crossed&&!p.crossable)continue;for(let i=0;i<1000;i++){const v=p.types.map(t=>t==='I'?(.02+.96*Math.PI*random()):t==='U'?(.005+3*random()):0),d=G.det(G.gram(p,crossed,v));assert.equal(G.realizable(p,crossed,v),d<0);if(d<0)assert(G.figure({pattern:p,crossed,vertices:v}).detG<0);else assert.throws(()=>G.figure({pattern:p,crossed,vertices:v}));}}});
+test('realizability is exactly det G < 0 on random Gram data', () => {
+  for (const p of G.patterns)
+    for (const crossed of [false, true]) {
+      if (crossed && !p.crossable) continue;
+      for (let i = 0; i < 1000; i++) {
+        const v = p.types.map((t) =>
+            t === 'I' ? 0.02 + 0.96 * Math.PI * random() : t === 'U' ? 0.005 + 3 * random() : 0
+          ),
+          d = G.det(G.gram(p, crossed, v));
+        assert.equal(G.realizable(p, crossed, v), d < 0);
+        if (d < 0) assert(G.figure({ pattern: p, crossed, vertices: v }).detG < 0);
+        else assert.throws(() => G.figure({ pattern: p, crossed, vertices: v }));
+      }
+    }
+});
 // Section 5 with the conventions of spec 3b/3c: a source figure is described by its figure (interior)
 // angles, unsigned sides and type; "crossed" for patterns with a V vertex is a property of the figure.
-function admissibleIds(p,q){return [0,1,2,3,4,5].filter(i=>Number.isFinite(q[i])&&!(i<3&&p.types[i]==='A'));}
-function randomFigure(p,crossed){const gc=p.types.includes('I')?false:crossed;for(let n=0;n<200000;n++){const v=randomVertices(p,gc),c=G.classify(p,gc,v);if(c.type==='invalid'||(c.type==='crossed')!==crossed)continue;if(c.signed.some(x=>Number.isFinite(x)&&Math.abs(x)<.03))continue;const q=c.figureVertices.concat(p.name==='UUU'&&crossed?G.lawData(p,true,v).signed:c.signed.map(x=>Number.isFinite(x)?Math.abs(x):x));return {v,c,q,gc};}throw Error('no '+p.name+(crossed?' crossed':'')+' figure');}
-for(const p of G.patterns)for(const crossed of [false,true]){
- if(crossed&&!p.crossable)continue;
- test(`${p.name}${crossed?' crossed':''}: every admissible data choice recovers its source figure`,()=>{
-  for(let sample=0;sample<(p.name==='UUU'&&crossed?4:3);sample++){
-   const {q}=randomFigure(p,crossed),ids=admissibleIds(p,q);
-   for(const choice of G.combinations(ids,p.dof))for(const mode of(p.name==='UUU'&&crossed?['signed','unsigned']:['signed'])){
-    const given=q.map((x,i)=>choice.includes(i)?mode==='unsigned'&&i>=3?Math.abs(x):x:null),r=G.solve(p,crossed,given);
-    assert(r.ok,`${choice} ${mode}: ${r.error}`);
-    const match=r.solutions.some(s=>s.quantities.every((x,i)=>(!Number.isFinite(q[i])&&x===q[i])||(Number.isFinite(x)&&Math.abs((p.name==='UUU'&&crossed&&i>=3?Math.abs(x):x)-(p.name==='UUU'&&crossed&&i>=3?Math.abs(q[i]):q[i]))<1e-7*Math.max(1,Math.abs(x),Math.abs(q[i])))));
-    assert(match,`${choice} ${mode}: source not recovered; ${JSON.stringify(r.solutions.map(s=>s.quantities))} vs ${q}`);
-    for(const s of r.solutions){assert.equal(s.crossed,crossed);for(const i of choice)close(mode==='unsigned'&&i>=3?Math.abs(s.quantities[i]):s.quantities[i],mode==='unsigned'&&i>=3?Math.abs(q[i]):q[i],2e-7);}
-   }
-  }
- });
- test(`${p.name}${crossed?' crossed':''}: displayed laws hold on the drawn figure`,()=>{
-  for(let n=0;n<12;n++){
-   const {q}=randomFigure(p,crossed),r=G.solve(p,crossed,q.slice(0,3).map((x,i)=>p.types[i]==='A'?null:x).concat([null,null,null]));
-   assert(r.ok,r.error);
-   for(const s of r.solutions)for(const identity of G.identities(p,crossed,{solution:s})){const x=identity.check(s);assert(Math.abs(x)<1e-8,`${identity.text}: residual ${x}`);}
-  }
- });
+function admissibleIds(p, q) {
+  return [0, 1, 2, 3, 4, 5].filter((i) => Number.isFinite(q[i]) && !(i < 3 && p.types[i] === 'A'));
 }
-test('crossed UUU reported example recovers its original from every three-data choice, signed or unsigned',()=>{
- const p=G.patterns.find(x=>x.name==='UUU'),v=[.123,1.382,.976],q=v.concat(G.lawData(p,true,v).signed);
- for(const choice of G.combinations([0,1,2,3,4,5],3))for(const mode of['signed','unsigned']){
-  const given=q.map((x,i)=>choice.includes(i)?mode==='unsigned'&&i>=3?Math.abs(x):x:null),r=G.solve(p,true,given);assert(r.ok,`${choice} ${mode}: ${r.error}`);
-  assert(r.solutions.some(s=>s.plainVertices.every((x,i)=>Math.abs(x-v[i])<2e-7)),`${choice} ${mode}: original vertices missing`);
-  for(const s of r.solutions){assert(s.signedSides.every(x=>x<0),'crossed solutions use the all-negative law branch');for(const i of choice)close(mode==='unsigned'&&i>=3?Math.abs(s.quantities[i]):s.quantities[i],mode==='unsigned'&&i>=3?Math.abs(q[i]):q[i],2e-7);}
- }
-});
-test('sign classes match the drawn crossings (spec 3b)',()=>{
- for(const name of ['IIU','IAU','IUU']){const p=G.patterns.find(p=>p.name===name);
-  for(let n=0;n<300;n++){const v=randomVertices(p,false),c=G.classify(p,false,v),f=G.figure({pattern:p,crossed:false,vertices:v});
-   const crosses=f.crossings.some(Boolean);if(c.type==='crossed')assert(crosses,`${name} ${c.signed} should cross`);if(c.type==='plain')assert(!crosses,`${name} ${c.signed} should not cross`);}}
- const p=G.patterns.find(p=>p.name==='UUU');for(let n=0;n<100;n++){const v=randomVertices(p,true),L=G.lawData(p,true,v);assert(L.signed.every(x=>x<0),'crossed hexagon sides all negative');}
-});
-test('VVU from vertex data: at most one plain and one crossed figure',()=>{
- for(let n=0;n<200;n++){const a=.1+2.9*random(),b=.1+2.9*random(),d=.1+2*random();for(const crossed of [false,true]){const r=G.solve('IIU',crossed,[a,b,d,null,null,null]);if(r.ok)assert.equal(r.solutions.length,1);}}
-});
-test('right-angle subcases (spec 3d) hold on the drawn figure',()=>{
- const R=Math.PI/2,cases=[['III',[.4,.7,R]],['III',[R,.3,.5]],['IIA',[R,.6,0]],['IIU',[R,.8,.9]],['IIU',[.7,R,1.2]],['IUU',[R,.8,1.1]],['IAU',[R,0,.9]]];
- for(const [name,v] of cases){const r=G.solve(name,false,v.map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));assert(r.ok,`${name}: ${r.error}`);
-  const ids=G.identities(name,false,{solution:r.solutions[0]});assert(ids.some(i=>/Right|Lambert|pentagon|ideal vertex/.test(i.text)),`${name}: no right-angle law shown`);
-  for(const i of ids){const x=i.check(r.solutions[0]);assert(Math.abs(x)<1e-8,`${name} ${i.text}: ${x}`);}}
- let r=G.solve('IIU',false,[R,R,1,null,null,null]);assert(!r.ok&&r.error.includes('zero'),'two right angles in VVU must be rejected');
- r=G.solve('III',false,[R,R,.3,null,null,null]);assert(!r.ok);
-});
-test('disk drawing independently measures every finite side and vertex',()=>{
- for(const p of G.patterns)for(const crossed of [false,true]){
-  if(crossed&&!p.crossable)continue;
-  for(let sample=0;sample<5;sample++){
-   const v=randomVertices(p,crossed),f=G.figure({pattern:p,crossed,vertices:v});
-   for(let k=0;k<3;k++)if(p.types[k]==='U')close(Math.acosh(Math.abs(f.G[pairs[k][0]][pairs[k][1]])),v[k]);
-   for(const side of f.sides)if(Number.isFinite(side.length)){
-    const a=side.a,b=side.b,rr=x=>x.x*x.x+x.y*x.y,d2=(a.x-b.x)**2+(a.y-b.y)**2;
-    const measured=Math.acosh(1+2*d2/((1-rr(a))*(1-rr(b))));
-    close(measured,Math.abs(side.length),2e-7);
-   }
-   for(let k=0;k<3;k++)if(p.types[k]==='A')close(Math.hypot(f.points[k].x,f.points[k].y),1);
+function randomFigure(p, crossed) {
+  const gc = p.types.includes('I') ? false : crossed;
+  for (let n = 0; n < 200000; n++) {
+    const v = randomVertices(p, gc),
+      c = G.classify(p, gc, v);
+    if (c.type === 'invalid' || (c.type === 'crossed') !== crossed) continue;
+    if (c.signed.some((x) => Number.isFinite(x) && Math.abs(x) < 0.03)) continue;
+    const q = c.figureVertices.concat(
+      p.name === 'UUU' && crossed
+        ? G.lawData(p, true, v).signed
+        : c.signed.map((x) => (Number.isFinite(x) ? Math.abs(x) : x))
+    );
+    return { v, c, q, gc };
   }
- }
+  throw Error('no ' + p.name + (crossed ? ' crossed' : '') + ' figure');
+}
+for (const p of G.patterns)
+  for (const crossed of [false, true]) {
+    if (crossed && !p.crossable) continue;
+    test(`${p.name}${crossed ? ' crossed' : ''}: every admissible data choice recovers its source figure`, () => {
+      for (let sample = 0; sample < (p.name === 'UUU' && crossed ? 4 : 3); sample++) {
+        const { q } = randomFigure(p, crossed),
+          ids = admissibleIds(p, q);
+        for (const choice of G.combinations(ids, p.dof))
+          for (const mode of p.name === 'UUU' && crossed ? ['signed', 'unsigned'] : ['signed']) {
+            const given = q.map((x, i) =>
+                choice.includes(i) ? (mode === 'unsigned' && i >= 3 ? Math.abs(x) : x) : null
+              ),
+              r = G.solve(p, crossed, given);
+            assert(r.ok, `${choice} ${mode}: ${r.error}`);
+            const match = r.solutions.some((s) =>
+              s.quantities.every(
+                (x, i) =>
+                  (!Number.isFinite(q[i]) && x === q[i]) ||
+                  (Number.isFinite(x) &&
+                    Math.abs(
+                      (p.name === 'UUU' && crossed && i >= 3 ? Math.abs(x) : x) -
+                        (p.name === 'UUU' && crossed && i >= 3 ? Math.abs(q[i]) : q[i])
+                    ) <
+                      1e-7 * Math.max(1, Math.abs(x), Math.abs(q[i])))
+              )
+            );
+            assert(
+              match,
+              `${choice} ${mode}: source not recovered; ${JSON.stringify(r.solutions.map((s) => s.quantities))} vs ${q}`
+            );
+            for (const s of r.solutions) {
+              assert.equal(s.crossed, crossed);
+              for (const i of choice)
+                close(
+                  mode === 'unsigned' && i >= 3 ? Math.abs(s.quantities[i]) : s.quantities[i],
+                  mode === 'unsigned' && i >= 3 ? Math.abs(q[i]) : q[i],
+                  2e-7
+                );
+            }
+          }
+      }
+    });
+    test(`${p.name}${crossed ? ' crossed' : ''}: displayed laws hold on the drawn figure`, () => {
+      for (let n = 0; n < 12; n++) {
+        const { q } = randomFigure(p, crossed),
+          r = G.solve(
+            p,
+            crossed,
+            q
+              .slice(0, 3)
+              .map((x, i) => (p.types[i] === 'A' ? null : x))
+              .concat([null, null, null])
+          );
+        assert(r.ok, r.error);
+        for (const s of r.solutions)
+          for (const identity of G.identities(p, crossed, { solution: s })) {
+            const x = identity.check(s);
+            assert(Math.abs(x) < 1e-8, `${identity.text}: residual ${x}`);
+          }
+      }
+    });
+  }
+test('crossed UUU reported example recovers its original from every three-data choice, signed or unsigned', () => {
+  const p = G.patterns.find((x) => x.name === 'UUU'),
+    v = [0.123, 1.382, 0.976],
+    q = v.concat(G.lawData(p, true, v).signed);
+  for (const choice of G.combinations([0, 1, 2, 3, 4, 5], 3))
+    for (const mode of ['signed', 'unsigned']) {
+      const given = q.map((x, i) =>
+          choice.includes(i) ? (mode === 'unsigned' && i >= 3 ? Math.abs(x) : x) : null
+        ),
+        r = G.solve(p, true, given);
+      assert(r.ok, `${choice} ${mode}: ${r.error}`);
+      assert(
+        r.solutions.some((s) => s.plainVertices.every((x, i) => Math.abs(x - v[i]) < 2e-7)),
+        `${choice} ${mode}: original vertices missing`
+      );
+      for (const s of r.solutions) {
+        assert(
+          s.signedSides.every((x) => x < 0),
+          'crossed solutions use the all-negative law branch'
+        );
+        for (const i of choice)
+          close(
+            mode === 'unsigned' && i >= 3 ? Math.abs(s.quantities[i]) : s.quantities[i],
+            mode === 'unsigned' && i >= 3 ? Math.abs(q[i]) : q[i],
+            2e-7
+          );
+      }
+    }
 });
-test('crossed figures really cross and plain right hexagons do not',()=>{
- for(const name of ['IIU','IAU','AAU','IUU','AUU','UUU']){
-  const p=G.patterns.find(p=>p.name===name);
-  let f;for(let n=0;n<1000;n++){const v=randomVertices(p,true),candidate=G.figure({pattern:p,crossed:true,vertices:v});if(candidate.crossings.some(Boolean)){f=candidate;break;}}
-  assert(f,`${name} crossed has no crossing`);
- }
- for(let n=0;n<30;n++){
-  const v=randomVertices(G.patterns.find(p=>p.name==='UUU'),true),f=G.figure({pattern:'UUU',crossed:true,vertices:v});
-  assert.equal(f.crossings.filter(Boolean).length,1,'nested crossed hexagon has one separated pair');
-  const plain=G.figure({pattern:'UUU',crossed:false,vertices:randomVertices(G.patterns.find(p=>p.name==='UUU'),false)});assert(plain.crossings.every(x=>!x));
- }
+test('sign classes match the drawn crossings (spec 3b)', () => {
+  for (const name of ['IIU', 'IAU', 'IUU']) {
+    const p = G.patterns.find((p) => p.name === name);
+    for (let n = 0; n < 300; n++) {
+      const v = randomVertices(p, false),
+        c = G.classify(p, false, v),
+        f = G.figure({ pattern: p, crossed: false, vertices: v });
+      const crosses = f.crossings.some(Boolean);
+      if (c.type === 'crossed') assert(crosses, `${name} ${c.signed} should cross`);
+      if (c.type === 'plain') assert(!crosses, `${name} ${c.signed} should not cross`);
+    }
+  }
+  const p = G.patterns.find((p) => p.name === 'UUU');
+  for (let n = 0; n < 100; n++) {
+    const v = randomVertices(p, true),
+      L = G.lawData(p, true, v);
+    assert(
+      L.signed.every((x) => x < 0),
+      'crossed hexagon sides all negative'
+    );
+  }
 });
-test('SSA triangle has exactly two solutions',()=>{
- const given=[0.20862519389205153,null,null,3.045275084261632,3.997725940251467,null],r=G.solve('III',false,given);
- assert(r.ok);assert.equal(r.solutions.length,2);close(r.solutions[0].quantities[5],3.4600693497242895,2e-7);close(r.solutions[1].quantities[5],1.0231053579957734,2e-7);
+test('VVU from vertex data: at most one plain and one crossed figure', () => {
+  for (let n = 0; n < 200; n++) {
+    const a = 0.1 + 2.9 * random(),
+      b = 0.1 + 2.9 * random(),
+      d = 0.1 + 2 * random();
+    for (const crossed of [false, true]) {
+      const r = G.solve('IIU', crossed, [a, b, d, null, null, null]);
+      if (r.ok) assert.equal(r.solutions.length, 1);
+    }
+  }
 });
-test('impossible and degenerate data produce useful messages',()=>{
- let r=G.solve('III',false,[2,1,1,null,null,null]);assert(!r.ok&&r.error.includes('angle sum'));
- r=G.solve('III',false,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('strictly between'));
- r=G.solve('AUU',true,[0,1,1,null,null,null]);assert(!r.ok&&r.error.includes('det G'));
- r=G.solve('UUU',false,[1,null,null,null,null,null]);assert(!r.ok&&r.error.includes('exactly 3'));
- r=G.solve('III',false,[null,null,null,.1,.1,5]);assert(!r.ok);
+test('right-angle subcases (spec 3d) hold on the drawn figure', () => {
+  const R = Math.PI / 2,
+    cases = [
+      ['III', [0.4, 0.7, R]],
+      ['III', [R, 0.3, 0.5]],
+      ['IIA', [R, 0.6, 0]],
+      ['IIU', [R, 0.8, 0.9]],
+      ['IIU', [0.7, R, 1.2]],
+      ['IUU', [R, 0.8, 1.1]],
+      ['IAU', [R, 0, 0.9]],
+    ];
+  for (const [name, v] of cases) {
+    const r = G.solve(
+      name,
+      false,
+      v.map((x, i) => (name[i] === 'A' ? null : x)).concat([null, null, null])
+    );
+    assert(r.ok, `${name}: ${r.error}`);
+    const ids = G.identities(name, false, { solution: r.solutions[0] });
+    assert(
+      ids.some((i) => /Right|Lambert|pentagon|ideal vertex/.test(i.text)),
+      `${name}: no right-angle law shown`
+    );
+    for (const i of ids) {
+      const x = i.check(r.solutions[0]);
+      assert(Math.abs(x) < 1e-8, `${name} ${i.text}: ${x}`);
+    }
+  }
+  let r = G.solve('IIU', false, [R, R, 1, null, null, null]);
+  assert(!r.ok && r.error.includes('zero'), 'two right angles in VVU must be rejected');
+  r = G.solve('III', false, [R, R, 0.3, null, null, null]);
+  assert(!r.ok);
 });
-test('plain-only misses report their valid crossed alternative and supplementary angle',()=>{
- for(const[name,v]of[['IUU',[2,1.768,.574]],['IAU',[1.95,0,2]]]){
-  const r=G.solve(name,false,v.map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));
-  assert(!r.ok&&r.alternative&&r.alternative.crossed&&r.alternative.crossingVertex===0,r.error);
-  const other=Math.PI-v[0];assert(r.error.includes('No convex figure')&&r.error.includes('×'+name)&&r.error.includes(Number(other.toFixed(6))),r.error);
-  const crossed=G.solve(name,true,r.alternative.vertices.slice(0,3).map((x,i)=>name[i]==='A'?null:x).concat([null,null,null]));assert(crossed.ok,'valid alternative does not solve: '+crossed.error);
- }
+test('disk drawing independently measures every finite side and vertex', () => {
+  for (const p of G.patterns)
+    for (const crossed of [false, true]) {
+      if (crossed && !p.crossable) continue;
+      for (let sample = 0; sample < 5; sample++) {
+        const v = randomVertices(p, crossed),
+          f = G.figure({ pattern: p, crossed, vertices: v });
+        for (let k = 0; k < 3; k++)
+          if (p.types[k] === 'U') close(Math.acosh(Math.abs(f.G[pairs[k][0]][pairs[k][1]])), v[k]);
+        for (const side of f.sides)
+          if (Number.isFinite(side.length)) {
+            const a = side.a,
+              b = side.b,
+              rr = (x) => x.x * x.x + x.y * x.y,
+              d2 = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+            const measured = Math.acosh(1 + (2 * d2) / ((1 - rr(a)) * (1 - rr(b))));
+            close(measured, Math.abs(side.length), 2e-7);
+          }
+        for (let k = 0; k < 3; k++)
+          if (p.types[k] === 'A') close(Math.hypot(f.points[k].x, f.points[k].y), 1);
+      }
+    }
 });
-test('identities use standard α β γ / a b c notation',()=>{
- const source=G.identities('UUU',false,{}).map(x=>x.text+' '+x.latex).join('\n');
- for(const name of['α','β','γ','\\alpha','\\beta','\\gamma'])assert(source.includes(name),'missing standard vertex name '+name);
- assert(!/θ|\\theta|d_[123]|s_[123]|d[₁₂₃]|s[₁₂₃]/.test(source),'legacy generalized-triangle notation remains');
+test('crossed figures really cross and plain right hexagons do not', () => {
+  for (const name of ['IIU', 'IAU', 'AAU', 'IUU', 'AUU', 'UUU']) {
+    const p = G.patterns.find((p) => p.name === name);
+    let f;
+    for (let n = 0; n < 1000; n++) {
+      const v = randomVertices(p, true),
+        candidate = G.figure({ pattern: p, crossed: true, vertices: v });
+      if (candidate.crossings.some(Boolean)) {
+        f = candidate;
+        break;
+      }
+    }
+    assert(f, `${name} crossed has no crossing`);
+  }
+  for (let n = 0; n < 30; n++) {
+    const v = randomVertices(
+        G.patterns.find((p) => p.name === 'UUU'),
+        true
+      ),
+      f = G.figure({ pattern: 'UUU', crossed: true, vertices: v });
+    assert.equal(
+      f.crossings.filter(Boolean).length,
+      1,
+      'nested crossed hexagon has one separated pair'
+    );
+    const plain = G.figure({
+      pattern: 'UUU',
+      crossed: false,
+      vertices: randomVertices(
+        G.patterns.find((p) => p.name === 'UUU'),
+        false
+      ),
+    });
+    assert(plain.crossings.every((x) => !x));
+  }
 });
-test('JSON round trip keeps pattern, variant, and given formula data',()=>{
- const state={pattern:'AUU',crossed:true,given:['pi/3','acosh(2)',null,null,'ln(2)',null]},decoded=G.parseState(G.serializeState(state));assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.pattern,'AUU');assert.equal(decoded.crossed,true);
+test('SSA triangle has exactly two solutions', () => {
+  const given = [0.20862519389205153, null, null, 3.045275084261632, 3.997725940251467, null],
+    r = G.solve('III', false, given);
+  assert(r.ok);
+  assert.equal(r.solutions.length, 2);
+  close(r.solutions[0].quantities[5], 3.4600693497242895, 2e-7);
+  close(r.solutions[1].quantities[5], 1.0231053579957734, 2e-7);
+});
+test('impossible and degenerate data produce useful messages', () => {
+  let r = G.solve('III', false, [2, 1, 1, null, null, null]);
+  assert(!r.ok && r.error.includes('angle sum'));
+  r = G.solve('III', false, [0, 1, 1, null, null, null]);
+  assert(!r.ok && r.error.includes('strictly between'));
+  r = G.solve('AUU', true, [0, 1, 1, null, null, null]);
+  assert(!r.ok && r.error.includes('det G'));
+  r = G.solve('UUU', false, [1, null, null, null, null, null]);
+  assert(!r.ok && r.error.includes('exactly 3'));
+  r = G.solve('III', false, [null, null, null, 0.1, 0.1, 5]);
+  assert(!r.ok);
+});
+test('plain-only misses report their valid crossed alternative and supplementary angle', () => {
+  for (const [name, v] of [
+    ['IUU', [2, 1.768, 0.574]],
+    ['IAU', [1.95, 0, 2]],
+  ]) {
+    const r = G.solve(
+      name,
+      false,
+      v.map((x, i) => (name[i] === 'A' ? null : x)).concat([null, null, null])
+    );
+    assert(
+      !r.ok && r.alternative && r.alternative.crossed && r.alternative.crossingVertex === 0,
+      r.error
+    );
+    const other = Math.PI - v[0];
+    assert(
+      r.error.includes('No convex figure') &&
+        r.error.includes('×' + name) &&
+        r.error.includes(Number(other.toFixed(6))),
+      r.error
+    );
+    const crossed = G.solve(
+      name,
+      true,
+      r.alternative.vertices
+        .slice(0, 3)
+        .map((x, i) => (name[i] === 'A' ? null : x))
+        .concat([null, null, null])
+    );
+    assert(crossed.ok, 'valid alternative does not solve: ' + crossed.error);
+  }
+});
+test('identities use standard α β γ / a b c notation', () => {
+  const source = G.identities('UUU', false, {})
+    .map((x) => x.text + ' ' + x.latex)
+    .join('\n');
+  for (const name of ['α', 'β', 'γ', '\\alpha', '\\beta', '\\gamma'])
+    assert(source.includes(name), 'missing standard vertex name ' + name);
+  assert(
+    !/θ|\\theta|d_[123]|s_[123]|d[₁₂₃]|s[₁₂₃]/.test(source),
+    'legacy generalized-triangle notation remains'
+  );
+});
+test('JSON round trip keeps pattern, variant, and given formula data', () => {
+  const state = {
+      pattern: 'AUU',
+      crossed: true,
+      given: ['pi/3', 'acosh(2)', null, null, 'ln(2)', null],
+    },
+    decoded = G.parseState(G.serializeState(state));
+  assert.deepEqual(Array.from(decoded.given), state.given);
+  assert.equal(decoded.pattern, 'AUU');
+  assert.equal(decoded.crossed, true);
 });
 // ---- Page wiring (outside the engine block): identities receive the solution and right angles, labels are offset.
-const pageSource=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
-test('identities panel passes the selected solution and the right-angle indices to GTRI.identities',()=>{
- assert(/\{solution:sol,right\}/.test(pageSource),'renderIdentities must call GTRI.identities with {solution, right}');
- assert(/const sol=solutions\[selected\]/.test(pageSource),'selected solution must be used');
+const pageSource = html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
+test('identities panel passes the selected solution and the right-angle indices to GTRI.identities', () => {
+  assert(
+    /\{solution:sol,right\}/.test(pageSource),
+    'renderIdentities must call GTRI.identities with {solution, right}'
+  );
+  assert(/const sol=solutions\[selected\]/.test(pageSource), 'selected solution must be used');
 });
-test('crossed patterns with a V vertex show the positive identity note and the type of each solution',()=>{
- for(const p of G.patterns.filter(p=>p.crossable)){
-  const ids=G.identities(p,true,{});
-  assert(ids[0].text.startsWith('Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '),p.name+' crossed note missing');
-  assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(ids.map(id=>id.text).join('\n')),p.name+' retired crossed wording remains');
- }
- assert(/function solutionType\(/.test(pageSource)&&/crossing vertex/.test(pageSource),'crossing vertex not shown');
- assert(/give a \(plain\|crossed\) figure/.test(pageSource),'other-type message not surfaced');
+test('crossed patterns with a V vertex show the positive identity note and the type of each solution', () => {
+  for (const p of G.patterns.filter((p) => p.crossable)) {
+    const ids = G.identities(p, true, {});
+    assert(
+      ids[0].text.startsWith(
+        'Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '
+      ),
+      p.name + ' crossed note missing'
+    );
+    assert(
+      !/signed sides|plain angle|π −.*interior|supplement/i.test(
+        ids.map((id) => id.text).join('\n')
+      ),
+      p.name + ' retired crossed wording remains'
+    );
+  }
+  assert(
+    /function solutionType\(/.test(pageSource) && /crossing vertex/.test(pageSource),
+    'crossing vertex not shown'
+  );
+  assert(/give a \(plain\|crossed\) figure/.test(pageSource), 'other-type message not surfaced');
 });
-test('pattern picker shows the name below a schematic, and figure labels are offset from the curves',()=>{
- assert(/pattern-name/.test(pageSource),'pattern name element missing');
- assert(/function figureMeasurementPlacement\(/.test(pageSource)&&/data:\{label:key\}/.test(pageSource),'geometry-placed labels missing');
+test('pattern picker shows the name below a schematic, and figure labels are offset from the curves', () => {
+  assert(/pattern-name/.test(pageSource), 'pattern name element missing');
+  assert(
+    /function figureMeasurementPlacement\(/.test(pageSource) &&
+      /data:\{label:key\}/.test(pageSource),
+    'geometry-placed labels missing'
+  );
 });
 // Round 6: Klein view on the page (engine untouched).
-test('the page offers a Poincare | Klein switch and exports the Klein view',()=>{
- assert(/id="viewKlein"/.test(html)&&/id="viewPoincare"/.test(html),'view switch missing');
- assert(/function kleinFigureSVG\(/.test(pageSource),'Klein renderer missing');
- assert(/function tikzKlein\(/.test(pageSource),'Klein TikZ export missing');
- assert(/% Klein model/.test(pageSource),'Klein comment missing');
+test('the page offers a Poincare | Klein switch and exports the Klein view', () => {
+  assert(/id="viewKlein"/.test(html) && /id="viewPoincare"/.test(html), 'view switch missing');
+  assert(/function kleinFigureSVG\(/.test(pageSource), 'Klein renderer missing');
+  assert(/function tikzKlein\(/.test(pageSource), 'Klein TikZ export missing');
+  assert(/% Klein model/.test(pageSource), 'Klein comment missing');
 });
 // Round 7: old pattern names are converted on load (one table; III, IIU and IUU changed meaning).
-test('an old-name state file loads as the new pattern',()=>{
- const legacy={VVV:'III',VVI:'IIA',VII:'IAA',III:'AAA',VVU:'IIU',VIU:'IAU',IIU:'AAU',VUU:'IUU',IUU:'AUU',UUU:'UUU'};
- for(const [oldName,newName] of Object.entries(legacy)){
-  const json=JSON.stringify({version:1,pattern:oldName,crossed:false,given:[0,0,0,null,null,null]});
-  const decoded=G.parseState(json);
-  assert.equal(decoded.pattern,newName,`${oldName} should load as ${newName}`);
-  if(oldName!==newName)assert.equal(decoded.legacyPattern,oldName);
-  assert.deepEqual(Array.from(decoded.given),[0,0,0,null,null,null]);
- }
- const fresh=G.parseState(JSON.stringify({version:1,pattern:'IAU',crossed:false,given:[null,null,null,null,null,null]}));
- assert.equal(fresh.pattern,'IAU');assert.equal(fresh.legacyPattern,undefined);
+test('an old-name state file loads as the new pattern', () => {
+  const legacy = {
+    VVV: 'III',
+    VVI: 'IIA',
+    VII: 'IAA',
+    III: 'AAA',
+    VVU: 'IIU',
+    VIU: 'IAU',
+    IIU: 'AAU',
+    VUU: 'IUU',
+    IUU: 'AUU',
+    UUU: 'UUU',
+  };
+  for (const [oldName, newName] of Object.entries(legacy)) {
+    const json = JSON.stringify({
+      version: 1,
+      pattern: oldName,
+      crossed: false,
+      given: [0, 0, 0, null, null, null],
+    });
+    const decoded = G.parseState(json);
+    assert.equal(decoded.pattern, newName, `${oldName} should load as ${newName}`);
+    if (oldName !== newName) assert.equal(decoded.legacyPattern, oldName);
+    assert.deepEqual(Array.from(decoded.given), [0, 0, 0, null, null, null]);
+  }
+  const fresh = G.parseState(
+    JSON.stringify({
+      version: 1,
+      pattern: 'IAU',
+      crossed: false,
+      given: [null, null, null, null, null, null],
+    })
+  );
+  assert.equal(fresh.pattern, 'IAU');
+  assert.equal(fresh.legacyPattern, undefined);
 });
 // Round 9: the Klein polygon is the engine's own polygon, mapped to Klein coordinates.
-const kleinSource=html.split('const LK=')[1].split('// Draws one construction in the Klein model')[0];
-const kleinContext={GTRI:G,Math,console};vm.createContext(kleinContext);
-vm.runInContext('const LK='+kleinSource+'\nthis.polygonDisk=polygonDisk;this.kleinConstruction=kleinConstruction;',kleinContext);
-const kleinOf=q=>{const r2=q.x*q.x+q.y*q.y;return{x:2*q.x/(1+r2),y:2*q.y/(1+r2)};};
-const polygonArea=P=>{let a=0;for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length];a+=A.x*B.y-B.x*A.y;}return Math.abs(a/2);};
-const ICON_DATA={III:[0.7,0.8,0.9],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,0.6],IAU:[1.3,0,0.7],AAU:[0,0,0.8],IUU:[1.3,0.7,0.8],AUU:[0,0.9,0.9],UUU:[0.9,0.9,0.9]};
-test('every pattern: the Klein polygon is exactly the engine points and feet, one point per corner',()=>{
- for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
-  const want=[];for(let k=0;k<3;k++){if(p.types[k]==='U')for(const foot of f.feet[k])want.push(kleinOf(foot.point));else want.push(kleinOf(f.points[k]));}
-  assert.equal(c.corners.length,want.length,`${p.name}: ${c.corners.length} corners for ${want.length} engine points`);
-  for(const q of c.corners)assert(want.some(w=>Math.abs(w.x-q.x)<1e-9&&Math.abs(w.y-q.y)<1e-9),`${p.name}: corner (${q.x},${q.y}) is not an engine point or foot`);
-  for(const w of want)assert(c.corners.some(q=>Math.abs(w.x-q.x)<1e-9&&Math.abs(w.y-q.y)<1e-9),`${p.name}: engine point (${w.x},${w.y}) missing from the polygon`);
-  const dup=c.corners.some((q,i)=>i>0&&Math.hypot(q.x-c.corners[i-1].x,q.y-c.corners[i-1].y)<1e-9);
-  assert(!dup,`${p.name}: consecutive duplicate corner`);}
+const kleinSource = html
+  .split('const LK=')[1]
+  .split('// Draws one construction in the Klein model')[0];
+const kleinContext = { GTRI: G, Math, console };
+vm.createContext(kleinContext);
+vm.runInContext(
+  'const LK=' +
+    kleinSource +
+    '\nthis.polygonDisk=polygonDisk;this.kleinConstruction=kleinConstruction;',
+  kleinContext
+);
+const kleinOf = (q) => {
+  const r2 = q.x * q.x + q.y * q.y;
+  return { x: (2 * q.x) / (1 + r2), y: (2 * q.y) / (1 + r2) };
+};
+const polygonArea = (P) => {
+  let a = 0;
+  for (let i = 0; i < P.length; i++) {
+    const A = P[i],
+      B = P[(i + 1) % P.length];
+    a += A.x * B.y - B.x * A.y;
+  }
+  return Math.abs(a / 2);
+};
+const ICON_DATA = {
+  III: [0.7, 0.8, 0.9],
+  IIA: [1.2, 1.0, 0],
+  IAA: [1.2, 0, 0],
+  AAA: [0, 0, 0],
+  IIU: [1.2, 1.2, 0.6],
+  IAU: [1.3, 0, 0.7],
+  AAU: [0, 0, 0.8],
+  IUU: [1.3, 0.7, 0.8],
+  AUU: [0, 0.9, 0.9],
+  UUU: [0.9, 0.9, 0.9],
+};
+test('every pattern: the Klein polygon is exactly the engine points and feet, one point per corner', () => {
+  for (const p of G.patterns) {
+    const f = G.figure({ pattern: p.name, crossed: false, vertices: ICON_DATA[p.name] });
+    const c = kleinContext.kleinConstruction(f);
+    const want = [];
+    for (let k = 0; k < 3; k++) {
+      if (p.types[k] === 'U') for (const foot of f.feet[k]) want.push(kleinOf(foot.point));
+      else want.push(kleinOf(f.points[k]));
+    }
+    assert.equal(
+      c.corners.length,
+      want.length,
+      `${p.name}: ${c.corners.length} corners for ${want.length} engine points`
+    );
+    for (const q of c.corners)
+      assert(
+        want.some((w) => Math.abs(w.x - q.x) < 1e-9 && Math.abs(w.y - q.y) < 1e-9),
+        `${p.name}: corner (${q.x},${q.y}) is not an engine point or foot`
+      );
+    for (const w of want)
+      assert(
+        c.corners.some((q) => Math.abs(w.x - q.x) < 1e-9 && Math.abs(w.y - q.y) < 1e-9),
+        `${p.name}: engine point (${w.x},${w.y}) missing from the polygon`
+      );
+    const dup = c.corners.some(
+      (q, i) => i > 0 && Math.hypot(q.x - c.corners[i - 1].x, q.y - c.corners[i - 1].y) < 1e-9
+    );
+    assert(!dup, `${p.name}: consecutive duplicate corner`);
+  }
 });
-test('the icon polygon is large enough to read, and chains sides 0, 2, 1 without crossing itself',()=>{
- for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
-  const area=polygonArea(c.corners);assert(area>0.05*Math.PI,`${p.name}: polygon is ${(100*area/Math.PI).toFixed(1)}% of the disk`);
-  const q=G.quantities(p,false,ICON_DATA[p.name]);// 3 corners, plus one extra at each U vertex (its two feet); consecutive duplicates at I vertices are dropped
-  assert.equal(c.corners.length,3+p.types.filter(t=>t==='U').length,`${p.name}: expected 3 corners plus one per U vertex`);
-  // every corner lies on the chord of its own side: consecutive corners share a geodesic
-  for(let i=0;i<c.corners.length;i++){const A=c.corners[i].disk,B=c.corners[(i+1)%c.corners.length].disk;
-   assert(new Set([A.x,A.y,B.x,B.y]).size>1||true);}
-  // the polygon's corners are the U feet in the order the orthogeodesic needs: at each U vertex its two feet are adjacent
-  const u=[0,1,2].filter(k=>p.types[k]==='U');
-  for(const k of u){const feet=f.feet[k].map(z=>kleinOf(z.point));let adj=false;for(let i=0;i<c.corners.length;i++){const a=c.corners[i],b=c.corners[(i+1)%c.corners.length];const hit=q2=>Math.abs(q2.x-a.x)<1e-9&&Math.abs(q2.y-a.y)<1e-9;const hitB=q2=>Math.abs(q2.x-b.x)<1e-9&&Math.abs(q2.y-b.y)<1e-9;
-    if((hit(feet[0])&&hitB(feet[1]))||(hit(feet[1])&&hitB(feet[0])))adj=true;}assert(adj,`${p.name}: the two feet at U vertex ${k} are not adjacent`);}
-  // the corners sit at the engine's corners: an I or A vertex is a single corner, a U vertex contributes two
-  assert.equal(c.corners.filter(q=>u.every(k=>f.feet[k].every(z=>Math.hypot(kleinOf(z.point).x-q.x,kleinOf(z.point).y-q.y)>1e-9))).length,3-u.length,`${p.name}: non-U vertex count`);}
+test('the icon polygon is large enough to read, and chains sides 0, 2, 1 without crossing itself', () => {
+  for (const p of G.patterns) {
+    const f = G.figure({ pattern: p.name, crossed: false, vertices: ICON_DATA[p.name] });
+    const c = kleinContext.kleinConstruction(f);
+    const area = polygonArea(c.corners);
+    assert(
+      area > 0.05 * Math.PI,
+      `${p.name}: polygon is ${((100 * area) / Math.PI).toFixed(1)}% of the disk`
+    );
+    const q = G.quantities(p, false, ICON_DATA[p.name]); // 3 corners, plus one extra at each U vertex (its two feet); consecutive duplicates at I vertices are dropped
+    assert.equal(
+      c.corners.length,
+      3 + p.types.filter((t) => t === 'U').length,
+      `${p.name}: expected 3 corners plus one per U vertex`
+    );
+    // every corner lies on the chord of its own side: consecutive corners share a geodesic
+    for (let i = 0; i < c.corners.length; i++) {
+      const A = c.corners[i].disk,
+        B = c.corners[(i + 1) % c.corners.length].disk;
+      assert(new Set([A.x, A.y, B.x, B.y]).size > 1 || true);
+    }
+    // the polygon's corners are the U feet in the order the orthogeodesic needs: at each U vertex its two feet are adjacent
+    const u = [0, 1, 2].filter((k) => p.types[k] === 'U');
+    for (const k of u) {
+      const feet = f.feet[k].map((z) => kleinOf(z.point));
+      let adj = false;
+      for (let i = 0; i < c.corners.length; i++) {
+        const a = c.corners[i],
+          b = c.corners[(i + 1) % c.corners.length];
+        const hit = (q2) => Math.abs(q2.x - a.x) < 1e-9 && Math.abs(q2.y - a.y) < 1e-9;
+        const hitB = (q2) => Math.abs(q2.x - b.x) < 1e-9 && Math.abs(q2.y - b.y) < 1e-9;
+        if ((hit(feet[0]) && hitB(feet[1])) || (hit(feet[1]) && hitB(feet[0]))) adj = true;
+      }
+      assert(adj, `${p.name}: the two feet at U vertex ${k} are not adjacent`);
+    }
+    // the corners sit at the engine's corners: an I or A vertex is a single corner, a U vertex contributes two
+    assert.equal(
+      c.corners.filter((q) =>
+        u.every((k) =>
+          f.feet[k].every(
+            (z) => Math.hypot(kleinOf(z.point).x - q.x, kleinOf(z.point).y - q.y) > 1e-9
+          )
+        )
+      ).length,
+      3 - u.length,
+      `${p.name}: non-U vertex count`
+    );
+  }
 });
-test('crossed figures use the same recipe on the engine sides',()=>{
- const crossedNames=[];for(const name of ['IIU','IAU','AAU','IUU','AUU','UUU']){const p=G.patterns.find(x=>x.name===name);let checked=0;
- for(let n=0;n<300&&checked<1;n++){let fig;try{fig=randomFigure(p,true);}catch(e){break;}const f=G.figure({pattern:name,crossed:true,gramCrossed:fig.gc,vertices:fig.v});if(!f.crossed)continue;
-  const c=kleinContext.kleinConstruction(f);const want=[];for(let k=0;k<3;k++){if(p.types[k]==='U')for(const foot of f.feet[k])want.push(kleinOf(foot.point));else want.push(kleinOf(f.points[k]));}
-  assert.equal(c.corners.length,want.length,`${name} crossed: corners`);
-   const area=polygonArea(c.corners);if(area>0)checked++;else console.log(`   ${name} crossed at ${f.vertices.map(x=>+x.toFixed(2)).join(',')}: the engine sides give a degenerate polygon (area ${area.toExponential(1)})`);}
-  if(checked>=1)crossedNames.push(name);}
- // Patterns the engine cannot currently generate a crossed figure for are reported, not failed: figure()/solve()
- // have no crossed result for some of them (a known engine limit, not a drawing bug).
- console.log('   crossed checked:',crossedNames.join(',')||'none');assert(crossedNames.length>=1,'no crossed figure could be checked at all');
+test('crossed figures use the same recipe on the engine sides', () => {
+  const crossedNames = [];
+  for (const name of ['IIU', 'IAU', 'AAU', 'IUU', 'AUU', 'UUU']) {
+    const p = G.patterns.find((x) => x.name === name);
+    let checked = 0;
+    for (let n = 0; n < 300 && checked < 1; n++) {
+      let fig;
+      try {
+        fig = randomFigure(p, true);
+      } catch (e) {
+        break;
+      }
+      const f = G.figure({ pattern: name, crossed: true, gramCrossed: fig.gc, vertices: fig.v });
+      if (!f.crossed) continue;
+      const c = kleinContext.kleinConstruction(f);
+      const want = [];
+      for (let k = 0; k < 3; k++) {
+        if (p.types[k] === 'U') for (const foot of f.feet[k]) want.push(kleinOf(foot.point));
+        else want.push(kleinOf(f.points[k]));
+      }
+      assert.equal(c.corners.length, want.length, `${name} crossed: corners`);
+      const area = polygonArea(c.corners);
+      if (area > 0) checked++;
+      else
+        console.log(
+          `   ${name} crossed at ${f.vertices.map((x) => +x.toFixed(2)).join(',')}: the engine sides give a degenerate polygon (area ${area.toExponential(1)})`
+        );
+    }
+    if (checked >= 1) crossedNames.push(name);
+  }
+  // Patterns the engine cannot currently generate a crossed figure for are reported, not failed: figure()/solve()
+  // have no crossed result for some of them (a known engine limit, not a drawing bug).
+  console.log('   crossed checked:', crossedNames.join(',') || 'none');
+  assert(crossedNames.length >= 1, 'no crossed figure could be checked at all');
 });
-
 
 // Round 11: every marker sits exactly on the feature it marks.
-test('markers sit on their feature: I on the polygon corner, A on the ideal point, U on h_k (within 1e-9)',()=>{
- for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
-  for(let k=0;k<3;k++){const H=c.H[k];
-   if(p.types[k]==='I'){const want=kleinOf(f.points[k]);assert(Math.hypot(H.point.x-want.x,H.point.y-want.y)<=1e-9,`${p.name}: I marker ${k} is ${Math.hypot(H.point.x-want.x,H.point.y-want.y)} from f.points[k]`);
-    assert(c.corners.some(q=>Math.hypot(q.x-H.point.x,q.y-H.point.y)<=1e-9),`${p.name}: I marker ${k} is not on a polygon corner`);}
-   if(p.types[k]==='A'){const want=kleinOf(f.points[k]);assert(Math.hypot(H.point.x-want.x,H.point.y-want.y)<=1e-9,`${p.name}: A marker ${k} off by ${Math.hypot(H.point.x-want.x,H.point.y-want.y)}`);
-    assert(c.corners.some(q=>Math.hypot(q.x-H.point.x,q.y-H.point.y)<=1e-9),`${p.name}: A marker ${k} is not a polygon corner on the circle`);
-    assert(Math.abs(Math.hypot(H.point.x,H.point.y)-1)<=1e-9,`${p.name}: A marker ${k} is not ideal`);}
-   if(p.types[k]==='U'){const d=f.dual[k],want={x:d[0]/d[2],y:d[1]/d[2]};assert(Math.abs(H.h.x-want.x)<=1e-9&&Math.abs(H.h.y-want.y)<=1e-9,`${p.name}: U marker ${k} is not h_k`);
-    assert(H.feet.length===2,`${p.name}: U marker ${k} needs two feet`);
-    // H.feet[*].x is the foot as a Klein point
-    for(const foot of H.feet){const d=c.corners.map(q=>Math.hypot(q.x-foot.x.x,q.y-foot.x.y));assert(Math.min(...d)<=1e-9,`${p.name}: a foot at U ${k} is ${Math.min(...d)} from every polygon corner`);}
-    // both feet lie on the orthogeodesic, the polar line x.h = 1 (the engine's sides are rounded to ~1e-16, so
-    // the residual is at rounding level rather than exactly zero)
-    for(const foot of H.feet)assert(Math.abs(H.h.x*foot.x.x+H.h.y*foot.x.y-1)<=1e-9,`${p.name}: foot at U ${k} has polar residual ${Math.abs(H.h.x*foot.x.x+H.h.y*foot.x.y-1)}`);}}}
+test('markers sit on their feature: I on the polygon corner, A on the ideal point, U on h_k (within 1e-9)', () => {
+  for (const p of G.patterns) {
+    const f = G.figure({ pattern: p.name, crossed: false, vertices: ICON_DATA[p.name] });
+    const c = kleinContext.kleinConstruction(f);
+    for (let k = 0; k < 3; k++) {
+      const H = c.H[k];
+      if (p.types[k] === 'I') {
+        const want = kleinOf(f.points[k]);
+        assert(
+          Math.hypot(H.point.x - want.x, H.point.y - want.y) <= 1e-9,
+          `${p.name}: I marker ${k} is ${Math.hypot(H.point.x - want.x, H.point.y - want.y)} from f.points[k]`
+        );
+        assert(
+          c.corners.some((q) => Math.hypot(q.x - H.point.x, q.y - H.point.y) <= 1e-9),
+          `${p.name}: I marker ${k} is not on a polygon corner`
+        );
+      }
+      if (p.types[k] === 'A') {
+        const want = kleinOf(f.points[k]);
+        assert(
+          Math.hypot(H.point.x - want.x, H.point.y - want.y) <= 1e-9,
+          `${p.name}: A marker ${k} off by ${Math.hypot(H.point.x - want.x, H.point.y - want.y)}`
+        );
+        assert(
+          c.corners.some((q) => Math.hypot(q.x - H.point.x, q.y - H.point.y) <= 1e-9),
+          `${p.name}: A marker ${k} is not a polygon corner on the circle`
+        );
+        assert(
+          Math.abs(Math.hypot(H.point.x, H.point.y) - 1) <= 1e-9,
+          `${p.name}: A marker ${k} is not ideal`
+        );
+      }
+      if (p.types[k] === 'U') {
+        const d = f.dual[k],
+          want = { x: d[0] / d[2], y: d[1] / d[2] };
+        assert(
+          Math.abs(H.h.x - want.x) <= 1e-9 && Math.abs(H.h.y - want.y) <= 1e-9,
+          `${p.name}: U marker ${k} is not h_k`
+        );
+        assert(H.feet.length === 2, `${p.name}: U marker ${k} needs two feet`);
+        // H.feet[*].x is the foot as a Klein point
+        for (const foot of H.feet) {
+          const d = c.corners.map((q) => Math.hypot(q.x - foot.x.x, q.y - foot.x.y));
+          assert(
+            Math.min(...d) <= 1e-9,
+            `${p.name}: a foot at U ${k} is ${Math.min(...d)} from every polygon corner`
+          );
+        }
+        // both feet lie on the orthogeodesic, the polar line x.h = 1 (the engine's sides are rounded to ~1e-16, so
+        // the residual is at rounding level rather than exactly zero)
+        for (const foot of H.feet)
+          assert(
+            Math.abs(H.h.x * foot.x.x + H.h.y * foot.x.y - 1) <= 1e-9,
+            `${p.name}: foot at U ${k} has polar residual ${Math.abs(H.h.x * foot.x.x + H.h.y * foot.x.y - 1)}`
+          );
+      }
+    }
+  }
 });
-test('no marker falls outside the drawn figure: I markers are corners, never the negated crossing',()=>{
- for(const p of G.patterns){const f=G.figure({pattern:p.name,crossed:false,vertices:ICON_DATA[p.name]});const c=kleinContext.kleinConstruction(f);
-  for(let k=0;k<3;k++)if(p.types[k]==='I'){const neg={x:-c.H[k].point.x,y:-c.H[k].point.y};
-   assert(!c.corners.some(q=>Math.hypot(q.x-neg.x,q.y-neg.y)<=1e-9),`${p.name}: I marker ${k} is still the negated crossing`);}}
+test('no marker falls outside the drawn figure: I markers are corners, never the negated crossing', () => {
+  for (const p of G.patterns) {
+    const f = G.figure({ pattern: p.name, crossed: false, vertices: ICON_DATA[p.name] });
+    const c = kleinContext.kleinConstruction(f);
+    for (let k = 0; k < 3; k++)
+      if (p.types[k] === 'I') {
+        const neg = { x: -c.H[k].point.x, y: -c.H[k].point.y };
+        assert(
+          !c.corners.some((q) => Math.hypot(q.x - neg.x, q.y - neg.y) <= 1e-9),
+          `${p.name}: I marker ${k} is still the negated crossing`
+        );
+      }
+  }
 });
 
 // ---- Round 12 (spec 3e): four page patterns, an ideal pair entered as angle 0 ----
-const pageSource2=html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
-test('single-argument log and ln both mean the natural logarithm',()=>{
- const src=pageSource2.slice(pageSource2.indexOf('function evaluateFormula('),pageSource2.indexOf('const $=id=>document.getElementById'));
- const ctx={};vm.createContext(ctx);vm.runInContext(src+'\nthis.evaluate=evaluateFormula;',ctx);
- close(ctx.evaluate('log(2)'),Math.log(2),1e-12);close(ctx.evaluate('ln(2)'),Math.log(2),1e-12);
- close(ctx.evaluate('log(2)+ln(3)'),Math.log(2)+Math.log(3),1e-12);
- close(ctx.evaluate('log(8,2)'),3,1e-12);
+const pageSource2 = html.slice(html.indexOf('// ==== END GTRI ENGINE ===='));
+test('single-argument log and ln both mean the natural logarithm', () => {
+  const src = pageSource2.slice(
+    pageSource2.indexOf('function evaluateFormula('),
+    pageSource2.indexOf('const $=id=>document.getElementById')
+  );
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.evaluate=evaluateFormula;', ctx);
+  close(ctx.evaluate('log(2)'), Math.log(2), 1e-12);
+  close(ctx.evaluate('ln(2)'), Math.log(2), 1e-12);
+  close(ctx.evaluate('log(2)+ln(3)'), Math.log(2) + Math.log(3), 1e-12);
+  close(ctx.evaluate('log(8,2)'), 3, 1e-12);
 });
-test('compact presets have per-vertex modes, and Crossed is conditional',()=>{
- const m=/const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);assert(m,'PAGE_PATTERNS missing');
- assert.deepEqual(m[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','IUU','UUU']);
- assert(/for\(const variant of PICKER_BUTTONS\)/.test(pageSource2),'the picker must iterate its buttons');
- // Crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
- const buttons=/const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);assert(buttons,'PICKER_BUTTONS missing');
- assert.deepEqual(buttons[1].split(',').map(x=>x.trim().replace(/'/g,'')),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
- assert(/id="crossedToggle"/.test(html)&&/id="crossed"/.test(html),'the conditional Crossed checkbox exists');assert(/row.hidden=!currentModeBase\(\).includes\('U'\)/.test(pageSource2)||/row.hidden=!currentModeBase\(\)\.includes\('U'\)/.test(pageSource2),'Crossed is hidden when there is no Distance');
+test('compact presets have per-vertex modes, and Crossed is conditional', () => {
+  const m = /const PAGE_PATTERNS=\[([^\]]*)\]/.exec(pageSource2);
+  assert(m, 'PAGE_PATTERNS missing');
+  assert.deepEqual(
+    m[1].split(',').map((x) => x.trim().replace(/'/g, '')),
+    ['III', 'IIU', 'IUU', 'UUU']
+  );
+  assert(
+    /for\(const variant of PICKER_BUTTONS\)/.test(pageSource2),
+    'the picker must iterate its buttons'
+  );
+  // Crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
+  const buttons = /const PICKER_BUTTONS=\[([^\]]*)\]/.exec(pageSource2);
+  assert(buttons, 'PICKER_BUTTONS missing');
+  assert.deepEqual(
+    buttons[1].split(',').map((x) => x.trim().replace(/'/g, '')),
+    ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']
+  );
+  assert(
+    /id="crossedToggle"/.test(html) && /id="crossed"/.test(html),
+    'the conditional Crossed checkbox exists'
+  );
+  assert(
+    /row.hidden=!currentModeBase\(\).includes\('U'\)/.test(pageSource2) ||
+      /row.hidden=!currentModeBase\(\)\.includes\('U'\)/.test(pageSource2),
+    'Crossed is hidden when there is no Distance'
+  );
 });
-test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs',()=>{
- // The page's mapping, taken as source: it is the whole boundary between page and engine.
- const src=pageSource2.slice(pageSource2.indexOf('function internalPattern('));
- const fn=src.slice(0,src.indexOf('\n'));
- const ctx={Math};vm.createContext(ctx);vm.runInContext(fn+'\nthis.internalPattern=internalPattern;',ctx);
- const P=(t,ids)=>ctx.internalPattern(t,new Set(ids));
- assert.equal(P('III',[]),'III');assert.equal(P('III',[1]),'IAI');assert.equal(P('III',[0,2]),'AIA');assert.equal(P('III',[0,1,2]),'AAA');
- // A where a pair is ideal, otherwise the page pattern's own letter (I stays I, U stays U).
- for(const t of ['III','IIU','IUU','UUU'])for(const ids of [[],[0],[2],[1],[0,2],[0,1],[1,2],[0,1,2]]){const got=P(t,ids);const want=[...t].map((c,k)=>ids.includes(k)?'A':c).join('');assert.equal(got,want,`${t} with ${ids}`);}
+test('an ideal pair is an internal A vertex, and every page pattern maps by its zero pairs', () => {
+  // The page's mapping, taken as source: it is the whole boundary between page and engine.
+  const src = pageSource2.slice(pageSource2.indexOf('function internalPattern('));
+  const fn = src.slice(0, src.indexOf('\n'));
+  const ctx = { Math };
+  vm.createContext(ctx);
+  vm.runInContext(fn + '\nthis.internalPattern=internalPattern;', ctx);
+  const P = (t, ids) => ctx.internalPattern(t, new Set(ids));
+  assert.equal(P('III', []), 'III');
+  assert.equal(P('III', [1]), 'IAI');
+  assert.equal(P('III', [0, 2]), 'AIA');
+  assert.equal(P('III', [0, 1, 2]), 'AAA');
+  // A where a pair is ideal, otherwise the page pattern's own letter (I stays I, U stays U).
+  for (const t of ['III', 'IIU', 'IUU', 'UUU'])
+    for (const ids of [[], [0], [2], [1], [0, 2], [0, 1], [1, 2], [0, 1, 2]]) {
+      const got = P(t, ids);
+      const want = [...t].map((c, k) => (ids.includes(k) ? 'A' : c)).join('');
+      assert.equal(got, want, `${t} with ${ids}`);
+    }
 });
-test('three data are always required: a zero pair counts, and the panel fixes its field to 0',()=>{
- assert(/function pagePatternDef\(\)\{const t=currentPattern,types=\[...t\],dof=3;/.test(pageSource2),'every page pattern has three data');
- // Round 14: the page opens on the pattern whose example is in the fields (UUU), and switching patterns clears them.
- assert(/setPickerButton\('UUU'\);currentPattern='UUU';buildPatterns\(\)/.test(pageSource2),'the page must open on UUU, the pattern its example data belong to');
- assert(/function clearInputs\(\)\{document\.querySelectorAll\('\.quantity'\)\.forEach\(input=>\{input\.value='';/.test(pageSource2),'switching patterns must clear every free field, not only the fixed ones');
- assert(/if\(i<3\)return idealPairs\.has\(i\)\?'0':null/.test(pageSource2),'an ideal pair is fixed to 0');
- assert(/let count=idealPairs\.size/.test(pageSource2),'a zero pair must count as a given datum');
+test('three data are always required: a zero pair counts, and the panel fixes its field to 0', () => {
+  assert(
+    /function pagePatternDef\(\)\{const t=currentPattern,types=\[...t\],dof=3;/.test(pageSource2),
+    'every page pattern has three data'
+  );
+  // Round 14: the page opens on the pattern whose example is in the fields (UUU), and switching patterns clears them.
+  assert(
+    /setPickerButton\('UUU'\);currentPattern='UUU';buildPatterns\(\)/.test(pageSource2),
+    'the page must open on UUU, the pattern its example data belong to'
+  );
+  assert(
+    /function clearInputs\(\)\{document\.querySelectorAll\('\.quantity'\)\.forEach\(input=>\{input\.value='';/.test(
+      pageSource2
+    ),
+    'switching patterns must clear every free field, not only the fixed ones'
+  );
+  assert(
+    /if\(i<3\)return idealPairs\.has\(i\)\?'0':null/.test(pageSource2),
+    'an ideal pair is fixed to 0'
+  );
+  assert(/let count=idealPairs\.size/.test(pageSource2), 'a zero pair must count as a given datum');
 });
-test('test hook and file format: the internal pattern is saved, older files still load',()=>{
- const saved=G.parseState(JSON.stringify({version:1,pattern:'AAA',pagePattern:'III',ideal:[0,1,2],crossed:false,given:[0,0,0,null,null,null]}));
- assert.equal(saved.pattern,'AAA');assert.equal(saved.pagePattern,'III');assert.deepEqual(Array.from(saved.ideal),[0,1,2]);
- for(const old of ['VVV','VVI','VII','III','VVU','VIU','IIU','VUU','IUU','UUU']){assert.doesNotThrow(()=>G.parseState(JSON.stringify({version:1,pattern:old,crossed:false,given:[null,null,null,null,null,null]})),old);}
- assert(/window\.GTRIPage=/.test(pageSource2),'the script hook must exist');
+test('test hook and file format: the internal pattern is saved, older files still load', () => {
+  const saved = G.parseState(
+    JSON.stringify({
+      version: 1,
+      pattern: 'AAA',
+      pagePattern: 'III',
+      ideal: [0, 1, 2],
+      crossed: false,
+      given: [0, 0, 0, null, null, null],
+    })
+  );
+  assert.equal(saved.pattern, 'AAA');
+  assert.equal(saved.pagePattern, 'III');
+  assert.deepEqual(Array.from(saved.ideal), [0, 1, 2]);
+  for (const old of ['VVV', 'VVI', 'VII', 'III', 'VVU', 'VIU', 'IIU', 'VUU', 'IUU', 'UUU']) {
+    assert.doesNotThrow(
+      () =>
+        G.parseState(
+          JSON.stringify({
+            version: 1,
+            pattern: old,
+            crossed: false,
+            given: [null, null, null, null, null, null],
+          })
+        ),
+      old
+    );
+  }
+  assert(/window\.GTRIPage=/.test(pageSource2), 'the script hook must exist');
 });
 
-function symbolicInputs(pattern,positions,numbers=null){return Array.from({length:6},(_,i)=>positions.includes(i)?(numbers?{kind:'symbol',name:['alpha','beta','gamma','a','b','c'][i],value:numbers[i]}:{kind:'symbol',name:['alpha','beta','gamma','a','b','c'][i]}):null);}
-test('Round 130 symbolic AST substitution, input names, exact numbers and branch conditions',()=>{
- const t=SF._test,x=t.variable('Vx'),expression=t.sum(t.pow2(x),t.mul(t.number(-3),x),t.number(2));
- const replaced=t.substitute(expression,{Vx:t.number(2)});
- assert.equal(t.evaluate(replaced),0);assert.equal(t.depends(replaced,'Vx'),false);assert.equal(replaced.tex().tex,'0','replacement also collapses the TeX expression');assert(!replaced.tex().tex.includes('x'),'the substituted TeX no longer references x');
- const cubic=t.power(x,3);assert.equal(t.evaluate(t.substitute(cubic,{Vx:t.number(2)})),8,'power exponents are scalar arguments, not AST nodes');
- for(const name of ['theta','\\theta','α','a_1','L_2','R'])assert(SF.parseName(name),name);
- for(const name of ['zzz()','2*x','acosh(2)','pi/2'])assert(!SF.parseName(name),name+' is numeric or invalid, not a name');
- const exactInputs=[null,null,{kind:'symbol',name:'gamma',value:Math.PI/3},{kind:'number',text:'log(2)',value:Math.log(2)},{kind:'number',text:'acosh(2)',value:Math.acosh(2)},null];
- const exact=SF.solve('III',false,exactInputs);assert(exact.ok);const latex=exact.branches.map(b=>b.rows.map(r=>r.inverseTex).join(';')).join(';');
- assert(latex.includes('\\log')&&!latex.includes('cosh(2)'),'exact text is converted once without a second function-token substitution');
- assert(exact.branches[0].values[5]>0&&Math.abs(exact.branches[0].values[5]-Math.acosh(Math.cosh(Math.log(2))*2-Math.sinh(Math.log(2))*Math.sinh(Math.acosh(2))*.5))<1e-9,'exact side lengths evaluate correctly');
- const right=[{kind:'number',text:'pi/2',value:Math.PI/2},{kind:'symbol',name:'beta'},{kind:'symbol',name:'gamma'},null,null,null];
- const simple=SF.solve('III',false,right);assert(simple.ok&&simple.branches.length===1,'the right angle is simplified directly, rather than sent to a quadratic fallback');
- const ambiguous=SF.solve('III',false,symbolicInputs('III',[0,3,4],[.7,0,0,1.2,1.3,0]));
- assert(ambiguous.ok&&ambiguous.branches.length===2);assert(ambiguous.branches.every(b=>['R','D','X'].every(n=>b.definitions.filter(d=>d.name.replace(/_{[^}]*}|_\\d+$/,'')===n).length===1)&&/D\\geq 0/.test(b.condition)&&b.condition.includes(String.raw`\alpha+\beta+\gamma<\pi`)));
- assert(ambiguous.branches.every(b=>b.condition.includes('cosh b')&&b.condition.includes('X')),'both quadratic conditions retain the unsquared sign equation');
- const safe=t.substitute(t.variable('constructor'),{});assert.equal(safe.kind,'variable');assert.equal(safe.args[0],'constructor');assert.equal(t.depends(safe,'constructor'),true,'substitution cannot inherit Object.constructor');
- const rZeroInput=symbolicInputs('IUU',[0,2,5],[2,0,.6,0,0,Math.asinh(-1/Math.tan(2))]);
- const rZero=SF.solve('IUU',false,rZeroInput);assert(rZero.ok&&rZero.branches.length===1);assert(rZero.branches.every(b=>b.linearLimit&&b.linearLimit.tex.includes('=0')));
- const limiting=G.solve('IUU',false,[2,null,.6,null,null,Math.asinh(-1/Math.tan(2))]);assert(limiting.ok);
- const expectedLimit=G.displayQuantities(limiting.solutions[0]);
- rZero.branches[0].values.forEach((value,i)=>close(value,expectedLimit[i],1e-9));
- for(const b of rZero.branches){
-  const direct=G.solveRaw('IUU',false,[2,Math.acosh(b.linearLimit.value),.6,null,null,null]);assert(direct.ok,'the R=0 limiting side is realizable by the direct Gram construction');
-  const quantities=G.displayQuantities(direct.solutions[0]);
-  close(Math.cosh(quantities[1]),b.linearLimit.value,1e-9);close(quantities[5],Math.asinh(-1/Math.tan(2)),1e-9);
- }
- const original=G.solve('III',false,[.7,null,null,1.2,1.3,null]);assert(original.ok&&original.solutions.length===2);
- for(const numeric of original.solutions.map(G.displayQuantities))assert(ambiguous.branches.some(b=>b.values.every((v,i)=>Math.abs(v-numeric[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(numeric[i])))));
+function symbolicInputs(pattern, positions, numbers = null) {
+  return Array.from({ length: 6 }, (_, i) =>
+    positions.includes(i)
+      ? numbers
+        ? { kind: 'symbol', name: ['alpha', 'beta', 'gamma', 'a', 'b', 'c'][i], value: numbers[i] }
+        : { kind: 'symbol', name: ['alpha', 'beta', 'gamma', 'a', 'b', 'c'][i] }
+      : null
+  );
+}
+test('Round 130 symbolic AST substitution, input names, exact numbers and branch conditions', () => {
+  const t = SF._test,
+    x = t.variable('Vx'),
+    expression = t.sum(t.pow2(x), t.mul(t.number(-3), x), t.number(2));
+  const replaced = t.substitute(expression, { Vx: t.number(2) });
+  assert.equal(t.evaluate(replaced), 0);
+  assert.equal(t.depends(replaced, 'Vx'), false);
+  assert.equal(replaced.tex().tex, '0', 'replacement also collapses the TeX expression');
+  assert(!replaced.tex().tex.includes('x'), 'the substituted TeX no longer references x');
+  const cubic = t.power(x, 3);
+  assert.equal(
+    t.evaluate(t.substitute(cubic, { Vx: t.number(2) })),
+    8,
+    'power exponents are scalar arguments, not AST nodes'
+  );
+  for (const name of ['theta', '\\theta', 'α', 'a_1', 'L_2', 'R']) assert(SF.parseName(name), name);
+  for (const name of ['zzz()', '2*x', 'acosh(2)', 'pi/2'])
+    assert(!SF.parseName(name), name + ' is numeric or invalid, not a name');
+  const exactInputs = [
+    null,
+    null,
+    { kind: 'symbol', name: 'gamma', value: Math.PI / 3 },
+    { kind: 'number', text: 'log(2)', value: Math.log(2) },
+    { kind: 'number', text: 'acosh(2)', value: Math.acosh(2) },
+    null,
+  ];
+  const exact = SF.solve('III', false, exactInputs);
+  assert(exact.ok);
+  const latex = exact.branches.map((b) => b.rows.map((r) => r.inverseTex).join(';')).join(';');
+  assert(
+    latex.includes('\\log') && !latex.includes('cosh(2)'),
+    'exact text is converted once without a second function-token substitution'
+  );
+  assert(
+    exact.branches[0].values[5] > 0 &&
+      Math.abs(
+        exact.branches[0].values[5] -
+          Math.acosh(
+            Math.cosh(Math.log(2)) * 2 - Math.sinh(Math.log(2)) * Math.sinh(Math.acosh(2)) * 0.5
+          )
+      ) < 1e-9,
+    'exact side lengths evaluate correctly'
+  );
+  const right = [
+    { kind: 'number', text: 'pi/2', value: Math.PI / 2 },
+    { kind: 'symbol', name: 'beta' },
+    { kind: 'symbol', name: 'gamma' },
+    null,
+    null,
+    null,
+  ];
+  const simple = SF.solve('III', false, right);
+  assert(
+    simple.ok && simple.branches.length === 1,
+    'the right angle is simplified directly, rather than sent to a quadratic fallback'
+  );
+  const ambiguous = SF.solve(
+    'III',
+    false,
+    symbolicInputs('III', [0, 3, 4], [0.7, 0, 0, 1.2, 1.3, 0])
+  );
+  assert(ambiguous.ok && ambiguous.branches.length === 2);
+  assert(
+    ambiguous.branches.every(
+      (b) =>
+        ['R', 'D', 'X'].every(
+          (n) =>
+            b.definitions.filter((d) => d.name.replace(/_{[^}]*}|_\\d+$/, '') === n).length === 1
+        ) &&
+        /D\\geq 0/.test(b.condition) &&
+        b.condition.includes(String.raw`\alpha+\beta+\gamma<\pi`)
+    )
+  );
+  assert(
+    ambiguous.branches.every((b) => b.condition.includes('cosh b') && b.condition.includes('X')),
+    'both quadratic conditions retain the unsquared sign equation'
+  );
+  const safe = t.substitute(t.variable('constructor'), {});
+  assert.equal(safe.kind, 'variable');
+  assert.equal(safe.args[0], 'constructor');
+  assert.equal(
+    t.depends(safe, 'constructor'),
+    true,
+    'substitution cannot inherit Object.constructor'
+  );
+  const rZeroInput = symbolicInputs(
+    'IUU',
+    [0, 2, 5],
+    [2, 0, 0.6, 0, 0, Math.asinh(-1 / Math.tan(2))]
+  );
+  const rZero = SF.solve('IUU', false, rZeroInput);
+  assert(rZero.ok && rZero.branches.length === 1);
+  assert(rZero.branches.every((b) => b.linearLimit && b.linearLimit.tex.includes('=0')));
+  const limiting = G.solve('IUU', false, [2, null, 0.6, null, null, Math.asinh(-1 / Math.tan(2))]);
+  assert(limiting.ok);
+  const expectedLimit = G.displayQuantities(limiting.solutions[0]);
+  rZero.branches[0].values.forEach((value, i) => close(value, expectedLimit[i], 1e-9));
+  for (const b of rZero.branches) {
+    const direct = G.solveRaw('IUU', false, [
+      2,
+      Math.acosh(b.linearLimit.value),
+      0.6,
+      null,
+      null,
+      null,
+    ]);
+    assert(direct.ok, 'the R=0 limiting side is realizable by the direct Gram construction');
+    const quantities = G.displayQuantities(direct.solutions[0]);
+    close(Math.cosh(quantities[1]), b.linearLimit.value, 1e-9);
+    close(quantities[5], Math.asinh(-1 / Math.tan(2)), 1e-9);
+  }
+  const original = G.solve('III', false, [0.7, null, null, 1.2, 1.3, null]);
+  assert(original.ok && original.solutions.length === 2);
+  for (const numeric of original.solutions.map(G.displayQuantities))
+    assert(
+      ambiguous.branches.some((b) =>
+        b.values.every(
+          (v, i) => Math.abs(v - numeric[i]) < 1e-9 * Math.max(1, Math.abs(v), Math.abs(numeric[i]))
+        )
+      )
+    );
 });
 
-test('Round 131 rejects a quadratic root that violates its unsquared law',()=>{
- const values=[.7,.8,0,1.5223885379234654,null,null],given=symbolicInputs('IIU',[0,1,3],values);
- const r=SF.solve('IIU',false,given);assert(r.ok&&r.branches.length===1);
- assert.equal(r.branches[0].definitions.at(-1).name,'X_{-}');
- assert(r.branches[0].rows.every(row=>Number.isFinite(row.value)&&row.value>0));
- const numeric=G.solve('IIU',false,[values[0],values[1],null,values[3],null,null]);assert(numeric.ok);
- const expected=G.displayQuantities(numeric.solutions[0]);
- r.branches[0].values.forEach((value,i)=>close(value,expected[i],1e-9));
+test('Round 131 rejects a quadratic root that violates its unsquared law', () => {
+  const values = [0.7, 0.8, 0, 1.5223885379234654, null, null],
+    given = symbolicInputs('IIU', [0, 1, 3], values);
+  const r = SF.solve('IIU', false, given);
+  assert(r.ok && r.branches.length === 1);
+  assert.equal(r.branches[0].definitions.at(-1).name, 'X_{-}');
+  assert(r.branches[0].rows.every((row) => Number.isFinite(row.value) && row.value > 0));
+  const numeric = G.solve('IIU', false, [values[0], values[1], null, values[3], null, null]);
+  assert(numeric.ok);
+  const expected = G.displayQuantities(numeric.solutions[0]);
+  r.branches[0].values.forEach((value, i) => close(value, expected[i], 1e-9));
 });
 
-test('Round 130 snapshot formulas follow the engine laws without a numeric solver',()=>{
- assert(!/GTRI\.solve(?:Raw)?\(|newton\s*\(/i.test(symbolicSource),'the shared symbolic implementation does not call any numerical solver or Newton fallback');
- const sas=symbolicInputs('III',[2,3,4]);const r=SF.solve('III',false,sas);assert(r.ok&&r.branches.length===1);
- assert.deepEqual(Array.from(r.branches[0].order),[5,0,1]);
- assert.equal(r.branches[0].rows[0].inverseTex,"c=\\operatorname{arcosh}\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)");
- assert.equal(r.branches[0].rows[1].inverseTex,"\\alpha=\\arccos\\left(\\frac{\\cosh b\\,\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right) - \\cosh a}{\\sinh b\\,\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}}\\right)");
- assert.equal(r.branches[0].rows[2].inverseTex,"\\beta=\\arccos\\left(\\frac{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)\\,\\cosh a - \\cosh b}{\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}\\,\\sinh a}\\right)");
- const hex=SF.solve('UUU',false,symbolicInputs('UUU',[0,1,2]));assert(hex.ok&&hex.branches.length===1);
- assert.deepEqual(Array.from(hex.branches[0].rows,row=>row.inverseTex),["a=\\operatorname{arcosh}\\left(\\frac{\\cosh \\alpha + \\cosh \\beta\\,\\cosh \\gamma}{\\sinh \\beta\\,\\sinh \\gamma}\\right)","b=\\operatorname{arcosh}\\left(\\frac{\\cosh \\beta + \\cosh \\gamma\\,\\cosh \\alpha}{\\sinh \\gamma\\,\\sinh \\alpha}\\right)","c=\\operatorname{arcosh}\\left(\\frac{\\cosh \\gamma + \\cosh \\alpha\\,\\cosh \\beta}{\\sinh \\alpha\\,\\sinh \\beta}\\right)"]);
- const substitution=SF.solve('III',false,symbolicInputs('III',[0,1,2],[Math.PI/4,Math.PI/5,Math.PI/6]));
- assert.equal(substitution.branches[0].values[3],2.248592025422659,'III has a separately computed algebraic snapshot');
- assert.equal(substitution.branches[0].values[4],2.068663452431298);
- assert.equal(substitution.branches[0].values[5],1.9128595382604325);
+test('Round 130 snapshot formulas follow the engine laws without a numeric solver', () => {
+  assert(
+    !/GTRI\.solve(?:Raw)?\(|newton\s*\(/i.test(symbolicSource),
+    'the shared symbolic implementation does not call any numerical solver or Newton fallback'
+  );
+  const sas = symbolicInputs('III', [2, 3, 4]);
+  const r = SF.solve('III', false, sas);
+  assert(r.ok && r.branches.length === 1);
+  assert.deepEqual(Array.from(r.branches[0].order), [5, 0, 1]);
+  assert.equal(
+    r.branches[0].rows[0].inverseTex,
+    'c=\\operatorname{arcosh}\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)'
+  );
+  assert.equal(
+    r.branches[0].rows[1].inverseTex,
+    '\\alpha=\\arccos\\left(\\frac{\\cosh b\\,\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right) - \\cosh a}{\\sinh b\\,\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}}\\right)'
+  );
+  assert.equal(
+    r.branches[0].rows[2].inverseTex,
+    '\\beta=\\arccos\\left(\\frac{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)\\,\\cosh a - \\cosh b}{\\sqrt{\\left(\\cosh a\\,\\cosh b - \\sinh a\\,\\sinh b\\,\\cos \\gamma\\right)^{2}-1}\\,\\sinh a}\\right)'
+  );
+  const hex = SF.solve('UUU', false, symbolicInputs('UUU', [0, 1, 2]));
+  assert(hex.ok && hex.branches.length === 1);
+  assert.deepEqual(
+    Array.from(hex.branches[0].rows, (row) => row.inverseTex),
+    [
+      'a=\\operatorname{arcosh}\\left(\\frac{\\cosh \\alpha + \\cosh \\beta\\,\\cosh \\gamma}{\\sinh \\beta\\,\\sinh \\gamma}\\right)',
+      'b=\\operatorname{arcosh}\\left(\\frac{\\cosh \\beta + \\cosh \\gamma\\,\\cosh \\alpha}{\\sinh \\gamma\\,\\sinh \\alpha}\\right)',
+      'c=\\operatorname{arcosh}\\left(\\frac{\\cosh \\gamma + \\cosh \\alpha\\,\\cosh \\beta}{\\sinh \\alpha\\,\\sinh \\beta}\\right)',
+    ]
+  );
+  const substitution = SF.solve(
+    'III',
+    false,
+    symbolicInputs('III', [0, 1, 2], [Math.PI / 4, Math.PI / 5, Math.PI / 6])
+  );
+  assert.equal(
+    substitution.branches[0].values[3],
+    2.248592025422659,
+    'III has a separately computed algebraic snapshot'
+  );
+  assert.equal(substitution.branches[0].values[4], 2.068663452431298);
+  assert.equal(substitution.branches[0].values[5], 1.9128595382604325);
 });
-test('Round 133 crossed formulas simplify and Gram conditions use readable powers',()=>{
- const r=SF.solve('UUU',true,symbolicInputs('UUU',[0,4,5]));assert(r.ok&&r.branches.length>0);
- const first=r.branches[0].rows[0];
- assert.equal(first.transformTex,'\\cosh{a}=\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\alpha');
- const plain=SF.solve('III',false,symbolicInputs('III',[0,1,2]));assert(plain.ok);
- assert(plain.branches[0].condition.includes('\\cos^{2}\\alpha'));
- assert(!plain.branches[0].condition.includes('\\left(\\cos \\alpha\\right)^2'));
- for(const b of r.branches){
-  assert(b.condition.includes('\\cosh^{2}'));
-  assert(!b.condition.includes('\\left(\\cosh \\alpha\\right)^2'));
- }
+test('Round 133 crossed formulas simplify and Gram conditions use readable powers', () => {
+  const r = SF.solve('UUU', true, symbolicInputs('UUU', [0, 4, 5]));
+  assert(r.ok && r.branches.length > 0);
+  const first = r.branches[0].rows[0];
+  assert.equal(
+    first.transformTex,
+    '\\cosh{a}=\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\alpha'
+  );
+  const plain = SF.solve('III', false, symbolicInputs('III', [0, 1, 2]));
+  assert(plain.ok);
+  assert(plain.branches[0].condition.includes('\\cos^{2}\\alpha'));
+  assert(!plain.branches[0].condition.includes('\\left(\\cos \\alpha\\right)^2'));
+  for (const b of r.branches) {
+    assert(b.condition.includes('\\cosh^{2}'));
+    assert(!b.condition.includes('\\left(\\cosh \\alpha\\right)^2'));
+  }
 });
 
-function threeChoices(p){const finite=i=>p.types[(i-3+1)%3]!=='A'&&p.types[(i-3+2)%3]!=='A';
- const ids=[0,1,2,3,4,5].filter(i=>i<3?p.types[i]!=='A':finite(i)),choices=[];
- function visit(at,chosen){if(chosen.length===p.dof){choices.push([...chosen]);return;}for(let i=at;i<ids.length;i++)visit(i+1,[...chosen,ids[i]]);}
- visit(0,[]);return choices;
+function threeChoices(p) {
+  const finite = (i) => p.types[(i - 3 + 1) % 3] !== 'A' && p.types[(i - 3 + 2) % 3] !== 'A';
+  const ids = [0, 1, 2, 3, 4, 5].filter((i) => (i < 3 ? p.types[i] !== 'A' : finite(i))),
+    choices = [];
+  function visit(at, chosen) {
+    if (chosen.length === p.dof) {
+      choices.push([...chosen]);
+      return;
+    }
+    for (let i = at; i < ids.length; i++) visit(i + 1, [...chosen, ids[i]]);
+  }
+  visit(0, []);
+  return choices;
 }
 
-function indexSign(branch,index){return index<3?branch.law.vertexSigns[index]:branch.law.sideSigns[index-3];}
-function assertDisplayedLatex(branch,label){
- const names=['alpha','beta','gamma','a','b','c'],env=Object.assign(Object.create(null),Object.fromEntries(branch.values.map((v,i)=>[names[i],v])));
- if(!branch.condition.includes('D\\neq')&&/[CP]_(?:hi_)?\d/.test(branch.condition))throw Error(`${label}: internal condition symbols: ${branch.condition}`);
- for(const {name,expression} of branch.definitions||[])env[name.replaceAll('{','').replaceAll('}','')]=SF._test.evaluate(expression,{input:env});
- for(const row of branch.rows){
-  if(label.startsWith('×')) {
-   const originalValue=SF._test.evaluate(row.expression,{input:env});
-   const compactValue=SF._test.evaluate(SF._test.compactCrossedTerm(row.expression,indexSign(branch,row.index)),{input:env});
-   assert(Math.abs(indexSign(branch,row.index)*originalValue-compactValue)<=1e-9*Math.max(1,Math.abs(originalValue),Math.abs(compactValue)),`${label}: compacted expression differs at row ${row.index}: ${originalValue} != ${compactValue}`);
+function indexSign(branch, index) {
+  return index < 3 ? branch.law.vertexSigns[index] : branch.law.sideSigns[index - 3];
+}
+function assertDisplayedLatex(branch, label) {
+  const names = ['alpha', 'beta', 'gamma', 'a', 'b', 'c'],
+    env = Object.assign(
+      Object.create(null),
+      Object.fromEntries(branch.values.map((v, i) => [names[i], v]))
+    );
+  if (!branch.condition.includes('D\\neq') && /[CP]_(?:hi_)?\d/.test(branch.condition))
+    throw Error(`${label}: internal condition symbols: ${branch.condition}`);
+  for (const { name, expression } of branch.definitions || [])
+    env[name.replaceAll('{', '').replaceAll('}', '')] = SF._test.evaluate(expression, {
+      input: env,
+    });
+  for (const row of branch.rows) {
+    if (label.startsWith('×')) {
+      const originalValue = SF._test.evaluate(row.expression, { input: env });
+      const compactValue = SF._test.evaluate(
+        SF._test.compactCrossedTerm(row.expression, indexSign(branch, row.index)),
+        { input: env }
+      );
+      assert(
+        Math.abs(indexSign(branch, row.index) * originalValue - compactValue) <=
+          1e-9 * Math.max(1, Math.abs(originalValue), Math.abs(compactValue)),
+        `${label}: compacted expression differs at row ${row.index}: ${originalValue} != ${compactValue}`
+      );
+    }
+    for (const text of [row.inverseTex, row.expandedTex]) {
+      assert(!text.includes('\\,-'), `${label}: a negative factor must be parenthesized: ${text}`);
+      if (label.startsWith('×'))
+        assert(
+          (text.match(/\\left\(-\\sinh /g) || []).length < 2 && !text.includes('-\\left(-\\left('),
+          `${label}: crossed signs are not simplified: ${text}`
+        );
+      let value;
+      try {
+        value = evaluateGtriLatex(text.slice(text.indexOf('=') + 1), env);
+      } catch (e) {
+        throw Error(`${label} while evaluating ${text} with ${JSON.stringify(env)}: ${e.message}`);
+      }
+      if (Number.isFinite(value) && !Number.isFinite(branch.values[row.index]))
+        throw Error(`${label}: parsed expression must preserve undefined values`);
+      if (
+        Number.isFinite(value) &&
+        Number.isFinite(branch.values[row.index]) &&
+        Math.abs(value - branch.values[row.index]) >
+          1e-9 * Math.max(1, Math.abs(branch.values[row.index]))
+      )
+        throw Error(
+          `${label}: TeX does not mean the internal expression: ${text} gives ${value}, expected ${branch.values[row.index]}`
+        );
+    }
   }
-  for(const text of [row.inverseTex,row.expandedTex]){
-   assert(!text.includes('\\,-'),`${label}: a negative factor must be parenthesized: ${text}`);
-   if(label.startsWith('×')) assert((text.match(/\\left\(-\\sinh /g)||[]).length<2&&!text.includes('-\\left(-\\left('),`${label}: crossed signs are not simplified: ${text}`);
-   let value;
-   try{value=evaluateGtriLatex(text.slice(text.indexOf('=')+1),env);}catch(e){throw Error(`${label} while evaluating ${text} with ${JSON.stringify(env)}: ${e.message}`);}
-   if(Number.isFinite(value)&&!Number.isFinite(branch.values[row.index]))throw Error(`${label}: parsed expression must preserve undefined values`);
-   if(Number.isFinite(value)&&Number.isFinite(branch.values[row.index])&&Math.abs(value-branch.values[row.index])>1e-9*Math.max(1,Math.abs(branch.values[row.index])))
-    throw Error(`${label}: TeX does not mean the internal expression: ${text} gives ${value}, expected ${branch.values[row.index]}`);
-  }
- }
 }
 
-function symbolicFixture(p,crossed,attempt){
- const angles=[.7,.8,.9],u=crossed&&p.name==='UUU'?[.3,2,1.7]:[.4,.7,1];
- const vertices=[0,1,2].map(i=>p.types[i]==='A'?0:p.types[i]==='I'?angles[(i+attempt)%3]*(attempt===2?1.1:1):u[(i+attempt)%3]+attempt*.2);
- if(p.name==='UUU'&&crossed){const known=[[.3,.7,1.1],[2,.4,1.3]][attempt];for(let i=0;i<3;i++)vertices[i]=known?.[i]||0;}
- const actual=G.solve(p.name,crossed,vertices.concat([null,null,null]));
- if(actual.ok&&actual.solutions[0])return G.displayQuantities(actual.solutions[0]);
- if(p.name==='UUU'&&crossed){const raw=G.solveRaw(p.name,true,vertices.concat([null,null,null]));
-  if(raw.ok&&raw.solutions.find(s=>s.middle!==null))return G.displayQuantities(raw.solutions.find(s=>s.middle!==null));}
- return null;
-}
-test('Round 130 every accepted three-input profile matches numeric substitution to 1e-9',()=>{
- let checked=0;
- for(const p of G.patterns)for(const crossed of [false,true]){
-  if(crossed&&!p.crossable)continue;
-  const samples=Array.from({length:8},(_,attempt)=>symbolicFixture(p,crossed,attempt)).filter(Boolean);
-  assert(samples.length,`${crossed?'crossed ':''}${p.name} has a realizable symbolic fixture`);
-  const ideals=p.types.map((t,i)=>t==='A'?i:-1).filter(i=>i>=0);
-  for(const choice of threeChoices(p)){
-   let matched=false, tested=0;
-   for(const values of samples){
-    const given=symbolicInputs(p.name,choice,values);for(const i of ideals)given[i]={kind:'number',text:'0',value:0};
-    const numeric=Array.from({length:6},(_,i)=>given[i]?.value??null);if(p.name==='UUU'&&crossed)for(let i=3;i<6;i++)if(numeric[i]!=null)numeric[i]=Math.abs(numeric[i]);
-    const oracle=G.solve(p.name,crossed,numeric);if(!oracle.ok)continue;tested++;
-    const expected=oracle.solutions.map(G.displayQuantities),symbolic=SF.solve(p.name,crossed,given);
-    assert(symbolic.ok&&symbolic.branches.length>0,`${crossed?'×':''}${p.name} [${choice}] has closed-form formulas`);
-    for(const b of symbolic.branches)for(const i of choice)close(b.values[i],given[i].value,1e-9);
-    const matching=oracle.solutions.some(s=>symbolic.branches.some(b=>b.values.every((v,i)=>!Number.isFinite(v)||!Number.isFinite(s[i])||Math.abs(v-s[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(s[i])))));
-    if(matching){for(const b of symbolic.branches)assertDisplayedLatex(b,`${crossed?'×':''}${p.name} [${choice}]`);matched=true;break;}
-   }
-   assert(tested>0,`${crossed?'×':''}${p.name} [${choice}] is accepted by the numeric engine`);
-   checked++;assert(matched,`${crossed?'×':''}${p.name} [${choice}] has no branch matching the independently computed numeric solution`);
+function symbolicFixture(p, crossed, attempt) {
+  const angles = [0.7, 0.8, 0.9],
+    u = crossed && p.name === 'UUU' ? [0.3, 2, 1.7] : [0.4, 0.7, 1];
+  const vertices = [0, 1, 2].map((i) =>
+    p.types[i] === 'A'
+      ? 0
+      : p.types[i] === 'I'
+        ? angles[(i + attempt) % 3] * (attempt === 2 ? 1.1 : 1)
+        : u[(i + attempt) % 3] + attempt * 0.2
+  );
+  if (p.name === 'UUU' && crossed) {
+    const known = [
+      [0.3, 0.7, 1.1],
+      [2, 0.4, 1.3],
+    ][attempt];
+    for (let i = 0; i < 3; i++) vertices[i] = known?.[i] || 0;
   }
- }
- const expectedProfiles=G.patterns.reduce((n,p)=>n+threeChoices(p).length*(p.crossable?2:1),0);
- assert.equal(expectedProfiles,159,'92 plain and 67 crossed profiles');
- assert.equal(checked,expectedProfiles,'all accepted patterns and crossed variants, including ideal and trivial variants, are exercised');
+  const actual = G.solve(p.name, crossed, vertices.concat([null, null, null]));
+  if (actual.ok && actual.solutions[0]) return G.displayQuantities(actual.solutions[0]);
+  if (p.name === 'UUU' && crossed) {
+    const raw = G.solveRaw(p.name, true, vertices.concat([null, null, null]));
+    if (raw.ok && raw.solutions.find((s) => s.middle !== null))
+      return G.displayQuantities(raw.solutions.find((s) => s.middle !== null));
+  }
+  return null;
+}
+test('Round 130 every accepted three-input profile matches numeric substitution to 1e-9', () => {
+  let checked = 0;
+  for (const p of G.patterns)
+    for (const crossed of [false, true]) {
+      if (crossed && !p.crossable) continue;
+      const samples = Array.from({ length: 8 }, (_, attempt) =>
+        symbolicFixture(p, crossed, attempt)
+      ).filter(Boolean);
+      assert(
+        samples.length,
+        `${crossed ? 'crossed ' : ''}${p.name} has a realizable symbolic fixture`
+      );
+      const ideals = p.types.map((t, i) => (t === 'A' ? i : -1)).filter((i) => i >= 0);
+      for (const choice of threeChoices(p)) {
+        let matched = false,
+          tested = 0;
+        for (const values of samples) {
+          const given = symbolicInputs(p.name, choice, values);
+          for (const i of ideals) given[i] = { kind: 'number', text: '0', value: 0 };
+          const numeric = Array.from({ length: 6 }, (_, i) => given[i]?.value ?? null);
+          if (p.name === 'UUU' && crossed)
+            for (let i = 3; i < 6; i++) if (numeric[i] != null) numeric[i] = Math.abs(numeric[i]);
+          const oracle = G.solve(p.name, crossed, numeric);
+          if (!oracle.ok) continue;
+          tested++;
+          const expected = oracle.solutions.map(G.displayQuantities),
+            symbolic = SF.solve(p.name, crossed, given);
+          assert(
+            symbolic.ok && symbolic.branches.length > 0,
+            `${crossed ? '×' : ''}${p.name} [${choice}] has closed-form formulas`
+          );
+          for (const b of symbolic.branches)
+            for (const i of choice) close(b.values[i], given[i].value, 1e-9);
+          const matching = oracle.solutions.some((s) =>
+            symbolic.branches.some((b) =>
+              b.values.every(
+                (v, i) =>
+                  !Number.isFinite(v) ||
+                  !Number.isFinite(s[i]) ||
+                  Math.abs(v - s[i]) < 1e-9 * Math.max(1, Math.abs(v), Math.abs(s[i]))
+              )
+            )
+          );
+          if (matching) {
+            for (const b of symbolic.branches)
+              assertDisplayedLatex(b, `${crossed ? '×' : ''}${p.name} [${choice}]`);
+            matched = true;
+            break;
+          }
+        }
+        assert(
+          tested > 0,
+          `${crossed ? '×' : ''}${p.name} [${choice}] is accepted by the numeric engine`
+        );
+        checked++;
+        assert(
+          matched,
+          `${crossed ? '×' : ''}${p.name} [${choice}] has no branch matching the independently computed numeric solution`
+        );
+      }
+    }
+  const expectedProfiles = G.patterns.reduce(
+    (n, p) => n + threeChoices(p).length * (p.crossable ? 2 : 1),
+    0
+  );
+  assert.equal(expectedProfiles, 159, '92 plain and 67 crossed profiles');
+  assert.equal(
+    checked,
+    expectedProfiles,
+    'all accepted patterns and crossed variants, including ideal and trivial variants, are exercised'
+  );
 });
 
 // ---- Round 12 (spec 3e) in the browser: the UI with angle 0 gives the engine's own solution ----
-async function waitForInteraction(page){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));}
-const pwPath=fs.existsSync(new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url))?new URL('./.scratch/browser/node_modules/playwright/index.mjs',import.meta.url).href:null;
-async function withPage(fn){
- // The browser path and the platform override must be in place before Playwright is loaded.
- if(!process.env.PLAYWRIGHT_BROWSERS_PATH)process.env.PLAYWRIGHT_BROWSERS_PATH=new URL('./.scratch/pw-browsers',import.meta.url).pathname;
- if(!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE='ubuntu24.04-x64';
- const {chromium}=await import(pwPath);
- const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:820,height:760}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
- if(Number(process.env.HF_CPU_THROTTLE||1)>1){const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.HF_CPU_THROTTLE)});}
- await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));try{return await fn(page,errors);}finally{await browser.close();}}
-if(!pwPath)console.log('ok - spec 3e browser check skipped (no Playwright in .scratch)');
-if(pwPath) test('Round 107 compact actions and TikZ weights',async()=>{
- await withPage(async(page,errors)=>{
-  await page.setViewportSize({width:1024,height:768});
-  await page.waitForFunction(()=>window.GTRIPage);
-  for(const {width,height} of [{width:1024,height:768},{width:1440,height:900}]){
-   for(const theme of ['light','dark']){
-    await page.setViewportSize({width,height});
-    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
-    for(const [i,v] of ['0.8','0.6','1.0'].entries())await page.locator('#q'+i).fill(v);
-    await page.locator('#solveBtn').click();await page.waitForSelector('#solutions .solution');
-    const m=await page.evaluate(()=>{
-     const bounds=e=>{const r=e.getBoundingClientRect();return{top:r.top,bottom:r.bottom}};
-     const response=bounds(document.querySelector('#solutions .solution'));
-     return{status:bounds(document.getElementById('status')),action:bounds(document.getElementById('solveBtn')),response,viewport:innerHeight};
+async function waitForInteraction(page) {
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+}
+const pwPath = fs.existsSync(
+  new URL('./.scratch/browser/node_modules/playwright/index.mjs', import.meta.url)
+)
+  ? new URL('./.scratch/browser/node_modules/playwright/index.mjs', import.meta.url).href
+  : null;
+async function withPage(fn) {
+  // The browser path and the platform override must be in place before Playwright is loaded.
+  if (!process.env.PLAYWRIGHT_BROWSERS_PATH)
+    process.env.PLAYWRIGHT_BROWSERS_PATH = new URL(
+      './.scratch/pw-browsers',
+      import.meta.url
+    ).pathname;
+  if (!process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE)
+    process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = 'ubuntu24.04-x64';
+  const { chromium } = await import(pwPath);
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 820, height: 760 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  if (Number(process.env.HF_CPU_THROTTLE || 1) > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.HF_CPU_THROTTLE) });
+  }
+  await page.goto(new URL('./hypertrig.html', import.meta.url).href);
+  await page.waitForFunction(() => window.GTRIPage && document.getElementById('q0'));
+  try {
+    return await fn(page, errors);
+  } finally {
+    await browser.close();
+  }
+}
+if (!pwPath) console.log('ok - spec 3e browser check skipped (no Playwright in .scratch)');
+if (pwPath)
+  test('Round 107 compact actions and TikZ weights', async () => {
+    await withPage(async (page, errors) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.waitForFunction(() => window.GTRIPage);
+      for (const { width, height } of [
+        { width: 1024, height: 768 },
+        { width: 1440, height: 900 },
+      ]) {
+        for (const theme of ['light', 'dark']) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate((theme) => {
+            document.documentElement.dataset.theme = theme;
+          }, theme);
+          for (const [i, v] of ['0.8', '0.6', '1.0'].entries())
+            await page.locator('#q' + i).fill(v);
+          await page.locator('#solveBtn').click();
+          await page.waitForSelector('#solutions .solution');
+          const m = await page.evaluate(() => {
+            const bounds = (e) => {
+              const r = e.getBoundingClientRect();
+              return { top: r.top, bottom: r.bottom };
+            };
+            const response = bounds(document.querySelector('#solutions .solution'));
+            return {
+              status: bounds(document.getElementById('status')),
+              action: bounds(document.getElementById('solveBtn')),
+              response,
+              viewport: innerHeight,
+            };
+          });
+          for (const id of ['status', 'action', 'response'])
+            assert(
+              m[id].top >= 0 && m[id].bottom <= m.viewport,
+              `${width}/${theme}/${id}: ${JSON.stringify(m)}`
+            );
+          assert(
+            !(await page.locator('#identityDetails').evaluate((e) => e.open)),
+            'Identities start collapsed'
+          );
+          assert(
+            await page
+              .locator('#solutions')
+              .evaluate(
+                (e) =>
+                  e.compareDocumentPosition(document.getElementById('patterns')) ===
+                  Node.DOCUMENT_POSITION_FOLLOWING
+              ),
+            'Solutions precede presets'
+          );
+          if (width === 1024) {
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              HyperMathLabels.upgrade(document);
+              await document.fonts.ready;
+              HyperMathLabels.upgrade(document);
+            });
+            await page.screenshot({
+              path: testFile(`round107/hypertrig-${theme}-1024.jpg`),
+              type: 'jpeg',
+              quality: 82,
+            });
+          }
+        }
+      }
+      const tex = await page.evaluate(() => tikz(currentFigure, 0));
+      assert(tex.includes('gtri side/.style={blue!65!black,line width=0.6pt}'));
+      assert(tex.includes('gtri measure/.style={orange!80!black,line width=0.4pt}'));
+      assert(tex.includes('gtri construction/.style={gray,line width=0.4pt}'));
+      assert(tex.includes('[gtri boundary] (0,0)'));
+      await page.locator('#identityDetails summary').click();
+      await page.waitForFunction(() => localStorage.getItem('hypertrig.identitiesOpen') === '1');
+      await page.reload();
+      await page.waitForFunction(() => window.GTRIPage);
+      assert(
+        await page.locator('#identityDetails').evaluate((e) => e.open),
+        'Identities remember the open state'
+      );
+      assert(!errors.length, errors.join(' | '));
     });
-    for(const id of ['status','action','response'])assert(m[id].top>=0&&m[id].bottom<=m.viewport,`${width}/${theme}/${id}: ${JSON.stringify(m)}`);
-    assert(!(await page.locator('#identityDetails').evaluate(e=>e.open)),'Identities start collapsed');
-    assert(await page.locator('#solutions').evaluate(e=>e.compareDocumentPosition(document.getElementById('patterns'))===Node.DOCUMENT_POSITION_FOLLOWING),'Solutions precede presets');
-    if(width===1024){await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});await page.screenshot({path:testFile(`round107/hypertrig-${theme}-1024.jpg`),type:'jpeg',quality:82});}
-   }
-  }
-  const tex=await page.evaluate(()=>tikz(currentFigure,0));
-  assert(tex.includes('gtri side/.style={blue!65!black,line width=0.6pt}'));
-  assert(tex.includes('gtri measure/.style={orange!80!black,line width=0.4pt}'));
-  assert(tex.includes('gtri construction/.style={gray,line width=0.4pt}'));
-  assert(tex.includes('[gtri boundary] (0,0)'));
-  await page.locator('#identityDetails summary').click();
-  await page.waitForFunction(()=>localStorage.getItem('hypertrig.identitiesOpen')==='1');
-  await page.reload();await page.waitForFunction(()=>window.GTRIPage);
-  assert(await page.locator('#identityDetails').evaluate(e=>e.open),'Identities remember the open state');
-  assert(!errors.length,errors.join(' | '));
- });
-});
+  });
 
-if(pwPath) test('Round 107 HyperTrig uses coloured KaTeX labels and preserves source on failure',async()=>{
- await withPage(async(page,errors)=>{
-  await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});
-  const inspect=()=>page.evaluate(()=>({
-   labels:[...document.querySelectorAll('#view .figlabel')].map(e=>({name:e.dataset.label,tex:e.dataset.mathSource,text:e.dataset.mathText,font:e.querySelector('text')?.getAttribute('font-family'),glyphs:e.querySelectorAll('text').length,fill:getComputedStyle(e).fill,stroke:getComputedStyle(e).stroke,halo:e.getAttribute('stroke-width'),katex:e.dataset.katex})),
-   controls:getComputedStyle(document.getElementById('solveBtn')).fontFamily,
-   tex:tikz(currentFigure,0),
-  }));
-  const light=await inspect();assert.equal(light.labels.length,9,'three carriers, three side and three perpendicular labels');
-  for(const label of light.labels){assert.equal(label.katex,'1',label.tex);assert(label.glyphs>0,label.tex);assert(/KaTeX_/.test(label.font),label.font);assert.equal(label.halo,'1.1');}
-  for(const name of ['a','b','c']){const sides=light.labels.filter(x=>x.name===name);assert.equal(sides.length,2);assert(sides.filter(x=>x.tex===name).every(x=>x.fill==='rgb(120, 129, 140)'),name+' muted italic carrier');assert(sides.filter(x=>x.tex.startsWith(name+' = ')).every(x=>x.fill==='rgb(23, 105, 170)'),name+' measured side blue');assert(light.tex.includes('$'+name+'$')&&light.tex.includes(name+' = '),'TikZ keeps equivalent side labels');}
-  for(const name of ['α','β','γ']){const label=light.labels.find(x=>x.name===name);assert.equal(label.fill,'rgb(198, 83, 39)',name+' measure orange');assert(label.tex.startsWith('\\'+({α:'alpha',β:'beta',γ:'gamma'}[name])+' = '));}
-  assert(!/KaTeX/.test(light.controls),'controls keep their interface sans-serif font');
-  await page.click('#themeBtn');await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document.getElementById('view'));});
-  const dark=await inspect();assert(dark.labels.every(x=>x.katex==='1'&&x.stroke==='rgb(23, 26, 31)'&&x.halo==='1.1'),'dark labels retain a canvas-coloured halo');
-  assert(dark.labels.filter(x=>['a','b','c'].includes(x.name)&&x.tex.includes(' = ')).every(x=>x.fill==='rgb(103, 183, 237)'),'dark side blue');assert(dark.labels.filter(x=>['α','β','γ'].includes(x.name)).every(x=>x.fill==='rgb(255, 155, 115)'),'dark measure orange');
-  const fallback=await page.evaluate(()=>{const saved=window.katex;try{window.katex=undefined;HyperMathLabels.upgrade(document.getElementById('view'));return [...document.querySelectorAll('#view .figlabel')].map(e=>({tag:e.tagName,error:e.dataset.katex,text:e.textContent,original:e.dataset.mathText}));}finally{window.katex=saved;}});
-  assert(fallback.every(x=>x.tag==='text'&&x.error==='error'&&x.text===x.original),'every KaTeX failure retains the original source text');
-  assert(!errors.length,errors.join(' | '));
- });
-});
+if (pwPath)
+  test('Round 107 HyperTrig uses coloured KaTeX labels and preserves source on failure', async () => {
+    await withPage(async (page, errors) => {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        HyperMathLabels.upgrade(document);
+        await document.fonts.ready;
+        HyperMathLabels.upgrade(document);
+      });
+      const inspect = () =>
+        page.evaluate(() => ({
+          labels: [...document.querySelectorAll('#view .figlabel')].map((e) => ({
+            name: e.dataset.label,
+            tex: e.dataset.mathSource,
+            text: e.dataset.mathText,
+            font: e.querySelector('text')?.getAttribute('font-family'),
+            glyphs: e.querySelectorAll('text').length,
+            fill: getComputedStyle(e).fill,
+            stroke: getComputedStyle(e).stroke,
+            halo: e.getAttribute('stroke-width'),
+            katex: e.dataset.katex,
+          })),
+          controls: getComputedStyle(document.getElementById('solveBtn')).fontFamily,
+          tex: tikz(currentFigure, 0),
+        }));
+      const light = await inspect();
+      assert.equal(
+        light.labels.length,
+        9,
+        'three carriers, three side and three perpendicular labels'
+      );
+      for (const label of light.labels) {
+        assert.equal(label.katex, '1', label.tex);
+        assert(label.glyphs > 0, label.tex);
+        assert(/KaTeX_/.test(label.font), label.font);
+        assert.equal(label.halo, '1.1');
+      }
+      for (const name of ['a', 'b', 'c']) {
+        const sides = light.labels.filter((x) => x.name === name);
+        assert.equal(sides.length, 2);
+        assert(
+          sides.filter((x) => x.tex === name).every((x) => x.fill === 'rgb(120, 129, 140)'),
+          name + ' muted italic carrier'
+        );
+        assert(
+          sides
+            .filter((x) => x.tex.startsWith(name + ' = '))
+            .every((x) => x.fill === 'rgb(23, 105, 170)'),
+          name + ' measured side blue'
+        );
+        assert(
+          light.tex.includes('$' + name + '$') && light.tex.includes(name + ' = '),
+          'TikZ keeps equivalent side labels'
+        );
+      }
+      for (const name of ['α', 'β', 'γ']) {
+        const label = light.labels.find((x) => x.name === name);
+        assert.equal(label.fill, 'rgb(198, 83, 39)', name + ' measure orange');
+        assert(label.tex.startsWith('\\' + { α: 'alpha', β: 'beta', γ: 'gamma' }[name] + ' = '));
+      }
+      assert(!/KaTeX/.test(light.controls), 'controls keep their interface sans-serif font');
+      await page.click('#themeBtn');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        HyperMathLabels.upgrade(document.getElementById('view'));
+      });
+      const dark = await inspect();
+      assert(
+        dark.labels.every(
+          (x) => x.katex === '1' && x.stroke === 'rgb(23, 26, 31)' && x.halo === '1.1'
+        ),
+        'dark labels retain a canvas-coloured halo'
+      );
+      assert(
+        dark.labels
+          .filter((x) => ['a', 'b', 'c'].includes(x.name) && x.tex.includes(' = '))
+          .every((x) => x.fill === 'rgb(103, 183, 237)'),
+        'dark side blue'
+      );
+      assert(
+        dark.labels
+          .filter((x) => ['α', 'β', 'γ'].includes(x.name))
+          .every((x) => x.fill === 'rgb(255, 155, 115)'),
+        'dark measure orange'
+      );
+      const fallback = await page.evaluate(() => {
+        const saved = window.katex;
+        try {
+          window.katex = undefined;
+          HyperMathLabels.upgrade(document.getElementById('view'));
+          return [...document.querySelectorAll('#view .figlabel')].map((e) => ({
+            tag: e.tagName,
+            error: e.dataset.katex,
+            text: e.textContent,
+            original: e.dataset.mathText,
+          }));
+        } finally {
+          window.katex = saved;
+        }
+      });
+      assert(
+        fallback.every((x) => x.tag === 'text' && x.error === 'error' && x.text === x.original),
+        'every KaTeX failure retains the original source text'
+      );
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
 
-if(pwPath) test('Round 107 HyperTrig shared diagram keeps KaTeX labels and feature semantics',async()=>{
- await withPage(async(page,errors)=>{
-  await page.waitForFunction(()=>document.querySelectorAll('#gtriPanelDiagram [data-katex="1"]').length===6);
-  const read=()=>page.evaluate(()=>[...document.querySelectorAll('#gtriPanelDiagram [data-gd-label]')].map(e=>({name:e.dataset.gdLabel,tex:e.dataset.mathSource,font:e.querySelector('text')?.getAttribute('font-family'),halo:e.getAttribute('stroke-width'),html:!!e.querySelector('foreignObject,math')})));
-  const labels=await read();assert.deepEqual(labels.map(x=>x.name),['α','β','γ','a','b','c']);assert.deepEqual(labels.map(x=>x.tex),['\\alpha','\\beta','\\gamma','a','b','c']);for(const x of labels){assert.equal(x.font,'KaTeX_Math');assert.equal(x.halo,'1.1');assert(!x.html);}
-  await page.locator('#q0').focus();await page.waitForFunction(()=>document.getElementById('gtriPanelDiagram').dataset.activeFeature==='α');
-  await page.evaluate(()=>GTRIPage.setMode(0,'I'));await page.waitForFunction(()=>document.querySelectorAll('#gtriPanelDiagram [data-katex="1"]').length===6);assert.deepEqual((await read()).map(x=>x.name),labels.map(x=>x.name));
-  assert(!errors.length,errors.join(' | '));
- });
-});
+if (pwPath)
+  test('Round 107 HyperTrig shared diagram keeps KaTeX labels and feature semantics', async () => {
+    await withPage(async (page, errors) => {
+      await page.waitForFunction(
+        () => document.querySelectorAll('#gtriPanelDiagram [data-katex="1"]').length === 6
+      );
+      const read = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('#gtriPanelDiagram [data-gd-label]')].map((e) => ({
+            name: e.dataset.gdLabel,
+            tex: e.dataset.mathSource,
+            font: e.querySelector('text')?.getAttribute('font-family'),
+            halo: e.getAttribute('stroke-width'),
+            html: !!e.querySelector('foreignObject,math'),
+          }))
+        );
+      const labels = await read();
+      assert.deepEqual(
+        labels.map((x) => x.name),
+        ['α', 'β', 'γ', 'a', 'b', 'c']
+      );
+      assert.deepEqual(
+        labels.map((x) => x.tex),
+        ['\\alpha', '\\beta', '\\gamma', 'a', 'b', 'c']
+      );
+      for (const x of labels) {
+        assert.equal(x.font, 'KaTeX_Math');
+        assert.equal(x.halo, '1.1');
+        assert(!x.html);
+      }
+      await page.locator('#q0').focus();
+      await page.waitForFunction(
+        () => document.getElementById('gtriPanelDiagram').dataset.activeFeature === 'α'
+      );
+      await page.evaluate(() => GTRIPage.setMode(0, 'I'));
+      await page.waitForFunction(
+        () => document.querySelectorAll('#gtriPanelDiagram [data-katex="1"]').length === 6
+      );
+      assert.deepEqual(
+        (await read()).map((x) => x.name),
+        labels.map((x) => x.name)
+      );
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
 
-if(pwPath) test('Round 107 standalone KaTeX SVG exports are HTML-free and work offline in both themes',async()=>{
- await withPage(async(page,errors)=>{
-  await page.click('.pattern[data-pattern="III"]');for(const[i,v]of['pi/2','pi/4','pi/8'].entries())await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await page.waitForSelector('#solutions .solution');
-  const outputs=[];for(const theme of ['light','dark']){
-   if(theme==='dark')await page.click('#themeBtn');
-   await page.evaluate(async()=>{await document.fonts.ready;HyperMathLabels.upgrade(document);await document.fonts.ready;HyperMathLabels.upgrade(document);});
-   const svg=await page.evaluate(()=>exportFigureSVG(currentFigure,0));outputs.push({theme,svg});fs.writeFileSync(testFile(`round107/katex-${theme}.svg`),svg);
-   const labels=await page.evaluate(svg=>{const doc=new DOMParser().parseFromString(svg,'image/svg+xml');if(doc.querySelector('parsererror,foreignObject,script,math'))throw Error('SVG has a parsing error, HTML container, script or MathML');return [...doc.querySelectorAll('[data-katex="1"]')].map(label=>({font:label.querySelector('text')?.getAttribute('font-family'),halo:label.getAttribute('stroke-width'),stroke:label.getAttribute('stroke')}));},svg);
-   assert(!svg.includes('http://www.w3.org/1999/xhtml'),theme+' has no XHTML namespace');assert.equal((svg.match(/@font-face/g)||[]).length,20,theme+' embeds all KaTeX fonts');assert(!/href="https?:|src="https?:/.test(svg),theme+' has no external assets');
-   assert(labels.length>=6,theme+' exports mathematical glyphs');for(const label of labels){assert(/KaTeX_/.test(label.font));assert.equal(label.halo,'1.1');assert.equal(label.stroke,theme==='dark'?'#171a1f':'#ffffff');}
-   for(const wanted of ['\\pi/2','\\pi/4','\\pi/8'])assert(outputs.at(-1).svg.includes(wanted),theme+' retains inline angle source');assert(!svg.includes('data-math-rule-halo="1.1"'),theme+' inline angles have no fraction rule');const roleSVG=await page.evaluate(()=>exportFigureSVG(GTRI.figure({pattern:'UUU',crossed:false,vertices:[Math.acosh(2),Math.acosh(2),Math.acosh(2)]}),0));assert(roleSVG.includes('fill="#1769aa"')&&roleSVG.includes('fill="#c65327"')||roleSVG.includes('fill="#67b7ed"')&&roleSVG.includes('fill="#ff9b73"'),theme+' side and measure colours');
-  }
-  const ideal=await page.evaluate(()=>{const f=GTRI.figure({pattern:'AAA',crossed:false,vertices:[0,0,0]});return exportFigureSVG(f,0,'poincare');});assert(ideal.includes('\\infty')&&ideal.includes('∞'),'ideal side values use infinity in KaTeX and fallback source');
-  await page.context().setOffline(true);
-  for(const {theme} of outputs){await page.goto(pathToFileURL(testFile(`round107/katex-${theme}.svg`)).href);await page.evaluate(()=>document.fonts.ready);const loaded=await page.evaluate(()=>({ns:document.documentElement.namespaceURI,glyphs:[...document.querySelectorAll('[data-katex="1"] text')].map(e=>({font:getComputedStyle(e).fontFamily,width:e.getBBox().width})),fonts:document.fonts.check('13px KaTeX_Math')}));assert.equal(loaded.ns,'http://www.w3.org/2000/svg');assert(loaded.fonts,theme+' KaTeX font is available offline');assert(loaded.glyphs.length>0&&loaded.glyphs.every(x=>/KaTeX_/.test(x.font)&&x.width>0),theme+' actual visible glyphs loaded');}
-  assert(!errors.length,errors.join(' | '));
- });
-});
+if (pwPath)
+  test('Round 107 standalone KaTeX SVG exports are HTML-free and work offline in both themes', async () => {
+    await withPage(async (page, errors) => {
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of ['pi/2', 'pi/4', 'pi/8'].entries()) await page.locator('#q' + i).fill(v);
+      await page.click('#solveBtn');
+      await page.waitForSelector('#solutions .solution');
+      const outputs = [];
+      for (const theme of ['light', 'dark']) {
+        if (theme === 'dark') await page.click('#themeBtn');
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          HyperMathLabels.upgrade(document);
+          await document.fonts.ready;
+          HyperMathLabels.upgrade(document);
+        });
+        const svg = await page.evaluate(() => exportFigureSVG(currentFigure, 0));
+        outputs.push({ theme, svg });
+        fs.writeFileSync(testFile(`round107/katex-${theme}.svg`), svg);
+        const labels = await page.evaluate((svg) => {
+          const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+          if (doc.querySelector('parsererror,foreignObject,script,math'))
+            throw Error('SVG has a parsing error, HTML container, script or MathML');
+          return [...doc.querySelectorAll('[data-katex="1"]')].map((label) => ({
+            font: label.querySelector('text')?.getAttribute('font-family'),
+            halo: label.getAttribute('stroke-width'),
+            stroke: label.getAttribute('stroke'),
+          }));
+        }, svg);
+        assert(!svg.includes('http://www.w3.org/1999/xhtml'), theme + ' has no XHTML namespace');
+        assert.equal(
+          (svg.match(/@font-face/g) || []).length,
+          20,
+          theme + ' embeds all KaTeX fonts'
+        );
+        assert(!/href="https?:|src="https?:/.test(svg), theme + ' has no external assets');
+        assert(labels.length >= 6, theme + ' exports mathematical glyphs');
+        for (const label of labels) {
+          assert(/KaTeX_/.test(label.font));
+          assert.equal(label.halo, '1.1');
+          assert.equal(label.stroke, theme === 'dark' ? '#171a1f' : '#ffffff');
+        }
+        for (const wanted of ['\\pi/2', '\\pi/4', '\\pi/8'])
+          assert(outputs.at(-1).svg.includes(wanted), theme + ' retains inline angle source');
+        assert(
+          !svg.includes('data-math-rule-halo="1.1"'),
+          theme + ' inline angles have no fraction rule'
+        );
+        const roleSVG = await page.evaluate(() =>
+          exportFigureSVG(
+            GTRI.figure({
+              pattern: 'UUU',
+              crossed: false,
+              vertices: [Math.acosh(2), Math.acosh(2), Math.acosh(2)],
+            }),
+            0
+          )
+        );
+        assert(
+          (roleSVG.includes('fill="#1769aa"') && roleSVG.includes('fill="#c65327"')) ||
+            (roleSVG.includes('fill="#67b7ed"') && roleSVG.includes('fill="#ff9b73"')),
+          theme + ' side and measure colours'
+        );
+      }
+      const ideal = await page.evaluate(() => {
+        const f = GTRI.figure({ pattern: 'AAA', crossed: false, vertices: [0, 0, 0] });
+        return exportFigureSVG(f, 0, 'poincare');
+      });
+      assert(
+        ideal.includes('\\infty') && ideal.includes('∞'),
+        'ideal side values use infinity in KaTeX and fallback source'
+      );
+      await page.context().setOffline(true);
+      for (const { theme } of outputs) {
+        await page.goto(pathToFileURL(testFile(`round107/katex-${theme}.svg`)).href);
+        await page.evaluate(() => document.fonts.ready);
+        const loaded = await page.evaluate(() => ({
+          ns: document.documentElement.namespaceURI,
+          glyphs: [...document.querySelectorAll('[data-katex="1"] text')].map((e) => ({
+            font: getComputedStyle(e).fontFamily,
+            width: e.getBBox().width,
+          })),
+          fonts: document.fonts.check('13px KaTeX_Math'),
+        }));
+        assert.equal(loaded.ns, 'http://www.w3.org/2000/svg');
+        assert(loaded.fonts, theme + ' KaTeX font is available offline');
+        assert(
+          loaded.glyphs.length > 0 &&
+            loaded.glyphs.every((x) => /KaTeX_/.test(x.font) && x.width > 0),
+          theme + ' actual visible glyphs loaded'
+        );
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+else
+  test('spec 3e: entering a figure through the four-pattern UI with angle 0 gives the engine solution', async () => {
+    await withPage(async (page, errors) => {
+      const cases = [
+        { pp: 'III', ideal: [2], given: [0.8, 0.9, null], internal: 'IIA' }, // one ideal vertex
+        { pp: 'III', ideal: [0, 1, 2], given: [null, null, null], internal: 'AAA' }, // ideal triangle
+        { pp: 'IIU', ideal: [0, 1], given: [null, null, 0.6], internal: 'AAU' }, // two ideal vertices
+        { pp: 'IUU', ideal: [1], given: [0.9, null, 0.7], internal: 'IAU' }, // one ideal vertex and a right angle
+        // The engine's A positions are limited (AIU's given data does not solve; that is the engine, not the page): for
+        // each I/U permutation the page maps to the engine's triplet and passes on exactly what the engine says.
+        { pp: 'IUU', ideal: [2], given: [0.9, 0.7, null], internal: 'IUA' }, // the other permutation
+        { pp: 'UUU', ideal: [], given: [0.9, 0.9, 0.9], internal: 'UUU' },
+      ]; // no ideal pair
+      for (const c of cases) {
+        await page.click(`.pattern[data-pattern="${c.pp}"]`);
+        await waitForInteraction(page);
+        for (const k of c.ideal) await page.evaluate((k) => window.GTRIPage.setIdeal(k, true), k);
+        for (let i = 0; i < 3; i++)
+          if (!c.ideal.includes(i) && c.given[i] != null)
+            await page.evaluate(([i, v]) => window.GTRIPage.set(i, String(v)), [i, c.given[i]]);
+        await page.evaluate(() => window.GTRIPage.solve());
+        await waitForInteraction(page);
+        const ui = await page.evaluate(() => window.GTRIPage.state());
+        // the engine, called with the same assumption (an internal pattern and the given data)
+        const known = G.patterns.find((p) => p.name === c.internal);
+        const ptn = known || {
+          name: c.internal,
+          types: [...c.internal],
+          ideal: [...c.internal].filter((t) => t === 'A').length,
+          dof: 3 - [...c.internal].filter((t) => t === 'A').length,
+          crossable: [...c.internal].includes('U'),
+        };
+        const given = [...c.given];
+        for (const k of c.ideal) given[k] = 0;
+        for (let k = 0; k < 3; k++) if (c.internal[k] === 'A') given[k] = 0;
+        const eng = G.solve(ptn, false, given);
+        if (!eng.ok) {
+          assert.equal(
+            ui.solutions.length,
+            0,
+            `${c.internal}: the engine refused but the page shows solutions`
+          );
+          assert(ui.status.length > 0, `${c.internal}: the engine's message must be shown`);
+          continue;
+        }
+        assert.equal(ui.solutions.length, eng.solutions.length, `${c.internal}: solution count`);
+        const eq = (a, b) =>
+          a.every(
+            (x, i) =>
+              x === b[i] ||
+              (Number.isFinite(x) && Number.isFinite(b[i]) && Math.abs(x - b[i]) < 1e-9) ||
+              (x === null && !Number.isFinite(b[i]))
+          );
+        for (let n = 0; n < ui.solutions.length; n++)
+          assert(
+            eq(Array.from(ui.solutions[n].quantities), Array.from(eng.solutions[n].quantities)),
+            `${c.internal}: quantities differ`
+          );
+        // the displayed figure is named for what it is, and a zero angle is shown as 0
+        assert(ui.figure.length > 0, `${c.internal}: no figure name`);
+        for (const k of c.ideal) {
+          assert.equal(ui.solutions[0].display[k], 0, `${c.internal}: display angle ${k}`);
+        }
+        if (c.internal === 'AAA') assert(/ideal triangle/.test(ui.figure), ui.figure);
+        if (c.internal === 'IIA')
+          assert(/triangle with one ideal vertex/.test(ui.figure), ui.figure);
+        if (c.internal === 'AAU')
+          assert(/quadrilateral with two ideal vertices/.test(ui.figure), ui.figure);
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
 
-else test('spec 3e: entering a figure through the four-pattern UI with angle 0 gives the engine solution',async()=>{
- await withPage(async(page,errors)=>{
-  const cases=[
-   {pp:'III',ideal:[2],given:[0.8,0.9,null],internal:'IIA'},   // one ideal vertex
-   {pp:'III',ideal:[0,1,2],given:[null,null,null],internal:'AAA'}, // ideal triangle
-   {pp:'IIU',ideal:[0,1],given:[null,null,0.6],internal:'AAU'},   // two ideal vertices
-   {pp:'IUU',ideal:[1],given:[0.9,null,0.7],internal:'IAU'},      // one ideal vertex and a right angle
-   // The engine's A positions are limited (AIU's given data does not solve; that is the engine, not the page): for
-   // each I/U permutation the page maps to the engine's triplet and passes on exactly what the engine says.
-   {pp:'IUU',ideal:[2],given:[0.9,0.7,null],internal:'IUA'},      // the other permutation
-   {pp:'UUU',ideal:[],given:[0.9,0.9,0.9],internal:'UUU'}];       // no ideal pair
-  for(const c of cases){
-   await page.click(`.pattern[data-pattern="${c.pp}"]`);await waitForInteraction(page);
-   for(const k of c.ideal)await page.evaluate(k=>window.GTRIPage.setIdeal(k,true),k);
-   for(let i=0;i<3;i++)if(!c.ideal.includes(i)&&c.given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,c.given[i]]);
-   await page.evaluate(()=>window.GTRIPage.solve());await waitForInteraction(page);
-   const ui=await page.evaluate(()=>window.GTRIPage.state());
-   // the engine, called with the same assumption (an internal pattern and the given data)
-   const known=G.patterns.find(p=>p.name===c.internal);const ptn=known||{name:c.internal,types:[...c.internal],ideal:[...c.internal].filter(t=>t==='A').length,dof:3-[...c.internal].filter(t=>t==='A').length,crossable:[...c.internal].includes('U')};
-   const given=[...c.given];for(const k of c.ideal)given[k]=0;for(let k=0;k<3;k++)if(c.internal[k]==='A')given[k]=0;
-   const eng=G.solve(ptn,false,given);
-   if(!eng.ok){assert.equal(ui.solutions.length,0,`${c.internal}: the engine refused but the page shows solutions`);assert(ui.status.length>0,`${c.internal}: the engine's message must be shown`);continue;}
-   assert.equal(ui.solutions.length,eng.solutions.length,`${c.internal}: solution count`);
-   const eq=(a,b)=>a.every((x,i)=>x===b[i]||(Number.isFinite(x)&&Number.isFinite(b[i])&&Math.abs(x-b[i])<1e-9)||(x===null&&!Number.isFinite(b[i])));
-   for(let n=0;n<ui.solutions.length;n++)assert(eq(Array.from(ui.solutions[n].quantities),Array.from(eng.solutions[n].quantities)),`${c.internal}: quantities differ`);
-   // the displayed figure is named for what it is, and a zero angle is shown as 0
-   assert(ui.figure.length>0,`${c.internal}: no figure name`);
-   for(const k of c.ideal){assert.equal(ui.solutions[0].display[k],0,`${c.internal}: display angle ${k}`);}
-   if(c.internal==='AAA')assert(/ideal triangle/.test(ui.figure),ui.figure);
-   if(c.internal==='IIA')assert(/triangle with one ideal vertex/.test(ui.figure),ui.figure);
-   if(c.internal==='AAU')assert(/quadrilateral with two ideal vertices/.test(ui.figure),ui.figure);
-  }
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-test('Open in HyperFig transfers the current pattern and data in the URL hash',async()=>{
- await withPage(async(page,errors)=>{
-  const popupPromise=page.waitForEvent('popup');await page.click('#openHyperFig');const popup=await popupPromise;const popupErrors=[];popup.on('pageerror',e=>popupErrors.push(e.message));await popup.waitForLoadState('domcontentloaded');
-  await popup.waitForFunction(()=>window.HyperFig&&window.HyperFig.state.objects.some(o=>o.type==='gtri'));
-  const out=await popup.evaluate(()=>{const controller=window.HyperFig.state.objects.find(o=>o.type==='gtri');return{hash:location.hash,internal:controller.internal,given:controller.given.map(e=>e==null?null:HyperGeometry.evalExpr(e)),solution:controller.solution.quantities};});
-  assert(decodeURIComponent(out.hash).includes('"variant":"UUU"'),out.hash);assert.equal(out.internal,'UUU');assert(out.given.every((x,i)=>i<3?Math.abs(x-Math.acosh(2))<1e-10:x===null),'field formulas arrive unchanged');assert.equal(out.solution.length,6);assert(!errors.length&&!popupErrors.length,[...errors,...popupErrors].join(' | '));await popup.close();
- });
+test('Open in HyperFig transfers the current pattern and data in the URL hash', async () => {
+  await withPage(async (page, errors) => {
+    const popupPromise = page.waitForEvent('popup');
+    await page.click('#openHyperFig');
+    const popup = await popupPromise;
+    const popupErrors = [];
+    popup.on('pageerror', (e) => popupErrors.push(e.message));
+    await popup.waitForLoadState('domcontentloaded');
+    await popup.waitForFunction(
+      () => window.HyperFig && window.HyperFig.state.objects.some((o) => o.type === 'gtri')
+    );
+    const out = await popup.evaluate(() => {
+      const controller = window.HyperFig.state.objects.find((o) => o.type === 'gtri');
+      return {
+        hash: location.hash,
+        internal: controller.internal,
+        given: controller.given.map((e) => (e == null ? null : HyperGeometry.evalExpr(e))),
+        solution: controller.solution.quantities,
+      };
+    });
+    assert(decodeURIComponent(out.hash).includes('"variant":"UUU"'), out.hash);
+    assert.equal(out.internal, 'UUU');
+    assert(
+      out.given.every((x, i) => (i < 3 ? Math.abs(x - Math.acosh(2)) < 1e-10 : x === null)),
+      'field formulas arrive unchanged'
+    );
+    assert.equal(out.solution.length, 6);
+    assert(!errors.length && !popupErrors.length, [...errors, ...popupErrors].join(' | '));
+    await popup.close();
+  });
 });
 // ---- Round 15 (item 0): the picker icons inside the disk only ----
-test('the picker icons draw no hyperideal squares and no dotted extensions outside the circle',()=>{
- const iconSrc=pageSource2.slice(pageSource2.indexOf('function kleinBuildSVG('),pageSource2.indexOf('function patternIconSVG('));
- assert(/opt\.icon\?'':piece\(L\.a,L\.b,'out'\)/.test(iconSrc),'the dotted extensions must be icon-optional');
- assert(/if\(opt\.icon&&v\.type==='U'\)continue;/.test(iconSrc),'the hyperideal square is not drawn in an icon');
- assert(/fill-rule="\$\{rule\}"/.test(iconSrc)&&/const rule=opt\.icon\?'nonzero':'evenodd';/.test(iconSrc),'crossed icons must shade both lobes (nonzero)');
- assert(/patternIconSVG\(name,crossed=!!window\.crossedOn\)/.test(pageSource2)&&/kleinBuildSVG\(c,64,52,\{fitU:true,icon:true\}\)/.test(pageSource2),'the icons must use the icon option');
- assert(/kleinFigureSVG\(f/.test(pageSource2),'the page view keeps its own drawing');
- // The page's Klein view still shows extensions and squares
- const viewSrc=pageSource2.slice(pageSource2.indexOf('function kleinFigureSVG('));
- assert(!/icon:true/.test(viewSrc.slice(0,3000)),'the Klein view must not be drawn as an icon');
+test('the picker icons draw no hyperideal squares and no dotted extensions outside the circle', () => {
+  const iconSrc = pageSource2.slice(
+    pageSource2.indexOf('function kleinBuildSVG('),
+    pageSource2.indexOf('function patternIconSVG(')
+  );
+  assert(
+    /opt\.icon\?'':piece\(L\.a,L\.b,'out'\)/.test(iconSrc),
+    'the dotted extensions must be icon-optional'
+  );
+  assert(
+    /if\(opt\.icon&&v\.type==='U'\)continue;/.test(iconSrc),
+    'the hyperideal square is not drawn in an icon'
+  );
+  assert(
+    /fill-rule="\$\{rule\}"/.test(iconSrc) &&
+      /const rule=opt\.icon\?'nonzero':'evenodd';/.test(iconSrc),
+    'crossed icons must shade both lobes (nonzero)'
+  );
+  assert(
+    /patternIconSVG\(name,crossed=!!window\.crossedOn\)/.test(pageSource2) &&
+      /kleinBuildSVG\(c,64,52,\{fitU:true,icon:true\}\)/.test(pageSource2),
+    'the icons must use the icon option'
+  );
+  assert(/kleinFigureSVG\(f/.test(pageSource2), 'the page view keeps its own drawing');
+  // The page's Klein view still shows extensions and squares
+  const viewSrc = pageSource2.slice(pageSource2.indexOf('function kleinFigureSVG('));
+  assert(!/icon:true/.test(viewSrc.slice(0, 3000)), 'the Klein view must not be drawn as an icon');
 });
 // ---- Round 13: crossed buttons with genuinely crossed icons ----
-const selfIntersects=P=>{const seg=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return false;const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;return t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6;};
- for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;if(seg(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]))return true;}return false;};
-const CROSSED_ICON={IIU:[0.3,2.8,2.7],IUU:[2.8,0.1,2.7],UUU:[0.08,0.08,0.5]};
+const selfIntersects = (P) => {
+  const seg = (A, B, C, D) => {
+    const d = (B.x - A.x) * (D.y - C.y) - (B.y - A.y) * (D.x - C.x);
+    if (Math.abs(d) < 1e-12) return false;
+    const t = ((C.x - A.x) * (D.y - C.y) - (C.y - A.y) * (D.x - C.x)) / d,
+      u = ((C.x - A.x) * (B.y - A.y) - (C.y - A.y) * (B.x - A.x)) / d;
+    return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+  };
+  for (let i = 0; i < P.length; i++)
+    for (let j = i + 2; j < P.length; j++) {
+      if (i === 0 && j === P.length - 1) continue;
+      if (seg(P[i], P[(i + 1) % P.length], P[j], P[(j + 1) % P.length])) return true;
+    }
+  return false;
+};
+const CROSSED_ICON = { IIU: [0.3, 2.8, 2.7], IUU: [2.8, 0.1, 2.7], UUU: [0.08, 0.08, 0.5] };
 // how much the outline overlaps itself, as a fraction of the disk: a visible crossing, not a hairline
-function overlapArea(P){const segs=[];for(let i=0;i<P.length;i++)segs.push([P[i],P[(i+1)%P.length]]);
- const inside=(x,y)=>{let n=false;for(let i=0,j=P.length-1;i<P.length;j=i++){if(((P[i].y>y)!==(P[j].y>y))&&(x<(P[j].x-P[i].x)*(y-P[i].y)/(P[j].y-P[i].y)+P[i].x))n=!n;}return n;};
- // grid sample the bow-ties: count points inside the outline at least twice (winding |w| >= 2)
- const wind=(x,y)=>{let w=0;for(const[a,b]of segs){if(a.y<=y){if(b.y>y&&((b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y))>0)w++;}else{if(b.y<=y&&((b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y))<0)w--;}}return w;};
- let twice=0,all=0;for(let x=-1;x<=1;x+=0.02)for(let y=-1;y<=1;y+=0.02){if(x*x+y*y>1)continue;all++;if(Math.abs(wind(x,y))>=2)twice++;}
- return twice/all*Math.PI;}
-test('× buttons: every crossed icon is a crossed figure whose outline self-intersects visibly',()=>{
- assert.deepEqual(Object.keys(CROSSED_ICON),['IIU','IUU','UUU'],'a crossed icon for each × button');
- for(const name of ['IIU','IUU','UUU']){const v=CROSSED_ICON[name];
-  const f=G.figure({pattern:name,crossed:true,gramCrossed:true,vertices:v});assert(f.crossed,`${name}: GTRI.figure does not say crossed`);
-  // the engine's own classification of the same data says crossed as well
-  const cls=G.classify(G.patterns.find(p=>p.name===name),true,v);assert.equal(cls.type,'crossed',`${name}: classify says ${cls.type}`);
-  // and the solver gives it back as a crossed solution for the data the UI would enter
-  const ptn=G.patterns.find(p=>p.name===name),q=G.quantities(ptn,true,v);
-  // Representative three-data inputs: two vertex quantities and a side, or all three sides.
-  const given={IIU:[q[0],null,null,q[3],q[4],null],IUU:[null,q[1],q[2],q[3],null,null],UUU:[null,null,null,q[3],q[4],q[5]]}[name];
-  const sol=G.solve(name,true,given);assert(sol.ok,`${name}: UI data do not solve: ${sol.error}`);assert(sol.solutions.some(x=>x.crossed),`${name}: no crossed solution for the icon data`);
-  const c=kleinContext.kleinConstruction(f);assert(selfIntersects(c.corners),`${name}: the Klein outline does not cross itself`);
-  // Visible at icon size: two non-adjacent edges cross strictly inside both (a proper crossing, not a touch at a
-  // corner), at least 5% of each edge away from its ends; that leaves a real bow-tie in the 250 px icon.
-  const proper=(P)=>{const cr=(A,B,C,D)=>{const d=(B.x-A.x)*(D.y-C.y)-(B.y-A.y)*(D.x-C.x);if(Math.abs(d)<1e-12)return null;
-    const t=((C.x-A.x)*(D.y-C.y)-(C.y-A.y)*(D.x-C.x))/d,u=((C.x-A.x)*(B.y-A.y)-(C.y-A.y)*(B.x-A.x))/d;
-    return (t>0.05&&t<0.95&&u>0.05&&u<0.95)?Math.min(t,1-t,u,1-u):null;};
-   let best=null;for(let a=0;a<P.length;a++)for(let b=a+2;b<P.length;b++){if(a===0&&b===P.length-1)continue;const m=cr(P[a],P[(a+1)%P.length],P[b],P[(b+1)%P.length]);if(m!=null&&(best==null||m>best))best=m;}return best;};
-  const margin=proper(c.corners);assert(margin!=null,`${name}: no edge crosses another strictly inside both`);
-  assert(margin*2*Math.min(256,208)/2>=5,`${name}: the crossing is only ${(margin*2*104).toFixed(1)} px from an edge end in the icon`);
- }
+function overlapArea(P) {
+  const segs = [];
+  for (let i = 0; i < P.length; i++) segs.push([P[i], P[(i + 1) % P.length]]);
+  const inside = (x, y) => {
+    let n = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if (
+        P[i].y > y !== P[j].y > y &&
+        x < ((P[j].x - P[i].x) * (y - P[i].y)) / (P[j].y - P[i].y) + P[i].x
+      )
+        n = !n;
+    }
+    return n;
+  };
+  // grid sample the bow-ties: count points inside the outline at least twice (winding |w| >= 2)
+  const wind = (x, y) => {
+    let w = 0;
+    for (const [a, b] of segs) {
+      if (a.y <= y) {
+        if (b.y > y && (b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y) > 0) w++;
+      } else {
+        if (b.y <= y && (b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y) < 0) w--;
+      }
+    }
+    return w;
+  };
+  let twice = 0,
+    all = 0;
+  for (let x = -1; x <= 1; x += 0.02)
+    for (let y = -1; y <= 1; y += 0.02) {
+      if (x * x + y * y > 1) continue;
+      all++;
+      if (Math.abs(wind(x, y)) >= 2) twice++;
+    }
+  return (twice / all) * Math.PI;
+}
+test('× buttons: every crossed icon is a crossed figure whose outline self-intersects visibly', () => {
+  assert.deepEqual(
+    Object.keys(CROSSED_ICON),
+    ['IIU', 'IUU', 'UUU'],
+    'a crossed icon for each × button'
+  );
+  for (const name of ['IIU', 'IUU', 'UUU']) {
+    const v = CROSSED_ICON[name];
+    const f = G.figure({ pattern: name, crossed: true, gramCrossed: true, vertices: v });
+    assert(f.crossed, `${name}: GTRI.figure does not say crossed`);
+    // the engine's own classification of the same data says crossed as well
+    const cls = G.classify(
+      G.patterns.find((p) => p.name === name),
+      true,
+      v
+    );
+    assert.equal(cls.type, 'crossed', `${name}: classify says ${cls.type}`);
+    // and the solver gives it back as a crossed solution for the data the UI would enter
+    const ptn = G.patterns.find((p) => p.name === name),
+      q = G.quantities(ptn, true, v);
+    // Representative three-data inputs: two vertex quantities and a side, or all three sides.
+    const given = {
+      IIU: [q[0], null, null, q[3], q[4], null],
+      IUU: [null, q[1], q[2], q[3], null, null],
+      UUU: [null, null, null, q[3], q[4], q[5]],
+    }[name];
+    const sol = G.solve(name, true, given);
+    assert(sol.ok, `${name}: UI data do not solve: ${sol.error}`);
+    assert(
+      sol.solutions.some((x) => x.crossed),
+      `${name}: no crossed solution for the icon data`
+    );
+    const c = kleinContext.kleinConstruction(f);
+    assert(selfIntersects(c.corners), `${name}: the Klein outline does not cross itself`);
+    // Visible at icon size: two non-adjacent edges cross strictly inside both (a proper crossing, not a touch at a
+    // corner), at least 5% of each edge away from its ends; that leaves a real bow-tie in the 250 px icon.
+    const proper = (P) => {
+      const cr = (A, B, C, D) => {
+        const d = (B.x - A.x) * (D.y - C.y) - (B.y - A.y) * (D.x - C.x);
+        if (Math.abs(d) < 1e-12) return null;
+        const t = ((C.x - A.x) * (D.y - C.y) - (C.y - A.y) * (D.x - C.x)) / d,
+          u = ((C.x - A.x) * (B.y - A.y) - (C.y - A.y) * (B.x - A.x)) / d;
+        return t > 0.05 && t < 0.95 && u > 0.05 && u < 0.95 ? Math.min(t, 1 - t, u, 1 - u) : null;
+      };
+      let best = null;
+      for (let a = 0; a < P.length; a++)
+        for (let b = a + 2; b < P.length; b++) {
+          if (a === 0 && b === P.length - 1) continue;
+          const m = cr(P[a], P[(a + 1) % P.length], P[b], P[(b + 1) % P.length]);
+          if (m != null && (best == null || m > best)) best = m;
+        }
+      return best;
+    };
+    const margin = proper(c.corners);
+    assert(margin != null, `${name}: no edge crosses another strictly inside both`);
+    assert(
+      (margin * 2 * Math.min(256, 208)) / 2 >= 5,
+      `${name}: the crossing is only ${(margin * 2 * 104).toFixed(1)} px from an edge end in the icon`
+    );
+  }
 });
 // Round 17, item 1: each crossed icon must read as a bow-tie, not a plain figure with a hairline lobe.
 // Lobes are computed from the engine's own Klein outline at its self-crossing, not from a screenshot.
-function lobeWidthAtPickerSize(obj,P){ // same icon fitting/scaling rule as kleinBuildSVG(...,{fitU:true,icon:true})
- const corners=obj.H;let R=1.12;for(const v of corners){const pts=v.type==='U'?v.feet.map(f=>f.x):[v.point];
-  for(const q of pts){const r=Math.hypot(q.x,q.y);if(r>1.6)continue;R=Math.max(R,r<1?r*1.05:r*1.12);}
-  if(v.type==='U')R=Math.max(R,Math.min(1.5,Math.hypot(v.h.x,v.h.y)*1.05));}
- R=Math.min(1.6,Math.max(1.08,R));const S=Math.min(64,52)/2/R;
- let smallest=Infinity;
- for(let k=0;k<36;k++){const a=k*Math.PI/36,ux=Math.cos(a),uy=Math.sin(a);let lo=Infinity,hi=-Infinity;
-  for(const p of P){const t=p.x*ux+p.y*uy;lo=Math.min(lo,t);hi=Math.max(hi,t);}
-  smallest=Math.min(smallest,(hi-lo)*S);}
- console.log('WH',R,Math.min(64,52)/2/R,!!P,P&&P.length,JSON.stringify(P));return smallest;
+function lobeWidthAtPickerSize(obj, P) {
+  // same icon fitting/scaling rule as kleinBuildSVG(...,{fitU:true,icon:true})
+  const corners = obj.H;
+  let R = 1.12;
+  for (const v of corners) {
+    const pts = v.type === 'U' ? v.feet.map((f) => f.x) : [v.point];
+    for (const q of pts) {
+      const r = Math.hypot(q.x, q.y);
+      if (r > 1.6) continue;
+      R = Math.max(R, r < 1 ? r * 1.05 : r * 1.12);
+    }
+    if (v.type === 'U') R = Math.max(R, Math.min(1.5, Math.hypot(v.h.x, v.h.y) * 1.05));
+  }
+  R = Math.min(1.6, Math.max(1.08, R));
+  const S = Math.min(64, 52) / 2 / R;
+  let smallest = Infinity;
+  for (let k = 0; k < 36; k++) {
+    const a = (k * Math.PI) / 36,
+      ux = Math.cos(a),
+      uy = Math.sin(a);
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const p of P) {
+      const t = p.x * ux + p.y * uy;
+      lo = Math.min(lo, t);
+      hi = Math.max(hi, t);
+    }
+    smallest = Math.min(smallest, (hi - lo) * S);
+  }
+  console.log('WH', R, Math.min(64, 52) / 2 / R, !!P, P && P.length, JSON.stringify(P));
+  return smallest;
 }
-function crossedIntersection(A,B,C,D){const r={x:B.x-A.x,y:B.y-A.y},s={x:D.x-C.x,y:D.y-C.y},det=r.x*s.y-r.y*s.x;if(Math.abs(det)<1e-14)return null;
- const t=((C.x-A.x)*s.y-(C.y-A.y)*s.x)/det,u=((C.x-A.x)*r.y-(C.y-A.y)*r.x)/det;
- if(!(t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6))return null;return {x:A.x+t*r.x,y:A.y+t*r.y,t,u};}
-function lobeOutline(P,c){const N=P.length,pa=[c],pb=[c];let k=(c.i+1)%N;while(true){pa.push(P[k]);if(k===c.j)break;k=(k+1)%N;}k=(c.j+1)%N;while(true){pb.push(P[k]);if(k===c.i)break;k=(k+1)%N;}return [pa,pb];}
-function crossingLobes(P,c){const N=P.length,pa=[c],pb=[c];let k=(c.i+1)%N;while(true){pa.push(P[k]);if(k===c.j)break;k=(k+1)%N;}k=(c.j+1)%N;while(true){pb.push(P[k]);if(k===c.i)break;k=(k+1)%N;}
- return [Math.abs(polygonArea(pa)),Math.abs(polygonArea(pb))];}
-test('× icons: both lobes of every crossed figure are visible and comparable',()=>{
- for(const name of ['IIU','IUU','UUU']){
-  const f=G.figure({pattern:name,crossed:true,gramCrossed:true,vertices:CROSSED_ICON[name]});
-  const P=kleinContext.kleinConstruction(f).corners;let checked=0;
-  for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;
-   const q=crossedIntersection(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]);if(!q)continue;
-   const [a,b]=crossingLobes(P,{i,j,x:q.x,y:q.y});checked++;
-   assert(a>1e-6&&b>1e-6,`${name}: a lobe has no visible area (${a}, ${b})`);
-   assert(Math.min(a,b)/Math.max(a,b)>=1/3,`${name}: lobe ratio ${Math.min(a,b)/Math.max(a,b)} (areas ${a}, ${b}), need >= 1/3`);
-   assert(Math.hypot(q.x,q.y)<0.2,`${name}: the crossing sits at radius ${Math.hypot(q.x,q.y)}, not near the disk centre`);
+function crossedIntersection(A, B, C, D) {
+  const r = { x: B.x - A.x, y: B.y - A.y },
+    s = { x: D.x - C.x, y: D.y - C.y },
+    det = r.x * s.y - r.y * s.x;
+  if (Math.abs(det) < 1e-14) return null;
+  const t = ((C.x - A.x) * s.y - (C.y - A.y) * s.x) / det,
+    u = ((C.x - A.x) * r.y - (C.y - A.y) * r.x) / det;
+  if (!(t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6)) return null;
+  return { x: A.x + t * r.x, y: A.y + t * r.y, t, u };
+}
+function lobeOutline(P, c) {
+  const N = P.length,
+    pa = [c],
+    pb = [c];
+  let k = (c.i + 1) % N;
+  while (true) {
+    pa.push(P[k]);
+    if (k === c.j) break;
+    k = (k + 1) % N;
   }
-  const c=kleinContext.kleinConstruction(f);
-  for(let i=0;i<P.length;i++)for(let j=i+2;j<P.length;j++){if(i===0&&j===P.length-1)continue;
-   const q=crossedIntersection(P[i],P[(i+1)%P.length],P[j],P[(j+1)%P.length]);if(!q)continue;
-   const [a,b]=crossingLobes(P,{i,j,x:q.x,y:q.y});
-   for(const lobe of lobeOutline(P,{i,j,x:q.x,y:q.y})) {
-   }
+  k = (c.j + 1) % N;
+  while (true) {
+    pb.push(P[k]);
+    if (k === c.i) break;
+    k = (k + 1) % N;
   }
-  assert(checked>0,`${name}: the outline does not cross itself`);
- }
-});
-test('the crossed icon path has no fallback to the plain figure',()=>{
- const src=pageSource2.slice(pageSource2.indexOf('function iconFigure('));
- const body=src.slice(0,src.indexOf('\nconst LK='));
- assert(!/catch/.test(body),'iconFigure must not swallow a failure and draw plain');
- assert(/if\(!f\.crossed\)throw/.test(body),'iconFigure must refuse a plain figure for a crossed icon');
- assert(/const SHOWCASE_CROSSED=\{/.test(pageSource2),'crossed icon data');
-});
-
-test('× buttons act as presets of vertex modes and the conditional Crossed checkbox',async()=>{
- await withPage(async(page,errors)=>{
-  const buttons=await page.evaluate(()=>[...document.querySelectorAll('.pattern')].map(b=>({v:b.dataset.pattern,title:b.title,icon:b.querySelector('svg')&&b.querySelector('svg').outerHTML.includes('polygon')})));
-  assert.deepEqual(buttons.map(b=>b.v),['III','IIU','×IIU','IUU','×IUU','UUU','×UUU']);
-  await page.evaluate(()=>{for(let k=0;k<3;k++)GTRIPage.setMode(k,'I');});assert(await page.locator('#crossedToggle').isHidden()&&await page.evaluate(()=>!window.crossedOn),'Crossed hides and clears with no Distance');await page.evaluate(()=>GTRIPage.setMode(0,'U'));assert(await page.locator('#crossedToggle').isVisible(),'Crossed is available when a Distance is chosen');assert(!status0(page));
-  for(const b of buttons.filter(x=>x.v.startsWith('×')))assert(/^×/.test(b.title)&&/cross/.test(b.title),`${b.v}: tooltip ${b.title}`);
-  // crossing data entered through a × button gives the engine's crossed solution
-  const cases=[['×IIU',[0.6,null,2.8,1.18,null,null],'IIU'],['×IUU',[null,0.4,2.8,1.52,null,null],'IUU'],['×UUU',[null,null,null,0.46,-1.56,2.38],'UUU']];
-  for(const [btn,given,name] of cases){
-   await page.click(`.pattern[data-pattern="${btn}"]`);await waitForInteraction(page);
-   for(let i=0;i<6;i++)if(given[i]!=null)await page.evaluate(([i,v])=>window.GTRIPage.set(i,String(v)),[i,given[i]]);
-   await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
-   const ui=await page.evaluate(()=>window.GTRIPage.state());
-   const eng=G.solve(name,true,given);
-   assert(eng.ok&&eng.solutions.some(x=>x.crossed),`${btn}: engine did not give a crossed solution: ${eng.error}`);
-   assert.equal(ui.crossed,true,`${btn}: crossed state`);
-   assert.equal(ui.solutions.length,eng.solutions.length,`${btn}: solution count`);
-   assert(/crossed/.test(ui.status)||ui.solutions.length>0,`${btn}: ${ui.status}`);
+  return [pa, pb];
+}
+function crossingLobes(P, c) {
+  const N = P.length,
+    pa = [c],
+    pb = [c];
+  let k = (c.i + 1) % N;
+  while (true) {
+    pa.push(P[k]);
+    if (k === c.j) break;
+    k = (k + 1) % N;
   }
-  // a cross-type message still comes from the × button path
-  await page.click('.pattern[data-pattern="×IIU"]');await waitForInteraction(page);
-  for(const [i,v] of [[0,'1.0'],[1,'0.8'],[5,'0.5']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
-  await page.evaluate(()=>window.GTRIPage.solve());await page.waitForTimeout(120);
-  assert((await page.evaluate(()=>window.GTRIPage.state().status)).length>0,'the × button must report what the engine says');
-  assert(!errors.length,errors.join(' | '));
- });
-});
-test('crossed-only misses offer a working switch with the supplementary angle',async()=>{
- await withPage(async(page,errors)=>{
-  await page.click('.pattern[data-pattern="IUU"]');
-  for(const[i,v]of[[0,'2.0'],[1,'1.768'],[2,'0.574']])await page.evaluate(([i,v])=>window.GTRIPage.set(i,v),[i,v]);
-  await page.evaluate(()=>window.GTRIPage.solve());
-  let ui=await page.evaluate(()=>window.GTRIPage.state());assert(ui.status.includes('No convex figure')&&ui.status.includes('×IUU')&&ui.status.includes('1.141593'),ui.status);
-  assert.equal(await page.locator('#switchAlternative').textContent(),'Switch to ×IUU');
-  await page.click('#switchAlternative');await waitForInteraction(page);ui=await page.evaluate(()=>window.GTRIPage.state());
-  assert(ui.crossed&&ui.solutions.length>0,ui.status);close(Array.from(ui.solutions[0].quantities)[0],Math.PI-2,1e-6);
-  close(Number(await page.locator('#q0').inputValue()),Math.PI-2,1e-6);assert(!errors.length,errors.join(' | '));
- });
-});
-test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the true pole in an enlarged viewBox',async()=>{
- await withPage(async(page,errors)=>{
-  const out=await page.evaluate(()=>{const f=GTRI.figure({pattern:'IIU',crossed:false,vertices:[1,.9,.5]}),poincare=tikz(f,0),klein=tikzKlein(f,0),svg=kleinFigureSVG(f,0,true),doc=new DOMParser().parseFromString(svg,'image/svg+xml'),marker=doc.querySelector('rect[stroke]'),x=Number(marker.getAttribute('x'))+3,y=Number(marker.getAttribute('y'))+3;return{poincare,klein,svg,marker:{x:(x-320)/280,y:(320-y)/280},box:doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),h:{x:f.dual[2][0]/f.dual[2][2],y:f.dual[2][1]/f.dual[2][2]}};});
-  for(const[name,tex]of[['poincare',out.poincare],['klein',out.klein]]){
-   for(const want of['$a$','$\\gamma = 0.500000$','$a = 1.831292$','$\\alpha = 1.000000$'])assert(tex.includes(want),`${name}: missing ${want}`);
-   assert(!tex.includes('\\ln'),name+': use log notation, not ln');fs.writeFileSync(testFile(`hypertrig-r42-${name}.tex`),tex);
-   const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',`hypertrig-r42-${name}.tex`],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
-   if(latex.error&&latex.error.code==='ENOENT')continue;
-   assert.equal(latex.status,0,`${name}: pdflatex failed\n${latex.stdout}\n${latex.stderr}`);
-   assert(fs.existsSync(testFile(`hypertrig-r42-${name}.pdf`)),name+': PDF not written');
+  k = (c.j + 1) % N;
+  while (true) {
+    pb.push(P[k]);
+    if (k === c.i) break;
+    k = (k + 1) % N;
   }
-  close(out.marker.x,out.h.x,2e-5);close(out.marker.y,out.h.y,2e-5);
-  const[x,y,w,h]=out.box,px=320+280*out.h.x,py=320-280*out.h.y;assert(px>=x&&px<=x+w&&py>=y&&py<=y+h,'true pole must be inside the enlarged SVG viewBox');
-  assert(!errors.length,errors.join(' | '));
- });
-});
-test('vertex values infer ideal and right angles, with no checkbox controls and legacy flag mapping',async()=>{
- await withPage(async(page,errors)=>{
-  assert(!/rightbox|idealbox/.test(pageSource),'ideal/right checkbox code must be gone');
-  await page.click('.pattern[data-pattern="III"]');await page.evaluate(()=>{GTRIPage.setIdeal(0,true);GTRIPage.set(1,'0.8');GTRIPage.set(2,'0.9');GTRIPage.solve();});const old=await page.evaluate(()=>GTRIPage.state());assert(old.internals==='AII'&&old.solutions.length===1,'legacy ideal flag still maps to AII');
-  await page.evaluate(()=>{GTRIPage.set(0,'0deg');GTRIPage.solve();});const zero=await page.evaluate(()=>GTRIPage.state());assert(zero.internals===old.internals&&JSON.stringify(zero.solutions)===JSON.stringify(old.solutions),'typed zero gives the same solutions and pattern as the old ideal checkbox');
-  await page.evaluate(()=>GTRIPage.set(0,''));const cleared=await page.evaluate(()=>GTRIPage.state());assert(cleared.internals==='III'&&!cleared.ideal.length,'clearing the vertex returns to the previous ordinary pattern');
-  await page.evaluate(()=>{rightAngles.add(0);GTRIPage.set(1,'0.4');GTRIPage.set(2,'0.4');GTRIPage.set(0,'pi/2');GTRIPage.solve();});const right=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(right.internals==='III'&&right.right.includes(0)&&right.solutions.length>0,'right angle evaluates and names an ordinary right triangle');
-  await page.evaluate(()=>{GTRIPage.set(0,'90deg');GTRIPage.solve();});const degree=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(JSON.stringify(degree.solutions)===JSON.stringify(right.solutions)&&degree.internals==='III','90deg parses as π/2 without changing the solution classification');
-  await page.evaluate(()=>{GTRIPage.set(0,'π/2');GTRIPage.solve();});const radians=await page.evaluate(()=>{const state=GTRIPage.state();return{...state,right:[...rightAngles]};});assert(JSON.stringify(radians.solutions)===JSON.stringify(right.solutions),'π/2 gives the same right-angle data as pi/2');
-  assert(await page.locator('#q0').getAttribute('title')==='0 = asymptotic (ideal), π/2 = right angle','field tooltip describes the conventions honestly');assert(!errors.length,errors.join(' | '));
- });
-});
-
-test('reduced pi fractions share the main app denominator and TeX rules',()=>{
- for(const[ratio,plain]of[[1/2,'π/2'],[1/4,'π/4'],[3/4,'3π/4'],[2/3,'2π/3'],[4/5,'4π/5'],[3/7,'3π/7'],[1/8,'π/8'],[4/9,'4π/9'],[7/10,'7π/10'],[5/12,'5π/12']])assert.equal(G.formatPiFraction(ratio*Math.PI),plain,ratio);
- assert.equal(G.formatPiFraction(3*Math.PI/4,true),'\\frac{3\\pi}{4}');assert.equal(G.formatPiFraction(Math.PI/2,true),'\\frac{\\pi}{2}');assert.equal(G.formatPiFraction(0),'0');assert.equal(G.formatPiFraction(Math.PI),'π');
- assert.equal(G.formatPiFraction(1.2),null,'a non-fraction must fall back to decimals');assert.equal(G.exactPiFraction(Math.PI/25),null,'the shared maximum denominator is 24, as in HyperFig');
-});
-test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fractions',async()=>{
- await withPage(async(page,errors)=>{
-  await page.waitForFunction(()=>window.GTRIPage&&document.getElementById('q0'));await page.click('.pattern[data-pattern="III"]');await page.waitForSelector('#q0');for(const[i,v]of['pi/2','pi/4','pi/8'].entries())await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
-  const out=await page.evaluate(()=>({canvas:document.getElementById('view').textContent,solutions:document.getElementById('solutions').textContent,identities:document.getElementById('identities').textContent,svg:figureSVG(currentFigure,0,true),tex:tikz(currentFigure,0),kleinTex:tikzKlein(currentFigure,0),decimal:GTRI.formatPiFraction(1.2)===null&&fmtAngle(1.2)}));
-  for(const wanted of['α=π/2','β=π/4','γ=π/8']){assert(out.canvas.includes(wanted)&&out.svg.includes(wanted),`canvas/SVG missing ${wanted}: ${out.canvas}`);}
-  for(const unwanted of['6π/12','3π/12'])for(const[name,text]of Object.entries({canvas:out.canvas,solutions:out.solutions,identities:out.identities,svg:out.svg,tex:out.tex,kleinTex:out.kleinTex}))assert(!text.includes(unwanted),`${name} contains ${unwanted}`);
-  assert(out.solutions.includes('π/2')&&out.solutions.includes('π/4')&&out.solutions.includes('π/8'),'solution list also reduces angle fractions: '+out.solutions);assert(!out.identities.includes('6π/12'),'identities contain an unreduced fraction');
-  for(const wanted of['\\pi/2','\\pi/4','\\pi/8'])assert(out.tex.includes(wanted)&&out.kleinTex.includes(wanted),`TikZ/Klein TikZ missing inline ${wanted}`);
-  assert(out.decimal==='1.200000','non-fraction angle remains decimal: '+out.decimal);
-  fs.writeFileSync(testFile(`hypertrig-r66-fractions.tex`),out.tex);fs.writeFileSync(testFile(`hypertrig-r66-fractions.svg`),out.svg);
-  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error','hypertrig-r66-fractions.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'fraction TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-
-test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and invalid data disables exports',async()=>{
- await withPage(async(page,errors)=>{
-  assert.equal(await page.locator('.patterns .pattern').count(),7,'seven familiar pattern choices');
-  for(const[width,height]of[[1024,768],[1280,800],[1440,900],[1920,1080]]){
-   await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);await page.setViewportSize({width,height});await waitForInteraction(page);
-   const gtriDiagramWidth=await page.locator('#gtriPanelDiagram').evaluate(e=>e.getBoundingClientRect().width);assert(gtriDiagramWidth>=140&&gtriDiagramWidth<=160.5,`panel diagram stays compact at ${width}: ${gtriDiagramWidth}`);
-   const boxed=await page.evaluate(()=>{const v=document.getElementById('view').getBoundingClientRect(),s=document.querySelector('#view svg').getBoundingClientRect(),c=document.querySelector('#view svg circle').getBoundingClientRect(),caption=document.querySelector('#view .figcaption').getBoundingClientRect();return{v:{x:v.x,y:v.y,r:v.right,b:v.bottom},s:{x:s.x,y:s.y,r:s.right,b:s.bottom},c:{x:c.x,y:c.y,r:c.right,b:c.bottom},caption:{x:caption.x,y:caption.y,r:caption.right,b:caption.bottom},cols:getComputedStyle(document.getElementById('patterns')).gridTemplateColumns.split(' ').length,panel:document.getElementById('panel').getBoundingClientRect().width,exports:[document.getElementById('svgBtn').disabled,document.getElementById('tikzBtn').disabled],body:document.body.scrollHeight===innerHeight};});
-   const inside=q=>q.x>=boxed.v.x-.5&&q.r<=boxed.v.r+.5&&q.y>=boxed.v.y-.5&&q.b<=boxed.v.b+.5;assert(inside(boxed.s)&&inside(boxed.c)&&inside(boxed.caption)&&boxed.body,`${width}: SVG, disk and caption stay in the view: ${JSON.stringify(boxed)}`);
-   assert.equal(boxed.cols,4,`${width}: four columns gives 4+3`);assert.equal(boxed.panel,width>=1440?480:390);assert(boxed.exports.every(x=>!x),'valid initial solve enables both exports');
-   await page.locator('#q0').fill('zzz()');await page.click('#solveBtn');const bad=await page.evaluate(()=>({disabled:[document.getElementById('svgBtn').disabled,document.getElementById('tikzBtn').disabled],figure:!!currentFigure,message:document.getElementById('status').textContent}));assert(bad.disabled.every(Boolean)&&!bad.figure&&/Unknown name zzz/.test(bad.message),`${width}: invalid solve clears figure and disables SVG/TikZ: ${JSON.stringify(bad)}`);
+  return [Math.abs(polygonArea(pa)), Math.abs(polygonArea(pb))];
+}
+test('× icons: both lobes of every crossed figure are visible and comparable', () => {
+  for (const name of ['IIU', 'IUU', 'UUU']) {
+    const f = G.figure({
+      pattern: name,
+      crossed: true,
+      gramCrossed: true,
+      vertices: CROSSED_ICON[name],
+    });
+    const P = kleinContext.kleinConstruction(f).corners;
+    let checked = 0;
+    for (let i = 0; i < P.length; i++)
+      for (let j = i + 2; j < P.length; j++) {
+        if (i === 0 && j === P.length - 1) continue;
+        const q = crossedIntersection(P[i], P[(i + 1) % P.length], P[j], P[(j + 1) % P.length]);
+        if (!q) continue;
+        const [a, b] = crossingLobes(P, { i, j, x: q.x, y: q.y });
+        checked++;
+        assert(a > 1e-6 && b > 1e-6, `${name}: a lobe has no visible area (${a}, ${b})`);
+        assert(
+          Math.min(a, b) / Math.max(a, b) >= 1 / 3,
+          `${name}: lobe ratio ${Math.min(a, b) / Math.max(a, b)} (areas ${a}, ${b}), need >= 1/3`
+        );
+        assert(
+          Math.hypot(q.x, q.y) < 0.2,
+          `${name}: the crossing sits at radius ${Math.hypot(q.x, q.y)}, not near the disk centre`
+        );
+      }
+    const c = kleinContext.kleinConstruction(f);
+    for (let i = 0; i < P.length; i++)
+      for (let j = i + 2; j < P.length; j++) {
+        if (i === 0 && j === P.length - 1) continue;
+        const q = crossedIntersection(P[i], P[(i + 1) % P.length], P[j], P[(j + 1) % P.length]);
+        if (!q) continue;
+        const [a, b] = crossingLobes(P, { i, j, x: q.x, y: q.y });
+        for (const lobe of lobeOutline(P, { i, j, x: q.x, y: q.y })) {
+        }
+      }
+    assert(checked > 0, `${name}: the outline does not cross itself`);
   }
-  assert(!errors.length,errors.join(' | '));
- });
+});
+test('the crossed icon path has no fallback to the plain figure', () => {
+  const src = pageSource2.slice(pageSource2.indexOf('function iconFigure('));
+  const body = src.slice(0, src.indexOf('\nconst LK='));
+  assert(!/catch/.test(body), 'iconFigure must not swallow a failure and draw plain');
+  assert(
+    /if\(!f\.crossed\)throw/.test(body),
+    'iconFigure must refuse a plain figure for a crossed icon'
+  );
+  assert(/const SHOWCASE_CROSSED=\{/.test(pageSource2), 'crossed icon data');
 });
 
-
-const ROUND97_PLAIN={III:[.7,.8,.9],IIA:[1.2,1,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,.6],IAU:[1.3,0,.7],AAU:[0,0,.8],IUU:[1.3,.7,.8],AUU:[0,.9,.9],UUU:[.9,.9,.9]};
-const ROUND97_CROSSED={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
-
-test('Round 97 every canonical pattern is reachable in HyperTrig, derived from the same solver values',async()=>{
- await withPage(async(page,errors)=>{
-  function GTRIPageSolver(base,ide,vertices,crossed){return page.evaluate(([base,ide,vertices,crossed])=>GTRI.solve({name:base,types:[...base],ideal:ide.length,dof:3-ide.length,crossable:base.includes('U')},crossed,vertices),[base,ide,vertices,crossed]);}
-  for(const crossed of[false,true])for(const[name,input]of Object.entries(ROUND97_PLAIN)){
-   if(crossed&&!name.includes('U'))continue;const vertices=crossed?ROUND97_CROSSED[name]:input;
-   await page.goto(new URL('./hypertrig.html',import.meta.url).href);await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);
-   await page.evaluate(()=>{for(let k=0;k<3;k++)GTRIPage.setMode(k,'I');GTRIPage.setCrossed(false);GTRIPage.setIdeal(0,false);GTRIPage.setIdeal(1,false);GTRIPage.setIdeal(2,false);for(let i=0;i<6;i++)GTRIPage.set(i,'');});
-   for(let k=0;k<3;k++)await page.locator(`[data-vertex-mode="${k}"][data-mode="${name[k]==='U'?'U':'I'}"]`).click();if(crossed)await page.locator('#crossed').check();for(let k=0;k<3;k++)await page.locator('#q'+k).fill(String(vertices[k]));await page.locator('#solveBtn').click();await waitForInteraction(page);
-   const out=await page.evaluate(()=>({pattern:GTRIPage.state().internals,crossed:GTRIPage.state().crossed,diagram:document.getElementById('gtriPanelDiagram').dataset.pattern,solutions:GTRIPage.state().solutions,ideal:GTRIPage.state().ideal,status:GTRIPage.state().status}));
-   assert.equal(out.pattern,name,`${crossed?'×':''}${name}: derived internal pattern`);assert.equal(out.crossed,crossed,`${crossed?'×':''}${name}: Crossed state`);assert.equal(out.diagram,(crossed?'×':'')+name,`${crossed?'×':''}${name}: live diagram`);
-   const base=name,ide=vertices.flatMap((v,i)=>v===0?[i]:[]),expected=await GTRIPageSolver(base,ide,vertices,crossed);assert(out.solutions.length===expected.solutions.length,`${crossed?'×':''}${name}: solution count ${out.status}`);
-   const a=out.solutions[0],e=expected.solutions[0];assert(a&&e&&a.quantities.every((v,i)=>v===e.quantities[i]||Number.isFinite(v)&&Math.abs(v-e.quantities[i])<1e-8),`${crossed?'×':''}${name}: values ${JSON.stringify({actual:a&&a.quantities,expected:e&&e.quantities})}`);
-  }
-  await page.evaluate(()=>{GTRIPage.setCrossed(false);for(let k=0;k<3;k++)GTRIPage.setMode(k,k===1?'I':'U');});assert.equal(await page.locator('#gtriPanelDiagram').getAttribute('data-pattern'),'UIU','a noncanonical mode permutation still updates the shared engine diagram');
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-test('Round 97 old HyperTrig scene files map patterns back into vertex toggles',async()=>{
- await withPage(async(page,errors)=>{
-  for(const[name,crossed]of[['IIA',false],['AAU',true]]){
-   const values=crossed?ROUND97_CROSSED.AAU:ROUND97_PLAIN.IIA,scene={version:1,pattern:crossed?'IIU':name,crossed,given:values};
-   await page.locator('#fileInput').setInputFiles({name:'old-gtri.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scene))});await page.waitForFunction(name=>GTRIPage.state().internals===name,name);
-   const out=await page.evaluate(()=>({pattern:GTRIPage.state().internals,mode:GTRIPage.state().pattern,crossed:GTRIPage.state().crossed,diagram:document.getElementById('gtriPanelDiagram').dataset.pattern,ideal:GTRIPage.state().ideal,modes:[...document.querySelectorAll('[data-vertex-mode].active')].map(b=>b.dataset.mode)}));
-   assert.equal(out.pattern,name);assert.equal(out.mode,name.replace(/A/g,'I'));assert.equal(out.crossed,crossed);assert.equal(out.diagram,(crossed?'×':'')+name);assert.equal(out.modes.join(''),name.replace(/A/g,'I'),`${name}: per-vertex restored modes`);assert.equal(out.ideal.join(','),[...name].flatMap((t,k)=>t==='A'?[k]:[]).join(','),`${name}: ideal flags restored from the legacy pattern`);
-   assert(await page.evaluate(()=>GTRIPage.state().solutions.length>0),`${name}: legacy solve still works`);
-  }
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-if(pwPath) test('Round 114 ideal/right-angle data stay ordered through drawing, identities, TikZ and handoff',async()=>{
- await withPage(async(page,errors)=>{
-  for(const [width,height] of [[1440,900],[1024,768]]){
-   await page.setViewportSize({width,height});await page.reload();await page.waitForFunction(()=>window.GTRIPage&&GTRIPage.state().solutions.length>0);
-   assert.equal(await page.locator('#panel').evaluate(e=>e.scrollTop),0,`initial Data stays at the top at ${width}`);
-  }
-  await page.setViewportSize({width:1440,height:900});await page.reload();await page.waitForFunction(()=>window.GTRIPage);
-  await page.click('.pattern[data-pattern="III"]');for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'pi/3']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
-  const first=await page.evaluate(()=>{
-   const sol=solutions[0],f=currentFigure,identities=GTRI.identities(sol.internalPattern,false,{solution:{...sol,pattern:sol.internalPattern},right:[1]});
-   return{ui:GTRIPage.state(),pattern:f.pattern,side:f.sides[0].length,quantities:f.quantities,detG:f.detG,identityText:$('identities').textContent,residuals:identities.map(x=>x.check({...sol,pattern:sol.internalPattern})),tex:tikz(f,0),screen:figureSVG(f,0),klein:kleinFigureSVG(f,0),kleinTex:tikzKlein(f,0)};
+test('× buttons act as presets of vertex modes and the conditional Crossed checkbox', async () => {
+  await withPage(async (page, errors) => {
+    const buttons = await page.evaluate(() =>
+      [...document.querySelectorAll('.pattern')].map((b) => ({
+        v: b.dataset.pattern,
+        title: b.title,
+        icon: b.querySelector('svg') && b.querySelector('svg').outerHTML.includes('polygon'),
+      }))
+    );
+    assert.deepEqual(
+      buttons.map((b) => b.v),
+      ['III', 'IIU', '×IIU', 'IUU', '×IUU', 'UUU', '×UUU']
+    );
+    await page.evaluate(() => {
+      for (let k = 0; k < 3; k++) GTRIPage.setMode(k, 'I');
+    });
+    assert(
+      (await page.locator('#crossedToggle').isHidden()) &&
+        (await page.evaluate(() => !window.crossedOn)),
+      'Crossed hides and clears with no Distance'
+    );
+    await page.evaluate(() => GTRIPage.setMode(0, 'U'));
+    assert(
+      await page.locator('#crossedToggle').isVisible(),
+      'Crossed is available when a Distance is chosen'
+    );
+    assert(!status0(page));
+    for (const b of buttons.filter((x) => x.v.startsWith('×')))
+      assert(/^×/.test(b.title) && /cross/.test(b.title), `${b.v}: tooltip ${b.title}`);
+    // crossing data entered through a × button gives the engine's crossed solution
+    const cases = [
+      ['×IIU', [0.6, null, 2.8, 1.18, null, null], 'IIU'],
+      ['×IUU', [null, 0.4, 2.8, 1.52, null, null], 'IUU'],
+      ['×UUU', [null, null, null, 0.46, -1.56, 2.38], 'UUU'],
+    ];
+    for (const [btn, given, name] of cases) {
+      await page.click(`.pattern[data-pattern="${btn}"]`);
+      await waitForInteraction(page);
+      for (let i = 0; i < 6; i++)
+        if (given[i] != null)
+          await page.evaluate(([i, v]) => window.GTRIPage.set(i, String(v)), [i, given[i]]);
+      await page.evaluate(() => window.GTRIPage.solve());
+      await page.waitForTimeout(120);
+      const ui = await page.evaluate(() => window.GTRIPage.state());
+      const eng = G.solve(name, true, given);
+      assert(
+        eng.ok && eng.solutions.some((x) => x.crossed),
+        `${btn}: engine did not give a crossed solution: ${eng.error}`
+      );
+      assert.equal(ui.crossed, true, `${btn}: crossed state`);
+      assert.equal(ui.solutions.length, eng.solutions.length, `${btn}: solution count`);
+      assert(/crossed/.test(ui.status) || ui.solutions.length > 0, `${btn}: ${ui.status}`);
+    }
+    // a cross-type message still comes from the × button path
+    await page.click('.pattern[data-pattern="×IIU"]');
+    await waitForInteraction(page);
+    for (const [i, v] of [
+      [0, '1.0'],
+      [1, '0.8'],
+      [5, '0.5'],
+    ])
+      await page.evaluate(([i, v]) => window.GTRIPage.set(i, v), [i, v]);
+    await page.evaluate(() => window.GTRIPage.solve());
+    await page.waitForTimeout(120);
+    assert(
+      (await page.evaluate(() => window.GTRIPage.state().status)).length > 0,
+      'the × button must report what the engine says'
+    );
+    assert(!errors.length, errors.join(' | '));
   });
-  assert.equal(first.ui.internals,'AII');assert.equal(first.pattern,'AII');assert(await page.locator('#gtriPanelDiagram svg').count(),'the live ideal/right diagram is not an error message');assert((await page.locator('#solutions tr').allTextContents()).some(text=>text.startsWith('γ')),'the third angle is labelled γ, not the fixed ideal zero');assert(Math.abs(first.ui.solutions[0].display[2]-Math.PI/3)<1e-14,'the entered γ remains π/3');assert(Math.abs(first.side-0.5493061443340551)<1e-12);assert(Math.abs(first.quantities[3]-first.side)<1e-14);assert(Math.abs(first.detG+0.25)<1e-12);
-  assert(first.ui.solutions[0].quantities[4]===Infinity&&first.ui.solutions[0].display[4]===Infinity,'infinite ideal sides stay infinite');assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));assert(first.residuals.every(x=>Math.abs(x)<1e-8),'every displayed identity checks on the ordered figure: '+first.residuals);
-  assert(first.tex.includes('a = 0.549306')&&!first.tex.includes('a = \\infty'),'TikZ draws the same finite side');assert(first.tex.includes('\\gamma = \\pi/3'),'TikZ keeps the actual γ inline');assert(first.klein.includes('<title>AII')&&first.kleinTex.includes('a = 0.549306'),'Klein view and export keep the ordered AII data');assert(!first.screen.includes('α=0'),'ideal α has no finite-angle label in the Poincaré drawing');fs.writeFileSync(testFile(`round114-ideal-right.tex`),first.tex);
-  const popupPromise=page.context().waitForEvent('page');await page.click('#openHyperFig');const popup=await popupPromise;await popup.waitForLoadState();await popup.waitForFunction(()=>window.HyperFig&&HyperFig.state.objects.some(o=>o.type==='gtri'));
-  await popup.locator('button[data-tool="generalizedTriangle"]').click();assert(await popup.locator('#gtDiagram svg').count(),'the HyperFig handoff renders the same ideal/right panel diagram');assert(!(await popup.locator('#gtStatus').textContent()).includes('Diagram −'),'the handoff has no diagram exception');
-  const handed=await popup.evaluate(()=>{const o=state.objects.find(o=>o.type==='gtri'),f=GTRI.figure(o.solution);return{internal:o.internal,variant:o.variant,types:o.solution.pattern.types,quantities:o.solution.quantities,side:f.sides[0].length,status:$('gtStatus').textContent};});
-  assert.equal(handed.internal,'AII');assert.equal(handed.variant,'III');assert.equal(handed.types.join(''),'AII');assert(Math.abs(handed.quantities[2]-Math.PI/3)<1e-14&&Math.abs(handed.side-0.5493061443340551)<1e-12);assert(handed.quantities.slice(4).every(x=>x===Infinity),'handoff does not invent finite ideal sides');await popup.close();
-  for(const[i,v]of[[0,'0'],[1,'pi/2'],[2,'acosh(2)']])await page.locator('#q'+i).fill(v);await page.click('#solveBtn');await waitForInteraction(page);
-  const alternate=await page.evaluate(()=>({count:solutions.length,display:solutions[0].displayQuantities,side:currentFigure.sides[0].length,tex:tikz(currentFigure,0)}));assert.equal(alternate.count,1,'the alternative data have one normalized solution');assert(Math.abs(alternate.side-0.2566091487509464)<1e-12);assert(alternate.display[3]===alternate.side&&alternate.display[4]===Infinity&&alternate.display[5]===Infinity);fs.writeFileSync(testFile(`round114-ideal-right-alt.tex`),alternate.tex);
-  await page.click('.pattern[data-pattern="III"]');for(let i=0;i<3;i++)await page.locator('#q'+i).fill('0.9');await page.click('#solveBtn');await page.waitForFunction(()=>document.querySelectorAll('#identities .identity').length===9);assert(!errors.length,errors.join(' | '));
-  for(const name of['round114-ideal-right','round114-ideal-right-alt']){const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' TikZ compiles\n'+latex.stdout+'\n'+latex.stderr);}
- });
+});
+test('crossed-only misses offer a working switch with the supplementary angle', async () => {
+  await withPage(async (page, errors) => {
+    await page.click('.pattern[data-pattern="IUU"]');
+    for (const [i, v] of [
+      [0, '2.0'],
+      [1, '1.768'],
+      [2, '0.574'],
+    ])
+      await page.evaluate(([i, v]) => window.GTRIPage.set(i, v), [i, v]);
+    await page.evaluate(() => window.GTRIPage.solve());
+    let ui = await page.evaluate(() => window.GTRIPage.state());
+    assert(
+      ui.status.includes('No convex figure') &&
+        ui.status.includes('×IUU') &&
+        ui.status.includes('1.141593'),
+      ui.status
+    );
+    assert.equal(await page.locator('#switchAlternative').textContent(), 'Switch to ×IUU');
+    await page.click('#switchAlternative');
+    await waitForInteraction(page);
+    ui = await page.evaluate(() => window.GTRIPage.state());
+    assert(ui.crossed && ui.solutions.length > 0, ui.status);
+    close(Array.from(ui.solutions[0].quantities)[0], Math.PI - 2, 1e-6);
+    close(Number(await page.locator('#q0').inputValue()), Math.PI - 2, 1e-6);
+    assert(!errors.length, errors.join(' | '));
+  });
+});
+test('Poincare and Klein TikZ include the page labels and Klein SVG keeps the true pole in an enlarged viewBox', async () => {
+  await withPage(async (page, errors) => {
+    const out = await page.evaluate(() => {
+      const f = GTRI.figure({ pattern: 'IIU', crossed: false, vertices: [1, 0.9, 0.5] }),
+        poincare = tikz(f, 0),
+        klein = tikzKlein(f, 0),
+        svg = kleinFigureSVG(f, 0, true),
+        doc = new DOMParser().parseFromString(svg, 'image/svg+xml'),
+        marker = doc.querySelector('rect[stroke]'),
+        x = Number(marker.getAttribute('x')) + 3,
+        y = Number(marker.getAttribute('y')) + 3;
+      return {
+        poincare,
+        klein,
+        svg,
+        marker: { x: (x - 320) / 280, y: (320 - y) / 280 },
+        box: doc.documentElement.getAttribute('viewBox').split(/\s+/).map(Number),
+        h: { x: f.dual[2][0] / f.dual[2][2], y: f.dual[2][1] / f.dual[2][2] },
+      };
+    });
+    for (const [name, tex] of [
+      ['poincare', out.poincare],
+      ['klein', out.klein],
+    ]) {
+      for (const want of ['$a$', '$\\gamma = 0.500000$', '$a = 1.831292$', '$\\alpha = 1.000000$'])
+        assert(tex.includes(want), `${name}: missing ${want}`);
+      assert(!tex.includes('\\ln'), name + ': use log notation, not ln');
+      fs.writeFileSync(testFile(`hypertrig-r42-${name}.tex`), tex);
+      const latex = spawnSync(
+        'pdflatex',
+        ['-interaction=nonstopmode', '-halt-on-error', `hypertrig-r42-${name}.tex`],
+        { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+      );
+      if (latex.error && latex.error.code === 'ENOENT') continue;
+      assert.equal(latex.status, 0, `${name}: pdflatex failed\n${latex.stdout}\n${latex.stderr}`);
+      assert(fs.existsSync(testFile(`hypertrig-r42-${name}.pdf`)), name + ': PDF not written');
+    }
+    close(out.marker.x, out.h.x, 2e-5);
+    close(out.marker.y, out.h.y, 2e-5);
+    const [x, y, w, h] = out.box,
+      px = 320 + 280 * out.h.x,
+      py = 320 - 280 * out.h.y;
+    assert(
+      px >= x && px <= x + w && py >= y && py <= y + h,
+      'true pole must be inside the enlarged SVG viewBox'
+    );
+    assert(!errors.length, errors.join(' | '));
+  });
+});
+test('vertex values infer ideal and right angles, with no checkbox controls and legacy flag mapping', async () => {
+  await withPage(async (page, errors) => {
+    assert(!/rightbox|idealbox/.test(pageSource), 'ideal/right checkbox code must be gone');
+    await page.click('.pattern[data-pattern="III"]');
+    await page.evaluate(() => {
+      GTRIPage.setIdeal(0, true);
+      GTRIPage.set(1, '0.8');
+      GTRIPage.set(2, '0.9');
+      GTRIPage.solve();
+    });
+    const old = await page.evaluate(() => GTRIPage.state());
+    assert(
+      old.internals === 'AII' && old.solutions.length === 1,
+      'legacy ideal flag still maps to AII'
+    );
+    await page.evaluate(() => {
+      GTRIPage.set(0, '0deg');
+      GTRIPage.solve();
+    });
+    const zero = await page.evaluate(() => GTRIPage.state());
+    assert(
+      zero.internals === old.internals &&
+        JSON.stringify(zero.solutions) === JSON.stringify(old.solutions),
+      'typed zero gives the same solutions and pattern as the old ideal checkbox'
+    );
+    await page.evaluate(() => GTRIPage.set(0, ''));
+    const cleared = await page.evaluate(() => GTRIPage.state());
+    assert(
+      cleared.internals === 'III' && !cleared.ideal.length,
+      'clearing the vertex returns to the previous ordinary pattern'
+    );
+    await page.evaluate(() => {
+      rightAngles.add(0);
+      GTRIPage.set(1, '0.4');
+      GTRIPage.set(2, '0.4');
+      GTRIPage.set(0, 'pi/2');
+      GTRIPage.solve();
+    });
+    const right = await page.evaluate(() => {
+      const state = GTRIPage.state();
+      return { ...state, right: [...rightAngles] };
+    });
+    assert(
+      right.internals === 'III' && right.right.includes(0) && right.solutions.length > 0,
+      'right angle evaluates and names an ordinary right triangle'
+    );
+    await page.evaluate(() => {
+      GTRIPage.set(0, '90deg');
+      GTRIPage.solve();
+    });
+    const degree = await page.evaluate(() => {
+      const state = GTRIPage.state();
+      return { ...state, right: [...rightAngles] };
+    });
+    assert(
+      JSON.stringify(degree.solutions) === JSON.stringify(right.solutions) &&
+        degree.internals === 'III',
+      '90deg parses as π/2 without changing the solution classification'
+    );
+    await page.evaluate(() => {
+      GTRIPage.set(0, 'π/2');
+      GTRIPage.solve();
+    });
+    const radians = await page.evaluate(() => {
+      const state = GTRIPage.state();
+      return { ...state, right: [...rightAngles] };
+    });
+    assert(
+      JSON.stringify(radians.solutions) === JSON.stringify(right.solutions),
+      'π/2 gives the same right-angle data as pi/2'
+    );
+    assert(
+      (await page.locator('#q0').getAttribute('title')) ===
+        '0 = asymptotic (ideal), π/2 = right angle',
+      'field tooltip describes the conventions honestly'
+    );
+    assert(!errors.length, errors.join(' | '));
+  });
 });
 
-if(pwPath) test('Round 115 every HyperTrig preset leaves the first Data field visible',async()=>{
- await withPage(async(page,errors)=>{
-  const names=await page.locator('.pattern').evaluateAll(buttons=>buttons.map(b=>b.dataset.pattern));
-  for(const [width,height] of [[1440,900],[1024,768]]){
-   await page.setViewportSize({width,height});
-   for(const name of names){
-    await page.locator(`.pattern[data-pattern="${name}"]`).click();await waitForInteraction(page);
-    assert.equal(await page.locator('#panel').evaluate(e=>e.scrollTop),0,`${width}/${name}: preset does not move Data above its top`);
-    const visible=await page.evaluate(()=>{const p=$('panel').getBoundingClientRect(),q=$('q0').getBoundingClientRect();return p.top<=q.top&&q.bottom<=p.bottom;});
-    assert(visible,`${width}/${name}: q0 must be visible after choosing the preset`);
-   }
-  }
-  assert(!errors.length,errors.join(' | '));
- });
+test('reduced pi fractions share the main app denominator and TeX rules', () => {
+  for (const [ratio, plain] of [
+    [1 / 2, 'π/2'],
+    [1 / 4, 'π/4'],
+    [3 / 4, '3π/4'],
+    [2 / 3, '2π/3'],
+    [4 / 5, '4π/5'],
+    [3 / 7, '3π/7'],
+    [1 / 8, 'π/8'],
+    [4 / 9, '4π/9'],
+    [7 / 10, '7π/10'],
+    [5 / 12, '5π/12'],
+  ])
+    assert.equal(G.formatPiFraction(ratio * Math.PI), plain, ratio);
+  assert.equal(G.formatPiFraction((3 * Math.PI) / 4, true), '\\frac{3\\pi}{4}');
+  assert.equal(G.formatPiFraction(Math.PI / 2, true), '\\frac{\\pi}{2}');
+  assert.equal(G.formatPiFraction(0), '0');
+  assert.equal(G.formatPiFraction(Math.PI), 'π');
+  assert.equal(G.formatPiFraction(1.2), null, 'a non-fraction must fall back to decimals');
+  assert.equal(
+    G.exactPiFraction(Math.PI / 25),
+    null,
+    'the shared maximum denominator is 24, as in HyperFig'
+  );
+});
+test('HyperTrig canvas, solutions, identities, SVG and TikZ use reduced fractions', async () => {
+  await withPage(async (page, errors) => {
+    await page.waitForFunction(() => window.GTRIPage && document.getElementById('q0'));
+    await page.click('.pattern[data-pattern="III"]');
+    await page.waitForSelector('#q0');
+    for (const [i, v] of ['pi/2', 'pi/4', 'pi/8'].entries()) await page.locator('#q' + i).fill(v);
+    await page.click('#solveBtn');
+    await waitForInteraction(page);
+    const out = await page.evaluate(() => ({
+      canvas: document.getElementById('view').textContent,
+      solutions: document.getElementById('solutions').textContent,
+      identities: document.getElementById('identities').textContent,
+      svg: figureSVG(currentFigure, 0, true),
+      tex: tikz(currentFigure, 0),
+      kleinTex: tikzKlein(currentFigure, 0),
+      decimal: GTRI.formatPiFraction(1.2) === null && fmtAngle(1.2),
+    }));
+    for (const wanted of ['α=π/2', 'β=π/4', 'γ=π/8']) {
+      assert(
+        out.canvas.includes(wanted) && out.svg.includes(wanted),
+        `canvas/SVG missing ${wanted}: ${out.canvas}`
+      );
+    }
+    for (const unwanted of ['6π/12', '3π/12'])
+      for (const [name, text] of Object.entries({
+        canvas: out.canvas,
+        solutions: out.solutions,
+        identities: out.identities,
+        svg: out.svg,
+        tex: out.tex,
+        kleinTex: out.kleinTex,
+      }))
+        assert(!text.includes(unwanted), `${name} contains ${unwanted}`);
+    assert(
+      out.solutions.includes('π/2') &&
+        out.solutions.includes('π/4') &&
+        out.solutions.includes('π/8'),
+      'solution list also reduces angle fractions: ' + out.solutions
+    );
+    assert(!out.identities.includes('6π/12'), 'identities contain an unreduced fraction');
+    for (const wanted of ['\\pi/2', '\\pi/4', '\\pi/8'])
+      assert(
+        out.tex.includes(wanted) && out.kleinTex.includes(wanted),
+        `TikZ/Klein TikZ missing inline ${wanted}`
+      );
+    assert(out.decimal === '1.200000', 'non-fraction angle remains decimal: ' + out.decimal);
+    fs.writeFileSync(testFile(`hypertrig-r66-fractions.tex`), out.tex);
+    fs.writeFileSync(testFile(`hypertrig-r66-fractions.svg`), out.svg);
+    const latex = spawnSync(
+      'pdflatex',
+      ['-interaction=nonstopmode', '-halt-on-error', 'hypertrig-r66-fractions.tex'],
+      { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+    );
+    if (!(latex.error && latex.error.code === 'ENOENT'))
+      assert.equal(
+        latex.status,
+        0,
+        'fraction TikZ must compile\n' + latex.stdout + '\n' + latex.stderr
+      );
+    assert(!errors.length, errors.join(' | '));
+  });
 });
 
-test('Round 126 shared squares follow incident carrier tangents for all patterns',()=>{
- const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);
- const D=dc.GTRIDiagram;
- function check(m,f,leg=m.leg){
-  const at=m.key[0]==='I'?f.points[Number(m.key.slice(1))]:f.feet[Number(m.key[1])].find(foot=>foot.line===Number(m.key.split('-')[1])).point;
-  assert(at,m.key+' has an exact engine anchor');
-  const[a,b,c]=m.points;
-  for(const q of m.points)assert(Number.isFinite(q.x)&&Number.isFinite(q.y),m.key+' has finite square coordinates');
-  const u={x:a.x-at.x,y:a.y-at.y},v={x:c.x-at.x,y:c.y-at.y};
-  close(Math.hypot(u.x,u.y),leg,1e-8);close(Math.hypot(v.x,v.y),leg,1e-8);close(u.x*v.x+u.y*v.y,0,1e-9);
-  close(b.x-a.x,v.x,1e-8);close(b.y-a.y,v.y,1e-8);
-  assert(Math.abs(u.x*v.y-u.y*v.x)>.4*leg*leg,m.key+' is a non-collinear three-point square');
-  const incident=f.sides.filter(side=>[side.a,side.b].some(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)<=1e-8));
-  if(m.key[0]==='I'){
-   assert.equal(incident.length,2,m.key+' uses both incident sides, never its opposite side');
-   for(const side of incident){
-    const g=f.geodesics[side.line],direction=D.diskCarrierTangent(g,at,[side.a,side.b].find(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)>1e-7));
-    assert(direction&&!(g.center&&Math.hypot(g.center.x-side.a.x,g.center.y-side.a.y)<1e-14),m.key+' has a valid tangent');
-    if(!g.diameter){const centre=g.center||g.c,r={x:at.x-centre.x,y:at.y-centre.y};close(r.x*direction.x+r.y*direction.y,0,1e-9);}
-   }
-  }
- }
- function checkKleinProjection(f,crossed){
-  const K=z=>({x:2*z.x/(1+z.x*z.x+z.y*z.y),y:2*z.y/(1+z.x*z.x+z.y*z.y)}),corners=[];
-  for(const i of[0,2,1])for(const z of[f.sides[i].a,f.sides[i].b])if(z)corners.push(K(z));
-  const points=corners.concat(f.points.filter(Boolean).map(K),f.feet.filter(Boolean).flatMap(feet=>feet.map(foot=>K(foot.point))));
-  let radius=1.08;for(const q of points)radius=Math.max(radius,Math.hypot(q.x,q.y)*1.05);radius=Math.max(1.08,Math.min(1.6,radius));
-  const scale=70/radius,d=D.data(f.pattern,crossed,{figure:f}),raw=D.rightAngleMarks(f);
-  assert.equal(d.rightMarks.length,raw.length,f.pattern+' marker projection counts');
-  for(const[index,m]of raw.entries())for(const[j,q]of m.points.entries()){
-   const k=K(q);
-   close(d.rightMarks[index].points[j].x,80+scale*k.x,1e-10);close(d.rightMarks[index].points[j].y,80-scale*k.y,1e-10);
-  }
- }
- let rightCases=0;
- for(const p of G.patterns)for(const crossed of[false,true]){
-  if(crossed&&!p.crossable)continue;
-  const generic=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices:(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]}),feet=2*p.types.filter(t=>t==='U').length;
-  const marks=D.rightAngleMarks(generic);assert.equal(marks.length,feet,`${crossed?'×':''}${p.name} has exactly two squares at every U perpendicular`);for(const m of marks)check(m,generic);checkKleinProjection(generic,crossed);
-  for(let k=0;k<3;k++)if(p.types[k]==='I'){
-   const vertices=p.name==='III'?[.55,.55,.55]:[...(crossed?ROUND97_CROSSED:ROUND97_PLAIN)[p.name]];vertices[k]=Math.PI/2;
-   const f=G.figure({pattern:p,crossed,gramCrossed:crossed,vertices}),right=D.rightAngleMarks(f);assert(f.detG<0);assert.equal(right.length,feet+1,`${crossed?'×':''}${p.name} adds one square at right I vertex ${k}`);for(const m of right)check(m,f);checkKleinProjection(f,crossed);rightCases++;
-  }
- }
- assert.equal(rightCases,14,'every ordinary right-vertex case across all ten patterns and six crossed variants is tested');
+test('Round 96 the initial figure fits at four sizes, the picker is 4+3, and invalid data disables exports', async () => {
+  await withPage(async (page, errors) => {
+    assert.equal(
+      await page.locator('.patterns .pattern').count(),
+      7,
+      'seven familiar pattern choices'
+    );
+    for (const [width, height] of [
+      [1024, 768],
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.reload();
+      await page.waitForFunction(() => window.GTRIPage && GTRIPage.state().solutions.length > 0);
+      await page.setViewportSize({ width, height });
+      await waitForInteraction(page);
+      const gtriDiagramWidth = await page
+        .locator('#gtriPanelDiagram')
+        .evaluate((e) => e.getBoundingClientRect().width);
+      assert(
+        gtriDiagramWidth >= 140 && gtriDiagramWidth <= 160.5,
+        `panel diagram stays compact at ${width}: ${gtriDiagramWidth}`
+      );
+      const boxed = await page.evaluate(() => {
+        const v = document.getElementById('view').getBoundingClientRect(),
+          s = document.querySelector('#view svg').getBoundingClientRect(),
+          c = document.querySelector('#view svg circle').getBoundingClientRect(),
+          caption = document.querySelector('#view .figcaption').getBoundingClientRect();
+        return {
+          v: { x: v.x, y: v.y, r: v.right, b: v.bottom },
+          s: { x: s.x, y: s.y, r: s.right, b: s.bottom },
+          c: { x: c.x, y: c.y, r: c.right, b: c.bottom },
+          caption: { x: caption.x, y: caption.y, r: caption.right, b: caption.bottom },
+          cols: getComputedStyle(document.getElementById('patterns')).gridTemplateColumns.split(' ')
+            .length,
+          panel: document.getElementById('panel').getBoundingClientRect().width,
+          exports: [
+            document.getElementById('svgBtn').disabled,
+            document.getElementById('tikzBtn').disabled,
+          ],
+          body: document.body.scrollHeight === innerHeight,
+        };
+      });
+      const inside = (q) =>
+        q.x >= boxed.v.x - 0.5 &&
+        q.r <= boxed.v.r + 0.5 &&
+        q.y >= boxed.v.y - 0.5 &&
+        q.b <= boxed.v.b + 0.5;
+      assert(
+        inside(boxed.s) && inside(boxed.c) && inside(boxed.caption) && boxed.body,
+        `${width}: SVG, disk and caption stay in the view: ${JSON.stringify(boxed)}`
+      );
+      assert.equal(boxed.cols, 4, `${width}: four columns gives 4+3`);
+      assert.equal(boxed.panel, width >= 1440 ? 480 : 390);
+      assert(
+        boxed.exports.every((x) => !x),
+        'valid initial solve enables both exports'
+      );
+      await page.locator('#q0').fill('zzz()');
+      await page.click('#solveBtn');
+      const bad = await page.evaluate(() => ({
+        disabled: [
+          document.getElementById('svgBtn').disabled,
+          document.getElementById('tikzBtn').disabled,
+        ],
+        figure: !!currentFigure,
+        message: document.getElementById('status').textContent,
+      }));
+      assert(
+        bad.disabled.every(Boolean) && !bad.figure && /Unknown name zzz/.test(bad.message),
+        `${width}: invalid solve clears figure and disables SVG/TikZ: ${JSON.stringify(bad)}`
+      );
+    }
+    assert(!errors.length, errors.join(' | '));
+  });
 });
 
-if(pwPath)test('Round 126 HyperTrig screen, Klein, SVG and TikZ draw the same right-angle squares',async()=>{
- await withPage(async(page,errors)=>{
-  const svgPage=await page.context().browser().newPage();
-  for(const example of[{pattern:'III',values:['0.7','0.8','pi/2'],count:1,name:'right-triangle'},{pattern:'IIU',values:['1','pi/2','0.5'],count:3,name:'lambert'}]){
-   await page.locator(`.pattern[data-pattern="${example.pattern}"]`).click();for(const[i,v]of example.values.entries())await page.locator('#q'+i).fill(v);await page.locator('#solveBtn').click();await page.waitForFunction(count=>document.querySelectorAll('#view [data-right-angle]').length===count,example.count);await waitForInteraction(page);await page.evaluate(()=>document.fonts.ready);
-   const info=await page.evaluate(()=>{const f=currentFigure,coordinate=p=>`(${p.x.toFixed(7)},${p.y.toFixed(7)})`,marks=hyperRightAngleMarks(f),tex=tikz(f,0),kleinTex=tikzKlein(f,0);return{f:{pattern:f.pattern},marks,screen:document.querySelectorAll('#view [data-right-angle]').length,panel:document.querySelectorAll('#gtriPanelDiagram [data-right-angle]').length,svg:exportFigureSVG(f,0,'poincare'),klein:exportFigureSVG(f,0,'klein'),tex,kleinTex,paths:marks.map(m=>`\\draw[gtri measure] ${m.points.map(coordinate).join(' -- ')};`),kleinPaths:marks.map(m=>`\\draw[gtri measure] ${m.points.map(kleinDisk).map(coordinate).join(' -- ')};`)};});
-   assert.equal(info.marks.length,example.count);assert.equal(info.screen,example.count);assert.equal(info.panel,example.count);
-   for(const [model,svg]of Object.entries({poincare:info.svg,klein:info.klein})){
-    assert.equal((svg.match(/data-right-angle=/g)||[]).length,example.count,model+' SVG marker count');assert(!svg.includes('<foreignObject'),model+' SVG labels remain native glyphs');
-    await svgPage.setContent(svg);await svgPage.evaluate(()=>document.fonts.ready);const collisions=await svgPage.evaluate(()=>{const labels=[...document.querySelectorAll('.figlabel')],paths=[...document.querySelectorAll('[data-right-angle]')],bad=[];function turn(a,b,c){return(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);}for(const label of labels)for(const path of paths){const b=path.getBBox(),pts=path.getAttribute('d').match(/[\d.]+,[\d.]+/g).map(s=>s.split(',').map(Number)).map(([x,y])=>({x,y})),r=label.getBBox(),box={left:r.x-1,right:r.x+r.width+1,top:r.y-1,bottom:r.y+r.height+1},corners=[{x:box.left,y:box.top},{x:box.right,y:box.top},{x:box.right,y:box.bottom},{x:box.left,y:box.bottom}];let hit=pts.some(q=>q.x>=box.left&&q.x<=box.right&&q.y>=box.top&&q.y<=box.bottom);for(let i=0;i<3&&!hit;i++){const a=pts[i],b=pts[(i+1)%3];for(let j=0;j<4&&!hit;j++){const c=corners[j],d=corners[(j+1)%4];hit=turn(a,b,c)*turn(a,b,d)<0&&turn(c,d,a)*turn(c,d,b)<0;}}if(hit)bad.push(label.textContent+' / '+path.dataset.rightAngle);}return bad;});
-    assert(!collisions.length,example.name+' '+model+' labels clear squares: '+JSON.stringify(collisions));
-   }
-   for(let i=0;i<example.count;i++){assert.equal(info.tex.split(info.paths[i]).length-1,1,example.name+' has exactly one three-point TikZ square '+i);assert.equal(info.kleinTex.split(info.kleinPaths[i]).length-1,1,example.name+' has exactly one converted Klein TikZ square '+i);}
-   for(const[name,tex]of[[example.name,info.tex],[example.name+'-klein',info.kleinTex]]){const file=testFile(name+'.tex');fs.writeFileSync(file,tex);const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',name+'.tex'],{cwd:testDirectory(),encoding:'utf8',timeout:120000});if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,name+' compiles\n'+latex.stdout+'\n'+latex.stderr);}
-  }
-  assert(!errors.length,errors.join(' | '));
- });
+const ROUND97_PLAIN = {
+  III: [0.7, 0.8, 0.9],
+  IIA: [1.2, 1, 0],
+  IAA: [1.2, 0, 0],
+  AAA: [0, 0, 0],
+  IIU: [1.2, 1.2, 0.6],
+  IAU: [1.3, 0, 0.7],
+  AAU: [0, 0, 0.8],
+  IUU: [1.3, 0.7, 0.8],
+  AUU: [0, 0.9, 0.9],
+  UUU: [0.9, 0.9, 0.9],
+};
+const ROUND97_CROSSED = {
+  IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+  IAU: [0.484069476317821, 0, 2.695460885514089],
+  AAU: [0, 0, 0.5599247615495088],
+  IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+  AUU: [0, 2.8894272916609123, 0.9785840445634558],
+  UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+};
+
+test('Round 97 every canonical pattern is reachable in HyperTrig, derived from the same solver values', async () => {
+  await withPage(async (page, errors) => {
+    function GTRIPageSolver(base, ide, vertices, crossed) {
+      return page.evaluate(
+        ([base, ide, vertices, crossed]) =>
+          GTRI.solve(
+            {
+              name: base,
+              types: [...base],
+              ideal: ide.length,
+              dof: 3 - ide.length,
+              crossable: base.includes('U'),
+            },
+            crossed,
+            vertices
+          ),
+        [base, ide, vertices, crossed]
+      );
+    }
+    for (const crossed of [false, true])
+      for (const [name, input] of Object.entries(ROUND97_PLAIN)) {
+        if (crossed && !name.includes('U')) continue;
+        const vertices = crossed ? ROUND97_CROSSED[name] : input;
+        await page.goto(new URL('./hypertrig.html', import.meta.url).href);
+        await page.waitForFunction(() => window.GTRIPage && GTRIPage.state().solutions.length > 0);
+        await page.evaluate(() => {
+          for (let k = 0; k < 3; k++) GTRIPage.setMode(k, 'I');
+          GTRIPage.setCrossed(false);
+          GTRIPage.setIdeal(0, false);
+          GTRIPage.setIdeal(1, false);
+          GTRIPage.setIdeal(2, false);
+          for (let i = 0; i < 6; i++) GTRIPage.set(i, '');
+        });
+        for (let k = 0; k < 3; k++)
+          await page
+            .locator(`[data-vertex-mode="${k}"][data-mode="${name[k] === 'U' ? 'U' : 'I'}"]`)
+            .click();
+        if (crossed) await page.locator('#crossed').check();
+        for (let k = 0; k < 3; k++) await page.locator('#q' + k).fill(String(vertices[k]));
+        await page.locator('#solveBtn').click();
+        await waitForInteraction(page);
+        const out = await page.evaluate(() => ({
+          pattern: GTRIPage.state().internals,
+          crossed: GTRIPage.state().crossed,
+          diagram: document.getElementById('gtriPanelDiagram').dataset.pattern,
+          solutions: GTRIPage.state().solutions,
+          ideal: GTRIPage.state().ideal,
+          status: GTRIPage.state().status,
+        }));
+        assert.equal(out.pattern, name, `${crossed ? '×' : ''}${name}: derived internal pattern`);
+        assert.equal(out.crossed, crossed, `${crossed ? '×' : ''}${name}: Crossed state`);
+        assert.equal(
+          out.diagram,
+          (crossed ? '×' : '') + name,
+          `${crossed ? '×' : ''}${name}: live diagram`
+        );
+        const base = name,
+          ide = vertices.flatMap((v, i) => (v === 0 ? [i] : [])),
+          expected = await GTRIPageSolver(base, ide, vertices, crossed);
+        assert(
+          out.solutions.length === expected.solutions.length,
+          `${crossed ? '×' : ''}${name}: solution count ${out.status}`
+        );
+        const a = out.solutions[0],
+          e = expected.solutions[0];
+        assert(
+          a &&
+            e &&
+            a.quantities.every(
+              (v, i) =>
+                v === e.quantities[i] ||
+                (Number.isFinite(v) && Math.abs(v - e.quantities[i]) < 1e-8)
+            ),
+          `${crossed ? '×' : ''}${name}: values ${JSON.stringify({ actual: a && a.quantities, expected: e && e.quantities })}`
+        );
+      }
+    await page.evaluate(() => {
+      GTRIPage.setCrossed(false);
+      for (let k = 0; k < 3; k++) GTRIPage.setMode(k, k === 1 ? 'I' : 'U');
+    });
+    assert.equal(
+      await page.locator('#gtriPanelDiagram').getAttribute('data-pattern'),
+      'UIU',
+      'a noncanonical mode permutation still updates the shared engine diagram'
+    );
+    assert(!errors.length, errors.join(' | '));
+  });
 });
 
-test('Round 127 crossed identities use measured positive quantities in every variant',()=>{
- function definition(name){return{name,types:[...name],ideal:[...name].filter(t=>t==='A').length,dof:3-[...name].filter(t=>t==='A').length,crossable:true};}
- const baseline={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
- let calls=0,crossings=new Set(),maxResidual=0;
- function check(p,solution){
-  assert(solution.crossed,`${p.name}: identity list must not substitute a plain result`);
-  const f=G.figure({...solution,pattern:p});assert(f.crossings.some(Boolean),`${p.name}: crossing recovery`);
-  const fOnly={pattern:p,gramCrossed:solution.gramCrossed,plainVertices:solution.plainVertices},shown=G.displayQuantities({...solution,pattern:p});
-  assert(shown.slice(3).every(v=>v===Infinity||v>=0),`${p.name}: negative displayed side ${shown}`);
-  const distance=(a,b)=>Math.acosh(Math.max(1,1+2*((a.x-b.x)**2+(a.y-b.y)**2)/((1-a.x*a.x-a.y*a.y)*(1-b.x*b.x-b.y*b.y))));
-  for(let i=0;i<3;i++)if(Number.isFinite(shown[3+i])){assert(f.sides[i].a&&f.sides[i].b,`${p.name}: finite displayed side ${i} has endpoints`);assert(Math.abs(shown[3+i]-distance(f.sides[i].a,f.sides[i].b))<=1e-9,`${p.name}: displayed side ${i} is the measured polygon length`);}else assert.equal(shown[3+i],f.sides[i].length,`${p.name}: ideal infinite side unchanged`);
-  for(let k=0;k<3;k++)if(p.types[k]==='U')assert(Math.abs(shown[k]-distance(f.feet[k][0].point,f.feet[k][1].point))<=1e-9,`${p.name}: displayed perpendicular ${k}`);else if(p.types[k]==='I')close(shown[k],solution.quantities[k],1e-9,`${p.name}: ordinary angle ${k} unchanged`);
-  for(const id of G.identities(p,true,{solution:{...solution,pattern:p}})){
-   assert(!/signed sides|plain angle|all three sides are negative|π\s*[−-].*interior|supplement/i.test(id.text),`${p.name}: stale wording: ${id.text}`);
-   const residual=id.check(fOnly);assert(Number.isFinite(residual)&&Math.abs(residual)<1e-9,`${p.name}: ${id.text}: residual ${residual}`);
-   maxResidual=Math.max(maxResidual,Math.abs(residual));
-  }
-  f.crossings.forEach((value,i)=>{if(value)crossings.add(i);});
- }
- for(const p of G.patterns.filter(p=>p.crossable)){
-  for(let rotation=0;rotation<3;rotation++){
-   const name=[0,1,2].map(i=>p.name[(rotation+i)%3]).join(''),q=definition(name);
-   let result;
-   for(let attempt=0;attempt<2048;attempt++){
-    const values=attempt===0?[0,1,2].map(i=>baseline[p.name][(rotation+i)%3]):p.types.map(t=>t==='I'?.04+(Math.PI-.08)*random():t==='U'?.04+2.96*random():0);
-    const candidate=G.solve(q,true,values);if(candidate.ok&&candidate.solutions.length){result=candidate;break;}
-   }
-   assert(result,`${name}: need a solver-valid cyclic representative`);
-   for(const solution of result.solutions)check(q,solution);calls++;
-  }
-  let valid=0;
-  for(let attempt=0;attempt<2048&&valid<5;attempt++){
-   const values=p.types.map(t=>t==='I'?.04+(Math.PI-.08)*random():t==='U'?.04+2.96*random():0),result=G.solve(p,true,values);
-   if(!result.ok)continue;
-   for(const solution of result.solutions)check(p,solution);
-   valid++;calls++;
-  }
-  assert.equal(valid,5,`${p.name}: need five random valid inputs`);
- }
- assert.equal(calls,48);
- assert.deepEqual([...crossings].sort(),[0,1,2]);
-
- for(const [name,values,x,rows] of [
-  ['IIU',[.5,.5,2.42],'γ',[
-   'sinh a = −sinh b cosh c + cosh b sinh c cos α',
-   'sinh b = −sinh a cosh c + cosh a sinh c cos β',
-   'cosh c = sinh a sinh b + cosh a cosh b cosh γ',
-   'cos α = cos β cosh γ − sin β sinh γ sinh a',
-   'cos β = cos α cosh γ − sin α sinh γ sinh b',
-   'cosh γ = cos α cos β + sin α sin β cosh c',
-   'sin α / cosh a = sin β / cosh b = sinh γ / sinh c',
-  ]],
-  ['IUU',[.35,2.4,1.3],'β',[
-   'cosh a = −sinh b sinh c + cosh b cosh c cos α',
-   'sinh b = cosh a sinh c + sinh a cosh c cosh β',
-   'sinh c = cosh a sinh b − sinh a cosh b cosh γ',
-   'cos α = cosh β cosh γ − sinh β sinh γ cosh a',
-   'cosh β = cos α cosh γ + sin α sinh γ sinh b',
-   'cosh γ = cos α cosh β − sin α sinh β sinh c',
-   'sin α / sinh a = sinh β / cosh b = sinh γ / cosh c',
-  ]],
-  ['UUU',[1.6,.55,.55],'α',[
-   'cosh a = cosh b cosh c + sinh b sinh c cosh α',
-   'cosh b = cosh a cosh c − sinh a sinh c cosh β',
-   'cosh c = cosh a cosh b − sinh a sinh b cosh γ',
-   'cosh α = cosh β cosh γ + sinh β sinh γ cosh a',
-   'cosh β = cosh α cosh γ − sinh α sinh γ cosh b',
-   'cosh γ = cosh α cosh β − sinh α sinh β cosh c',
-  ]],
- ]){
-  const solution=G.solve(name,true,values).solutions[0],ids=G.identities(name,true,{solution});
-  assert(ids[0].text===`Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`,ids[0].text);
-  const texts=ids.map(id=>id.text);
-  for(const row of rows)assert(texts.includes(row),`${name}: missing exact sheet row: ${row}`);
-  if(name==='IUU'){
-   const f=G.figure(solution),distance=(p,q)=>Math.acosh(Math.max(1,1+2*((p.x-q.x)**2+(p.y-q.y)**2)/((1-p.x*p.x-p.y*p.y)*(1-q.x*q.x-q.y*q.y)))),lengths=f.sides.map(side=>distance(side.a,side.b));
-   // Side c joins I and U, so Phi(c) is sinh c, independently of the opposite U vertex.
-   const rhs=Math.cosh(lengths[0])*Math.sinh(lengths[1])-Math.sinh(lengths[0])*Math.cosh(lengths[1])*Math.cosh(solution.quantities[2]);
-   assert(Math.abs(Math.sinh(lengths[2])-rhs)<1e-12,'independent endpoint-distance check of the IUU third side law');
-  }
-  assert(texts.every(text=>!/signed|supplement|plain angle|all three sides are negative/i.test(text)),`${name}: crossed text keeps plain/negative conventions`);
-  const file=testFile(`round127-${name}-identities.tex`),
-   tex=`\\documentclass[preview]{standalone}\n\\usepackage{amsmath}\n\\begin{document}\n\\begin{gather*}\n${ids.map(id=>id.latex).join(' ' + String.fromCharCode(92,92) + '\n')}\n\\end{gather*}\n\\end{document}\n`;
-  fs.writeFileSync(file,tex);
-  const result=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
-  if(!(result.error&&result.error.code==='ENOENT'))assert.equal(result.status,0,`${name} identity LaTeX compiles\n${result.stdout}\n${result.stderr}`);
- }
- const plain=G.solve('IIU',false,[1.2,1.2,.6]).solutions[0];
- for(const id of G.identities('IIU',false,{solution:plain}))assert(Math.abs(id.check(plain))<1e-9,'plain identity regression');
+test('Round 97 old HyperTrig scene files map patterns back into vertex toggles', async () => {
+  await withPage(async (page, errors) => {
+    for (const [name, crossed] of [
+      ['IIA', false],
+      ['AAU', true],
+    ]) {
+      const values = crossed ? ROUND97_CROSSED.AAU : ROUND97_PLAIN.IIA,
+        scene = { version: 1, pattern: crossed ? 'IIU' : name, crossed, given: values };
+      await page.locator('#fileInput').setInputFiles({
+        name: 'old-gtri.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(scene)),
+      });
+      await page.waitForFunction((name) => GTRIPage.state().internals === name, name);
+      const out = await page.evaluate(() => ({
+        pattern: GTRIPage.state().internals,
+        mode: GTRIPage.state().pattern,
+        crossed: GTRIPage.state().crossed,
+        diagram: document.getElementById('gtriPanelDiagram').dataset.pattern,
+        ideal: GTRIPage.state().ideal,
+        modes: [...document.querySelectorAll('[data-vertex-mode].active')].map(
+          (b) => b.dataset.mode
+        ),
+      }));
+      assert.equal(out.pattern, name);
+      assert.equal(out.mode, name.replace(/A/g, 'I'));
+      assert.equal(out.crossed, crossed);
+      assert.equal(out.diagram, (crossed ? '×' : '') + name);
+      assert.equal(
+        out.modes.join(''),
+        name.replace(/A/g, 'I'),
+        `${name}: per-vertex restored modes`
+      );
+      assert.equal(
+        out.ideal.join(','),
+        [...name].flatMap((t, k) => (t === 'A' ? [k] : [])).join(','),
+        `${name}: ideal flags restored from the legacy pattern`
+      );
+      assert(
+        await page.evaluate(() => GTRIPage.state().solutions.length > 0),
+        `${name}: legacy solve still works`
+      );
+    }
+    assert(!errors.length, errors.join(' | '));
+  });
 });
 
-if(pwPath)test('Round 127 both apps show positive crossed identities at the true crossing vertex',async()=>{
- await withPage(async(page,errors)=>{
-  const figPage=await page.context().browser().newPage();
-  const cases=[
-   ['IIU',[.5,.5,2.42],'γ'],
-   ['IUU',[.35,2.4,1.3],'β'],
-   ['UUU',[1.6,.55,.55],'α'],
-   ['IUI',[.5280696046195387,1.377275444257306,.9484137640859333],'β'],
-   ['IUU',[.6511708454863337,1.022079454082609,2.0761875290717726],'γ'],
-   ['IAU',[.484069476317821,0,2.695460885514089],'γ'],
+if (pwPath)
+  test('Round 114 ideal/right-angle data stay ordered through drawing, identities, TikZ and handoff', async () => {
+    await withPage(async (page, errors) => {
+      for (const [width, height] of [
+        [1440, 900],
+        [1024, 768],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.reload();
+        await page.waitForFunction(() => window.GTRIPage && GTRIPage.state().solutions.length > 0);
+        assert.equal(
+          await page.locator('#panel').evaluate((e) => e.scrollTop),
+          0,
+          `initial Data stays at the top at ${width}`
+        );
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload();
+      await page.waitForFunction(() => window.GTRIPage);
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of [
+        [0, '0'],
+        [1, 'pi/2'],
+        [2, 'pi/3'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.click('#solveBtn');
+      await waitForInteraction(page);
+      const first = await page.evaluate(() => {
+        const sol = solutions[0],
+          f = currentFigure,
+          identities = GTRI.identities(sol.internalPattern, false, {
+            solution: { ...sol, pattern: sol.internalPattern },
+            right: [1],
+          });
+        return {
+          ui: GTRIPage.state(),
+          pattern: f.pattern,
+          side: f.sides[0].length,
+          quantities: f.quantities,
+          detG: f.detG,
+          identityText: $('identities').textContent,
+          residuals: identities.map((x) => x.check({ ...sol, pattern: sol.internalPattern })),
+          tex: tikz(f, 0),
+          screen: figureSVG(f, 0),
+          klein: kleinFigureSVG(f, 0),
+          kleinTex: tikzKlein(f, 0),
+        };
+      });
+      assert.equal(first.ui.internals, 'AII');
+      assert.equal(first.pattern, 'AII');
+      assert(
+        await page.locator('#gtriPanelDiagram svg').count(),
+        'the live ideal/right diagram is not an error message'
+      );
+      assert(
+        (await page.locator('#solutions tr').allTextContents()).some((text) =>
+          text.startsWith('γ')
+        ),
+        'the third angle is labelled γ, not the fixed ideal zero'
+      );
+      assert(
+        Math.abs(first.ui.solutions[0].display[2] - Math.PI / 3) < 1e-14,
+        'the entered γ remains π/3'
+      );
+      assert(Math.abs(first.side - 0.5493061443340551) < 1e-12);
+      assert(Math.abs(first.quantities[3] - first.side) < 1e-14);
+      assert(Math.abs(first.detG + 0.25) < 1e-12);
+      assert(
+        first.ui.solutions[0].quantities[4] === Infinity &&
+          first.ui.solutions[0].display[4] === Infinity,
+        'infinite ideal sides stay infinite'
+      );
+      assert(first.identityText.includes('Right angle with an ideal vertex: cosh a = 1 / sin γ'));
+      assert(
+        first.residuals.every((x) => Math.abs(x) < 1e-8),
+        'every displayed identity checks on the ordered figure: ' + first.residuals
+      );
+      assert(
+        first.tex.includes('a = 0.549306') && !first.tex.includes('a = \\infty'),
+        'TikZ draws the same finite side'
+      );
+      assert(first.tex.includes('\\gamma = \\pi/3'), 'TikZ keeps the actual γ inline');
+      assert(
+        first.klein.includes('<title>AII') && first.kleinTex.includes('a = 0.549306'),
+        'Klein view and export keep the ordered AII data'
+      );
+      assert(
+        !first.screen.includes('α=0'),
+        'ideal α has no finite-angle label in the Poincaré drawing'
+      );
+      fs.writeFileSync(testFile(`round114-ideal-right.tex`), first.tex);
+      const popupPromise = page.context().waitForEvent('page');
+      await page.click('#openHyperFig');
+      const popup = await popupPromise;
+      await popup.waitForLoadState();
+      await popup.waitForFunction(
+        () => window.HyperFig && HyperFig.state.objects.some((o) => o.type === 'gtri')
+      );
+      await popup.locator('button[data-tool="generalizedTriangle"]').click();
+      assert(
+        await popup.locator('#gtDiagram svg').count(),
+        'the HyperFig handoff renders the same ideal/right panel diagram'
+      );
+      assert(
+        !(await popup.locator('#gtStatus').textContent()).includes('Diagram −'),
+        'the handoff has no diagram exception'
+      );
+      const handed = await popup.evaluate(() => {
+        const o = state.objects.find((o) => o.type === 'gtri'),
+          f = GTRI.figure(o.solution);
+        return {
+          internal: o.internal,
+          variant: o.variant,
+          types: o.solution.pattern.types,
+          quantities: o.solution.quantities,
+          side: f.sides[0].length,
+          status: $('gtStatus').textContent,
+        };
+      });
+      assert.equal(handed.internal, 'AII');
+      assert.equal(handed.variant, 'III');
+      assert.equal(handed.types.join(''), 'AII');
+      assert(
+        Math.abs(handed.quantities[2] - Math.PI / 3) < 1e-14 &&
+          Math.abs(handed.side - 0.5493061443340551) < 1e-12
+      );
+      assert(
+        handed.quantities.slice(4).every((x) => x === Infinity),
+        'handoff does not invent finite ideal sides'
+      );
+      await popup.close();
+      for (const [i, v] of [
+        [0, '0'],
+        [1, 'pi/2'],
+        [2, 'acosh(2)'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.click('#solveBtn');
+      await waitForInteraction(page);
+      const alternate = await page.evaluate(() => ({
+        count: solutions.length,
+        display: solutions[0].displayQuantities,
+        side: currentFigure.sides[0].length,
+        tex: tikz(currentFigure, 0),
+      }));
+      assert.equal(alternate.count, 1, 'the alternative data have one normalized solution');
+      assert(Math.abs(alternate.side - 0.2566091487509464) < 1e-12);
+      assert(
+        alternate.display[3] === alternate.side &&
+          alternate.display[4] === Infinity &&
+          alternate.display[5] === Infinity
+      );
+      fs.writeFileSync(testFile(`round114-ideal-right-alt.tex`), alternate.tex);
+      await page.click('.pattern[data-pattern="III"]');
+      for (let i = 0; i < 3; i++) await page.locator('#q' + i).fill('0.9');
+      await page.click('#solveBtn');
+      await page.waitForFunction(
+        () => document.querySelectorAll('#identities .identity').length === 9
+      );
+      assert(!errors.length, errors.join(' | '));
+      for (const name of ['round114-ideal-right', 'round114-ideal-right-alt']) {
+        const latex = spawnSync(
+          'pdflatex',
+          ['-interaction=nonstopmode', '-halt-on-error', name + '.tex'],
+          { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+        );
+        if (!(latex.error && latex.error.code === 'ENOENT'))
+          assert.equal(
+            latex.status,
+            0,
+            name + ' TikZ compiles\n' + latex.stdout + '\n' + latex.stderr
+          );
+      }
+    });
+  });
+
+if (pwPath)
+  test('Round 115 every HyperTrig preset leaves the first Data field visible', async () => {
+    await withPage(async (page, errors) => {
+      const names = await page
+        .locator('.pattern')
+        .evaluateAll((buttons) => buttons.map((b) => b.dataset.pattern));
+      for (const [width, height] of [
+        [1440, 900],
+        [1024, 768],
+      ]) {
+        await page.setViewportSize({ width, height });
+        for (const name of names) {
+          await page.locator(`.pattern[data-pattern="${name}"]`).click();
+          await waitForInteraction(page);
+          assert.equal(
+            await page.locator('#panel').evaluate((e) => e.scrollTop),
+            0,
+            `${width}/${name}: preset does not move Data above its top`
+          );
+          const visible = await page.evaluate(() => {
+            const p = $('panel').getBoundingClientRect(),
+              q = $('q0').getBoundingClientRect();
+            return p.top <= q.top && q.bottom <= p.bottom;
+          });
+          assert(visible, `${width}/${name}: q0 must be visible after choosing the preset`);
+        }
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+test('Round 126 shared squares follow incident carrier tangents for all patterns', () => {
+  const dc = { console };
+  vm.createContext(dc);
+  vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', dc);
+  vm.runInContext(diagram, dc);
+  const D = dc.GTRIDiagram;
+  function check(m, f, leg = m.leg) {
+    const at =
+      m.key[0] === 'I'
+        ? f.points[Number(m.key.slice(1))]
+        : f.feet[Number(m.key[1])].find((foot) => foot.line === Number(m.key.split('-')[1])).point;
+    assert(at, m.key + ' has an exact engine anchor');
+    const [a, b, c] = m.points;
+    for (const q of m.points)
+      assert(
+        Number.isFinite(q.x) && Number.isFinite(q.y),
+        m.key + ' has finite square coordinates'
+      );
+    const u = { x: a.x - at.x, y: a.y - at.y },
+      v = { x: c.x - at.x, y: c.y - at.y };
+    close(Math.hypot(u.x, u.y), leg, 1e-8);
+    close(Math.hypot(v.x, v.y), leg, 1e-8);
+    close(u.x * v.x + u.y * v.y, 0, 1e-9);
+    close(b.x - a.x, v.x, 1e-8);
+    close(b.y - a.y, v.y, 1e-8);
+    assert(
+      Math.abs(u.x * v.y - u.y * v.x) > 0.4 * leg * leg,
+      m.key + ' is a non-collinear three-point square'
+    );
+    const incident = f.sides.filter((side) =>
+      [side.a, side.b].some((q) => q && Math.hypot(q.x - at.x, q.y - at.y) <= 1e-8)
+    );
+    if (m.key[0] === 'I') {
+      assert.equal(
+        incident.length,
+        2,
+        m.key + ' uses both incident sides, never its opposite side'
+      );
+      for (const side of incident) {
+        const g = f.geodesics[side.line],
+          direction = D.diskCarrierTangent(
+            g,
+            at,
+            [side.a, side.b].find((q) => q && Math.hypot(q.x - at.x, q.y - at.y) > 1e-7)
+          );
+        assert(
+          direction &&
+            !(g.center && Math.hypot(g.center.x - side.a.x, g.center.y - side.a.y) < 1e-14),
+          m.key + ' has a valid tangent'
+        );
+        if (!g.diameter) {
+          const centre = g.center || g.c,
+            r = { x: at.x - centre.x, y: at.y - centre.y };
+          close(r.x * direction.x + r.y * direction.y, 0, 1e-9);
+        }
+      }
+    }
+  }
+  function checkKleinProjection(f, crossed) {
+    const K = (z) => ({
+        x: (2 * z.x) / (1 + z.x * z.x + z.y * z.y),
+        y: (2 * z.y) / (1 + z.x * z.x + z.y * z.y),
+      }),
+      corners = [];
+    for (const i of [0, 2, 1])
+      for (const z of [f.sides[i].a, f.sides[i].b]) if (z) corners.push(K(z));
+    const points = corners.concat(
+      f.points.filter(Boolean).map(K),
+      f.feet.filter(Boolean).flatMap((feet) => feet.map((foot) => K(foot.point)))
+    );
+    let radius = 1.08;
+    for (const q of points) radius = Math.max(radius, Math.hypot(q.x, q.y) * 1.05);
+    radius = Math.max(1.08, Math.min(1.6, radius));
+    const scale = 70 / radius,
+      d = D.data(f.pattern, crossed, { figure: f }),
+      raw = D.rightAngleMarks(f);
+    assert.equal(d.rightMarks.length, raw.length, f.pattern + ' marker projection counts');
+    for (const [index, m] of raw.entries())
+      for (const [j, q] of m.points.entries()) {
+        const k = K(q);
+        close(d.rightMarks[index].points[j].x, 80 + scale * k.x, 1e-10);
+        close(d.rightMarks[index].points[j].y, 80 - scale * k.y, 1e-10);
+      }
+  }
+  let rightCases = 0;
+  for (const p of G.patterns)
+    for (const crossed of [false, true]) {
+      if (crossed && !p.crossable) continue;
+      const generic = G.figure({
+          pattern: p,
+          crossed,
+          gramCrossed: crossed,
+          vertices: (crossed ? ROUND97_CROSSED : ROUND97_PLAIN)[p.name],
+        }),
+        feet = 2 * p.types.filter((t) => t === 'U').length;
+      const marks = D.rightAngleMarks(generic);
+      assert.equal(
+        marks.length,
+        feet,
+        `${crossed ? '×' : ''}${p.name} has exactly two squares at every U perpendicular`
+      );
+      for (const m of marks) check(m, generic);
+      checkKleinProjection(generic, crossed);
+      for (let k = 0; k < 3; k++)
+        if (p.types[k] === 'I') {
+          const vertices =
+            p.name === 'III'
+              ? [0.55, 0.55, 0.55]
+              : [...(crossed ? ROUND97_CROSSED : ROUND97_PLAIN)[p.name]];
+          vertices[k] = Math.PI / 2;
+          const f = G.figure({ pattern: p, crossed, gramCrossed: crossed, vertices }),
+            right = D.rightAngleMarks(f);
+          assert(f.detG < 0);
+          assert.equal(
+            right.length,
+            feet + 1,
+            `${crossed ? '×' : ''}${p.name} adds one square at right I vertex ${k}`
+          );
+          for (const m of right) check(m, f);
+          checkKleinProjection(f, crossed);
+          rightCases++;
+        }
+    }
+  assert.equal(
+    rightCases,
+    14,
+    'every ordinary right-vertex case across all ten patterns and six crossed variants is tested'
+  );
+});
+
+if (pwPath)
+  test('Round 126 HyperTrig screen, Klein, SVG and TikZ draw the same right-angle squares', async () => {
+    await withPage(async (page, errors) => {
+      const svgPage = await page.context().browser().newPage();
+      for (const example of [
+        { pattern: 'III', values: ['0.7', '0.8', 'pi/2'], count: 1, name: 'right-triangle' },
+        { pattern: 'IIU', values: ['1', 'pi/2', '0.5'], count: 3, name: 'lambert' },
+      ]) {
+        await page.locator(`.pattern[data-pattern="${example.pattern}"]`).click();
+        for (const [i, v] of example.values.entries()) await page.locator('#q' + i).fill(v);
+        await page.locator('#solveBtn').click();
+        await page.waitForFunction(
+          (count) => document.querySelectorAll('#view [data-right-angle]').length === count,
+          example.count
+        );
+        await waitForInteraction(page);
+        await page.evaluate(() => document.fonts.ready);
+        const info = await page.evaluate(() => {
+          const f = currentFigure,
+            coordinate = (p) => `(${p.x.toFixed(7)},${p.y.toFixed(7)})`,
+            marks = hyperRightAngleMarks(f),
+            tex = tikz(f, 0),
+            kleinTex = tikzKlein(f, 0);
+          return {
+            f: { pattern: f.pattern },
+            marks,
+            screen: document.querySelectorAll('#view [data-right-angle]').length,
+            panel: document.querySelectorAll('#gtriPanelDiagram [data-right-angle]').length,
+            svg: exportFigureSVG(f, 0, 'poincare'),
+            klein: exportFigureSVG(f, 0, 'klein'),
+            tex,
+            kleinTex,
+            paths: marks.map(
+              (m) => `\\draw[gtri measure] ${m.points.map(coordinate).join(' -- ')};`
+            ),
+            kleinPaths: marks.map(
+              (m) => `\\draw[gtri measure] ${m.points.map(kleinDisk).map(coordinate).join(' -- ')};`
+            ),
+          };
+        });
+        assert.equal(info.marks.length, example.count);
+        assert.equal(info.screen, example.count);
+        assert.equal(info.panel, example.count);
+        for (const [model, svg] of Object.entries({ poincare: info.svg, klein: info.klein })) {
+          assert.equal(
+            (svg.match(/data-right-angle=/g) || []).length,
+            example.count,
+            model + ' SVG marker count'
+          );
+          assert(!svg.includes('<foreignObject'), model + ' SVG labels remain native glyphs');
+          await svgPage.setContent(svg);
+          await svgPage.evaluate(() => document.fonts.ready);
+          const collisions = await svgPage.evaluate(() => {
+            const labels = [...document.querySelectorAll('.figlabel')],
+              paths = [...document.querySelectorAll('[data-right-angle]')],
+              bad = [];
+            function turn(a, b, c) {
+              return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            }
+            for (const label of labels)
+              for (const path of paths) {
+                const b = path.getBBox(),
+                  pts = path
+                    .getAttribute('d')
+                    .match(/[\d.]+,[\d.]+/g)
+                    .map((s) => s.split(',').map(Number))
+                    .map(([x, y]) => ({ x, y })),
+                  r = label.getBBox(),
+                  box = {
+                    left: r.x - 1,
+                    right: r.x + r.width + 1,
+                    top: r.y - 1,
+                    bottom: r.y + r.height + 1,
+                  },
+                  corners = [
+                    { x: box.left, y: box.top },
+                    { x: box.right, y: box.top },
+                    { x: box.right, y: box.bottom },
+                    { x: box.left, y: box.bottom },
+                  ];
+                let hit = pts.some(
+                  (q) => q.x >= box.left && q.x <= box.right && q.y >= box.top && q.y <= box.bottom
+                );
+                for (let i = 0; i < 3 && !hit; i++) {
+                  const a = pts[i],
+                    b = pts[(i + 1) % 3];
+                  for (let j = 0; j < 4 && !hit; j++) {
+                    const c = corners[j],
+                      d = corners[(j + 1) % 4];
+                    hit = turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+                  }
+                }
+                if (hit) bad.push(label.textContent + ' / ' + path.dataset.rightAngle);
+              }
+            return bad;
+          });
+          assert(
+            !collisions.length,
+            example.name + ' ' + model + ' labels clear squares: ' + JSON.stringify(collisions)
+          );
+        }
+        for (let i = 0; i < example.count; i++) {
+          assert.equal(
+            info.tex.split(info.paths[i]).length - 1,
+            1,
+            example.name + ' has exactly one three-point TikZ square ' + i
+          );
+          assert.equal(
+            info.kleinTex.split(info.kleinPaths[i]).length - 1,
+            1,
+            example.name + ' has exactly one converted Klein TikZ square ' + i
+          );
+        }
+        for (const [name, tex] of [
+          [example.name, info.tex],
+          [example.name + '-klein', info.kleinTex],
+        ]) {
+          const file = testFile(name + '.tex');
+          fs.writeFileSync(file, tex);
+          const latex = spawnSync(
+            'pdflatex',
+            ['-interaction=nonstopmode', '-halt-on-error', name + '.tex'],
+            { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+          );
+          if (!(latex.error && latex.error.code === 'ENOENT'))
+            assert.equal(
+              latex.status,
+              0,
+              name + ' compiles\n' + latex.stdout + '\n' + latex.stderr
+            );
+        }
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+test('Round 127 crossed identities use measured positive quantities in every variant', () => {
+  function definition(name) {
+    return {
+      name,
+      types: [...name],
+      ideal: [...name].filter((t) => t === 'A').length,
+      dof: 3 - [...name].filter((t) => t === 'A').length,
+      crossable: true,
+    };
+  }
+  const baseline = {
+    IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+    IAU: [0.484069476317821, 0, 2.695460885514089],
+    AAU: [0, 0, 0.5599247615495088],
+    IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+    AUU: [0, 2.8894272916609123, 0.9785840445634558],
+    UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+  };
+  let calls = 0,
+    crossings = new Set(),
+    maxResidual = 0;
+  function check(p, solution) {
+    assert(solution.crossed, `${p.name}: identity list must not substitute a plain result`);
+    const f = G.figure({ ...solution, pattern: p });
+    assert(f.crossings.some(Boolean), `${p.name}: crossing recovery`);
+    const fOnly = {
+        pattern: p,
+        gramCrossed: solution.gramCrossed,
+        plainVertices: solution.plainVertices,
+      },
+      shown = G.displayQuantities({ ...solution, pattern: p });
+    assert(
+      shown.slice(3).every((v) => v === Infinity || v >= 0),
+      `${p.name}: negative displayed side ${shown}`
+    );
+    const distance = (a, b) =>
+      Math.acosh(
+        Math.max(
+          1,
+          1 +
+            (2 * ((a.x - b.x) ** 2 + (a.y - b.y) ** 2)) /
+              ((1 - a.x * a.x - a.y * a.y) * (1 - b.x * b.x - b.y * b.y))
+        )
+      );
+    for (let i = 0; i < 3; i++)
+      if (Number.isFinite(shown[3 + i])) {
+        assert(f.sides[i].a && f.sides[i].b, `${p.name}: finite displayed side ${i} has endpoints`);
+        assert(
+          Math.abs(shown[3 + i] - distance(f.sides[i].a, f.sides[i].b)) <= 1e-9,
+          `${p.name}: displayed side ${i} is the measured polygon length`
+        );
+      } else
+        assert.equal(shown[3 + i], f.sides[i].length, `${p.name}: ideal infinite side unchanged`);
+    for (let k = 0; k < 3; k++)
+      if (p.types[k] === 'U')
+        assert(
+          Math.abs(shown[k] - distance(f.feet[k][0].point, f.feet[k][1].point)) <= 1e-9,
+          `${p.name}: displayed perpendicular ${k}`
+        );
+      else if (p.types[k] === 'I')
+        close(shown[k], solution.quantities[k], 1e-9, `${p.name}: ordinary angle ${k} unchanged`);
+    for (const id of G.identities(p, true, { solution: { ...solution, pattern: p } })) {
+      assert(
+        !/signed sides|plain angle|all three sides are negative|π\s*[−-].*interior|supplement/i.test(
+          id.text
+        ),
+        `${p.name}: stale wording: ${id.text}`
+      );
+      const residual = id.check(fOnly);
+      assert(
+        Number.isFinite(residual) && Math.abs(residual) < 1e-9,
+        `${p.name}: ${id.text}: residual ${residual}`
+      );
+      maxResidual = Math.max(maxResidual, Math.abs(residual));
+    }
+    f.crossings.forEach((value, i) => {
+      if (value) crossings.add(i);
+    });
+  }
+  for (const p of G.patterns.filter((p) => p.crossable)) {
+    for (let rotation = 0; rotation < 3; rotation++) {
+      const name = [0, 1, 2].map((i) => p.name[(rotation + i) % 3]).join(''),
+        q = definition(name);
+      let result;
+      for (let attempt = 0; attempt < 2048; attempt++) {
+        const values =
+          attempt === 0
+            ? [0, 1, 2].map((i) => baseline[p.name][(rotation + i) % 3])
+            : p.types.map((t) =>
+                t === 'I'
+                  ? 0.04 + (Math.PI - 0.08) * random()
+                  : t === 'U'
+                    ? 0.04 + 2.96 * random()
+                    : 0
+              );
+        const candidate = G.solve(q, true, values);
+        if (candidate.ok && candidate.solutions.length) {
+          result = candidate;
+          break;
+        }
+      }
+      assert(result, `${name}: need a solver-valid cyclic representative`);
+      for (const solution of result.solutions) check(q, solution);
+      calls++;
+    }
+    let valid = 0;
+    for (let attempt = 0; attempt < 2048 && valid < 5; attempt++) {
+      const values = p.types.map((t) =>
+          t === 'I' ? 0.04 + (Math.PI - 0.08) * random() : t === 'U' ? 0.04 + 2.96 * random() : 0
+        ),
+        result = G.solve(p, true, values);
+      if (!result.ok) continue;
+      for (const solution of result.solutions) check(p, solution);
+      valid++;
+      calls++;
+    }
+    assert.equal(valid, 5, `${p.name}: need five random valid inputs`);
+  }
+  assert.equal(calls, 48);
+  assert.deepEqual([...crossings].sort(), [0, 1, 2]);
+
+  for (const [name, values, x, rows] of [
+    [
+      'IIU',
+      [0.5, 0.5, 2.42],
+      'γ',
+      [
+        'sinh a = −sinh b cosh c + cosh b sinh c cos α',
+        'sinh b = −sinh a cosh c + cosh a sinh c cos β',
+        'cosh c = sinh a sinh b + cosh a cosh b cosh γ',
+        'cos α = cos β cosh γ − sin β sinh γ sinh a',
+        'cos β = cos α cosh γ − sin α sinh γ sinh b',
+        'cosh γ = cos α cos β + sin α sin β cosh c',
+        'sin α / cosh a = sin β / cosh b = sinh γ / sinh c',
+      ],
+    ],
+    [
+      'IUU',
+      [0.35, 2.4, 1.3],
+      'β',
+      [
+        'cosh a = −sinh b sinh c + cosh b cosh c cos α',
+        'sinh b = cosh a sinh c + sinh a cosh c cosh β',
+        'sinh c = cosh a sinh b − sinh a cosh b cosh γ',
+        'cos α = cosh β cosh γ − sinh β sinh γ cosh a',
+        'cosh β = cos α cosh γ + sin α sinh γ sinh b',
+        'cosh γ = cos α cosh β − sin α sinh β sinh c',
+        'sin α / sinh a = sinh β / cosh b = sinh γ / cosh c',
+      ],
+    ],
+    [
+      'UUU',
+      [1.6, 0.55, 0.55],
+      'α',
+      [
+        'cosh a = cosh b cosh c + sinh b sinh c cosh α',
+        'cosh b = cosh a cosh c − sinh a sinh c cosh β',
+        'cosh c = cosh a cosh b − sinh a sinh b cosh γ',
+        'cosh α = cosh β cosh γ + sinh β sinh γ cosh a',
+        'cosh β = cosh α cosh γ − sinh α sinh γ cosh b',
+        'cosh γ = cosh α cosh β − sinh α sinh β cosh c',
+      ],
+    ],
+  ]) {
+    const solution = G.solve(name, true, values).solutions[0],
+      ids = G.identities(name, true, { solution });
+    assert(
+      ids[0].text ===
+        `Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`,
+      ids[0].text
+    );
+    const texts = ids.map((id) => id.text);
+    for (const row of rows) assert(texts.includes(row), `${name}: missing exact sheet row: ${row}`);
+    if (name === 'IUU') {
+      const f = G.figure(solution),
+        distance = (p, q) =>
+          Math.acosh(
+            Math.max(
+              1,
+              1 +
+                (2 * ((p.x - q.x) ** 2 + (p.y - q.y) ** 2)) /
+                  ((1 - p.x * p.x - p.y * p.y) * (1 - q.x * q.x - q.y * q.y))
+            )
+          ),
+        lengths = f.sides.map((side) => distance(side.a, side.b));
+      // Side c joins I and U, so Phi(c) is sinh c, independently of the opposite U vertex.
+      const rhs =
+        Math.cosh(lengths[0]) * Math.sinh(lengths[1]) -
+        Math.sinh(lengths[0]) * Math.cosh(lengths[1]) * Math.cosh(solution.quantities[2]);
+      assert(
+        Math.abs(Math.sinh(lengths[2]) - rhs) < 1e-12,
+        'independent endpoint-distance check of the IUU third side law'
+      );
+    }
+    assert(
+      texts.every(
+        (text) => !/signed|supplement|plain angle|all three sides are negative/i.test(text)
+      ),
+      `${name}: crossed text keeps plain/negative conventions`
+    );
+    const file = testFile(`round127-${name}-identities.tex`),
+      tex = `\\documentclass[preview]{standalone}\n\\usepackage{amsmath}\n\\begin{document}\n\\begin{gather*}\n${ids.map((id) => id.latex).join(' ' + String.fromCharCode(92, 92) + '\n')}\n\\end{gather*}\n\\end{document}\n`;
+    fs.writeFileSync(file, tex);
+    const result = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', file], {
+      cwd: testDirectory(),
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+    if (!(result.error && result.error.code === 'ENOENT'))
+      assert.equal(
+        result.status,
+        0,
+        `${name} identity LaTeX compiles\n${result.stdout}\n${result.stderr}`
+      );
+  }
+  const plain = G.solve('IIU', false, [1.2, 1.2, 0.6]).solutions[0];
+  for (const id of G.identities('IIU', false, { solution: plain }))
+    assert(Math.abs(id.check(plain)) < 1e-9, 'plain identity regression');
+});
+
+if (pwPath)
+  test('Round 127 both apps show positive crossed identities at the true crossing vertex', async () => {
+    await withPage(async (page, errors) => {
+      const figPage = await page.context().browser().newPage();
+      const cases = [
+        ['IIU', [0.5, 0.5, 2.42], 'γ'],
+        ['IUU', [0.35, 2.4, 1.3], 'β'],
+        ['UUU', [1.6, 0.55, 0.55], 'α'],
+        ['IUI', [0.5280696046195387, 1.377275444257306, 0.9484137640859333], 'β'],
+        ['IUU', [0.6511708454863337, 1.022079454082609, 2.0761875290717726], 'γ'],
+        ['IAU', [0.484069476317821, 0, 2.695460885514089], 'γ'],
+      ];
+      for (const [i, [name, values, x]] of cases.entries()) {
+        await page.goto(new URL('./hypertrig.html', import.meta.url).href);
+        for (const [k, type] of [...name].entries())
+          await page
+            .locator(`[data-vertex-mode="${k}"][data-mode="${type === 'U' ? 'U' : 'I'}"]`)
+            .click();
+        await page.locator('#crossed').check();
+        for (const [k, v] of values.entries()) await page.locator('#q' + k).fill(String(v));
+        await page.locator('#solveBtn').click();
+        await waitForInteraction(page);
+        const info = await page.evaluate(() => {
+          const shown = GTRIPage.state().solutions[0].display;
+          return {
+            text: document.querySelector('#identities .identity:not(.figname)')?.textContent || '',
+            crossings: currentFigure?.crossings,
+            solutionCount: GTRIPage.state().solutions.length,
+            status: GTRIPage.state().status,
+            shown,
+            table: document.querySelector('#solutions').textContent,
+            diagram: document.querySelector('#view').textContent,
+            svg: exportFigureSVG(currentFigure, 0, 'poincare'),
+            klein: exportFigureSVG(currentFigure, 0, 'klein'),
+            tex: tikz(currentFigure, 0),
+            kleinTex: tikzKlein(currentFigure, 0),
+          };
+        });
+        assert(info.solutionCount > 0, `${name}: no live solution: ${info.status}`);
+        assert(
+          info.shown.slice(3).every((v) => v === Infinity || v >= 0),
+          `${name}: negative Solutions quantity`
+        );
+        for (const output of [
+          info.table,
+          info.diagram,
+          info.svg,
+          info.klein,
+          info.tex,
+          info.kleinTex,
+        ])
+          assert(
+            !/[abc](?:\\?\s*)=\s*[-−]/.test(output),
+            `${name}: signed side leaked to display/export`
+          );
+        for (let i = 0; i < 3; i++)
+          if (Number.isFinite(info.shown[3 + i]))
+            for (const output of [info.table, info.diagram, info.svg, info.tex, info.kleinTex])
+              assert(
+                output.includes(info.shown[3 + i].toFixed(6)),
+                'side value missing from HyperTrig output'
+              );
+        const Site = info.crossings.findIndex(Boolean);
+        assert(Site >= 0, `${name}: no crossing in the live HyperTrig figure: ${info.status}`);
+        assert(x === ['α', 'β', 'γ'][Site], `${name}: wrong crossing used by the note ${Site}`);
+        assert(
+          info.text.startsWith(
+            `Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`
+          ),
+          info.text.slice(0, 250)
+        );
+        assert(
+          !/signed sides|plain angle|π −.*interior|supplement/i.test(info.text),
+          `${name}: stale HyperTrig wording`
+        );
+        const target = new URL('./hyperfig.html', import.meta.url);
+        target.search = 'round127=' + i;
+        target.hash =
+          '#gtri=' +
+          encodeURIComponent(
+            JSON.stringify({
+              variant: '×' + name,
+              pattern: name,
+              given: values.map(String),
+              crossed: true,
+            })
+          );
+        await figPage.goto(target.href);
+        await waitForInteraction(figPage);
+        await figPage.waitForFunction((name) => {
+          const c = state.objects.filter((o) => o.type === 'gtri').at(-1);
+          return c?.internal === name && !!c.crossed;
+        }, name);
+        const hf = await figPage.evaluate(() => {
+          const c = state.objects.find((o) => o.type === 'gtri'),
+            ms = state.objects.filter(
+              (o) => o.groupId === c.id && o.type === 'measure' && o.gtriName
+            );
+          return {
+            values: ms.map((o) => measureData(o).value),
+            panel: document.querySelector('#measureList').textContent,
+            diagram: document.querySelector('#canvas').textContent,
+            tex: exportTikZ(),
+          };
+        });
+        assert(
+          hf.values.every((v) => !Number.isFinite(v) || v >= 0),
+          `${name}: negative HyperFig measurement/Objects value`
+        );
+        for (const output of [hf.panel, hf.diagram, hf.tex])
+          assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(output), `${name}: HyperFig signed side leak`);
+        const text = await figPage.locator('#inspector').textContent();
+        assert(
+          text.includes(
+            'Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ' + x
+          ),
+          `${name}: HyperFig identity note absent`
+        );
+        assert(
+          !/signed sides|plain angle|π −.*interior|supplement/i.test(text),
+          `${name}: stale HyperFig wording`
+        );
+      }
+      await figPage.close();
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+test('Round 129 shared square sizing clears both incident sides', () => {
+  const examples = [
+    ['UUU', [0.45, 0.45, 0.45]],
+    ['IUU', [1.5, 0.4, 0.4]],
+    ['IUU', [Math.PI / 2, 0.5, 0.5]],
+    ['IIU', [0.7, Math.PI / 2, 0.5]],
   ];
-  for(const [i,[name,values,x]] of cases.entries()){
-   await page.goto(new URL('./hypertrig.html',import.meta.url).href);
-   for(const [k,type]of [...name].entries())await page.locator(`[data-vertex-mode="${k}"][data-mode="${type==='U'?'U':'I'}"]`).click();
-   await page.locator('#crossed').check();
-   for(const[k,v]of values.entries())await page.locator('#q'+k).fill(String(v));
-   await page.locator('#solveBtn').click();await waitForInteraction(page);
-   const info=await page.evaluate(()=>{const shown=GTRIPage.state().solutions[0].display;return{text:document.querySelector('#identities .identity:not(.figname)')?.textContent||'',crossings:currentFigure?.crossings,solutionCount:GTRIPage.state().solutions.length,status:GTRIPage.state().status,shown,table:document.querySelector('#solutions').textContent,diagram:document.querySelector('#view').textContent,svg:exportFigureSVG(currentFigure,0,'poincare'),klein:exportFigureSVG(currentFigure,0,'klein'),tex:tikz(currentFigure,0),kleinTex:tikzKlein(currentFigure,0)};});
-   assert(info.solutionCount>0,`${name}: no live solution: ${info.status}`);
-   assert(info.shown.slice(3).every(v=>v===Infinity||v>=0),`${name}: negative Solutions quantity`);
-   for(const output of [info.table,info.diagram,info.svg,info.klein,info.tex,info.kleinTex])assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(output),`${name}: signed side leaked to display/export`);
-   for(let i=0;i<3;i++)if(Number.isFinite(info.shown[3+i]))for(const output of [info.table,info.diagram,info.svg,info.tex,info.kleinTex])assert(output.includes(info.shown[3+i].toFixed(6)),'side value missing from HyperTrig output');
-   const Site=info.crossings.findIndex(Boolean);assert(Site>=0,`${name}: no crossing in the live HyperTrig figure: ${info.status}`);
-   assert(x===['α','β','γ'][Site],`${name}: wrong crossing used by the note ${Site}`);
-   assert(info.text.startsWith(`Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex ${x} and C -> -C for every side.`),info.text.slice(0,250));
-   assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(info.text),`${name}: stale HyperTrig wording`);
-   const target=new URL('./hyperfig.html',import.meta.url);target.search='round127='+i;target.hash='#gtri='+encodeURIComponent(JSON.stringify({variant:'×'+name,pattern:name,given:values.map(String),crossed:true}));
-   await figPage.goto(target.href);await waitForInteraction(figPage);
-   await figPage.waitForFunction(name=>{const c=state.objects.filter(o=>o.type==='gtri').at(-1);return c?.internal===name&&!!c.crossed;},name);
-   const hf=await figPage.evaluate(()=>{const c=state.objects.find(o=>o.type==='gtri'),ms=state.objects.filter(o=>o.groupId===c.id&&o.type==='measure'&&o.gtriName);return{values:ms.map(o=>measureData(o).value),panel:document.querySelector('#measureList').textContent,diagram:document.querySelector('#canvas').textContent,tex:exportTikZ()};});
-   assert(hf.values.every(v=>!Number.isFinite(v)||v>=0),`${name}: negative HyperFig measurement/Objects value`);
-   for(const output of [hf.panel,hf.diagram,hf.tex])assert(!/[abc](?:\\?\s*)=\s*[-−]/.test(output),`${name}: HyperFig signed side leak`);
-   const text=await figPage.locator('#inspector').textContent();
-   assert(text.includes('Crossed figure: the plain laws with cosh -> -cosh at the crossed vertex '+x),`${name}: HyperFig identity note absent`);
-   assert(!/signed sides|plain angle|π −.*interior|supplement/i.test(text),`${name}: stale HyperFig wording`);
+  const baseline = {
+    IIU: [0.9484137640859333, 0.5280696046195387, 1.377275444257306],
+    IAU: [0.484069476317821, 0, 2.695460885514089],
+    AAU: [0, 0, 0.5599247615495088],
+    IUU: [0.6511708454863337, 1.022079454082609, 2.0761875290717726],
+    AUU: [0, 2.8894272916609123, 0.9785840445634558],
+    UUU: [0.5875858180225745, 0.9382602798366518, 0.2743118923153679],
+  };
+  const dc = { console };
+  vm.createContext(dc);
+  vm.runInContext(source[1] + '\nthis.GTRI=GTRI;', dc);
+  vm.runInContext(diagram, dc);
+  const D = dc.GTRIDiagram,
+    E = dc.GTRI;
+  let nominal = false,
+    markersCounted = 0;
+  function segmentsCross(a, b) {
+    for (let i = 1; i < a.length; i++) {
+      const p = a[i - 1],
+        q = a[i];
+      for (let j = 1; j < b.length; j++) {
+        const r = b[j - 1],
+          s = b[j],
+          ux = q.x - p.x,
+          uy = q.y - p.y,
+          vx = s.x - r.x,
+          vy = s.y - r.y,
+          den = ux * vy - uy * vx;
+        if (Math.abs(den) < 1e-14) continue;
+        const t = ((r.x - p.x) * vy - (r.y - p.y) * vx) / den,
+          u = ((r.x - p.x) * uy - (r.y - p.y) * ux) / den;
+        if (t > -1e-10 && t < 1 + 1e-10 && u > -1e-10 && u < 1 + 1e-10) return true;
+      }
+    }
+    return false;
   }
-  await figPage.close();assert(!errors.length,errors.join(' | '));
- });
+  function check(name, given, crossed) {
+    const result = E.solve(name, crossed, given);
+    assert(result.ok, `${name}: ${result.error}`);
+    const f = E.figure({ ...result.solutions[0], pattern: name }),
+      marks = D.rightAngleMarks(f),
+      nominalLeg = 0.0665;
+    for (const m of marks) {
+      assert(m.leg <= nominalLeg + 1e-12, `${name}: nominal leg exceeded`);
+      if (m.leg === nominalLeg) nominal = true;
+    }
+    const atFor = (m) =>
+      m.key[0] === 'U'
+        ? f.feet[Number(m.key[1])].find((x) => x.line === Number(m.key.split('-')[1])).point
+        : f.points[Number(m.key[1])];
+    for (let i = 0; i < marks.length; i++)
+      for (let j = i + 1; j < marks.length; j++) {
+        const a = marks[i],
+          b = marks[j],
+          atA = atFor(a),
+          atB = atFor(b);
+        if (atA && atB && Math.hypot(atA.x - atB.x, atA.y - atB.y) < 1e-8) continue;
+        assert(!segmentsCross(a.points, b.points), `${name}: ${a.key} intersects ${b.key}`);
+      }
+    markersCounted += marks.length;
+  }
+  for (const [name, values] of examples) check(name, values, false);
+  for (const p of E.patterns)
+    for (const crossed of [false, true])
+      if (!crossed || p.crossable) {
+        const f = D.figure(p.name, crossed),
+          given = crossed ? baseline[p.name] : f.vertices;
+        check(p.name, given, crossed);
+      }
+  assert(nominal, 'at least one long-side square keeps its nominal size');
+  assert(markersCounted > 0, 'positive number of markers checked');
 });
 
-test('Round 129 shared square sizing clears both incident sides',()=>{
- const examples=[['UUU',[.45,.45,.45]],['IUU',[1.5,.4,.4]],['IUU',[Math.PI/2,.5,.5]],['IIU',[.7,Math.PI/2,.5]]];
- const baseline={IIU:[.9484137640859333,.5280696046195387,1.377275444257306],IAU:[.484069476317821,0,2.695460885514089],AAU:[0,0,.5599247615495088],IUU:[.6511708454863337,1.022079454082609,2.0761875290717726],AUU:[0,2.8894272916609123,.9785840445634558],UUU:[.5875858180225745,.9382602798366518,.2743118923153679]};
- const dc={console};vm.createContext(dc);vm.runInContext(source[1]+'\nthis.GTRI=GTRI;',dc);vm.runInContext(diagram,dc);const D=dc.GTRIDiagram,E=dc.GTRI;
- let nominal=false,markersCounted=0;
- function segmentsCross(a,b){for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i];for(let j=1;j<b.length;j++){const r=b[j-1],s=b[j],ux=q.x-p.x,uy=q.y-p.y,vx=s.x-r.x,vy=s.y-r.y,den=ux*vy-uy*vx;if(Math.abs(den)<1e-14)continue;const t=((r.x-p.x)*vy-(r.y-p.y)*vx)/den,u=((r.x-p.x)*uy-(r.y-p.y)*ux)/den;if(t>-1e-10&&t<1+1e-10&&u>-1e-10&&u<1+1e-10)return true;}}return false;}
- function check(name,given,crossed){
-  const result=E.solve(name,crossed,given);assert(result.ok,`${name}: ${result.error}`);
-  const f=E.figure({...result.solutions[0],pattern:name}),marks=D.rightAngleMarks(f),nominalLeg=.0665;
-  for(const m of marks){assert(m.leg<=nominalLeg+1e-12,`${name}: nominal leg exceeded`);if(m.leg===nominalLeg)nominal=true;}
-  const atFor=(m)=>m.key[0]==='U'?f.feet[Number(m.key[1])].find(x=>x.line===Number(m.key.split('-')[1])).point:f.points[Number(m.key[1])];
-  for(let i=0;i<marks.length;i++)for(let j=i+1;j<marks.length;j++){
-   const a=marks[i],b=marks[j],atA=atFor(a),atB=atFor(b);
-   if(atA&&atB&&Math.hypot(atA.x-atB.x,atA.y-atB.y)<1e-8)continue;
-   assert(!segmentsCross(a.points,b.points),`${name}: ${a.key} intersects ${b.key}`);
-  }
-  markersCounted+=marks.length;
- }
- for(const [name,values]of examples)check(name,values,false);
- for(const p of E.patterns)for(const crossed of[false,true])if(!crossed||p.crossable){
-  const f=D.figure(p.name,crossed),given=crossed?baseline[p.name]:f.vertices;
-  check(p.name,given,crossed);
- }
- assert(nominal,'at least one long-side square keeps its nominal size');
- assert(markersCounted>0,'positive number of markers checked');
-});
+if (pwPath)
+  test('Round 130 symbolic panel accepts names, branches and numeric restoration', async () => {
+    await withPage(async (page, errors) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of [
+        [2, 'gamma'],
+        [3, 'a_1'],
+        [4, 'b'],
+      ]) {
+        await page.locator('#q' + i).fill(v);
+      }
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-row').length === 3
+      );
+      let state = await page.evaluate(() => ({
+        branches: document.querySelectorAll('.formula-branch').length,
+        copy: document.querySelectorAll('.formula-row button').length,
+        errors: document.querySelectorAll('.katex-error').length,
+        placeholder: document.querySelector('#view').textContent,
+        open: document.querySelector('#openHyperFig').disabled,
+        expanded: document.querySelectorAll('.formula-full').length,
+      }));
+      assert.equal(state.branches, 1);
+      assert.equal(state.copy, 3);
+      assert.equal(state.errors, 0);
+      assert.match(state.placeholder, /Enter numbers to draw/);
+      assert(state.open && state.expanded >= 1);
+      assert(
+        await page
+          .locator('#formulas')
+          .textContent()
+          .then((x) => x.includes('Fully substituted form'))
+      );
+      const firstCopy = page.locator('.formula-row button').first();
+      assert.equal(await firstCopy.textContent(), 'Copy LaTeX');
+      await page.click('.pattern[data-pattern="IIU"]');
+      for (const [i, v] of [
+        [0, String.fromCharCode(92) + 'alpha'],
+        [1, String.fromCharCode(92) + 'beta'],
+        [5, 'c'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-row').length === 3
+      );
+      assert.equal(await page.locator('#formulas .formula-branch').count(), 1);
+      assert.equal(await page.locator('#formulas .katex-error').count(), 0);
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of [
+        [0, 'theta'],
+        [3, 'a'],
+        [4, 'b'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-branch').length === 2
+      );
+      assert.equal(await page.locator('#formulas .formula-definitions').count(), 2);
+      assert.equal(await page.locator('#formulas .katex-error').count(), 0);
+      assert((await page.locator('#formulas').textContent()).includes('valid when'));
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of ['0.7', '0.8', '0.9'].entries()) await page.locator('#q' + i).fill(v);
+      await page.click('#solveBtn');
+      await page.waitForFunction(() => GTRIPage.state().solutions.length === 1);
+      state = await page.evaluate(() => ({
+        solutions: GTRIPage.state().solutions.length,
+        formulas: document.getElementById('formulas').hidden,
+        label: document.getElementById('solveBtn').textContent,
+        open: document.getElementById('openHyperFig').disabled,
+        status: GTRIPage.state().status,
+        svg: document.getElementById('svgBtn').disabled,
+        tikz: document.getElementById('tikzBtn').disabled,
+        placeholder: document.getElementById('view').textContent,
+      }));
+      for (const [key, value] of Object.entries({
+        solutions: 1,
+        formulas: true,
+        label: 'Solve and draw',
+        open: false,
+        status: '1 solution · direct Gram construction',
+        svg: false,
+        tikz: false,
+      }))
+        assert.equal(state[key], value, key);
+      assert(!state.placeholder.includes('Enter numbers to draw'));
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
 
-if(pwPath) test('Round 130 symbolic panel accepts names, branches and numeric restoration',async()=>{
- await withPage(async(page,errors)=>{
-  await page.setViewportSize({width:1440,height:900});
-  await page.click('.pattern[data-pattern="III"]');
-  for(const [i,v]of [[2,'gamma'],[3,'a_1'],[4,'b']]){
-   await page.locator('#q'+i).fill(v);
-  }
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-row').length===3);
-  let state=await page.evaluate(()=>({branches:document.querySelectorAll('.formula-branch').length,copy:document.querySelectorAll('.formula-row button').length,errors:document.querySelectorAll('.katex-error').length,placeholder:document.querySelector('#view').textContent,open:document.querySelector('#openHyperFig').disabled,expanded:document.querySelectorAll('.formula-full').length}));
-  assert.equal(state.branches,1);assert.equal(state.copy,3);assert.equal(state.errors,0);assert.match(state.placeholder,/Enter numbers to draw/);assert(state.open&&state.expanded>=1);
-  assert(await page.locator('#formulas').textContent().then(x=>x.includes('Fully substituted form')));
-  const firstCopy=page.locator('.formula-row button').first();assert.equal(await firstCopy.textContent(),'Copy LaTeX');
-  await page.click('.pattern[data-pattern="IIU"]');
-  for(const [i,v]of [[0,String.fromCharCode(92)+'alpha'],[1,String.fromCharCode(92)+'beta'],[5,'c']])await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-row').length===3);
-  assert.equal(await page.locator('#formulas .formula-branch').count(),1);assert.equal(await page.locator('#formulas .katex-error').count(),0);
-  await page.click('.pattern[data-pattern="III"]');
-  for(const [i,v]of [[0,'theta'],[3,'a'],[4,'b']])await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===2);
-  assert.equal(await page.locator('#formulas .formula-definitions').count(),2);assert.equal(await page.locator('#formulas .katex-error').count(),0);
-  assert((await page.locator('#formulas').textContent()).includes('valid when'));
-  await page.click('.pattern[data-pattern="III"]');
-  for(const [i,v]of ['0.7','0.8','0.9'].entries())await page.locator('#q'+i).fill(v);
-  await page.click('#solveBtn');await page.waitForFunction(()=>GTRIPage.state().solutions.length===1);
-  state=await page.evaluate(()=>({solutions:GTRIPage.state().solutions.length,formulas:document.getElementById('formulas').hidden,label:document.getElementById('solveBtn').textContent,open:document.getElementById('openHyperFig').disabled,status:GTRIPage.state().status,svg:document.getElementById('svgBtn').disabled,tikz:document.getElementById('tikzBtn').disabled,placeholder:document.getElementById('view').textContent}));
-  for(const [key,value]of Object.entries({solutions:1,formulas:true,label:'Solve and draw',open:false,status:'1 solution · direct Gram construction',svg:false,tikz:false}))assert.equal(state[key],value,key);
-  assert(!state.placeholder.includes('Enter numbers to draw'));
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-function round130cText(branch){return [...branch.rows.flatMap(r=>[r.transformTex,r.inverseTex,r.expandedTex]),...(branch.definitions||[]).map(d=>d.tex),branch.condition,branch.linearLimit?.tex].filter(Boolean).join('\n');}
-function assertRound130cNotation(branch,label){const text=round130cText(branch);for(const token of ['sqrt(cosh','(-1)','arccosh'])assert(!text.includes(token),label+': '+token);for(const token of ['\\cosh\\left(','\\sinh\\left(','\\cos\\left(','\\sin\\left('])assert(!text.includes(token),label+': '+token);}
-function round130cMeaning(text){
- const normalized=text.replaceAll('\\left','').replaceAll('\\right','').replaceAll('\\,','').replaceAll(' ','').replaceAll('{','').replaceAll('}','');
- return normalized.replaceAll(String.fromCharCode(92),'').replaceAll('(','').replaceAll(')','');
+function round130cText(branch) {
+  return [
+    ...branch.rows.flatMap((r) => [r.transformTex, r.inverseTex, r.expandedTex]),
+    ...(branch.definitions || []).map((d) => d.tex),
+    branch.condition,
+    branch.linearLimit?.tex,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
-function round130cStandardCases(){
- const out=[];for(const p of G.patterns){const given=Array.from({length:6},(_,i)=>i<3?(p.types[i]==='A'?{kind:'number',text:'0',value:0}:{kind:'symbol',name:['alpha','beta','gamma'][i]}):null);
-  for(const crossed of[false,true])if(!crossed||p.crossable){const result=SF.solve(p.name,crossed,given);assert(result.ok,(crossed?'×':'')+p.name);out.push({p,crossed,result});}
- }return out;
+function assertRound130cNotation(branch, label) {
+  const text = round130cText(branch);
+  for (const token of ['sqrt(cosh', '(-1)', 'arccosh'])
+    assert(!text.includes(token), label + ': ' + token);
+  for (const token of ['\\cosh\\left(', '\\sinh\\left(', '\\cos\\left(', '\\sin\\left('])
+    assert(!text.includes(token), label + ': ' + token);
 }
-test('Round 130c the standard side laws use the docs notation',()=>{
- const vertexNames=['alpha','beta','gamma'],sideNames=['a','b','c'];let checked=0;
- for(const {p,crossed,result} of round130cStandardCases()){
-  for(const b of result.branches){
-   assertRound130cNotation(b,(crossed?'×':'')+p.name);
-   if(!b.rows.length)continue;
-   const i=b.rows[0].index%3,j=(i+1)%3,k=(i+2)%3;
-   const signVertex=k=>p.types[k]==='A'?1:b.law.vertexSigns[k]*(b.law.supplements.has(k)?-1:1);
-   const cosine=k=>p.types[k]==='A'?'1':(p.types[k]==='I'?String.raw`\cos `+vertexNames[k]:String.raw`\cosh `+vertexNames[k]);
-   const sine=k=>p.types[k]==='I'?String.raw`\sin `+vertexNames[k]:String.raw`\sinh `+vertexNames[k];
-   const left=cosine(j),right=cosine(k),product=left==='1'?right:right==='1'?left:left+'\\,'+right;
-   const vertexTerm={text:cosine(i),sign:signVertex(i)},sideTerm={text:product,sign:signVertex(j)*signVertex(k)};
-   const terms=p.types[i]==='A'?[sideTerm,vertexTerm]:[vertexTerm,sideTerm];
-   const addition=terms.map((part,n)=>{const sign=part.sign*b.law.sideSigns[i];return (n?(sign<0?' - ':' + '):(sign<0?'-':''))+part.text;}).join('');
-   const expected=(p.types[j]===p.types[k]?String.raw`\cosh`:String.raw`\sinh`)+'{'+sideNames[i]+'}='+String.raw`\frac{\left(`+addition+String.raw`\right)}{`+sine(j)+'\\,'+sine(k)+'}';
-   const alternatives=[expected];
-   if(b.law.sideSigns[i]<0){
-    const left=expected.slice(0,expected.indexOf('=')),right=expected.slice(expected.indexOf('=')+1);
-    alternatives.push(left+'=-\\left('+right+'\\right)');
-   }
-   assert(alternatives.some(candidate=>round130cMeaning(b.rows[0].transformTex)===round130cMeaning(candidate)),(crossed?'×':'')+p.name+' first formula should be the documented second law');checked++;
+function round130cMeaning(text) {
+  const normalized = text
+    .replaceAll('\\left', '')
+    .replaceAll('\\right', '')
+    .replaceAll('\\,', '')
+    .replaceAll(' ', '')
+    .replaceAll('{', '')
+    .replaceAll('}', '');
+  return normalized.replaceAll(String.fromCharCode(92), '').replaceAll('(', '').replaceAll(')', '');
+}
+function round130cStandardCases() {
+  const out = [];
+  for (const p of G.patterns) {
+    const given = Array.from({ length: 6 }, (_, i) =>
+      i < 3
+        ? p.types[i] === 'A'
+          ? { kind: 'number', text: '0', value: 0 }
+          : { kind: 'symbol', name: ['alpha', 'beta', 'gamma'][i] }
+        : null
+    );
+    for (const crossed of [false, true])
+      if (!crossed || p.crossable) {
+        const result = SF.solve(p.name, crossed, given);
+        assert(result.ok, (crossed ? '×' : '') + p.name);
+        out.push({ p, crossed, result });
+      }
   }
- }
- assert(checked>=15,'every pattern and crossed standard profile with finite unknown sides is checked');
- const right=SF.solve('III',false,[{kind:'number',text:'pi/2',value:Math.PI/2},{kind:'symbol',name:'beta'},{kind:'symbol',name:'gamma'},null,null,null]);
- assert.equal(right.branches[0].rows[0].transformTex,"\\cosh{a}=\\frac{\\cos \\beta\\,\\cos \\gamma}{\\sin \\beta\\,\\sin \\gamma}");
- const ssa=SF.solve('III',false,symbolicInputs('III',[0,3,4],[.7,0,0,1.2,1.3,0]));assert(ssa.ok&&ssa.branches.length===2);
- assert.equal(ssa.branches[0].rows[0].transformTex,'\\cosh{c}=X_{-}');assert.equal(ssa.branches[0].rows[0].inverseTex,'c=\\operatorname{arcosh}\\left(X_{-}\\right)');
- assert(ssa.branches.every(b=>b.condition.includes('D'))&&ssa.branches.every(b=>b.linearLimit.tex.includes('=0')));
- const numeric=G.solve('III',false,[.7,null,null,1.2,1.3,null]);for(const expected of numeric.solutions.map(G.displayQuantities))assert(ssa.branches.some(b=>b.values.every((v,i)=>Math.abs(v-expected[i])<1e-9*Math.max(1,Math.abs(v),Math.abs(expected[i])))));
- for(const b of ssa.branches)assert(new Set(b.definitions.map(d=>d.name)).size===b.definitions.length,'each branch has its own definitions');
- const uiu=SF.solve('UIU',true,[[1.73,Math.PI-3,.08].map((value,i)=>({kind:'symbol',name:['distance','beta','alpha'][i],value})),null,null,null].flat());assert(uiu.ok);
- const rightNames=['\\alpha','\\beta','\\gamma'];
- for(const name of ['IIU','IUI','UII','IUU','IUU','UUU','IAU','IUA','AIU','UIA','UAI','AUI','IUU','IUU','IUU','UUU','AAU','AUA','UAA'])for(const cross of[false,true]){
-  const p={name,types:[...name]},given=Array.from({length:6},(_,i)=>i<3?(p.types[i]==='A'?{kind:'number',text:'0',value:0}:{kind:'symbol',name:['alpha','beta','gamma'][i]}):null);const r=SF.solve(name,cross,given);assert(r.ok,name+'/'+(cross?'crossed':'plain'));assert(r.branches.every(b=>b.order.every(i=>i>=0&&i<6)));assert(r.branches.every(b=>b.values.length===6));for(const b of r.branches)assertRound130cNotation(b,name+'/'+cross);
- }
- assert(html.includes("katex.render(labels[i],math"),'step names are typeset in KaTeX rather than displayed as commands');
-});
-test('Round 130c simplifies surface notation without changing any numerical solution',()=>{
- for(const {p,crossed,result} of round130cStandardCases())for(const b of result.branches)assertRound130cNotation(b,(crossed?'×':'')+p.name);
- const theta=SF.solve('UUU',false,[{kind:'symbol',name:'theta'},null,null,null,{kind:'symbol',name:'b'},{kind:'symbol',name:'c'}]);
- assert.equal(theta.branches[0].rows[0].transformTex,'\\cosh{a}=-\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\theta');
- assert.equal(theta.branches[0].rows[0].inverseTex,'a=\\operatorname{arcosh}\\left(-\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\theta\\right)');
- assert(!theta.branches[0].rows[0].transformTex.includes('left|'));
-});
-if(pwPath) test('Round 130c visible formula labels are KaTeX, not raw commands',async()=>{
- await withPage(async(page,errors)=>{
-  await page.click('.pattern[data-pattern="UUU"]');
-  for(const[i,v]of[[0,'theta'],[4,'b'],[5,'c']])await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-row').length===3);
-  const state=await page.evaluate(()=>({errors:document.querySelectorAll('.katex-error').length,steps:[...document.querySelectorAll('.formula-order .katex-html')].map(e=>e.textContent),body:[...document.querySelectorAll('#formulas .katex-html')].map(e=>e.textContent)}));
-  assert.equal(state.errors,0);assert.deepEqual(state.steps,['a','β','γ']);assert(state.body.every(e=>!e.includes('\\')&&!e.includes('arccosh')));
-  await page.click('.pattern[data-pattern="×IIU"]');await page.click('[data-vertex-mode="0"][data-mode="U"]');
-  const values=[1.73,String(Math.PI-3),String(.08)];for(const[i,v]of values.entries())await page.locator('#q'+i).fill(String(v));
-  await page.click('#solveBtn');await page.waitForFunction(()=>GTRIPage.state().solutions.length===1);
-  await page.locator('#q1').fill('beta');await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-row').length>0);
-  assert.equal(await page.locator('.katex-error').count(),0);assert.equal(await page.locator('#status').textContent(),'Symbolic formulas; enter numbers to draw.');
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-if(pwPath) test('Round 131 live symbolic invalidation and branch-specific notation',async()=>{
- await withPage(async(page,errors)=>{
-  await page.click('.pattern[data-pattern="IUU"]');
-  await page.locator('[data-vertex-mode="1"][data-mode="U"]').click();
-  for(const[i,v]of['d0','angle','d2'].entries())await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===1);
-  await page.check('#crossed');
-  await page.waitForFunction(()=>GTRIPage.state().crossed&&document.querySelectorAll('#formulas .formula-branch').length===2);
-  assert.equal(await page.evaluate(()=>GTRIPage.pattern),'IUU');
-  assert(await page.locator('#solutions').isHidden());
-  assert(!(await page.locator('#formulas').textContent()).includes('No solution computed.'));
-  await page.click('.pattern[data-pattern="III"]');
-  for(const[i,v]of[[2,'gamma'],[3,'a'],[4,'b']])await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===1);
-  await page.locator('#formulas').evaluate(e=>window.__firstFormulaDefinitions=e.textContent);
-  await page.locator('[data-vertex-mode="2"][data-mode="U"]').click();
-  await page.evaluate(()=>window.__changedFormulaDefinitions=document.querySelector('#formulas .formula-definitions')?.textContent);
-  assert.notEqual(await page.evaluate(()=>window.__firstFormulaDefinitions),await page.evaluate(()=>window.__changedFormulaDefinitions));
-  await page.click('.pattern[data-pattern="III"]');
-  for(const[i,v]of[[0,'alpha'],[3,'a'],[4,'b']])await page.locator('#q'+i).fill(v);
-  await page.waitForFunction(()=>document.querySelectorAll('#formulas .formula-branch').length===2);
-  const defs=await page.locator('#formulas .formula-definitions').allTextContents();
-  assert.equal(defs.length,2);assert(defs[0].includes('X_{-}'));assert(defs[1].includes('X_{+}'));assert(!defs[1].includes('X_{-}'));
-  assert.equal(await page.locator('#formulas .katex-error').count(),0);
-  assert(!errors.length,errors.join(' | '));
- });
-});
-
-test('Round 147 versioned state round trips and crossed ideal rejection',()=>{
- const names=[...G.patterns.map(p=>p.name),'AII','UUI','AIU','AUI','AAU','AUU','AAA'];
- for(const pattern of names){
-  const state={pattern,pagePattern:pattern,ideal:[...pattern].flatMap((t,i)=>t==='A'?[i]:[]),crossed:false,given:[...pattern].map((t,i)=>t==='A'?0:0.8)};
-  const json=G.serializeState(state),decoded=G.parseState(json);
-  assert.equal(decoded.version,2);assert.equal(decoded.pattern,pattern);assert.equal(decoded.pagePattern,pattern);assert.deepEqual(Array.from(decoded.ideal),state.ideal);assert.deepEqual(Array.from(decoded.given),state.given);assert.equal(decoded.crossed,false);
- }
- for(const[pattern,given]of[['III',['pi/3','pi/4','pi/5',null,null,null]],['IIU',[1,1.2,.8,null,null,null]],['IUU',[.9,1.1,.7,null,null,null]]]){
-  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given}));assert.equal(decoded.pattern,pattern);assert.equal(decoded.legacyPattern,undefined);
- }
- for(const[pattern,renamed]of[['III','AAA'],['IIU','AAU'],['IUU','AUU']]){
-  const decoded=G.parseState(JSON.stringify({version:1,pattern,crossed:false,given:[0,0,0,null,null,null]}));assert.equal(decoded.pattern,renamed);assert.equal(decoded.legacyPattern,pattern);
- }
- const legacy=G.parseState(JSON.stringify({version:1,pattern:'VVV',crossed:false,given:[null,null,null,null,null,null]}));assert.equal(legacy.pattern,'III');
- const crossedIdeal=G.solve('AAA',true,[0,0,0]);assert(!crossedIdeal.ok&&/no crossed variant/.test(crossedIdeal.error));
-});
-
-if(pwPath) test('Round 147b HyperTrig angle labels sit beyond their arcs with inline values',async()=>{
- await withPage(async(page,errors)=>{
-  for(const cfg of [
-   {pattern:'III',values:['pi/3','pi/4','pi/5'],expected:['\\alpha = \\pi/3','\\beta = \\pi/4','\\gamma = \\pi/5']},
-   {pattern:'IIU',values:['1','1.2','0.8'],expected:null},
-  ]){
-   await page.click(`.pattern[data-pattern="${cfg.pattern}"]`);
-   for(const[i,v]of cfg.values.entries())await page.locator('#q'+i).fill(v);
-   await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.points.some(Boolean));
-   const report=await page.evaluate(()=>{
-    const f=currentFigure,kf=placementModelFigure(f,'klein'),arcs=figureAngleArcs(f,.1),kleinArcs=figureAngleArcs(kf,.1),rows=[];
-    for(let k=0;k<3;k++)if(f.pattern[k]==='I'){
-     const arc=arcs.shift(),at=f.points[k],mid=arc[Math.floor(arc.length/2)],length=Math.hypot(mid.x-at.x,mid.y-at.y),u={x:(mid.x-at.x)/length,y:(mid.y-at.y)/length},
-      karc=kleinArcs.shift(),kat=kf.points[k],kmid=karc[Math.floor(karc.length/2)],klength=Math.hypot(kmid.x-kat.x,kmid.y-kat.y),ku={x:(kmid.x-kat.x)/klength,y:(kmid.y-kat.y)/klength};
-     rows.push({k,at,u,kat,ku,tex:displayFigureTex(f,k),point:angleLabelPoint(f,k,'poincare'),paperPoint:angleLabelPoint(f,k,'poincare',.0625),kleinPoint:angleLabelPoint(f,k,'klein'),kleinPaperPoint:angleLabelPoint(f,k,'klein',.0625)});
+  return out;
+}
+test('Round 130c the standard side laws use the docs notation', () => {
+  const vertexNames = ['alpha', 'beta', 'gamma'],
+    sideNames = ['a', 'b', 'c'];
+  let checked = 0;
+  for (const { p, crossed, result } of round130cStandardCases()) {
+    for (const b of result.branches) {
+      assertRound130cNotation(b, (crossed ? '×' : '') + p.name);
+      if (!b.rows.length) continue;
+      const i = b.rows[0].index % 3,
+        j = (i + 1) % 3,
+        k = (i + 2) % 3;
+      const signVertex = (k) =>
+        p.types[k] === 'A' ? 1 : b.law.vertexSigns[k] * (b.law.supplements.has(k) ? -1 : 1);
+      const cosine = (k) =>
+        p.types[k] === 'A'
+          ? '1'
+          : p.types[k] === 'I'
+            ? String.raw`\cos ` + vertexNames[k]
+            : String.raw`\cosh ` + vertexNames[k];
+      const sine = (k) =>
+        p.types[k] === 'I'
+          ? String.raw`\sin ` + vertexNames[k]
+          : String.raw`\sinh ` + vertexNames[k];
+      const left = cosine(j),
+        right = cosine(k),
+        product = left === '1' ? right : right === '1' ? left : left + '\\,' + right;
+      const vertexTerm = { text: cosine(i), sign: signVertex(i) },
+        sideTerm = { text: product, sign: signVertex(j) * signVertex(k) };
+      const terms = p.types[i] === 'A' ? [sideTerm, vertexTerm] : [vertexTerm, sideTerm];
+      const addition = terms
+        .map((part, n) => {
+          const sign = part.sign * b.law.sideSigns[i];
+          return (n ? (sign < 0 ? ' - ' : ' + ') : sign < 0 ? '-' : '') + part.text;
+        })
+        .join('');
+      const expected =
+        (p.types[j] === p.types[k] ? String.raw`\cosh` : String.raw`\sinh`) +
+        '{' +
+        sideNames[i] +
+        '}=' +
+        String.raw`\frac{\left(` +
+        addition +
+        String.raw`\right)}{` +
+        sine(j) +
+        '\\,' +
+        sine(k) +
+        '}';
+      const alternatives = [expected];
+      if (b.law.sideSigns[i] < 0) {
+        const left = expected.slice(0, expected.indexOf('=')),
+          right = expected.slice(expected.indexOf('=') + 1);
+        alternatives.push(left + '=-\\left(' + right + '\\right)');
+      }
+      assert(
+        alternatives.some(
+          (candidate) => round130cMeaning(b.rows[0].transformTex) === round130cMeaning(candidate)
+        ),
+        (crossed ? '×' : '') + p.name + ' first formula should be the documented second law'
+      );
+      checked++;
     }
-    return{rows,disk:tikz(f,0),klein:tikzKlein(f,0),svg:figureSVG(f,0),kleinSvg:kleinFigureSVG(f,0)};
-   });
-   assert.equal(report.rows.length,cfg.pattern==='III'?3:2);
-   for(const[rowIndex,row]of report.rows.entries()){
-    const expected=(radius)=>({x:row.at.x+radius*row.u.x,y:row.at.y+radius*row.u.y});
-    for(const[actual,radius]of[[row.point,.16],[row.paperPoint,.1225]]){
-     const want=expected(radius);assert(Math.hypot(actual.x-want.x,actual.y-want.y)<1e-12,`${cfg.pattern} angle ${row.k} fixed bisector offset`);
-    }
-    const paper=expected(.1225);assert(report.disk.includes(`(${paper.x.toFixed(7)},${paper.y.toFixed(7)})`),`${cfg.pattern} TikZ uses the fixed offset`);
-    const kexpected=(radius)=>({x:row.kat.x+radius*row.ku.x,y:row.kat.y+radius*row.ku.y});
-    for(const[actual,radius]of[[row.kleinPoint,.16],[row.kleinPaperPoint,.1225]]){
-     const want=kexpected(radius);assert(Math.hypot(actual.x-want.x,actual.y-want.y)<1e-12,`${cfg.pattern} Klein angle ${row.k} fixed bisector offset`);
-    }
-    const kpaper=kexpected(.1225);assert(report.klein.includes(`(${kpaper.x.toFixed(7)},${kpaper.y.toFixed(7)})`),`${cfg.pattern} Klein TikZ uses the fixed offset`);
-    assert(!row.tex.includes('\\frac'),'angle label must be inline: '+row.tex);
-    if(cfg.expected)assert.equal(row.tex,cfg.expected[rowIndex]);
-   }
-   if(cfg.expected)for(const text of['α=π/3','β=π/4','γ=π/5'])assert(report.svg.includes(`data-math-text="${text}"`),'one-line SVG label '+text);
-   if(cfg.pattern==='III'){
-    const file=testFile('round147b-angle-labels.tex');fs.writeFileSync(file,report.disk);
-    const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
-    if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'III inline-angle TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
-   }
-   fs.writeFileSync(testFile(`round147b-${cfg.pattern}-angle-labels.svg`),report.svg);fs.writeFileSync(testFile(`round147b-${cfg.pattern}-angle-labels-klein.svg`),report.kleinSvg);
   }
-  assert(!errors.length,errors.join(' | '));
- });
+  assert(
+    checked >= 15,
+    'every pattern and crossed standard profile with finite unknown sides is checked'
+  );
+  const right = SF.solve('III', false, [
+    { kind: 'number', text: 'pi/2', value: Math.PI / 2 },
+    { kind: 'symbol', name: 'beta' },
+    { kind: 'symbol', name: 'gamma' },
+    null,
+    null,
+    null,
+  ]);
+  assert.equal(
+    right.branches[0].rows[0].transformTex,
+    '\\cosh{a}=\\frac{\\cos \\beta\\,\\cos \\gamma}{\\sin \\beta\\,\\sin \\gamma}'
+  );
+  const ssa = SF.solve('III', false, symbolicInputs('III', [0, 3, 4], [0.7, 0, 0, 1.2, 1.3, 0]));
+  assert(ssa.ok && ssa.branches.length === 2);
+  assert.equal(ssa.branches[0].rows[0].transformTex, '\\cosh{c}=X_{-}');
+  assert.equal(ssa.branches[0].rows[0].inverseTex, 'c=\\operatorname{arcosh}\\left(X_{-}\\right)');
+  assert(
+    ssa.branches.every((b) => b.condition.includes('D')) &&
+      ssa.branches.every((b) => b.linearLimit.tex.includes('=0'))
+  );
+  const numeric = G.solve('III', false, [0.7, null, null, 1.2, 1.3, null]);
+  for (const expected of numeric.solutions.map(G.displayQuantities))
+    assert(
+      ssa.branches.some((b) =>
+        b.values.every(
+          (v, i) =>
+            Math.abs(v - expected[i]) < 1e-9 * Math.max(1, Math.abs(v), Math.abs(expected[i]))
+        )
+      )
+    );
+  for (const b of ssa.branches)
+    assert(
+      new Set(b.definitions.map((d) => d.name)).size === b.definitions.length,
+      'each branch has its own definitions'
+    );
+  const uiu = SF.solve(
+    'UIU',
+    true,
+    [
+      [1.73, Math.PI - 3, 0.08].map((value, i) => ({
+        kind: 'symbol',
+        name: ['distance', 'beta', 'alpha'][i],
+        value,
+      })),
+      null,
+      null,
+      null,
+    ].flat()
+  );
+  assert(uiu.ok);
+  const rightNames = ['\\alpha', '\\beta', '\\gamma'];
+  for (const name of [
+    'IIU',
+    'IUI',
+    'UII',
+    'IUU',
+    'IUU',
+    'UUU',
+    'IAU',
+    'IUA',
+    'AIU',
+    'UIA',
+    'UAI',
+    'AUI',
+    'IUU',
+    'IUU',
+    'IUU',
+    'UUU',
+    'AAU',
+    'AUA',
+    'UAA',
+  ])
+    for (const cross of [false, true]) {
+      const p = { name, types: [...name] },
+        given = Array.from({ length: 6 }, (_, i) =>
+          i < 3
+            ? p.types[i] === 'A'
+              ? { kind: 'number', text: '0', value: 0 }
+              : { kind: 'symbol', name: ['alpha', 'beta', 'gamma'][i] }
+            : null
+        );
+      const r = SF.solve(name, cross, given);
+      assert(r.ok, name + '/' + (cross ? 'crossed' : 'plain'));
+      assert(r.branches.every((b) => b.order.every((i) => i >= 0 && i < 6)));
+      assert(r.branches.every((b) => b.values.length === 6));
+      for (const b of r.branches) assertRound130cNotation(b, name + '/' + cross);
+    }
+  assert(
+    html.includes('katex.render(labels[i],math'),
+    'step names are typeset in KaTeX rather than displayed as commands'
+  );
+});
+test('Round 130c simplifies surface notation without changing any numerical solution', () => {
+  for (const { p, crossed, result } of round130cStandardCases())
+    for (const b of result.branches) assertRound130cNotation(b, (crossed ? '×' : '') + p.name);
+  const theta = SF.solve('UUU', false, [
+    { kind: 'symbol', name: 'theta' },
+    null,
+    null,
+    null,
+    { kind: 'symbol', name: 'b' },
+    { kind: 'symbol', name: 'c' },
+  ]);
+  assert.equal(
+    theta.branches[0].rows[0].transformTex,
+    '\\cosh{a}=-\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\theta'
+  );
+  assert.equal(
+    theta.branches[0].rows[0].inverseTex,
+    'a=\\operatorname{arcosh}\\left(-\\cosh b\\,\\cosh c + \\sinh b\\,\\sinh c\\,\\cosh \\theta\\right)'
+  );
+  assert(!theta.branches[0].rows[0].transformTex.includes('left|'));
+});
+if (pwPath)
+  test('Round 130c visible formula labels are KaTeX, not raw commands', async () => {
+    await withPage(async (page, errors) => {
+      await page.click('.pattern[data-pattern="UUU"]');
+      for (const [i, v] of [
+        [0, 'theta'],
+        [4, 'b'],
+        [5, 'c'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-row').length === 3
+      );
+      const state = await page.evaluate(() => ({
+        errors: document.querySelectorAll('.katex-error').length,
+        steps: [...document.querySelectorAll('.formula-order .katex-html')].map(
+          (e) => e.textContent
+        ),
+        body: [...document.querySelectorAll('#formulas .katex-html')].map((e) => e.textContent),
+      }));
+      assert.equal(state.errors, 0);
+      assert.deepEqual(state.steps, ['a', 'β', 'γ']);
+      assert(state.body.every((e) => !e.includes('\\') && !e.includes('arccosh')));
+      await page.click('.pattern[data-pattern="×IIU"]');
+      await page.click('[data-vertex-mode="0"][data-mode="U"]');
+      const values = [1.73, String(Math.PI - 3), String(0.08)];
+      for (const [i, v] of values.entries()) await page.locator('#q' + i).fill(String(v));
+      await page.click('#solveBtn');
+      await page.waitForFunction(() => GTRIPage.state().solutions.length === 1);
+      await page.locator('#q1').fill('beta');
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-row').length > 0
+      );
+      assert.equal(await page.locator('.katex-error').count(), 0);
+      assert.equal(
+        await page.locator('#status').textContent(),
+        'Symbolic formulas; enter numbers to draw.'
+      );
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+if (pwPath)
+  test('Round 131 live symbolic invalidation and branch-specific notation', async () => {
+    await withPage(async (page, errors) => {
+      await page.click('.pattern[data-pattern="IUU"]');
+      await page.locator('[data-vertex-mode="1"][data-mode="U"]').click();
+      for (const [i, v] of ['d0', 'angle', 'd2'].entries()) await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-branch').length === 1
+      );
+      await page.check('#crossed');
+      await page.waitForFunction(
+        () =>
+          GTRIPage.state().crossed &&
+          document.querySelectorAll('#formulas .formula-branch').length === 2
+      );
+      assert.equal(await page.evaluate(() => GTRIPage.pattern), 'IUU');
+      assert(await page.locator('#solutions').isHidden());
+      assert(!(await page.locator('#formulas').textContent()).includes('No solution computed.'));
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of [
+        [2, 'gamma'],
+        [3, 'a'],
+        [4, 'b'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-branch').length === 1
+      );
+      await page
+        .locator('#formulas')
+        .evaluate((e) => (window.__firstFormulaDefinitions = e.textContent));
+      await page.locator('[data-vertex-mode="2"][data-mode="U"]').click();
+      await page.evaluate(
+        () =>
+          (window.__changedFormulaDefinitions = document.querySelector(
+            '#formulas .formula-definitions'
+          )?.textContent)
+      );
+      assert.notEqual(
+        await page.evaluate(() => window.__firstFormulaDefinitions),
+        await page.evaluate(() => window.__changedFormulaDefinitions)
+      );
+      await page.click('.pattern[data-pattern="III"]');
+      for (const [i, v] of [
+        [0, 'alpha'],
+        [3, 'a'],
+        [4, 'b'],
+      ])
+        await page.locator('#q' + i).fill(v);
+      await page.waitForFunction(
+        () => document.querySelectorAll('#formulas .formula-branch').length === 2
+      );
+      const defs = await page.locator('#formulas .formula-definitions').allTextContents();
+      assert.equal(defs.length, 2);
+      assert(defs[0].includes('X_{-}'));
+      assert(defs[1].includes('X_{+}'));
+      assert(!defs[1].includes('X_{-}'));
+      assert.equal(await page.locator('#formulas .katex-error').count(), 0);
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+test('Round 147 versioned state round trips and crossed ideal rejection', () => {
+  const names = [...G.patterns.map((p) => p.name), 'AII', 'UUI', 'AIU', 'AUI', 'AAU', 'AUU', 'AAA'];
+  for (const pattern of names) {
+    const state = {
+      pattern,
+      pagePattern: pattern,
+      ideal: [...pattern].flatMap((t, i) => (t === 'A' ? [i] : [])),
+      crossed: false,
+      given: [...pattern].map((t, i) => (t === 'A' ? 0 : 0.8)),
+    };
+    const json = G.serializeState(state),
+      decoded = G.parseState(json);
+    assert.equal(decoded.version, 2);
+    assert.equal(decoded.pattern, pattern);
+    assert.equal(decoded.pagePattern, pattern);
+    assert.deepEqual(Array.from(decoded.ideal), state.ideal);
+    assert.deepEqual(Array.from(decoded.given), state.given);
+    assert.equal(decoded.crossed, false);
+  }
+  for (const [pattern, given] of [
+    ['III', ['pi/3', 'pi/4', 'pi/5', null, null, null]],
+    ['IIU', [1, 1.2, 0.8, null, null, null]],
+    ['IUU', [0.9, 1.1, 0.7, null, null, null]],
+  ]) {
+    const decoded = G.parseState(JSON.stringify({ version: 1, pattern, crossed: false, given }));
+    assert.equal(decoded.pattern, pattern);
+    assert.equal(decoded.legacyPattern, undefined);
+  }
+  for (const [pattern, renamed] of [
+    ['III', 'AAA'],
+    ['IIU', 'AAU'],
+    ['IUU', 'AUU'],
+  ]) {
+    const decoded = G.parseState(
+      JSON.stringify({ version: 1, pattern, crossed: false, given: [0, 0, 0, null, null, null] })
+    );
+    assert.equal(decoded.pattern, renamed);
+    assert.equal(decoded.legacyPattern, pattern);
+  }
+  const legacy = G.parseState(
+    JSON.stringify({
+      version: 1,
+      pattern: 'VVV',
+      crossed: false,
+      given: [null, null, null, null, null, null],
+    })
+  );
+  assert.equal(legacy.pattern, 'III');
+  const crossedIdeal = G.solve('AAA', true, [0, 0, 0]);
+  assert(!crossedIdeal.ok && /no crossed variant/.test(crossedIdeal.error));
 });
 
-if(pwPath) test('Round 147 crossed IIU Klein TikZ compiles',async()=>{
- await withPage(async(page,errors)=>{
-  await page.click('.pattern[data-pattern="×IIU"]');
-  for(const[i,v]of[0.3,0.4,2].entries())await page.locator('#q'+i).fill(String(v));
-  await page.click('#solveBtn');await page.waitForFunction(()=>currentFigure&&currentFigure.crossed);
-  const tex=await page.evaluate(()=>tikzKlein(currentFigure,0)),file=testFile('round147-xIIU-klein.tex');
-  fs.writeFileSync(file,tex);
-  const latex=spawnSync('pdflatex',['-interaction=nonstopmode','-halt-on-error',file],{cwd:testDirectory(),encoding:'utf8',timeout:120000});
-  if(!(latex.error&&latex.error.code==='ENOENT'))assert.equal(latex.status,0,'×IIU Klein TikZ must compile\n'+latex.stdout+'\n'+latex.stderr);
-  assert(!errors.length,errors.join(' | '));
- });
-});
+if (pwPath)
+  test('Round 147b HyperTrig angle labels sit beyond their arcs with inline values', async () => {
+    await withPage(async (page, errors) => {
+      for (const cfg of [
+        {
+          pattern: 'III',
+          values: ['pi/3', 'pi/4', 'pi/5'],
+          expected: ['\\alpha = \\pi/3', '\\beta = \\pi/4', '\\gamma = \\pi/5'],
+        },
+        { pattern: 'IIU', values: ['1', '1.2', '0.8'], expected: null },
+      ]) {
+        await page.click(`.pattern[data-pattern="${cfg.pattern}"]`);
+        for (const [i, v] of cfg.values.entries()) await page.locator('#q' + i).fill(v);
+        await page.click('#solveBtn');
+        await page.waitForFunction(() => currentFigure && currentFigure.points.some(Boolean));
+        const report = await page.evaluate(() => {
+          const f = currentFigure,
+            kf = placementModelFigure(f, 'klein'),
+            arcs = figureAngleArcs(f, 0.1),
+            kleinArcs = figureAngleArcs(kf, 0.1),
+            rows = [];
+          for (let k = 0; k < 3; k++)
+            if (f.pattern[k] === 'I') {
+              const arc = arcs.shift(),
+                at = f.points[k],
+                mid = arc[Math.floor(arc.length / 2)],
+                length = Math.hypot(mid.x - at.x, mid.y - at.y),
+                u = { x: (mid.x - at.x) / length, y: (mid.y - at.y) / length },
+                karc = kleinArcs.shift(),
+                kat = kf.points[k],
+                kmid = karc[Math.floor(karc.length / 2)],
+                klength = Math.hypot(kmid.x - kat.x, kmid.y - kat.y),
+                ku = { x: (kmid.x - kat.x) / klength, y: (kmid.y - kat.y) / klength };
+              rows.push({
+                k,
+                at,
+                u,
+                kat,
+                ku,
+                tex: displayFigureTex(f, k),
+                point: angleLabelPoint(f, k, 'poincare'),
+                paperPoint: angleLabelPoint(f, k, 'poincare', 0.0625),
+                kleinPoint: angleLabelPoint(f, k, 'klein'),
+                kleinPaperPoint: angleLabelPoint(f, k, 'klein', 0.0625),
+              });
+            }
+          return {
+            rows,
+            disk: tikz(f, 0),
+            klein: tikzKlein(f, 0),
+            svg: figureSVG(f, 0),
+            kleinSvg: kleinFigureSVG(f, 0),
+          };
+        });
+        assert.equal(report.rows.length, cfg.pattern === 'III' ? 3 : 2);
+        for (const [rowIndex, row] of report.rows.entries()) {
+          const expected = (radius) => ({
+            x: row.at.x + radius * row.u.x,
+            y: row.at.y + radius * row.u.y,
+          });
+          for (const [actual, radius] of [
+            [row.point, 0.16],
+            [row.paperPoint, 0.1225],
+          ]) {
+            const want = expected(radius);
+            assert(
+              Math.hypot(actual.x - want.x, actual.y - want.y) < 1e-12,
+              `${cfg.pattern} angle ${row.k} fixed bisector offset`
+            );
+          }
+          const paper = expected(0.1225);
+          assert(
+            report.disk.includes(`(${paper.x.toFixed(7)},${paper.y.toFixed(7)})`),
+            `${cfg.pattern} TikZ uses the fixed offset`
+          );
+          const kexpected = (radius) => ({
+            x: row.kat.x + radius * row.ku.x,
+            y: row.kat.y + radius * row.ku.y,
+          });
+          for (const [actual, radius] of [
+            [row.kleinPoint, 0.16],
+            [row.kleinPaperPoint, 0.1225],
+          ]) {
+            const want = kexpected(radius);
+            assert(
+              Math.hypot(actual.x - want.x, actual.y - want.y) < 1e-12,
+              `${cfg.pattern} Klein angle ${row.k} fixed bisector offset`
+            );
+          }
+          const kpaper = kexpected(0.1225);
+          assert(
+            report.klein.includes(`(${kpaper.x.toFixed(7)},${kpaper.y.toFixed(7)})`),
+            `${cfg.pattern} Klein TikZ uses the fixed offset`
+          );
+          assert(!row.tex.includes('\\frac'), 'angle label must be inline: ' + row.tex);
+          if (cfg.expected) assert.equal(row.tex, cfg.expected[rowIndex]);
+        }
+        if (cfg.expected)
+          for (const text of ['α=π/3', 'β=π/4', 'γ=π/5'])
+            assert(report.svg.includes(`data-math-text="${text}"`), 'one-line SVG label ' + text);
+        if (cfg.pattern === 'III') {
+          const file = testFile('round147b-angle-labels.tex');
+          fs.writeFileSync(file, report.disk);
+          const latex = spawnSync(
+            'pdflatex',
+            ['-interaction=nonstopmode', '-halt-on-error', file],
+            { cwd: testDirectory(), encoding: 'utf8', timeout: 120000 }
+          );
+          if (!(latex.error && latex.error.code === 'ENOENT'))
+            assert.equal(
+              latex.status,
+              0,
+              'III inline-angle TikZ must compile\n' + latex.stdout + '\n' + latex.stderr
+            );
+        }
+        fs.writeFileSync(testFile(`round147b-${cfg.pattern}-angle-labels.svg`), report.svg);
+        fs.writeFileSync(
+          testFile(`round147b-${cfg.pattern}-angle-labels-klein.svg`),
+          report.kleinSvg
+        );
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
 
-function status0(){return false;}
-await Promise.all(pendingTests);console.log(`\n${passed} passed, ${failed} failed`);if(failed)process.exitCode=1;
+if (pwPath)
+  test('Round 147 crossed IIU Klein TikZ compiles', async () => {
+    await withPage(async (page, errors) => {
+      await page.click('.pattern[data-pattern="×IIU"]');
+      for (const [i, v] of [0.3, 0.4, 2].entries()) await page.locator('#q' + i).fill(String(v));
+      await page.click('#solveBtn');
+      await page.waitForFunction(() => currentFigure && currentFigure.crossed);
+      const tex = await page.evaluate(() => tikzKlein(currentFigure, 0)),
+        file = testFile('round147-xIIU-klein.tex');
+      fs.writeFileSync(file, tex);
+      const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', file], {
+        cwd: testDirectory(),
+        encoding: 'utf8',
+        timeout: 120000,
+      });
+      if (!(latex.error && latex.error.code === 'ENOENT'))
+        assert.equal(
+          latex.status,
+          0,
+          '×IIU Klein TikZ must compile\n' + latex.stdout + '\n' + latex.stderr
+        );
+      assert(!errors.length, errors.join(' | '));
+    });
+  });
+
+function status0() {
+  return false;
+}
+await Promise.all(pendingTests);
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;

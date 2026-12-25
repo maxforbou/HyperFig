@@ -6,9 +6,6 @@ var HyperDomain = (() => {
   function area(pts) {
     return H.polygonArea(pts);
   }
-  function angleSum(pts, start) {
-    return start + area(pts) - TAU;
-  }
   function shortlex(a, b) {
     if (a.length !== b.length) return a.length - b.length;
     for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -122,9 +119,6 @@ var HyperDomain = (() => {
   }
   function tileTransform(poly, T) {
     return poly.map((z) => apply(T, z));
-  }
-  function pairSpec(polygon, source, target, reflection = true) {
-    return pairingIsometric(polygon, source, target, reflection);
   }
   function makePairs(polygon, recipe) {
     const maps = [];
@@ -272,10 +266,6 @@ var HyperDomain = (() => {
     return { ...extra, key, n, points, pairs, recipe, note, kind: 'surface', sideNumbers };
   }
 
-  function numericLabelPairs(pairs) {
-    const out = pairs.map((p) => ({ ...p, label: String(p.index % 7 || 7) }));
-    return out;
-  }
   const PAPER_SIDE_NUMBERS = {
     klein: [5, 2, 4, 1, 3, 7, 2, 6, 1, 5, 7, 4, 6, 3],
     bolza: [2, 1, 4, 3, 2, 1, 4, 3],

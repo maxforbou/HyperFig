@@ -215,7 +215,7 @@ async function waitAutosave(page, predicate) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const record = await page.evaluate(() => readAutosave());
     if (await predicate(record)) return record;
-    await page.waitForTimeout(50);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   }
   throw Error('timed out waiting for autosave');
 }
@@ -445,6 +445,15 @@ test('Round 102b formatting is enforced', () => {
     encoding: 'utf8',
     timeout: 120000,
     env,
+  });
+  assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
+});
+
+test('Round 151 budgets and duplicate declarations are enforced', () => {
+  const result = spawnSync(process.execPath, ['scripts/check-budgets.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 30000,
   });
   assert(result.status === 0, (result.stdout || '') + (result.stderr || ''));
 });

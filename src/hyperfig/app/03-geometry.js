@@ -1559,25 +1559,6 @@
       out = tileCoronaLayers({ points: seed.points, center: C() }, q, layers);
     return details ? out : out.map((layer) => layer.map((tile) => tile.points));
   }
-  function coronaTriangleLayers(layers, regular) {
-    return layers.map((layer) =>
-      layer.flatMap((tile) => {
-        const c = tile.center,
-          p = tile.points;
-        if (!regular)
-          return p.map((a, i) => ({ points: [c, a, p[(i + 1) % p.length]], shaded: false }));
-        return p.flatMap((a, i) => {
-          const b = p[(i + 1) % p.length],
-            mid = geodesicMidpoint(geodesicFromPoints(a, b), a, b);
-          return [
-            { points: [c, a, mid], shaded: false },
-            { points: [c, mid, b], shaded: false },
-          ];
-        });
-      })
-    );
-  }
-
   function regularTiling(p, q, layers = 1, radius = null) {
     p = Number(p);
     q = Number(q);

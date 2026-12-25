@@ -423,19 +423,6 @@ function updateInspector() {
   }
   root.appendChild(info);
 }
-// Shift-click adds to, or removes from, the selection; a plain click replaces it.
-function clickSelection(ev, id) {
-  if (id && ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
-    const units = selectionUnits([id], !ev.altKey),
-      whole = units.every((id) => selected.has(id));
-    const next = new Set(selected);
-    for (const id of units) whole ? next.delete(id) : next.add(id);
-    selected = next;
-    schedule();
-    return true;
-  }
-  return false;
-}
 // Stacking operates on drawing units, not dependency order. Other layers and saved isometries stay in place.
 function stackingDrawable(o) {
   return !['group', 'gtri', 'isometry'].includes(o.type);

@@ -573,14 +573,6 @@ function textSubmenu() {
     },
   ];
 }
-// A one-line prompt, through window.prompt when it is there: returns the new value, or null for cancel/no answer.
-function askText(title, value) {
-  try {
-    return window.prompt(title, value);
-  } catch (e) {
-    return null;
-  }
-}
 function field(parent, label, value, onchange, placeholder = '') {
   const lab = document.createElement('label');
   lab.textContent = label;
