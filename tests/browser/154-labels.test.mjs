@@ -1,8 +1,21 @@
 import { H, assert, close, fs, launchPage, path, root, settleView, spawnSync, test, waitForInteraction } from '../lib/harness.mjs';
 
 const screenshotDirectory = path.join(root, '.scratch', 'round154', 'screenshots');
-const oldHyperFig = path.join(root, '.scratch', 'round154', 'main-439310a.html');
-const oldHyperTrig = path.join(root, '.scratch', 'round154', 'main-439310a-hypertrig.html');
+const baselineCommit = '439310a27c9399929f76db3ab7d2a7e19a8c9a2c';
+function baselineHtml(file) {
+  const source = spawnSync('git', ['show', baselineCommit + ':' + file], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  assert(source.status === 0, source.stderr || 'Cannot read the Round 154 baseline');
+  const target = path.join(root, '.scratch', 'round154', 'main-439310a' + (file === 'hypertrig.html' ? '-hypertrig' : '') + '.html');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, source.stdout);
+  return target;
+}
+const oldHyperFig = baselineHtml('hyperfig.html');
+const oldHyperTrig = baselineHtml('hypertrig.html');
 
 function makeRightTriangle(beta = false) {
   const D = constructPoint(H.C(0, 0)),
