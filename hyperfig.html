@@ -29030,22 +29030,84 @@ function measurementAngleDistanceToMark(o, d, model, point) {
   }
   return distance;
 }
+function measurementLengthPolygons(o, d) {
+  const carrier = d.kind === 'length' ? objectById(o.parents[0]) : null,
+    pair = carrier?.parents || (d.kind === 'distance' && o.parents.length === 2 ? o.parents : null);
+  if (!pair || pair.length !== 2) return [];
+  return state.objects.filter(
+    (x) =>
+      x.type === 'polygon' &&
+      x.parents.some((id, i) => {
+        const next = x.parents[(i + 1) % x.parents.length];
+        return (id === pair[0] && next === pair[1]) || (id === pair[1] && next === pair[0]);
+      })
+  );
+}
+function measurementAngleSectorContains(o, d, z) {
+  const points = o.parents.map((id) => resolve(id)?.point);
+  let at = d.at,
+    v0,
+    v1,
+    p;
+  if (points.length === 3 && points.every(Boolean)) {
+    at = H.klein(at);
+    v0 = H.sub(H.klein(points[0]), at);
+    v1 = H.sub(H.klein(points[2]), at);
+    p = H.sub(H.klein(z), at);
+  } else {
+    v0 = d.tangents[0];
+    v1 = d.tangents[1];
+    p = H.sub(z, at);
+  }
+  if (!p || H.abs(p) < 1e-12) return false;
+  let a0 = Math.atan2(v0.y, v0.x),
+    a1 = Math.atan2(v1.y, v1.x);
+  const turnAngle = (a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  let delta = turnAngle(a1 - a0);
+  if (o.angleOrder !== 'ccw' && delta > Math.PI) {
+    [v0, v1] = [v1, v0];
+    [a0, a1] = [a1, a0];
+    delta = 2 * Math.PI - delta;
+  }
+  const turn = turnAngle(Math.atan2(p.y, p.x) - a0);
+  return turn <= delta + 1e-9;
+}
+function measurementAngleSideCorrect(o, d, centre, model) {
+  if (!measurementAngleSectorContains(o, d, fromScreen(centre))) return false;
+  const at = placementScreenPoint(d.at, model),
+    radius = Math.hypot(centre.x - at.x, centre.y - at.y);
+  let markRadius = 0;
+  for (const path of angleDecorationPaths(
+    d,
+    annotationPaint(o).marks,
+    usesRightAngleSquare(o, d),
+    false
+  ))
+    for (const z of path) {
+      const q = placementScreenPoint(z, model);
+      markRadius = Math.max(markRadius, Math.hypot(q.x - at.x, q.y - at.y));
+    }
+  return radius > markRadius + 1e-9;
+}
 function measurementCandidateAdmissibility(o, d, candidate, model) {
   const point = placementScreenPoint(candidate.diskPoint, model),
     box = measurementCandidateScreenBox(o, d, candidate.diskPoint, model, candidate.data.anchor),
+    centre = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 },
     { w, h } = size(),
     insideCanvas = box.x0 >= 0 && box.y0 >= 0 && box.x1 <= w && box.y1 <= h;
   let distancePx = 0,
     fraction = null,
-    insideObject = true;
+    insideObject = true,
+    correctSide = true;
   if (candidate.kind === 'angle') {
     distancePx = measurementAngleDistanceToMark(o, d, model, point);
     insideObject = distancePx <= 26.5;
+    correctSide = measurementAngleSideCorrect(o, d, centre, model);
   } else if (candidate.kind === 'area') {
     const outline = polygonGeodesicOutline(d.points, 'disk').map((z) =>
       placementScreenPoint(z, model)
     );
-    insideObject = pointInDrawnPolygon(point, outline);
+    correctSide = pointInDrawnPolygon(centre, outline);
   } else {
     const path = measurementLengthPlacementPath(d);
     if (path) {
@@ -29081,14 +29143,22 @@ function measurementCandidateAdmissibility(o, d, candidate, model) {
           !measurementBoxHitsPath(clearanceBox, screen);
       } else insideObject = false;
     }
+    correctSide = measurementLengthPolygons(o, d).every((polygon) => {
+      const outline = polygonGeodesicOutline(resolve(polygon.id).points, 'disk').map((z) =>
+        placementScreenPoint(z, model)
+      );
+      return !pointInDrawnPolygon(centre, outline);
+    });
   }
   return {
-    admissible: insideCanvas && insideObject,
+    admissible: insideCanvas && insideObject && correctSide,
     insideCanvas,
     insideObject,
+    correctSide,
     distancePx,
     fraction,
     point,
+    centre,
     box,
   };
 }
