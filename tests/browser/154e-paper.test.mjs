@@ -1,6 +1,7 @@
 import { H, assert, fs, launchPage, path, root, spawnSync, test } from '../lib/harness.mjs';
 
 const artefactDirectory = path.join(root, '.scratch', 'round154e');
+fs.mkdirSync(artefactDirectory, { recursive: true });
 
 async function buildTutorialScene(page) {
   await page.evaluate(() => {
