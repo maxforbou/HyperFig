@@ -631,6 +631,9 @@ test("point validation, tool quantities, gluing and inverse labels", async () =>
       .locator('input');
     await yField.fill('0.25');
     await yField.press('Tab');
+    await page.waitForFunction(
+      () => Math.abs(val(objectById(window.__round146Point).y) - 0.25) < 1e-12
+    );
     const accepted = await page.evaluate(() => {
       const o = objectById(window.__round146Point);
       return {
