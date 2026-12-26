@@ -1,4 +1,4 @@
-import { C, H, ISO, assert, close, geo, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, answerDialog, assert, close, geo, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { cursor, measure, pick, previewFixture } from './45-114-real-tiling-clicks.test.mjs';
@@ -591,10 +591,8 @@ test("JSON, editable SVG, light fills and compiled TikZ preserve every figure", 
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const kind of ROUND118_KINDS) {
-      await page.evaluate(() => {
-        window.confirm = () => true;
-        document.getElementById('newBtn').click();
-      });
+      await page.evaluate(() => document.getElementById('newBtn').click());
+      if (await page.locator('#appPopover').count()) await answerDialog(page, 'discard');
       const bundle = await (async () => {
         const placed = await placeFigure(page, kind);
         const before = placed.before;
@@ -823,10 +821,8 @@ test("head scales with Size and contacts only the neck endpoint", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const radii = [];
     for (const size of [0.25, 0.5, 1, 2]) {
-      await page.evaluate(() => {
-        window.confirm = () => true;
-        document.getElementById('newBtn').click();
-      });
+      await page.evaluate(() => document.getElementById('newBtn').click());
+      if (await page.locator('#appPopover').count()) await answerDialog(page, 'discard');
       await beginFigure(page, 'stick');
       const q = await canvasPointForModel(page);
       await page.locator('#figureSize').fill(String(size));

@@ -229,6 +229,9 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ovrow>label{flex-basis:66px}
 .ctx-item:hover,.ctx-item:focus-visible{background:var(--sel);color:var(--accent);outline:none}
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
+.app-popover{position:fixed;z-index:80;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 10px 32px rgba(0,0,0,.28);font:13px/1.4 system-ui,sans-serif}
+.app-popover-title{margin:0 0 9px;font-size:15px;line-height:1.25}.app-popover-message{margin:0 0 12px;white-space:pre-wrap}.app-popover-input{box-sizing:border-box;width:100%;margin:0;background:var(--canvas);color:var(--ink)}.app-popover-preview{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:30px;margin:8px 0;padding:6px;border:1px solid var(--line);border-radius:5px;background:var(--canvas)}.app-popover-preview:empty{display:none}.app-popover-preview .katex{font-size:17px}.app-popover-error{min-height:18px;color:#b42318;font-size:11px}.app-popover-buttons{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:8px}.app-dialog-swatches{display:flex;gap:5px;flex-wrap:wrap;width:100%}.app-dialog-swatches button{width:21px;height:21px;padding:0;border:1px solid var(--line);border-radius:4px}.app-dialog-chip{width:24px;height:24px;border:1px solid var(--line);border-radius:4px;flex:none}.app-dialog-hint{color:var(--muted);font-size:11px}
+.direction-choices{position:absolute;inset:0;z-index:26;pointer-events:none}.direction-ghost{position:absolute;display:flex;align-items:center;gap:5px;transform:translate(-50%,-50%);pointer-events:auto;white-space:nowrap}.direction-ghost-point{width:18px;height:18px;padding:0;border:2px solid var(--accent);border-radius:50%;background:var(--panel);box-shadow:0 1px 4px var(--shadow)}.direction-ghost-label{padding:3px 6px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px var(--shadow);font-size:11px}.direction-ghost.active .direction-ghost-point,.direction-ghost.active .direction-ghost-label{outline:2px solid var(--selection);outline-offset:2px}.direction-ghost.active .direction-ghost-point{background:var(--accent)}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 [hidden]{display:none!important}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status,#toolStrip,#recentreBtn,.view-scroll,#overlayLayer,#selectionLayer{display:none!important}#canvasColumn,#canvasViewport,#canvasWrap{display:block;position:static;width:100%;height:170mm;min-height:0;overflow:hidden;background:#fff}#canvas{display:block;width:100%;height:100%;max-height:170mm;background:#fff}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
@@ -20014,17 +20017,22 @@ function isometryDeletionClosure(id) {
     .map((o) => o.id);
   return { defs, images };
 }
-function deleteSavedIsometry(id) {
+async function deleteSavedIsometry(id) {
   const o = objectById(id);
   if (!o) return;
   const { defs, images } = isometryDeletionClosure(id);
-  if (
-    images.length &&
-    !confirm(
-      `${images.length} linked image${images.length === 1 ? '' : 's'} depend on ${o.label}. Detach them and delete the isometry? Cancel keeps everything.`
-    )
-  )
-    return;
+  if (images.length) {
+    const choice = await Dialogs.askChoice({
+      title: 'Delete isometry',
+      message: `${images.length} linked image${images.length === 1 ? '' : 's'} depend on ${o.label}. Detach them and delete the isometry? Keep everything leaves them unchanged.`,
+      anchor: document.querySelector(`[data-isometry-id="${id}"]`) || null,
+      choices: [
+        { id: 'delete', label: 'Detach and delete', primary: true },
+        { id: 'keep', label: 'Keep everything', safe: true },
+      ],
+    });
+    if (choice !== 'delete') return;
+  }
   const before = snapshot();
   try {
     if (images.length) detachImages(images, before, false);
@@ -24055,6 +24063,7 @@ function render() {
     syncRecentre();
     syncViewScrollbars();
     syncStackingControls();
+    renderAtDistanceChoices();
   } finally {
     canvasRenderDepth--;
     invalidateCanvasSize();
@@ -26548,6 +26557,8 @@ function nextToolInstruction() {
     return `Editing ${groupName(figureEditingGroup)} points: drag a handle or the head, Delete removes a joint, Escape finishes. Handles never appear in exports.`;
   if (figurePlacement)
     return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
+  if (atDistanceChoice)
+    return `Choose the point towards ${atDistanceChoice.qName} or away from ${atDistanceChoice.qName}; arrows switch, Enter applies, Escape cancels.`;
   if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {
@@ -26744,6 +26755,10 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (t !== tool && atDistanceChoice) {
+    clearAtDistanceChoice();
+    steps = [];
+  }
   if (t !== tool && $('quantity')) {
     $('quantity').value = '';
     $('quantity').dispatchEvent(new Event('change', { bubbles: true }));
@@ -29492,7 +29507,10 @@ function pasteClipboard(packet) {
   const pasted = JSON.parse(JSON.stringify(packet.objects));
   for (const source of pasted) {
     const replacement = 'o' + state.nextId++,
-      o = newObject(source.type, { ...source, id: replacement });
+      props = { ...source, id: replacement };
+    // A pasted point is a new named point, not a second copy of the source's letter.
+    if (source.type === 'point') delete props.label;
+    const o = newObject(source.type, props);
     map.set(source.id, replacement);
     made.push(o);
   }
@@ -31305,11 +31323,21 @@ function updateInspector() {
     isometryInspector(root, o);
     return;
   }
-  field(root, 'Label', o.label, (v) => {
-    const b = snapshot();
-    o.label = v;
-    commit(b);
-  });
+  const labelInput = field(root, 'Label', o.label, () => {});
+  labelInput.readOnly = true;
+  labelInput.dataset.labelEditor = '1';
+  labelInput.title = 'Open the label editor with live preview';
+  labelInput.onclick = () =>
+    editLabelsDialog(
+      targets.map((target) => target.id),
+      labelInput
+    );
+  labelInput.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      labelInput.onclick();
+    }
+  };
   if (['tessellation', 'triangleTiling'].includes(o.type) && !o.triangleActionId) {
     const label = document.createElement('label');
     label.textContent = 'Extent';
@@ -31383,17 +31411,30 @@ function updateInspector() {
   appendAngleArcRadiusControl(root, targets);
   if (o.type === 'point' && !o.parents.length) {
     const replaceCoordinate = (axis, v) => {
-      const b = snapshot(),
+      const restoreReadout = () => {
+          const shown = H.isNumericExpr(o[axis]) ? fmt(val(o[axis])) : H.pretty(o[axis]);
+          for (const label of root.querySelectorAll('label'))
+            if (label.textContent.includes(axis + ' (disk formula)')) {
+              const input = label.querySelector('input');
+              if (input) {
+                input.value = shown;
+                input.placeholder = shown;
+              }
+            }
+        },
+        b = snapshot(),
         x = axis === 'x' ? val(v) : val(o.x),
         y = axis === 'y' ? val(v) : val(o.y);
       if (![x, y].every(Number.isFinite)) {
         updateInspector();
+        restoreReadout();
         message('Coordinates must be finite.', true);
         return;
       }
       const rho = Math.hypot(x, y);
       if (rho > 1 + 1e-9 || (rho >= 1 - 1e-9 && !o.ideal)) {
         updateInspector();
+        restoreReadout();
         message('Point must lie in the disk; |z| = 1 requires an ideal point.', true);
         return;
       }
@@ -32540,26 +32581,109 @@ function contextIds() {
   if (ids.length === 1 && helperPointHandleActiveFor(objectById(ids[0]))) return ids;
   return editTargets().map((o) => o.id);
 }
-function customColour() {
-  const o = objectById(contextIds()[0]),
-    cur = String(effectivePaint(o || {}).color || 'black'),
-    v = prompt('Stroke colour (hex or xcolor, e.g. #1f77b4 or red!70!black):', cur);
-  if (v === null) return;
-  try {
-    applyObjectColour(contextIds(), v);
-  } catch (e) {
-    message(e.message, true);
-  }
+function objectDialogAnchor(o) {
+  const canvas = $('canvas').getBoundingClientRect(),
+    point = o && resolve(o.id)?.point,
+    screen = point ? toScreen(point) : lastPointer || { x: 0, y: 0 };
+  return { x: canvas.left + screen.x, y: canvas.top + screen.y };
 }
-function setLabelDialog() {
+function labelDialogProblem(value) {
+  if (!String(value).trim()) return null;
+  const tex = texLabel(value);
+  if (katexDisplayTeX(tex)) return null;
+  for (const piece of displayPiecesOf(tex)) {
+    const warning = katexRender(piece, false).warning;
+    if (warning) return warning;
+  }
+  return 'This LaTeX cannot be rendered.';
+}
+function previewDialogLabel(host, value) {
+  applyKatex(host, { tex: texLabel(value) });
+}
+async function editLabelsDialog(ids, anchor) {
+  const objects = ids.map(objectById).filter(Boolean);
+  if (!objects.length) return null;
+  const value = await Dialogs.askText({
+    title: 'Label (LaTeX-ish)',
+    value: objects[0].label || '',
+    preview: (text, host) => previewDialogLabel(host, text),
+    validate: labelDialogProblem,
+    anchor: anchor || objectDialogAnchor(objects[0]),
+  });
+  if (value === null) return null;
+  const before = snapshot();
+  for (const object of objects) object.label = value;
+  commit(before);
+  return value;
+}
+function customColour() {
   const ids = contextIds(),
-    o = objectById(ids[0]);
-  if (!o) return;
-  const v = prompt('Label (LaTeX-ish):', o.label || '');
-  if (v === null) return;
-  const b = snapshot();
-  for (const x of ids.map(objectById).filter(Boolean)) x.label = v;
-  commit(b);
+    o = objectById(ids[0]),
+    current = String(effectivePaint(o || {}).color || 'black');
+  let initial = current;
+  try {
+    parseColourInput(initial);
+  } catch (e) {
+    initial = resolveColourHex(initial);
+  }
+  return Dialogs.askText({
+    title: 'Stroke colour (hex or xcolor)',
+    value: initial,
+    preview: (value, host, { setValue }) => {
+      const swatches = document.createElement('div');
+      swatches.className = 'app-dialog-swatches';
+      for (const [label, values] of [
+        ['Palette', preset().palette],
+        ['Recent', recentColours()],
+      ]) {
+        if (!values.length) continue;
+        const caption = document.createElement('span');
+        caption.className = 'app-dialog-hint';
+        caption.textContent = label;
+        swatches.appendChild(caption);
+        for (const colour of values) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.style.background = resolveColourHex(colour);
+          button.title = colour;
+          button.setAttribute('aria-label', label + ' colour ' + colour);
+          button.dataset.colour = colour;
+          button.onclick = () => setValue(colour);
+          swatches.appendChild(button);
+        }
+      }
+      const chip = document.createElement('span');
+      chip.className = 'app-dialog-chip';
+      chip.dataset.colourPreview = '1';
+      try {
+        chip.style.background = parseColourInput(value).hex;
+      } catch (e) {
+        chip.style.background = 'transparent';
+      }
+      host.replaceChildren(swatches, chip);
+    },
+    validate: (value) => {
+      try {
+        parseColourInput(value);
+        return null;
+      } catch (e) {
+        return e.message;
+      }
+    },
+    anchor: objectDialogAnchor(o),
+  }).then((value) => {
+    if (value === null) return null;
+    try {
+      applyObjectColour(ids, value);
+      return value;
+    } catch (e) {
+      message(e.message, true);
+      return null;
+    }
+  });
+}
+function setLabelDialog(anchor) {
+  return editLabelsDialog(contextIds(), anchor);
 }
 let contextSubmenu = null,
   contextSubmenuTrigger = null,
@@ -33169,11 +33293,6 @@ function exactQuantity(fallback, requirements = {}) {
     throw Error((requirements.label || 'Quantity') + ' must be an integer.');
   return { expr, exact: true, value };
 }
-function consumeQuantity() {
-  $('quantity').value = '';
-  $('quantityInfo').textContent =
-    'Used by circle, distance, angle, hypercycle and horocycle tools.';
-}
 
 function pickAtScreenPoint(p) {
   const labelId = labelObjectAtScreenPoint(p);
@@ -33348,7 +33467,115 @@ function polygonVertexAtEvent(polygon, ev) {
     (id) => polygon?.parents.includes(id) && objectById(id)?.type === 'point'
   );
 }
+let atDistanceChoice = null,
+  directionGhostHost = null;
+function clearAtDistanceChoice() {
+  atDistanceChoice = null;
+  if (directionGhostHost) directionGhostHost.remove();
+  directionGhostHost = null;
+}
+function atDistanceCandidate(choice, sign) {
+  const origin = resolve(choice.originId)?.point,
+    carrier = resolve(choice.geodesicId),
+    geo = carrier?.geo;
+  if (!origin || !geo) return null;
+  const frame = H.canonical(carrier.directedGeo || geo),
+    foot = H.pointToGeodesic(origin, geo).foot,
+    x = frame.phi(foot).x,
+    distance = val(choice.expr) * sign,
+    t = Math.tanh(H.artanh(x) + distance / 2);
+  return frame.inv(H.C(t, 0));
+}
+function commitAtDistanceChoice(sign, event) {
+  const choice = atDistanceChoice;
+  if (!choice || (event && event.timeStamp <= choice.openedAt)) return null;
+  const distance = val(choice.expr) * sign,
+    signExpr = distance === val(choice.expr) ? choice.expr : H.Op('*', H.R(-1), choice.expr),
+    originId = choice.originId,
+    geodesicId = choice.geodesicId;
+  clearAtDistanceChoice();
+  steps = [];
+  return addObject('point', {
+    parents: [originId, geodesicId],
+    mode: 'atDistance',
+    distance: signExpr,
+    style: 'accent',
+  });
+}
+function selectAtDistanceGhost(sign, focus = false) {
+  if (!atDistanceChoice || !directionGhostHost) return;
+  atDistanceChoice.sign = sign;
+  for (const ghost of directionGhostHost.querySelectorAll('.direction-ghost')) {
+    const active = Number(ghost.dataset.sign) === sign;
+    ghost.classList.toggle('active', active);
+    if (active && focus) ghost.querySelector('.direction-ghost-label').focus();
+  }
+}
+function renderAtDistanceChoices() {
+  if (directionGhostHost) directionGhostHost.remove();
+  directionGhostHost = null;
+  const choice = atDistanceChoice;
+  if (!choice) return;
+  const host = document.createElement('div');
+  host.className = 'direction-choices';
+  host.dataset.directionGhosts = '1';
+  host.setAttribute('role', 'group');
+  host.setAttribute('aria-label', 'Point at distance direction');
+  for (const sign of [1, -1]) {
+    const point = atDistanceCandidate(choice, sign);
+    if (!point) continue;
+    const screen = toScreen(point);
+    if (![screen.x, screen.y].every(Number.isFinite)) continue;
+    const ghost = document.createElement('div'),
+      dot = document.createElement('button'),
+      label = document.createElement('button'),
+      text = (sign > 0 ? 'Towards ' : 'Away from ') + choice.qName;
+    ghost.className = 'direction-ghost' + (choice.sign === sign ? ' active' : '');
+    ghost.dataset.sign = String(sign);
+    ghost.style.left = screen.x + 'px';
+    ghost.style.top = screen.y + 'px';
+    dot.type = label.type = 'button';
+    dot.className = 'direction-ghost-point';
+    label.className = 'direction-ghost-label';
+    dot.dataset.directionChoice = label.dataset.directionChoice = String(sign);
+    dot.setAttribute('aria-label', text);
+    label.textContent = text;
+    dot.onclick = label.onclick = (event) => commitAtDistanceChoice(sign, event);
+    ghost.append(dot, label);
+    host.appendChild(ghost);
+  }
+  directionGhostHost = host;
+  $('canvasWrap').appendChild(host);
+}
+function beginAtDistanceChoice(originId, geodesicId, expr, openedAt = 0) {
+  const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q';
+  atDistanceChoice = { originId, geodesicId, expr, qName, sign: 1, openedAt };
+  renderAtDistanceChoices();
+  message(
+    `Choose the point towards ${qName} or away from ${qName}; arrows switch, Enter applies, Escape cancels.`
+  );
+}
+function atDistanceKeyEvent(e) {
+  if (!atDistanceChoice) return false;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault();
+    const sign = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? 1 : -1;
+    selectAtDistanceGhost(sign, true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    commitAtDistanceChoice(atDistanceChoice.sign);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    clearAtDistanceChoice();
+    steps = [];
+    setTool('select');
+    message('Point at distance cancelled.');
+  } else return false;
+  e.stopImmediatePropagation();
+  return true;
+}
 function constructionClick(ev) {
+  if (Dialogs.isOpen() || atDistanceChoice) return;
   const objectsBeforeAction = state.objects.length;
   // Do not base a pending preview on a stale hover position (or on a missing synthetic move event).
   lastPointer = pointerPos(ev);
@@ -33474,18 +33701,8 @@ function constructionClick(ev) {
         else {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
-          const q = exactQuantity(1, { positive: true, label: 'Distance' }),
-            qName = objectById(o.parents[1])?.label || 'Q';
-          q.sign = window.confirm(`Towards ${qName} (OK) or away from ${qName} (Cancel)?`) ? 1 : -1;
-          const d = val(q.expr) * q.sign;
-          q.signExpr = d === val(q.expr) ? q.expr : H.Op('*', H.R(-1), q.expr);
-          addObject('point', {
-            parents: [steps[0], o.id],
-            mode: 'atDistance',
-            distance: q.signExpr,
-            style: 'accent',
-          });
-          steps = [];
+          const q = exactQuantity(1, { positive: true, label: 'Distance' });
+          beginAtDistanceChoice(steps[0], o.id, q.expr, ev.timeStamp);
         }
         break;
       }
@@ -33867,12 +34084,9 @@ function constructionClick(ev) {
           message('Choose an object to label.', true);
           return;
         }
-        const text = prompt('Label (LaTeX-ish):', o.label);
-        if (text !== null) {
-          o.label = text;
-          commit();
-          message('Label updated. Choose another object or change tools.');
-        }
+        editLabelsDialog([o.id], { x: ev.clientX, y: ev.clientY }).then((text) => {
+          if (text !== null) message('Label updated. Choose another object or change tools.');
+        });
         break;
       }
       case 'delete': {
@@ -35767,11 +35981,22 @@ function sceneTextFromEditableSVG(text) {
   // loadScene performs exactly the same JSON validation as File → Open on JSON.
   return scene.textContent;
 }
-function openSceneText(text, name = '') {
+async function openSceneText(text, name = '') {
   const isSVG =
     /\.svg$/i.test(name) || (!/\.json$/i.test(name) && /^(?:\s*<\?xml\b|\s*<svg\b)/i.test(text));
   const json = isSVG ? sceneTextFromEditableSVG(text) : text;
-  if (state.dirty && !confirm('Discard the current unsaved scene?')) return false;
+  if (state.dirty) {
+    const choice = await Dialogs.askChoice({
+      title: 'Open scene',
+      message: 'Discard the current unsaved scene?',
+      anchor: $('openBtn'),
+      choices: [
+        { id: 'discard', label: 'Discard scene', primary: true },
+        { id: 'keep', label: 'Keep it', safe: true },
+      ],
+    });
+    if (choice !== 'discard') return false;
+  }
   loadScene(json);
   activeFileName = name || null;
   activeFileFormat = isSVG ? 'svg' : 'json';
@@ -35860,9 +36085,19 @@ async function shareSceneLink() {
 async function openSharedScene() {
   if (!location.hash.startsWith('#scene=')) return false;
   try {
-    if (state.objects.length && !confirm('Replace the current scene with the linked figure?')) {
-      message('Shared scene not loaded.');
-      return false;
+    if (state.objects.length) {
+      const choice = await Dialogs.askChoice({
+        title: 'Linked figure',
+        message: 'Replace the current scene with the linked figure?',
+        choices: [
+          { id: 'replace', label: 'Replace scene', primary: true },
+          { id: 'keep', label: 'Keep current scene', safe: true },
+        ],
+      });
+      if (choice !== 'replace') {
+        message('Shared scene not loaded.');
+        return false;
+      }
     }
     const data = unbase64url(location.hash.slice(7)),
       json = new TextDecoder().decode(await transformDeflate(data, true));
@@ -36339,13 +36574,23 @@ function bindMenus() {
 }
 
 function bindFileExport() {
-  $('newBtn').onclick = () => {
-    if (!state.dirty || confirm('Discard the current unsaved scene?')) startNewAutosave();
+  $('newBtn').onclick = async () => {
+    if (!state.dirty) return startNewAutosave();
+    const choice = await Dialogs.askChoice({
+      title: 'Unsaved scene',
+      message: 'Discard the current unsaved scene?',
+      anchor: $('newBtn'),
+      choices: [
+        { id: 'discard', label: 'Discard scene', primary: true },
+        { id: 'keep', label: 'Keep it', safe: true },
+      ],
+    });
+    if (choice === 'discard') startNewAutosave();
   };
   $('openBtn').onclick = () =>
-    io.openText('.json,.svg,application/json,image/svg+xml', (text, name) => {
+    io.openText('.json,.svg,application/json,image/svg+xml', async (text, name) => {
       try {
-        openSceneText(text, name);
+        await openSceneText(text, name);
       } catch (e) {
         message(e.message, true);
       }
@@ -36725,14 +36970,23 @@ function bindPanels() {
       message(err.message, true);
     }
   });
-  $('addLayer').onclick = () => {
-    const name = prompt('Layer name:', 'Layer ' + (state.layers.length + 1));
-    if (name && !state.layers.some((l) => l.name === name)) {
-      state.layers.push({ name, visible: true, locked: false });
-      state.activeLayer = name;
-      commit();
-      renderLayers();
-    }
+  $('addLayer').onclick = async () => {
+    const name = await Dialogs.askText({
+      title: 'Layer name',
+      value: 'Layer ' + (state.layers.length + 1),
+      anchor: $('addLayer'),
+      validate: (value) => {
+        if (!value.trim()) return 'Enter a layer name.';
+        if (state.layers.some((layer) => layer.name === value))
+          return 'That layer name is already in use.';
+        return null;
+      },
+    });
+    if (name === null) return;
+    state.layers.push({ name, visible: true, locked: false });
+    state.activeLayer = name;
+    commit();
+    renderLayers();
   };
   $('styleSelect').onchange = loadStyleEditor;
   $('styleColorRole').onchange = (e) => {
@@ -36846,8 +37100,231 @@ function bindUI() {
   bindKeyboard();
   bindViewport();
 }
+// Small anchored in-app dialogs. They deliberately use no page-covering modal or native browser box.
+const Dialogs = (() => {
+  'use strict';
+  let active = null;
+
+  function isOpen() {
+    return !!active;
+  }
+
+  function anchorPoint(anchor) {
+    if (anchor?.getBoundingClientRect) {
+      const r = anchor.getBoundingClientRect();
+      return { x: r.right + 8, y: r.top };
+    }
+    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y))
+      return { x: anchor.x + 12, y: anchor.y + 12 };
+    return null;
+  }
+
+  function position() {
+    if (!active) return;
+    const { panel, anchor } = active,
+      margin = 8,
+      w = panel.offsetWidth,
+      h = panel.offsetHeight,
+      point = anchorPoint(anchor);
+    let x = point ? point.x : (window.innerWidth - w) / 2,
+      y = point ? point.y : (window.innerHeight - h) / 2;
+    if (point && x + w > window.innerWidth - margin) x = point.x - w - 24;
+    if (point && y + h > window.innerHeight - margin) y = window.innerHeight - h - margin;
+    panel.style.left = Math.max(margin, Math.min(x, window.innerWidth - w - margin)) + 'px';
+    panel.style.top = Math.max(margin, Math.min(y, window.innerHeight - h - margin)) + 'px';
+  }
+
+  function outsideEvent(e) {
+    if (!active || (e.target instanceof Node && active.panel.contains(e.target))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  function focusable() {
+    if (!active) return [];
+    return [
+      ...active.panel.querySelectorAll(
+        'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
+      ),
+    ].filter((element) => element.offsetParent !== null);
+  }
+
+  function keyEvent(e) {
+    if (!active) return;
+    const current = active;
+    if (!(e.target instanceof Node) || !current.panel.contains(e.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      current.finish(current.safeValue);
+      return;
+    }
+    if (e.key === 'Tab') {
+      const items = focusable(),
+        first = items[0],
+        last = items[items.length - 1];
+      if (!items.length) {
+        e.preventDefault();
+        return;
+      }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+      e.stopPropagation();
+      return;
+    }
+    if (current.kind === 'text' && e.key === 'Enter' && e.target === current.input) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      current.apply();
+    }
+  }
+
+  function make(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function open(options) {
+    if (active) active.finish(active.safeValue);
+    const panel = make('section', 'app-popover'),
+      titleId = 'appPopoverTitle',
+      title = make('h2', 'app-popover-title', options.title);
+    title.id = titleId;
+    panel.id = 'appPopover';
+    panel.dataset.dialog = options.kind;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'false');
+    panel.setAttribute('aria-labelledby', titleId);
+    panel.appendChild(title);
+    document.body.appendChild(panel);
+    const state = {
+      kind: options.kind,
+      panel,
+      anchor: options.anchor || null,
+      safeValue: options.safeValue,
+      finish: null,
+      apply: null,
+      input: null,
+    };
+    active = state;
+    state.finish = (value) => {
+      if (active !== state) return;
+      active = null;
+      panel.remove();
+      window.removeEventListener('resize', position);
+      const canvas = document.getElementById('canvas');
+      if (canvas) {
+        canvas.setAttribute('tabindex', '-1');
+        canvas.focus({ preventScroll: true });
+      }
+      options.resolve(value);
+    };
+    window.addEventListener('resize', position);
+    return state;
+  }
+
+  function askText({ title, value = '', preview, validate, anchor }) {
+    return new Promise((resolve) => {
+      const state = open({ kind: 'text', title, anchor, safeValue: null, resolve }),
+        panel = state.panel,
+        input = make('input', 'app-popover-input');
+      input.type = 'text';
+      input.value = value;
+      input.dataset.dialogInput = '1';
+      input.setAttribute('aria-label', title);
+      input.autocomplete = 'off';
+      const previewHost = make('div', 'app-popover-preview'),
+        error = make('div', 'app-popover-error'),
+        buttons = make('div', 'app-popover-buttons'),
+        applyButton = make('button', 'primary', 'Apply'),
+        cancelButton = make('button', '', 'Cancel');
+      previewHost.dataset.dialogPreview = '1';
+      error.dataset.dialogError = '1';
+      error.setAttribute('role', 'status');
+      applyButton.type = cancelButton.type = 'button';
+      applyButton.dataset.dialogChoice = 'apply';
+      cancelButton.dataset.dialogChoice = 'cancel';
+      buttons.append(applyButton, cancelButton);
+      panel.append(input, previewHost, error, buttons);
+      state.input = input;
+      const update = () => {
+        let problem = null;
+        try {
+          if (preview) preview(input.value, previewHost, { input, setValue });
+          if (validate) problem = validate(input.value) || null;
+        } catch (e) {
+          problem = String(e?.message || e);
+        }
+        error.textContent = problem || '';
+        panel.classList.toggle('has-error', !!problem);
+        applyButton.disabled = !!problem;
+        input.setAttribute('aria-invalid', problem ? 'true' : 'false');
+        position();
+      };
+      const setValue = (next) => {
+        input.value = next;
+        input.focus();
+        update();
+      };
+      state.apply = () => {
+        update();
+        if (!applyButton.disabled) state.finish(input.value);
+      };
+      input.addEventListener('input', update);
+      applyButton.onclick = state.apply;
+      cancelButton.onclick = () => state.finish(null);
+      position();
+      update();
+      input.focus();
+      input.select();
+    });
+  }
+
+  function askChoice({ title, message, choices, anchor }) {
+    return new Promise((resolve) => {
+      const safe = choices.find((choice) => choice.safe) || choices[choices.length - 1],
+        state = open({ kind: 'choice', title, anchor, safeValue: safe.id, resolve }),
+        text = make('p', 'app-popover-message', message),
+        buttons = make('div', 'app-popover-buttons');
+      text.id = 'appPopoverMessage';
+      state.panel.setAttribute('aria-describedby', text.id);
+      state.panel.append(text, buttons);
+      for (const choice of choices) {
+        const button = make('button', choice.primary ? 'primary' : '', choice.label);
+        button.type = 'button';
+        button.dataset.dialogChoice = choice.id;
+        button.onclick = () => state.finish(choice.id);
+        buttons.appendChild(button);
+        if (choice === safe) state.safeButton = button;
+      }
+      position();
+      state.safeButton.focus();
+    });
+  }
+
+  // bindKeyboard consults this before every application shortcut. The component's own
+  // capture-phase handler above still gets Escape, Enter and Tab first.
+  window.addEventListener('keydown', keyEvent, true);
+  for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu'])
+    window.addEventListener(type, outsideEvent, true);
+
+  return { askText, askChoice, isOpen, position };
+})();
 function bindKeyboard() {
   window.addEventListener('keydown', (e) => {
+    if (Dialogs.isOpen()) return;
+    if (atDistanceKeyEvent(e)) return;
     if (e.key === 'Escape' && figureEditingGroup) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -37092,6 +37569,7 @@ function bindKeyboard() {
     if (found) setTool(found[0]);
   });
   window.addEventListener('keyup', (e) => {
+    if (Dialogs.isOpen()) return;
     if (e.key === ' ') {
       if (spaceHeld && !spaceDragged && lastPointer) updatePickerHover(lastPointer, 1);
       spaceHeld = false;

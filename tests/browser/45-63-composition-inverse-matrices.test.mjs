@@ -1,4 +1,4 @@
-import { C, H, ISO, assert, close, launchPage, settleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, answerDialog, assert, close, launchPage, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test("composition, inverse, matrices and pair mismatch validation", async () => {
@@ -241,19 +241,17 @@ test("legacy names, row edit, duplicate and one-step detach/delete undo", async 
         const iso = objectById('old'),
           p = HyperFig.constructPoint(H.C(0.1, 0.1));
         applySelection([p.id], iso.id, 'copy', 1);
-        window.confirm = () => false;
         HyperFig.render();
         showTab('isometries');
       });
       await page.locator('[data-isometry-id="old"] [data-iso-action="delete"]').click();
+      await answerDialog(page, 'keep');
       assert(
         await page.evaluate(() => !!objectById('old')),
-        'Cancel keeps the isometry and linked images'
+        'Keep everything preserves the isometry and linked images'
       );
-      await page.evaluate(() => {
-        window.confirm = () => true;
-      });
       await page.locator('[data-isometry-id="old"] [data-iso-action="delete"]').click();
+      await answerDialog(page, 'delete');
       let deletion = await page.evaluate(() => ({
         old: !!objectById('old'),
         images: HyperFig.state.objects.filter((o) => o.type === 'image').length,

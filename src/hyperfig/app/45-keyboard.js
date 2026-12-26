@@ -1,5 +1,7 @@
 function bindKeyboard() {
   window.addEventListener('keydown', (e) => {
+    if (Dialogs.isOpen()) return;
+    if (atDistanceKeyEvent(e)) return;
     if (e.key === 'Escape' && figureEditingGroup) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -244,6 +246,7 @@ function bindKeyboard() {
     if (found) setTool(found[0]);
   });
   window.addEventListener('keyup', (e) => {
+    if (Dialogs.isOpen()) return;
     if (e.key === ' ') {
       if (spaceHeld && !spaceDragged && lastPointer) updatePickerHover(lastPointer, 1);
       spaceHeld = false;

@@ -1,4 +1,4 @@
-import { C, GRID, H, ISO, P, assert, close, createHash, geo, root, settleView, spawnSync, test, testFile } from '../lib/harness.mjs';
+import { C, GRID, H, ISO, P, assert, close, createHash, finishSceneOpen, geo, root, settleView, spawnSync, test, testFile } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -392,7 +392,7 @@ test("SVG white background is exact, editable and persistent without changing de
               JSON.stringify({ rect: report.rect, viewBox: report.viewBox })
           );
         }
-    const roundTrip = await page.evaluate(() => {
+    const roundTripPromise = page.evaluate(async () => {
       state.objects = [];
       state.nextId = 1;
       const a = newObject('point', { staticPoint: H.C(-0.3, 0), label: '' }),
@@ -402,9 +402,11 @@ test("SVG white background is exact, editable and persistent without changing de
       const before = saveText(),
         count = state.objects.length,
         svg = exportEditableSVG();
-      openSceneText(svg, 'editable.svg');
+      await openSceneText(svg, 'editable.svg');
       return { before, after: saveText(), count, afterCount: state.objects.length };
     });
+    await finishSceneOpen(page, roundTripPromise);
+    const roundTrip = await roundTripPromise;
     assert(
       roundTrip.before === roundTrip.after && roundTrip.count === roundTrip.afterCount,
       'editable White SVG loads exactly the original scene without a rect object'

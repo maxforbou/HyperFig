@@ -47,6 +47,13 @@ for (const file of sources) {
     );
   }
 }
+for (const file of sources.filter((file) => file.startsWith('src/'))) {
+  const native = /\b(?:prompt|confirm|alert)\s*\(/.exec(read(file));
+  if (native)
+    failures.push(
+      `NATIVE DIALOG: ${file} uses ${native[0].trim()} Use the shared in-app Dialogs component instead.`
+    );
+}
 const topLevel = new Map();
 for (const [file, source] of sources.map((file) => [file, read(file)])) {
   const names = [...source.matchAll(/^function\s+([\w$]+)\s*\(/gm)].map((match) => match[1]);

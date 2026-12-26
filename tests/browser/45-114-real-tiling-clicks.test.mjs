@@ -1,5 +1,5 @@
 import { useCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, geo, path, root, settleView, test, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { C, H, assert, close, editInspectorLabel, finishSceneOpen, geo, path, root, settleView, test, waitForInteraction, waitForState } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -215,12 +215,7 @@ test("edited measurement labels export and compact angle labels keep separate pa
     await page.click('#tab-measurements');
     await page.locator(`[data-measure="${fixture.ids[0]}"] .mrow-main`).click();
     await page.click('#tab-selection');
-    const label = page
-      .locator('#inspector label')
-      .filter({ hasText: /^Label/ })
-      .locator('input');
-    await label.fill('\\alpha');
-    await label.press('Tab');
+    await editInspectorLabel(page, '\\alpha');
     const exported = await page.evaluate((id) => {
       const o = objectById(id),
         shown = annotationItems(o, 'disk', false).find((x) => x.kind === 'label'),
@@ -370,16 +365,17 @@ test("ordered angles preserve their sector in values, arcs, TikZ and unordered o
       close(c.travelled, expected, 1e-9);
       assert(c.sameArc, 'TikZ uses exactly the canvas arc samples');
     }
-    const legacy = await page.evaluate((id) => {
-      window.confirm = () => true;
+    const legacyPromise = page.evaluate(async (id) => {
       const scene = JSON.parse(saveText());
       for (const o of scene.objects) if (o.type === 'measure') delete o.angleOrder;
-      openSceneText(JSON.stringify(scene), 'old-unordered-angle.json');
+      await openSceneText(JSON.stringify(scene), 'old-unordered-angle.json');
       const before = measureData(objectById(id)),
         tex = exportTikZ();
-      openSceneText(saveText(), 'old-unordered-angle-reopened.json');
+      await openSceneText(saveText(), 'old-unordered-angle-reopened.json');
       return { before, after: measureData(objectById(id)), order: objectById(id).angleOrder, tex };
     }, reverse.id);
+    await finishSceneOpen(page, legacyPromise);
+    const legacy = await legacyPromise;
     assert(legacy.order === undefined && legacy.after.value < Math.PI);
     assert(
       JSON.stringify(legacy.before) === JSON.stringify(legacy.after),

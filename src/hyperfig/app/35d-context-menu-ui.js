@@ -4,26 +4,109 @@ function contextIds() {
   if (ids.length === 1 && helperPointHandleActiveFor(objectById(ids[0]))) return ids;
   return editTargets().map((o) => o.id);
 }
-function customColour() {
-  const o = objectById(contextIds()[0]),
-    cur = String(effectivePaint(o || {}).color || 'black'),
-    v = prompt('Stroke colour (hex or xcolor, e.g. #1f77b4 or red!70!black):', cur);
-  if (v === null) return;
-  try {
-    applyObjectColour(contextIds(), v);
-  } catch (e) {
-    message(e.message, true);
-  }
+function objectDialogAnchor(o) {
+  const canvas = $('canvas').getBoundingClientRect(),
+    point = o && resolve(o.id)?.point,
+    screen = point ? toScreen(point) : lastPointer || { x: 0, y: 0 };
+  return { x: canvas.left + screen.x, y: canvas.top + screen.y };
 }
-function setLabelDialog() {
+function labelDialogProblem(value) {
+  if (!String(value).trim()) return null;
+  const tex = texLabel(value);
+  if (katexDisplayTeX(tex)) return null;
+  for (const piece of displayPiecesOf(tex)) {
+    const warning = katexRender(piece, false).warning;
+    if (warning) return warning;
+  }
+  return 'This LaTeX cannot be rendered.';
+}
+function previewDialogLabel(host, value) {
+  applyKatex(host, { tex: texLabel(value) });
+}
+async function editLabelsDialog(ids, anchor) {
+  const objects = ids.map(objectById).filter(Boolean);
+  if (!objects.length) return null;
+  const value = await Dialogs.askText({
+    title: 'Label (LaTeX-ish)',
+    value: objects[0].label || '',
+    preview: (text, host) => previewDialogLabel(host, text),
+    validate: labelDialogProblem,
+    anchor: anchor || objectDialogAnchor(objects[0]),
+  });
+  if (value === null) return null;
+  const before = snapshot();
+  for (const object of objects) object.label = value;
+  commit(before);
+  return value;
+}
+function customColour() {
   const ids = contextIds(),
-    o = objectById(ids[0]);
-  if (!o) return;
-  const v = prompt('Label (LaTeX-ish):', o.label || '');
-  if (v === null) return;
-  const b = snapshot();
-  for (const x of ids.map(objectById).filter(Boolean)) x.label = v;
-  commit(b);
+    o = objectById(ids[0]),
+    current = String(effectivePaint(o || {}).color || 'black');
+  let initial = current;
+  try {
+    parseColourInput(initial);
+  } catch (e) {
+    initial = resolveColourHex(initial);
+  }
+  return Dialogs.askText({
+    title: 'Stroke colour (hex or xcolor)',
+    value: initial,
+    preview: (value, host, { setValue }) => {
+      const swatches = document.createElement('div');
+      swatches.className = 'app-dialog-swatches';
+      for (const [label, values] of [
+        ['Palette', preset().palette],
+        ['Recent', recentColours()],
+      ]) {
+        if (!values.length) continue;
+        const caption = document.createElement('span');
+        caption.className = 'app-dialog-hint';
+        caption.textContent = label;
+        swatches.appendChild(caption);
+        for (const colour of values) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.style.background = resolveColourHex(colour);
+          button.title = colour;
+          button.setAttribute('aria-label', label + ' colour ' + colour);
+          button.dataset.colour = colour;
+          button.onclick = () => setValue(colour);
+          swatches.appendChild(button);
+        }
+      }
+      const chip = document.createElement('span');
+      chip.className = 'app-dialog-chip';
+      chip.dataset.colourPreview = '1';
+      try {
+        chip.style.background = parseColourInput(value).hex;
+      } catch (e) {
+        chip.style.background = 'transparent';
+      }
+      host.replaceChildren(swatches, chip);
+    },
+    validate: (value) => {
+      try {
+        parseColourInput(value);
+        return null;
+      } catch (e) {
+        return e.message;
+      }
+    },
+    anchor: objectDialogAnchor(o),
+  }).then((value) => {
+    if (value === null) return null;
+    try {
+      applyObjectColour(ids, value);
+      return value;
+    } catch (e) {
+      message(e.message, true);
+      return null;
+    }
+  });
+}
+function setLabelDialog(anchor) {
+  return editLabelsDialog(contextIds(), anchor);
 }
 let contextSubmenu = null,
   contextSubmenuTrigger = null,

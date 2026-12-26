@@ -12,10 +12,12 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Changed
 
+- Pasted and duplicated points, including points in groups, receive the next free letters instead of copying source labels. Exact quantity remains available after a construction.
 - The ordinary SVG background control is now labelled “SVG background” to distinguish it from PNG export's separate background choice.
 
 ### Added
 
+- In-app anchored dialogs replace native prompt and confirmation boxes. The shared label editor has a live KaTeX preview and validation, stroke colour offers palette and recent swatches, and Point at distance offers temporary Towards/Away ghosts with mouse and keyboard control.
 - SVG export now offers Transparent or White background. White covers the complete cropped viewBox in ordinary and editable SVG, persists with export settings, and leaves PNG's independent background choice unchanged.
 
 ### Fixed

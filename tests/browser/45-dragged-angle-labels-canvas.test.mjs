@@ -1,4 +1,4 @@
-import { C, H, assert, close, fs, geo, launchPage, path, settleView, spawnSync, test, testFile } from '../lib/harness.mjs';
+import { C, H, assert, close, fs, geo, launchPage, path, settleView, spawnSync, test, testFile, waitForState } from '../lib/harness.mjs';
 import { assertNoNodeFrames, compileTikZ, latexCheck, nodeStyleText, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { buildRound8Scene } from '../node/05-measurements-names-exact-values.test.mjs';
@@ -115,7 +115,13 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
       await page.mouse.down();
       await page.mouse.move(target.x, target.y, { steps: 10 });
       await page.mouse.up();
-      await page.waitForTimeout(180);
+      await page.waitForFunction(
+        (id) => {
+          const offset = objectById(id).labelOffset;
+          return offset && Number.isFinite(offset.x) && Number.isFinite(offset.y);
+        },
+        setup.id
+      );
       const scene = await page.evaluate(() => {
         const fr = window.HyperFig,
           id = window.__round32.id,
@@ -346,16 +352,35 @@ test('dragged angle labels follow the vertex and arc bisector after figure edits
             rect = document.getElementById('canvas').getBoundingClientRect();
           return { x: rect.left + s.x, y: rect.top + s.y };
         }, id);
-        const end = await page.evaluate((target) => {
-          const s = toScreen(target),
-            rect = document.getElementById('canvas').getBoundingClientRect();
-          return { x: rect.left + s.x, y: rect.top + s.y };
-        }, target);
-        await page.mouse.move(from.x, from.y);
+        const original = await page.evaluate((id) => resolve(id).point, id),
+          end = await page.evaluate((target) => {
+            const s = toScreen(target),
+              rect = document.getElementById('canvas').getBoundingClientRect();
+            return { x: rect.left + s.x, y: rect.top + s.y };
+          }, target);
+        await page.mouse.move(from.x - 4, from.y + 4);
         await page.mouse.down();
+        assert(
+          await page.evaluate((id) => drag?.kind === 'select' && drag.id === id, id),
+          'point drag starts on ' +
+            id +
+            ': ' +
+            (await page.evaluate(() =>
+              JSON.stringify({ tool, drag: drag && { kind: drag.kind, id: drag.id, movePoints: drag.movePoints } })
+            ))
+        );
         await page.mouse.move(end.x, end.y, { steps: 8 });
         await page.mouse.up();
-        await page.waitForTimeout(150);
+        await waitForState(
+          page,
+          ({ id, original }) => {
+            const point = resolve(id).point;
+            return point && Math.hypot(point.x - original.x, point.y - original.y) > 0.01;
+          },
+          { id, original },
+          'dragged point commits a real displacement',
+          ({ id, original }) => ({ point: resolve(id).point, original })
+        );
       };
       const target = await page.evaluate(() => {
           const r = document.getElementById('canvas').getBoundingClientRect(),
@@ -365,17 +390,25 @@ test('dragged angle labels follow the vertex and arc bisector after figure edits
             y: r.top + c.y + 0.08 * HyperFig.state.view.scale,
           };
         });
+      await settleView(page);
       await page
         .locator(`#labelLayer .tex-measure[data-measure-label="${ids.a}"]`)
         .waitFor({ state: 'visible' });
       const box = await page
         .locator(`#labelLayer .tex-measure[data-measure-label="${ids.a}"]`)
         .boundingBox();
+      assert(box, 'angle label has a stable canvas box before dragging');
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
       await page.mouse.move(target.x, target.y, { steps: 8 });
       await page.mouse.up();
-      await page.waitForTimeout(150);
+      await page.waitForFunction(
+        (id) => {
+          const offset = objectById(id).labelOffset;
+          return offset && Number.isFinite(offset.x) && Number.isFinite(offset.y);
+        },
+        ids.a
+      );
       const initial = await capture();
       checkCapture(initial, 'initial drag');
       await dragPoint(ids.A, { x: -0.12, y: -0.04 });

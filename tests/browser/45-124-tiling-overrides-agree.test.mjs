@@ -1,4 +1,4 @@
-import { C, H, assert, close, failed, fs, path, pathToFileURL, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { C, H, assert, close, editInspectorLabel, failed, finishSceneOpen, fs, path, pathToFileURL, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { clickObject, colourPixels, contextAction, pixelFile, settleTilingView, tilingOverrides, tilingContext } from './45-122-objects-disclosures-toggle.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
@@ -401,14 +401,8 @@ test("transformed-copy names are live panel-only descriptions", async () => {
     const setLabel = async (id, text) => {
       await page.click('button.tool[data-tool="select"]');
       await clickObjectAtIndex(page, id, 32);
-      const input = page
-        .locator('#inspector label')
-        .filter({ hasText: 'Label' })
-        .locator('input')
-        .first();
-      assert(await input.isVisible(), 'the target has a visible Label editor');
-      await input.fill(text);
-      await input.press('Tab');
+      assert(await page.locator('#inspector [data-label-editor]').isVisible(), 'the target has a visible Label editor');
+      await editInspectorLabel(page, text);
       await waitForInteraction(page);
     };
     await page.click('button.tool[data-tool="geodesic"]');
@@ -520,7 +514,8 @@ test("transformed-copy names are live panel-only descriptions", async () => {
         rows.some((text) => text.includes('rotation about B by π/5')),
       'JSON restoration recomputes the descriptions from linked scene data'
     );
-    await page.evaluate((svg) => openSceneText(svg, 'copies.svg'), exported.svg);
+    const copiesOpen = page.evaluate((svg) => openSceneText(svg, 'copies.svg'), exported.svg);
+    await finishSceneOpen(page, copiesOpen);
     await page.click('#tab-objects');
     rows = await page.locator('#objectList .obj-group summary').allTextContents();
     assert(

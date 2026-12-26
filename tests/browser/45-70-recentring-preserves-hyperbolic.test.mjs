@@ -840,7 +840,13 @@ test("real polygon clicks append live custom side pairs and refuse duplicates", 
         }
         renderCache.clear();
         const r = resolve(domain.id),
-          expected = HyperDomain.pairingIsometric(resolve(poly.id).points, 0, 4, true);
+          recipe = domain.sidePairs[0],
+          expected = HyperDomain.pairingIsometric(
+            resolve(poly.id).points,
+            recipe.source,
+            recipe.target,
+            recipe.reflected
+          );
         return ISO.same(r.pairs[0].map, expected.map);
       });
       assert(live, 'custom maps are recomputed after the source polygon changes');

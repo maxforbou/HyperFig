@@ -204,7 +204,10 @@ function pasteClipboard(packet) {
   const pasted = JSON.parse(JSON.stringify(packet.objects));
   for (const source of pasted) {
     const replacement = 'o' + state.nextId++,
-      o = newObject(source.type, { ...source, id: replacement });
+      props = { ...source, id: replacement };
+    // A pasted point is a new named point, not a second copy of the source's letter.
+    if (source.type === 'point') delete props.label;
+    const o = newObject(source.type, props);
     map.set(source.id, replacement);
     made.push(o);
   }

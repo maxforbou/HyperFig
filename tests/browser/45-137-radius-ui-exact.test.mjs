@@ -1,7 +1,7 @@
 import { C, H, P, assert, close, context, fs, geo, githubTestAnnotation, html, path, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compareStars } from './45-131-isometry-controls-words.test.mjs';
-import { useCoronas } from '../lib/harness.mjs';
+import { finishSceneOpen, useCoronas } from '../lib/harness.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { rightOnObject } from './45-111-free-polygon-previews.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -10,7 +10,7 @@ import { canvasPointForFigure } from './45-118b-letter-f-has.test.mjs';
 
 test("radius UI, exact expressions, legacy JSON and filtered exports", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
-  page.on('dialog', (dialog) => dialog.accept());
+
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('[data-tool="tiling"]');
@@ -224,7 +224,8 @@ test("radius UI, exact expressions, legacy JSON and filtered exports", async () 
       'the disabled action leaves the extent unchanged'
     );
 
-    await page.evaluate((text) => openSceneText(text, 'round137-radius.json'), radiusScene);
+    const radiusOpen = page.evaluate((text) => openSceneText(text, 'round137-radius.json'), radiusScene);
+    await finishSceneOpen(page, radiusOpen);
     await page.waitForFunction(
       () => state.objects.filter((o) => o.type === 'triangleTiling').length === 2
     );
@@ -255,7 +256,8 @@ test("radius UI, exact expressions, legacy JSON and filtered exports", async () 
       commit();
       return saveText();
     }, exact.id);
-    await page.evaluate((text) => openSceneText(text, 'round137-coronas.json'), coronaScene);
+    const coronaOpen = page.evaluate((text) => openSceneText(text, 'round137-coronas.json'), coronaScene);
+    await finishSceneOpen(page, coronaOpen);
     assert(
       await page.evaluate(
         (id) => objectById(id).extent === 'coronas' && resolve(id).tiling.polygons.length === 8,
@@ -276,7 +278,8 @@ test("radius UI, exact expressions, legacy JSON and filtered exports", async () 
       }
       return JSON.stringify(scene);
     }, coronaScene);
-    await page.evaluate((text) => openSceneText(text, 'round137-legacy.json'), legacy);
+    const legacyOpen = page.evaluate((text) => openSceneText(text, 'round137-legacy.json'), legacy);
+    await finishSceneOpen(page, legacyOpen);
     const old = await page.evaluate(() =>
       state.objects
         .filter((o) => ['tessellation', 'triangleTiling'].includes(o.type))

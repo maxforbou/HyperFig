@@ -365,11 +365,6 @@ function exactQuantity(fallback, requirements = {}) {
     throw Error((requirements.label || 'Quantity') + ' must be an integer.');
   return { expr, exact: true, value };
 }
-function consumeQuantity() {
-  $('quantity').value = '';
-  $('quantityInfo').textContent =
-    'Used by circle, distance, angle, hypercycle and horocycle tools.';
-}
 
 function pickAtScreenPoint(p) {
   const labelId = labelObjectAtScreenPoint(p);
