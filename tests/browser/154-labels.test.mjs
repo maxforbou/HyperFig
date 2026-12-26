@@ -85,12 +85,9 @@ function measurementAllDrawnPaths(owner, model) {
     if ((x.type === 'measure' || x.sourceType === 'measure') && x.show) {
       const data = measureData(x);
       if (data.kind === 'angle') {
-        const paint = annotationPaint(x),
-          ratio = (3 * 96) / 2.54 / state.view.scale;
+        const paint = annotationPaint(x);
         for (const path of angleDecorationPaths(data, paint.marks, usesRightAngleSquare(x, data), false)) {
-          const moved = path.map((z) =>
-            placementScreenPoint(H.add(data.at, H.scale(H.sub(z, data.at), ratio)), model)
-          );
+          const moved = path.map((z) => placementScreenPoint(z, model));
           moved.owner = x.id;
           moved.mark = true;
           paths.push(moved);
@@ -332,7 +329,30 @@ test('154c.1 label boxes clear every curve except their own measured segment', a
         const rows = await page.evaluate((model) => {
           setModel(model);
           render();
-          const canvas = document.getElementById('canvas').getBoundingClientRect();
+          const canvasElement = document.getElementById('canvas'),
+            canvas = canvasElement.getBoundingClientRect(),
+            annotations = [...canvasElement.querySelectorAll('path.annotation')].map((element) => ({
+              element,
+              length: element.getTotalLength(),
+            }));
+          function renderedAnnotationHits(box) {
+            const hits = [];
+            for (const { element, length } of annotations) {
+              if (!(length > 0)) continue;
+              const ctm = element.getScreenCTM();
+              if (!ctm) continue;
+              const step = Math.max(0.5, length / 6000);
+              let hit = false;
+              for (let at = 0; at <= length && !hit; at += step) {
+                const p = element.getPointAtLength(at),
+                  x = p.x * ctm.a + p.y * ctm.c + ctm.e - canvas.left,
+                  y = p.x * ctm.b + p.y * ctm.d + ctm.f - canvas.top;
+                hit = box.x0 <= x && x <= box.x1 && box.y0 <= y && y <= box.y1;
+              }
+              if (hit) hits.push(element.getAttribute('d').slice(0, 60));
+            }
+            return hits;
+          }
           return state.objects.filter((o) => o.type === 'measure').map((o) => {
             const d = measureData(o),
               report = measurementPlacementReport(o, d, model),
@@ -351,8 +371,23 @@ test('154c.1 label boxes clear every curve except their own measured segment', a
               kind: d.kind,
               admissible: report.admissible,
               ownMark: d.kind !== 'angle' || paths.some((path) => path.owner === o.id && path.mark),
+              ownOutline: d.kind !== 'area' || paths.some((path) => path.owner === o.id),
+              ownSides:
+                d.kind !== 'angle' ||
+                [
+                  [o.parents[0], o.parents[1]],
+                  [o.parents[1], o.parents[2]],
+                ].every((pair) =>
+                  state.objects.some(
+                    (x) =>
+                      x.parents?.length === 2 &&
+                      pair.every((id) => x.parents.includes(id)) &&
+                      paths.some((path) => path.owner === x.id)
+                  )
+                ),
               hits: paths.filter((path) => measurementBoxHitsPath(clearanceBox, path)).map((path) => path.owner),
               domHits: paths.filter((path) => minimumMeasurementBoxPathDistance(dom, path) <= 1e-10).map((path) => path.owner),
+              svgHits: renderedAnnotationHits(dom),
               ownDistances: own.map((path) => minimumMeasurementBoxPathDistance(box, path)),
               domOwnDistances: own.map((path) => minimumMeasurementBoxPathDistance(dom, path)),
             };
@@ -361,8 +396,11 @@ test('154c.1 label boxes clear every curve except their own measured segment', a
         for (const row of rows) {
           assert(row.admissible, `${model} ${row.id} is inadmissible`);
           assert(row.ownMark, `${model} ${row.id} does not include its own angle mark in the check`);
+          assert(row.ownOutline, `${model} ${row.id} does not include its own area outline in the check`);
+          assert(row.ownSides, `${model} ${row.id} does not include both angle sides in the check`);
           assert(!row.hits.length, `${model} ${row.id} estimated-box curve contacts: ${JSON.stringify(row.hits)}`);
           assert(!row.domHits.length, `${model} ${row.id} actual-box curve contacts: ${JSON.stringify(row.domHits)}`);
+          assert(!row.svgHits.length, `${model} ${row.id} rendered annotation contacts: ${JSON.stringify(row.svgHits)}`);
           for (const distance of row.ownDistances)
             assert(distance > 2 - 1e-9, `${model} ${row.id} own-segment estimated gap ${distance}`);
           for (const distance of row.domOwnDistances)
@@ -370,7 +408,7 @@ test('154c.1 label boxes clear every curve except their own measured segment', a
         }
         console.log('Round154c clearance ' + model + ' beta=' + beta + ': ' + JSON.stringify(rows.map((row) => ({
           id: row.id,
-          residual: row.hits.length + row.domHits.length,
+          residual: row.hits.length + row.domHits.length + row.svgHits.length,
           minimumOwnGap: row.ownDistances.length ? Math.min(...row.ownDistances) : null,
         }))));
       }

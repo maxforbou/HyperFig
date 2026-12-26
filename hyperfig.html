@@ -28820,14 +28820,11 @@ function measurementStaticGeometry(model, owner, tex) {
     if ((x.type === 'measure' || x.sourceType === 'measure') && x.show) {
       const data = measureData(x);
       if (data.kind === 'angle') {
-        const paint = annotationPaint(x),
-          ratio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
+        const paint = annotationPaint(x);
         paths.push(
           ...angleDecorationPaths(data, paint.marks, usesRightAngleSquare(x, data), false).map(
             (path) => {
-              const moved = path.map((z) =>
-                placementChartPoint(H.add(data.at, H.scale(H.sub(z, data.at), ratio)), model)
-              );
+              const moved = path.map((z) => placementChartPoint(z, model));
               moved.owner = x.id;
               return moved;
             }
@@ -29019,13 +29016,15 @@ function measurementCandidateScreenBox(o, d, diskPoint, model, anchor, tex = fal
   };
 }
 function measurementAngleDistanceToMark(o, d, model, point) {
-  const ratio = (3 * 96) / 2.54 / state.view.scale,
-    paths = angleDecorationPaths(d, annotationPaint(o).marks, usesRightAngleSquare(o, d), false);
+  const paths = angleDecorationPaths(
+    d,
+    annotationPaint(o).marks,
+    usesRightAngleSquare(o, d),
+    false
+  );
   let distance = Infinity;
   for (const path of paths) {
-    const screen = path.map((z) =>
-      placementScreenPoint(H.add(d.at, H.scale(H.sub(z, d.at), ratio)), model)
-    );
+    const screen = path.map((z) => placementScreenPoint(z, model));
     for (let i = 1; i < screen.length; i++)
       distance = Math.min(distance, segmentDistance(point, screen[i - 1], screen[i]));
   }
