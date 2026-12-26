@@ -214,9 +214,34 @@ test("edited measurement labels export and compact angle labels report correct-s
       }
     const correctSides = await page.evaluate(
       (ids) =>
-        ids.map(
-          (id) => measurementPlacementReport(objectById(id), measureData(objectById(id)), 'disk').correctSide
-        ),
+        ids.map((id) => {
+          const o = objectById(id),
+            d = measureData(o),
+            report = measurementPlacementReport(o, d, 'disk'),
+            centre = report.centre,
+            p = H.sub(fromScreen(centre), d.at),
+            v0 = d.tangents[0],
+            v1 = d.tangents[1],
+            turnAngle = (a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          let a0 = Math.atan2(v0.y, v0.x),
+            a1 = Math.atan2(v1.y, v1.x),
+            delta = turnAngle(a1 - a0);
+          if (o.angleOrder !== 'ccw' && delta > Math.PI) {
+            [a0, a1] = [a1, a0];
+            delta = 2 * Math.PI - delta;
+          }
+          const turn = turnAngle(Math.atan2(p.y, p.x) - a0);
+          if (turn > delta + 1e-9) return false;
+          const vertex = placementScreenPoint(d.at, 'disk'),
+            radius = Math.hypot(centre.x - vertex.x, centre.y - vertex.y);
+          let markRadius = 0;
+          for (const path of angleDecorationPaths(d, annotationPaint(o).marks, usesRightAngleSquare(o, d), false))
+            for (const q of path) {
+              const s = placementScreenPoint(q, 'disk');
+              markRadius = Math.max(markRadius, Math.hypot(s.x - vertex.x, s.y - vertex.y));
+            }
+          return radius > markRadius + 1e-9;
+        }),
       fixture.ids
     );
     assert(correctSides.every(Boolean), 'compact labels stay on the correct side: ' + JSON.stringify(correctSides));
