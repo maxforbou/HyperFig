@@ -1,5 +1,5 @@
 import { useCoronas } from '../lib/harness.mjs';
-import { C, H, ISO, assert, chromium, close, fs, html, iconData, launchPage, path, playwright, root, settleView, spawnSync, test, testContext, testFile, throttleBrowserPage, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, assert, chromium, close, finishSceneOpen, fs, html, iconData, launchPage, path, playwright, root, settleView, spawnSync, test, testContext, testFile, throttleBrowserPage, waitForInteraction } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
 test("one Tiling button preserves both constructions and all legacy entry paths", async () => {
@@ -695,10 +695,12 @@ test("editable SVG preserves the scene and picture, rejects unsafe files and kee
       await page.click('#openBtn');
       const accept = await page.evaluate(() => window.__openRequest.accept);
       assert(accept.includes('.json') && accept.includes('.svg'), 'Open accepts both file formats');
-      const reopened = await page.evaluate((source) => {
-        window.__openRequest.callback(source, 'editable.svg');
+      const reopenedPromise = page.evaluate(async (source) => {
+        await window.__openRequest.callback(source, 'editable.svg');
         return { format: activeFileFormat, scene: saveText() };
       }, round.editable);
+      await finishSceneOpen(page, reopenedPromise);
+      const reopened = await reopenedPromise;
       assert(reopened.format === 'svg', 'opening editable SVG remembers its format');
       assert(
         JSON.stringify(JSON.parse(reopened.scene)) === JSON.stringify(round.scene),
@@ -715,15 +717,17 @@ test("editable SVG preserves the scene and picture, rejects unsafe files and kee
       assert(JSON.stringify(repeat.embedded) === JSON.stringify(JSON.parse(repeat.current)));
       await page.click('#menuBtn-file');
       await page.click('#openBtn');
-      const jsonOpen = await page.evaluate((source) => {
-        window.__openRequest.callback(source, 'scene.json');
+      const jsonOpenPromise = page.evaluate(async (source) => {
+        await window.__openRequest.callback(source, 'scene.json');
         return { format: activeFileFormat, scene: saveText() };
       }, jsonDownload.text);
+      await finishSceneOpen(page, jsonOpenPromise);
+      const jsonOpen = await jsonOpenPromise;
       assert(jsonOpen.format === 'json', 'JSON still opens through the same scene loader');
       assert(
         JSON.stringify(JSON.parse(jsonOpen.scene)) === JSON.stringify(JSON.parse(jsonDownload.text))
       );
-      const rejected = await page.evaluate((source) => {
+      const rejected = await page.evaluate(async (source) => {
         const before = saveText(),
           foreign = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>',
           tampered = source.replace('"version": 1', '"version": 9'),
@@ -737,7 +741,7 @@ test("editable SVG preserves the scene and picture, rejects unsafe files and kee
           ),
           report = {};
         for (const [name, text] of Object.entries({ foreign, tampered, malicious, html })) {
-          window.__openRequest.callback(text, name + '.svg');
+          await window.__openRequest.callback(text, name + '.svg');
           report[name] = {
             message: document.getElementById('toolInstruction').textContent,
             unchanged: saveText() === before,

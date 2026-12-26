@@ -1,5 +1,5 @@
 import { clickModel } from '../lib/harness.mjs';
-import { C, DOMAIN, H, P, assert, close, geo, launchPage, path, settleView, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, DOMAIN, H, P, answerDialog, assert, close, editInspectorLabel, geo, launchPage, path, settleView, waitForRender, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test("neutral centred scrollbars, right-panel collapse and final toolbar arrangement", async () => {
@@ -502,8 +502,8 @@ test("point at distance accepts a nearby geodesic pick and preserves exact dista
           r = document.getElementById('canvas').getBoundingClientRect();
         return { x: q.x + r.left, y: q.y + r.top + 5 };
       });
-      page.once('dialog', (d) => d.accept());
       await page.mouse.click(near.x, near.y);
+      await page.locator('.direction-ghost-label[data-direction-choice="1"]').click();
       await page.waitForFunction(() => HyperFig.state.objects.some((o) => o.mode === 'atDistance'));
       const got = await page.evaluate(() => {
         const o = HyperFig.state.objects.at(-1),
@@ -728,7 +728,7 @@ test("point-label editors commit before canvas selection and menu undo", async (
         const field = page.locator('#inspector > label:first-child input');
         await field.waitFor({ state: 'visible' });
         if (label === 'A') await field.focus();
-        else await field.fill(label);
+        else await editInspectorLabel(page, label);
         await clickModel(page, ids.B);
         await waitForPointInspector(page, ids.B);
         assert(
@@ -743,7 +743,7 @@ test("point-label editors commit before canvas selection and menu undo", async (
       }
       const ids = await freshEditorScene(page, 'point');
       await clickModel(page, ids.target);
-      await page.locator('#inspector > label:first-child input').fill('Undo this label');
+      await editInspectorLabel(page, 'Undo this label');
       await page.click('#menuBtn-edit');
       await page.waitForFunction(() => !document.getElementById('menuList-edit').hidden);
       await page.keyboard.press('Control+z');

@@ -175,7 +175,6 @@ export async function seedMeasurements(page) {
         g2 = HyperFig.newObject('geodesic', { parents: [C.id, D.id] });
       HyperFig.newObject('polygon', { parents: [A.id, B.id, K.id] });
       HyperFig.newObject('isometry', { parents: [g1.id], mode: 'reflect', label: 'R' });
-      window.prompt = () => 'renamed';
       HyperFig.commit();
     });
   }

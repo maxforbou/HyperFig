@@ -545,6 +545,7 @@ function render() {
     syncRecentre();
     syncViewScrollbars();
     syncStackingControls();
+    renderAtDistanceChoices();
   } finally {
     canvasRenderDepth--;
     invalidateCanvasSize();

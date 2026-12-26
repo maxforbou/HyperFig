@@ -59,6 +59,7 @@ if (playwright) {
     './tests/browser/45-145-exact-tangent-ring.test.mjs',
     './tests/browser/45-147-nonconvex-polygons-exact.test.mjs',
     './tests/browser/152-interaction.test.mjs',
+    './tests/browser/153-dialogs.test.mjs',
   ])
     await import(file);
 }

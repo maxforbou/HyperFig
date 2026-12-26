@@ -307,11 +307,22 @@ function sceneTextFromEditableSVG(text) {
   // loadScene performs exactly the same JSON validation as File → Open on JSON.
   return scene.textContent;
 }
-function openSceneText(text, name = '') {
+async function openSceneText(text, name = '') {
   const isSVG =
     /\.svg$/i.test(name) || (!/\.json$/i.test(name) && /^(?:\s*<\?xml\b|\s*<svg\b)/i.test(text));
   const json = isSVG ? sceneTextFromEditableSVG(text) : text;
-  if (state.dirty && !confirm('Discard the current unsaved scene?')) return false;
+  if (state.dirty) {
+    const choice = await Dialogs.askChoice({
+      title: 'Open scene',
+      message: 'Discard the current unsaved scene?',
+      anchor: $('openBtn'),
+      choices: [
+        { id: 'discard', label: 'Discard scene', primary: true },
+        { id: 'keep', label: 'Keep it', safe: true },
+      ],
+    });
+    if (choice !== 'discard') return false;
+  }
   loadScene(json);
   activeFileName = name || null;
   activeFileFormat = isSVG ? 'svg' : 'json';
@@ -400,9 +411,19 @@ async function shareSceneLink() {
 async function openSharedScene() {
   if (!location.hash.startsWith('#scene=')) return false;
   try {
-    if (state.objects.length && !confirm('Replace the current scene with the linked figure?')) {
-      message('Shared scene not loaded.');
-      return false;
+    if (state.objects.length) {
+      const choice = await Dialogs.askChoice({
+        title: 'Linked figure',
+        message: 'Replace the current scene with the linked figure?',
+        choices: [
+          { id: 'replace', label: 'Replace scene', primary: true },
+          { id: 'keep', label: 'Keep current scene', safe: true },
+        ],
+      });
+      if (choice !== 'replace') {
+        message('Shared scene not loaded.');
+        return false;
+      }
     }
     const data = unbase64url(location.hash.slice(7)),
       json = new TextDecoder().decode(await transformDeflate(data, true));

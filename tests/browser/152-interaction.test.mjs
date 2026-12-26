@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { H, assert, clickModel, close, fs, launchPage, path, root, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { H, answerDialog, assert, clickModel, close, fs, launchPage, path, root, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 
 function compileLatex(name, source) {
   const file = testFile(name + '.tex');
@@ -234,26 +234,23 @@ test('152.8 Open confirms before replacing an unsaved scene', async () => {
     await clickModel(page, [0.1, 0.1]);
     await page.evaluate(() => {
       window.__open = null;
-      window.__confirmations = [];
       io.openText = (accept, callback) => (window.__open = callback);
-      window.confirm = (text) => {
-        window.__confirmations.push(text);
-        return window.__confirmations.length > 1;
-      };
     });
     assert(await page.evaluate(() => state.dirty && state.objects.length === 1), 'unsaved point');
     await page.click('#menuBtn-file');
     await page.click('#openBtn');
-    await page.evaluate((text) => window.__open(text, 'empty.json'), empty);
-    assert(await page.evaluate(() => state.objects.length === 1), 'cancel preserves the point');
+    await page.evaluate((text) => {
+      window.__open(text, 'empty.json');
+    }, empty);
+    await answerDialog(page, 'keep');
+    assert(await page.evaluate(() => state.objects.length === 1), 'safe choice preserves the point');
     await page.click('#menuBtn-file');
     await page.click('#openBtn');
-    await page.evaluate((text) => window.__open(text, 'empty.json'), empty);
-    assert(await page.evaluate(() => state.objects.length === 0), 'accept opens the empty scene');
-    assert(
-      (await page.evaluate(() => window.__confirmations.length)) === 2,
-      'one confirmation per Open'
-    );
+    await page.evaluate((text) => {
+      window.__open(text, 'empty.json');
+    }, empty);
+    await answerDialog(page, 'discard');
+    assert(await page.evaluate(() => state.objects.length === 0), 'discard opens the empty scene');
   } finally {
     await browser.close();
   }
@@ -296,23 +293,16 @@ test('152.12 a vertex label click targets the vertex, not its polygon', async ()
       };
     });
     assert(target.pick === target.id && target.context === target.id, JSON.stringify(target));
-    await page.evaluate(() => {
-      window.__labelTarget = null;
-      window.prompt = (message, value) => {
-        window.__labelTarget = value;
-        return null;
-      };
-    });
     await page.click('[data-tool="label"]');
     const at = await page.evaluate((id) => {
       const rect = document.querySelector(`.tex-object-label[data-id="${id}"]`).getBoundingClientRect();
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }, target.id);
     await page.mouse.click(at.x, at.y);
-    assert(
-      (await page.evaluate(() => window.__labelTarget)) === 'A_1',
-      'Label edits A_1, got ' + (await page.evaluate(() => window.__labelTarget))
-    );
+    const labelInput = page.locator('[data-dialog-input]');
+    await labelInput.waitFor({ state: 'visible' });
+    assert((await labelInput.inputValue()) === 'A_1', 'Label edits A_1');
+    await page.keyboard.press('Escape');
   } finally {
     await browser.close();
   }
@@ -328,24 +318,21 @@ test('152.13 positive at-distance direction is towards Q', async () => {
     await page.click('[data-tool="geodesic"]');
     await clickModel(page, [-0.4, 0]);
     await clickModel(page, [0.4, 0]);
-    await page.evaluate(() => {
-      window.__directionPrompt = '';
-      window.confirm = (text) => {
-        window.__directionPrompt = text;
-        return true;
-      };
-    });
     await page.click('[data-tool="atDistance"]');
     await clickModel(page, [-0.2, 0.1]);
     await clickModel(page, [0, 0]);
+    const towards = page.locator('.direction-ghost-label[data-direction-choice="1"]');
+    await towards.waitFor({ state: 'visible' });
+    const prompt = await towards.textContent();
+    await towards.click();
     const result = await page.evaluate(() => {
       const geodesic = state.objects.find((o) => o.type === 'geodesic'),
         point = state.objects.find((o) => o.type === 'point' && o.mode === 'atDistance'),
         before = H.pointToGeodesic(resolve(point.parents[0]).point, resolve(geodesic.id).geo).foot,
         after = resolve(point.id).point;
-      return { prompt: window.__directionPrompt, before, after, distance: val(point.distance) };
+      return { before, after, distance: val(point.distance) };
     });
-    assert.equal?.(result.prompt, 'Towards B (OK) or away from B (Cancel)?');    assert(result.prompt === 'Towards B (OK) or away from B (Cancel)?', result.prompt);
+    assert(prompt === 'Towards B', prompt);
     close(result.distance, 1, 1e-12, 'signed distance');
     assert(result.after.x > result.before.x, 'positive distance moves towards Q');
   } finally {
@@ -506,8 +493,8 @@ test('152.16 Alt+N works after side-panel focus and Del is not advertised', asyn
     await page.click('[data-tool="point"]');
     await clickModel(page, [0.1, 0.1]);
     await page.click('#tab-styles');
-    await page.evaluate(() => (window.confirm = () => true));
     await page.keyboard.press('Alt+N');
+    await answerDialog(page, 'discard');
     assert(await page.evaluate(() => state.objects.length === 0), 'Alt+N creates a new scene');
     assert(await page.evaluate(() => !TOOLS.find((entry) => entry[0] === 'delete')[2]), 'no bare Del shortcut');
   } finally {

@@ -1,4 +1,4 @@
-import { C, H, assert, close, fs, geo, path, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, finishSceneOpen, fs, geo, path, root, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { tex } from '../node/05-documented-upper-half-plane.test.mjs';
@@ -86,7 +86,8 @@ test("ordinary right-angle marks, persistence and every export route", async () 
       override.tex.includes('plot[smooth]'),
       'arc override retains the ordinary smooth-arc TikZ route'
     );
-    await page.evaluate((data) => openSceneText(data.scene, 'old-scene.json'), before);
+    const legacyOpen = page.evaluate((data) => openSceneText(data.scene, 'old-scene.json'), before);
+    await finishSceneOpen(page, legacyOpen);
     const legacy = await page.evaluate(() => {
       const o = state.objects.find((o) => o.type === 'measure'),
         arc = annotationItems(o).find((i) => i.kind === 'angleArc');
@@ -105,7 +106,8 @@ test("ordinary right-angle marks, persistence and every export route", async () 
       JSON.stringify(legacy.label) === JSON.stringify(before.label),
       'switching decoration does not move the numeric label'
     );
-    await page.evaluate((data) => openSceneText(data, 'right-angle.svg'), override.svg);
+    const restoredOpen = page.evaluate((data) => openSceneText(data, 'right-angle.svg'), override.svg);
+    await finishSceneOpen(page, restoredOpen);
     const restored = await page.evaluate(async () => {
       const o = state.objects.find((o) => o.type === 'measure'),
         arc = annotationItems(o).find((i) => i.kind === 'angleArc');
@@ -410,7 +412,8 @@ ${minimalLatex.stderr}`
     );
     await page.click('#undoBtn');
     await waitForInteraction(page);
-    await page.evaluate((scene) => openSceneText(scene, 'right-hexagon.json'), hex.scene);
+    const hexOpen = page.evaluate((scene) => openSceneText(scene, 'right-hexagon.json'), hex.scene);
+    await finishSceneOpen(page, hexOpen);
     assert(
       await page.evaluate(
         () =>
@@ -469,7 +472,7 @@ export async function checkRightAngleMarks(scope) {
   const svgPage = await browser.newPage();
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    page.on('dialog', (dialog) => dialog.accept());
+
     const uri = 'file://' + path.join(root, 'hyperfig.html');
     const plain = {
       III: [0.7, 0.8, 0.9],

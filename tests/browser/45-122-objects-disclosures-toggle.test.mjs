@@ -1,5 +1,5 @@
 import { useCoronas } from '../lib/harness.mjs';
-import { C, H, assert, close, context, fs, path, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
+import { C, H, answerDialog, assert, close, context, fs, path, settleView, spawnSync, test, testDirectory, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { clickModel, clickObjectAtIndex, assertNoPreview } from './45-120-helper-geodesics-select.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
@@ -455,9 +455,9 @@ export async function angleFixture(page) {
   await page.waitForSelector(`[data-measure="${firstAngle}"]`, { state: 'attached' });
   await page.locator(`[data-measure="${firstAngle}"]`).click({ position: { x: 8, y: 8 } });
   await page.evaluate(() => {
-    window.prompt = () => '\\alpha';
     setLabelDialog();
   });
+  await answerDialog(page, '\\alpha');
   await page.click('#tab-measurements');
   assert(
     (await page.evaluate(() => state.objects.filter((o) => o.show).length)) === 5,

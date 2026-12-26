@@ -1,4 +1,4 @@
-import { clickModel } from '../lib/harness.mjs';
+import { answerDialog, clickModel } from '../lib/harness.mjs';
 import { C, H, ISO, assert, close, fs, geo, path, settleView, test, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { placeFigure } from './45-116-reflex-labels-sector.test.mjs';
@@ -743,9 +743,9 @@ export async function launchWithHiddenPointsCheck() {
 }
 
 export async function newScene(page) {
-  page.once('dialog', (dialog) => dialog.accept());
   await page.click('#menuBtn-file');
   await page.click('#newBtn');
+  if (await page.locator('#appPopover').count()) await answerDialog(page, 'discard');
   await waitForInteraction(page);
 }
 

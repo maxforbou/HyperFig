@@ -70,6 +70,45 @@ export async function settleView(page) {
   throw Error('view did not settle across animation and ResizeObserver callbacks');
 }
 
+export async function answerDialog(page, answer) {
+  const panel = page.locator('#appPopover');
+  await panel.waitFor({ state: 'visible' });
+  const element = await panel.elementHandle();
+  if (answer === null) {
+    await page.keyboard.press('Escape');
+  } else {
+    const kind = await panel.getAttribute('data-dialog');
+    if (kind === 'choice') {
+      const choice = typeof answer === 'object' ? answer.choice : answer;
+      await panel.locator(`[data-dialog-choice="${choice}"]`).click();
+    } else {
+      const text = typeof answer === 'object' ? answer.text : answer;
+      await panel.locator('[data-dialog-input]').fill(String(text));
+      await page.keyboard.press('Enter');
+    }
+  }
+  await page.waitForFunction((node) => !node.isConnected, element);
+}
+
+export async function finishSceneOpen(page, opening) {
+  let settled = false;
+  opening.then(
+    () => (settled = true),
+    () => (settled = true)
+  );
+  while (!settled) {
+    await Promise.race([page.locator('#appPopover').waitFor({ state: 'visible' }), opening]);
+    if (await page.locator('#appPopover').count()) await answerDialog(page, 'discard');
+  }
+  await opening;
+}
+
+export async function editInspectorLabel(page, text) {
+  const field = page.locator('#inspector [data-label-editor]');
+  await field.click();
+  await answerDialog(page, text);
+}
+
 export async function waitForPrompt(page, expected) {
   await page.waitForFunction(
     (text) =>

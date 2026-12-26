@@ -1,5 +1,5 @@
 import { clickModel } from '../lib/harness.mjs';
-import { C, H, ISO, assert, close, geo, path, settleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, assert, close, editInspectorLabel, geo, path, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 
 test("Backspace removes a pending vertex without losing polygon history", async () => {
@@ -211,12 +211,7 @@ test("Backspace preserves committed edits after polygon vertices", async () => {
       HyperFig.updateInspector();
     }, ids.first);
     await settleView(page);
-    const label = page.locator('#inspector > label:first-child input');
-    await label.fill('Q');
-    await page.waitForFunction(
-      () => document.querySelector('#inspector > label:first-child input')?.value === 'Q'
-    );
-    await label.press('Tab');
+    await editInspectorLabel(page, 'Q');
     await page.waitForFunction((id) => objectById(id).label === 'Q', ids.first);
     assert((await page.evaluate(() => history.length)) === 3, 'the rename is a committed edit');
 
@@ -318,9 +313,7 @@ test("Backspace keeps edit identity when history is capped", async () => {
       HyperFig.selected = new Set([id]);
       HyperFig.updateInspector();
     }, ids.original);
-    const label = page.locator('#inspector > label:first-child input');
-    await label.fill('Q');
-    await label.press('Tab');
+    await editInspectorLabel(page, 'Q');
     await page.waitForFunction(
       (id) => objectById(id).label === 'Q' && history.length === 100,
       ids.original
@@ -536,15 +529,12 @@ test("Shift+C recentres at the pointer and keeps construction state", async () =
     });
     await settleView(page);
     const field = page.locator('#inspector > label:first-child input');
-    await field.fill('ab');
-    await page.waitForFunction(
-      () => document.querySelector('#inspector > label:first-child input')?.value === 'ab'
-    );
-    await field.press('Shift+C');
-    await page.waitForFunction(
-      () => document.querySelector('#inspector > label:first-child input')?.value === 'abC'
-    );
-    assert((await field.inputValue()) === 'abC', 'Shift+C in a text field types C');
+    await field.click();
+    const editor = page.locator('[data-dialog-input]');
+    await editor.fill('ab');
+    await editor.press('Shift+C');
+    assert((await editor.inputValue()) === 'abC', 'Shift+C in the shared label field types C');
+    await page.keyboard.press('Escape');
 
     for (const model of ['halfplane', 'band']) {
       await resetTriangleTool(page, model);

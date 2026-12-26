@@ -1,4 +1,127 @@
+let atDistanceChoice = null,
+  directionGhostHost = null;
+function clearAtDistanceChoice() {
+  atDistanceChoice = null;
+  if (directionGhostHost) directionGhostHost.remove();
+  directionGhostHost = null;
+}
+function atDistanceCandidate(choice, sign) {
+  const origin = resolve(choice.originId)?.point,
+    carrier = resolve(choice.geodesicId),
+    geo = carrier?.geo;
+  if (!origin || !geo) return null;
+  const frame = H.canonical(carrier.directedGeo || geo),
+    foot = H.pointToGeodesic(origin, geo).foot,
+    x = frame.phi(foot).x,
+    distance = val(choice.expr) * sign,
+    t = Math.tanh(H.artanh(x) + distance / 2);
+  return frame.inv(H.C(t, 0));
+}
+function commitAtDistanceChoice(sign, event) {
+  const choice = atDistanceChoice;
+  if (!choice || (event && event.timeStamp <= choice.openedAt)) return null;
+  const distance = val(choice.expr) * sign,
+    signExpr = distance === val(choice.expr) ? choice.expr : H.Op('*', H.R(-1), choice.expr),
+    originId = choice.originId,
+    geodesicId = choice.geodesicId;
+  clearAtDistanceChoice();
+  steps = [];
+  return addObject('point', {
+    parents: [originId, geodesicId],
+    mode: 'atDistance',
+    distance: signExpr,
+    style: 'accent',
+  });
+}
+function selectAtDistanceGhost(sign, focus = false) {
+  if (!atDistanceChoice || !directionGhostHost) return;
+  atDistanceChoice.sign = sign;
+  for (const ghost of directionGhostHost.querySelectorAll('.direction-ghost')) {
+    const active = Number(ghost.dataset.sign) === sign;
+    ghost.classList.toggle('active', active);
+    if (active && focus) ghost.querySelector('.direction-ghost-label').focus();
+  }
+}
+function renderAtDistanceChoices() {
+  if (directionGhostHost) directionGhostHost.remove();
+  directionGhostHost = null;
+  const choice = atDistanceChoice;
+  if (!choice) return;
+  const host = document.createElement('div'),
+    labels = [],
+    bounds = { w: $('canvasWrap').clientWidth, h: $('canvasWrap').clientHeight };
+  host.className = 'direction-choices';
+  host.dataset.directionGhosts = '1';
+  host.setAttribute('role', 'group');
+  host.setAttribute('aria-label', 'Point at distance direction');
+  for (const sign of [1, -1]) {
+    const point = atDistanceCandidate(choice, sign);
+    if (!point) continue;
+    const screen = toScreen(point);
+    if (![screen.x, screen.y].every(Number.isFinite)) continue;
+    const ghost = document.createElement('div'),
+      dot = document.createElement('button'),
+      label = document.createElement('button'),
+      text = (sign > 0 ? 'Towards ' : 'Away from ') + choice.qName;
+    const centre = {
+      x: Math.max(9, Math.min(screen.x, bounds.w - 9)),
+      y: Math.max(9, Math.min(screen.y, bounds.h - 9)),
+    };
+    ghost.className = 'direction-ghost' + (choice.sign === sign ? ' active' : '');
+    ghost.dataset.sign = String(sign);
+    ghost.style.left = centre.x - 9 + 'px';
+    ghost.style.top = centre.y - 9 + 'px';
+    dot.type = label.type = 'button';
+    dot.className = 'direction-ghost-point';
+    label.className = 'direction-ghost-label';
+    dot.dataset.directionChoice = label.dataset.directionChoice = String(sign);
+    dot.setAttribute('aria-label', text);
+    label.textContent = text;
+    dot.onclick = label.onclick = (event) => commitAtDistanceChoice(sign, event);
+    ghost.append(dot, label);
+    host.appendChild(ghost);
+    labels.push({ label, centre });
+  }
+  directionGhostHost = host;
+  $('canvasWrap').appendChild(host);
+  for (const { label, centre } of labels) {
+    const width = label.offsetWidth,
+      height = label.offsetHeight,
+      roomRight = centre.x + 9 + 5 + width <= bounds.w - 4,
+      top = Math.max(2, Math.min(centre.y - height / 2, bounds.h - height - 2));
+    label.classList.add(roomRight ? 'label-right' : 'label-left');
+    label.style.top = top - (centre.y - 9) + 'px';
+  }
+}
+function beginAtDistanceChoice(originId, geodesicId, expr, openedAt = 0) {
+  const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q';
+  atDistanceChoice = { originId, geodesicId, expr, qName, sign: 1, openedAt };
+  renderAtDistanceChoices();
+  message(
+    `Choose the point towards ${qName} or away from ${qName}; arrows switch, Enter applies, Escape cancels.`
+  );
+}
+function atDistanceKeyEvent(e) {
+  if (!atDistanceChoice) return false;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault();
+    const sign = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? 1 : -1;
+    selectAtDistanceGhost(sign, true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    commitAtDistanceChoice(atDistanceChoice.sign);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    clearAtDistanceChoice();
+    steps = [];
+    setTool('select');
+    message('Point at distance cancelled.');
+  } else return false;
+  e.stopImmediatePropagation();
+  return true;
+}
 function constructionClick(ev) {
+  if (Dialogs.isOpen() || atDistanceChoice) return;
   const objectsBeforeAction = state.objects.length;
   // Do not base a pending preview on a stale hover position (or on a missing synthetic move event).
   lastPointer = pointerPos(ev);
@@ -124,18 +247,8 @@ function constructionClick(ev) {
         else {
           o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
-          const q = exactQuantity(1, { positive: true, label: 'Distance' }),
-            qName = objectById(o.parents[1])?.label || 'Q';
-          q.sign = window.confirm(`Towards ${qName} (OK) or away from ${qName} (Cancel)?`) ? 1 : -1;
-          const d = val(q.expr) * q.sign;
-          q.signExpr = d === val(q.expr) ? q.expr : H.Op('*', H.R(-1), q.expr);
-          addObject('point', {
-            parents: [steps[0], o.id],
-            mode: 'atDistance',
-            distance: q.signExpr,
-            style: 'accent',
-          });
-          steps = [];
+          const q = exactQuantity(1, { positive: true, label: 'Distance' });
+          beginAtDistanceChoice(steps[0], o.id, q.expr, ev.timeStamp);
         }
         break;
       }
@@ -517,12 +630,9 @@ function constructionClick(ev) {
           message('Choose an object to label.', true);
           return;
         }
-        const text = prompt('Label (LaTeX-ish):', o.label);
-        if (text !== null) {
-          o.label = text;
-          commit();
-          message('Label updated. Choose another object or change tools.');
-        }
+        editLabelsDialog([o.id], { x: ev.clientX, y: ev.clientY }).then((text) => {
+          if (text !== null) message('Label updated. Choose another object or change tools.');
+        });
         break;
       }
       case 'delete': {

@@ -255,4 +255,4 @@ for (const [id, body] of Object.entries(iconData.buttons))
 
 export { fs, vm, path, os, createHash, pathToFileURL, spawnSync, fileURLToPath, AsyncLocalStorage, findInvalidInlineMath };
 export { assertSameLayers, assertUniqueTiles, assertVertexTouch, coronaOracle, eq, lorentzDot, lorentzEdgeNormal, lorentzLift, pilot2RegularCheck, sideMidpoint } from './oracles.mjs';
-export { chromium, clickModel, launch, launchPage, playwright, useCoronas, settleView, waitForRender, throttleBrowserPage, waitAutosave, waitForInteraction, waitForPrompt, waitForState } from './browser.mjs';
+export { chromium, clickModel, launch, launchPage, playwright, useCoronas, settleView, waitForRender, throttleBrowserPage, waitAutosave, waitForInteraction, waitForPrompt, waitForState, answerDialog, editInspectorLabel, finishSceneOpen } from './browser.mjs';

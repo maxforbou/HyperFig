@@ -1,4 +1,4 @@
-import { C, H, assert, close, context, geo, launchPage, path, root, settleView, test, waitAutosave, waitForInteraction, waitForPrompt } from '../lib/harness.mjs';
+import { C, H, answerDialog, assert, close, context, geo, launchPage, path, root, settleView, test, waitAutosave, waitForInteraction, waitForPrompt } from '../lib/harness.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
@@ -364,8 +364,8 @@ test("editing: Shift selection, ordinary label reset, live layers and single Hyp
         'Reset restores the ordinary point label default offset'
       );
       await page.click('#tab-layers');
-      await page.evaluate(() => (window.prompt = () => 'Layer 2'));
       await page.click('#addLayer');
+      await answerDialog(page, 'Layer 2');
       assert(
         (await page.locator('#layers').textContent()).includes('Layer 2'),
         'Add layer refreshes the panel immediately'

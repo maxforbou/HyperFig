@@ -1,5 +1,5 @@
 import { settleView } from '../lib/harness.mjs';
-import { C, H, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, answerDialog, assert, close, context, fs, html, launchPage, path, root, test, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
 test("152.14 real Fill > Palette menus change fill only and export resolved TikZ", async () => {
@@ -485,15 +485,14 @@ test("Mac shortcut labels, page-reachable commands and persistent plane guidance
         ),
         'ordinary platform detection remains unchanged'
       );
-      const confirmation = await win.evaluate(() => {
+      await win.evaluate(() => {
         HyperFig.constructPoint(H.C(0.2, 0));
-        window.confirm = () => true;
         window.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', altKey: true })
         );
-        return HyperFig.state.objects.length;
       });
-      assert(confirmation === 0, 'Alt+N reaches New in the page handler');
+      await answerDialog(win, 'discard');
+      assert((await win.evaluate(() => HyperFig.state.objects.length)) === 0, 'Alt+N reaches New in the page handler');
       await win.close();
       assert(!errors.length, errors.join(' | '));
     } finally {
@@ -517,11 +516,11 @@ test("Mac Alt+N dead-key simulation preserves guards and the TikZ replacement", 
         'targeted Mac platform simulation is active'
       );
       await page.evaluate(() => {
-        window.confirm = () => true;
         HyperFig.constructPoint(H.C(0.2, 0));
         document.activeElement?.blur();
       });
       await page.keyboard.press('Alt+n');
+      await answerDialog(page, 'discard');
       assert(
         await page.evaluate(() => HyperFig.state.objects.length === 0),
         'normal Alt+N reaches New through a real browser key event'
@@ -576,19 +575,20 @@ test("Mac Alt+N dead-key simulation preserves guards and the TikZ replacement", 
           },
         };
       });
+      await answerDialog(page, 'discard');
       assert(
-        out.dead.after === 0 && out.dead.prevented,
+        out.dead.prevented && (await page.evaluate(() => HyperFig.state.objects.length)) === 0,
         'simulated Mac key=Dead, code=KeyN invokes New and prevents browser handling: ' +
           JSON.stringify(out.dead)
       );
       for (const result of [...out.modified, ...out.guarded])
         assert(
-          result.after === result.before && !result.prevented,
-          'Alt+N does not bypass Ctrl/Meta or editing/menu/dialog guards: ' + JSON.stringify(out)
+          result.after === result.before && result.prevented,
+          'the open in-app dialog blocks subsequent global key events: ' + JSON.stringify(out)
         );
       assert(
-        !out.oldTikZ.open && !out.oldTikZ.prevented,
-        'replaced Ctrl+Shift+T does not invoke TikZ'
+        !out.oldTikZ.open && out.oldTikZ.prevented,
+        'the open dialog blocks the replaced Ctrl+Shift+T shortcut without invoking TikZ'
       );
       assert(!errors.length, errors.join(' | '));
     } finally {

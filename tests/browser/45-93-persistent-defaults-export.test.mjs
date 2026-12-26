@@ -1,5 +1,5 @@
 import { clickModel } from '../lib/harness.mjs';
-import { C, H, assert, close, fs, launchPage, os, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, assert, close, editInspectorLabel, fs, launchPage, os, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 
@@ -663,13 +663,7 @@ test("Show all systoles creates ordinary persistent objects with measured counts
         }, first);
         await page.waitForTimeout(180);
         await page.selectOption('#ovDash', '5 3');
-        const label = page
-          .locator('#inspector label')
-          .filter({ hasText: 'Label' })
-          .locator('input')
-          .first();
-        await label.fill('systole');
-        await label.press('Tab');
+        await editInspectorLabel(page, 'systole');
         const report = await page.evaluate(() => {
           const curves = HyperFig.state.objects.filter((o) => o.mode === 'matrixAxis'),
             one = curves[0],
