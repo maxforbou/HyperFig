@@ -7527,7 +7527,7 @@ function kleinFigureSVG(f,rotation=0,exporting=true,theme='light'){
  for(const v of c.H)if(v.type==='U'){const t=P(v.h);body+=`<rect x="${(t.x-3).toFixed(2)}" y="${(t.y-3).toFixed(2)}" width="6" height="6" fill="${bg}" stroke="${accent}" stroke-width="1.4"/>`;}
  const pf=placementModelFigure(f,'klein'),put=(key,colour,at=null)=>{if(!at&&!layout.positions[key])return;const q=at||layout.positions[key];body+=HyperMathLabels.label({tex:displayFigureTex(f,key.length===1&&sideNames.includes(key)?sideNames.indexOf(key):vertexNames.indexOf(key),sideNames.includes(key)),text:texts[key],x:P(q).x.toFixed(3),y:P(q).y.toFixed(3),className:'figlabel',data:{label:key},colour,background:bg,centre:true});};
  for(const arc of figureAngleArcs(pf,.1)){const d=arc.map((q,i)=>{const p=P(q);return`${i?'L':'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}`;}).join(' ');body+=`<path d="${d}" fill="none" stroke="${accent}" stroke-width="1.2"/>`;}
- for(let k=0;k<3;k++)put(vertexNames[k],f.pattern[k]==='U'?measure:accent,f.pattern[k]==='I'?angleLabelPoint(f,k,'klein'):null);for(let i=0;i<3;i++)put(sideNames[i],accent);
+ for(let k=0;k<3;k++)put(vertexNames[k],f.pattern[k]==='U'?measure:accent,f.pattern[k]==='I'?angleLabelPoint(f,k,'klein',.1,{scale:280,fontSize:13}):null);for(let i=0;i<3;i++)put(sideNames[i],accent);
  body+=rightAngleSVG(f,q=>P(kleinDisk(q)),measure);
  const caption=`${f.pattern} · ${f.solutionType||(f.crossed?'crossed':'plain')} · Klein`,turned=q=>{const p=P(q),a=-rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-320,y=p.y-320;return{x:320+c*x-s*y,y:320+s*x+c*y};};
  const marks=c.corners.concat(c.H.flatMap(v=>[v.point||v.h]),Object.values(layout.positions),[{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}]).map(turned);
@@ -7546,7 +7546,18 @@ function displayFigureTexts(f){const q=displayFigureQuantities(f),out={};for(let
 function displayFigureTex(f,k,side=false){const q=displayFigureQuantities(f);return `${HyperMathLabels.texName(side?sideNames[k]:vertexNames[k])} = ${texMathValue(q[k+(side?3:0)],!side&&f.pattern[k]==='I')}`;}
 function placementModelFigure(f,model){if(model!=='klein')return f;const K=p=>p&&kleinDisk(p),straight=g=>({diameter:true,a:g.a&&K(g.a),b:g.b&&K(g.b)});return{...f,points:f.points.map(K),sides:f.sides.map(s=>({...s,a:K(s.a),b:K(s.b)})),geodesics:f.geodesics.map(straight),feet:f.feet.map(fs=>fs&&fs.map(x=>({...x,point:K(x.point)}))),orthogeodesics:f.orthogeodesics.map(g=>g&&straight(g))};}
 function angleBisector(f,k){const at=f.points[k],rays=[];for(const side of f.sides){const ends=[side.a,side.b],end=ends.findIndex(q=>q&&Math.hypot(q.x-at.x,q.y-at.y)<1e-8);if(end>=0)rays.push(GTRIDiagram.diskCarrierTangent(f.geodesics[side.line],at,ends[1-end]));}if(rays.length!==2)return null;const a=Math.atan2(rays[0].y,rays[0].x),b=Math.atan2(rays[1].y,rays[1].x),d=Math.atan2(Math.sin(b-a),Math.cos(b-a));return{at,a,d};}
-function angleLabelPoint(f,k,model,arcRadius=.1){const bis=angleBisector(placementModelFigure(f,model),k);if(!bis)return null;const radius=arcRadius+.06,a=bis.a+bis.d/2;return{x:bis.at.x+radius*Math.cos(a),y:bis.at.y+radius*Math.sin(a)};}
+function angleLabelPoint(f,k,model,arcRadius=.1,metrics={}){
+ const pf=placementModelFigure(f,model),bis=angleBisector(pf,k);if(!bis)return null;
+ const scale=metrics.scale||280,fontSize=metrics.fontSize||13,text=String(displayFigureTexts(f)[vertexNames[k]]||vertexNames[k]),width=(text.length*fontSize*.38+4)/scale,height=fontSize*1.35/scale,a=bis.a+bis.d/2,u={x:Math.cos(a),y:Math.sin(a)},paths=[];
+ for(const side of pf.sides){const ends=[side.a,side.b],end=ends.findIndex(q=>q&&Math.hypot(q.x-bis.at.x,q.y-bis.at.y)<1e-8);if(end<0)continue;const path=model==='klein'?[side.a,side.b]:geoSamples(pf.geodesics[side.line],side.a,side.b,64);paths.push(path);}
+ for(let radius=arcRadius+.06;radius<=arcRadius+2.06;radius+=.02){
+  const centre={x:bis.at.x+radius*u.x,y:bis.at.y+radius*u.y},box={x0:centre.x-width/2,x1:centre.x+width/2,y0:centre.y-height/2,y1:centre.y+height/2},cornerClearance=radius-(Math.abs(u.x)*width+Math.abs(u.y)*height)/2;
+  if(cornerClearance<arcRadius)continue;
+  let clear=true;for(const path of paths)for(let i=1;i<path.length;i++)if(GTRIDiagram.boxSegmentDistance(box,path[i-1],path[i])<=1e-9){clear=false;break;}
+  if(clear)return centre;
+ }
+ const radius=arcRadius+2.06;return{x:bis.at.x+radius*u.x,y:bis.at.y+radius*u.y};
+}
 function figureMeasurementPlacement(f,model,scale,fontSize,arcRadius){const pf=placementModelFigure(f,model);return GTRIDiagram.figureLabelPlacement(pf,{scale,fontSize,arcRadius,texts:displayFigureTexts(f)});}
 function figureRegionPath(f,sample){const out=[];for(const i of[0,2,1]){const side=f.sides[i];if(!side.a||!side.b)continue;let path=sample(f.geodesics[i],side.a,side.b);if(out.length){const p=out.at(-1),a=path[0],b=path.at(-1);if(Math.hypot(p.x-b.x,p.y-b.y)<Math.hypot(p.x-a.x,p.y-a.y))path.reverse();}out.push(...(out.length?path.slice(1):path));}return out;}
 function figureAngleArcs(f,radius,count=32){const out=[];for(let k=0;k<3;k++)if(f.pattern[k]==='I'&&f.points[k]){const bis=angleBisector(f,k);if(!bis)continue;const{at,a,d}=bis;out.push(Array.from({length:count+1},(_,i)=>({x:at.x+radius*Math.cos(a+d*i/count),y:at.y+radius*Math.sin(a+d*i/count)})));}return out;}
@@ -7561,7 +7572,7 @@ function figureSVG(f,rotation=0,exporting=true,theme='light'){
  for(const arc of figureAngleArcs(f,.1))body+=`<path d="${path(arc)}" fill="none" stroke="${accent}" stroke-width="1.2"/>`;
  for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;body+=`<path d="${path(geoSamples(f.orthogeodesics[k],a,b,48))}" fill="none" stroke="${measure}" stroke-width="1.6" stroke-dasharray="5 3"/>`;body+=label(vertexNames[k],measure,displayFigureTex(f,k));}
  for(const side of f.sides){if(!side.a||!side.b)continue;body+=`<path d="${path(geoSamples(f.geodesics[side.line],side.a,side.b,64))}" fill="none" stroke="${accent}" stroke-width="3"/>`;body+=label(sideNames[side.line],accent,displayFigureTex(f,side.line,true));}
- for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=f.pattern[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],accent,displayFigureTex(f,k),angleLabelPoint(f,k,'poincare',.0625));}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=P(f.points[k]),ideal=f.pattern[k]==='A';body+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${ideal?bg:accent}" stroke="${accent}"/>`;if(!ideal)body+=label(vertexNames[k],accent,displayFigureTex(f,k),angleLabelPoint(f,k,'poincare',.0625,{scale:280,fontSize:13}));}
  const type=f.solutionType||(f.crossed?'crossed':'plain'),crossing=f.crossingVertex;const caption=`${f.pattern} · ${type}${type==='crossed'&&crossing!=null?' at '+vertexNames[crossing]:''}`;f.caption=figureName();
  body+=rightAngleSVG(f,P,measure);
  return `<svg xmlns="http://www.w3.org/2000/svg" data-generator="HyperTrig" viewBox="0 0 640 640" role="img" aria-label="${caption} generalized triangle"><metadata>Generated by HyperTrig</metadata><title>${caption}</title><rect width="640" height="640" fill="${exporting?bg:'transparent'}"/><g transform="rotate(${-rotation} 320 320)"><circle cx="320" cy="320" r="280" fill="none" stroke="${ink}" stroke-width="1.5"/>${body}</g><text class="figcaption" x="320" y="628" text-anchor="middle" fill="${muted}" font-size="14">${caption}</text></svg>`;
@@ -7578,7 +7589,7 @@ function tikz(f,rotation=0){
  for(const arc of figureAngleArcs(f,.0625))out+=path(arc,'gtri side')+'\n';
  for(let k=0;k<3;k++)if(f.orthogeodesics[k]){const a=f.feet[k][0].point,b=f.feet[k][1].point;out+=path(geoSamples(f.orthogeodesics[k],a,b,48),'gtri measure,dashed')+'\n'+label(vertexNames[k],displayFigureTex(f,k),'gtri measure');}
  for(const side of f.sides)if(side.a&&side.b){out+=path(geoSamples(f.geodesics[side.line],side.a,side.b,64),'gtri side,thick')+'\n'+label(sideNames[side.line],displayFigureTex(f,side.line,true),'gtri side');}
- for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side',angleLabelPoint(f,k,'poincare',.0625));}
+ for(let k=0;k<3;k++)if(f.points[k]){const p=f.points[k];out+=`\\fill ${point(p)} circle (.008);\n`;if(f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side',angleLabelPoint(f,k,'poincare',.0625,{scale:151.1811,fontSize:10.6667}));}
  for(const m of hyperRightAngleMarks(f))out+=path(m.points,'gtri measure')+'\n';
  out+='\\end{tikzpicture}\n\\end{document}\n';return out;
 }
@@ -7600,7 +7611,7 @@ function tikzKlein(f,rotation=0){
  for(const v of c.H)if(v.type==='U'&&v.feet.length>=2)out+=label(vertexNames[v.k],displayFigureTex(f,v.k),'gtri measure');
  for(const side of f.sides)if(side.a&&side.b)out+=label(sideNames[side.line],displayFigureTex(f,side.line,true),'gtri side');
  for(const m of hyperRightAngleMarks(f))out+='\\draw[gtri measure] '+m.points.map(kleinDisk).map(R).join(' -- ')+';\n';
- for(let k=0;k<3;k++)if(f.points[k]&&f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side',angleLabelPoint(f,k,'klein',.0625));
+ for(let k=0;k<3;k++)if(f.points[k]&&f.pattern[k]==='I')out+=label(vertexNames[k],displayFigureTex(f,k),'gtri side',angleLabelPoint(f,k,'klein',.0625,{scale:105.8815,fontSize:10.6667}));
  return out+'\\end{tikzpicture}\n\\end{document}\n';
 }
 // Saved files keep the internal pattern (spec 3e) so older readers see the figure they know; the page pattern

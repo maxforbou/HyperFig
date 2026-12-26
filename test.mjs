@@ -60,6 +60,7 @@ if (playwright) {
     './tests/browser/45-147-nonconvex-polygons-exact.test.mjs',
     './tests/browser/152-interaction.test.mjs',
     './tests/browser/153-dialogs.test.mjs',
+    './tests/browser/154-labels.test.mjs',
   ])
     await import(file);
 }

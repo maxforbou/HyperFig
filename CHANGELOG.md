@@ -12,16 +12,19 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Changed
 
+- New ordinary measurement labels use stored, object-relative placements chosen against geometry and other labels in all four models. Placements follow later edits and arc-radius changes, and old scenes without them keep their previous anchors.
 - Pasted and duplicated points, including points in groups, receive the next free letters instead of copying source labels. Exact quantity remains available after a construction.
 - The ordinary SVG background control is now labelled “SVG background” to distinguish it from PNG export's separate background choice.
 
 ### Added
 
+- Edit → Tidy labels and the canvas context menu recompute automatic length, area and angle measurement placements in one undo step, leaving dragged labels fixed.
 - In-app anchored dialogs replace native prompt and confirmation boxes. The shared label editor has a live KaTeX preview and validation, stroke colour offers palette and recent swatches, and Point at distance offers temporary Towards/Away ghosts with mouse and keyboard control.
 - SVG export now offers Transparent or White background. White covers the complete cropped viewBox in ordinary and editable SVG, persists with export settings, and leaves PNG's independent background choice unchanged.
 
 ### Fixed
 
+- HyperTrig angle labels move along their bisectors until their boxes clear both adjacent sides, including right angles. Measurement labels no longer block choosing an underlying point with Measure.
 - Point-at-distance ghost dots are centred on their exact candidate points, with labels placed beside them and kept inside the canvas. Rejected and accepted coordinate edits restore the proper readout.
 - Browser regression tests now wait for the exact edit-mode, preview, disclosure and panel-text states they assert, with bounded timeouts that report the last observed state instead of relying on render timing.
 - Standalone SVG exports resolve every CSS variable to a concrete colour, including the model boundary and ideal-point fills in every model, preset and theme.

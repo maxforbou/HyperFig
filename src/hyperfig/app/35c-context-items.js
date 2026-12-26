@@ -280,6 +280,7 @@ const CONTEXT_ITEMS = [
   },
   { separator: 'View' },
   { id: 'label', label: 'Label', action: () => setLabelDialog() },
+  { id: 'tidy-labels', label: 'Tidy labels', action: tidyMeasurementLabels },
   {
     id: 'show-point',
     when: () =>

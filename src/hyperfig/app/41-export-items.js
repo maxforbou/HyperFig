@@ -351,11 +351,21 @@ function annotationItems(o, model, tex) {
   const customLabel = measurementCustomLabel(o, d),
     angleRatio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   const label = (p, text, extra = {}) => {
-    const custom = o.labelOffset || o.labelPosition,
+    const custom = o.labelOffset || o.labelPosition || o.labelPlacement,
       gtriBox = o.gtriName && tex ? gtriLabelLayout(o, d, tex)?.boxes[o.partKey] : null,
       metadata =
         custom || o.gtriName
-          ? { orbital: !!gtriPlacement?.orbital, ...extra }
+          ? {
+              orbital: !!gtriPlacement?.orbital,
+              ...(!o.labelOffset && !o.labelPosition && o.labelPlacement
+                ? {
+                    vertex: M(d.kind === 'angle' ? d.at : d.anchor),
+                    direction: o.labelPlacement.anchor === 'east' ? 135 : 45,
+                    shift: '1.864pt',
+                  }
+                : {}),
+              ...extra,
+            }
           : { paperFixedLabel: true, vertex: M(d.kind === 'angle' ? d.at : d.anchor), ...extra };
     return items.push({
       id: o.id + '-annotation',
@@ -370,9 +380,12 @@ function annotationItems(o, model, tex) {
           (gtriPlacement?.wrapped ? gtriWrappedMeasurement(o, d) : tlabel(name, val)),
       anchor: o.gtriName
         ? 'center'
-        : custom
-          ? 'base west'
-          : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) || 'west',
+        : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) ||
+          (custom
+            ? !o.labelOffset && !o.labelPosition && o.labelPlacement?.anchor === 'east'
+              ? 'base east'
+              : 'base west'
+            : 'west'),
       align: o.gtriName ? 'center' : undefined,
       centreLabel: !!o.gtriName,
       preciseCoordinates: !!o.gtriName,

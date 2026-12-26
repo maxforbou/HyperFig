@@ -393,6 +393,11 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
+    id: 'measurement-label-placement',
+    path: 'src/hyperfig/app/29f-label-placement.js',
+    syntax: 'javascript',
+  },
+  {
     id: 'text-inline-edit',
     path: 'src/hyperfig/app/29e-text-inline-edit.js',
     syntax: 'javascript',

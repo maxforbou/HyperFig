@@ -194,10 +194,13 @@ test('152.11 natural-size measurement labels keep the canvas offset', async () =
     const result = await compositeLabelScene(page);
     assert(result.tikz.includes('\\hypLabelD'), 'automatic labels use offset placement');
     assert(result.tikz.includes('south west'), 'canvas up-right direction uses a south-west anchor');
+    const automatic = result.tikz
+      .split('\n')
+      .filter((line) => line.includes('\\hypLabelD[measurementLabel]'));
     assert(
-      result.tikz.includes('{45}{1.864pt}'),
-      '6 px canvas gap maps to the TikZ shift: ' +
-        result.tikz.split('\n').filter((line) => line.includes('hypLabelD')).join('\n')
+      automatic.length === 3 &&
+        automatic.every((line) => /\{(?:45|135)\}\{1\.864pt\}$/.test(line)),
+      '6 px canvas gap maps to the TikZ shift in both anchor directions: ' + automatic.join('\n')
     );
   } finally {
     await browser.close();
@@ -301,6 +304,9 @@ test('152.12 a vertex label click targets the vertex, not its polygon', async ()
     await page.mouse.click(at.x, at.y);
     const labelInput = page.locator('[data-dialog-input]');
     await labelInput.waitFor({ state: 'visible' });
+    await page.waitForFunction(
+      () => document.querySelector('[data-dialog-input]')?.value === 'A_1'
+    );
     assert((await labelInput.inputValue()) === 'A_1', 'Label edits A_1');
     await page.keyboard.press('Escape');
   } finally {

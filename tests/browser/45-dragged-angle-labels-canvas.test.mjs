@@ -156,8 +156,11 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
           crop = tikzExportContentBox('disk', false);
         const saved = o.labelOffset;
         delete o.labelOffset;
+        o.labelPlacementPending = true;
         const restored = annotationItems(o, 'disk', true).find((it) => it.kind === 'label');
         o.labelOffset = saved;
+        delete o.labelPlacement;
+        delete o.labelPlacementPending;
         fr.render();
         return {
           canvas,
@@ -174,8 +177,8 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
       close(scene.defaultAfter.x, setup.defaultPoint.x, 1e-12, 'undragged default x is unchanged');
       close(scene.defaultAfter.y, setup.defaultPoint.y, 1e-12, 'undragged default y is unchanged');
       assert(
-        setup.defaultPaperFixed && scene.defaultPaperFixedAfter,
-        'undragged label stays paper-fixed'
+        !setup.defaultPaperFixed && !scene.defaultPaperFixedAfter,
+        'automatic label uses a stored model placement, not the legacy paper-fixed fallback'
       );
       if (latexCheck.status === 0) {
         const baseline = compileTikZ('hyperfig-r32-default-natural', setup.defaultNatural, true),
@@ -184,8 +187,11 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
           nl = word60('hyperfig-r32-natural'),
           wl = word60('hyperfig-r32-cropped-8cm'),
           centre = diskCentre('hyperfig-r32-natural');
-        close(natural.w, baseline.w, 0.1, 'in-disk drag does not widen the natural page');
-        close(natural.h, baseline.h, 0.1, 'in-disk drag does not change the natural page height');
+        assert(
+          natural.w <= baseline.w + 0.1 && natural.h <= baseline.h + 0.1,
+          'in-disk drag does not widen the automatic-placement page: ' +
+            JSON.stringify({ natural, baseline })
+        );
         assertRatio(nl, centre, scene.canvas, 'natural PDF/canvas');
         const ptPerCm = 72 / 2.54,
           scale = 7.6 / (scene.crop.x1 - scene.crop.x0),

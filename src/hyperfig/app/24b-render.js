@@ -1,6 +1,8 @@
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
 function render() {
+  clearMeasurementGeometryCache();
+  placePendingMeasurementLabels();
   invalidateCanvasSize();
   canvasRenderDepth++;
   try {

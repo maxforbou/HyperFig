@@ -193,7 +193,13 @@ test("edited measurement labels export and compact angle labels keep separate pa
           return {
             id,
             point: item.point,
-            box: estimatedLabelBox(o, measureData(o), item.point, true),
+            box: measurementCandidateBox(
+              o,
+              measureData(o),
+              item.point,
+              true,
+              o.labelPlacement?.anchor
+            ),
           };
         }),
       fixture.ids
@@ -400,6 +406,7 @@ test("Edit menu ordering, availability, Paste at cursor, Redo and Save As shortc
       'pasteBtn',
       'pastePlaceBtn',
       'duplicateBtn',
+      'tidyLabelsBtn',
       'groupBtn',
       'ungroupBtn',
       'bringFrontBtn',
