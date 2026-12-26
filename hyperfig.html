@@ -28790,69 +28790,66 @@ function measurementSameParentPair(x, a, b) {
   return x.parents.length === 2 && x.parents.includes(a) && x.parents.includes(b);
 }
 function measurementOwnsGeometry(o, d, x) {
-  if (d.kind === 'angle' && o.parents.length === 3) {
-    if (o.polygonId === x.id) return true;
-    if (
-      x.type === 'polygon' &&
-      x.parents.length === 3 &&
-      o.parents.every((id) => x.parents.includes(id))
-    )
-      return true;
-    return (
-      measurementSameParentPair(x, o.parents[0], o.parents[1]) ||
-      measurementSameParentPair(x, o.parents[1], o.parents[2])
-    );
-  }
-  if (d.kind === 'area') {
-    const polygon = objectById(o.parents[0]);
-    if (polygon?.type === 'polygon')
-      return polygon.parents.some((id, i) =>
-        measurementSameParentPair(x, id, polygon.parents[(i + 1) % polygon.parents.length])
-      );
-  }
-  if (d.kind === 'distance' && o.parents.length === 2)
-    return measurementSameParentPair(x, o.parents[0], o.parents[1]);
-  return false;
+  return (
+    d.kind === 'distance' &&
+    o.parents.length === 2 &&
+    measurementSameParentPair(x, o.parents[0], o.parents[1])
+  );
 }
 let measurementGeometryCache = new Map();
 function clearMeasurementGeometryCache() {
   measurementGeometryCache.clear();
 }
-function measurementStaticGeometry(model, owner) {
+function measurementStaticGeometry(model, owner, tex) {
   let byScene = measurementGeometryCache.get(state.objects);
   if (!byScene) {
     byScene = new Map();
     measurementGeometryCache.set(state.objects, byScene);
   }
-  const key = model + ':' + owner.id;
+  const key = model + ':' + owner.id + ':' + !!tex;
   if (byScene.has(key)) return byScene.get(key);
   const paths = [],
     points = [],
     ownerData = measureData(owner);
   for (const x of state.objects) {
     if (!x.visible || !layerOK(x)) continue;
-    if (
-      x.id === owner.id ||
-      (owner.parents.includes(x.id) && x.type !== 'point') ||
-      measurementOwnsGeometry(owner, ownerData, x)
-    )
+    const ownLengthCarrier =
+      ownerData.kind === 'length' && owner.parents.includes(x.id) && x.type !== 'point';
+    if (x.id !== owner.id && (ownLengthCarrier || measurementOwnsGeometry(owner, ownerData, x)))
       continue;
     if ((x.type === 'measure' || x.sourceType === 'measure') && x.show) {
       const data = measureData(x);
       if (data.kind === 'angle') {
-        const paint = annotationPaint(x);
+        const paint = annotationPaint(x),
+          ratio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
         paths.push(
           ...angleDecorationPaths(data, paint.marks, usesRightAngleSquare(x, data), false).map(
             (path) => {
-              const moved = path.map((z) => placementChartPoint(z, model));
+              const moved = path.map((z) =>
+                placementChartPoint(H.add(data.at, H.scale(H.sub(z, data.at), ratio)), model)
+              );
               moved.owner = x.id;
               return moved;
             }
           )
         );
+      } else if (data.kind === 'area' && data.points) {
+        const moved = polygonGeodesicOutline(data.points, 'disk').map((z) =>
+          placementChartPoint(z, model)
+        );
+        moved.owner = x.id;
+        paths.push(moved);
+      } else if (x.id !== owner.id || ownerData.kind === 'angle' || ownerData.kind === 'area') {
+        const path = measurementLengthPlacementPath(data);
+        if (path) {
+          const moved = path.map((z) => placementChartPoint(z, model));
+          moved.owner = x.id;
+          paths.push(moved);
+        }
       }
       continue;
     }
+    if (x.id === owner.id) continue;
     const r = resolve(x.id);
     if (!r || r.kind === 'error') continue;
     if (r.point) points.push(placementChartPoint(r.point, model));
@@ -28877,7 +28874,7 @@ function measurementStaticGeometry(model, owner) {
 }
 function measurementLabelObstacles(o, tex, model) {
   const boxes = [],
-    { paths, points } = measurementStaticGeometry(model, o);
+    { paths, points } = measurementStaticGeometry(model, o, tex);
   for (const x of state.objects) {
     if (!x.visible || !layerOK(x)) continue;
     if (
@@ -28888,7 +28885,8 @@ function measurementLabelObstacles(o, tex, model) {
     ) {
       const data = measureData(x);
       if (data.kind === 'unsupported') continue;
-      const point = placementChartPoint(measurementDiskLabelPoint(x, data, tex, model), model);
+      const diskPoint = measurementDiskLabelPoint(x, data, tex, model),
+        point = placementChartPoint(diskPoint, model);
       if (point) {
         const anchor =
           !x.labelOffset && !x.labelPosition
@@ -28898,6 +28896,9 @@ function measurementLabelObstacles(o, tex, model) {
           ...measurementCandidateBox(x, data, point, tex, anchor),
           measurement: true,
           anchor,
+          source: x,
+          data,
+          diskPoint,
         });
       }
       continue;
@@ -28930,6 +28931,17 @@ function measurementLabelObstacles(o, tex, model) {
   }
   return { boxes, paths, points };
 }
+function measurementCandidatePathScore(candidateBox, obstacles) {
+  const box = {
+    x0: candidateBox.x0 - 2,
+    x1: candidateBox.x1 + 2,
+    y0: candidateBox.y0 - 2,
+    y1: candidateBox.y1 + 2,
+  };
+  let score = 0;
+  for (const path of obstacles.paths) if (measurementBoxHitsPath(box, path)) score += 100;
+  return score;
+}
 function measurementCandidateScore(candidateBox, obstacles, owner = null, data = null) {
   const labelMargin = owner?.angleOrder === 'ccw' && data?.value > Math.PI ? 12 : 4,
     box = {
@@ -28951,7 +28963,10 @@ function measurementCandidateScore(candidateBox, obstacles, owner = null, data =
       y1: candidateBox.y1 + 6,
     };
   let score = 0;
-  for (const other of obstacles.boxes) if (measurementBoxesMeet(labelBox, other)) score += 100;
+  for (const other of obstacles.boxes) {
+    if (measurementBoxesMeet(candidateBox, other)) score += 1000;
+    else if (measurementBoxesMeet(labelBox, other)) score += 100;
+  }
   for (const path of obstacles.paths) if (measurementBoxHitsPath(box, path)) score += 100;
   for (const point of obstacles.points)
     if (
@@ -28967,14 +28982,17 @@ function measurementScreenObstacles(o, tex, model) {
   const raw = measurementLabelObstacles(o, tex, model);
   return {
     boxes: raw.boxes.map((box) => {
-      const moved = placementScreenBox(box),
-        gap = box.measurement ? (box.anchor === 'east' ? -6 : 6) : 0;
-      return {
-        x0: moved.x0 + gap,
-        x1: moved.x1 + gap,
-        y0: moved.y0 - (box.measurement ? 6 : 0),
-        y1: moved.y1 - (box.measurement ? 6 : 0),
-      };
+      if (box.measurement)
+        return measurementCandidateScreenBox(
+          box.source,
+          box.data,
+          box.diskPoint,
+          model,
+          box.anchor,
+          tex
+        );
+      const moved = placementScreenBox(box);
+      return { x0: moved.x0, x1: moved.x1, y0: moved.y0, y1: moved.y1 };
     }),
     paths: raw.paths.map((path) => {
       const moved = path.map(screenFromModel);
@@ -28989,7 +29007,16 @@ function measurementCandidateScreenBox(o, d, diskPoint, model, anchor, tex = fal
       measurementCandidateBox(o, d, placementChartPoint(diskPoint, model), tex, anchor)
     ),
     gap = anchor === 'east' ? -6 : 6;
-  return { x0: box.x0 + gap, x1: box.x1 + gap, y0: box.y0 - 6, y1: box.y1 - 6 };
+  if (tex) return { x0: box.x0 + gap, x1: box.x1 + gap, y0: box.y0 - 6, y1: box.y1 - 6 };
+  const point = placementScreenPoint(diskPoint, model),
+    height = (annotationPaint(o).labelSize || 12) * 1.35,
+    bottom = point.y - 6 + (anchor === 'east' ? height / 2 : 0);
+  return {
+    x0: box.x0 + gap,
+    x1: box.x1 + gap,
+    y0: bottom - height,
+    y1: bottom,
+  };
 }
 function measurementAngleDistanceToMark(o, d, model, point) {
   const ratio = (3 * 96) / 2.54 / state.view.scale,
@@ -29047,7 +29074,12 @@ function measurementCandidateAdmissibility(o, d, candidate, model) {
       }
       if (total > 1e-9 && Number.isFinite(distancePx)) {
         fraction = nearestPosition / total;
-        insideObject = fraction >= 0.2 && fraction <= 0.8 && distancePx <= 25.5;
+        const clearanceBox = { x0: box.x0 - 2, x1: box.x1 + 2, y0: box.y0 - 2, y1: box.y1 + 2 };
+        insideObject =
+          fraction >= 0.2 &&
+          fraction <= 0.8 &&
+          distancePx <= 25.5 &&
+          !measurementBoxHitsPath(clearanceBox, screen);
       } else insideObject = false;
     }
   }
@@ -29128,9 +29160,9 @@ function chooseMeasurementPlacement(o, d, tex) {
   for (const candidate of candidates) {
     const report = measurementCandidateAdmissibility(o, d, candidate, model);
     if (!report.admissible) continue;
-    const score =
-      measurementCandidateScore(report.box, obstacles, o, d) +
-      measurementCandidateScore(
+    const pathScore = measurementCandidatePathScore(report.box, obstacles),
+      screenScore = measurementCandidateScore(report.box, obstacles, o, d),
+      paperScore = measurementCandidateScore(
         measurementCandidateScreenBox(
           o,
           d,
@@ -29142,12 +29174,18 @@ function chooseMeasurementPlacement(o, d, tex) {
         paperObstacles,
         o,
         d
-      );
-    if (!best || score <= best.score) best = { data: candidate.data, score };
+      ),
+      score = screenScore + paperScore;
+    if (!best || pathScore < best.pathScore || (pathScore === best.pathScore && score < best.score))
+      best = { data: candidate.data, score, pathScore };
     if (!score) break;
   }
   return best
-    ? { data: { ...best.data, models: { [model]: best.data } }, scores: { [model]: best.score } }
+    ? {
+        data: { ...best.data, models: { [model]: best.data } },
+        scores: { [model]: best.score },
+        pathScore: best.pathScore,
+      }
     : null;
 }
 function assignMeasurementLabelPlacement(o) {
@@ -29210,14 +29248,17 @@ function refreshAutomaticMeasurementLabels() {
         report = measurementPlacementReport(o, d, state.view.model);
       let improvement = !report?.admissible;
       if (report?.admissible) {
-        const score =
-          measurementCandidateScore(
+        const pathScore = measurementCandidatePathScore(
+            report.box,
+            measurementScreenObstacles(o, false, state.view.model)
+          ),
+          screenScore = measurementCandidateScore(
             report.box,
             measurementScreenObstacles(o, false, state.view.model),
             o,
             d
-          ) +
-          measurementCandidateScore(
+          ),
+          paperScore = measurementCandidateScore(
             measurementCandidateScreenBox(
               o,
               d,
@@ -29229,10 +29270,14 @@ function refreshAutomaticMeasurementLabels() {
             measurementScreenObstacles(o, true, state.view.model),
             o,
             d
-          );
+          ),
+          score = screenScore + paperScore;
         if (score > 0 && (measurementPlacementRefined.get(o)?.[state.view.model] || 0) < 3) {
           const candidate = chooseMeasurementPlacement(o, d, false);
-          improvement = candidate && candidate.scores[state.view.model] < score;
+          improvement =
+            candidate &&
+            (candidate.pathScore < pathScore ||
+              (candidate.pathScore === pathScore && candidate.scores[state.view.model] < score));
         }
       }
       if (improvement) {

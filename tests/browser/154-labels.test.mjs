@@ -76,6 +76,70 @@ function independentLengthBounds(d, model, point) {
   }
   return { distancePx, fraction: total ? nearestPosition / total : null };
 }
+function measurementAllDrawnPaths(owner, model) {
+  const ownerData = measureData(owner),
+    paths = [],
+    own = [];
+  for (const x of state.objects) {
+    if (!x.visible || !layerOK(x)) continue;
+    if ((x.type === 'measure' || x.sourceType === 'measure') && x.show) {
+      const data = measureData(x);
+      if (data.kind === 'angle') {
+        const paint = annotationPaint(x),
+          ratio = (3 * 96) / 2.54 / state.view.scale;
+        for (const path of angleDecorationPaths(data, paint.marks, usesRightAngleSquare(x, data), false)) {
+          const moved = path.map((z) =>
+            placementScreenPoint(H.add(data.at, H.scale(H.sub(z, data.at), ratio)), model)
+          );
+          moved.owner = x.id;
+          moved.mark = true;
+          paths.push(moved);
+        }
+      } else if (data.kind === 'area' && data.points) {
+        const moved = polygonGeodesicOutline(data.points, 'disk').map((z) => placementScreenPoint(z, model));
+        moved.owner = x.id;
+        paths.push(moved);
+      } else {
+        const path = measurementLengthPlacementPath(data);
+        if (path) {
+          const moved = path.map((z) => placementScreenPoint(z, model));
+          moved.owner = x.id;
+          if (x.id === owner.id) own.push(moved);
+          else paths.push(moved);
+        }
+      }
+      continue;
+    }
+    const r = resolve(x.id);
+    if (!r || r.kind === 'error' || x.type === 'point') continue;
+    const branches =
+      x.type === 'polygon' && r.points
+        ? r.points.map((a, i) => {
+            const b = r.points[(i + 1) % r.points.length];
+            return H.geodesicSegmentSamples(H.geodesicFromPoints(a, b), a, b, 24);
+          })
+        : samplesFor(r);
+    for (const path of branches) {
+      const moved = path.map((z) => placementScreenPoint(z, model));
+      moved.owner = x.id;
+      const ownLength = ownerData.kind === 'length' && owner.parents.includes(x.id),
+        ownDistance =
+          ownerData.kind === 'distance' &&
+          owner.parents.length === 2 &&
+          x.parents?.length === 2 &&
+          owner.parents.every((id) => x.parents.includes(id));
+      if (ownLength || ownDistance) own.push(moved);
+      else paths.push(moved);
+    }
+  }
+  return { paths, own };
+}
+function minimumMeasurementBoxPathDistance(box, path) {
+  let best = Infinity;
+  for (let i = 1; i < path.length; i++)
+    best = Math.min(best, GTRIDiagram.boxSegmentDistance(box, path[i - 1], path[i]));
+  return best;
+}
 function labelScoreDetails(o, model) {
   const report = measurementPlacementReport(o, measureData(o), model),
     obstacles = measurementScreenObstacles(o, false, model),
@@ -105,10 +169,14 @@ async function installRightTriangle(page) {
     window.makeRightTriangle = eval('(' + sources.makeRightTriangle + ')');
     window.labelScore = eval('(' + sources.labelScore + ')');
     window.independentLengthBounds = eval('(' + sources.independentLengthBounds + ')');
+    window.measurementAllDrawnPaths = eval('(' + sources.measurementAllDrawnPaths + ')');
+    window.minimumMeasurementBoxPathDistance = eval('(' + sources.minimumMeasurementBoxPathDistance + ')');
   }, {
     makeRightTriangle: makeRightTriangle.toString(),
     labelScore: labelScore.toString(),
     independentLengthBounds: independentLengthBounds.toString(),
+    measurementAllDrawnPaths: measurementAllDrawnPaths.toString(),
+    minimumMeasurementBoxPathDistance: minimumMeasurementBoxPathDistance.toString(),
   });
   await page.evaluate((source) => {
     window.labelScoreDetails = eval('(' + source + ')');
@@ -239,9 +307,74 @@ test('154b.1 labels stay near their objects in all models with no residuals', as
       };
     });
     assert(obstacles.angleOwners.includes(obstacles.incident), 'incident non-parent geodesic remains an angle obstacle');
-    assert(!obstacles.angleOwners.includes(obstacles.measured), 'the exact measured angle side is not its own obstacle');
+    assert(obstacles.angleOwners.includes(obstacles.measured), 'the measured angle side remains an obstacle');
     assert(obstacles.lengthOwners.includes(obstacles.collinear), 'distinct collinear segment remains a length obstacle');
     assert(!obstacles.lengthOwners.includes(obstacles.measured), 'the directly measured parent is not its own obstacle');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('154c.1 label boxes clear every curve except their own measured segment', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  await installRightTriangle(page);
+  try {
+    for (const beta of [false, true]) {
+      await page.evaluate((beta) => {
+        state.objects = [];
+        state.nextId = 1;
+        renderCache.clear();
+        state.theme = 'light';
+        makeRightTriangle(beta);
+      }, beta);
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
+        const rows = await page.evaluate((model) => {
+          setModel(model);
+          render();
+          const canvas = document.getElementById('canvas').getBoundingClientRect();
+          return state.objects.filter((o) => o.type === 'measure').map((o) => {
+            const d = measureData(o),
+              report = measurementPlacementReport(o, d, model),
+              { paths, own } = measurementAllDrawnPaths(o, model),
+              box = report.box,
+              clearanceBox = { x0: box.x0 - 2, x1: box.x1 + 2, y0: box.y0 - 2, y1: box.y1 + 2 },
+              element = document.querySelector(`[data-measure-label="${o.id}"]`).getBoundingClientRect(),
+              dom = {
+                x0: element.left - canvas.left,
+                x1: element.right - canvas.left,
+                y0: element.top - canvas.top,
+                y1: element.bottom - canvas.top,
+              };
+            return {
+              id: o.id,
+              kind: d.kind,
+              admissible: report.admissible,
+              ownMark: d.kind !== 'angle' || paths.some((path) => path.owner === o.id && path.mark),
+              hits: paths.filter((path) => measurementBoxHitsPath(clearanceBox, path)).map((path) => path.owner),
+              domHits: paths.filter((path) => minimumMeasurementBoxPathDistance(dom, path) <= 1e-10).map((path) => path.owner),
+              ownDistances: own.map((path) => minimumMeasurementBoxPathDistance(box, path)),
+              domOwnDistances: own.map((path) => minimumMeasurementBoxPathDistance(dom, path)),
+            };
+          });
+        }, model);
+        for (const row of rows) {
+          assert(row.admissible, `${model} ${row.id} is inadmissible`);
+          assert(row.ownMark, `${model} ${row.id} does not include its own angle mark in the check`);
+          assert(!row.hits.length, `${model} ${row.id} estimated-box curve contacts: ${JSON.stringify(row.hits)}`);
+          assert(!row.domHits.length, `${model} ${row.id} actual-box curve contacts: ${JSON.stringify(row.domHits)}`);
+          for (const distance of row.ownDistances)
+            assert(distance > 2 - 1e-9, `${model} ${row.id} own-segment estimated gap ${distance}`);
+          for (const distance of row.domOwnDistances)
+            assert(distance > 1e-9, `${model} ${row.id} own-segment actual gap ${distance}`);
+        }
+        console.log('Round154c clearance ' + model + ' beta=' + beta + ': ' + JSON.stringify(rows.map((row) => ({
+          id: row.id,
+          residual: row.hits.length + row.domHits.length,
+          minimumOwnGap: row.ownDistances.length ? Math.min(...row.ownDistances) : null,
+        }))));
+      }
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
@@ -398,7 +531,7 @@ test('154.4 sixty measurements stay bounded and before/after artifacts are writt
         setModel(model);
         render();
       }, model);
-      await screenshot(page, '154b-right-' + model);
+      await screenshot(page, '154c-right-' + model);
     }
     const beforeTex = await oldPage.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex),
       afterTex = await page.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex);
