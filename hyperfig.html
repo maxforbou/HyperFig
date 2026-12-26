@@ -231,7 +231,7 @@ svg .annotation{pointer-events:none}svg .annotation-label{pointer-events:auto;cu
 .ctx-back{font-weight:600;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
 .app-popover{position:fixed;z-index:80;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 10px 32px rgba(0,0,0,.28);font:13px/1.4 system-ui,sans-serif}
 .app-popover-title{margin:0 0 9px;font-size:15px;line-height:1.25}.app-popover-message{margin:0 0 12px;white-space:pre-wrap}.app-popover-input{box-sizing:border-box;width:100%;margin:0;background:var(--canvas);color:var(--ink)}.app-popover-preview{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:30px;margin:8px 0;padding:6px;border:1px solid var(--line);border-radius:5px;background:var(--canvas)}.app-popover-preview:empty{display:none}.app-popover-preview .katex{font-size:17px}.app-popover-error{min-height:18px;color:#b42318;font-size:11px}.app-popover-buttons{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:8px}.app-dialog-swatches{display:flex;gap:5px;flex-wrap:wrap;width:100%}.app-dialog-swatches button{width:21px;height:21px;padding:0;border:1px solid var(--line);border-radius:4px}.app-dialog-chip{width:24px;height:24px;border:1px solid var(--line);border-radius:4px;flex:none}.app-dialog-hint{color:var(--muted);font-size:11px}
-.direction-choices{position:absolute;inset:0;z-index:26;pointer-events:none}.direction-ghost{position:absolute;display:flex;align-items:center;gap:5px;transform:translate(-50%,-50%);pointer-events:auto;white-space:nowrap}.direction-ghost-point{width:18px;height:18px;padding:0;border:2px solid var(--accent);border-radius:50%;background:var(--panel);box-shadow:0 1px 4px var(--shadow)}.direction-ghost-label{padding:3px 6px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px var(--shadow);font-size:11px}.direction-ghost.active .direction-ghost-point,.direction-ghost.active .direction-ghost-label{outline:2px solid var(--selection);outline-offset:2px}.direction-ghost.active .direction-ghost-point{background:var(--accent)}
+.direction-choices{position:absolute;inset:0;z-index:26;pointer-events:none}.direction-ghost{position:absolute;width:18px;height:18px;pointer-events:auto;white-space:nowrap}.direction-ghost-point{box-sizing:border-box;position:absolute;left:0;top:0;width:18px;height:18px;padding:0;border:2px solid var(--accent);border-radius:50%;background:var(--panel);box-shadow:0 1px 4px var(--shadow)}.direction-ghost-label{position:absolute;padding:3px 6px;background:var(--panel);color:var(--ink);box-shadow:0 2px 7px var(--shadow);font-size:11px}.direction-ghost-label.label-right{left:23px}.direction-ghost-label.label-left{right:23px}.direction-ghost.active .direction-ghost-point,.direction-ghost.active .direction-ghost-label{outline:2px solid var(--selection);outline-offset:2px}.direction-ghost.active .direction-ghost-point{background:var(--accent)}
 @media(max-width:900px){#app{grid-template-columns:var(--toolbar-w) 1fr 24%}.brand{font-size:15px;margin-right:2px}header button{padding:5px}.small{display:none}}
 [hidden]{display:none!important}
 @media print{html,body{overflow:visible;background:#fff;height:auto}#app{display:block;height:auto}header,#tools,#side,#status,#toolStrip,#recentreBtn,.view-scroll,#overlayLayer,#selectionLayer{display:none!important}#canvasColumn,#canvasViewport,#canvasWrap{display:block;position:static;width:100%;height:170mm;min-height:0;overflow:hidden;background:#fff}#canvas{display:block;width:100%;height:100%;max-height:170mm;background:#fff}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}
@@ -33517,7 +33517,9 @@ function renderAtDistanceChoices() {
   directionGhostHost = null;
   const choice = atDistanceChoice;
   if (!choice) return;
-  const host = document.createElement('div');
+  const host = document.createElement('div'),
+    labels = [],
+    bounds = { w: $('canvasWrap').clientWidth, h: $('canvasWrap').clientHeight };
   host.className = 'direction-choices';
   host.dataset.directionGhosts = '1';
   host.setAttribute('role', 'group');
@@ -33531,10 +33533,14 @@ function renderAtDistanceChoices() {
       dot = document.createElement('button'),
       label = document.createElement('button'),
       text = (sign > 0 ? 'Towards ' : 'Away from ') + choice.qName;
+    const centre = {
+      x: Math.max(9, Math.min(screen.x, bounds.w - 9)),
+      y: Math.max(9, Math.min(screen.y, bounds.h - 9)),
+    };
     ghost.className = 'direction-ghost' + (choice.sign === sign ? ' active' : '');
     ghost.dataset.sign = String(sign);
-    ghost.style.left = screen.x + 'px';
-    ghost.style.top = screen.y + 'px';
+    ghost.style.left = centre.x - 9 + 'px';
+    ghost.style.top = centre.y - 9 + 'px';
     dot.type = label.type = 'button';
     dot.className = 'direction-ghost-point';
     label.className = 'direction-ghost-label';
@@ -33544,9 +33550,18 @@ function renderAtDistanceChoices() {
     dot.onclick = label.onclick = (event) => commitAtDistanceChoice(sign, event);
     ghost.append(dot, label);
     host.appendChild(ghost);
+    labels.push({ label, centre });
   }
   directionGhostHost = host;
   $('canvasWrap').appendChild(host);
+  for (const { label, centre } of labels) {
+    const width = label.offsetWidth,
+      height = label.offsetHeight,
+      roomRight = centre.x + 9 + 5 + width <= bounds.w - 4,
+      top = Math.max(2, Math.min(centre.y - height / 2, bounds.h - height - 2));
+    label.classList.add(roomRight ? 'label-right' : 'label-left');
+    label.style.top = top - (centre.y - 9) + 'px';
+  }
 }
 function beginAtDistanceChoice(originId, geodesicId, expr, openedAt = 0) {
   const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q';

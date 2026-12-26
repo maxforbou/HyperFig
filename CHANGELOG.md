@@ -22,6 +22,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Point-at-distance ghost dots are centred on their exact candidate points, with labels placed beside them and kept inside the canvas. Rejected and accepted coordinate edits restore the proper readout.
 - Browser regression tests now wait for the exact edit-mode, preview, disclosure and panel-text states they assert, with bounded timeouts that report the last observed state instead of relying on render timing.
 - Standalone SVG exports resolve every CSS variable to a concrete colour, including the model boundary and ideal-point fills in every model, preset and theme.
 - HyperTrig angle labels sit inside their angles on the bisector just beyond the arc, at normal size with inline π fractions on canvas, SVG and TikZ. Invalid vertex-cycle reports no longer name a surface: sums above 2π are identified explicitly, and smaller non-cone sums retain the 2π/k requirement. The crossed-UUU cheat-sheet figure and all figure PDFs are rebuilt from their sources.

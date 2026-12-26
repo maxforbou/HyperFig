@@ -284,3 +284,76 @@ test('153.5 pasted and duplicated points receive fresh distinct letters includin
     await browser.close();
   }
 });
+
+
+test('153b.1 direction ghost centres and clicks match candidates in all four models', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    for (const model of ['disk', 'halfplane', 'band', 'klein'])
+      for (const sign of [1, -1]) {
+        const ids = await page.evaluate((model) => {
+          state.objects = [];
+          state.nextId = 1;
+          steps = [];
+          renderCache.clear();
+          setModel(model);
+          const a = newObject('point', { staticPoint: H.C(-0.216, 0.011), label: 'A' }),
+            b = newObject('point', { staticPoint: H.C(0.39, 0.239), label: 'B' }),
+            line = newObject('geodesic', { parents: [a.id, b.id] });
+          setTool('select');
+          fitView();
+          render();
+          return { a: a.id, b: b.id, line: line.id };
+        }, model);
+        await waitForInteraction(page);
+        await page.click('[data-tool="atDistance"]');
+        await page.locator('#quantity').fill('0.5');
+        await clickNearPoint(page, ids.a);
+        await clickCanvasPoint(
+          page,
+          await page.evaluate((ids) => H.lerp(resolve(ids.a).point, resolve(ids.b).point, 0.5), ids)
+        );
+        const ghost = page.locator(`.direction-ghost-point[data-direction-choice="${sign}"]`);
+        await ghost.waitFor({ state: 'visible' });
+        const evidence = await page.evaluate((sign) => {
+          const origin = resolve(atDistanceChoice.originId).point,
+            carrier = resolve(atDistanceChoice.geodesicId),
+            frame = H.canonical(carrier.directedGeo || carrier.geo),
+            foot = H.pointToGeodesic(origin, carrier.geo).foot,
+            t = Math.tanh(H.artanh(frame.phi(foot).x) + (sign * 0.5) / 2),
+            candidate = frame.inv(H.C(t, 0)),
+            expected = toScreen(candidate),
+            wrap = document.getElementById('canvasWrap').getBoundingClientRect(),
+            dot = document.querySelector(`.direction-ghost-point[data-direction-choice="${sign}"]`).getBoundingClientRect(),
+            label = document.querySelector(`.direction-ghost[data-sign="${sign}"] .direction-ghost-label`).getBoundingClientRect();
+          return {
+            candidate,
+            expected,
+            actual: {
+              x: dot.left + dot.width / 2 - wrap.left,
+              y: dot.top + dot.height / 2 - wrap.top,
+            },
+            labelInside:
+              label.left >= wrap.left &&
+              label.top >= wrap.top &&
+              label.right <= wrap.right &&
+              label.bottom <= wrap.bottom,
+          };
+        }, sign);
+        close(evidence.actual.x, evidence.expected.x, 1, `${model} sign ${sign} ghost x`);
+        close(evidence.actual.y, evidence.expected.y, 1, `${model} sign ${sign} ghost y`);
+        assert(evidence.labelInside, `${model} sign ${sign} label stays inside canvas`);
+        await waitForInteraction(page);
+        const box = await ghost.boundingBox();
+        assert(box, `${model} sign ${sign} ghost has a stable box`);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForFunction(() => state.objects.length === 4);
+        const committed = await page.evaluate(() => resolve(state.objects.at(-1).id).point);
+        close(committed.x, evidence.candidate.x, 1e-9, `${model} sign ${sign} committed x`);
+        close(committed.y, evidence.candidate.y, 1e-9, `${model} sign ${sign} committed y`);
+      }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});

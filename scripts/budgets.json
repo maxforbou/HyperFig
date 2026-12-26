@@ -13,7 +13,7 @@
     "hypertrig.html": "Standalone product pending HyperTrig's move into src/."
   },
   "waitForTimeout": {
-    "test.mjs": 76,
+    "test.mjs": 73,
     "hypertrig.test.mjs": 2
   }
 }

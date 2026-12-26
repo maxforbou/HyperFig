@@ -47,7 +47,9 @@ function renderAtDistanceChoices() {
   directionGhostHost = null;
   const choice = atDistanceChoice;
   if (!choice) return;
-  const host = document.createElement('div');
+  const host = document.createElement('div'),
+    labels = [],
+    bounds = { w: $('canvasWrap').clientWidth, h: $('canvasWrap').clientHeight };
   host.className = 'direction-choices';
   host.dataset.directionGhosts = '1';
   host.setAttribute('role', 'group');
@@ -61,10 +63,14 @@ function renderAtDistanceChoices() {
       dot = document.createElement('button'),
       label = document.createElement('button'),
       text = (sign > 0 ? 'Towards ' : 'Away from ') + choice.qName;
+    const centre = {
+      x: Math.max(9, Math.min(screen.x, bounds.w - 9)),
+      y: Math.max(9, Math.min(screen.y, bounds.h - 9)),
+    };
     ghost.className = 'direction-ghost' + (choice.sign === sign ? ' active' : '');
     ghost.dataset.sign = String(sign);
-    ghost.style.left = screen.x + 'px';
-    ghost.style.top = screen.y + 'px';
+    ghost.style.left = centre.x - 9 + 'px';
+    ghost.style.top = centre.y - 9 + 'px';
     dot.type = label.type = 'button';
     dot.className = 'direction-ghost-point';
     label.className = 'direction-ghost-label';
@@ -74,9 +80,18 @@ function renderAtDistanceChoices() {
     dot.onclick = label.onclick = (event) => commitAtDistanceChoice(sign, event);
     ghost.append(dot, label);
     host.appendChild(ghost);
+    labels.push({ label, centre });
   }
   directionGhostHost = host;
   $('canvasWrap').appendChild(host);
+  for (const { label, centre } of labels) {
+    const width = label.offsetWidth,
+      height = label.offsetHeight,
+      roomRight = centre.x + 9 + 5 + width <= bounds.w - 4,
+      top = Math.max(2, Math.min(centre.y - height / 2, bounds.h - height - 2));
+    label.classList.add(roomRight ? 'label-right' : 'label-left');
+    label.style.top = top - (centre.y - 9) + 'px';
+  }
 }
 function beginAtDistanceChoice(originId, geodesicId, expr, openedAt = 0) {
   const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q';
