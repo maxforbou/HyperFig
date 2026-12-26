@@ -224,6 +224,7 @@ test('153.4 scene confirmations are safe by default and block canvas input', asy
       openSharedScene().then((value) => (window.__sharedResult = value));
     });
     await answerDialog(page, 'replace');
+    await page.waitForFunction(() => state.objects.length === 0, undefined, { timeout: 10000 });
     assert(await page.evaluate(() => state.objects.length) === 0, 'linked figure replacement applies explicitly');
 
     await page.click('[data-tool="point"]');
