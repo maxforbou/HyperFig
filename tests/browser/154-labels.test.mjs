@@ -463,3 +463,33 @@ test('154b.6 at-distance ghosts use visible on-axis names or generic arrows', as
     await browser.close();
   }
 });
+
+test('154b.7 Reset restores the same valid automatic placement', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  await installRightTriangle(page);
+  try {
+    await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      renderCache.clear();
+      makeRightTriangle(false);
+    });
+    const before = await page.evaluate(() => objectById('o11').labelPlacement);
+    await settleView(page);
+    const selector = '[data-measure-label="o11"]',
+      box = await page.locator(selector).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 70, box.y + 30, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(() => objectById('o11').labelOffset && !objectById('o11').labelPlacement);
+    await page.locator(selector).dblclick();
+    await waitForInteraction(page);
+    const after = await page.evaluate(() => objectById('o11').labelPlacement);
+    assert(JSON.stringify(after) === JSON.stringify(before), 'valid automatic placement is reused exactly');
+    assert(!('refined' in after) && !('viewScale' in after), 'refinement metadata is not serialized');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
