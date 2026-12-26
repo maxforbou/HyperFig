@@ -1,0 +1,108 @@
+1
+00:00:01,500 --> 00:00:05,761
+HyperFig builds precise hyperbolic
+figures, entirely in your browser.
+
+2
+00:00:10,421 --> 00:00:13,718
+Choose Geodesic, then click two points
+inside the disk.
+
+3
+00:00:20,813 --> 00:00:23,228
+The Point tool places A above the
+geodesic.
+
+4
+00:00:29,659 --> 00:00:32,631
+Drop a perpendicular from A to the
+original geodesic.
+
+5
+00:00:40,085 --> 00:00:43,800
+Pick a direction along the geodesic; the
+new point appears there.
+
+6
+00:00:58,559 --> 00:01:01,682
+Choose Polygon Vertices and close the
+triangle at its foot.
+
+7
+00:01:14,968 --> 00:01:18,555
+The polygon menu shows all three interior
+angles together.
+
+8
+00:01:25,736 --> 00:01:29,799
+Measure reports area, perimeter and angle
+sum, all linked.
+
+9
+00:01:36,273 --> 00:01:39,652
+Click two points, then Enter to measure
+their exact distance.
+
+10
+00:01:44,459 --> 00:01:47,687
+Drag A; the construction and measurements
+remain linked.
+
+11
+00:01:57,804 --> 00:02:02,193
+Defining handles edit the geodesic; Ctrl+Z
+restores it.
+
+12
+00:02:09,624 --> 00:02:12,190
+Zoom in twice, then choose Zoom to fit.
+
+13
+00:02:22,341 --> 00:02:25,394
+The same construction transfers to the
+upper half-plane.
+
+14
+00:02:30,054 --> 00:02:33,955
+Klein straightens geodesics; Disk restores
+the previous view.
+
+15
+00:02:40,376 --> 00:02:44,114
+The in-app label editor previews LaTeX
+before Enter applies.
+
+16
+00:02:54,802 --> 00:02:57,728
+Show the hidden foot, then preview and
+apply its label.
+
+17
+00:03:15,169 --> 00:03:19,372
+Objects-tab eyes hide construction lines
+without deleting dependencies.
+
+18
+00:03:29,518 --> 00:03:32,467
+Selection overrides give this triangle a
+light fill.
+
+19
+00:03:42,691 --> 00:03:46,789
+Name the scene, press Tab, then Ctrl+S
+downloads JSON.
+
+20
+00:03:51,436 --> 00:03:54,849
+Export picture-only TikZ at sixty percent
+of the line width.
+
+21
+00:04:09,370 --> 00:04:12,621
+Edit the visible label and compile using
+only TikZ.
+
+22
+00:04:17,267 --> 00:04:22,375
+SVG, PNG and offline documentation provide
+alternative outputs.

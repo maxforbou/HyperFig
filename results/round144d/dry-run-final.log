@@ -1,0 +1,76 @@
+ok 1: The screen — empty Poincaré disk, construction toolbar, selection panel and status bar
+MODEL SCREEN [ -0.52, -0.12 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 456.65838125, y: 430.08424375 }
+MODEL SCREEN [ 0.52, -0.12 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 805.34161875, y: 430.08424375 }
+ok 2.1: Geodesic · G — two defining clicks create a resolved geodesic with hidden defining points
+MODEL SCREEN [ 0, 0.38 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 631, y: 262.448071875 }
+ok 2.2: Point · P — finite point A above the line
+MODEL SCREEN [ 0, 0.38 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 631, y: 262.448071875 }
+BROWSER DOWN o4 {"id":"o4","p":{"x":631,"y":262.44805908203125}}
+CLICK GEODESIC {
+  x: 709,
+  y: 502.74082314117237,
+  model: { x: 0, y: -0.0942290237477197 }
+}
+BROWSER DOWN o3 {"id":"o3","p":{"x":631,"y":421.4439392089844}}
+ok 2.3: Drop perpendicular · E — A then the line creates a perpendicular and an intersection foot
+MODEL SCREEN [ -0, -0.09422902374771969 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 631, y: 403.8517607305381 }
+BROWSER DOWN o5 {"id":"o5","p":{"x":631,"y":403.85174560546875}}
+CLICK GEODESIC {
+  x: 773.088251333528,
+  y: 518.911392385804,
+  model: { x: 0.19947962017542237, y: -0.0980135490815202 }
+}
+BROWSER DOWN o3 {"id":"o3","p":{"x":695.0882568359375,"y":405.067626953125}}
+ok 2.4: Point at distance · D, exactly 1 — This way places B on the original geodesic, right of the foot at exact distance 1; off-line error 3.4326750528890636e-17
+MODEL SCREEN [ -0, -0.09422902374771969 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 631, y: 403.8517607305381 }
+BROWSER DOWN o5 {"id":"o5","p":{"x":631,"y":403.85174560546875}}
+MODEL SCREEN [ 0, 0.38 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 631, y: 251.49279375 }
+BROWSER DOWN o5 {"id":"o4","p":{"x":631,"y":251.4927978515625}}
+MODEL SCREEN [ 0.45714714737036155, -0.11413542706133915 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 777.8709497807978, y: 410.2472340003784 }
+BROWSER DOWN o7 {"id":"o7","p":{"x":777.8709716796875,"y":410.24725341796875}}
+MODEL SCREEN [ -0, -0.09422902374771969 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 631, y: 403.8517607305381 }
+BROWSER DOWN null {"id":"o8","p":{"x":631,"y":403.85174560546875}}
+ok 2.5: Polygon · Y (Vertices default) — closed triangle with the intersection foot, A and the exact-distance point
+MODEL SCREEN [ 0.15238238245678717, 0.057211862449295756 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 679.9569832602659, y: 355.1972587406534 }
+BROWSER DOWN null {"id":"o9","p":{"x":679.9569702148438,"y":355.197265625}}
+ok 3.1: Show all interior angles — three interior angles, including exactly π/2 at the foot
+MODEL SCREEN [ 0.15238238245678717, 0.057211862449295756 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 679.9569832602659, y: 355.1972587406534 }
+BROWSER DOWN null {"id":"o9","p":{"x":679.9569702148438,"y":355.197265625}}
+ok 3.2: Measure · R: area, perimeter and angle sum — area 0.41699763506647614, perimeter 3.4934164825067526, angle sum 2.724595018523317
+MODEL SCREEN [ -0, -0.09422902374771969 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 631, y: 403.8517607305381 }
+BROWSER DOWN o9 {"id":"o8","p":{"x":631,"y":403.85174560546875}}
+MODEL SCREEN [ 0.45714714737036155, -0.11413542706133915 ] { x: 78, y: 113.84375, width: 1262, height: 747.15625 } { x: 777.8709497807978, y: 410.2472340003784 }
+BROWSER DOWN o9 {"id":"o7","p":{"x":777.8709716796875,"y":410.24725341796875}}
+ok 3.3: Distance from the foot to the exact-distance point — the figure and Measurements row read exactly 1, as typed
+MODEL SCREEN [ 0, 0.38 ] { x: 78, y: 105.59375, width: 1262, height: 755.40625 } { x: 631, y: 254.26974375 }
+MODEL SCREEN [ 0.08, 0.44 ] { x: 78, y: 105.59375, width: 1262, height: 755.40625 } { x: 656.985975, y: 234.78026250000002 }
+BROWSER DOWN o9 {"id":"o5","p":{"x":631,"y":278.5666198730469}}
+ok 4.1: Select · V: drag A — triangle, perpendicular and all measurements follow A; π/2 remains exact
+CLICK GEODESIC {
+  x: 709,
+  y: 502.74082314117237,
+  model: { x: 0, y: -0.0942290237477197 }
+}
+BROWSER DOWN o3 {"id":"o3","p":{"x":631,"y":421.4439392089844}}
+MODEL SCREEN [ -0.5199999851450057, -0.11999995456119396 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 456.65838623046875, y: 430.084228515625 }
+MODEL SCREEN [ -0.5799999851450057, -0.17999995456119394 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 436.54204560546873, y: 450.200569140625 }
+BROWSER DOWN o3 {"id":"o1","p":{"x":456.65838623046875,"y":430.084228515625}}
+ok 4.2: Defining-point handles and one undo — faint handles appear; a handle drag works and Ctrl+Z undoes it
+ok 4.3: Zoom and Zoom to fit — two zoom-in steps followed by Zoom to fit
+ok 5.1: Upper half-plane — same figure in the upper half-plane
+ok 5.2: Klein and back to Disk — straight Klein chords, with the measured right angle unchanged; return to Disk
+MODEL SCREEN [ 0.0755154323288477, 0.3883863383124589 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 656.3182359861873, y: 259.6363645735015 }
+BROWSER DOWN o9 {"id":"o4","p":{"x":656.3182373046875,"y":259.6363525390625}}
+ok 6.1: Label A with LaTeX — A label is accepted as LaTeX
+MODEL SCREEN [ 0.21082872965526658, 0.05859068807914725 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 701.6850423213564, y: 370.2077251857791 }
+MODEL SCREEN [ 0.05667109374403134, -0.09453437088889638 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 650.0002504224374, y: 421.54632259285205 }
+BROWSER DOWN o9 {"id":"o8","p":{"x":650.000244140625,"y":421.54632568359375}}
+MODEL SCREEN [ 0.05667109374403134, -0.09453437088889638 ] { x: 78, y: 81.296875, width: 1262, height: 779.703125 } { x: 650.0002504224374, y: 421.54632259285205 }
+BROWSER DOWN o9 {"id":"o8","p":{"x":650.000244140625,"y":421.54632568359375}}
+ok 6.2: Show and label the hidden foot H — Show point reveals the foot; Label sets $H$
+ok 6.4: Hide geodesic and perpendicular with Objects eyes — both construction lines hidden; linked triangle, angles, A and H remain
+ok 6.5: Light fill override on the triangle only — Selection fill is light on this triangle only
+ok 7.1: Save triangle.json with Ctrl+S — downloaded triangle.json with the complete scene
+ok 7.2: Picture-only TikZ download as hyperfig-figure.tex — downloaded hyperfig-figure.tex; picture-only with inline HyperFig macros
+ok 7.3: Edit hyperfig-figure.tex and compile paper.tex — visible \ensuremath{A} edited to A_0; TikZ-only paper compiles; PDF text contains "A hyperbolic right triangle, with the label set in the same text font as this\nsentence.\n\nA0\n̸\n\n(A; H, B) = 0.57 ̸ (H; B, A) = π\n2\narea(P 1) = 0.43\n̸ (B; A, H) = 0.58\nd(H, B) = 1\nB\n\nFigure 1: A right triangle constructed with HyperFig.\n\n1"
+ok 7.4: SVG/PNG and documentation alternatives — Export → SVG or PNG and Help → Documentation are available

@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { createTutorialOverlay } from './record-tutorial-d-helpers.mjs';
+import {
+  assembleTutorial,
+  narration,
+  prepareNarration,
+  toolPaths,
+} from './record-tutorial-d-media.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { chromium } = await import(
@@ -12,31 +19,29 @@ const out = path.join(root, 'results/round144d');
 const work = path.join(root, '.scratch/tutorial-d');
 for (const dir of [out, work]) fs.mkdirSync(dir, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const recording = process.argv.includes('--record');
+const overlay = createTutorialOverlay({ out, recording, sleep });
 const steps = [];
-let nextLabelText = '';
+const nativeDialogs = [];
+let recordEpoch = null;
+let currentPage = null;
+let speechDurations = {};
 let failed = null;
 const started = Date.now();
 const now = () => (Date.now() - started) / 1000;
-function note(id, title, status, details) {
-  steps.push({ id, title, start: now(), status, details });
+function note(id, title, status, details, timing = {}) {
+  steps.push({ id, title, status, details, ...timing });
   console.log(`${status === 'as written' ? 'ok' : 'DIFFERENT'} ${id}: ${title} — ${details}`);
 }
 function expect(value, message) {
   if (!value) throw Error(message);
 }
 async function move(page, x, y, duration = 600) {
-  const from = await page.evaluate(() => window.tutorialCursor || { x: 800, y: 450 });
-  const count = Math.max(1, Math.round(duration / 25));
-  for (let i = 1; i <= count; i++) {
-    const t = i / count;
-    await page.mouse.move(from.x + (x - from.x) * t, from.y + (y - from.y) * t);
-    await page.evaluate(({ x, y }) => (window.tutorialCursor = { x, y }), { x, y });
-    await sleep(25);
-  }
-  await sleep(450);
+  return overlay.move(page, x, y, duration);
 }
 async function clickAt(page, x, y, button = 'left') {
   await move(page, x, y);
+  await overlay.clickEffect(page, x, y, button);
   await page.mouse.click(x, y, { button });
   await sleep(250);
 }
@@ -44,6 +49,7 @@ async function clickSelector(page, selector) {
   const locator = page.locator(selector).first();
   await locator.waitFor({ state: 'visible', timeout: 15000 });
   await locator.scrollIntoViewIfNeeded();
+  await overlay.target(page, selector, recording ? 450 : 0);
   const box = await locator.boundingBox();
   expect(box, `No box for ${selector}`);
   await clickAt(page, box.x + box.width / 2, box.y + box.height / 2);
@@ -52,6 +58,18 @@ async function clickSelector(page, selector) {
   );
   await sleep(650);
 }
+async function chooseOption(page, selector, value) {
+  await clickSelector(page, selector);
+  await page.selectOption(selector, value);
+  await overlay.keys(page, value, recording ? 450 : 0);
+}
+
+async function frameAtSelector(page, selector, name) {
+  const box = await overlay.target(page, selector, 0);
+  await move(page, box.x + box.width / 2, box.y + box.height / 2);
+  await overlay.capture(page, name);
+}
+
 async function modelScreen(page, z) {
   const rect = await page.locator('#canvas').boundingBox();
   const p = await page.evaluate((z) => toScreen(H.C(z[0], z[1])), z);
@@ -140,17 +158,64 @@ async function rightSelector(page, selector) {
   expect(box, `No box for right click ${selector}`);
   await clickAt(page, box.x + box.width / 2, box.y + box.height / 2, 'right');
 }
-async function promptLabel(page, text) {
-  nextLabelText = text;
+async function editLabel(page, text, frameName) {
   await clickSelector(page, '[data-ctx="label"]');
-  await sleep(1000);
+  const panel = page.locator('#appPopover');
+  await panel.waitFor({ state: 'visible' });
+  await clickSelector(page, '[data-dialog-input]');
+  await page.keyboard.press('Control+a');
+  await overlay.keys(page, text, 0);
+  await page.keyboard.type(text, { delay: 70 });
+  await page.waitForFunction(() => document.querySelector('[data-dialog-preview] .katex'));
+  await sleep(1400);
+  if (recording) await overlay.magnify(page, '[data-dialog-preview]', 'Live KaTeX preview', 1200);
+  await overlay.capture(page, frameName);
+  await overlay.keys(page, 'Enter', 0);
+  await page.keyboard.press('Enter');
+  await panel.waitFor({ state: 'detached' });
+  await overlay.keys(page, '', 0);
 }
 async function runStep(id, title, action) {
+  const page = currentPage;
+  const actionStarted = now();
+  const stepStarted = recording ? actionStarted - (recordEpoch ?? actionStarted) : actionStarted;
   try {
+    if (recording && recordEpoch !== null) {
+      await overlay.caption(page, narration[id], toolPaths[id]);
+      await overlay.chapter(page, `${id} · ${title}`, '');
+    }
     const details = await action();
-    note(id, title, 'as written', details || 'works');
+    const actionEnded = now();
+    expect(
+      nativeDialogs.length === 0,
+      `Native browser dialog appeared: ${nativeDialogs.join(' | ')}`
+    );
+    if (recording) {
+      const narrationStarted = id === '1' ? recordEpoch : actionStarted;
+      const target = narrationStarted + 1.5 + speechDurations[`step-${id}`] + 3.1;
+      await sleep(Math.max(3100, (target - now()) * 1000));
+      await overlay.capture(page, `steps/step-${id.replace('.', '-')}`);
+      const resultHold = now() - actionEnded;
+      await overlay.caption(page, '', '');
+      await overlay.keys(page, '', 0);
+      note(id, title, 'as written', details || 'works', {
+        start: stepStarted,
+        end: now() - recordEpoch,
+        resultHold,
+      });
+    } else {
+      note(id, title, 'as written', details || 'works', {
+        start: stepStarted,
+        end: now(),
+        resultHold: 0,
+      });
+    }
   } catch (error) {
-    note(id, title, 'different', error.message);
+    note(id, title, 'different', error.message, {
+      start: stepStarted,
+      end: recording ? now() - recordEpoch : now(),
+      resultHold: 0,
+    });
     throw error;
   }
 }
@@ -161,6 +226,9 @@ async function main() {
     deviceScaleFactor: 1,
     acceptDownloads: true,
     colorScheme: 'light',
+    recordVideo: recording
+      ? { dir: path.join(work, 'videos'), size: { width: 1600, height: 900 } }
+      : undefined,
   });
   await context.addInitScript(() => {
     if (!sessionStorage.getItem('tutorial-cleared')) {
@@ -169,26 +237,29 @@ async function main() {
     }
   });
   const page = await context.newPage();
+  currentPage = page;
+  const video = recording ? page.video() : null;
   page.on('pageerror', (error) => console.error('APP ERROR', error.message));
   page.on('dialog', async (dialog) => {
-    console.log('NATIVE DIALOG', dialog.type(), dialog.message());
-    if (
-      dialog.message() === 'Positive direction along the geodesic? OK = positive, Cancel = negative'
-    ) {
-      await dialog.accept();
-    } else if (dialog.type() === 'prompt') {
-      console.log('ACCEPT LABEL', nextLabelText);
-      await dialog.accept(nextLabelText);
-    }
+    nativeDialogs.push(`${dialog.type()}: ${dialog.message()}`);
+    console.error('UNEXPECTED NATIVE DIALOG', dialog.type(), dialog.message());
+    await dialog.dismiss();
   });
   page.on('console', (message) => console.log('BROWSER', message.text()));
   try {
     await runStep('1', 'The screen', async () => {
-      await page.goto('https://maxforbou.github.io/HyperFig/hyperfig.html', {
+      await page.goto('file://' + path.join(root, 'hyperfig.html'), {
         waitUntil: 'load',
         timeout: 60000,
       });
       await page.waitForFunction(() => window.HyperFig && HyperFig.state);
+      if (recording && recordEpoch === null) recordEpoch = now();
+      await page.evaluate(() => document.fonts.ready);
+      await overlay.install(page);
+      if (recording) {
+        await overlay.caption(page, narration[1], toolPaths[1]);
+        await overlay.chapter(page, '1 · The screen', '');
+      }
       const count = await page.evaluate(() => state.objects.length);
       expect(count === 0, `Expected empty disk, found ${count} objects`);
       expect(await page.locator('#canvas').isVisible(), 'Canvas is not visible');
@@ -239,9 +310,30 @@ async function main() {
       await clickSelector(page, '[data-tool="atDistance"]');
       await clickSelector(page, '#quantity');
       await page.keyboard.press('Control+a');
+      await overlay.keys(page, '1', 0);
       await page.keyboard.type('1', { delay: 60 });
       await clickModel(page, [foot.x, foot.y]);
       await clickGeodesicX(page, geodesic.id, 0.2);
+      await page.locator('[data-direction-ghosts]').waitFor({ state: 'visible' });
+      const ghostLabels = await page.locator('.direction-ghost-label').allTextContents();
+      expect(
+        JSON.stringify(ghostLabels) === JSON.stringify(['This way', 'Other way']),
+        `Direction labels are ${JSON.stringify(ghostLabels)}`
+      );
+      if (recording)
+        await overlay.magnify(
+          page,
+          '.direction-ghost-label[data-direction-choice="1"]',
+          'Direction along the geodesic',
+          1200
+        );
+      await frameAtSelector(
+        page,
+        '.direction-ghost-point[data-direction-choice="1"]',
+        '02-4-direction-ghost'
+      );
+      await clickSelector(page, '.direction-ghost-point[data-direction-choice="1"]');
+      await overlay.keys(page, '', 0);
       third = await firstObject(page, "o.type === 'point' && o.mode === 'atDistance'");
       expect(third.resolved.point, 'Distance point did not resolve');
       const d = await page.evaluate(({ a, b }) => H.dist(a, b), {
@@ -253,7 +345,12 @@ async function main() {
         third.resolved.point.x > foot.x,
         `Point is on the wrong side of the foot: ${third.resolved.point.x}`
       );
-      return `positive direction places the new point on the right of the foot at exact distance 1`;
+      const onLine = await page.evaluate(
+        ({ point, geo }) => H.pointToGeodesic(point, geo).distance,
+        { point: third.resolved.point, geo: geodesic.resolved.geo }
+      );
+      expect(Math.abs(onLine) < 1e-9, `B is ${onLine} units off the original geodesic`);
+      return `${ghostLabels[0]} places B on the original geodesic, right of the foot at exact distance 1; off-line error ${onLine}`;
     });
     await runStep('2.5', 'Polygon · Y (Vertices default)', async () => {
       await clickSelector(page, '[data-tool="polygon"]');
@@ -282,15 +379,19 @@ async function main() {
       await clickSelector(page, '[data-ctx="polygon-all-angles"]');
       const angles = await objectInfo(page, "o.type === 'measure' && o.mode === 'angle'");
       expect(angles.length === 3, `Expected three angles, got ${angles.length}`);
-      expect(
-        angles.some((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7),
-        'No exact π/2 angle'
-      );
+      const rightAngle = angles.find((o) => Math.abs(o.resolved.data.value - Math.PI / 2) < 1e-7);
+      expect(rightAngle, 'No exact π/2 angle');
+      if (recording)
+        await overlay.magnify(
+          page,
+          `#labelLayer [data-measure-label="${rightAngle.id}"]`,
+          'Exact right angle'
+        );
       return 'three interior angles, including exactly π/2 at the foot';
     });
     await runStep('3.2', 'Measure · R: area, perimeter and angle sum', async () => {
       await clickSelector(page, '[data-tool="measure"]');
-      await clickModel(page, [0.12, 0.03]);
+      await clickModel(page, [0.15238238245678717, 0.057211862449295756]);
       const area = await firstObject(
         page,
         `o.type === 'measure' && o.parents.length === 1 && o.parents[0] === '${polygon.id}'`
@@ -301,12 +402,21 @@ async function main() {
         'Area/perimeter/sum missing'
       );
       expect(Math.abs(data.value - (Math.PI - data.sum)) < 1e-7, 'Area is not π minus angle sum');
+      if (recording)
+        await overlay.magnify(
+          page,
+          `#labelLayer [data-measure-label="${area.id}"]`,
+          'Polygon measurements'
+        );
       return `area ${data.value}, perimeter ${data.perimeter}, angle sum ${data.sum}`;
     });
     await runStep('3.3', 'Distance from the foot to the exact-distance point', async () => {
       await clickModel(page, [foot.x, foot.y]);
       await clickModel(page, [third.resolved.point.x, third.resolved.point.y]);
+      await overlay.capture(page, '03-3-distance-prompt');
+      await overlay.keys(page, 'Enter', 0);
       await page.keyboard.press('Enter');
+      await overlay.keys(page, '', 0);
       await sleep(300);
       const distance = await firstObject(
         page,
@@ -349,6 +459,7 @@ async function main() {
       );
       const handles = await page.locator('[data-helper-handle]').count();
       expect(handles >= 2, `Expected faint defining handles, got ${handles}`);
+      if (recording) await overlay.magnify(page, '[data-helper-handle]', 'Defining-point handles');
       const endpoint = await firstObject(
         page,
         `o.type === 'point' && o.id === '${geodesic.parents[0]}'`
@@ -359,7 +470,9 @@ async function main() {
       await page.mouse.down();
       await move(page, to.x, to.y, 900);
       await page.mouse.up();
+      await overlay.keys(page, 'Ctrl+Z', 0);
       await page.keyboard.press('Control+z');
+      await overlay.keys(page, '', 0);
       await sleep(300);
       return 'faint handles appear; a handle drag works and Ctrl+Z undoes it';
     });
@@ -399,7 +512,7 @@ async function main() {
 
     await runStep('6.1', 'Label A with LaTeX', async () => {
       await clickModel(page, [A.x.v, A.y.v], 'right');
-      await promptLabel(page, '$A$');
+      await editLabel(page, '$A$', '06-1-label-A-preview');
       A = await firstObject(page, "o.type === 'point' && o.label === '$A$'");
       return 'A label is accepted as LaTeX';
     });
@@ -417,13 +530,19 @@ async function main() {
       await rightModel(page, [foot.x, foot.y]);
       await clickSelector(page, '[data-ctx="show-point"]');
       await rightModel(page, [foot.x, foot.y]);
-      await promptLabel(page, '$H$');
+      await editLabel(page, '$H$', '06-2-label-H-preview');
       const h = await firstObject(page, "o.type === 'point' && o.label === '$H$'");
       expect(h.visible, 'Foot is still hidden');
       return 'Show point reveals the foot; Label sets $H$';
     });
     await runStep('6.4', 'Hide geodesic and perpendicular with Objects eyes', async () => {
       await clickSelector(page, '#tab-objects');
+      if (recording)
+        await overlay.magnify(
+          page,
+          `[data-object-id="${geodesic.id}"][data-icon-action="visibility"]`,
+          'Objects visibility'
+        );
       await clickSelector(page, `[data-object-id="${geodesic.id}"][data-icon-action="visibility"]`);
       await clickSelector(
         page,
@@ -442,13 +561,9 @@ async function main() {
       return 'both construction lines hidden; linked triangle, angles, A and H remain';
     });
     await runStep('6.5', 'Light fill override on the triangle only', async () => {
-      const centre = await page.evaluate(() => {
-        const p = resolve(state.objects.find((o) => o.type === 'polygon').id).points;
-        return p.reduce((a, z) => H.C(a.x + z.x / p.length, a.y + z.y / p.length), H.C());
-      });
-      await clickModel(page, [centre.x, centre.y]);
+      await clickSelector(page, `#objectList .obj[data-id="${polygon.id}"] .name`);
       await clickSelector(page, '#tab-selection');
-      await page.selectOption('#ovFill', 'light');
+      await chooseOption(page, '#ovFill', 'light');
       const updated = await firstObject(page, "o.type === 'polygon'");
       expect(
         updated.override?.fill === 'light',
@@ -460,9 +575,13 @@ async function main() {
     await runStep('7.1', 'Save triangle.json with Ctrl+S', async () => {
       await clickSelector(page, '#sceneName');
       await page.keyboard.press('Control+a');
+      await overlay.keys(page, 'triangle', 0);
       await page.keyboard.type('triangle', { delay: 50 });
+      await overlay.capture(page, '07-1-scene-name');
+      await overlay.keys(page, 'Tab', 0);
       await page.keyboard.press('Tab');
       const waiting = page.waitForEvent('download');
+      await overlay.keys(page, 'Ctrl+S', 0);
       await page.keyboard.press('Control+s');
       const download = await waiting;
       const name = download.suggestedFilename();
@@ -477,13 +596,18 @@ async function main() {
       return `downloaded ${name} with the complete scene`;
     });
     await runStep('7.2', 'Picture-only TikZ download as hyperfig-figure.tex', async () => {
+      await overlay.keys(page, 'Ctrl+Shift+E', 0);
       await page.keyboard.press('Control+Shift+e');
+      await overlay.keys(page, '', 0);
       await page.locator('#tikzExportDialog').waitFor({ state: 'visible' });
-      await page.selectOption('#tikzOutput', 'picture');
-      await page.selectOption('#tikzSize', 'width');
+      await chooseOption(page, '#tikzOutput', 'picture');
+      await chooseOption(page, '#tikzSize', 'width');
       await clickSelector(page, '#tikzWidth');
       await page.keyboard.press('Control+a');
+      await overlay.keys(page, '0.6\\linewidth', 0);
       await page.keyboard.type('0.6\\linewidth', { delay: 40 });
+      if (recording) await overlay.magnify(page, '#tikzWidth', 'TeX width', 1000);
+      await overlay.capture(page, '07-2-tikz-width');
       const waiting = page.waitForEvent('download');
       await clickSelector(page, '#tikzDownload');
       const download = await waiting;
@@ -505,8 +629,12 @@ async function main() {
     await runStep('7.3', 'Edit hyperfig-figure.tex and compile paper.tex', async () => {
       const file = path.join(out, 'hyperfig-figure.tex');
       const source = fs.readFileSync(file, 'utf8');
-      expect(source.includes('$A$'), 'Exported file has no $A$ label to edit');
-      fs.writeFileSync(file, source.replace('$A$', '$A_0$'));
+      const visibleLabel = /(\{A\}\{[^}\n]+\}\{)\\ensuremath\{A\}(\})/;
+      expect(
+        visibleLabel.test(source),
+        'Exported file has no visible \\ensuremath{A} label to edit'
+      );
+      fs.writeFileSync(file, source.replace(visibleLabel, '$1\\ensuremath{A_0}$2'));
       const paper = `\\documentclass{article}
 \\usepackage{tikz}
 \\begin{document}
@@ -531,14 +659,40 @@ A hyperbolic right triangle, with the label set in the same text font as this se
       expect(result.status === 0, `pdflatex failed:\n${result.stdout}\n${result.stderr}`);
       const pdfText = spawnSync('pdftotext', ['paper.pdf', '-'], { cwd: out, encoding: 'utf8' });
       expect(
-        pdfText.status === 0 && pdfText.stdout.includes('A_0'),
+        pdfText.status === 0 && pdfText.stdout.replace(/\s+/g, '').includes('A0'),
         'Compiled PDF does not show the edited A_0 label'
       );
-      return 'picture-only file edited by hand and compiled with only \\usepackage{tikz}; A_0 appears in the PDF';
+      const preview = spawnSync(
+        'pdftocairo',
+        [
+          '-jpeg',
+          '-jpegopt',
+          'quality=82',
+          '-r',
+          '110',
+          '-singlefile',
+          'paper.pdf',
+          path.join(out, 'frames', '07-3-paper'),
+        ],
+        { cwd: out, encoding: 'utf8' }
+      );
+      expect(preview.status === 0, `Could not render paper.pdf: ${preview.stderr}`);
+      await overlay.mediaCard(
+        page,
+        path.join(out, 'frames', '07-3-paper.jpg'),
+        'Compiled with only \\usepackage{tikz}'
+      );
+      return `visible \\ensuremath{A} edited to A_0; TikZ-only paper compiles; PDF text contains ${JSON.stringify(pdfText.stdout.trim())}`;
     });
     await runStep('7.4', 'SVG/PNG and documentation alternatives', async () => {
-      expect(await page.locator('#menuBtn-export').isVisible(), 'Export menu is unavailable');
-      expect(await page.locator('#menuBtn-help').isVisible(), 'Help menu is unavailable');
+      await clickSelector(page, '#menuBtn-export');
+      expect(await page.locator('#svgBtn').isVisible(), 'SVG export is unavailable');
+      expect(await page.locator('#pngBtn').isVisible(), 'PNG export is unavailable');
+      await overlay.capture(page, '07-4-export-menu');
+      await page.keyboard.press('Escape');
+      await clickSelector(page, '#menuBtn-help');
+      expect(await page.locator('#docsBtn').isVisible(), 'Documentation is unavailable');
+      await page.keyboard.press('Escape');
       return 'Export → SVG or PNG and Help → Documentation are available';
     });
   } catch (error) {
@@ -561,23 +715,29 @@ A hyperbolic right triangle, with the label set in the same text font as this se
     );
   } finally {
     await context.close();
+    if (recording && video) await video.saveAs(path.join(work, 'tutorial-raw.webm'));
     await browser.close();
   }
 }
+if (recording) speechDurations = prepareNarration(root, work);
 await main();
 const report = { startedAt: new Date().toISOString(), steps, failed: failed?.message || null };
 fs.writeFileSync(path.join(out, 'dry-run.json'), JSON.stringify(report, null, 2) + '\n');
 const lines = [
   '# Round 144d dry-run steps',
   '',
-  '| Step | Start (s) | Status | Detail |',
-  '| --- | ---: | --- | --- |',
+  '| Step | Start (s) | End (s) | Result hold (s) | Status | Detail |',
+  '| --- | ---: | ---: | ---: | --- | --- |',
   ...steps.map(
     (s) =>
-      `| ${s.id} | ${s.start.toFixed(3)} | ${s.status} | ${s.details.replace(/[ \t]+$/gm, '')} |`
+      `| ${s.id} | ${s.start.toFixed(3)} | ${s.end.toFixed(3)} | ${s.resultHold.toFixed(3)} | ${s.status} | ${s.details.replace(/[ \t]+$/gm, '')} |`
   ),
 ];
 fs.writeFileSync(path.join(out, 'steps.md'), lines.join('\n') + '\n');
+if (recording && !failed) {
+  const validation = assembleTutorial(root, out, work, steps);
+  console.log('MEDIA', JSON.stringify(validation));
+}
 if (failed) {
   console.error(failed.stack || failed);
   process.exitCode = 1;

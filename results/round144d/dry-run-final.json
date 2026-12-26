@@ -1,0 +1,204 @@
+{
+  "startedAt": "2026-12-26T19:35:46.578Z",
+  "steps": [
+    {
+      "id": "1",
+      "title": "The screen",
+      "status": "as written",
+      "details": "empty Poincaré disk, construction toolbar, selection panel and status bar",
+      "start": 0.071,
+      "end": 0.562,
+      "resultHold": 0
+    },
+    {
+      "id": "2.1",
+      "title": "Geodesic · G",
+      "status": "as written",
+      "details": "two defining clicks create a resolved geodesic with hidden defining points",
+      "start": 0.562,
+      "end": 5.197,
+      "resultHold": 0
+    },
+    {
+      "id": "2.2",
+      "title": "Point · P",
+      "status": "as written",
+      "details": "finite point A above the line",
+      "start": 5.197,
+      "end": 8.516,
+      "resultHold": 0
+    },
+    {
+      "id": "2.3",
+      "title": "Drop perpendicular · E",
+      "status": "as written",
+      "details": "A then the line creates a perpendicular and an intersection foot",
+      "start": 8.516,
+      "end": 13.172,
+      "resultHold": 0
+    },
+    {
+      "id": "2.4",
+      "title": "Point at distance · D, exactly 1",
+      "status": "as written",
+      "details": "This way places B on the original geodesic, right of the foot at exact distance 1; off-line error 3.4326750528890636e-17",
+      "start": 13.172,
+      "end": 23.004,
+      "resultHold": 0
+    },
+    {
+      "id": "2.5",
+      "title": "Polygon · Y (Vertices default)",
+      "status": "as written",
+      "details": "closed triangle with the intersection foot, A and the exact-distance point",
+      "start": 23.004,
+      "end": 32.282,
+      "resultHold": 0
+    },
+    {
+      "id": "3.1",
+      "title": "Show all interior angles",
+      "status": "as written",
+      "details": "three interior angles, including exactly π/2 at the foot",
+      "start": 32.282,
+      "end": 36.002,
+      "resultHold": 0
+    },
+    {
+      "id": "3.2",
+      "title": "Measure · R: area, perimeter and angle sum",
+      "status": "as written",
+      "details": "area 0.41699763506647614, perimeter 3.4934164825067526, angle sum 2.724595018523317",
+      "start": 36.002,
+      "end": 39.317,
+      "resultHold": 0
+    },
+    {
+      "id": "3.3",
+      "title": "Distance from the foot to the exact-distance point",
+      "status": "as written",
+      "details": "the figure and Measurements row read exactly 1, as typed",
+      "start": 39.317,
+      "end": 42.302,
+      "resultHold": 0
+    },
+    {
+      "id": "4.1",
+      "title": "Select · V: drag A",
+      "status": "as written",
+      "details": "triangle, perpendicular and all measurements follow A; π/2 remains exact",
+      "start": 42.303,
+      "end": 49.659,
+      "resultHold": 0
+    },
+    {
+      "id": "4.2",
+      "title": "Defining-point handles and one undo",
+      "status": "as written",
+      "details": "faint handles appear; a handle drag works and Ctrl+Z undoes it",
+      "start": 49.659,
+      "end": 53.824,
+      "resultHold": 0
+    },
+    {
+      "id": "4.3",
+      "title": "Zoom and Zoom to fit",
+      "status": "as written",
+      "details": "two zoom-in steps followed by Zoom to fit",
+      "start": 53.824,
+      "end": 60.312,
+      "resultHold": 0
+    },
+    {
+      "id": "5.1",
+      "title": "Upper half-plane",
+      "status": "as written",
+      "details": "same figure in the upper half-plane",
+      "start": 60.312,
+      "end": 62.516,
+      "resultHold": 0
+    },
+    {
+      "id": "5.2",
+      "title": "Klein and back to Disk",
+      "status": "as written",
+      "details": "straight Klein chords, with the measured right angle unchanged; return to Disk",
+      "start": 62.516,
+      "end": 66.813,
+      "resultHold": 0
+    },
+    {
+      "id": "6.1",
+      "title": "Label A with LaTeX",
+      "status": "as written",
+      "details": "A label is accepted as LaTeX",
+      "start": 66.813,
+      "end": 73.815,
+      "resultHold": 0
+    },
+    {
+      "id": "6.2",
+      "title": "Show and label the hidden foot H",
+      "status": "as written",
+      "details": "Show point reveals the foot; Label sets $H$",
+      "start": 73.816,
+      "end": 85.523,
+      "resultHold": 0
+    },
+    {
+      "id": "6.4",
+      "title": "Hide geodesic and perpendicular with Objects eyes",
+      "status": "as written",
+      "details": "both construction lines hidden; linked triangle, angles, A and H remain",
+      "start": 85.523,
+      "end": 91.563,
+      "resultHold": 0
+    },
+    {
+      "id": "6.5",
+      "title": "Light fill override on the triangle only",
+      "status": "as written",
+      "details": "Selection fill is light on this triangle only",
+      "start": 91.563,
+      "end": 97.591,
+      "resultHold": 0
+    },
+    {
+      "id": "7.1",
+      "title": "Save triangle.json with Ctrl+S",
+      "status": "as written",
+      "details": "downloaded triangle.json with the complete scene",
+      "start": 97.591,
+      "end": 100.087,
+      "resultHold": 0
+    },
+    {
+      "id": "7.2",
+      "title": "Picture-only TikZ download as hyperfig-figure.tex",
+      "status": "as written",
+      "details": "downloaded hyperfig-figure.tex; picture-only with inline HyperFig macros",
+      "start": 100.087,
+      "end": 108.811,
+      "resultHold": 0
+    },
+    {
+      "id": "7.3",
+      "title": "Edit hyperfig-figure.tex and compile paper.tex",
+      "status": "as written",
+      "details": "visible \\ensuremath{A} edited to A_0; TikZ-only paper compiles; PDF text contains \"A hyperbolic right triangle, with the label set in the same text font as this\\nsentence.\\n\\nA0\\n̸\\n\\n(A; H, B) = 0.57 ̸ (H; B, A) = π\\n2\\narea(P 1) = 0.43\\n̸ (B; A, H) = 0.58\\nd(H, B) = 1\\nB\\n\\nFigure 1: A right triangle constructed with HyperFig.\\n\\n1\"",
+      "start": 108.811,
+      "end": 109.043,
+      "resultHold": 0
+    },
+    {
+      "id": "7.4",
+      "title": "SVG/PNG and documentation alternatives",
+      "status": "as written",
+      "details": "Export → SVG or PNG and Help → Documentation are available",
+      "start": 109.044,
+      "end": 113.146,
+      "resultHold": 0
+    }
+  ],
+  "failed": null
+}

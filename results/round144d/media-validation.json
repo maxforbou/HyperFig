@@ -1,0 +1,12 @@
+{
+  "video": "tutorial.mp4",
+  "seconds": 266.5,
+  "resolution": "1920x1080",
+  "fps": 30,
+  "steps": 22,
+  "shortestResultHold": 3.1430000000000007,
+  "nativeDialogs": 0,
+  "narrationCues": 22,
+  "contactSheets": 8,
+  "fullDecode": "passed"
+}

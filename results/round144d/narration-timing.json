@@ -1,0 +1,134 @@
+[
+  {
+    "id": "1",
+    "text": "HyperFig builds precise hyperbolic figures, entirely in your browser.",
+    "start": 1.5,
+    "end": 5.760861678004535
+  },
+  {
+    "id": "2.1",
+    "text": "Choose Geodesic, then click two points inside the disk.",
+    "start": 10.421,
+    "end": 13.718233560090702
+  },
+  {
+    "id": "2.2",
+    "text": "The Point tool places A above the geodesic.",
+    "start": 20.813,
+    "end": 23.22787528344671
+  },
+  {
+    "id": "2.3",
+    "text": "Drop a perpendicular from A to the original geodesic.",
+    "start": 29.659,
+    "end": 32.631154195011334
+  },
+  {
+    "id": "2.4",
+    "text": "Pick a direction along the geodesic; the new point appears there.",
+    "start": 40.085,
+    "end": 43.80019274376417
+  },
+  {
+    "id": "2.5",
+    "text": "Choose Polygon Vertices and close the triangle at its foot.",
+    "start": 58.559,
+    "end": 61.68208390022676
+  },
+  {
+    "id": "3.1",
+    "text": "The polygon menu shows all three interior angles together.",
+    "start": 74.968,
+    "end": 78.55548299319729
+  },
+  {
+    "id": "3.2",
+    "text": "Measure reports area, perimeter and angle sum, all linked.",
+    "start": 85.736,
+    "end": 89.79949206349207
+  },
+  {
+    "id": "3.3",
+    "text": "Click two points, then Enter to measure their exact distance.",
+    "start": 96.273,
+    "end": 99.65150340136054
+  },
+  {
+    "id": "4.1",
+    "text": "Drag A; the construction and measurements remain linked.",
+    "start": 104.459,
+    "end": 107.68657369614513
+  },
+  {
+    "id": "4.2",
+    "text": "Defining handles edit the geodesic; Ctrl+Z restores it.",
+    "start": 117.804,
+    "end": 122.19257142857143
+  },
+  {
+    "id": "4.3",
+    "text": "Zoom in twice, then choose Zoom to fit.",
+    "start": 129.624,
+    "end": 132.18980498866213
+  },
+  {
+    "id": "5.1",
+    "text": "The same construction transfers to the upper half-plane.",
+    "start": 142.341,
+    "end": 145.39442403628118
+  },
+  {
+    "id": "5.2",
+    "text": "Klein straightens geodesics; Disk restores the previous view.",
+    "start": 150.054,
+    "end": 153.9549523809524
+  },
+  {
+    "id": "6.1",
+    "text": "The in-app label editor previews LaTeX before Enter applies.",
+    "start": 160.376,
+    "end": 164.1144126984127
+  },
+  {
+    "id": "6.2",
+    "text": "Show the hidden foot, then preview and apply its label.",
+    "start": 174.802,
+    "end": 177.72771428571428
+  },
+  {
+    "id": "6.4",
+    "text": "Objects-tab eyes hide construction lines without deleting dependencies.",
+    "start": 195.169,
+    "end": 199.37181179138324
+  },
+  {
+    "id": "6.5",
+    "text": "Selection overrides give this triangle a light fill.",
+    "start": 209.518,
+    "end": 212.4669342403628
+  },
+  {
+    "id": "7.1",
+    "text": "Name the scene, press Tab, then Ctrl+S downloads JSON.",
+    "start": 222.691,
+    "end": 226.78932199546486
+  },
+  {
+    "id": "7.2",
+    "text": "Export picture-only TikZ at sixty percent of the line width.",
+    "start": 231.436,
+    "end": 234.84933333333333
+  },
+  {
+    "id": "7.3",
+    "text": "Edit the visible label and compile using only TikZ.",
+    "start": 249.37,
+    "end": 252.62079365079364
+  },
+  {
+    "id": "7.4",
+    "text": "SVG, PNG and offline documentation provide alternative outputs.",
+    "start": 257.26700000000005,
+    "end": 262.3753900226758
+  }
+]
