@@ -34,7 +34,6 @@ jobs:
         run: git fetch --no-tags origin af15b00211294bb1b310d7f042132d43805005e1
 
       - name: Install TeX toolchain
-        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends latexmk poppler-utils texlive-latex-extra texlive-pictures
@@ -48,7 +47,6 @@ jobs:
         run: python -m pip install --upgrade pip numpy pillow
 
       - name: Install Playwright and Chromium
-        timeout-minutes: 10
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.scratch/pw-browsers
           PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
