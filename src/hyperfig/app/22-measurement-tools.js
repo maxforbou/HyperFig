@@ -315,8 +315,9 @@ function measureClick(ev) {
     // next click decides; a second click on the same segment measures it.
     if (!steps.length) {
       pendingSegment = id;
+      const noun = objectById(id)?.type === 'segment' ? 'Segment' : 'Geodesic';
       statusHint(
-        'Segment chosen: click another geodesic for the angle or distance, or it again for its length.'
+        `${noun} chosen: click another geodesic for the angle or distance, or it again for its length.`
       );
       steps.push(id);
       return;

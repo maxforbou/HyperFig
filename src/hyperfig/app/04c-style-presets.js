@@ -703,13 +703,15 @@ function svgPaintFor(stylesheet, styleName, override, theme = 'light') {
     ov = override || {},
     eff = (k) => (ov[k] !== undefined && ov[k] !== null ? ov[k] : style[k]);
   let colour = resolveColourHex(eff('color') || '#000000', stylesheet);
-  const fill = eff('fill'),
+  const fillColour =
+      ov.fillColor !== undefined ? resolveColourHex(ov.fillColor, stylesheet) : colour,
+    fill = eff('fill'),
     op = Number(eff('fillOpacity'));
   return {
     stroke: colour,
     'stroke-width': Number(eff('width') || 0.6),
     'stroke-dasharray': eff('dash') || 'none',
-    fill: fill && fill !== 'none' ? colour : 'none',
+    fill: fill && fill !== 'none' ? fillColour : 'none',
     'fill-opacity': fill && fill !== 'none' && Number.isFinite(op) ? op : undefined,
     pointSize: Number(eff('pointSize') || 3),
     pointShape: eff('pointShape') || 'disk',

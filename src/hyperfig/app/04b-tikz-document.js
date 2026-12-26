@@ -162,9 +162,8 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
       const pts = it.points || [],
         closed = [...pts, pts[0]];
       if (it.filled) {
-        const colour =
-          tikzColour(effectiveColorOf(it, preset), presetOf(preset)) ||
-          tikzObjectColour(effectiveColorOf(it, preset), presetOf(preset));
+        const raw = it.fillColor ?? effectiveColorOf(it, preset),
+          colour = tikzColour(raw, presetOf(preset)) || tikzObjectColour(raw, presetOf(preset));
         tikzAppendPath(
           lines,
           nesting,
@@ -254,7 +253,14 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           `plot coordinates {${tikzCoordinates(it.points)}}`
         );
     } else if (it.kind === 'label' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y)) {
-      const hasOffset = it.direction !== undefined && it.shift !== undefined,
+      const canvasOffset =
+          it.paperFixedLabel && (!it.anchor || it.anchor === 'west')
+            ? tikzLabelPlacement({ angle: -Math.PI / 4, dist: 6 * Math.SQRT2 }, model)
+            : null,
+        hasOffset = (it.direction !== undefined && it.shift !== undefined) || !!canvasOffset,
+        anchor = canvasOffset?.anchor || it.anchor || (hasOffset ? 'west' : null),
+        direction = it.direction ?? canvasOffset?.direction,
+        shift = it.shift ?? canvasOffset?.shift,
         at = registry.at(def),
         labelStyle = it.paperNodeSize
           ? [
@@ -312,13 +318,12 @@ function tikzDocument(items, model = 'disk', preset = 'paper', paperScale = fals
           tikzCall(lines, nesting, 'hypLabelD', labelStyle, [
             x,
             y,
-            it.anchor || 'west',
+            anchor,
             it.text,
-            it.direction,
-            it.shift,
+            direction,
+            shift,
           ]);
-        else if (it.anchor)
-          tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, it.anchor, it.text]);
+        else if (anchor) tikzCall(lines, nesting, 'hypLabelA', labelStyle, [x, y, anchor, it.text]);
         else tikzCall(lines, nesting, 'hypLabel', labelStyle, [x, y, it.text]);
       }
     } else if (it.kind === 'text' && Number.isFinite(it.point.x) && Number.isFinite(it.point.y))

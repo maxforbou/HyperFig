@@ -31,6 +31,21 @@ function gtriTexMeasurement(o, d, decimals = state.decimals) {
           : '\\infty';
   return `$${name} = ${value}$`;
 }
+function plainLabelText(text) {
+  const math = String(text || '')
+    .trim()
+    .replace(/^\$([\s\S]*)\$$/, '$1');
+  return math.replace(
+    /\\(alpha|beta|gamma|pi)(?![A-Za-z])/g,
+    (match, name) =>
+      ({
+        alpha: 'α',
+        beta: 'β',
+        gamma: 'γ',
+        pi: 'π',
+      })[name]
+  );
+}
 function measurementCustomLabel(o, d) {
   const text = String(o.label || '').trim();
   if (!text) return null;
@@ -39,7 +54,8 @@ function measurementCustomLabel(o, d) {
       vertex >= 0 && text === o.gtriName
         ? GTRI_TEX_NAMES[vertex]
         : text.replace(/^\$([\s\S]*)\$$/, '$1');
-  if (!o.annotateName) return { text, tex: '$' + math + '$' };
+  const plain = plainLabelText(text);
+  if (!o.annotateName) return { text: plain, tex: '$' + math + '$' };
   const value = annotationText(
     null,
     d.kind,
@@ -49,7 +65,7 @@ function measurementCustomLabel(o, d) {
     state.angleUnit,
     labelDisplay(o)
   );
-  return { text: text + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
+  return { text: plain + ' = ' + value.text, tex: '$' + math + ' = ' + value.body + '$' };
 }
 function measureText(o, d, decimals = state.decimals) {
   if (d.kind === 'area')
@@ -75,13 +91,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label || (o ? isoObjectName(o) : '?');
+  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
   if (!x) return '?';
   if (x.type === 'point') {
-    if (x.label) return x.label;
+    if (x.label) return plainLabelText(x.label);
     const vertex = measurement && polygonVertexForMeasurement(measurement);
     if (vertex && x.id === vertex.polygon.parents[vertex.index])
       return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
@@ -90,13 +106,15 @@ function measureLabelOf(id, measurement, index) {
       state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
     return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
   }
+  const custom = plainLabelText(x.label);
+  if (custom) return custom;
   const same = state.objects.filter((o) => o.type === x.type);
   if (x.type === 'geodesic') return `g${same.indexOf(x) + 1}`;
   if (x.type === 'polygon') return `P${same.indexOf(x) + 1}`;
   if (x.type === 'segment') return x.label || `s${same.indexOf(x) + 1}`;
   if (x.type === 'ray') return x.label || `r${same.indexOf(x) + 1}`;
   if (x.type === 'circle') return `c${same.indexOf(x) + 1}`;
-  return x.label || x.type[0].toUpperCase() + same.indexOf(x) + 1;
+  return x.type[0].toUpperCase() + (same.indexOf(x) + 1);
 }
 function annotationLabelsForMeasurement(o) {
   if (
@@ -123,6 +141,7 @@ function renderMeasurements() {
   }
   for (const o of ms) {
     const d = measureData(o),
+      custom = measurementCustomLabel(o, d),
       row = document.createElement('div');
     row.className = 'mrow' + (selected.has(o.id) ? ' selected' : '');
     row.dataset.measure = o.id;
@@ -132,25 +151,28 @@ function renderMeasurements() {
     name.className = 'mname';
     name.title = d.labels.join(', ');
     const n = o.gtriName || measurementName(d.kind, d.labels);
-    if (n) name.textContent = n + ' = ';
+    if (custom) name.style.display = 'none';
+    else if (n) name.textContent = n + ' = ';
     else name.style.display = 'none'; // plain text: d(A,B), ∠(g1,g2), area(P1)
     const val = document.createElement('span');
     val.className = 'mval';
-    val.textContent = o.gtriName
-      ? d.kind === 'angle'
-        ? formatAngle(d.value, state.decimals, state.angleUnit).text
-        : Number.isFinite(d.value)
-          ? Number(d.value).toFixed(state.decimals)
-          : '∞'
-      : annotationText(
-          null,
-          d.kind,
-          d.value,
-          state.decimals,
-          null,
-          state.angleUnit,
-          labelDisplay(o)
-        ).text;
+    val.textContent = custom
+      ? custom.text
+      : o.gtriName
+        ? d.kind === 'angle'
+          ? formatAngle(d.value, state.decimals, state.angleUnit).text
+          : Number.isFinite(d.value)
+            ? Number(d.value).toFixed(state.decimals)
+            : '∞'
+        : annotationText(
+            null,
+            d.kind,
+            d.value,
+            state.decimals,
+            null,
+            state.angleUnit,
+            labelDisplay(o)
+          ).text;
     main.append(name, val);
     if (d.kind === 'area') {
       const extra = document.createElement('span');
@@ -164,7 +186,7 @@ function renderMeasurements() {
       o.parents
         .map((id) => {
           const x = objectById(id);
-          return x ? x.label || x.label || x.id : '?';
+          return x ? plainLabelText(x.label) || x.id : '?';
         })
         .join(' · ') +
       '  ·  ' +

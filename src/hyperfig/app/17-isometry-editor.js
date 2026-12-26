@@ -546,17 +546,22 @@ function isometryDeletionClosure(id) {
     .map((o) => o.id);
   return { defs, images };
 }
-function deleteSavedIsometry(id) {
+async function deleteSavedIsometry(id) {
   const o = objectById(id);
   if (!o) return;
   const { defs, images } = isometryDeletionClosure(id);
-  if (
-    images.length &&
-    !confirm(
-      `${images.length} linked image${images.length === 1 ? '' : 's'} depend on ${o.label}. Detach them and delete the isometry? Cancel keeps everything.`
-    )
-  )
-    return;
+  if (images.length) {
+    const choice = await Dialogs.askChoice({
+      title: 'Delete isometry',
+      message: `${images.length} linked image${images.length === 1 ? '' : 's'} depend on ${o.label}. Detach them and delete the isometry? Keep everything leaves them unchanged.`,
+      anchor: document.querySelector(`[data-isometry-id="${id}"]`) || null,
+      choices: [
+        { id: 'delete', label: 'Detach and delete', primary: true },
+        { id: 'keep', label: 'Keep everything', safe: true },
+      ],
+    });
+    if (choice !== 'delete') return;
+  }
   const before = snapshot();
   try {
     if (images.length) detachImages(images, before, false);

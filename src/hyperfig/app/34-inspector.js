@@ -256,11 +256,21 @@ function updateInspector() {
     isometryInspector(root, o);
     return;
   }
-  field(root, 'Label', o.label, (v) => {
-    const b = snapshot();
-    o.label = v;
-    commit(b);
-  });
+  const labelInput = field(root, 'Label', o.label, () => {});
+  labelInput.readOnly = true;
+  labelInput.dataset.labelEditor = '1';
+  labelInput.title = 'Open the label editor with live preview';
+  labelInput.onclick = () =>
+    editLabelsDialog(
+      targets.map((target) => target.id),
+      labelInput
+    );
+  labelInput.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      labelInput.onclick();
+    }
+  };
   if (['tessellation', 'triangleTiling'].includes(o.type) && !o.triangleActionId) {
     const label = document.createElement('label');
     label.textContent = 'Extent';
@@ -334,17 +344,30 @@ function updateInspector() {
   appendAngleArcRadiusControl(root, targets);
   if (o.type === 'point' && !o.parents.length) {
     const replaceCoordinate = (axis, v) => {
-      const b = snapshot(),
+      const restoreReadout = () => {
+          const shown = H.isNumericExpr(o[axis]) ? fmt(val(o[axis])) : H.pretty(o[axis]);
+          for (const label of root.querySelectorAll('label'))
+            if (label.textContent.includes(axis + ' (disk formula)')) {
+              const input = label.querySelector('input');
+              if (input) {
+                input.value = shown;
+                input.placeholder = shown;
+              }
+            }
+        },
+        b = snapshot(),
         x = axis === 'x' ? val(v) : val(o.x),
         y = axis === 'y' ? val(v) : val(o.y);
       if (![x, y].every(Number.isFinite)) {
         updateInspector();
+        restoreReadout();
         message('Coordinates must be finite.', true);
         return;
       }
       const rho = Math.hypot(x, y);
       if (rho > 1 + 1e-9 || (rho >= 1 - 1e-9 && !o.ideal)) {
         updateInspector();
+        restoreReadout();
         message('Point must lie in the disk; |z| = 1 requires an ideal point.', true);
         return;
       }
@@ -352,6 +375,7 @@ function updateInspector() {
       if (o.staticPoint) o.staticPoint = H.C(x, y);
       commit(b);
       updateInspector();
+      restoreReadout();
     };
     exactField(root, 'x (disk formula)', o.x, (v) => replaceCoordinate('x', v));
     exactField(root, 'y (disk formula)', o.y, (v) => replaceCoordinate('y', v));

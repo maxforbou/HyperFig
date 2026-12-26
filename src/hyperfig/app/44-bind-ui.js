@@ -207,13 +207,23 @@ function bindMenus() {
 }
 
 function bindFileExport() {
-  $('newBtn').onclick = () => {
-    if (!state.dirty || confirm('Discard the current unsaved scene?')) startNewAutosave();
+  $('newBtn').onclick = async () => {
+    if (!state.dirty) return startNewAutosave();
+    const choice = await Dialogs.askChoice({
+      title: 'Unsaved scene',
+      message: 'Discard the current unsaved scene?',
+      anchor: $('newBtn'),
+      choices: [
+        { id: 'discard', label: 'Discard scene', primary: true },
+        { id: 'keep', label: 'Keep it', safe: true },
+      ],
+    });
+    if (choice === 'discard') startNewAutosave();
   };
   $('openBtn').onclick = () =>
-    io.openText('.json,.svg,application/json,image/svg+xml', (text, name) => {
+    io.openText('.json,.svg,application/json,image/svg+xml', async (text, name) => {
       try {
-        openSceneText(text, name);
+        await openSceneText(text, name);
       } catch (e) {
         message(e.message, true);
       }
@@ -593,14 +603,23 @@ function bindPanels() {
       message(err.message, true);
     }
   });
-  $('addLayer').onclick = () => {
-    const name = prompt('Layer name:', 'Layer ' + (state.layers.length + 1));
-    if (name && !state.layers.some((l) => l.name === name)) {
-      state.layers.push({ name, visible: true, locked: false });
-      state.activeLayer = name;
-      commit();
-      renderLayers();
-    }
+  $('addLayer').onclick = async () => {
+    const name = await Dialogs.askText({
+      title: 'Layer name',
+      value: 'Layer ' + (state.layers.length + 1),
+      anchor: $('addLayer'),
+      validate: (value) => {
+        if (!value.trim()) return 'Enter a layer name.';
+        if (state.layers.some((layer) => layer.name === value))
+          return 'That layer name is already in use.';
+        return null;
+      },
+    });
+    if (name === null) return;
+    state.layers.push({ name, visible: true, locked: false });
+    state.activeLayer = name;
+    commit();
+    renderLayers();
   };
   $('styleSelect').onchange = loadStyleEditor;
   $('styleColorRole').onchange = (e) => {

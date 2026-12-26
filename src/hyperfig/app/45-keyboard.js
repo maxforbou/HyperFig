@@ -1,5 +1,7 @@
 function bindKeyboard() {
   window.addEventListener('keydown', (e) => {
+    if (Dialogs.isOpen()) return;
+    if (atDistanceKeyEvent(e)) return;
     if (e.key === 'Escape' && figureEditingGroup) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -41,6 +43,17 @@ function bindKeyboard() {
       return;
     }
     if (nudgeKeyEvent(e)) return;
+    // Alt+N stays available on side-panel tabs, but not in editing, menu or dialog widgets.
+    if (
+      !(e.ctrlKey || e.metaKey) &&
+      e.altKey &&
+      e.code === 'KeyN' &&
+      (!nudgeKeyboardWidget(e.target) || e.target.closest('[role="tablist"]'))
+    ) {
+      e.preventDefault();
+      $('newBtn').click();
+      return;
+    }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase(),
       mod = e.ctrlKey || e.metaKey,
@@ -119,11 +132,6 @@ function bindKeyboard() {
     if (mod && k === 'o') {
       e.preventDefault();
       $('openBtn').click();
-      return;
-    }
-    if (!mod && e.altKey && e.code === 'KeyN' && !nudgeKeyboardWidget(e.target)) {
-      e.preventDefault();
-      $('newBtn').click();
       return;
     }
     if (mod && k === 'p') {
@@ -238,6 +246,7 @@ function bindKeyboard() {
     if (found) setTool(found[0]);
   });
   window.addEventListener('keyup', (e) => {
+    if (Dialogs.isOpen()) return;
     if (e.key === ' ') {
       if (spaceHeld && !spaceDragged && lastPointer) updatePickerHover(lastPointer, 1);
       spaceHeld = false;

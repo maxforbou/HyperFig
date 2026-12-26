@@ -55,13 +55,11 @@ const GTRI = (() => {
   // Patterns with an I vertex always use the plain Gram matrix: a crossed figure is selected
   // by the signs of its sides, not by a Gram sign flip. UUU, IUU, IIU keep the flip for "crossed".
   function signs(p, crossed) {
-    // Every entry starts at −1 before the crossed flips.
-    const s = p.types.map((t) => (t === 'I' || t === 'A' ? -1 : -1));
+    // Every entry starts at −1; a crossed U-only pattern flips one U sign.
+    const s = Array(p.types.length).fill(-1);
     if (!crossed || p.types.includes('I')) return s;
     const us = p.types.map((t, i) => (t === 'U' ? i : -1)).filter((i) => i >= 0);
-    if (us.length === 1) s[us[0]] = 1;
-    else if (us.length === 2) s[us[0]] = 1;
-    else if (us.length === 3) s[0] = 1;
+    if (us.length >= 1) s[us[0]] = 1;
     return s;
   }
   function gram(pattern, crossed, vertices) {

@@ -488,6 +488,11 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
+    id: 'dialogs',
+    path: 'src/hyperfig/app/45a-dialogs.js',
+    syntax: 'javascript',
+  },
+  {
     id: 'keyboard',
     path: 'src/hyperfig/app/45-keyboard.js',
     syntax: 'javascript',

@@ -342,7 +342,7 @@ function completeFigurePlacement(ev) {
   selected = new Set(selectedIds);
   commit(s.snapshot);
   $('menuBtn-insert')?.focus({ preventScroll: true });
-  updateToolOptions();
+  setTool('select');
   message(`${figureName(s.kind)} inserted as one group.`);
   schedule();
   return true;

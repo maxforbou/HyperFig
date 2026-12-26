@@ -286,7 +286,7 @@ function exportItems(forSvg = false) {
         kind: 'label',
         point: chartPoint(at),
         text:
-          (r.primitive ? '$\\text{primitive }L = ' : '$L = ') +
+          (r.primitive ? '$\\textrm{primitive }L = ' : '$L = ') +
           Number(r.length).toFixed(state.decimals) +
           '$',
         styleName: 'measurementLabel',
@@ -520,9 +520,9 @@ function texMeasurementName(kind, labels) {
     return L.length >= 3 ? `\\angle(${L[1]};${L[0]},${L[2]})` : `\\angle(${L[0]},${L[1]})`;
   const nm = measurementName(kind, L);
   return nm
-    .replace(/^d\(/, '\\operatorname{d}(')
+    .replace(/^d\(/, '\\mathrm{d}(')
     .replace(/^s\(/, 's(')
-    .replace(/^area\(/, '\\operatorname{area}(');
+    .replace(/^area\(/, '\\mathrm{area}(');
 }
 function tlabel(name, val) {
   const body = (name ? name.replace(' = ', ' = ') : '') + val;

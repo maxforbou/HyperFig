@@ -3,6 +3,8 @@ function nextToolInstruction() {
     return `Editing ${groupName(figureEditingGroup)} points: drag a handle or the head, Delete removes a joint, Escape finishes. Handles never appear in exports.`;
   if (figurePlacement)
     return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
+  if (atDistanceChoice)
+    return `Choose the point towards ${atDistanceChoice.qName} or away from ${atDistanceChoice.qName}; arrows switch, Enter applies, Escape cancels.`;
   if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {
@@ -199,6 +201,10 @@ function measureHintInstruction() {
   return 'Click another geodesic for its angle or distance, or click the same segment again for its length.';
 }
 function setTool(t) {
+  if (t !== tool && atDistanceChoice) {
+    clearAtDistanceChoice();
+    steps = [];
+  }
   if (t !== tool && $('quantity')) {
     $('quantity').value = '';
     $('quantity').dispatchEvent(new Event('change', { bubbles: true }));

@@ -47,6 +47,13 @@ for (const file of sources) {
     );
   }
 }
+for (const file of sources.filter((file) => file.startsWith('src/'))) {
+  const native = /\b(?:prompt|confirm|alert)\s*\(/.exec(read(file));
+  if (native)
+    failures.push(
+      `NATIVE DIALOG: ${file} uses ${native[0].trim()} Use the shared in-app Dialogs component instead.`
+    );
+}
 const topLevel = new Map();
 for (const [file, source] of sources.map((file) => [file, read(file)])) {
   const names = [...source.matchAll(/^function\s+([\w$]+)\s*\(/gm)].map((match) => match[1]);
@@ -68,15 +75,22 @@ for (const [file, source] of sources.map((file) => [file, read(file)])) {
       `DUPLICATE: IIFE function ${[...new Set(internalDuplicates)].join(', ')} is declared more than once in ${file}.`
     );
 }
-const sleepCounts = {};
-for (const file of ['test.mjs', 'hypertrig.test.mjs']) {
-  const source = read(file);
-  sleepCounts[file] =
-    (source.match(/waitForTimeout\s*\(/g) || []).length +
-    (source.match(/new Promise\([^)]*setTimeout/g) || []).length;
-  if (sleepCounts[file] > (budget.waitForTimeout?.[file] ?? 0))
+const sleepCounts = { 'test.mjs': 0, 'hypertrig.test.mjs': 0 };
+for (const file of files.filter(
+  (file) =>
+    file === 'test.mjs' ||
+    file === 'hypertrig.test.mjs' ||
+    (file.startsWith('tests/') && file.endsWith('.mjs'))
+)) {
+  const source = read(file),
+    key = file === 'hypertrig.test.mjs' ? file : 'test.mjs',
+    count =
+      (source.match(/waitForTimeout\s*\(/g) || []).length +
+      (source.match(/new Promise\([^)]*setTimeout/g) || []).length;
+  sleepCounts[key] += count;
+  if (sleepCounts[key] > (budget.waitForTimeout?.[key] ?? 0))
     failures.push(
-      `RATCHET: ${file} has ${sleepCounts[file]} fixed sleeps, above its ratchet ${budget.waitForTimeout?.[file] ?? 0}; use state waits instead.`
+      `RATCHET: ${key} has ${sleepCounts[key]} fixed sleeps, above its ratchet ${budget.waitForTimeout?.[key] ?? 0}; use state waits instead.`
     );
 }
 let baseText = null;
