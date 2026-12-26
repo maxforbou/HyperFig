@@ -60,7 +60,9 @@ function drawAnnotation(o, group, d) {
               measurementLabelPoint(o, d, state.view.model, true),
               modelPoint(d.at)
             )) ||
-          (!o.labelOffset && !o.labelPosition && o.labelPlacement?.anchor === 'east'
+          (!o.labelOffset &&
+          !o.labelPosition &&
+          measurementPlacementForModel(o, state.view.model)?.anchor === 'east'
             ? {
                 gapX: -6,
                 gapY: -6,
@@ -378,11 +380,25 @@ function measurementLabelOffsetFromPoint(o, d, p) {
   return { x: H.dot(q, f.u), y: H.dot(q, f.v) };
 }
 function estimatedLabelBox(o, d, p, tex, extra = 0) {
-  const text = o.gtriName ? o.gtriName : measureText(o, d),
+  const custom = measurementCustomLabel(o, d),
+    labels = annotationLabelsForMeasurement(o),
+    value = annotationText(
+      null,
+      d.kind,
+      d.value,
+      state.decimals,
+      null,
+      state.angleUnit,
+      labelDisplay(o)
+    ).text,
+    text = o.gtriName
+      ? o.gtriName
+      : custom?.text ||
+        (o.annotateName && labels ? measurementName(d.kind, labels) + ' = ' + value : value),
     font =
       o.style === 'measurement' || o.type === 'measure' ? annotationPaint(o).labelSize || 12 : 12,
     scale = tex ? (3 * 96) / 2.54 : state.view.scale,
-    w = (String(text).length * font * 0.58 + 12) / scale,
+    w = (String(text).length * font * 0.38 + 4) / scale,
     h = (font * 1.35) / scale;
   return {
     x0: p.x - extra,
@@ -474,7 +490,7 @@ function measurementLabelPoint(o, d, model, tex, screen = false) {
   let p =
     o.gtriName || !o.labelPlacement
       ? defaultMeasurementLabelPoint(o, d, tex)
-      : measurementPlacementPoint(o, d);
+      : measurementPlacementPoint(o, d, model);
   if (!o.gtriName && !o.labelPlacement) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {
     const f = measurementLabelFrame(o, d);

@@ -12,7 +12,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Changed
 
-- New ordinary measurement labels use stored, object-relative placements chosen against geometry and other labels in all four models. Placements follow later edits and arc-radius changes, and old scenes without them keep their previous anchors. In crowded scenes, the best available candidate can still overlap and remains draggable.
+- Ordinary measurement labels use stored, object-relative placements chosen separately in each model. Angle labels stay within about 25 px of their own arc or right-angle mark, length labels stay within 25 px and the middle 60% of their segment, and area labels stay inside their polygon. Every label stays on-canvas. Placements follow later edits and arc-radius changes, and old scenes without them keep their previous anchors. In crowded scenes, the best available candidate can still overlap and remains draggable.
 - Pasted and duplicated points, including points in groups, receive the next free letters instead of copying source labels. Exact quantity remains available after a construction.
 - The ordinary SVG background control is now labelled “SVG background” to distinguish it from PNG export's separate background choice.
 
@@ -24,7 +24,8 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
-- HyperTrig angle labels move along their bisectors until their boxes clear both adjacent sides, including right angles. Measurement labels no longer block choosing an underlying point with Measure.
+- HyperTrig angle labels move along their bisectors until their boxes clear both adjacent sides, including right angles. Measurement labels no longer block choosing an underlying point with Measure. The half-plane reflex label no longer overlaps its vertex label.
+- Point-at-distance ghosts use the nearest visible labelled point on each side of the origin when one exists. Otherwise they say This way or Other way, show a tangent arrow, and use the same wording in the status line.
 - Point-at-distance ghost dots are centred on their exact candidate points, with labels placed beside them and kept inside the canvas. Rejected and accepted coordinate edits restore the proper readout.
 - Browser regression tests now wait for the exact edit-mode, preview, disclosure and panel-text states they assert, with bounded timeouts that report the last observed state instead of relying on render timing.
 - Standalone SVG exports resolve every CSS variable to a concrete colour, including the model boundary and ideal-point fills in every model, preset and theme.

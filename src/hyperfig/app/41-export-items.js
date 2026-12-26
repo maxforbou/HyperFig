@@ -360,7 +360,10 @@ function annotationItems(o, model, tex) {
               ...(!o.labelOffset && !o.labelPosition && o.labelPlacement
                 ? {
                     vertex: M(d.kind === 'angle' ? d.at : d.anchor),
-                    direction: o.labelPlacement.anchor === 'east' ? 135 : 45,
+                    direction:
+                      measurementPlacementForModel(o, state.view.model)?.anchor === 'east'
+                        ? 135
+                        : 45,
                     shift: '1.864pt',
                   }
                 : {}),
@@ -382,7 +385,9 @@ function annotationItems(o, model, tex) {
         ? 'center'
         : (d.at && automaticReflexAngleLabelAnchor(o, d, p, M(d.at))) ||
           (custom
-            ? !o.labelOffset && !o.labelPosition && o.labelPlacement?.anchor === 'east'
+            ? !o.labelOffset &&
+              !o.labelPosition &&
+              measurementPlacementForModel(o, state.view.model)?.anchor === 'east'
               ? 'base east'
               : 'base west'
             : 'west'),

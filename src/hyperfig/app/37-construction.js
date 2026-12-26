@@ -42,6 +42,69 @@ function selectAtDistanceGhost(sign, focus = false) {
     if (active && focus) ghost.querySelector('.direction-ghost-label').focus();
   }
 }
+function atDistanceDirectionNames(originId, geodesicId) {
+  const origin = resolve(originId)?.point,
+    carrier = resolve(geodesicId),
+    geo = carrier?.geo;
+  if (!origin || !geo) return { 1: null, '-1': null };
+  const frame = H.canonical(carrier.directedGeo || geo),
+    originX = frame.phi(H.pointToGeodesic(origin, geo).foot).x,
+    names = { 1: null, '-1': null };
+  for (const o of state.objects) {
+    if (o.type !== 'point' || !o.visible || !layerOK(o) || !String(o.label || '').trim()) continue;
+    const point = resolve(o.id)?.point;
+    if (!point || H.pointToGeodesic(point, geo).distance > 1e-8) continue;
+    const side = frame.phi(point).x - originX;
+    for (const sign of [1, -1])
+      if (side * sign > 1e-9) {
+        const distance = H.dist(origin, point);
+        if (!names[sign] || distance < names[sign].distance)
+          names[sign] = { label: o.label, distance };
+      }
+  }
+  return { 1: names[1]?.label || null, '-1': names[-1]?.label || null };
+}
+function atDistanceGhostText(choice, sign) {
+  const name = choice.directionNames?.[sign];
+  if (name) return (sign > 0 ? 'Towards ' : 'Away from ') + name;
+  return sign > 0 ? 'This way' : 'Other way';
+}
+function atDistanceDirectionInstruction(choice) {
+  const named = choice.directionNames?.[1] || choice.directionNames?.[-1];
+  return `Choose ${named ? 'the point ' : ''}${atDistanceGhostText(choice, 1)} or ${atDistanceGhostText(choice, -1)}; arrows switch, Enter applies, Escape cancels.`;
+}
+function atDistanceGhostArrow(choice, sign) {
+  const carrier = resolve(choice.geodesicId),
+    point = atDistanceCandidate(choice, sign);
+  if (!carrier?.geo || !point) return null;
+  const samples = H.sampleGeodesic(carrier.geo, 64);
+  let index = 0,
+    distance = Infinity;
+  for (let i = 0; i < samples.length; i++) {
+    const current = H.dist(samples[i], point);
+    if (current < distance) {
+      distance = current;
+      index = i;
+    }
+  }
+  const a = toScreen(samples[Math.max(0, index - 1)]),
+    b = toScreen(samples[Math.min(samples.length - 1, index + 1)]),
+    angle = (Math.atan2(sign * (b.y - a.y), sign * (b.x - a.x)) * 180) / Math.PI,
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'direction-ghost-arrow');
+  svg.setAttribute('viewBox', '-9 -5 18 10');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M-7 0H7M2-4L7 0 2 4');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.4');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('transform', `rotate(${angle})`);
+  svg.appendChild(path);
+  return svg;
+}
 function renderAtDistanceChoices() {
   if (directionGhostHost) directionGhostHost.remove();
   directionGhostHost = null;
@@ -62,7 +125,7 @@ function renderAtDistanceChoices() {
     const ghost = document.createElement('div'),
       dot = document.createElement('button'),
       label = document.createElement('button'),
-      text = (sign > 0 ? 'Towards ' : 'Away from ') + choice.qName;
+      text = atDistanceGhostText(choice, sign);
     const centre = {
       x: Math.max(9, Math.min(screen.x, bounds.w - 9)),
       y: Math.max(9, Math.min(screen.y, bounds.h - 9)),
@@ -77,6 +140,10 @@ function renderAtDistanceChoices() {
     dot.dataset.directionChoice = label.dataset.directionChoice = String(sign);
     dot.setAttribute('aria-label', text);
     label.textContent = text;
+    if (!choice.directionNames?.[sign]) {
+      const arrow = atDistanceGhostArrow(choice, sign);
+      if (arrow) label.appendChild(arrow);
+    }
     dot.onclick = label.onclick = (event) => commitAtDistanceChoice(sign, event);
     ghost.append(dot, label);
     host.appendChild(ghost);
@@ -94,12 +161,11 @@ function renderAtDistanceChoices() {
   }
 }
 function beginAtDistanceChoice(originId, geodesicId, expr, openedAt = 0) {
-  const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q';
-  atDistanceChoice = { originId, geodesicId, expr, qName, sign: 1, openedAt };
+  const qName = objectById(objectById(geodesicId)?.parents[1])?.label || 'Q',
+    directionNames = atDistanceDirectionNames(originId, geodesicId);
+  atDistanceChoice = { originId, geodesicId, expr, qName, directionNames, sign: 1, openedAt };
   renderAtDistanceChoices();
-  message(
-    `Choose the point towards ${qName} or away from ${qName}; arrows switch, Enter applies, Escape cancels.`
-  );
+  message(atDistanceDirectionInstruction(atDistanceChoice));
 }
 function atDistanceKeyEvent(e) {
   if (!atDistanceChoice) return false;

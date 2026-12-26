@@ -750,6 +750,7 @@ test('angle marks keep default and per-angle paper radii in SVG, natural and 8cm
             placementRadius: m.labelPlacement?.radius,
             placementArcRadius: m.labelPlacement?.arcRadius,
             arcRadius: measureData(m).arcRadius,
+            admissibility: measurementPlacementReport(m, measureData(m), 'disk'),
             natural: makeTikZSources({
               output: 'standalone',
               macros: 'inline',
@@ -788,8 +789,8 @@ test('angle marks keep default and per-angle paper radii in SVG, natural and 8cm
         'default label uses its stored placement radius'
       );
       assert(
-        scene.initial.labelRadius >= 0.2 + (9 * 2.54) / 72 / 3,
-        'default label remains beyond the 6mm arc and its original gap'
+        scene.initial.admissibility?.admissible,
+        'default label stays on-canvas within 25 px of the 6mm arc'
       );
       close(
         scene.custom.svgRadius,
@@ -804,8 +805,8 @@ test('angle marks keep default and per-angle paper radii in SVG, natural and 8cm
         'custom label uses its replaced placement radius'
       );
       assert(
-        scene.custom.labelRadius >= 0.4 + (9 * 2.54) / 72 / 3,
-        'custom label is re-placed beyond the 12mm arc and its original gap'
+        scene.custom.admissibility?.admissible,
+        'custom label is re-placed on-canvas within 25 px of the 12mm arc'
       );
       assert(scene.saved === 12, 'arcRadius is saved on the angle measurement');
       if (latexCheck.status === 0) {

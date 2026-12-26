@@ -2,8 +2,9 @@ let preserveRenderCache = false;
 let screenTileMetadata = new Map();
 function render() {
   clearMeasurementGeometryCache();
-  placePendingMeasurementLabels();
   invalidateCanvasSize();
+  placePendingMeasurementLabels();
+  refreshAutomaticMeasurementLabels();
   canvasRenderDepth++;
   try {
     clearHelperHandleCache();
@@ -525,6 +526,8 @@ function render() {
     renderIsometries();
     renderHelperPointHandles();
     finishTextBoxes(layerGroup);
+    refreshScreenTextBoxes();
+    refreshAutomaticMeasurementLabels();
     refreshScreenTextBoxes();
     renderSelectionHighlights();
     if (missingObjects.length && !textEditor && $('message').dataset.missing !== '1') {

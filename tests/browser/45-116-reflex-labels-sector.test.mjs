@@ -1,4 +1,4 @@
-import { C, H, ISO, answerDialog, assert, close, fs, geo, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, H, ISO, answerDialog, assert, close, geo, path, root, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
 import { launchPage } from './45-105-one-tiling-button.test.mjs';
 import { compileTikZ, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 import { cursor, measure, pick, previewFixture } from './45-114-real-tiling-clicks.test.mjs';
@@ -34,6 +34,7 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
             const mid = d.arc[0][Math.floor(d.arc[0].length / 2)];
             return { x: mid.x - d.at.x, y: mid.y - d.at.y };
           })(),
+          admissibility: measurementPlacementReport(o, d, model),
         };
       },
       { id, model }
@@ -57,6 +58,7 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
         anchor: label.dataset.labelAnchor,
         vertexLabel: vertexLabel?.getBoundingClientRect().toJSON(),
         point: point?.getBoundingClientRect().toJSON(),
+        canvas: rect.toJSON(),
       };
     }, id);
   const disjoint = (a, b) =>
@@ -73,8 +75,8 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
     assert(p.order === 'ccw', name + ' uses a new ordered measurement');
     assert(p.anchor === expectedAnchor, `${name}: expected ${expectedAnchor}, got ${p.anchor}`);
     assert(
-      Math.hypot(p.point.x - p.at.x, p.point.y - p.at.y) > p.radius,
-      name + ' outside the arc radius'
+      p.admissibility?.admissible,
+      name + ' is on-canvas and within 25 px of its own arc: ' + JSON.stringify(p.admissibility)
     );
     const diskRadial = {
         x: p.diskPoint.x - p.diskAt.x,
@@ -104,15 +106,12 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
     await waitForInteraction(page);
     const c = await canvas(id);
     assert(c.anchor === expectedAnchor, `${name}: canvas anchor is ${c.anchor}`);
-    const corners = [
-      [c.box.left, c.box.top],
-      [c.box.left, c.box.bottom],
-      [c.box.right, c.box.top],
-      [c.box.right, c.box.bottom],
-    ];
     assert(
-      corners.every(([x, y]) => Math.hypot(x - c.at.x, y - c.at.y) > c.arcRadius),
-      `${name}: canvas box outside arc radius`
+      c.box.left >= c.canvas.left &&
+        c.box.top >= c.canvas.top &&
+        c.box.right <= c.canvas.right &&
+        c.box.bottom <= c.canvas.bottom,
+      `${name}: canvas box stays on-canvas`
     );
     if (c.anchor.includes('east'))
       assert(c.box.right <= c.at.x, `${name}: text extends left from the vertex`);
@@ -122,21 +121,10 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
       assert(c.box.top >= c.at.y, `${name}: text extends down from the vertex`);
     if (c.anchor.startsWith('south'))
       assert(c.box.bottom <= c.at.y, `${name}: text extends up from the vertex`);
-    if (c.vertexLabel && !disjoint(c.box, c.vertexLabel)) {
-      if (name === 'halfplane-three-point') {
-        // Accepted Round-154 residual: keep evidence rather than spending more time on this candidate.
-        const file = path.join(
-          root,
-          '.scratch',
-          'round154',
-          'screenshots',
-          '154-reflex-halfplane-three-point.jpg'
-        );
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
-        console.log('Round154 residual ' + name + ': measurement and vertex labels overlap; ' + file);
-      } else assert(false, `${name}: vertex label does not overlap`);
-    }
+    assert(
+      !c.vertexLabel || disjoint(c.box, c.vertexLabel),
+      `${name}: vertex label does not overlap`
+    );
     assert(!c.point || disjoint(c.box, c.point), `${name}: vertex mark does not overlap`);
     return p;
   };
@@ -194,17 +182,19 @@ test("reflex labels use the sector bisector and outward canvas/TikZ anchors", as
       const convexMeasurement = await measure(page, [ids.A, ids.B, ids.C]);
       const convex = await paper(convexMeasurement.id, model);
       close(convex.value, Math.PI / 2, 1e-10, model + ' convex value');
-      assert(convex.anchor === 'base west', model + ' convex stored anchor is baseline west');
+      assert(
+        ['base west', 'base east'].includes(convex.anchor),
+        model + ' convex stored baseline anchor'
+      );
       if (model === 'disk') {
         assert(
           Math.sign(convex.point.x - convex.at.x) > 0 &&
             Math.sign(convex.point.y - convex.at.y) > 0,
           'convex direction unchanged'
         );
-        close(convex.point.x, convex.point.y, 1e-12, 'convex label follows the arc bisector');
         assert(
-          Math.hypot(convex.point.x - convex.at.x, convex.point.y - convex.at.y) > convex.radius,
-          'convex stored label stays outside its arc'
+          convex.admissibility?.admissible,
+          'convex stored label is on-canvas and within 25 px of its arc'
         );
       }
 

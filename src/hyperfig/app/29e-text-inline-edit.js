@@ -6,11 +6,22 @@ function editObject(o, fn) {
 function resetLabelPositions(ids) {
   const before = snapshot();
   for (const o of ids.map(objectById).filter(Boolean)) {
+    const previous = o.labelPlacement || automaticMeasurementLabelHistory.get(o);
     delete o.labelPosition;
     delete o.labelOffset;
     delete o.labelPlacement;
-    if ((o.type === 'measure' || o.sourceType === 'measure') && !o.gtriName && o.show)
+    if ((o.type === 'measure' || o.sourceType === 'measure') && !o.gtriName && o.show) {
+      if (previous) {
+        o.labelPlacement = previous;
+        if (measurementPlacementReport(o, measureData(o), state.view.model)?.admissible) {
+          delete o.labelPlacementPending;
+          continue;
+        }
+        delete o.labelPlacement;
+        automaticMeasurementLabelHistory.delete(o);
+      }
       o.labelPlacementPending = true;
+    }
   }
   commit(before);
   schedule();

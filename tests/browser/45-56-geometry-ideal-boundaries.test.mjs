@@ -277,7 +277,7 @@ test("geometry: ideal boundaries, reused vertices, stable diameters, valid const
         };
       });
       assert(
-        !collisions.overlap && collisions.p1.x !== collisions.p2.x,
+        !collisions.overlap && (collisions.p1.x !== collisions.p2.x || collisions.p1.y !== collisions.p2.y),
         'later default annotation labels avoid identical measured-value boxes in canvas and export: ' +
           JSON.stringify(collisions)
       );

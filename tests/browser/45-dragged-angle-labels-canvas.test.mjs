@@ -155,8 +155,7 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
           }).tex,
           crop = tikzExportContentBox('disk', false);
         const saved = o.labelOffset;
-        delete o.labelOffset;
-        o.labelPlacementPending = true;
+        resetLabelPositions([id]);
         const restored = annotationItems(o, 'disk', true).find((it) => it.kind === 'label');
         o.labelOffset = saved;
         delete o.labelPlacement;

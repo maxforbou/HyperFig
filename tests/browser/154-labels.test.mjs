@@ -49,17 +49,19 @@ function makeRightTriangle(beta = false) {
 }
 
 function labelScore(o, model) {
-  const d = measureData(o),
-    point = measurementLabelPoint(o, d, model, false),
-    box = measurementCandidateBox(o, d, point, false, o.labelPlacement?.anchor),
-    obstacles = measurementLabelObstacles(o, false, model),
-    outside = d.kind === 'area' && !pointInDrawnPolygon(point, polygonGeodesicOutline(d.points, 'disk'));
-  return (
-    obstacles.boxes.filter((other) => measurementBoxesMeet(box, other)).length +
-    obstacles.paths.filter((path) => measurementBoxHitsPath(box, path)).length +
-    obstacles.points.filter((q) => box.x0 <= q.x && q.x <= box.x1 && box.y0 <= q.y && q.y <= box.y1).length +
-    Number(outside)
-  );
+  const report = measurementPlacementReport(o, measureData(o), model);
+  return report ? measurementCandidateScore(report.box, measurementScreenObstacles(o, false, model), o, measureData(o)) : Infinity;
+}
+function labelScoreDetails(o, model) {
+  const report = measurementPlacementReport(o, measureData(o), model),
+    obstacles = measurementScreenObstacles(o, false, model),
+    box = report.box;
+  return {
+    score: measurementCandidateScore(box, obstacles),
+    boxes: obstacles.boxes.filter((other) => measurementBoxesMeet({ x0: box.x0 - 12, x1: box.x1 + 12, y0: box.y0 - 12, y1: box.y1 + 12 }, other)),
+    paths: obstacles.paths.filter((path) => measurementBoxHitsPath({ x0: box.x0 - 2, x1: box.x1 + 2, y0: box.y0 - 2, y1: box.y1 + 2 }, path)).map((path) => path.owner),
+    points: obstacles.points.filter((q) => box.x0 - 6 <= q.x && q.x <= box.x1 + 6 && box.y0 - 6 <= q.y && q.y <= box.y1 + 6),
+  };
 }
 
 async function screenshot(page, name) {
@@ -78,7 +80,10 @@ async function installRightTriangle(page) {
   await page.evaluate((sources) => {
     window.makeRightTriangle = eval('(' + sources.makeRightTriangle + ')');
     window.labelScore = eval('(' + sources.labelScore + ')');
-  }, { makeRightTriangle: makeRightTriangle.toString(), labelScore: labelScore.toString() });
+  }, { makeRightTriangle: makeRightTriangle.toString(), labelScore: labelScore.toString(), labelScoreDetails: labelScoreDetails.toString() });
+  await page.evaluate((source) => {
+    window.labelScoreDetails = eval('(' + source + ')');
+  }, labelScoreDetails.toString());
 }
 
 async function compileNatural(name, source) {
@@ -96,38 +101,77 @@ async function compileNatural(name, source) {
   assert(png.status === 0, png.stderr);
 }
 
-test('154.1 new labels use stored TikZ anchors and log residual collisions in all models', async () => {
+test('154b.1 labels stay near their objects in all models with no residuals', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   await installRightTriangle(page);
+  const disjoint = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   try {
     for (const beta of [false, true]) {
       await page.evaluate((beta) => {
         state.objects = [];
         state.nextId = 1;
         renderCache.clear();
+        state.theme = 'light';
         makeRightTriangle(beta);
       }, beta);
       for (const model of ['disk', 'halfplane', 'band', 'klein']) {
-        await page.evaluate((model) => {
+        const report = await page.evaluate((model) => {
           setModel(model);
           render();
+          const canvas = document.getElementById('canvas').getBoundingClientRect().toJSON();
+          return {
+            canvas,
+            rows: state.objects.filter((o) => o.type === 'measure').map((o) => {
+              const d = measureData(o),
+                item = annotationItems(o, model, true).find((item) => item.kind === 'label'),
+                expected = measurementLabelPoint(o, d, model, true),
+                admissibility = measurementPlacementReport(o, d, model);
+              return {
+                id: o.id,
+                kind: d.kind,
+                value: d.value,
+                score: labelScore(o, model),
+                point: item.point,
+                expected,
+                anchor: item.anchor,
+                admissibility,
+                details: labelScoreDetails(o, model),
+                box: document.querySelector(`[data-measure-label="${o.id}"]`)?.getBoundingClientRect().toJSON(),
+              };
+            }),
+            points: state.objects.filter((o) => o.type === 'point' && o.visible && layerOK(o)).map((o) => ({
+              id: o.id,
+              box: document.querySelector(`.point[data-id="${o.id}"]`)?.getBoundingClientRect().toJSON(),
+            })),
+          };
         }, model);
-        const report = await page.evaluate((model) =>
-          state.objects.filter((o) => o.type === 'measure').map((o) => {
-            const d = measureData(o),
-              item = annotationItems(o, model, true).find((item) => item.kind === 'label'),
-              expected = measurementLabelPoint(o, d, model, true);
-            return { id: o.id, score: labelScore(o, model), point: item.point, expected, anchor: item.anchor };
-          })
-        , model);
-        for (const row of report) {
+        for (const row of report.rows) {
           close(row.point.x, row.expected.x, 1e-12, model + ' TikZ x');
           close(row.point.y, row.expected.y, 1e-12, model + ' TikZ y');
-          assert(['base west', 'base east', 'west'].includes(row.anchor), row.anchor);
+          assert(['base west', 'base east'].includes(row.anchor), row.anchor);
+          assert(row.admissibility?.admissible, `${model} ${row.id} violates its object/canvas bound: ${JSON.stringify(row.admissibility)}`);
+          assert(row.box, `${model} ${row.id} has a typeset label box`);
+          assert(
+            row.box.left >= report.canvas.left && row.box.top >= report.canvas.top &&
+              row.box.right <= report.canvas.right && row.box.bottom <= report.canvas.bottom,
+            `${model} ${row.id} leaves the canvas: ${JSON.stringify({ box: row.box, canvas: report.canvas })}`
+          );
+          for (const other of report.rows)
+            if (other.id > row.id)
+              assert(disjoint(row.box, other.box), `${model} ${row.id} overlaps ${other.id}`);
+          for (const point of report.points)
+            if (point.box)
+              assert(disjoint(row.box, point.box), `${model} ${row.id} covers point ${point.id}`);
         }
-        const residual = report.filter((row) => row.score > 0);
-        if (residual.length)
-          console.log('Round154 residual ' + model + ' beta=' + beta + ': ' + JSON.stringify(residual));
+        const residual = report.rows.filter((row) => row.score > 0);
+        console.log('Round154b distances ' + model + ' beta=' + beta + ': ' + JSON.stringify(report.rows.map((row) => ({
+          id: row.id,
+          kind: row.kind,
+          distancePx: row.admissibility.distancePx,
+          fraction: row.admissibility.fraction,
+          score: row.score,
+        }))));
+        assert(!residual.length, `Round154b residual ${model} beta=${beta}: ${JSON.stringify(residual)}`);
       }
     }
     assert(!errors.length, errors.join(' | '));
@@ -282,10 +326,11 @@ test('154.4 sixty measurements stay bounded and before/after artifacts are writt
         state.nextId = 1;
         renderCache.clear();
         makeRightTriangle(false);
+        state.theme = 'light';
         setModel(model);
         render();
       }, model);
-      await screenshot(page, '154-right-after-' + model);
+      await screenshot(page, '154b-right-' + model);
     }
     const beforeTex = await oldPage.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex),
       afterTex = await page.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex);
@@ -345,6 +390,73 @@ test('154.5 HyperTrig angle boxes clear both adjacent sides including right angl
       assert(report.every((row) => !row.hits.length), testCase.name + ': ' + JSON.stringify(report));
       if (testCase.name === 'iii' || testCase.name === 'right')
         await compileNatural('154-hypertrig-' + testCase.name, await page.evaluate(() => tikz(currentFigure, 0)));
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function clickCanvasPoint154b(page, z) {
+  const at = await page.evaluate((z) => {
+    const p = toScreen(z), r = document.getElementById('canvas').getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, z);
+  await page.mouse.click(at.x, at.y);
+}
+async function clickNearPoint154b(page, id) {
+  const at = await page.evaluate((id) => {
+    const p = toScreen(resolve(id).point), r = document.getElementById('canvas').getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y - 5 };
+  }, id);
+  await page.mouse.click(at.x, at.y);
+}
+
+test('154b.6 at-distance ghosts use visible on-axis names or generic arrows', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    for (const withAlternative of [true, false]) {
+      const ids = await page.evaluate((withAlternative) => {
+        state.objects = [];
+        state.nextId = 1;
+        steps = [];
+        renderCache.clear();
+        setModel('disk');
+        const a = newObject('point', { staticPoint: H.C(0.1, 0), label: 'A' }),
+          q = newObject('point', { staticPoint: H.C(0.6, 0), label: '', visible: false }),
+          r = withAlternative && newObject('point', { staticPoint: H.C(0.4, 0), label: 'R' }),
+          line = newObject('geodesic', { parents: [a.id, q.id] });
+        setTool('select');
+        fitView();
+        render();
+        return { a: a.id, q: q.id, r: r?.id, line: line.id };
+      }, withAlternative);
+      await page.click('[data-tool="atDistance"]');
+      await page.locator('#quantity').fill('0.4');
+      await clickNearPoint154b(page, ids.a);
+      await clickCanvasPoint154b(page, H.C(0.3, 0));
+      await page.locator('[data-direction-ghosts]').waitFor({ state: 'visible' });
+      const labels = await page.locator('.direction-ghost-label').allTextContents();
+      assert(
+        JSON.stringify(labels) === JSON.stringify(withAlternative ? ['Towards R', 'Other way'] : ['This way', 'Other way']),
+        'visible alternative or generic names: ' + JSON.stringify(labels)
+      );
+      const evidence = await page.evaluate(() => ({
+        names: atDistanceChoice.directionNames,
+        instruction: document.getElementById('toolInstruction').textContent,
+        arrows: [1, -1].map((sign) => document.querySelectorAll(`.direction-ghost[data-sign="${sign}"] .direction-ghost-arrow`).length),
+      }));
+      assert(evidence.names[1] === (withAlternative ? 'R' : null) && evidence.names[-1] === null, JSON.stringify(evidence));
+      assert(
+        evidence.instruction.includes(withAlternative ? 'Towards R or Other way' : 'This way or Other way'),
+        'status uses the same naming rule: ' + evidence.instruction
+      );
+      assert(
+        JSON.stringify(evidence.arrows) === JSON.stringify(withAlternative ? [0, 1] : [1, 1]),
+        'each generic ghost has a tangent arrow: ' + JSON.stringify(evidence.arrows)
+      );
+      await page.keyboard.press('Escape');
+      await waitForInteraction(page);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
