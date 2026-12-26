@@ -293,13 +293,13 @@ test("TikZ local-ring labels", async () => {
   const angularDeviation = (a, b) => Math.abs(((((a - b) * 180) / Math.PI + 540) % 360) - 180);
   const instrument = (tex, size) => {
     const original = String.raw`\providecommand{\hypLabelA}[5][]{%
-  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+  \node[hypLabelStyle,fill=none,anchor=#4,#1,draw=none] at (#2,#3) {#5};
 }`;
     const replacement = String.raw`\makeatletter
 \newcounter{hfLabel}
 \providecommand{\hypLabelA}[5][]{%
   \stepcounter{hfLabel}%
-  \node[hypLabelStyle,anchor=#4,#1] (hfLabel\arabic{hfLabel}) at (#2,#3) {#5};
+  \node[hypLabelStyle,fill=none,anchor=#4,#1,draw=none] (hfLabel\arabic{hfLabel}) at (#2,#3) {#5};
   \pgfpointanchor{hfLabel\arabic{hfLabel}}{south west}\pgfgetlastxy{\hfXa}{\hfYa}%
   \pgfpointanchor{hfLabel\arabic{hfLabel}}{south east}\pgfgetlastxy{\hfXb}{\hfYb}%
   \pgfpointanchor{hfLabel\arabic{hfLabel}}{north east}\pgfgetlastxy{\hfXc}{\hfYc}%

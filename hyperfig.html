@@ -9189,37 +9189,43 @@ const TIKZ_MACROS = {
   hypLabel: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabel}[4][]{%
-  \node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};
+  \node[hypLabelStyle,fill=none,anchor=west,#1,draw=none] at (#2,#3) {#4};
 }`,
   },
   hypLabelA: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelA}[5][]{%
-  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+  \node[hypLabelStyle,fill=none,anchor=#4,#1,draw=none] at (#2,#3) {#5};
 }`,
   },
   hypLabelD: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelD}[7][]{%
-  \node[hypLabelStyle,anchor=#4,#1,inner sep=1pt,shift={(#6:{(#7)})}] at (#2,#3) {#5};
+  \node[
+  hypLabelStyle,fill=none,anchor=#4,#1,draw=none,
+  inner sep=1pt,shift={(#6:{#7})}
+] at (#2,#3) {#5};
 }`,
   },
   hypLabelAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelAt}[3][]{%
-  \node[hypLabelStyle,anchor=west,#1] at (#2) {#3};
+  \node[hypLabelStyle,fill=none,anchor=west,#1,draw=none] at (#2) {#3};
 }`,
   },
   hypLabelAAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelAAt}[4][]{%
-  \node[hypLabelStyle,anchor=#3,#1] at (#2) {#4};
+  \node[hypLabelStyle,fill=none,anchor=#3,#1,draw=none] at (#2) {#4};
 }`,
   },
   hypLabelDAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelDAt}[6][]{%
-  \node[hypLabelStyle,anchor=#3,#1,inner sep=1pt,shift={(#5:{(#6)})}] at (#2) {#4};
+  \node[
+  hypLabelStyle,fill=none,anchor=#3,#1,draw=none,
+  inner sep=1pt,shift={(#5:{#6})}
+] at (#2) {#4};
 }`,
   },
 };
@@ -10012,7 +10018,7 @@ function tikzMacroBlock(preset, usage = null) {
 
 // Model-space bounds for width mode. In the browser this includes the rendered labels and text;
 // Node checks without a DOM use the model boundary, which contains their sample labels.
-function tikzExportContentBox(model, boundary) {
+function tikzExportContentBox(model, boundary, items = null) {
   let x0 = model === 'band' ? -2 : -1,
     y0 = model === 'band' ? -Math.PI / 2 : -1,
     x1 = model === 'band' ? 2 : 1,
@@ -10034,7 +10040,7 @@ function tikzExportContentBox(model, boundary) {
     y0 = Math.min(a.y, b.y);
     x1 = Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
-    for (const it of exportItems()) {
+    for (const it of items || exportItems()) {
       const points = [];
       if (it.point) points.push(it.point);
       if (it.labelBounds) points.push(...it.labelBounds);
@@ -10073,7 +10079,7 @@ function tikzExportContentBox(model, boundary) {
 function adjustComputedWidthLeaders(items, model, boundary, width) {
   const match = /^(\d+(?:\.\d+)?)cm$/.exec(width);
   if (!match) return;
-  const box = tikzExportContentBox(model, boundary),
+  const box = tikzExportContentBox(model, boundary, items),
     span = box.x1 - box.x0;
   if (!(span > 0)) return;
   const hasOrbitalRing =
@@ -10167,7 +10173,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
       /\\draw\[(?:gray!55|black),line width=\.4pt(?:,solid)?\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,
       ''
     );
-    const box = tikzExportContentBox(model, false),
+    const box = tikzExportContentBox(model, false, items),
       x0 = tikzNumber(box.x0),
       y0 = tikzNumber(box.y0),
       x1 = tikzNumber(box.x1),
@@ -10178,7 +10184,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     );
   }
   if (size === 'width') {
-    const box = tikzExportContentBox(model, boundary),
+    const box = tikzExportContentBox(model, boundary, items),
       span = box.x1 - box.x0,
       hasOrbitalRing =
         ['disk', 'klein'].includes(model) &&
@@ -22309,10 +22315,11 @@ function measureClick(ev) {
   // A measurement value is draggable in Select mode, but it is not itself measurable.
   // If it covers a defining point, Measure must still be able to choose that point.
   if (objectById(picked.id)?.type === 'measure') {
-    const pointId = pickCandidatesAtScreenPoint(picked.p).find(
-      (id) => objectById(id)?.type === 'point'
-    );
+    const candidates = pickCandidatesAtScreenPoint(picked.p),
+      pointId = candidates.find((id) => objectById(id)?.type === 'point'),
+      curveId = candidates.find((id) => objectById(id)?.type !== 'measure' && resolve(id)?.geo);
     if (pointId) picked.id = pointId;
+    else if (curveId) picked.id = curveId;
   }
   const id = picked.id;
   const o = objectById(id);
@@ -28529,6 +28536,56 @@ function measurementLabelOffsetFromPoint(o, d, p) {
     q = H.sub(p, f.origin);
   return { x: H.dot(q, f.u), y: H.dot(q, f.v) };
 }
+const measurementLabelMetricsCache = new Map();
+function measurementLabelTexForBox(o, d) {
+  const custom = measurementCustomLabel(o, d);
+  if (custom) return custom.tex;
+  const labels = annotationLabelsForMeasurement(o),
+    name = o.annotateName && labels ? texMeasurementName(d.kind, labels) + ' = ' : '',
+    value =
+      d.kind === 'angle'
+        ? annotationText(
+            null,
+            d.kind,
+            d.value,
+            state.decimals,
+            null,
+            state.angleUnit,
+            labelDisplay(o)
+          ).body
+        : labelDisplay(o) === 'exact'
+          ? exactTex(d.value, state.decimals)
+          : Number(d.value).toFixed(state.decimals);
+  return tlabel(name, value);
+}
+function actualKatexLabelMetrics(source, font) {
+  if (typeof document === 'undefined') return null;
+  const key = source + '|' + font;
+  if (measurementLabelMetricsCache.has(key)) return measurementLabelMetricsCache.get(key);
+  const layer = $('labelLayer');
+  if (!layer) return null;
+  const div = document.createElement('div');
+  div.className = 'tex-overlay';
+  div.style.fontSize = font + 'px';
+  div.style.visibility = 'hidden';
+  applyKatex(div, { tex: source, color: '#000000' });
+  layer.appendChild(div);
+  const rect = div.getBoundingClientRect(),
+    metrics = { width: rect.width + 4, height: rect.height + 2 };
+  div.remove();
+  measurementLabelMetricsCache.set(key, metrics);
+  return metrics;
+}
+function measurementActualLabelMetrics(o, d, tex) {
+  if (o.type !== 'measure' || o.gtriName) return null;
+  return actualKatexLabelMetrics(
+    measurementLabelTexForBox(o, d),
+    (annotationPaint(o).labelSize || 12) * (tex ? 10 / 9 : 1)
+  );
+}
+function ordinaryActualLabelMetrics(o, tex) {
+  return actualKatexLabelMetrics(texLabelTikz(o.label), 12 * (tex ? 10 / 9 : 1));
+}
 function estimatedLabelBox(o, d, p, tex, extra = 0) {
   const custom = measurementCustomLabel(o, d),
     labels = annotationLabelsForMeasurement(o),
@@ -28548,8 +28605,9 @@ function estimatedLabelBox(o, d, p, tex, extra = 0) {
     font =
       o.style === 'measurement' || o.type === 'measure' ? annotationPaint(o).labelSize || 12 : 12,
     scale = tex ? (3 * 96) / 2.54 : state.view.scale,
-    w = (String(text).length * font * 0.38 + 4) / scale,
-    h = (font * 1.35) / scale;
+    actual = measurementActualLabelMetrics(o, d, tex),
+    w = actual ? actual.width / scale : (String(text).length * font * 0.38 + 4) / scale,
+    h = actual ? actual.height / scale : (font * 1.35) / scale;
   return {
     x0: p.x - extra,
     x1: p.x + w + extra,
@@ -28662,6 +28720,10 @@ function measurementPlacementEnds(d) {
   );
 }
 function measurementPlacementForModel(o, model = state.view.model) {
+  if (measurementExportPlacementScale !== null && measurementExportPlacements.has(o)) {
+    const placement = measurementExportPlacements.get(o);
+    return placement.models?.[model] || placement;
+  }
   return o.labelPlacement?.models?.[model] || o.labelPlacement;
 }
 function measurementLengthPlacementPath(d) {
@@ -28769,6 +28831,8 @@ function placementScreenBox(box) {
   };
 }
 function measurementObjectLabelOffsetForModel(o, model) {
+  if (measurementExportPlacementScale !== null && ordinaryExportLabelOffsets.has(o))
+    return ordinaryExportLabelOffsets.get(o);
   const off = o.labelOffset || { angle: -Math.PI / 4, dist: o.type === 'point' ? 14 : 7 };
   if (o.type !== 'point' || Math.abs(off.angle + Math.PI / 4) > 1e-9 || off.dist !== 14) return off;
   const r = resolve(o.id);
@@ -28903,7 +28967,7 @@ function measurementLabelObstacles(o, tex, model) {
     if (x.type === 'measure' || x.sourceType === 'measure') continue;
     const r = resolve(x.id);
     if (!r || r.kind === 'error') continue;
-    if (x.label && x.type !== 'text') {
+    if (x.id !== o.id && x.label && x.type !== 'text') {
       const at = labelPoint(r),
         off = measurementObjectLabelOffsetForModel(x, model),
         scale = tex ? (3 * 96) / 2.54 : state.view.scale,
@@ -28916,8 +28980,9 @@ function measurementLabelObstacles(o, tex, model) {
         ),
         font = 12,
         text = String(x.label),
-        w = (text.length * font * 0.58 + 12) / scale,
-        h = (font * 1.35) / scale;
+        metrics = ordinaryActualLabelMetrics(x, tex),
+        w = metrics ? metrics.width / scale : (text.length * font * 0.58 + 12) / scale,
+        h = metrics ? metrics.height / scale : (font * 1.35) / scale;
       boxes.push({
         x0: point.x,
         x1: point.x + w,
@@ -29006,7 +29071,8 @@ function measurementCandidateScreenBox(o, d, diskPoint, model, anchor, tex = fal
     gap = anchor === 'east' ? -6 : 6;
   if (tex) return { x0: box.x0 + gap, x1: box.x1 + gap, y0: box.y0 - 6, y1: box.y1 - 6 };
   const point = placementScreenPoint(diskPoint, model),
-    height = (annotationPaint(o).labelSize || 12) * 1.35,
+    actual = measurementActualLabelMetrics(o, d, false),
+    height = actual ? actual.height : (annotationPaint(o).labelSize || 12) * 1.35,
     bottom = point.y - 6 + (anchor === 'east' ? height / 2 : 0);
   return {
     x0: box.x0 + gap,
@@ -29015,7 +29081,7 @@ function measurementCandidateScreenBox(o, d, diskPoint, model, anchor, tex = fal
     y1: bottom,
   };
 }
-function measurementAngleDistanceToMark(o, d, model, point) {
+function measurementAngleDistanceToMark(o, d, model, point, box = null) {
   const paths = angleDecorationPaths(
     d,
     annotationPaint(o).marks,
@@ -29026,7 +29092,12 @@ function measurementAngleDistanceToMark(o, d, model, point) {
   for (const path of paths) {
     const screen = path.map((z) => placementScreenPoint(z, model));
     for (let i = 1; i < screen.length; i++)
-      distance = Math.min(distance, segmentDistance(point, screen[i - 1], screen[i]));
+      distance = Math.min(
+        distance,
+        box
+          ? GTRIDiagram.boxSegmentDistance(box, screen[i - 1], screen[i])
+          : segmentDistance(point, screen[i - 1], screen[i])
+      );
   }
   return distance;
 }
@@ -29041,6 +29112,18 @@ function measurementLengthPolygons(o, d) {
         const next = x.parents[(i + 1) % x.parents.length];
         return (id === pair[0] && next === pair[1]) || (id === pair[1] && next === pair[0]);
       })
+  );
+}
+function measurementAnglePolygon(o) {
+  if (o.polygonId) return objectById(o.polygonId);
+  if (o.parents.length !== 3) return null;
+  return (
+    state.objects.find(
+      (x) =>
+        x.type === 'polygon' &&
+        x.parents.length === 3 &&
+        o.parents.every((id) => x.parents.includes(id))
+    ) || null
   );
 }
 function measurementAngleSectorContains(o, d, z) {
@@ -29072,8 +29155,7 @@ function measurementAngleSectorContains(o, d, z) {
   const turn = turnAngle(Math.atan2(p.y, p.x) - a0);
   return turn <= delta + 1e-9;
 }
-function measurementAngleSideCorrect(o, d, centre, model) {
-  if (!measurementAngleSectorContains(o, d, fromScreen(centre))) return false;
+function measurementAngleSideCorrect(o, d, centre, model, attachment = centre) {
   const at = placementScreenPoint(d.at, model),
     radius = Math.hypot(centre.x - at.x, centre.y - at.y);
   let markRadius = 0;
@@ -29087,7 +29169,16 @@ function measurementAngleSideCorrect(o, d, centre, model) {
       const q = placementScreenPoint(z, model);
       markRadius = Math.max(markRadius, Math.hypot(q.x - at.x, q.y - at.y));
     }
-  return radius > markRadius + 1e-9;
+  if (measurementAngleSectorContains(o, d, fromScreen(centre))) return radius > markRadius + 1e-9;
+  const polygon = measurementAnglePolygon(o);
+  if (!polygon || radius <= markRadius + 1e-9) return false;
+  const outline = polygonGeodesicOutline(resolve(polygon.id).points, 'disk').map((z) =>
+    placementScreenPoint(z, model)
+  );
+  if (pointInDrawnPolygon(centre, outline)) return false;
+  const outward = H.scale(measurementLabelFrame(o, d, true).u, -1),
+    p = H.sub(fromScreen(attachment), d.at);
+  return H.abs(p) > 1e-12 && H.dot(H.unit(p), outward) >= Math.cos(0.2);
 }
 function measurementCandidateAdmissibility(o, d, candidate, model) {
   const point = placementScreenPoint(candidate.diskPoint, model),
@@ -29100,9 +29191,9 @@ function measurementCandidateAdmissibility(o, d, candidate, model) {
     insideObject = true,
     correctSide = true;
   if (candidate.kind === 'angle') {
-    distancePx = measurementAngleDistanceToMark(o, d, model, point);
+    distancePx = measurementAngleDistanceToMark(o, d, model, point, box);
     insideObject = distancePx <= 26.5;
-    correctSide = measurementAngleSideCorrect(o, d, centre, model);
+    correctSide = measurementAngleSideCorrect(o, d, centre, model, point);
   } else if (candidate.kind === 'area') {
     const outline = polygonGeodesicOutline(d.points, 'disk').map((z) =>
       placementScreenPoint(z, model)
@@ -29171,11 +29262,8 @@ function measurementPlacementReport(o, d, model) {
   };
   return measurementCandidateAdmissibility(o, d, candidate, model);
 }
-function chooseMeasurementPlacement(o, d, tex) {
-  const model = state.view.model,
-    obstacles = measurementScreenObstacles(o, tex, model),
-    paperObstacles = measurementScreenObstacles(o, true, model),
-    candidates = [],
+function measurementPlacementCandidates(o, d) {
+  const candidates = [],
     add = (kind, point, data) => {
       if (!point || ![point.x, point.y].every(Number.isFinite)) return;
       candidates.push({ kind, diskPoint: point, data: { kind, ...data } });
@@ -29189,9 +29277,10 @@ function chooseMeasurementPlacement(o, d, tex) {
             0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5, 0.6, -0.6, 0.7, -0.7, 0.8,
             -0.8, 0.9, -0.9, 1, -1,
           ];
-    for (const turnFraction of turnFractions) {
-      const turn = (turnFraction * d.value) / 2,
-        direction = H.rot(f.u, turn);
+    const turns = turnFractions.map((fraction) => (fraction * d.value) / 2);
+    if (measurementAnglePolygon(o)) turns.push(Math.PI);
+    for (const turn of turns) {
+      const direction = H.rot(f.u, turn);
       for (let radius = 0.04; radius <= 0.500001; radius += 0.01)
         for (const anchor of ['west', 'east'])
           add('angle', H.add(d.at, H.scale(direction, radius)), {
@@ -29202,9 +29291,11 @@ function chooseMeasurementPlacement(o, d, tex) {
           });
     }
   } else if (d.kind === 'area') {
-    for (const radius of [0, 0.03, 0.06, 0.1, 0.16, 0.24, 0.32, 0.4])
-      for (let k = 0; k < 16; k++) {
-        const angle = (k * Math.PI) / 8,
+    for (const radius of [
+      0, 0.03, 0.05, 0.06, 0.08, 0.1, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36, 0.4, 0.48,
+    ])
+      for (let k = 0; k < 64; k++) {
+        const angle = (k * Math.PI) / 32,
           dx = radius * Math.cos(angle),
           dy = radius * Math.sin(angle);
         for (const anchor of ['west', 'east'])
@@ -29214,7 +29305,7 @@ function chooseMeasurementPlacement(o, d, tex) {
     for (const fraction of [0.3, 0.4, 0.5, 0.6, 0.7]) {
       const frame = measurementLengthPlacementFrame(d, fraction);
       if (!frame) continue;
-      for (const offset of [0.02, 0.035, 0.05, 0.07, 0.1, 0.14])
+      for (const offset of [0.02, 0.035, 0.05, 0.07, 0.1, 0.14, 0.18, 0.22])
         for (const side of [1, -1])
           for (const anchor of ['west', 'east'])
             add('length', H.add(frame.point, H.scale(frame.v, side * offset)), {
@@ -29225,6 +29316,13 @@ function chooseMeasurementPlacement(o, d, tex) {
             });
     }
   }
+  return candidates;
+}
+function chooseMeasurementPlacement(o, d, tex) {
+  const model = state.view.model,
+    obstacles = measurementScreenObstacles(o, tex, model),
+    paperObstacles = measurementScreenObstacles(o, true, model),
+    candidates = measurementPlacementCandidates(o, d);
   let best = null;
   for (const candidate of candidates) {
     const report = measurementCandidateAdmissibility(o, d, candidate, model);
@@ -29245,7 +29343,7 @@ function chooseMeasurementPlacement(o, d, tex) {
         d
       ),
       score = screenScore + paperScore;
-    if (!best || pathScore < best.pathScore || (pathScore === best.pathScore && score < best.score))
+    if (!best || score < best.score || (score === best.score && pathScore < best.pathScore))
       best = { data: candidate.data, score, pathScore };
     if (!score) break;
   }
@@ -29257,6 +29355,24 @@ function chooseMeasurementPlacement(o, d, tex) {
       }
     : null;
 }
+function measurementTikZLabelBox(o, d, diskPoint, model, anchor) {
+  const box = measurementCandidateBox(o, d, placementChartPoint(diskPoint, model), true, anchor),
+    shift = (1.864 * 96) / (72.27 * state.view.scale),
+    angle = (anchor === 'east' ? 135 : 45) * (Math.PI / 180),
+    dx = Math.cos(angle) * shift,
+    dy = Math.sin(angle) * shift;
+  return { x0: box.x0 + dx, x1: box.x1 + dx, y0: box.y0 + dy, y1: box.y1 + dy };
+}
+function measurementPlacementSignature(o, d) {
+  return JSON.stringify({
+    text: measurementCustomLabel(o, d)?.text || '',
+    value: d.value,
+    annotateName: !!o.annotateName,
+    labels: d.labels,
+    font: annotationPaint(o).labelSize || 12,
+  });
+}
+const measurementPlacementTextSignatures = new WeakMap();
 function assignMeasurementLabelPlacement(o) {
   if (!o || o.type !== 'measure' || o.gtriName || !o.show || o.labelOffset || o.labelPosition)
     return null;
@@ -29269,6 +29385,7 @@ function assignMeasurementLabelPlacement(o) {
       scores: { ...o.labelPlacement?.scores, ...placement.scores },
     };
   automaticMeasurementLabelHistory.set(o, o.labelPlacement);
+  measurementPlacementTextSignatures.set(o, measurementPlacementSignature(o, measureData(o)));
   return placement;
 }
 function measurementPlacementKindOrder(o) {
@@ -29308,14 +29425,19 @@ function refreshAutomaticMeasurementLabels() {
         !o.labelPlacement
       )
         continue;
+      const d = measureData(o),
+        signature = measurementPlacementSignature(o, d),
+        textChanged =
+          measurementPlacementTextSignatures.has(o) &&
+          measurementPlacementTextSignatures.get(o) !== signature;
       if (
+        !textChanged &&
         o.labelPlacement.models?.[state.view.model] &&
         (measurementPlacementRefined.get(o)?.[state.view.model] || 0) >= 3
       )
         continue;
-      const d = measureData(o),
-        report = measurementPlacementReport(o, d, state.view.model);
-      let improvement = !report?.admissible;
+      const report = measurementPlacementReport(o, d, state.view.model);
+      let improvement = textChanged || !report?.admissible;
       if (report?.admissible) {
         const pathScore = measurementCandidatePathScore(
             report.box,
@@ -29345,8 +29467,8 @@ function refreshAutomaticMeasurementLabels() {
           const candidate = chooseMeasurementPlacement(o, d, false);
           improvement =
             candidate &&
-            (candidate.pathScore < pathScore ||
-              (candidate.pathScore === pathScore && candidate.scores[state.view.model] < score));
+            (candidate.scores[state.view.model] < score ||
+              (candidate.scores[state.view.model] === score && candidate.pathScore < pathScore));
         }
       }
       if (improvement) {
@@ -29358,6 +29480,7 @@ function refreshAutomaticMeasurementLabels() {
         ...measurementPlacementRefined.get(o),
         [state.view.model]: (measurementPlacementRefined.get(o)?.[state.view.model] || 0) + 1,
       });
+      measurementPlacementTextSignatures.set(o, signature);
     }
 }
 function tidyMeasurementLabels() {
@@ -29377,6 +29500,308 @@ function tidyMeasurementLabels() {
   for (const o of targets) assignMeasurementLabelPlacement(o);
   commit(before);
   schedule();
+}
+// Export-only measurement and ordinary-object label placement at paper scale.
+function measurementExportOverlapCount(targets) {
+  const rows = targets.map((o) => {
+    if (o.type !== 'measure') {
+      const off = measurementObjectLabelOffsetForModel(o, state.view.model),
+        base = labelPoint(worldResult(resolve(o.id))),
+        point = H.add(
+          base,
+          H.C(
+            (Math.cos(off.angle) * off.dist) / state.view.scale,
+            (-Math.sin(off.angle) * off.dist) / state.view.scale
+          )
+        ),
+        anchor = Math.cos(off.angle) > 0.35 ? 'west' : Math.cos(off.angle) < -0.35 ? 'east' : null;
+      return ordinaryLabelChartBox(o, point, true, anchor);
+    }
+    const d = measureData(o),
+      placement = measurementPlacementForModel(o);
+    return measurementTikZLabelBox(
+      o,
+      d,
+      measurementPlacementPoint(o, d),
+      state.view.model,
+      placement.anchor
+    );
+  });
+  let overlaps = 0;
+  for (let i = 0; i < rows.length; i++)
+    for (let j = i + 1; j < rows.length; j++)
+      if (measurementBoxesMeet(rows[i], rows[j])) overlaps++;
+  return overlaps;
+}
+function optimizeMeasurementTikZPlacements(targets) {
+  const model = state.view.model,
+    ids = targets.map((o) => o.id),
+    lists = new Map();
+  for (const o of targets) {
+    if (o.type !== 'measure') {
+      const r = worldResult(resolve(o.id)),
+        base = labelPoint(r),
+        current = objectLabelOffset(o),
+        obstacles = measurementScreenObstacles(o, false, model),
+        paper = measurementScreenObstacles(o, true, model),
+        rows = [];
+      for (const angle of [
+        current.angle,
+        ...Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8),
+      ]) {
+        for (const dist of [current.dist, 7, 10, 14, 18, 24, 32, 40, 48]) {
+          const point = H.add(
+              base,
+              H.C(
+                (Math.cos(angle) * dist) / state.view.scale,
+                (-Math.sin(angle) * dist) / state.view.scale
+              )
+            ),
+            anchor = Math.cos(angle) > 0.35 ? 'west' : Math.cos(angle) < -0.35 ? 'east' : null,
+            box = placementScreenBox(ordinaryLabelChartBox(o, point, false, anchor)),
+            pathScore = measurementCandidatePathScore(box, obstacles),
+            score =
+              measurementCandidateScore(box, obstacles, o, null) +
+              measurementCandidateScore(
+                placementScreenBox(ordinaryLabelChartBox(o, point, true, anchor)),
+                paper,
+                o,
+                null
+              );
+          rows.push({
+            data: { ordinary: true, angle, dist },
+            box,
+            tikzBox: ordinaryLabelChartBox(o, point, true, anchor),
+            pathScore,
+            score,
+          });
+        }
+      }
+      rows.sort((a, b) => a.pathScore - b.pathScore || a.score - b.score);
+      if (!rows.length) return false;
+      lists.set(o.id, rows);
+      continue;
+    }
+    const d = measureData(o),
+      obstacles = measurementScreenObstacles(o, false, model),
+      paper = measurementScreenObstacles(o, true, model),
+      rows = [];
+    for (const candidate of measurementPlacementCandidates(o, d)) {
+      const report = measurementCandidateAdmissibility(o, d, candidate, model);
+      if (!report.admissible) continue;
+      const pathScore = measurementCandidatePathScore(report.box, obstacles),
+        score =
+          measurementCandidateScore(report.box, obstacles, o, d) +
+          measurementCandidateScore(
+            measurementCandidateScreenBox(
+              o,
+              d,
+              candidate.diskPoint,
+              model,
+              candidate.data.anchor,
+              true
+            ),
+            paper,
+            o,
+            d
+          );
+      rows.push({
+        data: candidate.data,
+        box: report.box,
+        tikzBox: measurementTikZLabelBox(o, d, candidate.diskPoint, model, candidate.data.anchor),
+        pathScore,
+        score,
+      });
+    }
+    rows.sort((a, b) => a.pathScore - b.pathScore || a.score - b.score);
+    if (!rows.length) return false;
+    lists.set(o.id, rows);
+  }
+  function evaluate(assignment) {
+    let overlaps = 0,
+      paths = 0,
+      score = 0;
+    for (const id of ids) {
+      const row = lists.get(id)[assignment.get(id)];
+      paths += row.pathScore;
+      score += row.score;
+    }
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = lists.get(ids[i])[assignment.get(ids[i])].tikzBox,
+          b = lists.get(ids[j])[assignment.get(ids[j])].tikzBox;
+        if (measurementBoxesMeet(a, b)) overlaps++;
+      }
+    return { overlaps, paths, score, total: overlaps * 100000 + paths * 100 + score };
+  }
+  const initial = new Map(ids.map((id) => [id, 0]));
+  let best = initial,
+    bestScore = evaluate(initial),
+    seed = 155;
+  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+  for (let restart = 0; restart < 100 && bestScore.overlaps; restart++) {
+    const current = new Map(ids.map((id) => [id, Math.floor(random() * lists.get(id).length)]));
+    let currentScore = evaluate(current);
+    for (let step = 0; step < 40000 && currentScore.overlaps; step++) {
+      const id = ids[Math.floor(random() * ids.length)],
+        previous = current.get(id);
+      current.set(id, Math.floor(random() * lists.get(id).length));
+      const next = evaluate(current);
+      if (next.total <= currentScore.total || random() < 0.0005) {
+        currentScore = next;
+        if (next.total < bestScore.total) {
+          best = new Map(current);
+          bestScore = next;
+        }
+      } else current.set(id, previous);
+    }
+  }
+  for (const o of targets) {
+    const row = lists.get(o.id)[best.get(o.id)];
+    if (row.data.ordinary)
+      ordinaryExportLabelOffsets.set(o, { angle: row.data.angle, dist: row.data.dist });
+    else measurementExportPlacements.set(o, { ...row.data, models: { [model]: row.data } });
+  }
+  return bestScore.overlaps === 0;
+}
+let ordinaryExportLabelOffsets = new WeakMap();
+function ordinaryLabelChartBox(o, point, tex, anchor) {
+  const metrics = ordinaryActualLabelMetrics(o, tex),
+    scale = tex ? (3 * 96) / 2.54 : state.view.scale,
+    font = 12 * (tex ? 10 / 9 : 1),
+    width = metrics ? metrics.width / scale : (String(o.label).length * font * 0.58 + 12) / scale,
+    height = metrics ? metrics.height / scale : (font * 1.35) / scale,
+    box = {
+      x0: point.x,
+      x1: point.x + width,
+      y0: point.y - height,
+      y1: point.y + (font * 0.25) / scale,
+    };
+  if (anchor === 'east') {
+    box.x0 -= width;
+    box.x1 -= width;
+  }
+  return box;
+}
+function chooseOrdinaryTikZLabelPlacement(o, r, tex) {
+  const base = labelPoint(r);
+  if (!base) return null;
+  const obstacles = measurementScreenObstacles(o, tex, state.view.model),
+    current = objectLabelOffset(o),
+    currentPoint = H.add(
+      base,
+      H.C(
+        (Math.cos(current.angle) * current.dist) / state.view.scale,
+        (-Math.sin(current.angle) * current.dist) / state.view.scale
+      )
+    ),
+    currentAnchor = current.angle > 0.35 ? 'west' : current.angle < -0.35 ? 'east' : null,
+    currentBox = placementScreenBox(ordinaryLabelChartBox(o, currentPoint, tex, currentAnchor)),
+    currentScore = measurementCandidateScore(currentBox, obstacles, o, null);
+  if (currentScore === 0) return current;
+  const candidates = [];
+  for (const angle of [current.angle, ...Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8)]) {
+    for (const dist of [current.dist, 7, 10, 14, 18, 24, 32, 40, 48]) {
+      const point = H.add(
+          base,
+          H.C(
+            (Math.cos(angle) * dist) / state.view.scale,
+            (-Math.sin(angle) * dist) / state.view.scale
+          )
+        ),
+        anchor = Math.cos(angle) > 0.35 ? 'west' : Math.cos(angle) < -0.35 ? 'east' : null,
+        box = placementScreenBox(ordinaryLabelChartBox(o, point, tex, anchor));
+      candidates.push({ angle, dist, score: measurementCandidateScore(box, obstacles, o, null) });
+    }
+  }
+  candidates.sort((a, b) => a.score - b.score || a.dist - b.dist);
+  return candidates[0] || null;
+}
+let measurementExportPlacementScale = null,
+  measurementExportPlacements = new WeakMap();
+function measurementTikZWidthCentimetres(text) {
+  const value = String(text || '').trim(),
+    relative = /^(\d+(?:\.\d+)?)\\{1,2}(?:line|text)width$/.exec(value);
+  if (relative) return (Number(relative[1]) * 345 * 2.54) / 72.27;
+  const match = /^(\d+(?:\.\d+)?)(cm|mm|pt|in)$/.exec(value);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return match[2] === 'cm'
+    ? n
+    : match[2] === 'mm'
+      ? n / 10
+      : match[2] === 'pt'
+        ? (n * 2.54) / 72.27
+        : n * 2.54;
+}
+function measurementTikZPlacementScale(options, items) {
+  if (options.size !== 'width') return (3 * 96) / 2.54;
+  const boundary = options.boundary !== false,
+    width = measurementTikZWidthCentimetres(options.width || '0.6\\\\textwidth'),
+    margin = measurementTikZWidthCentimetres(options.margin || '2mm'),
+    box = tikzExportContentBox(state.view.model, boundary, items),
+    span = box.x1 - box.x0;
+  if (width === null || margin === null || !(span > 0)) return null;
+  const hasOrbitalRing =
+      ['disk', 'klein'].includes(state.view.model) &&
+      boundary &&
+      items.some((item) => item.orbital),
+    usable = width - (boundary ? 0 : 2 * margin),
+    scale = usable / (span + (hasOrbitalRing ? 0.1 : 0));
+  return scale > 0 ? (scale * 96) / 2.54 : null;
+}
+function withMeasurementTikZPlacements(scale, makeItems) {
+  if (scale === null) return makeItems();
+  const previous = state.view.scale;
+  measurementExportPlacementScale = scale;
+  measurementExportPlacements = new WeakMap();
+  ordinaryExportLabelOffsets = new WeakMap();
+  try {
+    state.view.scale = scale;
+    const targets = state.objects
+      .filter(
+        (o) =>
+          o.type === 'measure' &&
+          !o.gtriName &&
+          o.show &&
+          o.visible &&
+          layerOK(o) &&
+          !o.labelOffset &&
+          !o.labelPosition &&
+          !o.labelPlacementPending
+      )
+      .sort((a, b) => {
+        const da = measureData(a),
+          db = measureData(b),
+          wa = measurementActualLabelMetrics(a, da, true)?.width || 0,
+          wb = measurementActualLabelMetrics(b, db, true)?.width || 0;
+        return wb - wa;
+      });
+    for (let pass = 0; pass < 3; pass++)
+      for (const o of targets) {
+        const placement = chooseMeasurementPlacement(o, measureData(o), true);
+        if (placement) measurementExportPlacements.set(o, placement.data);
+      }
+    const ordinaryTargets = state.objects.filter(
+      (o) =>
+        o.label &&
+        !['measure', 'text', 'gtri', 'isometry'].includes(o.type) &&
+        o.visible &&
+        layerOK(o)
+    );
+    for (let pass = 0; pass < 3; pass++)
+      for (const o of ordinaryTargets) {
+        const placement = chooseOrdinaryTikZLabelPlacement(o, worldResult(resolve(o.id)), true);
+        if (placement) ordinaryExportLabelOffsets.set(o, placement);
+      }
+    const jointTargets = [...targets, ...ordinaryTargets];
+    if (jointTargets.length > 3 && measurementExportOverlapCount(jointTargets) > 0)
+      optimizeMeasurementTikZPlacements(jointTargets);
+    return makeItems();
+  } finally {
+    state.view.scale = previous;
+    measurementExportPlacementScale = null;
+  }
 }
 function editObject(o, fn) {
   const b = snapshot();
@@ -35785,8 +36210,29 @@ function labelItemsFor(o, r, model) {
   if (!o.label || o.type === 'measure' || o.type === 'gtri' || o.type === 'isometry') return [];
   const lp = labelPoint(r);
   if (!lp) return [];
-  const off = objectLabelOffset(o),
-    styleName = o.style && o.style !== 'main' ? o.style : 'label';
+  const off =
+      measurementExportPlacementScale !== null && ordinaryExportLabelOffsets.has(o)
+        ? ordinaryExportLabelOffsets.get(o)
+        : objectLabelOffset(o),
+    styleName = o.style && o.style !== 'main' ? o.style : 'label',
+    shifted = H.add(
+      lp,
+      H.C(
+        (Math.cos(off.angle) * off.dist) / state.view.scale,
+        (-Math.sin(off.angle) * off.dist) / state.view.scale
+      )
+    ),
+    anchor = Math.cos(off.angle) > 0.35 ? 'west' : Math.cos(off.angle) < -0.35 ? 'east' : null,
+    box = ordinaryLabelChartBox(o, shifted, true, anchor),
+    labelBounds =
+      measurementExportPlacementScale !== null
+        ? [
+            { x: box.x0, y: box.y0 },
+            { x: box.x1, y: box.y0 },
+            { x: box.x1, y: box.y1 },
+            { x: box.x0, y: box.y1 },
+          ]
+        : undefined;
   return [
     {
       id: o.id + '-label',
@@ -35801,6 +36247,8 @@ function labelItemsFor(o, r, model) {
               ? H.band(lp)
               : H.uhp(lp),
       text: texLabelTikz(o.label),
+      labelBounds,
+      chartPoints: measurementExportPlacementScale !== null ? true : undefined,
       styleName,
       override: o.override ? { ...o.override } : undefined,
       style: styleName,
@@ -36420,6 +36868,7 @@ function annotationItems(o, model, tex) {
       align: o.gtriName ? 'center' : undefined,
       centreLabel: !!o.gtriName,
       preciseCoordinates: !!o.gtriName,
+      chartPoints: measurementExportPlacementScale !== null && !o.gtriName ? true : undefined,
       labelBounds: gtriBox
         ? (() => {
             const px = 0,
@@ -37072,7 +37521,10 @@ function tikzOptions() {
   return options;
 }
 function makeTikZSources(options) {
-  return tikzExportSources(exportItems(), state.view.model, state.styles, {
+  const initialItems = exportItems(),
+    scale = measurementTikZPlacementScale(options, initialItems),
+    items = withMeasurementTikZPlacements(scale, () => exportItems());
+  return tikzExportSources(items, state.view.model, state.styles, {
     ...options,
     latex: currentLatex(),
   });

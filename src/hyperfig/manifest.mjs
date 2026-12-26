@@ -398,6 +398,11 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
+    id: 'tikz-label-placement',
+    path: 'src/hyperfig/app/29g-tikz-label-placement.js',
+    syntax: 'javascript',
+  },
+  {
     id: 'text-inline-edit',
     path: 'src/hyperfig/app/29e-text-inline-edit.js',
     syntax: 'javascript',

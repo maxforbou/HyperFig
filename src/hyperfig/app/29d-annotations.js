@@ -379,6 +379,56 @@ function measurementLabelOffsetFromPoint(o, d, p) {
     q = H.sub(p, f.origin);
   return { x: H.dot(q, f.u), y: H.dot(q, f.v) };
 }
+const measurementLabelMetricsCache = new Map();
+function measurementLabelTexForBox(o, d) {
+  const custom = measurementCustomLabel(o, d);
+  if (custom) return custom.tex;
+  const labels = annotationLabelsForMeasurement(o),
+    name = o.annotateName && labels ? texMeasurementName(d.kind, labels) + ' = ' : '',
+    value =
+      d.kind === 'angle'
+        ? annotationText(
+            null,
+            d.kind,
+            d.value,
+            state.decimals,
+            null,
+            state.angleUnit,
+            labelDisplay(o)
+          ).body
+        : labelDisplay(o) === 'exact'
+          ? exactTex(d.value, state.decimals)
+          : Number(d.value).toFixed(state.decimals);
+  return tlabel(name, value);
+}
+function actualKatexLabelMetrics(source, font) {
+  if (typeof document === 'undefined') return null;
+  const key = source + '|' + font;
+  if (measurementLabelMetricsCache.has(key)) return measurementLabelMetricsCache.get(key);
+  const layer = $('labelLayer');
+  if (!layer) return null;
+  const div = document.createElement('div');
+  div.className = 'tex-overlay';
+  div.style.fontSize = font + 'px';
+  div.style.visibility = 'hidden';
+  applyKatex(div, { tex: source, color: '#000000' });
+  layer.appendChild(div);
+  const rect = div.getBoundingClientRect(),
+    metrics = { width: rect.width + 4, height: rect.height + 2 };
+  div.remove();
+  measurementLabelMetricsCache.set(key, metrics);
+  return metrics;
+}
+function measurementActualLabelMetrics(o, d, tex) {
+  if (o.type !== 'measure' || o.gtriName) return null;
+  return actualKatexLabelMetrics(
+    measurementLabelTexForBox(o, d),
+    (annotationPaint(o).labelSize || 12) * (tex ? 10 / 9 : 1)
+  );
+}
+function ordinaryActualLabelMetrics(o, tex) {
+  return actualKatexLabelMetrics(texLabelTikz(o.label), 12 * (tex ? 10 / 9 : 1));
+}
 function estimatedLabelBox(o, d, p, tex, extra = 0) {
   const custom = measurementCustomLabel(o, d),
     labels = annotationLabelsForMeasurement(o),
@@ -398,8 +448,9 @@ function estimatedLabelBox(o, d, p, tex, extra = 0) {
     font =
       o.style === 'measurement' || o.type === 'measure' ? annotationPaint(o).labelSize || 12 : 12,
     scale = tex ? (3 * 96) / 2.54 : state.view.scale,
-    w = (String(text).length * font * 0.38 + 4) / scale,
-    h = (font * 1.35) / scale;
+    actual = measurementActualLabelMetrics(o, d, tex),
+    w = actual ? actual.width / scale : (String(text).length * font * 0.38 + 4) / scale,
+    h = actual ? actual.height / scale : (font * 1.35) / scale;
   return {
     x0: p.x - extra,
     x1: p.x + w + extra,

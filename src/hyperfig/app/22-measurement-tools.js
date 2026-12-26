@@ -126,10 +126,11 @@ function measureClick(ev) {
   // A measurement value is draggable in Select mode, but it is not itself measurable.
   // If it covers a defining point, Measure must still be able to choose that point.
   if (objectById(picked.id)?.type === 'measure') {
-    const pointId = pickCandidatesAtScreenPoint(picked.p).find(
-      (id) => objectById(id)?.type === 'point'
-    );
+    const candidates = pickCandidatesAtScreenPoint(picked.p),
+      pointId = candidates.find((id) => objectById(id)?.type === 'point'),
+      curveId = candidates.find((id) => objectById(id)?.type !== 'measure' && resolve(id)?.geo);
     if (pointId) picked.id = pointId;
+    else if (curveId) picked.id = curveId;
   }
   const id = picked.id;
   const o = objectById(id);

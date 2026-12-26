@@ -484,7 +484,10 @@ function tikzOptions() {
   return options;
 }
 function makeTikZSources(options) {
-  return tikzExportSources(exportItems(), state.view.model, state.styles, {
+  const initialItems = exportItems(),
+    scale = measurementTikZPlacementScale(options, initialItems),
+    items = withMeasurementTikZPlacements(scale, () => exportItems());
+  return tikzExportSources(items, state.view.model, state.styles, {
     ...options,
     latex: currentLatex(),
   });

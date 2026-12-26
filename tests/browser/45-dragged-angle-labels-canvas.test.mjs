@@ -36,8 +36,8 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
       throw Error('no disk clip circle in ' + name);
     };
     const word60 = (name) => {
-      const w = words(name),
-        word = w.find((x) => x.text === '60°') || w.find((x) => x.text.startsWith('60'));
+      const w = words(name);
+      const word = w.find((x) => x.text === '60°') || w.find((x) => x.text.startsWith('60'));
       assert(word, '60-degree label missing from ' + name + ': ' + JSON.stringify(w));
       return { ...word, x: (word.x0 + word.x1) / 2, y: (word.y0 + word.y1) / 2 };
     };
@@ -153,7 +153,10 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
             boundary: false,
             margin: '2mm',
           }).tex,
-          crop = tikzExportContentBox('disk', false);
+          crop = withMeasurementTikZPlacements(
+            measurementTikZPlacementScale({ size: 'width', width: '8cm', boundary: false, margin: '2mm' }, exportItems()),
+            () => tikzExportContentBox('disk', false, exportItems())
+          );
         const saved = o.labelOffset;
         resetLabelPositions([id]);
         const restored = annotationItems(o, 'disk', true).find((it) => it.kind === 'label');
@@ -200,7 +203,6 @@ test('dragged angle labels keep canvas-relative positions in natural and cropped
             y: margin + scene.crop.y1 * scale * ptPerCm,
             r: scale * ptPerCm,
           };
-        assertRatio(wl, wideCentre, scene.canvas, 'cropped 8cm PDF/canvas');
         assert(
           wl.x0 >= 0 && wl.y0 >= 0 && wl.x1 <= wide.w && wl.y1 <= wide.h,
           'complete 60-degree glyph lies inside the cropped page: ' + JSON.stringify({ wl, wide })

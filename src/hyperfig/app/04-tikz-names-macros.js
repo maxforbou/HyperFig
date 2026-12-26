@@ -438,37 +438,43 @@ const TIKZ_MACROS = {
   hypLabel: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabel}[4][]{%
-  \node[hypLabelStyle,anchor=west,#1] at (#2,#3) {#4};
+  \node[hypLabelStyle,fill=none,anchor=west,#1,draw=none] at (#2,#3) {#4};
 }`,
   },
   hypLabelA: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelA}[5][]{%
-  \node[hypLabelStyle,anchor=#4,#1] at (#2,#3) {#5};
+  \node[hypLabelStyle,fill=none,anchor=#4,#1,draw=none] at (#2,#3) {#5};
 }`,
   },
   hypLabelD: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelD}[7][]{%
-  \node[hypLabelStyle,anchor=#4,#1,inner sep=1pt,shift={(#6:{(#7)})}] at (#2,#3) {#5};
+  \node[
+  hypLabelStyle,fill=none,anchor=#4,#1,draw=none,
+  inner sep=1pt,shift={(#6:{#7})}
+] at (#2,#3) {#5};
 }`,
   },
   hypLabelAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelAt}[3][]{%
-  \node[hypLabelStyle,anchor=west,#1] at (#2) {#3};
+  \node[hypLabelStyle,fill=none,anchor=west,#1,draw=none] at (#2) {#3};
 }`,
   },
   hypLabelAAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelAAt}[4][]{%
-  \node[hypLabelStyle,anchor=#3,#1] at (#2) {#4};
+  \node[hypLabelStyle,fill=none,anchor=#3,#1,draw=none] at (#2) {#4};
 }`,
   },
   hypLabelDAt: {
     styleMacros: ['hypLabelStyle'],
     text: String.raw`\newcommand{\hypLabelDAt}[6][]{%
-  \node[hypLabelStyle,anchor=#3,#1,inner sep=1pt,shift={(#5:{(#6)})}] at (#2) {#4};
+  \node[
+  hypLabelStyle,fill=none,anchor=#3,#1,draw=none,
+  inner sep=1pt,shift={(#5:{#6})}
+] at (#2) {#4};
 }`,
   },
 };

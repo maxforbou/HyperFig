@@ -475,7 +475,7 @@ test('154d.1 labels stay on the correct side with 154c residuals reported', asyn
   }
 });
 
-test('154.2 dragging keeps placements, Tidy preserves a dragged label and undo restores', async () => {
+test('154.2 dragging recomputes values, Tidy preserves a dragged label and undo restores', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   await installRightTriangle(page);
   try {
@@ -505,9 +505,9 @@ test('154.2 dragging keeps placements, Tidy preserves a dragged label and undo r
     await page.mouse.up();
     await waitForInteraction(page);
     assert(
-      JSON.stringify(await page.evaluate(() => state.objects.filter((o) => o.type === 'measure').map((o) => o.labelPlacement))) ===
+      JSON.stringify(await page.evaluate(() => state.objects.filter((o) => o.type === 'measure').map((o) => o.labelPlacement))) !==
         JSON.stringify(before.placements),
-      'dragging A does not reshuffle stored candidates'
+      'dragging A recomputes labels whose values changed'
     );
     const first = await page.evaluate(() => state.objects.find((o) => o.type === 'measure').id);
     await settleView(page);

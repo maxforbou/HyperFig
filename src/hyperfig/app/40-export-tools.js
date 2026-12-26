@@ -2,8 +2,29 @@ function labelItemsFor(o, r, model) {
   if (!o.label || o.type === 'measure' || o.type === 'gtri' || o.type === 'isometry') return [];
   const lp = labelPoint(r);
   if (!lp) return [];
-  const off = objectLabelOffset(o),
-    styleName = o.style && o.style !== 'main' ? o.style : 'label';
+  const off =
+      measurementExportPlacementScale !== null && ordinaryExportLabelOffsets.has(o)
+        ? ordinaryExportLabelOffsets.get(o)
+        : objectLabelOffset(o),
+    styleName = o.style && o.style !== 'main' ? o.style : 'label',
+    shifted = H.add(
+      lp,
+      H.C(
+        (Math.cos(off.angle) * off.dist) / state.view.scale,
+        (-Math.sin(off.angle) * off.dist) / state.view.scale
+      )
+    ),
+    anchor = Math.cos(off.angle) > 0.35 ? 'west' : Math.cos(off.angle) < -0.35 ? 'east' : null,
+    box = ordinaryLabelChartBox(o, shifted, true, anchor),
+    labelBounds =
+      measurementExportPlacementScale !== null
+        ? [
+            { x: box.x0, y: box.y0 },
+            { x: box.x1, y: box.y0 },
+            { x: box.x1, y: box.y1 },
+            { x: box.x0, y: box.y1 },
+          ]
+        : undefined;
   return [
     {
       id: o.id + '-label',
@@ -18,6 +39,8 @@ function labelItemsFor(o, r, model) {
               ? H.band(lp)
               : H.uhp(lp),
       text: texLabelTikz(o.label),
+      labelBounds,
+      chartPoints: measurementExportPlacementScale !== null ? true : undefined,
       styleName,
       override: o.override ? { ...o.override } : undefined,
       style: styleName,

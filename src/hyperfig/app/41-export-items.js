@@ -394,6 +394,7 @@ function annotationItems(o, model, tex) {
       align: o.gtriName ? 'center' : undefined,
       centreLabel: !!o.gtriName,
       preciseCoordinates: !!o.gtriName,
+      chartPoints: measurementExportPlacementScale !== null && !o.gtriName ? true : undefined,
       labelBounds: gtriBox
         ? (() => {
             const px = 0,

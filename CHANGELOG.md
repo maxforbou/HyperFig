@@ -24,6 +24,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- TikZ label nodes never inherit a stroke or fill from an object style. Automatic measurement and ordinary object labels are recomputed at export scale with actual KaTeX boxes, while dragged labels keep their positions. Long polygon-angle labels use their own vertex and, when needed, the outward bisector.
 - Measurement labels keep their centres on the meaningful side: inside an angle sector beyond its mark, inside a polygon for area, and outside a polygon for its side lengths. Correct side takes priority over clearance; any remaining contacts are reported.
 - Automatic area and angle measurement labels keep clear of their own polygon sides, angle sides and angle marks. Length and distance labels keep a small gap from their measured segment and avoid other drawn curves.
 - HyperTrig angle labels move along their bisectors until their boxes clear both adjacent sides, including right angles. Measurement labels no longer block choosing an underlying point with Measure. The half-plane reflex label no longer overlaps its vertex label.
