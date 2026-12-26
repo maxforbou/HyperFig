@@ -12,7 +12,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Changed
 
-- New ordinary measurement labels use stored, object-relative placements chosen against geometry and other labels in all four models. Placements follow later edits and arc-radius changes, and old scenes without them keep their previous anchors.
+- New ordinary measurement labels use stored, object-relative placements chosen against geometry and other labels in all four models. Placements follow later edits and arc-radius changes, and old scenes without them keep their previous anchors. In crowded scenes, the best available candidate can still overlap and remains draggable.
 - Pasted and duplicated points, including points in groups, receive the next free letters instead of copying source labels. Exact quantity remains available after a construction.
 - The ordinary SVG background control is now labelled “SVG background” to distinguish it from PNG export's separate background choice.
 
