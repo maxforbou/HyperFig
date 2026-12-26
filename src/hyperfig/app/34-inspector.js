@@ -375,6 +375,7 @@ function updateInspector() {
       if (o.staticPoint) o.staticPoint = H.C(x, y);
       commit(b);
       updateInspector();
+      restoreReadout();
     };
     exactField(root, 'x (disk formula)', o.x, (v) => replaceCoordinate('x', v));
     exactField(root, 'y (disk formula)', o.y, (v) => replaceCoordinate('y', v));

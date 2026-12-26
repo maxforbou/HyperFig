@@ -630,7 +630,10 @@ test("point validation, tool quantities, gluing and inverse labels", async () =>
       .filter({ hasText: 'y (disk formula)' })
       .locator('input');
     await yField.fill('0.25');
-    await yField.evaluate((input) => input.blur());
+    await yField.evaluate((input) => {
+      input.value = '0.25';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await page.waitForFunction(
       () => Math.abs(val(objectById(window.__round146Point).y) - 0.25) < 1e-12
     );
