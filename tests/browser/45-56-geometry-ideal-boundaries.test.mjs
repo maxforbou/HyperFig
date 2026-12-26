@@ -269,15 +269,22 @@ test("geometry: ideal boundaries, reused vertices, stable diameters, valid const
             };
           },
           a = rect(m1.id),
-          b = rect(m2.id);
+          b = rect(m2.id),
+          label1 = annotationItems(m1, 'disk', true).at(-1),
+          label2 = annotationItems(m2, 'disk', true).at(-1);
         return {
           overlap: a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0,
-          p1: annotationItems(m1, 'disk', true).at(-1).point,
-          p2: annotationItems(m2, 'disk', true).at(-1).point,
+          p1: label1.point,
+          p2: label2.point,
+          anchor1: label1.anchor,
+          anchor2: label2.anchor,
         };
       });
       assert(
-        !collisions.overlap && collisions.p1.x !== collisions.p2.x,
+        !collisions.overlap &&
+          (collisions.p1.x !== collisions.p2.x ||
+            collisions.p1.y !== collisions.p2.y ||
+            collisions.anchor1 !== collisions.anchor2),
         'later default annotation labels avoid identical measured-value boxes in canvas and export: ' +
           JSON.stringify(collisions)
       );

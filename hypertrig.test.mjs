@@ -4131,9 +4131,15 @@ if (pwPath)
                 ku,
                 tex: displayFigureTex(f, k),
                 point: angleLabelPoint(f, k, 'poincare'),
-                paperPoint: angleLabelPoint(f, k, 'poincare', 0.0625),
+                paperPoint: angleLabelPoint(f, k, 'poincare', 0.0625, {
+                  scale: 151.1811,
+                  fontSize: 10.6667,
+                }),
                 kleinPoint: angleLabelPoint(f, k, 'klein'),
-                kleinPaperPoint: angleLabelPoint(f, k, 'klein', 0.0625),
+                kleinPaperPoint: angleLabelPoint(f, k, 'klein', 0.0625, {
+                  scale: 105.8815,
+                  fontSize: 10.6667,
+                }),
               });
             }
           return {
@@ -4146,43 +4152,37 @@ if (pwPath)
         });
         assert.equal(report.rows.length, cfg.pattern === 'III' ? 3 : 2);
         for (const [rowIndex, row] of report.rows.entries()) {
-          const expected = (radius) => ({
-            x: row.at.x + radius * row.u.x,
-            y: row.at.y + radius * row.u.y,
-          });
-          for (const [actual, radius] of [
-            [row.point, 0.16],
-            [row.paperPoint, 0.1225],
-          ]) {
-            const want = expected(radius);
+          const check = (actual, at, u, arcRadius, label) => {
+            const radius = Math.hypot(actual.x - at.x, actual.y - at.y);
             assert(
-              Math.hypot(actual.x - want.x, actual.y - want.y) < 1e-12,
-              `${cfg.pattern} angle ${row.k} fixed bisector offset`
+              radius >= arcRadius + 0.06 - 1e-12 && radius <= arcRadius + 2.06 + 1e-12,
+              `${cfg.pattern} ${label} bounded clearance radius`
             );
-          }
-          const paper = expected(0.1225);
+            const expected = { x: at.x + radius * u.x, y: at.y + radius * u.y };
+            assert(
+              Math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-12,
+              `${cfg.pattern} ${label} follows the bisector`
+            );
+          };
+          for (const [actual, arcRadius] of [
+            [row.point, 0.1],
+            [row.paperPoint, 0.0625],
+          ])
+            check(actual, row.at, row.u, arcRadius, `angle ${row.k}`);
+          const paper = row.paperPoint;
           assert(
             report.disk.includes(`(${paper.x.toFixed(7)},${paper.y.toFixed(7)})`),
-            `${cfg.pattern} TikZ uses the fixed offset`
+            `${cfg.pattern} TikZ uses the collision-cleared offset`
           );
-          const kexpected = (radius) => ({
-            x: row.kat.x + radius * row.ku.x,
-            y: row.kat.y + radius * row.ku.y,
-          });
-          for (const [actual, radius] of [
-            [row.kleinPoint, 0.16],
-            [row.kleinPaperPoint, 0.1225],
-          ]) {
-            const want = kexpected(radius);
-            assert(
-              Math.hypot(actual.x - want.x, actual.y - want.y) < 1e-12,
-              `${cfg.pattern} Klein angle ${row.k} fixed bisector offset`
-            );
-          }
-          const kpaper = kexpected(0.1225);
+          for (const [actual, arcRadius] of [
+            [row.kleinPoint, 0.1],
+            [row.kleinPaperPoint, 0.0625],
+          ])
+            check(actual, row.kat, row.ku, arcRadius, `Klein angle ${row.k}`);
+          const kpaper = row.kleinPaperPoint;
           assert(
             report.klein.includes(`(${kpaper.x.toFixed(7)},${kpaper.y.toFixed(7)})`),
-            `${cfg.pattern} Klein TikZ uses the fixed offset`
+            `${cfg.pattern} Klein TikZ uses the collision-cleared offset`
           );
           assert(!row.tex.includes('\\frac'), 'angle label must be inline: ' + row.tex);
           if (cfg.expected) assert.equal(row.tex, cfg.expected[rowIndex]);

@@ -383,6 +383,7 @@ function moveDrag(ev) {
     if (!o) return;
     o.labelOffset = measurementLabelOffsetFromPoint(o, measureData(o), z);
     delete o.labelPosition;
+    delete o.labelPlacement;
     drag.moved = true;
     schedule();
     return;

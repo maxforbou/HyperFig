@@ -138,7 +138,7 @@ test('153.3 at-distance ghosts click, arrow, Enter and Escape without temporary 
     };
     await begin();
     assert((await page.locator('[data-direction-choice="1"]').count()) === 2, 'point and button both commit towards Q');
-    assert((await page.locator('.direction-ghost-label').allTextContents()).join('|') === 'Towards Q|Away from Q', 'actual second point name');
+    assert((await page.locator('.direction-ghost-label').allTextContents()).join('|') === 'Towards Q|Other way', 'named visible direction and generic opposite direction');
     await screenshot(page, '153-direction-light');
     await page.locator('.direction-ghost-label[data-direction-choice="-1"]').click();
     await page.waitForFunction(() => state.objects.length === 4);

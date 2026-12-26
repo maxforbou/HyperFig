@@ -276,6 +276,7 @@ function bindFileExport() {
   };
   $('pastePlaceBtn').onclick = pasteStoredClipboard;
   $('duplicateBtn').onclick = () => duplicateSelection();
+  $('tidyLabelsBtn').onclick = tidyMeasurementLabels;
   $('groupBtn').onclick = () => makeSelectionGroup();
   $('ungroupBtn').onclick = () => ungroupSelection();
   $('bringFrontBtn').onclick = () => stackingOrder('front');

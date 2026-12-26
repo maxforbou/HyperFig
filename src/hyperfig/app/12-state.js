@@ -328,6 +328,15 @@ function newObject(type, props = {}) {
   if (type === 'point' && o.labelOffset === undefined)
     o.labelOffset = { angle: -Math.PI / 4, dist: 14 };
   state.objects.push(o);
+  if (
+    type === 'measure' &&
+    !o.gtriName &&
+    o.show &&
+    !o.labelPlacement &&
+    !o.labelOffset &&
+    !o.labelPosition
+  )
+    o.labelPlacementPending = true;
   return o;
 }
 // Debug/automation handle for browser-console and scripted runs; the UI never reads it. Guarded so the

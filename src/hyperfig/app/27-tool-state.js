@@ -3,8 +3,7 @@ function nextToolInstruction() {
     return `Editing ${groupName(figureEditingGroup)} points: drag a handle or the head, Delete removes a joint, Escape finishes. Handles never appear in exports.`;
   if (figurePlacement)
     return `Click to place the ${figureName(figurePlacement.kind).toLowerCase()}, or press Escape to cancel.`;
-  if (atDistanceChoice)
-    return `Choose the point towards ${atDistanceChoice.qName} or away from ${atDistanceChoice.qName}; arrows switch, Enter applies, Escape cancels.`;
+  if (atDistanceChoice) return atDistanceDirectionInstruction(atDistanceChoice);
   if (tool === 'tiling') return HINTS[tilingMode];
   const n = steps.length;
   switch (tool) {

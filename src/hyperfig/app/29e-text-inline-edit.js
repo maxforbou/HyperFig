@@ -6,8 +6,22 @@ function editObject(o, fn) {
 function resetLabelPositions(ids) {
   const before = snapshot();
   for (const o of ids.map(objectById).filter(Boolean)) {
+    const previous = o.labelPlacement || automaticMeasurementLabelHistory.get(o);
     delete o.labelPosition;
     delete o.labelOffset;
+    delete o.labelPlacement;
+    if ((o.type === 'measure' || o.sourceType === 'measure') && !o.gtriName && o.show) {
+      if (previous) {
+        o.labelPlacement = previous;
+        if (measurementPlacementReport(o, measureData(o), state.view.model)?.admissible) {
+          delete o.labelPlacementPending;
+          continue;
+        }
+        delete o.labelPlacement;
+        automaticMeasurementLabelHistory.delete(o);
+      }
+      o.labelPlacementPending = true;
+    }
   }
   commit(before);
   schedule();
@@ -49,7 +63,13 @@ function appendRightAngleMarkControl(root, targets) {
   select.value = values.length === 1 ? values[0] : '';
   select.onchange = () => {
     const before = snapshot();
-    for (const o of angles) o.rightAngleMark = select.value;
+    for (const o of angles) {
+      o.rightAngleMark = select.value;
+      if (!o.labelOffset && !o.labelPosition) {
+        delete o.labelPlacement;
+        o.labelPlacementPending = true;
+      }
+    }
     commit(before);
   };
   row.appendChild(select);
@@ -77,7 +97,13 @@ function appendAngleArcRadiusControl(root, targets) {
         expr = H.parseExpr(input.value),
         n = val(expr);
       if (!Number.isFinite(n)) throw Error('Arc radius must be finite');
-      for (const o of angles) o.arcRadius = expr;
+      for (const o of angles) {
+        o.arcRadius = expr;
+        if (!o.labelOffset && !o.labelPosition) {
+          delete o.labelPlacement;
+          o.labelPlacementPending = true;
+        }
+      }
       commit(before);
     } catch (e) {
       message(e.message, true);
