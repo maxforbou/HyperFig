@@ -84,8 +84,18 @@ function loadScene(text) {
         }
         delete o.labelPosition;
       }
-      if (o.labelOffset && !(Number.isFinite(o.labelOffset.x) && Number.isFinite(o.labelOffset.y)))
+      if (
+        o.labelOffset &&
+        !(Number.isFinite(o.labelOffset.x) && Number.isFinite(o.labelOffset.y))
+      ) {
         delete o.labelOffset;
+        // A current scene may contain an old pixel offset after migration. Replace only those
+        // discarded positions; genuinely old scenes retain their historical fallback anchors.
+        if (data.objects.some((x) => x.labelPlacement) && !o.gtriName && o.show) {
+          delete o.labelPlacement;
+          o.labelPlacementPending = true;
+        }
+      }
     }
   if (!ANGLE_UNITS.includes(data.angleUnit)) state.angleUnit = 'radians';
   if (!['decimal', 'exact'].includes(data.valueLabels)) state.valueLabels = 'exact';

@@ -53,13 +53,26 @@ function drawAnnotation(o, group, d) {
             translateX: '-50%',
             translateY: '-50%',
           }
-        : d.at &&
-          automaticReflexAngleLabelPlacement(
-            o,
-            d,
-            measurementLabelPoint(o, d, state.view.model, true),
-            modelPoint(d.at)
-          ),
+        : (d.at &&
+            automaticReflexAngleLabelPlacement(
+              o,
+              d,
+              measurementLabelPoint(o, d, state.view.model, true),
+              modelPoint(d.at)
+            )) ||
+          (!o.labelOffset &&
+          !o.labelPosition &&
+          measurementPlacementForModel(o, state.view.model)?.anchor === 'east'
+            ? {
+                gapX: -6,
+                gapY: -6,
+                textAnchor: 'end',
+                baseline: 'auto',
+                anchor: 'east',
+                translateX: '-100%',
+                translateY: '-50%',
+              }
+            : null),
       x = s.x + (placement?.gapX ?? 6),
       y = s.y + (placement?.gapY ?? -6);
     const t = el(
@@ -332,17 +345,22 @@ function defaultMeasurementLabelPoint(o, d, tex) {
   const ratio = tex ? 1 : (3 * 96) / 2.54 / state.view.scale;
   return d.kind === 'angle' ? angleLabelPoint(d, ratio) : offsetPast(o, d.anchor);
 }
-function measurementLabelFrame(o, d) {
+function measurementLabelFrame(o, d, automatic = false) {
   let origin = d.anchor || H.C(),
     u = H.C(1, 0);
   if (d.kind === 'angle' && d.at) {
     origin = d.at;
     const branch = (d.arc && d.arc[0]) || [];
     if (branch.length > 1) {
-      const a = H.unit(H.sub(branch[0], d.at)),
-        b = H.unit(H.sub(branch[branch.length - 1], d.at));
-      u = H.unit(H.add(a, b));
-      if (!(H.abs(u) > 0.5)) u = a;
+      if (automatic) {
+        const mid = branch[Math.floor(branch.length / 2)];
+        u = H.unit(H.sub(mid, d.at));
+      } else {
+        const a = H.unit(H.sub(branch[0], d.at)),
+          b = H.unit(H.sub(branch[branch.length - 1], d.at));
+        u = H.unit(H.add(a, b));
+      }
+      if (!(H.abs(u) > 0.5)) u = H.unit(H.sub(branch[0], d.at));
     }
   } else {
     let ends =
@@ -362,11 +380,25 @@ function measurementLabelOffsetFromPoint(o, d, p) {
   return { x: H.dot(q, f.u), y: H.dot(q, f.v) };
 }
 function estimatedLabelBox(o, d, p, tex, extra = 0) {
-  const text = o.gtriName ? o.gtriName : measureText(o, d),
+  const custom = measurementCustomLabel(o, d),
+    labels = annotationLabelsForMeasurement(o),
+    value = annotationText(
+      null,
+      d.kind,
+      d.value,
+      state.decimals,
+      null,
+      state.angleUnit,
+      labelDisplay(o)
+    ).text,
+    text = o.gtriName
+      ? o.gtriName
+      : custom?.text ||
+        (o.annotateName && labels ? measurementName(d.kind, labels) + ' = ' + value : value),
     font =
       o.style === 'measurement' || o.type === 'measure' ? annotationPaint(o).labelSize || 12 : 12,
     scale = tex ? (3 * 96) / 2.54 : state.view.scale,
-    w = (String(text).length * font * 0.58 + 12) / scale,
+    w = (String(text).length * font * 0.38 + 4) / scale,
     h = (font * 1.35) / scale;
   return {
     x0: p.x - extra,
@@ -449,13 +481,17 @@ function avoidDefaultLabelCollision(o, d, p, tex) {
   return placeLabel(o, d, p, tex);
 }
 function measurementLabelPoint(o, d, model, tex, screen = false) {
+  placePendingMeasurementLabels();
   const orbital =
     o.gtriName && !o.labelOffset && !o.labelPosition
       ? gtriLabelLayout(o, d, tex)?.placed.find((entry) => entry.label.key === o.partKey)
       : null;
   if (orbital?.orbital) return screen ? screenFromModel(orbital.p) : orbital.p;
-  let p = defaultMeasurementLabelPoint(o, d, tex);
-  if (!o.gtriName) p = avoidDefaultLabelCollision(o, d, p, tex);
+  let p =
+    o.gtriName || !o.labelPlacement
+      ? defaultMeasurementLabelPoint(o, d, tex)
+      : measurementPlacementPoint(o, d, model);
+  if (!o.gtriName && !o.labelPlacement) p = avoidDefaultLabelCollision(o, d, p, tex);
   if (o.labelOffset) {
     const f = measurementLabelFrame(o, d);
     p = H.add(f.origin, H.add(H.scale(f.u, o.labelOffset.x), H.scale(f.v, o.labelOffset.y)));

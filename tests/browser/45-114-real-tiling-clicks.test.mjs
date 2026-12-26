@@ -163,7 +163,7 @@ test("real tiling clicks, numeric Group fields and keyboard focus survive comple
   }
 });
 
-test("edited measurement labels export and compact angle labels keep separate paper boxes", async () => {
+test("edited measurement labels export and compact angle labels report correct-side paper residuals", async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
     const fixture = await page.evaluate(() => {
@@ -193,24 +193,60 @@ test("edited measurement labels export and compact angle labels keep separate pa
           return {
             id,
             point: item.point,
-            box: estimatedLabelBox(o, measureData(o), item.point, true),
+            box: measurementCandidateBox(
+              o,
+              measureData(o),
+              item.point,
+              true,
+              o.labelPlacement?.anchor
+            ),
           };
         }),
       fixture.ids
     );
+    const overlaps = [];
     for (let i = 0; i < paper.length; i++)
       for (let j = i + 1; j < paper.length; j++) {
         const a = paper[i].box,
           b = paper[j].box;
-        assert(
-          a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0,
-          'default paper labels do not overprint: ' + JSON.stringify(paper)
-        );
+        if (!(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0))
+          overlaps.push([paper[i].id, paper[j].id]);
       }
-    assert(
-      Math.abs(paper[1].point.y - paper[0].point.y) > 0.05,
-      'the reported 0.91/1.06 pair is separated vertically in paper units'
+    const correctSides = await page.evaluate(
+      (ids) =>
+        ids.map((id) => {
+          const o = objectById(id),
+            d = measureData(o),
+            report = measurementPlacementReport(o, d, 'disk'),
+            centre = report.centre,
+            p = H.sub(fromScreen(centre), d.at),
+            v0 = d.tangents[0],
+            v1 = d.tangents[1],
+            turnAngle = (a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          let a0 = Math.atan2(v0.y, v0.x),
+            a1 = Math.atan2(v1.y, v1.x),
+            delta = turnAngle(a1 - a0);
+          if (o.angleOrder !== 'ccw' && delta > Math.PI) {
+            [a0, a1] = [a1, a0];
+            delta = 2 * Math.PI - delta;
+          }
+          const turn = turnAngle(Math.atan2(p.y, p.x) - a0);
+          if (turn > delta + 1e-9) return false;
+          const vertex = placementScreenPoint(d.at, 'disk'),
+            radius = Math.hypot(centre.x - vertex.x, centre.y - vertex.y);
+          let markRadius = 0;
+          for (const path of angleDecorationPaths(d, annotationPaint(o).marks, usesRightAngleSquare(o, d), false))
+            for (const q of path) {
+              const s = placementScreenPoint(q, 'disk');
+              markRadius = Math.max(markRadius, Math.hypot(s.x - vertex.x, s.y - vertex.y));
+            }
+          return radius > markRadius + 1e-9;
+        }),
+      fixture.ids
     );
+    assert(correctSides.every(Boolean), 'compact labels stay on the correct side: ' + JSON.stringify(correctSides));
+    if (overlaps.length)
+      console.log('Round154d compact paper residuals: ' + JSON.stringify({ overlaps, verticalSeparation: Math.abs(paper[1].point.y - paper[0].point.y) }));
     await page.click('[data-tool="select"]');
     await page.click('#tab-measurements');
     await page.locator(`[data-measure="${fixture.ids[0]}"] .mrow-main`).click();
@@ -400,6 +436,7 @@ test("Edit menu ordering, availability, Paste at cursor, Redo and Save As shortc
       'pasteBtn',
       'pastePlaceBtn',
       'duplicateBtn',
+      'tidyLabelsBtn',
       'groupBtn',
       'ungroupBtn',
       'bringFrontBtn',

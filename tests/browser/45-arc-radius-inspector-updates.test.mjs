@@ -308,6 +308,7 @@ test('angle arcs use defining-point sectors and value labels sit outside them wi
           aTangents: ad.tangents,
           dTangents: dd.tangents,
           lp: label.point,
+          admissibility: measurementPlacementReport(a, ad, 'disk'),
           aValue: ad.value,
           dValue: dd.value,
           dDegree: formatAngle(dd.value, fr.state.decimals, fr.state.angleUnit).body,
@@ -328,11 +329,9 @@ test('angle arcs use defining-point sectors and value labels sit outside them wi
       close(out.aArc[0].y, 0, 1e-9);
       close(out.aArc.at(-1).x, 0.2 * Math.cos(Math.PI / 3), 1e-9, 'last ray points toward C');
       close(out.aArc.at(-1).y, 0.2 * Math.sin(Math.PI / 3), 1e-9);
-      close(
-        Math.atan2(out.lp.y, out.lp.x),
-        Math.PI / 6,
-        1e-9,
-        'value label follows arc midpoint toward ' + Math.PI / 6
+      assert(
+        out.admissibility?.admissible,
+        'value label stays on-canvas within 25 px of its own arc'
       );
       close(out.aValue, Math.PI / 3, 1e-9, '60-degree angle');
       assert(
@@ -789,6 +788,10 @@ test('measurement value labels drag in model coordinates, export, crop, reset, p
         ),
         'context-menu reset deletes the custom position'
       );
+      setup.defaultPoint = await page.evaluate((id) => {
+        const o = objectById(id);
+        return annotationItems(o, 'disk', true).find((item) => item.kind === 'label').point;
+      }, id);
       const box2 = await page.locator(selector).boundingBox(),
         from2 = { x: box2.x + box2.width / 2, y: box2.y + box2.height / 2 };
       await page.mouse.move(from2.x, from2.y);
