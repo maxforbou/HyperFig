@@ -28664,13 +28664,17 @@ function measurementPlacementEnds(d) {
 function measurementPlacementForModel(o, model = state.view.model) {
   return o.labelPlacement?.models?.[model] || o.labelPlacement;
 }
+function measurementLengthPlacementPath(d) {
+  const ends = measurementPlacementEnds(d);
+  if (!ends) return null;
+  return d.path?.length > 1
+    ? d.path
+    : H.geodesicSegmentSamples(H.geodesicFromPoints(ends[0], ends[1]), ends[0], ends[1], 64);
+}
 function measurementLengthPlacementFrame(d, fraction) {
   const ends = measurementPlacementEnds(d);
   if (!ends) return null;
-  const path =
-      d.path?.length > 1
-        ? d.path
-        : H.geodesicSegmentSamples(H.geodesicFromPoints(ends[0], ends[1]), ends[0], ends[1], 64),
+  const path = measurementLengthPlacementPath(d),
     index = Math.max(0, Math.min(path.length - 1, Math.round(fraction * (path.length - 1)))),
     point = path[index],
     before = path[Math.max(0, index - 1)],
@@ -28782,13 +28786,33 @@ function measurementObjectLabelOffsetForModel(o, model) {
   }
   return off;
 }
-function measurementSameGeodesic(a, b) {
-  if (!a?.endpoints || !b?.endpoints) return false;
-  const close = (p, q) => H.abs(H.sub(p, q)) < 1e-8;
-  return (
-    (close(a.endpoints[0], b.endpoints[0]) && close(a.endpoints[1], b.endpoints[1])) ||
-    (close(a.endpoints[0], b.endpoints[1]) && close(a.endpoints[1], b.endpoints[0]))
-  );
+function measurementSameParentPair(x, a, b) {
+  return x.parents.length === 2 && x.parents.includes(a) && x.parents.includes(b);
+}
+function measurementOwnsGeometry(o, d, x) {
+  if (d.kind === 'angle' && o.parents.length === 3) {
+    if (o.polygonId === x.id) return true;
+    if (
+      x.type === 'polygon' &&
+      x.parents.length === 3 &&
+      o.parents.every((id) => x.parents.includes(id))
+    )
+      return true;
+    return (
+      measurementSameParentPair(x, o.parents[0], o.parents[1]) ||
+      measurementSameParentPair(x, o.parents[1], o.parents[2])
+    );
+  }
+  if (d.kind === 'area') {
+    const polygon = objectById(o.parents[0]);
+    if (polygon?.type === 'polygon')
+      return polygon.parents.some((id, i) =>
+        measurementSameParentPair(x, id, polygon.parents[(i + 1) % polygon.parents.length])
+      );
+  }
+  if (d.kind === 'distance' && o.parents.length === 2)
+    return measurementSameParentPair(x, o.parents[0], o.parents[1]);
+  return false;
 }
 let measurementGeometryCache = new Map();
 function clearMeasurementGeometryCache() {
@@ -28804,11 +28828,15 @@ function measurementStaticGeometry(model, owner) {
   if (byScene.has(key)) return byScene.get(key);
   const paths = [],
     points = [],
-    ownerData = measureData(owner),
-    ownerEnds = measurementPlacementEnds(ownerData);
+    ownerData = measureData(owner);
   for (const x of state.objects) {
     if (!x.visible || !layerOK(x)) continue;
-    if (x.id === owner.id || (owner.parents.includes(x.id) && x.type !== 'point')) continue;
+    if (
+      x.id === owner.id ||
+      (owner.parents.includes(x.id) && x.type !== 'point') ||
+      measurementOwnsGeometry(owner, ownerData, x)
+    )
+      continue;
     if ((x.type === 'measure' || x.sourceType === 'measure') && x.show) {
       const data = measureData(x);
       if (data.kind === 'angle') {
@@ -28827,20 +28855,6 @@ function measurementStaticGeometry(model, owner) {
     }
     const r = resolve(x.id);
     if (!r || r.kind === 'error') continue;
-    if (
-      ownerData.kind === 'angle' &&
-      r.geo &&
-      H.pointToGeodesic(ownerData.at, r.geo).distance < 1e-8
-    )
-      continue;
-    if (
-      ownerData.kind !== 'angle' &&
-      ownerData.kind !== 'area' &&
-      r.geo &&
-      ownerEnds &&
-      measurementSameGeodesic(r.geo, H.geodesicFromPoints(ownerEnds[0], ownerEnds[1]))
-    )
-      continue;
     if (r.point) points.push(placementChartPoint(r.point, model));
     if (x.type !== 'point') {
       const branches =
@@ -28851,28 +28865,6 @@ function measurementStaticGeometry(model, owner) {
             })
           : samplesFor(r);
       for (const path of branches) {
-        if (path.length > 1 && H.abs(H.sub(path[0], path[path.length - 1])) > 1e-12) {
-          const geo = H.geodesicFromPoints(path[0], path[path.length - 1]);
-          if (ownerData.kind === 'angle' && H.pointToGeodesic(ownerData.at, geo).distance < 1e-8)
-            continue;
-          if (
-            ownerData.kind === 'area' &&
-            ownerData.points.some((a, i) =>
-              measurementSameGeodesic(
-                geo,
-                H.geodesicFromPoints(a, ownerData.points[(i + 1) % ownerData.points.length])
-              )
-            )
-          )
-            continue;
-          if (
-            ownerData.kind !== 'angle' &&
-            ownerData.kind !== 'area' &&
-            ownerEnds &&
-            measurementSameGeodesic(geo, H.geodesicFromPoints(ownerEnds[0], ownerEnds[1]))
-          )
-            continue;
-        }
         const moved = path.map((z) => placementChartPoint(z, model));
         moved.owner = x.id;
         paths.push(moved);
@@ -29029,18 +29021,32 @@ function measurementCandidateAdmissibility(o, d, candidate, model) {
     );
     insideObject = pointInDrawnPolygon(point, outline);
   } else {
-    const ends = measurementPlacementEnds(d);
-    if (ends) {
-      const a = placementScreenPoint(ends[0], model),
-        b = placementScreenPoint(ends[1], model),
-        dx = b.x - a.x,
-        dy = b.y - a.y,
-        length = Math.hypot(dx, dy);
-      if (length > 1e-9) {
-        const ux = dx / length,
-          uy = dy / length;
-        fraction = ((point.x - a.x) * ux + (point.y - a.y) * uy) / length;
-        distancePx = Math.abs((point.x - a.x) * uy - (point.y - a.y) * ux);
+    const path = measurementLengthPlacementPath(d);
+    if (path) {
+      const screen = path.map((z) => placementScreenPoint(z, model));
+      let total = 0,
+        nearestPosition = 0;
+      distancePx = Infinity;
+      for (let i = 1; i < screen.length; i++) {
+        const a = screen[i - 1],
+          b = screen[i],
+          dx = b.x - a.x,
+          dy = b.y - a.y,
+          squared = dx * dx + dy * dy,
+          length = Math.hypot(dx, dy),
+          t =
+            squared > 1e-18
+              ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / squared))
+              : 0,
+          distance = Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+        if (distance < distancePx) {
+          distancePx = distance;
+          nearestPosition = total + t * length;
+        }
+        total += length;
+      }
+      if (total > 1e-9 && Number.isFinite(distancePx)) {
+        fraction = nearestPosition / total;
         insideObject = fraction >= 0.2 && fraction <= 0.8 && distancePx <= 25.5;
       } else insideObject = false;
     }
@@ -34228,7 +34234,7 @@ function atDistanceDirectionNames(originId, geodesicId) {
 }
 function atDistanceGhostText(choice, sign) {
   const name = choice.directionNames?.[sign];
-  if (name) return (sign > 0 ? 'Towards ' : 'Away from ') + name;
+  if (name) return 'Towards ' + name;
   return sign > 0 ? 'This way' : 'Other way';
 }
 function atDistanceDirectionInstruction(choice) {
@@ -34239,7 +34245,8 @@ function atDistanceGhostArrow(choice, sign) {
   const carrier = resolve(choice.geodesicId),
     point = atDistanceCandidate(choice, sign);
   if (!carrier?.geo || !point) return null;
-  const samples = H.sampleGeodesic(carrier.geo, 64);
+  // Canonical distance increases opposite to endpoint sampling, so align the tangent with atDistanceCandidate.
+  const samples = H.sampleGeodesic(carrier.directedGeo || carrier.geo, 64).reverse();
   let index = 0,
     distance = Infinity;
   for (let i = 0; i < samples.length; i++) {

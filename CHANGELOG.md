@@ -19,7 +19,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 ### Added
 
 - Edit → Tidy labels and the canvas context menu recompute automatic length, area and angle measurement placements in one undo step, leaving dragged labels fixed.
-- In-app anchored dialogs replace native prompt and confirmation boxes. The shared label editor has a live KaTeX preview and validation, stroke colour offers palette and recent swatches, and Point at distance offers temporary Towards/Away ghosts with mouse and keyboard control.
+- In-app anchored dialogs replace native prompt and confirmation boxes. The shared label editor has a live KaTeX preview and validation, stroke colour offers palette and recent swatches, and Point at distance offers temporary direction ghosts with mouse and keyboard control.
 - SVG export now offers Transparent or White background. White covers the complete cropped viewBox in ordinary and editable SVG, persists with export settings, and leaves PNG's independent background choice unchanged.
 
 ### Fixed

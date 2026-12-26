@@ -66,7 +66,7 @@ function atDistanceDirectionNames(originId, geodesicId) {
 }
 function atDistanceGhostText(choice, sign) {
   const name = choice.directionNames?.[sign];
-  if (name) return (sign > 0 ? 'Towards ' : 'Away from ') + name;
+  if (name) return 'Towards ' + name;
   return sign > 0 ? 'This way' : 'Other way';
 }
 function atDistanceDirectionInstruction(choice) {
@@ -77,7 +77,8 @@ function atDistanceGhostArrow(choice, sign) {
   const carrier = resolve(choice.geodesicId),
     point = atDistanceCandidate(choice, sign);
   if (!carrier?.geo || !point) return null;
-  const samples = H.sampleGeodesic(carrier.geo, 64);
+  // Canonical distance increases opposite to endpoint sampling, so align the tangent with atDistanceCandidate.
+  const samples = H.sampleGeodesic(carrier.directedGeo || carrier.geo, 64).reverse();
   let index = 0,
     distance = Infinity;
   for (let i = 0; i < samples.length; i++) {

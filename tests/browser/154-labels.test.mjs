@@ -52,6 +52,30 @@ function labelScore(o, model) {
   const report = measurementPlacementReport(o, measureData(o), model);
   return report ? measurementCandidateScore(report.box, measurementScreenObstacles(o, false, model), o, measureData(o)) : Infinity;
 }
+function independentLengthBounds(d, model, point) {
+  const path = measurementLengthPlacementPath(d);
+  if (!path) return null;
+  const screen = path.map((z) => placementScreenPoint(z, model));
+  let total = 0,
+    nearestPosition = 0,
+    distancePx = Infinity;
+  for (let i = 1; i < screen.length; i++) {
+    const a = screen[i - 1],
+      b = screen[i],
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      squared = dx * dx + dy * dy,
+      length = Math.hypot(dx, dy),
+      t = squared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / squared)) : 0,
+      distance = Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+    if (distance < distancePx) {
+      distancePx = distance;
+      nearestPosition = total + t * length;
+    }
+    total += length;
+  }
+  return { distancePx, fraction: total ? nearestPosition / total : null };
+}
 function labelScoreDetails(o, model) {
   const report = measurementPlacementReport(o, measureData(o), model),
     obstacles = measurementScreenObstacles(o, false, model),
@@ -80,7 +104,12 @@ async function installRightTriangle(page) {
   await page.evaluate((sources) => {
     window.makeRightTriangle = eval('(' + sources.makeRightTriangle + ')');
     window.labelScore = eval('(' + sources.labelScore + ')');
-  }, { makeRightTriangle: makeRightTriangle.toString(), labelScore: labelScore.toString(), labelScoreDetails: labelScoreDetails.toString() });
+    window.independentLengthBounds = eval('(' + sources.independentLengthBounds + ')');
+  }, {
+    makeRightTriangle: makeRightTriangle.toString(),
+    labelScore: labelScore.toString(),
+    independentLengthBounds: independentLengthBounds.toString(),
+  });
   await page.evaluate((source) => {
     window.labelScoreDetails = eval('(' + source + ')');
   }, labelScoreDetails.toString());
@@ -135,6 +164,7 @@ test('154b.1 labels stay near their objects in all models with no residuals', as
                 expected,
                 anchor: item.anchor,
                 admissibility,
+                independentLength: d.kind === 'length' ? independentLengthBounds(d, model, admissibility.point) : null,
                 details: labelScoreDetails(o, model),
                 box: document.querySelector(`[data-measure-label="${o.id}"]`)?.getBoundingClientRect().toJSON(),
               };
@@ -150,6 +180,13 @@ test('154b.1 labels stay near their objects in all models with no residuals', as
           close(row.point.y, row.expected.y, 1e-12, model + ' TikZ y');
           assert(['base west', 'base east'].includes(row.anchor), row.anchor);
           assert(row.admissibility?.admissible, `${model} ${row.id} violates its object/canvas bound: ${JSON.stringify(row.admissibility)}`);
+          if (row.independentLength) {
+            assert(row.independentLength.distancePx <= 25.5 + 1e-9, `${model} ${row.id} curved-path distance: ${row.independentLength.distancePx}`);
+            assert(
+              row.independentLength.fraction >= 0.2 - 1e-12 && row.independentLength.fraction <= 0.8 + 1e-12,
+              `${model} ${row.id} curved-path fraction: ${row.independentLength.fraction}`
+            );
+          }
           assert(row.box, `${model} ${row.id} has a typeset label box`);
           assert(
             row.box.left >= report.canvas.left && row.box.top >= report.canvas.top &&
@@ -167,13 +204,44 @@ test('154b.1 labels stay near their objects in all models with no residuals', as
         console.log('Round154b distances ' + model + ' beta=' + beta + ': ' + JSON.stringify(report.rows.map((row) => ({
           id: row.id,
           kind: row.kind,
-          distancePx: row.admissibility.distancePx,
-          fraction: row.admissibility.fraction,
+          distancePx: row.independentLength?.distancePx ?? row.admissibility.distancePx,
+          fraction: row.independentLength?.fraction ?? row.admissibility.fraction,
           score: row.score,
         }))));
         assert(!residual.length, `Round154b residual ${model} beta=${beta}: ${JSON.stringify(residual)}`);
       }
     }
+    const obstacles = await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      steps = [];
+      renderCache.clear();
+      setModel('disk');
+      const a = newObject('point', { staticPoint: H.C(-0.4, 0), label: 'A' }),
+        b = newObject('point', { staticPoint: H.C(0.4, 0), label: 'B' }),
+        c = newObject('point', { staticPoint: H.C(0, 0.3), label: 'C' }),
+        d = newObject('point', { staticPoint: H.C(0, -0.3), label: 'D' }),
+        e = newObject('point', { staticPoint: H.C(-0.2, 0), label: 'E' }),
+        f = newObject('point', { staticPoint: H.C(0.2, 0), label: 'F' }),
+        incident = newObject('geodesic', { parents: [a.id, d.id] }),
+        measured = newObject('segment', { parents: [a.id, b.id] }),
+        collinear = newObject('segment', { parents: [e.id, f.id] }),
+        angle = newObject('measure', { parents: [b.id, a.id, c.id], mode: 'angle', show: true }),
+        length = newObject('measure', { parents: [measured.id], mode: 'length', show: true });
+      fitView();
+      render();
+      return {
+        incident: incident.id,
+        measured: measured.id,
+        collinear: collinear.id,
+        angleOwners: measurementScreenObstacles(angle, false, 'disk').paths.map((path) => path.owner),
+        lengthOwners: measurementScreenObstacles(length, false, 'disk').paths.map((path) => path.owner),
+      };
+    });
+    assert(obstacles.angleOwners.includes(obstacles.incident), 'incident non-parent geodesic remains an angle obstacle');
+    assert(!obstacles.angleOwners.includes(obstacles.measured), 'the exact measured angle side is not its own obstacle');
+    assert(obstacles.lengthOwners.includes(obstacles.collinear), 'distinct collinear segment remains a length obstacle');
+    assert(!obstacles.lengthOwners.includes(obstacles.measured), 'the directly measured parent is not its own obstacle');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
@@ -415,8 +483,8 @@ async function clickNearPoint154b(page, id) {
 test('154b.6 at-distance ghosts use visible on-axis names or generic arrows', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
   try {
-    for (const withAlternative of [true, false]) {
-      const ids = await page.evaluate((withAlternative) => {
+    for (const alternativeSide of [1, -1, 0]) {
+      const ids = await page.evaluate((alternativeSide) => {
         state.objects = [];
         state.nextId = 1;
         steps = [];
@@ -424,37 +492,57 @@ test('154b.6 at-distance ghosts use visible on-axis names or generic arrows', as
         setModel('disk');
         const a = newObject('point', { staticPoint: H.C(0.1, 0), label: 'A' }),
           q = newObject('point', { staticPoint: H.C(0.6, 0), label: '', visible: false }),
-          r = withAlternative && newObject('point', { staticPoint: H.C(0.4, 0), label: 'R' }),
+          r = alternativeSide && newObject('point', { staticPoint: H.C(0.4 * alternativeSide, 0), label: 'R' }),
           line = newObject('geodesic', { parents: [a.id, q.id] });
         setTool('select');
         fitView();
         render();
         return { a: a.id, q: q.id, r: r?.id, line: line.id };
-      }, withAlternative);
+      }, alternativeSide);
       await page.click('[data-tool="atDistance"]');
       await page.locator('#quantity').fill('0.4');
       await clickNearPoint154b(page, ids.a);
       await clickCanvasPoint154b(page, H.C(0.3, 0));
       await page.locator('[data-direction-ghosts]').waitFor({ state: 'visible' });
-      const labels = await page.locator('.direction-ghost-label').allTextContents();
+      const expectedLabels = alternativeSide
+          ? alternativeSide > 0
+            ? ['Towards R', 'Other way']
+            : ['This way', 'Towards R']
+          : ['This way', 'Other way'],
+        labels = await page.locator('.direction-ghost-label').allTextContents();
       assert(
-        JSON.stringify(labels) === JSON.stringify(withAlternative ? ['Towards R', 'Other way'] : ['This way', 'Other way']),
+        JSON.stringify(labels) === JSON.stringify(expectedLabels),
         'visible alternative or generic names: ' + JSON.stringify(labels)
       );
       const evidence = await page.evaluate(() => ({
         names: atDistanceChoice.directionNames,
         instruction: document.getElementById('toolInstruction').textContent,
         arrows: [1, -1].map((sign) => document.querySelectorAll(`.direction-ghost[data-sign="${sign}"] .direction-ghost-arrow`).length),
+        rotations: [1, -1].map((sign) => document.querySelector(`.direction-ghost[data-sign="${sign}"] .direction-ghost-arrow path`)?.getAttribute('transform') || null),
       }));
-      assert(evidence.names[1] === (withAlternative ? 'R' : null) && evidence.names[-1] === null, JSON.stringify(evidence));
       assert(
-        evidence.instruction.includes(withAlternative ? 'Towards R or Other way' : 'This way or Other way'),
+        evidence.names[1] === (alternativeSide > 0 ? 'R' : null) &&
+          evidence.names[-1] === (alternativeSide < 0 ? 'R' : null),
+        JSON.stringify(evidence)
+      );
+      assert(
+        evidence.instruction.includes(expectedLabels.join(' or ')),
         'status uses the same naming rule: ' + evidence.instruction
       );
+      const expectedArrows = alternativeSide ? (alternativeSide > 0 ? [0, 1] : [1, 0]) : [1, 1];
       assert(
-        JSON.stringify(evidence.arrows) === JSON.stringify(withAlternative ? [0, 1] : [1, 1]),
+        JSON.stringify(evidence.arrows) === JSON.stringify(expectedArrows),
         'each generic ghost has a tangent arrow: ' + JSON.stringify(evidence.arrows)
       );
+      for (const sign of [1, -1]) {
+        if (evidence.names[sign]) continue;
+        const transform = evidence.rotations[sign > 0 ? 0 : 1],
+          match = /^rotate\((-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\)$/i.exec(transform || '');
+        assert(match, 'generic arrow has a numeric rotation: ' + transform);
+        const expected = sign > 0 ? 0 : 180,
+          error = Math.abs((((Number(match[1]) - expected) % 360) + 540) % 360 - 180);
+        assert(error < 1e-8, `sign ${sign} arrow rotation ${match[1]} should be ${expected}`);
+      }
       await page.keyboard.press('Escape');
       await waitForInteraction(page);
     }
