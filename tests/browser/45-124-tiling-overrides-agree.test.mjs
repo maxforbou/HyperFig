@@ -629,6 +629,7 @@ test("transformed-copy names are live panel-only descriptions", async () => {
     await page.click('#tab-isometries');
     await isoName.fill('U');
     await isoName.press('Tab');
+    await isoName.evaluate((element) => element.dispatchEvent(new Event('change', { bubbles: true })));
     await waitForInteraction(page);
     await page.click('#tab-objects');
     await waitForState(
