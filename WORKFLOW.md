@@ -242,8 +242,9 @@ HyperFig grew for a hundred rounds as one hand-edited 1.4 MB HTML file, in a nea
 refactoring rounds were then needed before the project could be opened to others. This would have avoided them:
 
 - **Sources and a build step from round 1.** Even if the product is one offline file, keep small source files by
-  topic (`src/…`) and generate the product with a build script. Commit the product if users download it, and let CI
-  fail when it differs from a fresh build. Never let agents edit the generated file.
+  topic (`src/…`) and generate it with a build script. This applies to both HyperFig and HyperTrig. Commit the
+  product if users download it, and let CI fail when it differs from a fresh build. Never let agents edit the
+  generated file.
 - **A formatter and a linter in CI from the first commit** (for JavaScript, Prettier and ESLint, pinned as dev
   dependencies). Agents then cannot write code no one can read, and formatting never shows up in a review.
 - **Budgets the tests enforce**: a maximum line length, and a maximum size per source file (e.g. 1,000 lines). When

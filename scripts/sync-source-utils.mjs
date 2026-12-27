@@ -1,4 +1,4 @@
-// Utilities for source-owned HyperFig and the still-standalone HyperTrig page.
+// Utilities for source-owned HyperFig and HyperTrig.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -62,16 +62,24 @@ export function writeAtomic(relative, text) {
 export function syncHypertrig(updated, check = checkRequested()) {
   const relative = 'hypertrig.html',
     current = sourceText(relative);
-  if (updated === current) {
-    console.log('hypertrig.html: shared block current');
-    return;
+  if (updated !== current) {
+    if (check)
+      throw Error(
+        'hypertrig.html: shared block is out of sync; rerun the corresponding sync script without --check'
+      );
+    writeAtomic(relative, updated);
   }
-  if (check)
-    throw Error(
-      'hypertrig.html: shared block is out of sync; rerun the corresponding sync script without --check'
-    );
-  writeAtomic(relative, updated);
-  console.log('hypertrig.html: shared block updated');
+  const result = spawnSync(
+    process.execPath,
+    [path.join(repoRoot, 'scripts/build-hypertrig.mjs'), ...(check ? ['--check'] : [])],
+    { cwd: repoRoot, encoding: 'utf8' }
+  );
+  if (result.status !== 0)
+    throw Error((result.stderr || result.stdout || 'HyperTrig build failed').trim());
+  const assembled = sourceText(relative);
+  if (assembled !== updated)
+    throw Error('HyperTrig manifest assembly does not reproduce the synchronized shared block');
+  console.log(result.stdout.trim());
 }
 export function syncStandalone(label, relative, begin, end, block, insertAfterEnd = null) {
   const check = checkRequested(),
