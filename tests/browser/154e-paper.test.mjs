@@ -140,6 +140,43 @@ test('154e.2 tutorial paper labels stay near their vertices and do not overlap',
   }
 });
 
+test('154e.4 paper scale and crop include export label bounds', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await buildTutorialScene(page);
+    const checks = await page.evaluate(() => {
+      const items = exportItems(),
+        natural = measurementTikZPlacementScale({ size: 'natural' }, items),
+        box = tikzExportContentBox('disk', false, items),
+        width = measurementTikZPlacementScale({ size: 'width', width: '8cm', boundary: false, margin: '2mm' }, items),
+        relative = measurementTikZWidthCentimetres('0.6\\linewidth');
+      return {
+        natural,
+        expectedNatural: (3 * 96) / 2.54,
+        width,
+        expectedWidth: (7.6 * 96) / (box.x1 - box.x0) / 2.54,
+        relative,
+        expectedRelative: (207 * 2.54) / 72.27,
+        crop: withMeasurementTikZPlacements(width, () => {
+          const items = exportItems(), crop = tikzExportContentBox('disk', false, items);
+          return { crop, points: items.filter((item) => item.labelBounds).flatMap((item) => item.labelBounds) };
+        }),
+      };
+    });
+    assert(Math.abs(checks.natural - checks.expectedNatural) < 1e-9, 'natural scale is 3 cm per model unit');
+    assert(Math.abs(checks.width - checks.expectedWidth) < 1e-9, '8cm crop scale matches the content box');
+    assert(Math.abs(checks.relative - checks.expectedRelative) < 1e-9, 'standalone line width is 207pt at 0.6');
+    for (const p of checks.crop.points)
+      assert(
+        p.x >= checks.crop.crop.x0 && p.x <= checks.crop.crop.x1 && p.y >= checks.crop.crop.y0 && p.y <= checks.crop.crop.y1,
+        'label bound lies outside crop: ' + JSON.stringify({ point: p, crop: checks.crop.crop })
+      );
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('154e.3 name and value changes replace undragged labels, not dragged ones', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1440, height: 900 } });
   try {
