@@ -1,91 +1,193 @@
-// Refresh HyperTrig's generated shared regions inside its standalone page.
+// Assemble the classic inline HyperTrig script and its single-file HTML template.
 // Usage: node scripts/build-hypertrig.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  count,
-  source,
-  expandMarked,
-  expandKatex,
-  expandLabelHelpers,
-  validateKatex,
-  validateLabels,
-  KATEX_SOURCE,
-  LABELS_SOURCE,
-} from './katex-inline.mjs';
-import { writeAtomicFile } from './lib/text-utils.mjs';
+  appRecords,
+  templateRecords,
+  requiredSpans,
+  sharedRegions,
+} from '../src/hypertrig/manifest.mjs';
+import { expandKatex, validateKatex, validateLabels } from './katex-inline.mjs';
+import { count, writeAtomicFile } from './lib/text-utils.mjs';
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const file = path.join(root, 'hypertrig.html');
-export const regions = [
-  [
-    [
-      'src/shared/gtri-engine-core.js',
-      'src/shared/gtri-engine-solve.js',
-      'src/shared/gtri-engine-identities.js',
-      'src/shared/gtri-engine-state.js',
-    ],
-    '// ==== GTRI ENGINE (pure) ====',
-    '// ==== END GTRI ENGINE ====',
-  ],
-  [
-    [
-      'src/shared/gtri-diagram-figures.js',
-      'src/shared/gtri-diagram-boxes.js',
-      'src/shared/gtri-diagram-unbounded.js',
-      'src/shared/gtri-diagram.js',
-      'src/shared/gtri-diagram-svg.js',
-    ],
-    '// ==== GTRI DIAGRAM (shared) ====',
-    '// ==== END GTRI DIAGRAM (shared) ====',
-  ],
-  [
-    [
-      'src/hypertrig/gtri-symbolic-algebra.js',
-      'src/hypertrig/gtri-symbolic-tex.js',
-      'src/hypertrig/gtri-symbolic-laws.js',
-    ],
-    '// ==== BEGIN GTRI SYMBOLIC FORMULAS (HyperTrig only) ====',
-    '// ==== END GTRI SYMBOLIC FORMULAS (HyperTrig only) ====',
-  ],
-];
-export function assembleHyperTrig(current = fs.readFileSync(file, 'utf8')) {
-  let html = expandKatex(current, 'HyperTrig');
-  html = expandLabelHelpers(html, 'HyperTrig');
-  for (const [relatives, begin, end] of regions) {
-    html = expandMarked(
-      html,
-      'HyperTrig',
-      begin,
-      end,
-      relatives.map((relative) => source(relative)).join('')
-    );
-    if (count(html, begin) !== 1 || count(html, end) !== 1)
-      throw Error(`HyperTrig: ${relatives.join(', ')} must be embedded exactly once`);
-  }
-  validateKatex(html, 'generated HyperTrig');
-  validateLabels(html, 'generated HyperTrig');
-  if (!html.endsWith('</script></body></html>\n')) throw Error('HyperTrig closing bytes changed');
-  return html;
+// Compatibility for focused tests that inspect the ordered shared regions.
+export const regions = sharedRegions;
+
+const defaultRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const outputName = path.join('hypertrig.html');
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const utf8 = (data) =>
+  Buffer.isBuffer(data) ? data.toString('utf8') : Buffer.from(data).toString('utf8');
+function sourcePath(root, relative, owner) {
+  if (typeof relative !== 'string' || !relative || path.isAbsolute(relative))
+    throw Error(`${owner}: invalid repository-relative source path`);
+  const base = path.resolve(root),
+    target = path.resolve(base, relative);
+  if (target !== base && !target.startsWith(base + path.sep))
+    throw Error(`${owner}: source escapes the repository: ${relative}`);
+  return target;
 }
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invoked) {
+function validateWrapper(record) {
+  if (record.syntax !== undefined && record.syntax !== 'javascript')
+    throw Error(`${record.id}: unsupported syntax ${record.syntax}`);
+  for (const key of ['before', 'after']) {
+    const value = record[key] || '';
+    if (typeof value !== 'string') throw Error(`${record.id}: ${key} must be a string`);
+    for (const line of value.split('\n'))
+      if (line.trim() && !line.trim().startsWith('//'))
+        throw Error(
+          `${record.id}: ${key} may contain only original whitespace and line-comment sentinels`
+        );
+  }
+}
+function readRecord(root, record, kind) {
+  if (!record || typeof record.id !== 'string' || !record.id)
+    throw Error(`Missing ${kind} record id`);
+  validateWrapper(record);
+  const target = sourcePath(root, record.path, record.id);
+  let source;
+  try {
+    source = fs.readFileSync(target);
+  } catch (error) {
+    throw Error(`${record.id}: cannot read ${record.path}: ${error.message}`);
+  }
+  if (!source.length) throw Error(`${record.id}: empty source ${record.path}`);
+  const before = Buffer.from(record.before || ''),
+    after = Buffer.from(record.after || '');
+  const expanded = Buffer.concat([before, source, after]);
+  for (const marker of record.markers || [])
+    if (count(utf8(expanded), marker) !== 1)
+      throw Error(`${record.id}: must own its marker exactly once: ${marker}`);
+  return { ...record, source, expanded };
+}
+function validateUnique(records, kind) {
+  const ids = new Set(),
+    paths = new Set();
+  for (const record of records) {
+    if (ids.has(record.id)) throw Error(`Duplicate ${kind} record id: ${record.id}`);
+    if (paths.has(record.path)) throw Error(`Duplicate/overlapping ${kind} source: ${record.path}`);
+    ids.add(record.id);
+    paths.add(record.path);
+  }
+  if (!records.length) throw Error(`The ${kind} manifest is empty`);
+}
+function validateApp(app, records) {
+  const markers = new Set();
+  for (const record of records) for (const marker of record.markers || []) markers.add(marker);
+  for (const span of requiredSpans) {
+    if (!span.name || !span.begin || !span.end) throw Error('Invalid required declaration span');
+    markers.add(span.begin);
+    markers.add(span.end);
+  }
+  for (const marker of markers)
+    if (count(app, marker) !== 1)
+      throw Error(`Assembled app must contain exactly one marker: ${marker}`);
+  for (const span of requiredSpans) {
+    const begin = app.indexOf(span.begin),
+      end = app.indexOf(span.end, begin + span.begin.length);
+    if (begin < 0 || end < 0)
+      throw Error(`Required declaration span is missing or reversed: ${span.name}`);
+  }
+  const open = app.indexOf('<script'),
+    close = app.indexOf('</script');
+  if (open >= 0 || close >= 0)
+    throw Error('An app fragment unexpectedly contains an HTML script delimiter');
+}
+function validateTemplate(prefix, suffix, records) {
+  const text = utf8(Buffer.concat([prefix, suffix]));
+  for (const record of records)
+    for (const marker of record.markers || [])
+      if (count(text, marker) !== 1)
+        throw Error(
+          `Assembled template must contain exactly one marker owned by ${record.id}: ${marker}`
+        );
+  if (!prefix.toString('utf8').endsWith('<script>'))
+    throw Error('The prefix must end at the classic application <script> opener');
+  const closing = suffix.toString('utf8');
+  if (!closing.startsWith('</script>') || !closing.endsWith('</html>\n'))
+    throw Error('The suffix must preserve the original closing script/body/html bytes');
+  if (/<script\b[^>]*\btype\s*=\s*["']?module/i.test(text))
+    throw Error('HyperTrig must not become an ECMAScript module');
+}
+export function assembleHyperTrig(root = defaultRoot) {
+  validateUnique(appRecords, 'app');
+  validateUnique(templateRecords, 'template');
+  const apps = appRecords.map((record) => readRecord(root, record, 'app'));
+  const templates = templateRecords.map((record) => readRecord(root, record, 'template'));
+  const app = Buffer.concat(apps.map((record) => record.expanded));
+  const rawPrefix = templates.find((record) => record.id === 'prefix')?.expanded;
+  const prefix = rawPrefix && Buffer.from(expandKatex(utf8(rawPrefix), 'HyperTrig prefix'), 'utf8');
+  const suffix = templates.find((record) => record.id === 'suffix')?.expanded;
+  if (!prefix || !suffix || templates.length !== 2)
+    throw Error('Template manifest must own exactly one prefix and one suffix');
+  validateApp(utf8(app), apps);
+  validateTemplate(prefix, suffix, templates);
+  const html = Buffer.concat([prefix, app, suffix]);
+  if (!utf8(html).endsWith('</script></body></html>\n'))
+    throw Error('HyperTrig closing bytes changed');
+  validateKatex(utf8(html), 'generated HyperTrig');
+  validateLabels(utf8(html), 'generated HyperTrig');
+  return {
+    root,
+    html,
+    app,
+    records: apps,
+    templates,
+    digest: {
+      bytes: html.length,
+      sha256: sha256(html),
+      appBytes: app.length,
+      appSha256: sha256(app),
+    },
+  };
+}
+function firstDifference(a, b) {
+  const length = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < length && a[i] === b[i]) i++;
+  return i;
+}
+function main() {
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== '--check') || args.length > 1)
     throw Error('Usage: node scripts/build-hypertrig.mjs [--check]');
   const check = args.includes('--check'),
-    current = fs.readFileSync(file, 'utf8'),
-    updated = assembleHyperTrig(current);
-  if (check && updated !== current)
-    throw Error('Generated HyperTrig shared regions differ; run node scripts/build-hypertrig.mjs');
-  if (!check) writeAtomicFile(file, updated);
+    result = assembleHyperTrig(defaultRoot),
+    output = path.join(defaultRoot, outputName);
+  if (check) {
+    let committed;
+    try {
+      committed = fs.readFileSync(output);
+    } catch (error) {
+      throw Error(`Cannot read committed hypertrig.html for --check: ${error.message}`);
+    }
+    if (!result.html.equals(committed)) {
+      const offset = firstDifference(result.html, committed);
+      throw Error(
+        `Generated HyperTrig differs from committed output at byte ${offset}; generated ${result.html.length} bytes/${result.digest.sha256}, committed ${committed.length} bytes/${sha256(committed)}. Run node scripts/build-hypertrig.mjs after reviewing source changes.`
+      );
+    }
+  } else {
+    writeAtomicFile(output, result.html);
+  }
   console.log(
     JSON.stringify({
       ok: true,
       mode: check ? 'check' : 'write',
-      bytes: Buffer.byteLength(updated),
-      shared: [KATEX_SOURCE, LABELS_SOURCE, ...regions.flatMap((r) => r[0])],
+      fragments: result.records.length,
+      templateFragments: result.templates.length,
+      ...result.digest,
     })
   );
 }
+const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked)
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }

@@ -57,12 +57,18 @@ for (const file of sources.filter((file) => file.startsWith('src/'))) {
 const topLevel = new Map();
 for (const [file, source] of sources.map((file) => [file, read(file)])) {
   const names = [...source.matchAll(/^function\s+([\w$]+)\s*\(/gm)].map((match) => match[1]);
-  for (const name of file.startsWith('src/hyperfig/app/') ? names : []) {
-    if (topLevel.has(name))
+  const app = file.startsWith('src/hyperfig/app/')
+    ? 'HyperFig'
+    : file.startsWith('src/hypertrig/app/')
+      ? 'HyperTrig'
+      : null;
+  for (const name of app ? names : []) {
+    const key = app + ':' + name;
+    if (topLevel.has(key) && topLevel.get(key) !== file)
       failures.push(
-        `DUPLICATE: top-level function ${name} is declared in both ${topLevel.get(name)} and ${file}.`
+        `DUPLICATE: ${app} top-level function ${name} is declared in both ${topLevel.get(key)} and ${file}.`
       );
-    else topLevel.set(name, file);
+    else topLevel.set(key, file);
   }
   const internal = file.startsWith('src/shared/')
     ? [...source.matchAll(/^  function\s+([\w$]+)\s*\(/gm)].map((match) => match[1])
@@ -75,15 +81,18 @@ for (const [file, source] of sources.map((file) => [file, read(file)])) {
       `DUPLICATE: IIFE function ${[...new Set(internalDuplicates)].join(', ')} is declared more than once in ${file}.`
     );
 }
-const sleepCounts = { 'test.mjs': 0, 'hypertrig.test.mjs': 0 };
+const sleepCounts = { 'test.mjs': 0, 'tests/hypertrig.test.mjs': 0 };
 for (const file of files.filter(
   (file) =>
     file === 'test.mjs' ||
-    file === 'hypertrig.test.mjs' ||
+    file === 'tests/hypertrig.test.mjs' ||
     (file.startsWith('tests/') && file.endsWith('.mjs'))
 )) {
   const source = read(file),
-    key = file === 'hypertrig.test.mjs' ? file : 'test.mjs',
+    key =
+      file === 'tests/hypertrig.test.mjs' || file.startsWith('tests/hypertrig/')
+        ? 'tests/hypertrig.test.mjs'
+        : 'test.mjs',
     count =
       (source.match(/waitForTimeout\s*\(/g) || []).length +
       (source.match(/new Promise\([^)]*setTimeout/g) || []).length;
@@ -118,7 +127,8 @@ if (baseText) {
       );
   }
   for (const [file, count] of Object.entries(sleepCounts)) {
-    const old = base.waitForTimeout?.[file] ?? 0;
+    const legacy = file === 'tests/hypertrig.test.mjs' ? 'hypertrig.test.mjs' : file;
+    const old = base.waitForTimeout?.[file] ?? base.waitForTimeout?.[legacy] ?? 0;
     if (count > old)
       failures.push(
         `RATCHET: fixed sleeps in ${file} rose from ${old} to ${count}; use state waits instead.`
