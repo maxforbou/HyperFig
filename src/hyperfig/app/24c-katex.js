@@ -270,7 +270,8 @@ function addText(o, parent, p, text, measure = false, isObjectLabel = false) {
     const paint = objectPaint(o);
     const s0 = toScreen(p);
     if (!Number.isFinite(s0.x) || !Number.isFinite(s0.y)) return;
-    const off = objectLabelOffset(o);
+    const off =
+      o.type === 'polygon' && !o.labelOffset ? { angle: 0, dist: 7 } : objectLabelOffset(o);
     const layer = $('labelLayer');
     if (!layer) return;
     const div = document.createElement('div');

@@ -423,11 +423,15 @@ function measurementActualLabelMetrics(o, d, tex) {
   if (o.type !== 'measure' || o.gtriName) return null;
   return actualKatexLabelMetrics(
     measurementLabelTexForBox(o, d),
-    (annotationPaint(o).labelSize || 12) * (tex ? 10 / 9 : 1)
+    (annotationPaint(o).labelSize || 12) *
+      (tex ? 10 / 9 : 1) *
+      (measurementExportPlacementScale !== null ? measurementExportFontScales.get(o) || 1 : 1)
   );
 }
 function ordinaryActualLabelMetrics(o, tex) {
-  return actualKatexLabelMetrics(texLabelTikz(o.label), 12 * (tex ? 10 / 9 : 1));
+  const source = texLabelTikz(o.label),
+    wrapped = /^\\ensuremath\{([\s\S]*)\}$/.exec(source);
+  return actualKatexLabelMetrics(wrapped ? wrapped[1] : source, 12 * (tex ? 10 / 9 : 1));
 }
 function estimatedLabelBox(o, d, p, tex, extra = 0) {
   const custom = measurementCustomLabel(o, d),
@@ -447,15 +451,15 @@ function estimatedLabelBox(o, d, p, tex, extra = 0) {
         (o.annotateName && labels ? measurementName(d.kind, labels) + ' = ' + value : value),
     font =
       o.style === 'measurement' || o.type === 'measure' ? annotationPaint(o).labelSize || 12 : 12,
-    scale = tex ? (3 * 96) / 2.54 : state.view.scale,
+    scale = state.view.scale,
     actual = measurementActualLabelMetrics(o, d, tex),
     w = actual ? actual.width / scale : (String(text).length * font * 0.38 + 4) / scale,
     h = actual ? actual.height / scale : (font * 1.35) / scale;
   return {
     x0: p.x - extra,
     x1: p.x + w + extra,
-    y0: p.y - h - extra,
-    y1: p.y + (font * 0.25) / scale + extra,
+    y0: tex ? p.y - (font * 0.25) / scale - extra : p.y - h - extra,
+    y1: tex ? p.y + h + extra : p.y + (font * 0.25) / scale + extra,
   };
 }
 function avoidDefaultLabelCollision(o, d, p, tex) {

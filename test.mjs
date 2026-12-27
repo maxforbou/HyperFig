@@ -62,6 +62,7 @@ if (playwright) {
     './tests/browser/153-dialogs.test.mjs',
     './tests/browser/154-labels.test.mjs',
     './tests/browser/154e-paper.test.mjs',
+    './tests/browser/154f-paper.test.mjs',
   ])
     await import(file);
 }

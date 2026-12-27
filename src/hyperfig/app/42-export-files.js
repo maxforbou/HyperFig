@@ -483,10 +483,20 @@ function tikzOptions() {
   } catch (e) {}
   return options;
 }
-function makeTikZSources(options) {
-  const initialItems = exportItems(),
-    scale = measurementTikZPlacementScale(options, initialItems),
+function measurementTikZExportItems(options) {
+  let items = exportItems(),
+    scale = measurementTikZPlacementScale(options, items);
+  for (let pass = 0; pass < 8; pass++) {
     items = withMeasurementTikZPlacements(scale, () => exportItems());
+    if (options.size !== 'width') break;
+    const next = measurementTikZPlacementScale(options, items);
+    if (next === null || Math.abs(next - scale) < 0.001) break;
+    scale = next;
+  }
+  return items;
+}
+function makeTikZSources(options) {
+  const items = measurementTikZExportItems(options);
   return tikzExportSources(items, state.view.model, state.styles, {
     ...options,
     latex: currentLatex(),

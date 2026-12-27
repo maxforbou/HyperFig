@@ -417,7 +417,11 @@ function annotationItems(o, model, tex) {
         : undefined,
       styleName: 'measurementLabel',
       override: o.override ? { ...o.override } : undefined,
-      fontScale: gtriPlacement?.custom ? 1 : gtriFontScale,
+      fontScale:
+        (gtriPlacement?.custom ? 1 : gtriFontScale) *
+        (measurementExportPlacementScale !== null && !o.gtriName
+          ? measurementExportFontScales.get(o) || 1
+          : 1),
       rotation: gtriPlacement?.rotation || 0,
       paint: (() => {
         const paint = annotationPaint(o);

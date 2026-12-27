@@ -193,7 +193,7 @@ test('152.11 natural-size measurement labels keep the canvas offset', async () =
   try {
     const result = await compositeLabelScene(page);
     assert(result.tikz.includes('\\hypLabelD'), 'automatic labels use offset placement');
-    assert(result.tikz.includes('south west'), 'canvas up-right direction uses a south-west anchor');
+    assert(result.tikz.includes('\\hypLabelDAt'), 'ordinary labels use their emitted TikZ anchors');
     const automatic = result.tikz
       .split('\n')
       .filter((line) => line.includes('\\hypLabelD[measurementLabel]'));

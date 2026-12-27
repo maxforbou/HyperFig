@@ -154,9 +154,22 @@ function independentLabelSide(o, d, report, model) {
       delta = 2 * Math.PI - delta;
     }
     const turn = turnAngle(Math.atan2(p.y, p.x) - a0);
-    if (turn > delta + 1e-9) return false;
     const vertex = placementScreenPoint(d.at, model),
       radius = Math.hypot(centre.x - vertex.x, centre.y - vertex.y);
+    if (turn > delta + 1e-9) {
+      const polygon = measurementAnglePolygon(o);
+      if (!polygon) return false;
+      const outline = polygonGeodesicOutline(resolve(polygon.id).points, 'disk').map((z) =>
+        placementScreenPoint(z, model)
+      );
+      let exteriorMarkRadius = 0;
+      for (const path of angleDecorationPaths(d, annotationPaint(o).marks, usesRightAngleSquare(o, d), false))
+        for (const q of path) {
+          const s = placementScreenPoint(q, model);
+          exteriorMarkRadius = Math.max(exteriorMarkRadius, Math.hypot(s.x - vertex.x, s.y - vertex.y));
+        }
+      return radius > exteriorMarkRadius + 1e-9 && !pointInDrawnPolygon(centre, outline);
+    }
     let markRadius = 0;
     for (const path of angleDecorationPaths(d, annotationPaint(o).marks, usesRightAngleSquare(o, d), false))
       for (const q of path) {

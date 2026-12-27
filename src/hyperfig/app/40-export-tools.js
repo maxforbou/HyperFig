@@ -7,15 +7,8 @@ function labelItemsFor(o, r, model) {
         ? ordinaryExportLabelOffsets.get(o)
         : objectLabelOffset(o),
     styleName = o.style && o.style !== 'main' ? o.style : 'label',
-    shifted = H.add(
-      lp,
-      H.C(
-        (Math.cos(off.angle) * off.dist) / state.view.scale,
-        (-Math.sin(off.angle) * off.dist) / state.view.scale
-      )
-    ),
-    anchor = Math.cos(off.angle) > 0.35 ? 'west' : Math.cos(off.angle) < -0.35 ? 'east' : null,
-    box = ordinaryLabelChartBox(o, shifted, true, anchor),
+    chartBase = placementChartPoint(lp, model),
+    box = ordinaryLabelChartBox(o, chartBase, true, null, off),
     labelBounds =
       measurementExportPlacementScale !== null
         ? [

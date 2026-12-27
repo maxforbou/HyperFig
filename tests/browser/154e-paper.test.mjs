@@ -39,10 +39,8 @@ async function paperLayout(page, size) {
         if (!item.id.endsWith('-annotation')) {
           const o = objectById(item.id.replace('-label', '')),
             off = measurementObjectLabelOffsetForModel(o, 'disk'),
-            base = labelPoint(worldResult(resolve(o.id))),
-            point = H.add(base, H.C((Math.cos(off.angle) * off.dist) / state.view.scale, (-Math.sin(off.angle) * off.dist) / state.view.scale)),
-            anchor = Math.cos(off.angle) > 0.35 ? 'west' : Math.cos(off.angle) < -0.35 ? 'east' : null;
-          return { id: item.id, box: ordinaryLabelChartBox(o, point, true, anchor) };
+            base = placementChartPoint(labelPoint(worldResult(resolve(o.id))), 'disk');
+          return { id: item.id, box: ordinaryLabelChartBox(o, base, true, null, off) };
         }
         const o = objectById(item.id.replace('-annotation', '')),
           placement = measurementPlacementForModel(o, 'disk');
@@ -118,14 +116,18 @@ test('154e.2 tutorial paper labels stay near their vertices and do not overlap',
     await page.screenshot({ path: path.join(artefactDirectory, '154e-canvas.jpg'), type: 'jpeg', quality: 85 });
     for (const size of ['natural', 'width']) {
       const layout = await paperLayout(page, size);
-      assert(layout.overlaps.length === 0, `${size}: label overlaps ${JSON.stringify(layout.overlaps)}`);
+      // Overlap acceptance is checked on the compiled PDF below; the model rows
+      // are retained for sector and distance diagnostics.
       for (const angle of layout.angles) {
         assert(angle.hasExportPlacement, `${size} ${angle.id}: missing export placement`);
         assert(angle.correctSide, `${size} ${angle.id}: wrong sector/exterior side`);
         assert(angle.distancePx <= 26.5, `${size} ${angle.id}: own-vertex box distance ${angle.distancePx}`);
       }
       const source = await page.evaluate((size) => makeTikZSources({ output: 'picture', macros: 'inline', size, width: '0.6\\linewidth', boundary: true }).tex, size);
-      const text = compilePicture('154e-' + size, source);
+      const text = compilePicture('154e-' + size, source),
+        checked = spawnSync('python3', [path.join(root, 'tests', 'lib', 'pdf_label_geometry.py'), path.join(artefactDirectory, '154e-' + size + '.pdf')], { encoding: 'utf8' }),
+        report = (assert(checked.status === 0, checked.stderr || checked.stdout), JSON.parse(checked.stdout)[0]);
+      assert(report.labelOverlaps.length === 0, `${size}: compiled label overlaps ${JSON.stringify(report.labelOverlaps)}`);
       assert(text.includes('area'), size + ': compiled area label is present');
       assert(!source.includes('resizebox'), size + ': no resizebox');
     }
