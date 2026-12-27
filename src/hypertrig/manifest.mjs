@@ -55,7 +55,12 @@ const application = [
   '07-render-svg',
   '08-export-and-save',
   '09-bootstrap',
-].map((id) => ({ id, path: `src/hypertrig/app/${id}.js`, syntax: 'javascript' }));
+].map((id) => ({
+  id,
+  path: `src/hypertrig/app/${id}.js`,
+  syntax: 'javascript',
+  after: id === '06-figure-geometry' ? '\n' : '',
+}));
 export const appRecords = [
   labels,
   ...engine.map(record),

@@ -28,6 +28,7 @@ const files = [
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => path.join('scripts', name)),
   'test.mjs',
+  'hypertrig.test.mjs',
   'tests/hypertrig.test.mjs',
   'src/hyperfig/manifest.mjs',
   'src/hypertrig/manifest.mjs',

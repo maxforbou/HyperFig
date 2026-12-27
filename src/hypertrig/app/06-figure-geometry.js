@@ -63,4 +63,3 @@ function angleLabelPoint(f,k,model,arcRadius=.1,metrics={}){
 function figureMeasurementPlacement(f,model,scale,fontSize,arcRadius){const pf=placementModelFigure(f,model);return GTRIDiagram.figureLabelPlacement(pf,{scale,fontSize,arcRadius,texts:displayFigureTexts(f)});}
 function figureRegionPath(f,sample){const out=[];for(const i of[0,2,1]){const side=f.sides[i];if(!side.a||!side.b)continue;let path=sample(f.geodesics[i],side.a,side.b);if(out.length){const p=out.at(-1),a=path[0],b=path.at(-1);if(Math.hypot(p.x-b.x,p.y-b.y)<Math.hypot(p.x-a.x,p.y-a.y))path.reverse();}out.push(...(out.length?path.slice(1):path));}return out;}
 function figureAngleArcs(f,radius,count=32){const out=[];for(let k=0;k<3;k++)if(f.pattern[k]==='I'&&f.points[k]){const bis=angleBisector(f,k);if(!bis)continue;const{at,a,d}=bis;out.push(Array.from({length:count+1},(_,i)=>({x:at.x+radius*Math.cos(a+d*i/count),y:at.y+radius*Math.sin(a+d*i/count)})));}return out;}
-
