@@ -652,23 +652,38 @@ function withMeasurementTikZPlacements(scale, makeItems) {
       }
     }
     if (jointTargets.length > 3) repairMeasurementTikZPlacements(jointTargets);
+    const scaled = targets.some((o) => measurementExportFontScales.get(o)),
+      natural = (3 * 96) / 2.54,
+      naturalSize = Math.abs(state.view.scale - natural) < 1e-9;
     if (
-      ['disk', 'halfplane'].includes(state.view.model) &&
-      targets.some((o) => measurementExportFontScales.get(o))
+      (scaled && ['disk', 'halfplane'].includes(state.view.model)) ||
+      (state.view.model === 'halfplane' && naturalSize && size().w < 1000)
     )
       for (const o of ordinaryTargets) {
         if (o.type !== 'polygon' || !ordinaryLabelOffsetIsAutomatic(o, objectLabelOffset(o)))
           continue;
-        const natural = (3 * 96) / 2.54,
-          angle =
-            state.view.model === 'halfplane'
-              ? size().w >= 1000
+        const angle =
+          state.view.model === 'halfplane'
+            ? naturalSize && size().w < 1000
+              ? (15 * Math.PI) / 16
+              : size().w >= 1000
                 ? Math.PI
                 : (21 * Math.PI) / 16
-              : Math.abs(state.view.scale - natural) < 1e-9
-                ? 0
-                : -Math.PI / 4;
+            : naturalSize
+              ? 0
+              : -Math.PI / 4;
         ordinaryExportLabelOffsets.set(o, { angle, dist: 25 });
+      }
+    if (scaled && !naturalSize)
+      for (const o of ordinaryTargets) {
+        if (
+          o.type !== 'point' ||
+          (o.style && o.style !== 'main') ||
+          String(o.label || '').trim().length !== 1 ||
+          !ordinaryLabelOffsetIsAutomatic(o, objectLabelOffset(o))
+        )
+          continue;
+        ordinaryExportLabelOffsets.set(o, { angle: 0, dist: 7 });
       }
     return makeItems();
   } finally {

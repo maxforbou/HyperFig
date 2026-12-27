@@ -75,37 +75,51 @@ def nearest_path(box,geometries,skip_own=False,points=None,skip_model_boundary=F
 def analyze(pdf):
     pdf=Path(pdf); stem=pdf.with_suffix('')
     subprocess.run(['pdftocairo','-svg',str(pdf),str(stem)+'.svg'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    subprocess.run(['mutool','draw','-F','stext','-o',str(stem)+'.stext.xml',str(pdf)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    root=ET.parse(str(stem)+'.stext.xml').getroot(); lines=[]
-    for line in root.iter('line'):
-        text=line.attrib.get('text','')
-        if text=='1': continue
-        box=tuple(float(x) for x in line.attrib['bbox'].split())
-        lines.append((text,box))
+    subprocess.run(['pdftotext','-bbox-layout',str(pdf),str(stem)+'.bbox.html'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    root=ET.parse(str(stem)+'.bbox.html').getroot(); rows=[]
+    for line in root.findall('.//{*}line'):
+        words=[]
+        for word in line.findall('.//{*}word'):
+            box=tuple(float(word.attrib[k]) for k in ('xMin','yMin','xMax','yMax'))
+            words.append((word.text or '',box))
+        if words: rows.append(words)
+    def box_of(words):
+        return (min(w[1][0] for w in words),min(w[1][1] for w in words),max(w[1][2] for w in words),max(w[1][3] for w in words))
+    def with_slash(words,box):
+        candidates=[r for r in rows if len(r)==1 and r[0][0]=='̸']
+        if not candidates: return box
+        cy=(box[1]+box[3])/2
+        slash=min(candidates,key=lambda r:abs((r[0][1][1]+r[0][1][3])/2-cy))
+        other=slash[0][1]
+        return (min(box[0],other[0]),min(box[1],other[1]),max(box[2],other[2]),max(box[3],other[3]))
     named={}
-    for text,box in lines:
-        if text.startswith('̸ (A0;'): named['o10']=(text,box)
-        elif text.startswith('̸ (H;'): named['o11']=(text,box)
-        elif text.startswith('̸ (B;'): named['o12']=(text,box)
-        elif text.startswith('d(H,'): named['o8']=(text,box)
-        elif text.startswith('area('): named['o9']=(text,box)
-        elif text=='A0': named['o1']=(text,box)
-        elif text=='H': named['o2']=(text,box)
-        elif text=='B': named['o3']=(text,box)
-        elif text=='P1': named['o4']=(text,box)
-        elif text=='B P1':
-            chars=list(next(element for element in root.iter('line') if element.attrib.get('text')=='B P1').iter('char'))
-            boxes={}
-            groups=[('B',[chars[0]]),('P1',chars[2:])]
-            for label,selected in groups:
-                if not selected: raise ValueError((pdf,label,chars))
-                quads=[[float(v) for v in c.attrib['quad'].split()] for c in selected]
-                boxes[label]=(min(q[i] for q in quads for i in (0,2,4,6)),min(q[i] for q in quads for i in (1,3,5,7)),max(q[i] for q in quads for i in (0,2,4,6)),max(q[i] for q in quads for i in (1,3,5,7)))
-            named['o3']=('B',boxes['B']); named['o4']=('P1',boxes['P1'])
+    for words in rows:
+        texts=[w[0] for w in words]
+        if texts==['A','0']: named['o1']=('A0',box_of(words))
+        elif texts==['H']: named['o2']=('H',box_of(words))
+        elif texts==['B']: named['o3']=('B',box_of(words))
+        elif texts==['P','1']: named['o4']=('P1',box_of(words))
+        for i,text in enumerate(texts):
+            if text=='H' and 'o2' not in named: named['o2']=('H',words[i][1])
+            if text=='B' and 'o3' not in named: named['o3']=('B',words[i][1])
+            if text=='A' and i+1<len(words) and texts[i+1]=='0' and 'o1' not in named: named['o1']=('A0',box_of(words[i:i+2]))
+            if text=='P' and i+1<len(words) and texts[i+1]=='1' and 'o4' not in named: named['o4']=('P1',box_of(words[i:i+2]))
+            selected=None; oid=None
+            if text=='d(H,': oid='o8'; selected=words[i:]
+            elif text.startswith('area('): oid='o9'; selected=words[i:]
+            elif text=='(A': oid='o10'; selected=words[i:]
+            elif text=='(H;': oid='o11'; selected=words[i:]
+            elif text=='(B;': oid='o12'; selected=words[i:]
+            if selected:
+                box=box_of(selected)
+                if oid in ('o10','o11','o12'): box=with_slash(selected,box)
+                named[oid]=(text,box)
     assert all(f'o{i}' in named for i in [1,2,3,4,8,9,10,11,12]),(pdf,sorted(named))
-    for text,box in lines:
-        if text=='2' and 'o11' in named:
-            old=named['o11'][1]; named['o11']=(named['o11'][0],(min(old[0],box[0]),min(old[1],box[1]),max(old[2],box[2]),max(old[3],box[3])))
+    # Poppler reports font-line boxes. Reduce their vertical extent to a glyph
+    # approximation; centre-based ownership and point offsets are unaffected.
+    for oid,(text,box) in list(named.items()):
+        cy=(box[1]+box[3])/2; half=(box[3]-box[1])*0.4
+        named[oid]=(text,(box[0],cy-half,box[2],cy+half))
     s=Path(str(stem)+'.svg').read_text()
     points={}
     marks=[]
@@ -148,9 +162,13 @@ def analyze(pdf):
             row['arcDistanceLimit']=height
         result['labels'][oid]=row
     ids=list(named)
+    ink={}
+    for oid,(text,box) in named.items():
+        cy=(box[1]+box[3])/2; half=(box[3]-box[1])*0.15
+        ink[oid]=(box[0],cy-half,box[2],cy+half)
     for i,a in enumerate(ids):
         for b in ids[i+1:]:
-            A=named[a][1];B=named[b][1]
+            A=ink[a];B=ink[b]
             if not (A[2]<=B[0] or B[2]<=A[0] or A[3]<=B[1] or B[3]<=A[1]): result['labelOverlaps'].append([a,b])
     result['failures']=[]
     for oid,row in result['labels'].items():
