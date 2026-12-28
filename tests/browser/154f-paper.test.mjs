@@ -112,12 +112,10 @@ function shortReport(report) {
   }));
 }
 
-test('154f automatic labels fit canvas and compiled paper in disk and half-plane', async () => {
-  const { browser, page, errors } = await launchPage({ viewport: { width: 1440, height: 900 } });
-  const reports = [];
-  try {
-    for (const [w, h, model] of [[614, 652, 'disk'], [1440, 900, 'disk'], [614, 652, 'halfplane'], [1440, 900, 'halfplane']]) {
-      await page.setViewportSize({ width: w, height: h });
+for (const [w, h, model] of [[614, 652, 'disk'], [1440, 900, 'disk'], [614, 652, 'halfplane'], [1440, 900, 'halfplane']])
+  test(`154f automatic labels fit canvas and compiled paper in ${model} at ${w}x${h}`, async () => {
+    const { browser, page, errors } = await launchPage({ viewport: { width: w, height: h } });
+    try {
       await page.evaluate(buildScene, model);
       await page.waitForTimeout(400);
       const name = `${model}-${w}x${h}`;
@@ -125,6 +123,7 @@ test('154f automatic labels fit canvas and compiled paper in disk and half-plane
       const before = await page.evaluate(() => ({ scene: saveText(), svg: exportSVG() }));
       if (w === 614)
         await page.locator('#canvas').screenshot({ path: path.join(out, `${name}-canvas.jpg`), type: 'jpeg', quality: 90 });
+      const reports = [];
       for (const size of ['natural', 'width']) {
         const source = await page.evaluate((size) => makeTikZSources({ output: 'picture', macros: 'inline', size, width: '0.6\\linewidth', boundary: true }).tex, size);
         const stem = path.join(out, `${name}-${size}`), report = compileAndCheck(source, stem);
@@ -134,26 +133,31 @@ test('154f automatic labels fit canvas and compiled paper in disk and half-plane
         assert(after.scene === before.scene, `${name} ${size} changes scene JSON`);
         assert(after.svg === before.svg, `${name} ${size} changes SVG`);
       }
+      fs.writeFileSync(path.join(out, `metrics-${name}.json`), JSON.stringify(reports, null, 2));
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
     }
+  }, { timeoutMs: 600000 });
+
+test('154f dragged offsets and positions are byte-stable', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.evaluate(buildScene, 'disk');
     await page.evaluate(() => {
       objectById('o2').labelOffset = { angle: 0.3, dist: 23 };
       objectById('o11').labelPosition = H.C(0.1, -0.1);
       render();
     });
-    const dragged = await page.evaluate(() => ({
+    const sources = () => ({
       scene: saveText(),
       natural: makeTikZSources({ output: 'picture', macros: 'inline', size: 'natural', boundary: true }).tex,
       width: makeTikZSources({ output: 'picture', macros: 'inline', size: 'width', width: '0.6\\linewidth', boundary: true }).tex,
-    }));
-    const draggedAfter = await page.evaluate(() => ({
-      scene: saveText(),
-      natural: makeTikZSources({ output: 'picture', macros: 'inline', size: 'natural', boundary: true }).tex,
-      width: makeTikZSources({ output: 'picture', macros: 'inline', size: 'width', width: '0.6\\linewidth', boundary: true }).tex,
-    }));
-    assert(JSON.stringify(draggedAfter) === JSON.stringify(dragged), 'dragged offsets and positions remain byte-stable');
-    fs.writeFileSync(path.join(out, 'metrics.json'), JSON.stringify(reports, null, 2));
+    });
+    const before = await page.evaluate(sources), after = await page.evaluate(sources);
+    assert(JSON.stringify(after) === JSON.stringify(before), 'dragged offsets and positions remain byte-stable');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
   }
-}, { timeoutMs: 900000 });
+});
