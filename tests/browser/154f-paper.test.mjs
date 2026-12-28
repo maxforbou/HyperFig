@@ -101,7 +101,10 @@ function compileAndCheck(source, stem) {
   const png = spawnSync('pdftocairo', ['-png', '-singlefile', '-r', '150', stem + '.pdf', stem], { encoding: 'utf8' });
   assert(png.status === 0, png.stderr);
   const checked = spawnSync('python3', [checker, stem + '.pdf'], { encoding: 'utf8' });
-  assert(checked.status === 0, `${stem}.pdf: ${checked.stdout || checked.stderr}`);
+  if (checked.status !== 0) {
+    const report = checked.stdout ? JSON.parse(checked.stdout)[0] : null;
+    assert(false, `${stem}.pdf: ${report ? JSON.stringify({ failures: report.failures, overlaps: report.labelOverlaps }) : checked.stderr}`);
+  }
   return JSON.parse(checked.stdout)[0];
 }
 
