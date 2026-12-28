@@ -28579,12 +28579,13 @@ function actualKatexLabelMetrics(source, font) {
 }
 function measurementActualLabelMetrics(o, d, tex) {
   if (o.type !== 'measure' || o.gtriName) return null;
-  return actualKatexLabelMetrics(
+  const metrics = actualKatexLabelMetrics(
     measurementLabelTexForBox(o, d),
     (annotationPaint(o).labelSize || 12) *
       (tex ? 10 / 9 : 1) *
       (measurementExportPlacementScale !== null ? measurementExportFontScales.get(o) || 1 : 1)
   );
+  return metrics;
 }
 function ordinaryActualLabelMetrics(o, tex) {
   const source = texLabelTikz(o.label),
@@ -29018,9 +29019,18 @@ function measurementLabelObstacles(o, tex, model) {
   return { boxes, paths, points };
 }
 function measurementCandidatePathScore(candidateBox, obstacles) {
-  // Hard validity is actual box/path contact in chart coordinates; the wider
-  // preference margin lives in measurementCandidateScore.
-  const box = candidateBox;
+  // Keep a small allowance for font-renderer differences between KaTeX and pdfLaTeX.
+  const natural = (3 * 96) / 2.54,
+    margin =
+      measurementExportPlacementScale !== null && Math.abs(state.view.scale - natural) > 1e-9
+        ? 2 / state.view.scale
+        : 1 / state.view.scale,
+    box = {
+      x0: candidateBox.x0 - margin,
+      x1: candidateBox.x1 + margin,
+      y0: candidateBox.y0 - margin,
+      y1: candidateBox.y1 + margin,
+    };
   let score = 0;
   for (const path of obstacles.paths) if (measurementBoxHitsPath(box, path)) score += 100;
   return score;
