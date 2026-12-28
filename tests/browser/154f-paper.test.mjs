@@ -1,4 +1,4 @@
-import { H, assert, fs, launchPage, path, root, spawnSync, test } from '../lib/harness.mjs';
+import { H, assert, fs, launchPage, path, root, spawnSync, test, waitForInteraction } from '../lib/harness.mjs';
 
 const out = path.join(root, '.scratch', 'round154f', 'permanent');
 const checker = path.join(root, 'tests', 'lib', 'pdf_label_geometry.py');
@@ -117,7 +117,7 @@ for (const [w, h, model] of [[614, 652, 'disk'], [1440, 900, 'disk'], [614, 652,
     const { browser, page, errors } = await launchPage({ viewport: { width: w, height: h } });
     try {
       await page.evaluate(buildScene, model);
-      await page.waitForTimeout(400);
+      await waitForInteraction(page);
       const name = `${model}-${w}x${h}`;
       checkCanvas(await page.evaluate(canvasGeometry), name);
       const before = await page.evaluate(() => ({ scene: saveText(), svg: exportSVG() }));
