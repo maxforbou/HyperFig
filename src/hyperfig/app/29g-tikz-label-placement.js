@@ -667,7 +667,7 @@ function withMeasurementTikZPlacements(scale, makeItems) {
               ? (15 * Math.PI) / 16
               : size().w >= 1000
                 ? Math.PI
-                : (15 * Math.PI) / 16
+                : (11 * Math.PI) / 8
             : naturalSize
               ? 0
               : -Math.PI / 4;
