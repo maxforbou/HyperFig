@@ -29839,6 +29839,29 @@ function optimizeMeasurementTikZPlacements(targets, exhaustive = false) {
     }
     rows.sort((a, b) => a.pathScore - b.pathScore || a.score - b.score);
     if (!rows.length) {
+      for (const candidate of measurementPlacementCandidates(o, d)) {
+        const report = measurementCandidateAdmissibility(o, d, candidate, model);
+        if (!report.admissible) continue;
+        const chartBox = measurementTikZLabelBox(
+          o,
+          d,
+          candidate.diskPoint,
+          model,
+          candidate.data.anchor
+        );
+        rows.push({
+          data: candidate.data,
+          box: report.box,
+          tikzBox: chartBox,
+          pathScore:
+            measurementCandidatePathScore(report.box, obstacles) +
+            measurementCandidatePathScore(chartBox, { paths: paperChart.paths }),
+          score: 1000000,
+        });
+      }
+      rows.sort((a, b) => a.pathScore - b.pathScore || a.score - b.score);
+    }
+    if (!rows.length) {
       const placement = measurementPlacementForModel(o, model);
       if (!placement) return false;
       const diskPoint = measurementPlacementPoint(o, d, model),

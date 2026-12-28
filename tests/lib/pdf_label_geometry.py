@@ -115,6 +115,22 @@ def analyze(pdf):
                 box=box_of(selected)
                 if oid in ('o10','o11','o12'): box=with_slash(selected,box)
                 named[oid]=(text,box)
+    if 'o4' not in named:
+        for words in rows:
+            for i,(text,box) in enumerate(words):
+                if text=='P1':
+                    named['o4']=('P1',box); break
+                if text!='P': continue
+                candidates=[]
+                for other in rows:
+                    for text2,box2 in other:
+                        if text2=='1' and abs(box2[0]-box[2])<8 and abs(box2[1]-box[1])<8:
+                            candidates.append(box2)
+                if candidates:
+                    sub=min(candidates,key=lambda b:(b[0]-box[2])**2+(b[1]-box[1])**2)
+                    named['o4']=('P1',(box[0],min(box[1],sub[1]),max(box[2],sub[2]),max(box[3],sub[3])))
+                    break
+            if 'o4' in named: break
     assert all(f'o{i}' in named for i in [1,2,3,4,8,9,10,11,12]),(pdf,sorted(named))
     # Poppler reports font-line boxes. Reduce their vertical extent to a glyph
     # approximation; centre-based ownership and point offsets are unaffected.
