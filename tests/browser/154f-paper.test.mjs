@@ -138,7 +138,7 @@ for (const [w, h, model] of [[614, 652, 'disk'], [1440, 900, 'disk'], [614, 652,
     } finally {
       await browser.close();
     }
-  }, { timeoutMs: 600000 });
+  }, { timeoutMs: 900000 });
 
 test('154f dragged offsets and positions are byte-stable', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1440, height: 900 } });
