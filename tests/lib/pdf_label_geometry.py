@@ -102,6 +102,7 @@ def analyze(pdf):
         for i,text in enumerate(texts):
             if text=='H' and 'o2' not in named: named['o2']=('H',words[i][1])
             if text=='B' and 'o3' not in named: named['o3']=('B',words[i][1])
+            if text=='P1' and 'o4' not in named: named['o4']=('P1',words[i][1])
             if text=='A' and i+1<len(words) and texts[i+1]=='0' and 'o1' not in named: named['o1']=('A0',box_of(words[i:i+2]))
             if text=='P' and i+1<len(words) and texts[i+1]=='1' and 'o4' not in named: named['o4']=('P1',box_of(words[i:i+2]))
             selected=None; oid=None

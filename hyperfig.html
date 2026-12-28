@@ -30317,8 +30317,7 @@ function withMeasurementTikZPlacements(scale, makeItems) {
     if (jointTargets.length > 3 && initialJointOverlaps > 0) {
       const solved = optimizeMeasurementTikZPlacements(jointTargets);
       if (!solved && targets.length) {
-        for (const o of targets)
-          measurementExportFontScales.set(o, state.view.model === 'halfplane' ? 0.85 : 0.8);
+        for (const o of targets) measurementExportFontScales.set(o, 0.8);
         optimizeMeasurementTikZPlacements(jointTargets, true);
       }
     }
