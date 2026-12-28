@@ -48,9 +48,9 @@ function ordinaryLabelOffsetIsAutomatic(o, off) {
 function optimizeMeasurementTikZPlacements(targets, exhaustive = false) {
   const model = state.view.model,
     ids = targets.map((o) => o.id),
-    maxRestarts = model === 'halfplane' ? 12 : 4,
-    maxSteps = model === 'halfplane' ? 800 : 200,
-    maxNodes = model === 'halfplane' ? 1000000 : 100000,
+    maxRestarts = 4,
+    maxSteps = 200,
+    maxNodes = model === 'halfplane' ? 20000 : 100000,
     lists = new Map();
   for (const o of targets) {
     if (o.type !== 'measure') {
@@ -186,7 +186,7 @@ function optimizeMeasurementTikZPlacements(targets, exhaustive = false) {
         score: 1000000,
       });
     }
-    lists.set(o.id, rows);
+    lists.set(o.id, rows.slice(0, 240));
   }
   function evaluate(assignment) {
     let overlaps = 0,
