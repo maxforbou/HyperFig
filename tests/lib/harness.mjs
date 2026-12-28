@@ -82,7 +82,7 @@ export const pendingTests = [],
   testConcurrency =
     process.env.HF_TEST_CONCURRENCY === undefined
       ? process.env.GITHUB_ACTIONS
-        ? 1
+        ? 4
         : 2
       : Math.max(0, Number(process.env.HF_TEST_CONCURRENCY) || 0),
   testContext = new AsyncLocalStorage(),
