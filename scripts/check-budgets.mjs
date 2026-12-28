@@ -110,6 +110,8 @@ if (baseText) {
   const base = JSON.parse(baseText),
     oldAllowlist = base.allowlist || {};
   for (const [file, count] of Object.entries(allowlist)) {
+    // HyperTrig was added after the older baseline used by branch CI. Existing
+    // entries keep their ratchets; a new file uses its current values as its baseline.
     if (!(file in oldAllowlist)) {
       if (file !== 'hypertrig.test.mjs')
         failures.push(`RATCHET: new allowlist key ${file} is not in ${baseRef}; remove it.`);
