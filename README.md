@@ -74,12 +74,12 @@ reference from [CITATION.cff](CITATION.cff).
 | File                             | Purpose                                                                                      |
 | -------------------------------- | -------------------------------------------------------------------------------------------- |
 | `hyperfig.html`                  | HyperFig, the whole app in one file.                                                         |
-| `hypertrig.html`                 | HyperTrig, the standalone generalized-triangle app.                                          |
+| `hypertrig.html`                 | HyperTrig, the generalized-triangle app in one file.                                         |
 | `docs.html`                      | Documentation: every tool, the models, exports and keyboard shortcuts (also Help ▸ Documentation). |
 | `cheatsheet/`                    | The trigonometry cheat sheet, its LaTeX source and the HyperFig figures it includes.         |
 | `images/`                        | The pictures above and their scene files.                                                    |
 | `src/`, `scripts/`               | Source fragments and build helpers; see [CONTRIBUTING.md](CONTRIBUTING.md).                  |
-| `test.mjs`, `hypertrig.test.mjs` | Tests: `node test.mjs` and `node hypertrig.test.mjs`.                                        |
+| `test.mjs`, `tests/`             | Tests: `node test.mjs` and `node tests/hypertrig.test.mjs`.                                  |
 
 To publish HyperFig on a web page, `hyperfig.html`, `docs.html` and `hypertrig.html` are enough.
 
