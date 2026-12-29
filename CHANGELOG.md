@@ -24,6 +24,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Crowded measurement labels in small disk scenes exported at a computed width no longer overlap one another or drawn curves, and angle labels stay near their angle marks. Other export sizes retain their existing placement behaviour.
 - Automatic point, polygon and measurement labels stay near their owners and clear of drawn geometry in crowded scenes, on canvas and in natural-size and computed-width TikZ exports. Width-mode placement uses the final label-inclusive crop scale and a smaller measurement-label fallback only when a full-size packing cannot be found.
 - TikZ label nodes never inherit a stroke or fill from an object style. Automatic measurement and ordinary object labels are recomputed at export scale with actual KaTeX boxes, while dragged labels keep their positions. Long polygon-angle labels use their own vertex and, when needed, the outward bisector.
 - Measurement labels keep their centres on the meaningful side: inside an angle sector beyond its mark, inside a polygon for area, and outside a polygon for its side lengths. Correct side takes priority over clearance; any remaining contacts are reported.

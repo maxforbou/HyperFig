@@ -194,12 +194,12 @@ test('152.11 natural-size measurement labels keep the canvas offset', async () =
     const result = await compositeLabelScene(page);
     assert(result.tikz.includes('\\hypLabelD'), 'automatic labels use offset placement');
     assert(result.tikz.includes('\\hypLabelDAt'), 'ordinary labels use their emitted TikZ anchors');
-    const automatic = result.tikz
-      .split('\n')
-      .filter((line) => line.includes('\\hypLabelD[measurementLabel]'));
+    const automatic = result.tikz.match(
+      /\\hypLabelD\[measurementLabel(?:,[^\]]*)?\][\s\S]*?\{(?:45|135)\}\{1\.864pt\}/g
+    ) || [];
     assert(
       automatic.length === 3 &&
-        automatic.every((line) => /\{(?:45|135)\}\{1\.864pt\}$/.test(line)),
+        automatic.every((call) => /\{(?:45|135)\}\{1\.864pt\}$/.test(call)),
       '6 px canvas gap maps to the TikZ shift in both anchor directions: ' + automatic.join('\n')
     );
   } finally {

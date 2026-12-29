@@ -1,5 +1,6 @@
 // Bounded, non-recursive placement for newly created and explicitly tidied measurement labels.
 // Legacy unpinned scenes keep the historical fallback in 29d-annotations.js.
+// Legacy unpinned scenes keep the historical fallback in 29d-annotations.js.
 function measurementPlacementEnds(d) {
   return (
     d.segment ||
@@ -529,7 +530,14 @@ function measurementCandidateInsideModel(o, d, candidate, model) {
     )
   );
 }
-function measurementCandidateAdmissibility(o, d, candidate, model, existing = false) {
+function measurementCandidateAdmissibility(
+  o,
+  d,
+  candidate,
+  model,
+  existing = false,
+  arcRatioLimit = null
+) {
   const point = placementScreenPoint(candidate.diskPoint, model),
     box = measurementCandidateScreenBox(o, d, candidate.diskPoint, model, candidate.data.anchor),
     centre = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 },
@@ -614,7 +622,11 @@ function measurementCandidateAdmissibility(o, d, candidate, model, existing = fa
             : paperOwnVertexDistance < 0.9 * paperNearestOtherVertexDistance))) &&
       (measurementExportPlacementScale === null ||
         paperArcDistancePx <=
-          (usesRightAngleSquare(o, d) ? (model === 'halfplane' ? 1 : 0.5) : 0.9) *
+          (usesRightAngleSquare(o, d)
+            ? model === 'halfplane'
+              ? 1
+              : 0.5
+            : (arcRatioLimit ?? 0.9)) *
             paperArcDistanceLimit);
     correctSide = measurementAngleSideCorrect(o, d, centre, model, point);
   } else if (candidate.kind === 'area') {
@@ -653,7 +665,7 @@ function measurementCandidateAdmissibility(o, d, candidate, model, existing = fa
         insideObject =
           fraction >= (measurementExportPlacementScale !== null ? 0.1 : 0.2) &&
           fraction <= (measurementExportPlacementScale !== null ? 0.9 : 0.8) &&
-          distancePx <= 25.5 &&
+          distancePx <= (measurementDenseSmallDiskExport(model) ? 60 : 25.5) &&
           !measurementBoxHitsPath(clearanceBox, screen);
       } else insideObject = false;
     }
@@ -718,7 +730,10 @@ function measurementPlacementCandidates(o, d) {
             -1.6, 1.75, -1.75, 2, -2, 2.5, -2.5, 3, -3, 3.5, -3.5, 4, -4,
           ];
     const turns = turnFractions.map((fraction) => (fraction * d.value) / 2);
-    if (measurementAnglePolygon(o)) turns.push(Math.PI);
+    if (measurementAnglePolygon(o)) {
+      turns.push(Math.PI);
+      if (measurementDenseSmallDiskExport(state.view.model)) turns.push(Math.PI / 2, -Math.PI / 2);
+    }
     for (const turn of turns) {
       const direction = H.rot(f.u, turn);
       for (let radius = 0.04; radius <= 0.800001; radius += 0.005)
@@ -746,7 +761,17 @@ function measurementPlacementCandidates(o, d) {
     for (const fraction of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
       const frame = measurementLengthPlacementFrame(d, fraction);
       if (!frame) continue;
-      for (const offset of [0.02, 0.035, 0.05, 0.07, 0.1, 0.14, 0.18, 0.22])
+      for (const offset of [
+        0.02,
+        0.035,
+        0.05,
+        0.07,
+        0.1,
+        0.14,
+        0.18,
+        0.22,
+        ...(measurementDenseSmallDiskExport(state.view.model) ? [0.28, 0.36, 0.48, 0.64] : []),
+      ])
         for (const side of [1, -1])
           for (const anchor of ['west', 'east'])
             add('length', H.add(frame.point, H.scale(frame.v, side * offset)), {
@@ -822,7 +847,16 @@ function measurementTikZLabelBox(o, d, diskPoint, model, anchor) {
     angle = (anchor === 'east' ? 135 : 45) * (Math.PI / 180),
     dx = Math.cos(angle) * shift,
     dy = Math.sin(angle) * shift;
-  return { x0: box.x0 + dx, x1: box.x1 + dx, y0: box.y0 + dy, y1: box.y1 + dy };
+  // pdfLaTeX's base-west/base-east anchors put the font-line box about 3 px
+  // below KaTeX's estimated box at paper scale. Include that baseline shift
+  // when checking clearances, rather than approving a position above real ink.
+  const baseline = measurementDenseSmallDiskExport(model) ? 3 / state.view.scale : 0;
+  return {
+    x0: box.x0 + dx,
+    x1: box.x1 + dx,
+    y0: box.y0 + dy - baseline,
+    y1: box.y1 + dy - baseline,
+  };
 }
 function measurementPlacementSignature(o, d) {
   return JSON.stringify({

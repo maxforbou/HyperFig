@@ -86,12 +86,26 @@ def analyze(pdf):
     def box_of(words):
         return (min(w[1][0] for w in words),min(w[1][1] for w in words),max(w[1][2] for w in words),max(w[1][3] for w in words))
     def with_slash(words,box):
-        candidates=[r for r in rows if len(r)==1 and r[0][0]=='̸']
+        candidates=[]
+        for row in rows:
+            for text,other in row:
+                if text!='̸' or other[2]>box[0] or box[0]-other[2]>15: continue
+                if other[3]<box[1]-2 or other[1]>box[3]+2: continue
+                candidates.append(other)
         if not candidates: return box
-        cy=(box[1]+box[3])/2
-        slash=min(candidates,key=lambda r:abs((r[0][1][1]+r[0][1][3])/2-cy))
-        other=slash[0][1]
+        other=min(candidates,key=lambda b:box[0]-b[2])
         return (min(box[0],other[0]),min(box[1],other[1]),max(box[2],other[2]),max(box[3],other[3]))
+    def measurement_words(words,start):
+        # A PDF text line may contain several labels. Stop after this label's
+        # value instead of extending its box to every following word.
+        selected=[]
+        for word in words[start:]:
+            selected.append(word)
+            texts=[w[0] for w in selected]
+            if '=' not in texts: continue
+            value=texts[texts.index('=')+1:]
+            if value and (value[-1]!='π' or len(value)>1): break
+        return selected
     named={}
     for words in rows:
         texts=[w[0] for w in words]
@@ -112,6 +126,7 @@ def analyze(pdf):
             elif text=='(H;': oid='o11'; selected=words[i:]
             elif text=='(B;': oid='o12'; selected=words[i:]
             if selected:
+                selected=measurement_words(words,i)
                 box=box_of(selected)
                 if oid in ('o10','o11','o12'): box=with_slash(selected,box)
                 named[oid]=(text,box)
