@@ -250,6 +250,7 @@ async function installRightTriangle(page) {
 async function compileNatural(name, source) {
   const tex = path.join(screenshotDirectory, name + '.tex'),
     pdf = path.join(screenshotDirectory, name + '.pdf');
+  fs.mkdirSync(screenshotDirectory, { recursive: true });
   fs.writeFileSync(tex, source);
   const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', tex], {
     cwd: screenshotDirectory,
