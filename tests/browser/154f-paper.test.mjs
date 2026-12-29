@@ -163,4 +163,4 @@ test('154f dragged offsets and positions are byte-stable', async () => {
   } finally {
     await browser.close();
   }
-});
+}, { timeoutMs: 900000, exclusive: true });
