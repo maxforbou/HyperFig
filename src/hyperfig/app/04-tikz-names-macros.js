@@ -618,7 +618,13 @@ function tikzCoordinates(points) {
 function tikzTilingSide(s, move = true) {
   const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
   if (s.kind === 'tileSamples')
-    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' -- ');
+    return (
+      (move ? point(s.points[0]) : '') +
+      s.points
+        .slice(1)
+        .map((p) => ` -- ${point(p)}`)
+        .join('')
+    );
   if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
     (move ? `${point(s.a)} ` : '') +

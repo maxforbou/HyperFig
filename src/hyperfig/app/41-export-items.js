@@ -1,3 +1,6 @@
+function tilingParameterText(value) {
+  return value && value.k ? H.pretty(value) : String(value);
+}
 const EXPORT_QUANTITY_KEYS = [
   'x',
   'y',
@@ -103,7 +106,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: `tile ${i + 1} of {${H.pretty(o.p)},${H.pretty(o.q)}} tessellation (${o.id})`,
+          comment: `tile ${i + 1} of {${tilingParameterText(o.p)},${tilingParameterText(o.q)}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
