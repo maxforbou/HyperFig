@@ -32108,7 +32108,10 @@ function updateInspector() {
     section.dataset.internal === gtriEditor.internal &&
     section.dataset.revision === String(gtriEditor.gtriRevision || 0) &&
     section.dataset.solutionIndex === String(gtriEditor.solutionIndex || 0);
-  if (!gtriEditor || !stable(root.querySelector('#gtriInspector'))) root.replaceChildren();
+  const previousGtriInspector = root.querySelector('#gtriInspector');
+  if (gtriEditor && stable(previousGtriInspector)) {
+    for (const child of [...root.children]) if (child !== previousGtriInspector) child.remove();
+  } else root.replaceChildren();
   const selKey = [...selected].sort().join(',');
   if (selKey && selKey !== lastSelectionForTab) {
     lastSelectionForTab = selKey;

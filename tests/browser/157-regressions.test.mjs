@@ -15,6 +15,7 @@ async function triangleTilingAtCentre(page, p, q, r, radius) {
     const field = page.locator('#' + id);
     await field.click();
     await field.press('Control+a');
+    await field.press('Backspace');
     await field.pressSequentially(String(value));
   }
   await page.click('#triPlaceCentre');
@@ -27,8 +28,10 @@ async function triangleTilingAtCentre(page, p, q, r, radius) {
 
 async function dragTriangleTilingBody(page, id, dx, dy) {
   const at = await page.evaluate((id) => {
-    const r = resolve(id), points = r.tiling.polygons[0].points;
-    return toScreen(points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C()));
+    const r = resolve(id), points = r.tiling.polygons[0].points,
+      point = toScreen(points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C())),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
   }, id);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -78,3 +81,73 @@ test('157.1 half-plane triangle tilings survive repeated body drags and isolated
     await browser.close();
   }
 }, { timeoutMs: 900000, exclusive: true });
+
+async function generalizedTriangleAtCentre(page) {
+  await page.click('[data-tool="generalizedTriangle"]');
+  for (let i = 0; i < 3; i++) {
+    const field = page.locator('#gtQ' + i);
+    await field.click();
+    await field.press('Control+a');
+    await field.press('Backspace');
+    await field.pressSequentially('pi/3');
+  }
+  await page.click('#gtSolve');
+  await page.click('#gtPlaceCentre');
+  await page.waitForFunction(() => state.objects.some((o) => o.type === 'gtri'));
+  await page.click('[data-tool="select"]');
+  return page.evaluate(() => state.objects.find((o) => o.type === 'gtri').id);
+}
+
+async function gtriBodyPoint(page, id) {
+  return page.evaluate(() => {
+    const controller = state.objects.find((o) => o.type === 'gtri'),
+      polygon = state.objects.find((o) => o.groupId === controller.id && o.type === 'polygon'),
+      points = resolve(polygon.id).points,
+      point = toScreen(points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C())),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  });
+}
+
+async function dragGtriBody(page, id, dx, dy) {
+  const at = await gtriBodyPoint(page, id);
+  await page.mouse.click(at.x, at.y);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + dx, at.y + dy, { steps: 3 });
+  await page.mouse.up();
+  await waitForInteraction(page);
+}
+
+async function checkGtriInspectorStable(page, groupedPart, errors) {
+  const id = await generalizedTriangleAtCentre(page), at = await gtriBodyPoint(page, id);
+  errors.length = 0;
+  if (groupedPart) {
+    await page.keyboard.down('Alt');
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.up('Alt');
+    assert(await page.evaluate((id) => editTargets().some((o) => o.groupId === id), id), 'a grouped part is selected');
+  }
+  await dragGtriBody(page, id, 8, 0);
+  const before = await page.locator('#inspector *').count();
+  for (let i = 0; i < 19; i++) await dragGtriBody(page, id, i % 2 ? 2 : -2, 0);
+  const after = await page.locator('#inspector *').count();
+  assert(after === before, `${groupedPart ? 'grouped part' : 'controller'}: ${before} elements after one update, ${after} after twenty`);
+  await page.locator('#gtEdit0').click();
+  await page.locator('#gtEdit0').press('End');
+  await page.locator('#gtEdit0').pressSequentially('0');
+  await page.evaluate(() => updateInspector());
+  assert(await page.evaluate(() => document.activeElement?.id === 'gtEdit0' && document.activeElement.value.endsWith('0')), 'focused generalized-triangle field keeps focus and draft text');
+}
+
+test('157.2 generalized-triangle inspector stays bounded and preserves focused drafts', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await checkGtriInspectorStable(page, false, errors);
+    await newScene(page);
+    await checkGtriInspectorStable(page, true, errors);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
