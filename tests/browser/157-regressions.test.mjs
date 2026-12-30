@@ -1356,3 +1356,44 @@ test('157.17 Label tool applies to the highlighted object', async () => {
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+test('157.18 measurement names use actual geodesic ownership and endpoint order', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await newScene(page);
+    await page.click('[data-tool="point"]');
+    for (const z of [H.C(-0.3, 0), H.C(0.3, 0), H.C(0, 0.4)]) await clickModel(page, z);
+    await page.click('[data-tool="geodesic"]');
+    await clickModel(page, H.C(-0.3, 0));
+    await clickModel(page, H.C(0.3, 0));
+    await page.click('[data-tool="select"]');
+    for (const z of [H.C(-0.3, 0), H.C(0.3, 0), H.C(0, 0.4)]) {
+      await clickModel(page, z);
+      await editInspectorLabel(page, '');
+    }
+    await page.click('[data-tool="measure"]');
+    await page.selectOption('#measureMode', 'length');
+    await clickModel(page, H.C());
+    await page.selectOption('#measureMode', 'auto');
+    await clickModel(page, H.C(0.3, 0));
+    await clickModel(page, H.C(-0.3, 0));
+    await page.keyboard.press('Enter');
+    await clickModel(page, H.C(0, 0.4));
+    await clickModel(page, H.C());
+    const rows = await page.evaluate(() => state.objects.filter((o) => o.type === 'measure').map((o) => ({
+      parents: o.parents,
+      kind: measureData(o).kind,
+      labels: measureData(o).labels,
+      name: measurementName(measureData(o).kind, measureData(o).labels),
+    })));
+    const length = rows.find((row) => row.kind === 'length'),
+      reversed = rows.find((row) => row.kind === 'distance' && row.parents.length === 2 && row.parents[0] === 'o2' && row.parents[1] === 'o1'),
+      pointGeo = rows.find((row) => row.kind === 'distance' && row.parents.includes('o3'));
+    assert(length && JSON.stringify(length.labels) === JSON.stringify(['g1']), `length names: ${JSON.stringify(rows)}`);
+    assert(reversed && reversed.name === 'd(endpoint 2 of geodesic o4,endpoint 1 of geodesic o4)', `reversed endpoint names: ${JSON.stringify(rows)}`);
+    assert(pointGeo && pointGeo.name === 'd(#1,g1)', `point-to-geodesic name: ${JSON.stringify(rows)}`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
