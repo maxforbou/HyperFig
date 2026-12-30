@@ -863,6 +863,7 @@ test('157.22 moving and rotating the plane keeps triangle tilings, picking and e
         }
         await page.mouse.click(origin.x, origin.y);
         await page.waitForFunction(() => state.objects.filter((o) => o.type === 'triangleTiling').length === 2);
+        await waitForInteraction(page);
         const placed = await page.evaluate(() => state.objects.filter((o) => o.type === 'triangleTiling').at(-1).id);
         await checkTriangleMotion(page, placed, `${label}/placement click`);
       }
