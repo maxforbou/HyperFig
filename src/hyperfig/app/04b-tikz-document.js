@@ -450,7 +450,7 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     }
   } else if (!boundary || model === 'halfplane' || model === 'band')
     throw Error('The current view is needed to fit this figure.');
-  // Labels placed for paper may lie outside what the canvas shows.
+  // The cropped page must contain labels placed for paper, which may lie outside what the canvas shows.
   for (const { paperBox: box } of placedItems) {
     if (!box) continue;
     x0 = Math.min(x0, box.x0);
@@ -480,7 +480,7 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
 function adjustComputedWidthLeaders(items, model, boundary, width) {
   const match = /^(\d+(?:\.\d+)?)cm$/.exec(width);
   if (!match) return;
-  const box = tikzExportContentBox(model, boundary, items),
+  const box = tikzExportContentBox(model, boundary),
     span = box.x1 - box.x0;
   if (!(span > 0)) return;
   const hasOrbitalRing =
@@ -585,7 +585,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     );
   }
   if (size === 'width') {
-    const box = tikzExportContentBox(model, boundary, items),
+    const box = tikzExportContentBox(model, boundary),
       span = box.x1 - box.x0,
       hasOrbitalRing =
         ['disk', 'klein'].includes(model) &&

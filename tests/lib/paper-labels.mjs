@@ -107,7 +107,12 @@ export function paperLabelScene() {
       labels[o.id] = {
         kind: d.kind === 'distance' ? 'length' : d.kind,
         name: d.kind + ' ' + o.id,
-        own: d.kind === 'angle' ? [o.parents[1]] : carrier.parents,
+        own: d.kind === 'angle' ? (o.parents.length === 3 ? [o.parents[1]] : []) : carrier.parents,
+        // Where two lines cross, the label must be in the marked angle and not in the one beside it.
+        sector:
+          d.kind === 'angle' && o.parents.length === 2 && d.arc?.[0]?.length
+            ? [plain(d.at), ...d.arc[0].map(plain)]
+            : null,
         dragged: !!(o.labelOffset || o.labelPosition),
       };
     }
@@ -145,11 +150,18 @@ export function paperLabelProblems({ scale, boxes }, scene, tolerance = 1) {
     }
     const label = scene.labels[a.id];
     if (!label) return;
-    if (label.kind === 'angle') {
+    if (label.sector) {
+      const [at, ...arc] = label.sector,
+        turn = (p) => Math.atan2(p[1] - at[1], p[0] - at[0]),
+        middle = turn(arc[Math.floor(arc.length / 2)]),
+        off = (p) => Math.abs(Math.atan2(Math.sin(turn(p) - middle), Math.cos(turn(p) - middle))),
+        centre = [(a.x0 + a.x1) / 2 / scale, (a.y0 + a.y1) / 2 / scale];
+      if (off(centre) > off(arc[0])) failures.push(`${name(a)} is outside its angle`);
+    } else if (label.kind === 'angle') {
       const distances = scene.points.map((p) => [boxPoint(a, paper(p.at)), p.id]).sort((p, q) => p[0] - q[0]),
         own = distances.find((d) => d[1] === label.own[0]),
         other = distances.find((d) => d[1] !== label.own[0]);
-      if (other && !(own[0] < other[0]))
+      if (own && other && !(own[0] < other[0]))
         failures.push(`${name(a)} is ${own[0].toFixed(1)} pt from its vertex, ${other[0].toFixed(1)} pt from ${other[1]}`);
     }
     if (label.kind === 'length') {

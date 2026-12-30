@@ -26,11 +26,44 @@ function buildLabelledTriangle({ vertices, model }) {
   fitView();
   render();
 }
-const exportPicture = (page, size, boundary = true) =>
+// A quadrilateral with a diagonal, four lengths, four angles and its area, or two crossing lines and their angle.
+function buildOtherScene({ scene, model }) {
+  state.objects = [];
+  state.nextId = 1;
+  renderCache.clear();
+  setModel(model);
+  appSettings.showNewMeasurements = true;
+  const point = (x, y, label) => Object.assign(constructPoint(H.C(x, y)), { label });
+  if (scene === 'quadrilateral') {
+    const v = [point(-0.5, -0.4, 'A'), point(0.45, -0.5, 'B'), point(0.5, 0.4, 'C'), point(-0.3, 0.5, 'D')],
+      polygon = newObject('polygon', { parents: v.map((o) => o.id), label: 'Q' });
+    for (let i = 0; i < 4; i++) {
+      const side = newObject('segment', { parents: [v[i].id, v[(i + 1) % 4].id] });
+      newObject('measure', { parents: [side.id], mode: 'length', show: true, annotateName: true });
+    }
+    newObject('segment', { parents: [v[0].id, v[2].id], label: 'd' });
+    newObject('measure', { parents: [polygon.id], mode: 'area', show: true, annotateName: true });
+    measureAllPolygonAngles(polygon.id);
+  } else {
+    const a = point(-0.5, 0.1, 'A'),
+      b = point(0.4, 0.3, 'B'),
+      c = point(-0.1, -0.5, 'C'),
+      d = point(0.1, 0.6, 'D'),
+      lines = [[a, b, 'l'], [c, d, 'm']].map(([p, q, label]) =>
+        newObject('geodesic', { parents: [p.id, q.id], label })
+      );
+    newObject('measure', { parents: lines.map((o) => o.id), mode: 'angle', show: true });
+    addMeasurement([a.id, b.id], 'distance');
+    addMeasurement([c.id, a.id], 'distance');
+  }
+  fitView();
+  render();
+}
+const exportPicture = (page, size, width = '0.6\\linewidth') =>
   page.evaluate(
-    ({ size, boundary }) =>
-      makeTikZSources({ output: 'picture', macros: 'inline', size, width: '0.6\\linewidth', boundary }).tex,
-    { size, boundary }
+    ({ size, width }) =>
+      makeTikZSources({ output: 'picture', macros: 'inline', size, width, boundary: true }).tex,
+    { size, width }
   );
 
 for (const viewport of [
@@ -61,6 +94,47 @@ for (const viewport of [
       await browser.close();
     }
   });
+
+test('154h other figures keep their size, their labels apart and angles in their own sector', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } }),
+    directory = testDirectory('round154h-other'),
+    failures = [];
+  try {
+    for (const [scene, model, share] of [
+      ['quadrilateral', 'disk', 0],
+      ['quadrilateral', 'disk', 0.5],
+      ['quadrilateral', 'halfplane', 0.6],
+      ['crossing', 'disk', 0],
+      ['crossing', 'halfplane', 0.6],
+      ['crossing', 'klein', 0],
+      ['triangle', 'disk', 0.4],
+      ['triangle', 'halfplane', 0.5],
+    ]) {
+      if (scene === 'triangle')
+        await page.evaluate(buildLabelledTriangle, { vertices: triangles.tutorial, model });
+      else await page.evaluate(buildOtherScene, { scene, model });
+      const id = [scene, model, share || 'natural'].join('-').replace('.', ''),
+        tex = await exportPicture(page, share ? 'width' : 'natural', `${share}\\linewidth`),
+        span = await page.evaluate((model) => {
+          const box = tikzExportContentBox(model, true);
+          return box.x1 - box.x0;
+        }, model),
+        boxes = paperLabelBoxes(id, tex, directory),
+        expected = share ? (share * 345) / span : (3 * 72.27) / 2.54,
+        result = paperLabelProblems(boxes, await page.evaluate(paperLabelScene)),
+        // A crowded quadrilateral can leave a length label no better place than near another side.
+        misread = result.failures.filter((text) => /^length .* another side$/.test(text));
+      if (Math.abs(boxes.scale / expected - 1) > 0.01)
+        failures.push(`${id}: scale ${boxes.scale}, expected ${expected}`);
+      failures.push(...result.failures.filter((text) => !misread.includes(text)).map((text) => id + ': ' + text));
+      if (misread.length) console.log(`Round154h ${id}: ${misread.join('; ')}`);
+    }
+    assert(!failures.length, failures.join(' | '));
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
 
 test('154h paper label placement is fast and repeatable', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });

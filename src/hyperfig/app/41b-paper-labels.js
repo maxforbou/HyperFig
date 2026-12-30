@@ -1,6 +1,7 @@
 // Label placement for TikZ export. On paper the text stays 10 pt while the figure is scaled, so labels that are clear
-// on screen can pile up. One pass, in a fixed order, gives each label the first position in a short list that is clear;
-// if none is, the one that overlaps least. Labels the user dragged and generalized-triangle layouts never move.
+// on screen can pile up. Going through them once, in a fixed order, gives each label the first clear position in a
+// short list; if none is clear, the one that overlaps least. The size of the figure is not changed. Labels the user
+// dragged and generalized-triangle layouts never move.
 // All lengths below are TeX points, y up; the unit of the model is `scale` points.
 const PAPER_NATURAL_SCALE = (3 * 72.27) / 2.54,
   PAPER_REACH = 50,
@@ -16,19 +17,14 @@ function texLengthInPoints(text) {
     { cm: 72.27 / 2.54, mm: 7.227 / 2.54, in: 72.27, pt: 1, bp: 72.27 / 72 }[m[2]] || 345;
   return (m[1] === '' ? 1 : Number(m[1])) * unit;
 }
-// Points per model unit. In width mode the figure and the labels beyond its frame share the requested width.
-function paperLabelScale(frame, options, overhang = 0) {
+// Points per model unit in the exported picture.
+function paperLabelScale(frame, options) {
+  if (options.size !== 'width') return PAPER_NATURAL_SCALE;
   const margins =
       options.boundary !== false ? 0 : 2 * (texLengthInPoints(options.margin || '2mm') || 0),
-    width = texLengthInPoints(options.width || '0.6\\textwidth') - margins - overhang;
+    // A width written in another way is not known here: assume the default.
+    width = (texLengthInPoints(options.width) || 0.6 * 345) - margins;
   return width > 0 && frame.x1 > frame.x0 ? width / (frame.x1 - frame.x0) : PAPER_NATURAL_SCALE;
-}
-// How many points the placed labels stick out of the frame on the left and right together.
-function paperLabelOverhang(items, frame, scale) {
-  const boxes = items.map((it) => it.paperBox).filter(Boolean),
-    left = Math.min(frame.x0, ...boxes.map((box) => box.x0)),
-    right = Math.max(frame.x1, ...boxes.map((box) => box.x1));
-  return (frame.x0 - left + right - frame.x1) * scale;
 }
 // Width, height and depth of each label at 10 pt, all measured in one layout. KaTeX has TeX's own font metrics, and
 // its struts carry the height and depth of the formula.
@@ -50,7 +46,14 @@ function paperLabelMetrics(labels) {
   $('labelLayer').appendChild(host);
   const metrics = spans.map((span, i) => {
     const katex = span.querySelector('.katex');
-    if (!katex) return { width: 5 * String(labels[i].text).length, height: 7.5, depth: 2.5 };
+    if (!katex) {
+      const lines = String(labels[i].text).split('\n');
+      return {
+        width: 5 * Math.max(...lines.map((line) => line.length)),
+        height: 7.5,
+        depth: 2.5 + 12 * (lines.length - 1),
+      };
+    }
     let height = 0,
       depth = 0;
     for (const strut of span.querySelectorAll('.strut')) {
@@ -78,6 +81,14 @@ function paperBoxAt(centre, size) {
 }
 // The glyph box of a label item as tikzDocument writes it: node anchor, inner separation and shift.
 function paperItemBox(item, size, scale) {
+  if (item.kind === 'text') {
+    // A text object: its baseline is at the point, without inner separation.
+    const k = { small: 0.9, large: 1.2 }[item.fs] || 1,
+      left = { center: 0.5, right: 1 }[item.align] || 0,
+      x0 = item.point.x * scale - left * k * size.width,
+      y = item.point.y * scale;
+    return { x0, x1: x0 + k * size.width, y0: y - k * size.depth, y1: y + k * size.height };
+  }
   const fixed = item.paperFixedLabel && item.vertex,
     placement =
       item.paperFixedLabel && (!item.anchor || item.anchor === 'west')
@@ -214,14 +225,28 @@ function paperBoxAcross(p, u, size, gap) {
 }
 const paperDirection = (angle) => ({ x: Math.cos(angle), y: Math.sin(angle) });
 // Candidate positions, nearest first: each is a reference point on the object and the centre of the label's box.
-function paperAngleCandidates({ d }, size, scale, items, item) {
+function paperAngleCandidates({ o, d }, size, scale, items, item) {
   const paper = (z) => {
       const p = modelPoint(z);
       return { x: p.x * scale, y: p.y * scale };
     },
     at = paper(d.at),
     arc = d.arc?.[0] || [];
-  if (!arc.length) return { candidates: [], own: [at] };
+  if (!arc.length) return { candidates: [], own: null };
+  // Beyond the vertex is free space at the corner of a figure. Where lines cross or several angles meet, that is
+  // another angle, so the label must stay in its own sector.
+  const corner =
+    o.parents.length === 3 &&
+    o.parents.every((id) => objectById(id)?.type === 'point') &&
+    !state.objects.some(
+      (other) =>
+        other !== o &&
+        other.type === 'measure' &&
+        other.visible &&
+        other.show &&
+        other.mode === 'angle' &&
+        other.parents[1] === o.parents[1]
+    );
   const turnOf = (z) => {
       const p = paper(z);
       return Math.atan2(p.y - at.y, p.x - at.x);
@@ -238,17 +263,18 @@ function paperAngleCandidates({ d }, size, scale, items, item) {
         .map((p) => Math.hypot(p.x - at.x / scale, p.y - at.y / scale) * PAPER_NATURAL_SCALE)
     ),
     candidates = [];
-  for (const gap of [3, 10])
+  for (const gap of corner ? [3, 10] : [3, 10, 20, 32])
     for (const part of [0, 0.4, -0.4]) {
       const u = paperDirection(middle + part * half);
       candidates.push({ ref: at, centre: paperBoxBeyond(at, u, size, reach + gap) });
     }
-  for (const gap of [5, 12, 20])
+  for (const gap of corner ? [5, 12, 20] : [])
     for (const turn of [0, 1, -1, 2, -2, 3, -3]) {
       const u = paperDirection(middle + Math.PI + (turn * Math.PI) / 6);
       candidates.push({ ref: at, centre: paperBoxBeside(at, u, size, gap) });
     }
-  return { candidates, own: [at] };
+  // The crossing of two lines need not be a drawn point.
+  return { candidates, own: o.parents.length === 3 ? [at] : null };
 }
 function paperCurveCandidates(path, size, inside) {
   const candidates = [],
@@ -437,7 +463,7 @@ function paperReadsAsOwn(kind, box, own, obstacles) {
   );
 }
 // 0 when the box is clear. Covering another label is worst, then reading as another object's label, then touching lines
-// or leaving the frame, which makes a figure of given width smaller.
+// or leaving the frame.
 function paperBoxCost(box, taken, obstacles, readsAsOwn, pointGap) {
   let cost = readsAsOwn ? 0 : PAPER_MISREAD;
   const wide = paperGrow(box, 3);
@@ -464,42 +490,26 @@ function placePaperLabels(items, model, options = {}) {
         return rank(a) - rank(b);
       });
   if (!moving.length) return items;
-  const sizes = new Map(paperLabelMetrics(labels).map((size, i) => [labels[i], size])),
-    figure = { items, labels, subjects, moving, sizes, model, options };
+  const texts = items.filter((it) => it.kind === 'text'),
+    written = [...labels, ...texts],
+    sizes = new Map(paperLabelMetrics(written).map((size, i) => [written[i], size])),
+    figure = { items, written, subjects, moving, sizes, model, options };
   if (options.size !== 'width') return placePaperLabelsAt(figure, PAPER_NATURAL_SCALE, null).items;
-  // Labels beyond the frame make TeX shrink the figure to fit the width, and the labels must be clear at the scale TeX
-  // really uses. So allow more room until the labels fit in the room allowed; two or three rounds are usual.
-  // Labels are kept inside the frame unless they would then overlap or misread.
-  const frame = tikzExportContentBox(model, options.boundary !== false);
-  let inside = frame,
-    room = 0;
-  for (let round = 0; ; round++) {
-    const scale = paperLabelScale(frame, options, room),
-      placed = placePaperLabelsAt(figure, scale, inside),
-      overhang = paperLabelOverhang(placed.items, frame, scale);
-    if (inside && placed.worst >= PAPER_MISREAD) {
-      inside = null;
-      room = 0;
-    } else if (overhang <= room + 1 || round >= 5)
-      return paperLabelsWithRoom(placed.items, frame, (room - overhang) / scale);
-    else room = overhang;
-  }
-}
-// Leaves the room that the labels did not use empty on both sides, so that TeX finds the scale they were placed for.
-function paperLabelsWithRoom(items, frame, spare) {
-  const boxes = items.map((it) => it.paperBox).filter(Boolean);
-  if (spare <= 0 || !boxes.length) return items;
-  const x0 = Math.min(frame.x0, ...boxes.map((box) => box.x0)) - spare / 2,
-    x1 = Math.max(frame.x1, ...boxes.map((box) => box.x1)) + spare / 2;
-  return items.map((it) => (it.paperBox ? { ...it, paperBox: { ...it.paperBox, x0, x1 } } : it));
+  // In width mode, keep the labels inside the frame, unless they would then overlap or misread.
+  const frame = tikzExportContentBox(model, options.boundary !== false),
+    scale = paperLabelScale(frame, options),
+    inside = placePaperLabelsAt(figure, scale, frame);
+  return inside.worst < PAPER_MISREAD
+    ? inside.items
+    : placePaperLabelsAt(figure, scale, null).items;
 }
 function placePaperLabelsAt(figure, scale, frame) {
-  const { items, labels, subjects, moving, sizes, model, options } = figure,
+  const { items, written, subjects, moving, sizes, model, options } = figure,
     obstacles = {
       ...paperObstacles(items, model, scale, options.boundary !== false),
       frame: frame && Object.fromEntries(Object.entries(frame).map(([k, v]) => [k, v * scale])),
     },
-    taken = labels
+    taken = written
       .filter((it) => !subjects.get(it))
       .map((it) => paperItemBox(it, sizes.get(it), scale)),
     placed = new Map();
