@@ -203,6 +203,15 @@ test('157.3 band-model tiling TikZ draws connected tile edges and readable comme
   }
 }, { timeoutMs: 300000, exclusive: true });
 
+async function clickPointId(page, id) {
+  const at = await page.evaluate((id) => {
+    const p = toScreen(resolve(id).point), rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  }, id);
+  await page.mouse.click(at.x, at.y);
+  await waitForInteraction(page);
+}
+
 async function idealGeodesicInHalfPlane(page) {
   await page.click('[data-tool="geodesic"]');
   await clickModel(page, H.C(0, 0));
@@ -296,6 +305,41 @@ test('157.5 isometry creator honours the last typed value or point selection', a
       const pointsLast = await typedAndPointOrderedIsometry(page, mode, true);
       assert(Math.abs((mode === 'rotate' ? pointsLast.angle : pointsLast.distance) - 0.7) > 1e-6, `${mode}: later points replace the typed value`);
       assert(pointsLast.parents.length === (mode === 'rotate' ? 3 : 3), `${mode}: point construction is retained`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+const GREEK_LABELS = [
+  'alpha','beta','gamma','delta','epsilon','zeta','eta','theta','iota','kappa','lambda','mu','nu','xi','omicron','pi','rho','sigma','tau','upsilon','phi','chi','psi','omega',
+  'Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta','Iota','Kappa','Lambda','Mu','Nu','Xi','Omicron','Pi','Rho','Sigma','Tau','Upsilon','Phi','Chi','Psi','Omega',
+];
+
+test('157.6 every Greek point label compiles in measurement names', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C());
+    await clickModel(page, H.C(0.4, 0));
+    for (const name of GREEK_LABELS) {
+      await page.click('[data-tool="label"]');
+      await clickPointId(page, 'o2');
+      await answerDialog(page, '$\\' + name + '$');
+      await page.click('[data-tool="measure"]');
+      await clickPointId(page, 'o1');
+      await clickPointId(page, 'o2');
+      await page.keyboard.press('Enter');
+      await page.locator('.mrow').last().locator('.measure-name').check();
+      const emitted = await page.evaluate(() => annotationItems(state.objects.filter((o) => o.type === 'measure').at(-1), 'disk', true).at(-1)?.text || '');
+      assert(!/[αβγ]/.test(emitted), name + ': ' + emitted);
+    }
+    for (const output of ['standalone', 'picture']) {
+      const body = await page.evaluate((output) => makeTikZSources({ output, macros: 'inline', size: 'natural', boundary: true }).tex, output),
+        source = output === 'standalone' ? body : '\\documentclass{article}\\usepackage{tikz,amsmath}\\begin{document}\n' + body + '\n\\end{document}\n';
+      compileTikzSvg('157-6-' + output, source);
+      assert(!/[αβγ]/.test(body), output + ' contains a raw Greek letter');
     }
     assert(!errors.length, errors.join(' | '));
   } finally {

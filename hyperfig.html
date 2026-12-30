@@ -36675,7 +36675,13 @@ function annotationItems(o, model, tex) {
 }
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
 function texMeasurementName(kind, labels) {
-  const L = (labels || []).map((x) => x);
+  const L = (labels || []).map((x) =>
+    String(x)
+      .replaceAll('α', '\\alpha')
+      .replaceAll('β', '\\beta')
+      .replaceAll('γ', '\\gamma')
+      .replaceAll('π', '\\pi ')
+  );
   if (kind === 'angle')
     return L.length >= 3 ? `\\angle(${L[1]};${L[0]},${L[2]})` : `\\angle(${L[0]},${L[1]})`;
   const nm = measurementName(kind, L);
