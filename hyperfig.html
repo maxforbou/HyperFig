@@ -35485,20 +35485,25 @@ function perhapsShowPlaneGestureHint() {
   passiveMessage('Alt+drag moves the plane hyperbolically');
 }
 let movePlanePointerId = null;
+function clampPlaneGesturePoint(z) {
+  const radius = H.abs(z);
+  return radius > 0.999999 ? H.scale(z, 0.999999 / radius) : z;
+}
 function beginPlaneDrag(ev) {
   const p = pointerPos(ev);
   ev.preventDefault();
   lastPointer = p;
   stopCentreAnimation();
-  const baseMotion = sceneMotion();
+  const baseMotion = sceneMotion(),
+    startScreenRaw = clampPlaneGesturePoint(rawFromScreen(p));
   autoFit = false;
   drag = {
     kind: 'recentre',
     start: p,
     baseMotion,
     inverse: ISO.inverse(baseMotion),
-    startRaw: sceneInversePoint(rawFromScreen(p)),
-    startScreenRaw: rawFromScreen(p),
+    startRaw: sceneInversePoint(startScreenRaw),
+    startScreenRaw,
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
@@ -35690,7 +35695,7 @@ function moveDrag(ev) {
   if (drag.kind === 'recentre') {
     // Work in screen-model coordinates (after the base motion) so that the grabbed point
     // stays under the cursor: the new motion maps the grabbed point to the cursor's point.
-    const q = rawFromScreen(p),
+    const q = clampPlaneGesturePoint(rawFromScreen(p)),
       q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
     const motion = drag.rotate

@@ -532,7 +532,7 @@ async function triangleScreenPoint(page, id, kind = 'triangle', index = null) {
       for (const z of candidates) {
         const local = toScreen(z);
         if (local.x < 20 || local.y < 20 || local.x > rect.width - 20 || local.y > rect.height - 20) continue;
-        fallback ||= { local, tileIndex };
+        fallback ||= { local, tileIndex, z };
         if (document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer')) continue;
         if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 18)) continue;
         if (objectAtScreenPoint(local) === id && tilingTileAtPoint(id, local))
@@ -540,11 +540,12 @@ async function triangleScreenPoint(page, id, kind = 'triangle', index = null) {
       }
     }
     if (!fallback) throw Error('No displayed triangle interior is available for picking');
-    return { x: rect.left + fallback.local.x, y: rect.top + fallback.local.y, local: fallback.local, tileIndex: fallback.tileIndex, z: centre };
+    return { x: rect.left + fallback.local.x, y: rect.top + fallback.local.y, local: fallback.local, tileIndex: fallback.tileIndex, z: fallback.z };
   }, { id, kind, index });
 }
 
 async function checkTriangleMotion(page, id, label) {
+  await waitForInteraction(page);
   const result = await page.evaluate((id) => {
     const raw = resolve(id),
       r = worldResult(raw),
@@ -568,7 +569,7 @@ async function checkTriangleMotion(page, id, label) {
     );
     return { worst, compared, drawn, motion: state.view.motion };
   }, id);
-  assert(!result.missing && result.compared > 0, `${label}: every displayed tile has transformed source geometry`);
+  assert(!result.missing && result.compared > 0, `${label}: every displayed tile has transformed source geometry: ${JSON.stringify(result)}`);
   assert(result.worst < 1e-10, `${label}: scene-space picking vertex error ${result.worst}`);
   assert(result.drawn, `${label}: the SVG canvas path uses the transformed tile`);
 }
@@ -586,7 +587,7 @@ async function dragPlane157(page, button, rotate = false) {
     for (const z of candidates) {
       const local = toScreen(z);
       if (local.x < 25 || local.y < 25 || local.x > rect.width - 25 || local.y > rect.height - 25) continue;
-      if (button || !objectAtScreenPoint(local)) {
+      {
         start = { z, local };
         break;
       }
@@ -607,9 +608,7 @@ async function dragPlane157(page, button, rotate = false) {
       throw Error('No empty Alt-drag start: ' + JSON.stringify(samples));
     }
     const endZ = rotate ? H.rot(start.z, Math.PI / 2) : H.C(0.3, 0.2),
-      end = !rotate && !button
-        ? { x: start.local.x + 2, y: start.local.y - 2 }
-        : toScreen(endZ),
+      end = toScreen(endZ),
       client = (p) => ({ x: rect.left + p.x, y: rect.top + p.y });
     return { start: client(start.local), end: client(end) };
   }, { rotate, button });
@@ -618,6 +617,7 @@ async function dragPlane157(page, button, rotate = false) {
     await page.click('#movePlaneBtn');
     if (rotate) await page.keyboard.down('Shift');
   } else {
+    await page.click('#movePlaneBtn');
     await page.keyboard.down('Alt');
     if (rotate) await page.keyboard.down('Shift');
   }
@@ -1086,6 +1086,60 @@ test('157.11 fixed-width half-plane and band TikZ include the real-axis range', 
       compileTikzSvg(`157-11-${model}`, result.tex);
       const size = pdfPageSize(`157-11-${model}`), width = (8 * 72.27) / 2.54;
       assert(size.width >= width - 0.5 && size.width <= width + 3, `${model}: fixed width ${size.width} pt, expected about ${width} pt`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function altPlaneGesture157(page, start, end, rotate = false) {
+  const points = await page.evaluate(({ start, end }) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect(),
+      client = (z) => {
+        const p = toScreen(z);
+        return { x: rect.left + p.x, y: rect.top + p.y };
+      };
+    return { start: client(start), end: client(end) };
+  }, { start, end });
+  await page.keyboard.down('Alt');
+  if (rotate) await page.keyboard.down('Shift');
+  await page.mouse.move(points.start.x, points.start.y);
+  await page.mouse.down();
+  await page.mouse.move(points.end.x, points.end.y, { steps: 7 });
+  await page.mouse.up();
+  if (rotate) await page.keyboard.up('Shift');
+  await page.keyboard.up('Alt');
+  await waitForInteraction(page);
+}
+
+test('157.13 outside-disk Alt+drag clamps translation and rotation endpoints', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [start, end, rotate] of [
+      [H.C(-1.3, -0.4), H.C(1.2, 0.3), false],
+      [H.C(-1.3, -0.4), H.C(0.3, 0.2), false],
+      [H.C(-1.3, -0.4), H.C(1.2, 0.3), true],
+    ]) {
+      await newScene(page);
+      const count = await page.evaluate(() => state.objects.length);
+      await altPlaneGesture157(page, start, end, rotate);
+      const result = await page.evaluate(({ start, end, count }) => {
+        const clamp = (z) => H.abs(z) > 0.999999 ? H.scale(z, 0.999999 / H.abs(z)) : z,
+          expectedStart = clamp(start), expectedEnd = clamp(end),
+          actualEnd = sceneMotionPoint(expectedStart),
+          m = sceneMotion();
+        return {
+          error: H.abs(H.sub(actualEnd, expectedEnd)),
+          finite: m && [m.a.x, m.a.y, m.b.x, m.b.y].every(Number.isFinite),
+          objects: state.objects.length,
+          expectedObjects: count,
+          actualEnd,
+          expectedEnd,
+        };
+      }, { start, end, count });
+      assert(result.finite && result.objects === result.expectedObjects, `${rotate ? 'rotation' : 'translation'} stays finite and creates no objects`);
+      assert(result.error < 0.02, `${rotate ? 'rotation' : 'translation'} uses clamped endpoints: ${JSON.stringify(result)}`);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
