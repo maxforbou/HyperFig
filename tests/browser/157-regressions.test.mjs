@@ -388,6 +388,7 @@ test('157.7 labelled curves draw and drag labels in every model', async () => {
         assert(await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).count() === 1, `${kind} has a canvas label in ${model}`);
         assert(await page.evaluate((id) => state.objects.filter((o) => ['geodesic','segment','ray','circle','hypercycle'].includes(o.type) && o.id !== id).every((o) => !o.label && !document.querySelector(`#labelLayer .tex-object-label[data-id="${o.id}"]`)), id), 'unlabelled curves still show no label');
         await page.click('[data-tool="select"]');
+        await waitForInteraction(page);
         const before = await page.evaluate((id) => objectById(id).labelOffset || null, id),
           box = await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
