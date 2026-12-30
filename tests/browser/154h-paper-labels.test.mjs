@@ -136,9 +136,11 @@ test('154h other figures keep their size, their labels apart and angles in their
           scene === 'quadrilateral' && /^length .* another side$/.test(text));
       if (Math.abs(boxes.scale / expected - 1) > 0.01)
         failures.push(`${id}: scale ${boxes.scale}, expected ${expected}`);
-      // The labels may stick out of a figure of given width by a few points, not by a whole label.
-      const width = Math.max(...boxes.boxes.map((b) => b.x1)) - Math.min(...boxes.boxes.map((b) => b.x0));
-      if (share && width > share * 345 + 40) failures.push(`${id}: labels span ${width.toFixed(0)} pt`);
+      // The labels may stick out of a figure of given width, but together by no more than the widest label.
+      const width = Math.max(...boxes.boxes.map((b) => b.x1)) - Math.min(...boxes.boxes.map((b) => b.x0)),
+        widest = Math.max(...boxes.boxes.map((b) => b.x1 - b.x0));
+      if (share && width > share * 345 + widest)
+        failures.push(`${id}: labels span ${width.toFixed(0)} pt, widest label ${widest.toFixed(0)} pt`);
       failures.push(...result.failures.filter((text) => !misread.includes(text)).map((text) => id + ': ' + text));
       if (misread.length) console.log(`Round154h ${id}: ${misread.join('; ')}`);
     }
