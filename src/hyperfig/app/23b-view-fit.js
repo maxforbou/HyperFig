@@ -147,6 +147,47 @@ function halfplaneFiniteHorizontalBounds() {
     max: anchors.length ? Math.max(...xs) + margin : 2,
   };
 }
+function fitHalfplaneWithIdeal(w, h) {
+  const points = [],
+    anchors = halfplaneFiniteAnchors(),
+    heightCap = halfplaneFiniteHeightCap();
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    for (const branch of samplesFor(r))
+      for (const z of branch) {
+        if (H.abs(z) < 1 - 1e-9) {
+          const p = H.uhp(z);
+          if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
+        }
+      }
+  }
+  if (points.some((p) => p.y > heightCap))
+    for (let i = points.length - 1; i >= 0; i--) if (points[i].y > heightCap) points.splice(i, 1);
+  if (!points.length) points.push(...anchors);
+  let xmin = -2,
+    xmax = 2,
+    ymin = 0,
+    ymax = 3;
+  if (points.length) {
+    xmin = Math.min(...points.map((p) => p.x));
+    xmax = Math.max(...points.map((p) => p.x));
+    ymin = Math.max(1e-3, Math.min(...points.map((p) => p.y)));
+    ymax = Math.max(...points.map((p) => p.y));
+  }
+  const cx = (xmin + xmax) / 2,
+    cy = (ymin + ymax) / 2,
+    spanX = Math.max(xmax - xmin, 1),
+    spanY = Math.max(ymax - ymin, 1);
+  state.view.cx = cx;
+  state.view.cy = cy;
+  state.view.scale = Math.min(w / spanX, h / spanY) * 0.78;
+  fittedView = { ...state.view };
+  syncRecentre();
+  schedule();
+  return true;
+}
 function fitView() {
   const { w, h } = size();
   if (w < 2 || h < 2) return false;
@@ -181,9 +222,13 @@ function fitView() {
     state.view.cy = 0;
     state.view.scale = Math.min(w, h) * 0.43;
   } else {
-    const points = [],
-      anchors = halfplaneFiniteAnchors(),
-      heightCap = halfplaneFiniteHeightCap();
+    const hasIdealGeodesic = state.objects.some((o) => {
+      if (!o.visible || !layerOK(o)) return false;
+      const r = worldResult(resolve(o.id));
+      return r?.kind === 'geodesic' && [r.from, r.to].some((z) => z && H.abs(z) >= 1 - 1e-9);
+    });
+    if (hasIdealGeodesic) return fitHalfplaneWithIdeal(w, h);
+    const points = [];
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -192,12 +237,10 @@ function fitView() {
         for (const z of branch) {
           if (H.abs(z) < 1 - 1e-9) {
             const p = H.uhp(z);
-            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3 && p.y <= heightCap)
-              points.push(p);
+            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
           }
         }
     }
-    if (!points.length) points.push(...anchors);
     let xmin = -2,
       xmax = 2,
       ymin = 0,

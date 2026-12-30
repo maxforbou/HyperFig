@@ -184,7 +184,12 @@ function triangleTilingExportItems(o, r, model) {
   return out;
 }
 function circularExportItem(base, branch, model) {
-  const heightCap = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
+  const heightCap =
+    model === 'halfplane' &&
+    base.sourceKind === 'geodesic' &&
+    base.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   const points = branch
       .filter((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))
       .map(chartPoint)
@@ -238,7 +243,14 @@ function coordinateGridExportItems(o, r, model) {
       continue;
     }
     const M = model === 'klein' ? H.klein : model === 'band' ? H.band : H.uhp;
-    if (model === 'halfplane') out.push(circularExportItem(base, gridItemSamples(item), model));
+    if (model === 'halfplane')
+      out.push(
+        circularExportItem(
+          { ...base, sourceKind: item.kind, geo: item.geo },
+          gridItemSamples(item),
+          model
+        )
+      );
     else out.push({ ...base, kind: 'path', points: gridItemSamples(item).map(M) });
   }
   return out;

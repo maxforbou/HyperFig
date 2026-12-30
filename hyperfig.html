@@ -8919,9 +8919,7 @@ function tikzDefinitionForItem(it) {
 function tikzPointRegistry(items) {
   const names = new Map(),
     used = new Set(),
-    coords = [],
-    heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity,
-    capped = (p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p);
+    coords = [];
   let anonymous = 0;
   const key = (ref) => ref.id || JSON.stringify([ref.point.x, ref.point.y]);
   for (const it of items) {
@@ -8945,7 +8943,7 @@ function tikzPointRegistry(items) {
         name = tikzUniqueName(texPointBaseName(ref.label), used, fallback);
       used.add(name);
       names.set(k, name);
-      coords.push({ name, point: capped(ref.point) });
+      coords.push({ name, point: ref.point });
     }
   }
   for (const it of items) {
@@ -8956,7 +8954,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point: capped(circle.c) });
+        coords.push({ name, point: circle.c });
       });
     const geo = it.geo || it.geodesic;
     if (
@@ -8973,7 +8971,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point: capped(point) });
+        coords.push({ name, point });
       });
   }
   return {
@@ -9359,9 +9357,7 @@ function tikzPaperScaledCoordinate(vertex, point) {
   return `${a}+(${tikzNumber(point)}-${a})*3/\\hypWidthScale`;
 }
 function tikzCoordinates(points) {
-  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   return points
-    .map((p) => (p && p.y > heightCap ? { x: p.x, y: heightCap } : p))
     .filter(
       (p) =>
         p &&
@@ -9598,7 +9594,13 @@ function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
           : b;
     branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
   }
-  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
+  const heightCap =
+    typeof state !== 'undefined' &&
+    state.view.model === 'halfplane' &&
+    it.kind === 'geodesic' &&
+    it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   for (const branch of branches) {
     const points = branch
         .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
@@ -10054,8 +10056,13 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     y0 = Math.min(a.y, b.y);
     x1 = Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
+    const finiteHorizontal = model === 'halfplane' ? halfplaneFiniteHorizontalBounds() : null,
+      finiteHeight = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
     for (const it of exportItems()) {
-      const points = [];
+      const idealGeodesic =
+          (it.kind === 'geodesic' || it.sourceKind === 'geodesic') &&
+          it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9),
+        points = [];
       if (it.point) points.push(it.point);
       if (it.labelBounds) points.push(...it.labelBounds);
       if (it.points) points.push(...it.points);
@@ -10063,6 +10070,12 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
       for (const z of points) {
         const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        if (
+          idealGeodesic &&
+          (p.y > finiteHeight ||
+            (finiteHorizontal && (p.x < finiteHorizontal.min || p.x > finiteHorizontal.max)))
+        )
+          continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
         x1 = Math.max(x1, p.x);
@@ -10095,12 +10108,6 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     y0 = Math.min(y0, -Math.PI / 2);
     x1 = Math.max(x1, 5);
     y1 = Math.max(y1, Math.PI / 2);
-  }
-  if (model === 'halfplane') {
-    const horizontal = halfplaneFiniteHorizontalBounds();
-    x0 = Math.max(x0, horizontal.min);
-    x1 = Math.min(x1, horizontal.max);
-    y1 = Math.min(y1, halfplaneFiniteHeightCap());
   }
   return { x0, y0, x1, y1 };
 }
@@ -22939,6 +22946,47 @@ function halfplaneFiniteHorizontalBounds() {
     max: anchors.length ? Math.max(...xs) + margin : 2,
   };
 }
+function fitHalfplaneWithIdeal(w, h) {
+  const points = [],
+    anchors = halfplaneFiniteAnchors(),
+    heightCap = halfplaneFiniteHeightCap();
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    for (const branch of samplesFor(r))
+      for (const z of branch) {
+        if (H.abs(z) < 1 - 1e-9) {
+          const p = H.uhp(z);
+          if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
+        }
+      }
+  }
+  if (points.some((p) => p.y > heightCap))
+    for (let i = points.length - 1; i >= 0; i--) if (points[i].y > heightCap) points.splice(i, 1);
+  if (!points.length) points.push(...anchors);
+  let xmin = -2,
+    xmax = 2,
+    ymin = 0,
+    ymax = 3;
+  if (points.length) {
+    xmin = Math.min(...points.map((p) => p.x));
+    xmax = Math.max(...points.map((p) => p.x));
+    ymin = Math.max(1e-3, Math.min(...points.map((p) => p.y)));
+    ymax = Math.max(...points.map((p) => p.y));
+  }
+  const cx = (xmin + xmax) / 2,
+    cy = (ymin + ymax) / 2,
+    spanX = Math.max(xmax - xmin, 1),
+    spanY = Math.max(ymax - ymin, 1);
+  state.view.cx = cx;
+  state.view.cy = cy;
+  state.view.scale = Math.min(w / spanX, h / spanY) * 0.78;
+  fittedView = { ...state.view };
+  syncRecentre();
+  schedule();
+  return true;
+}
 function fitView() {
   const { w, h } = size();
   if (w < 2 || h < 2) return false;
@@ -22973,9 +23021,13 @@ function fitView() {
     state.view.cy = 0;
     state.view.scale = Math.min(w, h) * 0.43;
   } else {
-    const points = [],
-      anchors = halfplaneFiniteAnchors(),
-      heightCap = halfplaneFiniteHeightCap();
+    const hasIdealGeodesic = state.objects.some((o) => {
+      if (!o.visible || !layerOK(o)) return false;
+      const r = worldResult(resolve(o.id));
+      return r?.kind === 'geodesic' && [r.from, r.to].some((z) => z && H.abs(z) >= 1 - 1e-9);
+    });
+    if (hasIdealGeodesic) return fitHalfplaneWithIdeal(w, h);
+    const points = [];
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -22984,12 +23036,10 @@ function fitView() {
         for (const z of branch) {
           if (H.abs(z) < 1 - 1e-9) {
             const p = H.uhp(z);
-            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3 && p.y <= heightCap)
-              points.push(p);
+            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
           }
         }
     }
-    if (!points.length) points.push(...anchors);
     let xmin = -2,
       xmax = 2,
       ymin = 0,
@@ -36113,7 +36163,12 @@ function triangleTilingExportItems(o, r, model) {
   return out;
 }
 function circularExportItem(base, branch, model) {
-  const heightCap = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
+  const heightCap =
+    model === 'halfplane' &&
+    base.sourceKind === 'geodesic' &&
+    base.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   const points = branch
       .filter((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))
       .map(chartPoint)
@@ -36167,7 +36222,14 @@ function coordinateGridExportItems(o, r, model) {
       continue;
     }
     const M = model === 'klein' ? H.klein : model === 'band' ? H.band : H.uhp;
-    if (model === 'halfplane') out.push(circularExportItem(base, gridItemSamples(item), model));
+    if (model === 'halfplane')
+      out.push(
+        circularExportItem(
+          { ...base, sourceKind: item.kind, geo: item.geo },
+          gridItemSamples(item),
+          model
+        )
+      );
     else out.push({ ...base, kind: 'path', points: gridItemSamples(item).map(M) });
   }
   return out;
@@ -36336,7 +36398,11 @@ function exportItems(forSvg = false) {
         for (const branch of samplesFor(r))
           items.push(
             state.view.model === 'halfplane'
-              ? circularExportItem(base, branch, state.view.model)
+              ? circularExportItem(
+                  { ...base, sourceKind: r.kind, geo: r.geo },
+                  branch,
+                  state.view.model
+                )
               : { ...base, kind: 'path', points: branch.map(chartPoint) }
           );
       if (o.label && r.kind !== 'measure' && r.kind !== 'tessellation')

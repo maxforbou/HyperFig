@@ -162,7 +162,11 @@ function exportItems(forSvg = false) {
         for (const branch of samplesFor(r))
           items.push(
             state.view.model === 'halfplane'
-              ? circularExportItem(base, branch, state.view.model)
+              ? circularExportItem(
+                  { ...base, sourceKind: r.kind, geo: r.geo },
+                  branch,
+                  state.view.model
+                )
               : { ...base, kind: 'path', points: branch.map(chartPoint) }
           );
       if (o.label && r.kind !== 'measure' && r.kind !== 'tessellation')

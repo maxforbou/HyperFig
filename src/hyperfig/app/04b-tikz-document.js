@@ -433,8 +433,13 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     y0 = Math.min(a.y, b.y);
     x1 = Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
+    const finiteHorizontal = model === 'halfplane' ? halfplaneFiniteHorizontalBounds() : null,
+      finiteHeight = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
     for (const it of exportItems()) {
-      const points = [];
+      const idealGeodesic =
+          (it.kind === 'geodesic' || it.sourceKind === 'geodesic') &&
+          it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9),
+        points = [];
       if (it.point) points.push(it.point);
       if (it.labelBounds) points.push(...it.labelBounds);
       if (it.points) points.push(...it.points);
@@ -442,6 +447,12 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
       for (const z of points) {
         const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        if (
+          idealGeodesic &&
+          (p.y > finiteHeight ||
+            (finiteHorizontal && (p.x < finiteHorizontal.min || p.x > finiteHorizontal.max)))
+        )
+          continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
         x1 = Math.max(x1, p.x);
@@ -474,12 +485,6 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     y0 = Math.min(y0, -Math.PI / 2);
     x1 = Math.max(x1, 5);
     y1 = Math.max(y1, Math.PI / 2);
-  }
-  if (model === 'halfplane') {
-    const horizontal = halfplaneFiniteHorizontalBounds();
-    x0 = Math.max(x0, horizontal.min);
-    x1 = Math.min(x1, horizontal.max);
-    y1 = Math.min(y1, halfplaneFiniteHeightCap());
   }
   return { x0, y0, x1, y1 };
 }
