@@ -202,7 +202,7 @@ function render() {
           if (r.kind === 'polygon') {
             drawPolygonModel(o, group, r);
             addLabel(o, group, labelPoint(r));
-          }
+          } else addLabel(o, group, labelPoint(r));
         }
       } catch (error) {
         const key = o.id + ': ' + error.message;

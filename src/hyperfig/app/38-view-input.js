@@ -392,7 +392,7 @@ function moveDrag(ev) {
     const o = objectById(drag.id),
       r = o && resolve(drag.id);
     if (!o || !r) return;
-    const base = r.point || (r.points && centroid(r.points));
+    const base = r.point || (r.points && centroid(r.points)) || labelPoint(r);
     if (!base) return;
     const s = toScreen(base),
       dx = p.x - s.x,

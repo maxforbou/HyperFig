@@ -346,3 +346,61 @@ test('157.6 every Greek point label compiles in measurement names', async () => 
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function labelCurve(page, id, point, label) {
+  await page.click('[data-tool="label"]');
+  await clickModel(page, point);
+  await answerDialog(page, label);
+  assert(await page.evaluate(({ id, label }) => objectById(id).label === label, { id, label }), 'curve receives the label');
+}
+
+test('157.7 labelled curves draw and drag labels in every model', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const kind of ['geodesic', 'segment', 'ray', 'circle', 'hypercycle']) {
+      await newScene(page);
+      await settleView(page);
+      let id;
+      if (kind === 'hypercycle') {
+        await page.click('[data-tool="geodesic"]');
+        await clickModel(page, H.C(-0.4, 0));
+        await clickModel(page, H.C(0.4, 0));
+        await page.click('[data-tool="hypercycle"]');
+        await clickModel(page, H.C());
+        await clickModel(page, H.C(0, 0.25));
+      } else {
+        await page.click(`[data-tool="${kind}"]`);
+        const first = kind === 'circle' ? H.C() : H.C(-0.4, 0);
+        await clickModel(page, first);
+        await clickModel(page, kind === 'circle' ? H.C(0.3, 0) : H.C(0.4, 0));
+      }
+      id = await page.evaluate((kind) => state.objects.find((o) => o.type === kind).id, kind);
+      const point = await page.evaluate((id) => {
+        const r = resolve(id);
+        if (r.kind === 'circle') return H.add(r.circle.center, H.C(0, r.circle.radius));
+        if (r.kind === 'hypercycle') return samplesFor(r)[0][12];
+        return H.C(0.2, 0);
+      }, id);
+      await labelCurve(page, id, point, kind === 'geodesic' ? 'g1' : 'c1');
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
+        await page.click(`[data-model="${model}"]`);
+        await waitForInteraction(page);
+        assert(await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).count() === 1, `${kind} has a canvas label in ${model}`);
+        assert(await page.evaluate((id) => state.objects.filter((o) => ['geodesic','segment','ray','circle','hypercycle'].includes(o.type) && o.id !== id).every((o) => !o.label && !document.querySelector(`#labelLayer .tex-object-label[data-id="${o.id}"]`)), id), 'unlabelled curves still show no label');
+        await page.click('[data-tool="select"]');
+        const before = await page.evaluate((id) => objectById(id).labelOffset || null, id),
+          box = await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10, { steps: 4 });
+        await page.mouse.up();
+        await waitForInteraction(page);
+        const after = await page.evaluate((id) => objectById(id).labelOffset || null, id);
+        assert(after && JSON.stringify(after) !== JSON.stringify(before), `${kind} label drags in ${model}`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
