@@ -5,7 +5,6 @@
 // All lengths below are TeX points, y up; the unit of the model is `scale` points.
 const PAPER_NATURAL_SCALE = (3 * 72.27) / 2.54,
   PAPER_REACH = 50,
-  PAPER_MISREAD = 1e5,
   PAPER_LABEL_ORDER = ['point', 'angle', 'length', 'area', 'name', 'curve'];
 function texLengthInPoints(text) {
   const m = /^(\d*\.?\d*)\s*(\\(?:line|text|column)width|cm|mm|in|pt|bp)$/.exec(
@@ -19,7 +18,6 @@ function texLengthInPoints(text) {
 }
 // Points per model unit in the exported picture.
 function paperLabelScale(frame, options) {
-  if (options.size !== 'width') return PAPER_NATURAL_SCALE;
   const margins =
       options.boundary !== false ? 0 : 2 * (texLengthInPoints(options.margin || '2mm') || 0),
     // A width written in another way is not known here: assume the default.
@@ -225,7 +223,24 @@ function paperBoxAcross(p, u, size, gap) {
 }
 const paperDirection = (angle) => ({ x: Math.cos(angle), y: Math.sin(angle) });
 // Candidate positions, nearest first: each is a reference point on the object and the centre of the label's box.
-function paperAngleCandidates({ o, d }, size, scale, items, item) {
+// The directions in which lines leave a point, seen 6 pt away from it.
+function paperLinesAround(at, obstacles) {
+  const turns = [];
+  for (const { a, b, mark } of obstacles.segments) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      ax = a.x - at.x,
+      ay = a.y - at.y,
+      A = dx * dx + dy * dy,
+      B = ax * dx + ay * dy,
+      root = Math.sqrt(B * B - A * (ax * ax + ay * ay - 36));
+    if (mark || !(A > 0) || !(root >= 0)) continue;
+    for (const t of [(-B - root) / A, (-B + root) / A])
+      if (t >= 0 && t <= 1) turns.push(Math.atan2(ay + t * dy, ax + t * dx));
+  }
+  return turns;
+}
+function paperAngleCandidates({ o, d }, size, scale, items, item, obstacles) {
   const paper = (z) => {
       const p = modelPoint(z);
       return { x: p.x * scale, y: p.y * scale };
@@ -233,20 +248,6 @@ function paperAngleCandidates({ o, d }, size, scale, items, item) {
     at = paper(d.at),
     arc = d.arc?.[0] || [];
   if (!arc.length) return { candidates: [], own: null };
-  // Beyond the vertex is free space at the corner of a figure. Where lines cross or several angles meet, that is
-  // another angle, so the label must stay in its own sector.
-  const corner =
-    o.parents.length === 3 &&
-    o.parents.every((id) => objectById(id)?.type === 'point') &&
-    !state.objects.some(
-      (other) =>
-        other !== o &&
-        other.type === 'measure' &&
-        other.visible &&
-        other.show &&
-        other.mode === 'angle' &&
-        other.parents[1] === o.parents[1]
-    );
   const turnOf = (z) => {
       const p = paper(z);
       return Math.atan2(p.y - at.y, p.x - at.x);
@@ -263,7 +264,12 @@ function paperAngleCandidates({ o, d }, size, scale, items, item) {
         .map((p) => Math.hypot(p.x - at.x / scale, p.y - at.y / scale) * PAPER_NATURAL_SCALE)
     ),
     candidates = [];
-  for (const gap of corner ? [3, 10] : [3, 10, 20, 32])
+  // Beyond the vertex is free space at the corner of a figure. Where a line leaves it on that side, that is another angle,
+  // so the label must stay in its own sector.
+  const corner = !paperLinesAround(at, obstacles).some(
+    (turn) => Math.cos(turn - middle) < -Math.cos((75 * Math.PI) / 180)
+  );
+  for (const gap of corner ? [3, 10] : [3, -8, 10, 20, 32])
     for (const part of [0, 0.4, -0.4]) {
       const u = paperDirection(middle + part * half);
       candidates.push({ ref: at, centre: paperBoxBeyond(at, u, size, reach + gap) });
@@ -370,12 +376,12 @@ function paperAreaCandidates(outline, size) {
     }
   return candidates;
 }
-function paperLabelCandidates(subject, item, size, scale, items) {
+function paperLabelCandidates(subject, item, size, scale, items, obstacles) {
   const { o, d, kind } = subject,
     paper = (p) => ({ x: p.x * scale, y: p.y * scale }),
     outlineOf = (id) =>
       items.find((it) => it.id === id && it.kind === 'polygon')?.points.map(paper);
-  if (kind === 'angle') return paperAngleCandidates(subject, size, scale, items, item);
+  if (kind === 'angle') return paperAngleCandidates(subject, size, scale, items, item, obstacles);
   if (kind === 'point') {
     const candidates = [];
     for (const dist of [14, 20, 26])
@@ -465,16 +471,20 @@ function paperReadsAsOwn(kind, box, own, obstacles) {
 // 0 when the box is clear. Covering another label is worst, then reading as another object's label, then touching lines
 // or leaving the frame.
 function paperBoxCost(box, taken, obstacles, readsAsOwn, pointGap) {
-  let cost = readsAsOwn ? 0 : PAPER_MISREAD;
-  const wide = paperGrow(box, 3);
+  let cost = readsAsOwn ? 0 : 1e5;
+  // Labels should be 3 pt apart; closer is a small fault, covering is the worst one.
   for (const other of taken) {
-    const dx = Math.min(wide.x1, other.x1) - Math.max(wide.x0, other.x0),
-      dy = Math.min(wide.y1, other.y1) - Math.max(wide.y0, other.y0);
-    if (dx > 0 && dy > 0) cost += 1e6 * dx * dy;
+    if (paperBoxGap(box, other) < 3) cost += 1e3;
+    const dx = Math.min(box.x1, other.x1) - Math.max(box.x0, other.x0),
+      dy = Math.min(box.y1, other.y1) - Math.max(box.y0, other.y0);
+    if (dx > -0.5 && dy > -0.5) cost += 1e6 * (1 + dx) * (1 + dy);
   }
   const near = paperGrow(box, 1);
   for (const segment of obstacles.segments) cost += paperLengthInBox(segment, near);
-  for (const p of obstacles.points) if (paperPointDistance(box, p) < pointGap) cost += 10;
+  for (const p of obstacles.points) {
+    const distance = paperPointDistance(box, p);
+    if (distance < pointGap) cost += distance ? 10 : 200;
+  }
   if (box.y0 < obstacles.floor) cost += 50;
   const { frame } = obstacles;
   if (frame) cost += Math.max(0, frame.x0 - box.x0) + Math.max(0, box.x1 - frame.x1);
@@ -493,18 +503,10 @@ function placePaperLabels(items, model, options = {}) {
   const texts = items.filter((it) => it.kind === 'text'),
     written = [...labels, ...texts],
     sizes = new Map(paperLabelMetrics(written).map((size, i) => [written[i], size])),
-    figure = { items, written, subjects, moving, sizes, model, options };
-  if (options.size !== 'width') return placePaperLabelsAt(figure, PAPER_NATURAL_SCALE, null).items;
-  // In width mode, keep the labels inside the frame, unless they would then overlap or misread.
-  const frame = tikzExportContentBox(model, options.boundary !== false),
-    scale = paperLabelScale(frame, options),
-    inside = placePaperLabelsAt(figure, scale, frame);
-  return inside.worst < PAPER_MISREAD
-    ? inside.items
-    : placePaperLabelsAt(figure, scale, null).items;
-}
-function placePaperLabelsAt(figure, scale, frame) {
-  const { items, written, subjects, moving, sizes, model, options } = figure,
+    inWidth = options.size === 'width',
+    // In width mode, labels that leave the frame make the picture wider than asked.
+    frame = inWidth && tikzExportContentBox(model, options.boundary !== false),
+    scale = inWidth ? paperLabelScale(frame, options) : PAPER_NATURAL_SCALE,
     obstacles = {
       ...paperObstacles(items, model, scale, options.boundary !== false),
       frame: frame && Object.fromEntries(Object.entries(frame).map(([k, v]) => [k, v * scale])),
@@ -513,11 +515,10 @@ function placePaperLabelsAt(figure, scale, frame) {
       .filter((it) => !subjects.get(it))
       .map((it) => paperItemBox(it, sizes.get(it), scale)),
     placed = new Map();
-  let worst = 0;
   for (const item of moving) {
     const subject = subjects.get(item),
       size = sizes.get(item),
-      { candidates, own } = paperLabelCandidates(subject, item, size, scale, items),
+      { candidates, own } = paperLabelCandidates(subject, item, size, scale, items, obstacles),
       // The position the canvas gives comes first, so a figure whose labels are clear on paper is not changed.
       choices = [{ change: null, box: paperItemBox(item, size, scale) }, ...candidates].map(
         (choice) => ({ ...choice, box: choice.box || paperBoxAt(choice.centre, size) })
@@ -541,7 +542,6 @@ function placePaperLabelsAt(figure, scale, frame) {
       if (!cost) break;
     }
     taken.push(best.box);
-    worst = Math.max(worst, best.cost);
     if (best.change === null) continue;
     const change = best.change || paperCentredPlacement(best, scale);
     placed.set(item, {
@@ -553,7 +553,7 @@ function placePaperLabelsAt(figure, scale, frame) {
       ),
     });
   }
-  return { items: items.map((it) => placed.get(it) || it), worst };
+  return items.map((it) => placed.get(it) || it);
 }
 // The label is centred at a paper distance from its reference point, so it stays put if the figure is rescaled.
 function paperCentredPlacement({ ref, centre }, scale) {

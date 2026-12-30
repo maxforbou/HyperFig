@@ -26,7 +26,8 @@ function buildLabelledTriangle({ vertices, model }) {
   fitView();
   render();
 }
-// A quadrilateral with a diagonal, four lengths, four angles and its area, or two crossing lines and their angle.
+// A quadrilateral with a diagonal, four lengths, four angles and its area; a triangle of full lines with its angles;
+// or two crossing lines and their angle.
 function buildOtherScene({ scene, model }) {
   state.objects = [];
   state.nextId = 1;
@@ -44,6 +45,11 @@ function buildOtherScene({ scene, model }) {
     newObject('segment', { parents: [v[0].id, v[2].id], label: 'd' });
     newObject('measure', { parents: [polygon.id], mode: 'area', show: true, annotateName: true });
     measureAllPolygonAngles(polygon.id);
+  } else if (scene === 'lines') {
+    const v = [point(-0.35, -0.3, 'A'), point(0.4, -0.25, 'B'), point(0.05, 0.4, 'C')].map((o) => o.id);
+    for (let i = 0; i < 3; i++) newObject('geodesic', { parents: [v[i], v[(i + 1) % 3]] });
+    for (let i = 0; i < 3; i++)
+      newObject('measure', { parents: [v[i], v[(i + 1) % 3], v[(i + 2) % 3]], mode: 'angle', show: true });
   } else {
     const a = point(-0.5, 0.1, 'A'),
       b = point(0.4, 0.3, 'B'),
@@ -104,6 +110,9 @@ test('154h other figures keep their size, their labels apart and angles in their
       ['quadrilateral', 'disk', 0],
       ['quadrilateral', 'disk', 0.5],
       ['quadrilateral', 'halfplane', 0.6],
+      ['lines', 'disk', 0],
+      ['lines', 'disk', 0.6],
+      ['lines', 'halfplane', 0],
       ['crossing', 'disk', 0],
       ['crossing', 'halfplane', 0.6],
       ['crossing', 'klein', 0],
@@ -123,9 +132,13 @@ test('154h other figures keep their size, their labels apart and angles in their
         expected = share ? (share * 345) / span : (3 * 72.27) / 2.54,
         result = paperLabelProblems(boxes, await page.evaluate(paperLabelScene)),
         // A crowded quadrilateral can leave a length label no better place than near another side.
-        misread = result.failures.filter((text) => /^length .* another side$/.test(text));
+        misread = result.failures.filter((text) =>
+          scene === 'quadrilateral' && /^length .* another side$/.test(text));
       if (Math.abs(boxes.scale / expected - 1) > 0.01)
         failures.push(`${id}: scale ${boxes.scale}, expected ${expected}`);
+      // The labels may stick out of a figure of given width by a few points, not by a whole label.
+      const width = Math.max(...boxes.boxes.map((b) => b.x1)) - Math.min(...boxes.boxes.map((b) => b.x0));
+      if (share && width > share * 345 + 40) failures.push(`${id}: labels span ${width.toFixed(0)} pt`);
       failures.push(...result.failures.filter((text) => !misread.includes(text)).map((text) => id + ': ' + text));
       if (misread.length) console.log(`Round154h ${id}: ${misread.join('; ')}`);
     }

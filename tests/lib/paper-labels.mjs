@@ -108,9 +108,12 @@ export function paperLabelScene() {
         kind: d.kind === 'distance' ? 'length' : d.kind,
         name: d.kind + ' ' + o.id,
         own: d.kind === 'angle' ? (o.parents.length === 3 ? [o.parents[1]] : []) : carrier.parents,
-        // Where two lines cross, the label must be in the marked angle and not in the one beside it.
+        // Where a line goes on beyond the vertex, the label must be in the marked angle and not in the one beside it.
         sector:
-          d.kind === 'angle' && o.parents.length === 2 && d.arc?.[0]?.length
+          d.kind === 'angle' &&
+          d.arc?.[0]?.length &&
+          (o.parents.length === 2 ||
+            state.objects.some((g) => g.type === 'geodesic' && g.parents.includes(o.parents[1])))
             ? [plain(d.at), ...d.arc[0].map(plain)]
             : null,
         dragged: !!(o.labelOffset || o.labelPosition),
@@ -157,7 +160,8 @@ export function paperLabelProblems({ scale, boxes }, scene, tolerance = 1) {
         off = (p) => Math.abs(Math.atan2(Math.sin(turn(p) - middle), Math.cos(turn(p) - middle))),
         centre = [(a.x0 + a.x1) / 2 / scale, (a.y0 + a.y1) / 2 / scale];
       if (off(centre) > off(arc[0])) failures.push(`${name(a)} is outside its angle`);
-    } else if (label.kind === 'angle') {
+    }
+    if (label.kind === 'angle') {
       const distances = scene.points.map((p) => [boxPoint(a, paper(p.at)), p.id]).sort((p, q) => p[0] - q[0]),
         own = distances.find((d) => d[1] === label.own[0]),
         other = distances.find((d) => d[1] !== label.own[0]);
