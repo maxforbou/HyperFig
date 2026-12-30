@@ -1222,3 +1222,48 @@ test('157.12 regular tilings drag by tile interiors and Alt+drag', async () => {
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function clickFirstPoint(page, button = 'left') {
+  const at = await page.evaluate(() => {
+    const o = state.objects.find((o) => o.type === 'point'),
+      p = toScreen(resolve(o.id).point), rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  });
+  await page.mouse.click(at.x, at.y, { button });
+  await waitForInteraction(page);
+}
+
+test('157.14 locked layers block context-menu and Delete-tool deletion', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C(0.2, 0.1));
+    await page.click('#tab-layers');
+    await waitForInteraction(page);
+    await page.locator('#layers button[aria-label="Lock Layer 1"]').click();
+    await clickFirstPoint(page, 'right');
+    await page.locator('[data-ctx="delete"]').click();
+    assert(await page.evaluate(() => state.objects.some((o) => o.type === 'point')), 'context Delete preserves the locked point');
+        const lockStatus = await page.evaluate(() => JSON.stringify({
+      message: document.getElementById('message').textContent,
+      instruction: document.getElementById('toolInstruction').textContent,
+      selected: [...selected],
+      context: contextIds(),
+      targets: editTargets().map((o) => o.id),
+    }));
+    assert(/Layer is locked/.test(lockStatus), 'context Delete explains the lock: ' + lockStatus);
+    await page.click('[data-tool="delete"]');
+    await clickFirstPoint(page);
+    assert(await page.evaluate(() => state.objects.some((o) => o.type === 'point')), 'Delete tool preserves the locked point');
+        const deleteStatus = await page.evaluate(() => document.getElementById('message').textContent + ' | ' + document.getElementById('toolInstruction').textContent);
+    assert(/Layer is locked/.test(deleteStatus), 'Delete tool explains the lock: ' + deleteStatus);
+    await page.click('#tab-layers');
+    await page.locator('#layers button[aria-label="Unlock Layer 1"]').click();
+    await page.click('[data-tool="delete"]');
+    await clickFirstPoint(page);
+    assert(await page.evaluate(() => !state.objects.some((o) => o.type === 'point')), 'unlocking permits deletion again');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
