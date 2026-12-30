@@ -175,11 +175,9 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  for (const id of ['inspector', 'groupPanel', 'isometryList']) {
-    const root = $(id),
-      editor = root?.querySelector(':focus');
-    if (editor && !(target && root.contains(target))) flushPanelEditor(editor);
-  }
+  const editor = document.activeElement;
+  if (editor?.matches('input,select,textarea') && !(target && editor.contains(target)))
+    flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
 function refreshInspectorForSelect(id) {
