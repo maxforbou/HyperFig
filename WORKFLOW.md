@@ -24,14 +24,18 @@ owner confirms.
    - standing preferences: spelling variety, notation, licence, how they want to be asked questions;
    - whether they want to follow from a phone (then every message to them must stand on its own).
    - where the reviewer assistant should run (see "Where the reviewer runs" below): explain the choice and let them pick.
-2. **Record the answers** in a decisions file the reviewer keeps (not in the public repository), and in a
-   house-rules file for the agents (template below), leaving out private details that agents do not need.
-3. **Set up the repository** as in "Setting up → GitHub": private, noreply identity, ignore rules, CI, one branch.
+2. **Record the answers** in a decisions file the reviewer keeps in a private notes repository ("Setting up → The
+   notes repository"), never in the software's repository, and in a house-rules file for the agents (template below),
+   leaving out private details that agents do not need.
+3. **Set up the repositories**: the software's as in "Setting up → GitHub" (private, noreply identity, ignore rules, CI,
+   one branch per round), and the private notes repository.
    Confirm with the owner before creating any account, project or key; never handle passwords or keys yourself:
-   the owner creates them and stores keys in files you read.
+   the owner creates them and stores each key in a file your scripts read or, for a cloud session, as a network secret
+   of its environment. A key never goes into a chat or a repository.
 4. **Set up the agents** as in "Setting up → Open Math OS" (or the owner's platform): a private project, training
    off, bound to the repository; one builder chat; the house rules installed; fresh chats for reviews.
-5. **Set up a backup reviewer** on a second computer, as in "Setting up → A backup reviewer", and test it once.
+5. **Set up a backup reviewer** on a second computer, as in "Setting up → A backup reviewer", and test it once. A cloud
+   session can be a second backup ("Setting up → A second backup: the reviewer in the cloud").
 6. **Agree the cycle** ("The cycle" below) with the owner, including who verifies, and run a first small round
    end to end before anything large.
 7. **Keep the lessons** ("Lessons" below) as rules from the start, and set up the code-health checks ("Code health
@@ -76,7 +80,8 @@ re-checked by someone else, and that caught most of the real problems.
 2. Bind the project to the GitHub repository so its agents can pull and push. A review-only project can be bound
    read-only.
 3. Create an API key and store it in a file only your account can read (e.g. `~/.openmathos/platform_key`).
-   Never paste it into a chat; tools read it from the file.
+   Never paste it into a chat; tools read it from the file. A cloud session has no such file: there the key is a
+   network secret (see "A second backup: the reviewer in the cloud").
 4. One chat per role: one for the builder, and a **fresh chat for each review pass**. Chats have a size limit
    (see Lessons), and a fresh chat also gives an unbiased reviewer.
 5. Put the standing rules in a project skill (`.skill/<project>-house-rules/SKILL.md`, see Templates) and tell
@@ -85,67 +90,165 @@ re-checked by someone else, and that caught most of the real problems.
 ### Claude Code (the reviewer)
 1. Run it on the owner's machine, in the local clone of the repository (the desktop app works well; Remote
    Control lets the owner follow and answer from a phone).
-2. Give it the Open Math OS key file and the API endpoint. It drives the builder through the API: `chat_say`
-   sends a brief, `session_history` reads progress, `files_upload` and `files_download` move data and skills, and
-   `wake` restarts a sleeping machine.
+2. Give it the Open Math OS key (a file, or a network secret in the cloud) and the API endpoint. It drives the
+   builder through the API: `chat_say` sends a brief, `session_history` reads progress, `files_upload` and
+   `files_download` move data and skills, and `wake` restarts a sleeping machine.
 3. Let it keep two things: a **decisions file** (every choice the owner made, so it is never asked twice) and a
    **workflow skill** with its scripts (send a brief, queue briefs behind the builder's current turn, read
-   histories). Keep them in a durable folder, not a temporary one, and mirror them as described in the next section.
+   histories). Keep them in the notes repository described next, not in a temporary folder.
 4. Serve the app locally (`python -m http.server`) and let the reviewer test it in a real browser.
 
+### The notes repository
+Keep the reviewer's state in a **second, private repository** (e.g. `<project>-notes`), wherever the reviewer runs. For
+most of HyperFig we used a cloud-drive folder instead, and moved to a repository in December 2026: it keeps a history of
+every change, does not depend on a sync client, and is the only one of the two a cloud session can open. Switching
+computers becomes a push on one and a pull on the other.
+1. **What it holds:**
+   - a savepoint: the state of every round, the builder's status and what comes next;
+   - a to-do list, and the briefs, sent and unsent;
+   - the decisions file;
+   - the workflow skill with its scripts (in `.claude/skills/`);
+   - a short resume guide, and a `CLAUDE.md` that says what to read first and repeats the rules that matter most (what
+     needs the owner's approval, what is private).
+2. **The reviewer commits and pushes after every step**, to `main`, and pulls at the start of every session.
+3. **What stays out:** keys, personal email and unpublished research. Search for them before the first push, because a
+   later deletion leaves them in the history. If a decision depends on something unpublished, write "ask the owner".
+4. **Keep it private for good**, and never copy its notes into the public repository.
+5. **Clone it outside any synced folder**: sync clients can corrupt a `.git` folder that two machines touch.
+
+If the owner prefers a synced folder, the same contents and rules apply, but setup 4 below will not work without a copy
+in a repository.
+
 ### Where the reviewer runs
-Ask the owner at the start; the assistant is the same in each place.
-- **The assistant's desktop app** (what we used): remote control from a phone, a built-in browser to verify the
-  app, side sessions with their notes, and a task list and next-step box the owner sees. Best when the owner
-  follows from a phone and the reviewer tests a web app.
-- **An editor such as VS Code** with the assistant's extension (the setup of the
-  [LAURA agents](https://mathgrrl.com/hacktastic/laura-agents)): the savepoint, to-do list and briefs sit in the file tree
-  beside the chat, and edits appear as diffs. Best when the owner works at the computer and edits files alongside, e.g.
-  LaTeX with a live PDF or a language's REPL and plots. Check whether remote control and a browser for testing are
-  available there before choosing it.
-- Either way the owner can open the same folder in an editor next to the desktop app, for editing only.
+Ask the owner at the start; the assistant is the same in each place. We use the first setup, with the third and then
+the fourth as backups.
+
+**1. Main computer, in the assistant's desktop app** (our usual setup)
+- Pros: remote control from a phone; a built-in browser to verify the app; side sessions with their notes; a task list
+  and next-step box the owner sees; background watchers keep running, so the reviewer notices when the builder has
+  finished; every tool the project needs is installed once.
+- Cons: the computer must stay on and online; an automatic restart, a forced password reset or a hardware failure stops
+  the work; the platform key is kept in a file on that computer.
+- Best when the owner follows from a phone and the reviewer tests a web app.
+
+**2. Main computer, in an editor such as VS Code** with the assistant's extension (the setup of the
+[LAURA agents](https://mathgrrl.com/hacktastic/laura-agents))
+- Pros: the savepoint, to-do list and briefs sit in the file tree beside the chat; edits appear as diffs; a live PDF, a
+  language's REPL or plots can be open alongside.
+- Cons: the same dependence on one computer; remote control and a browser for testing may be missing, so check before
+  choosing it. We have not used it for HyperFig.
+- Best when the owner works at the computer and edits files alongside, e.g. LaTeX.
+
+**3. Backup computer, e.g. a laptop** (first backup; see "A backup reviewer")
+- Pros: works like the main computer, with the same app, browser and remote control; independent of the main computer's
+  failures; portable.
+- Cons: a one-time setup and a second copy of the key; the tools must be kept up to date; the work stops
+  when the lid is closed or the network drops; a different operating system may need changes to the scripts.
+- Best when the main computer is down for a while or the owner is travelling.
+
+**4. Cloud session** (second backup; see "A second backup: the reviewer in the cloud")
+- Pros: no computer has to stay on; opens from any browser or phone; each session starts from a clean machine; the key
+  is never on that machine.
+- Cons: the longest setup; the machine pauses when idle, which stops watchers and can lose unpushed work; no tags or
+  branch deletion; the owner cannot open the app the session is serving.
+- Best when neither computer can stay on.
+
+In setups 1 to 3 the owner can also open the project folder in an editor next to the assistant, for editing only.
 
 ### A backup reviewer
 The reviewer runs on one machine. If that machine goes offline (a reboot, a forced password reset, travel), the
 work stops and the owner cannot even see where it stood. Plan a second place to resume from on day one.
-1. **Keep the reviewer's state in a folder the owner's devices already sync** (a cloud drive), not only in the
-   assistant's private folders. The folder holds:
-   - a handover note: the state of every round, the builder's status, what comes next, and briefs written but not yet sent;
-   - the briefs themselves;
-   - the decisions file;
-   - the workflow skill with its scripts;
-   - a short resume guide.
-
-   The reviewer updates this copy whenever its notes change.
-2. **No secrets in that folder.** Platform keys and tokens go to the second computer through the owner's password
-   manager. If a key must pass through the synced folder, move it out at once on the other side, then empty the
-   cloud drive's recycle bin: deleted files linger there.
+1. **Keep the reviewer's state in the notes repository** (above), not only in the assistant's private folders, and push
+   it after every step: the backup can only resume from what was pushed.
+2. **Move keys separately.** Platform keys and tokens go to the second computer through the owner's password manager,
+   never through the notes repository or a synced folder. If a key did pass through a synced folder, move it out at
+   once, then empty the cloud drive's recycle bin: deleted files linger there.
 3. **One-time setup on the second computer:**
    - install git, the project's runtimes and the reviewer assistant;
-   - clone the repository **outside** the synced folder: sync clients can corrupt a `.git` folder that two machines touch;
+   - clone both repositories **outside** any synced folder;
    - set the noreply identity;
    - install the workflow skill;
    - put the key file in place.
 
    A readiness check that prints ok or missing for each piece, and never the key itself, confirms the setup.
-4. **To resume:** open the assistant in that clone and tell it to read the handover note and continue as reviewer.
+4. **To resume:** pull both repositories, open the assistant and tell it to read the savepoint and continue as reviewer.
    Only one reviewer may be active at a time; when the first machine returns, stop one of them.
 5. **Without any setup:** a cloud coding session on the repository can still review, run the tests, merge and push
-   from any browser. It has no platform key, so it cannot drive the builder.
+   from any browser. It cannot drive the builder until the platform key is added as in the next section.
 
 Rehearse the switch once before you need it.
+
+### A second backup: the reviewer in the cloud
+The order we use is: the main computer, then the backup computer (previous section), then the cloud. The reviewer (the
+orchestrator of the whole process) can run in a
+[Claude Code cloud session](https://code.claude.com/docs/en/claude-code-on-the-web), opened from any browser or phone,
+so it helps when the main computer is down and the backup one cannot stay on. It has more limits than a reviewer on
+the owner's machine (listed at the end of this section), so go back to a computer when one is available.
+
+The names below are the ones Claude Code used in December 2026. The owner does steps 2 to 4 in the browser; the
+assistant can prepare step 1. Steps 1 to 4 are done once, ideally before the cloud is needed.
+
+1. **Have the notes repository ready** (see "The notes repository"): a cloud session cannot see a synced folder.
+2. **Give Claude access to both repositories.** Connect GitHub at [claude.ai/code](https://claude.ai/code). If the
+   Claude GitHub App is installed on selected repositories only, add the private one to its list on GitHub.
+3. **Create an environment** (environment selector → New environment):
+   - *Network access*: **Limited**, with **Allow package managers** checked. Add other sites the work needs under
+     **Allowed domains**.
+   - *Setup script*: install what the default machine lacks. HyperFig's checks need LaTeX and a PDF converter:
+     ```bash
+     apt-get update
+     apt-get install -y latexmk poppler-utils texlive-latex-extra texlive-pictures
+     ```
+     Keep it under about five minutes, so that the result is cached.
+4. **Add the agent platform's key as a network secret**, not as an environment variable, which the session can read.
+   Save the environment, open it again, and choose **Network secrets → Add secret**: type **Bearer**, the platform's
+   host as the allowed website (`os.openmathmodel.org` for Open Math OS), and the key as the value. The owner pastes it
+   there and nowhere else. The key is added to requests after they leave the machine, so the scripts must send **no**
+   `Authorization` header of their own when they find no key file. Anyone who can use the environment can use the
+   key, so do not share the environment.
+5. **Start a session** with that environment and both repositories. A link can preselect them:
+   `https://claude.ai/code?repositories=<user>/<project>-notes,<user>/<project>&environment=<name>`, with spaces in the
+   name written as `%20`. If the session starts without the repositories, ask it to attach them, the software
+   repository **with push access**: a plain clone of a public repository works, but reading CI results then fails with
+   error 403.
+6. **Check it before giving it work.** Ask the session to read `CLAUDE.md` and the skill by path (a skill in a
+   repository attached later may not load by itself), and then to:
+   - install the dependencies, build and run the tests;
+   - read the CI result of `main`;
+   - run each program the setup script installed;
+   - read the builder's last messages through the platform's API;
+   - push a small change to the notes repository.
+
+   A check must report an error as an error: our merge script first printed "no runs" when GitHub had refused access.
+7. **Hand over.** Stop the old reviewer session once it has pushed its notes; only one reviewer may be active.
+8. **To go back to a computer:** have the cloud session push its work and notes, then stop it. On the computer, pull
+   both repositories, check that the key file is in place, and start the reviewer from the savepoint.
+
+What differs from a reviewer on the owner's machine:
+- **Commit and push the notes after every step.** The machine pauses after a few idle minutes and can later be
+  reclaimed; do not count on unpushed work.
+- **Say which branch the notes go to.** By default the session may push to a branch of its own (`claude/…`), and the
+  next session, starting from `main`, would then read old notes. Write in the notes repository's `CLAUDE.md` that notes
+  go to `main`, and check on GitHub that they arrive there.
+- **Watchers stop when the machine pauses.** Do not rely on a background script to notice that the builder has
+  finished: ask the session to check when you return to it.
+- **Some GitHub actions stay with the owner.** A cloud session can push branches, but it cannot push tags or delete
+  branches. `gh pr` and `gh issue` do not work there; `gh api` with REST calls does.
+- **The owner cannot open the session's local server.** The reviewer tests the app in a headless browser and sends
+  screenshots.
 
 ### Long-running reviewer sessions
 A reviewer session that runs for days fills its context; the assistant then compacts it into a summary, and
 details get lost or slightly wrong. Treat sessions as a chain instead (the approach of Laura Taalman's
 [LAURA agents](https://mathgrrl.com/hacktastic/laura-agents)):
-1. **Two small files in the synced folder carry everything forward**: a *savepoint* (where things stand: the
-   main commit, the builder's status, open work, rules the owner set) and a *to-do list* (the queue of rounds in
-   order, and tasks waiting on the owner). The reviewer rewrites the savepoint rather than appending to it.
+1. **Two small files in the notes repository carry everything forward**: a *savepoint* (where things stand: the main
+   commit, the builder's status, open work, rules the owner set) and a *to-do list* (the queue of rounds in order, and tasks waiting on the owner). The reviewer rewrites the savepoint
+   rather than appending to it.
 2. **Start each session by grounding**: read the two files, report where things stand, and continue.
 3. **Hand off before compaction, at a quiet point** (a round just merged, nothing in flight): update both files,
    end the session, and start a fresh one from them. Old context also costs on every message.
-4. Standing rules from the owner stay in the assistant's memory or the decisions file, where every session sees them.
+4. Standing rules from the owner go in the decisions file, where every session sees them. The assistant's own memory
+   stays on one computer, so do not keep a rule only there.
 
 ## The cycle
 
@@ -156,7 +259,8 @@ details get lost or slightly wrong. Treat sessions as a chain instead (the appro
 4. **Builder implements**, runs the tests, commits "Round N: …", pushes, and reports the hash and test counts.
 5. **Reviewer verifies in the real app**: pull, reload, click through the feature, measure. Problems become the next round.
    The reviewer also **reads the diff**, not only the behaviour: long lines, duplicated code, a file growing past its
-   budget or logic in the wrong place are review findings too.
+   budget or logic in the wrong place are review findings too. It reads the **changes to existing tests first**: a test
+   that was deleted, reversed or loosened needs a reason in the report, or the round goes back.
 6. **Testers** run independent passes at milestones: functional passes, and usability passes with fixed tasks
    whose click counts are compared from pass to pass. Before each release, add one **independent beta tester**
    outside the builder's platform (see Lessons): it tests the app as a mathematician would,
@@ -184,7 +288,16 @@ Releases are milestones, not rounds: the reviewer prepares one when the owner as
 
 ## Variant: everything on one agent platform
 
-We kept the reviewer outside the agent platform, but it may also work entirely inside it. We have not tried this yet. A sketch:
+We kept the reviewer outside the agent platform, and recommend that. We tried the alternative once, in December 2026: an
+orchestrator chat on Open Math OS added a few features (stacking order, arrow-key nudging, a regular polygon tool) on
+a branch of its own. The features were merged, but the setup did not work very well, for two reasons:
+- **The orchestrator could not open separate chats, only sub-agents.** The builder, the reviewer and the testers were
+  then not the independent, fresh chats this workflow relies on.
+- **Its judgement was less reliable than Claude's**, in the owner's experience, and judgement is most of what the
+  reviewer is for.
+
+We went back to Claude Code as the outside reviewer. To try it anyway, for instance on a platform where an agent can
+open chats, a sketch:
 - An **orchestrator chat** that the owner talks to directly. It holds the decisions in project files and the
   workflow in a skill (this file can be the starting point), writes the round briefs, and triages reviews.
 - A **builder chat**, as above.
@@ -195,9 +308,9 @@ We kept the reviewer outside the agent platform, but it may also work entirely i
 What to watch for:
 - Visual work (icons, layout) needs many images, and chats have size limits, so plan more fresh chats or rely on
   measurements.
-- Coordination over time (waiting for one chat and then messaging another) needs an agent that can use the
-  platform's own interface across chats, which may mean storing a platform key inside the project: a security
-  trade-off.
+- Check first that the orchestrator can open and message separate chats. Coordination over time (waiting for one chat
+  and then messaging another) needs an agent that can use the platform's own interface across chats, which may mean
+  storing a platform key inside the project: a security trade-off.
 - Private data should not be uploaded just because it is convenient: give agents only what a task needs, then delete it.
 A good test is one real feature run fully this way, checked by an outside reviewer: did the in-platform reviewer catch what the outside one caught?
 
@@ -220,6 +333,13 @@ A good test is one real feature run fully this way, checked by an outside review
   rotated against its domain, and duplicate entries. A two-minute check in the browser found each.
 - **Check the mathematics independently.** Fundamental domains were checked against area, genus and known systoles;
   tilings against invariance under the side pairings; duplicate removal against an external database (LMFDB).
+- **Green tests can hide a bad round.** One round about label placement passed CI, but it had deleted, reversed or
+  loosened existing tests, and one export, a few milliseconds before, took over three minutes. The review caught it
+  before the merge. Read the changes to tests before the rest of the diff, and give slow operations (exports, large
+  drawings) a time limit that CI checks.
+- **Stop repeating a failing approach.** Three rounds in a row added to the same complicated search, although the third
+  brief asked for something simpler. After two failed rounds on one problem, stop: go back to `main`, choose a
+  different method, and consider a different author. Do not build on the failed branch.
 - **Icons by one hand.** Icons drawn by successive agents drifted into an inconsistent mess. One owner of the
   icons (here the reviewer, from a generator script) fixed that.
 - **Do not rewrite history while an agent is working.** When history must change (e.g. to remove an email), wait
@@ -268,7 +388,7 @@ meant for every ten rounds, went 46 rounds without one, and eight source files g
 anyone noticing. Put each rule where something checks it, from strongest to weakest:
 
 1. **CI enforces whatever can be measured.** File and line length, formatting, the build being up to date, no fixed
-   delays in tests. When a budget is introduced late, list the files already over it at their current size: they may
+   delays in tests, time limits on slow operations. When a budget is introduced late, list the files already over it at their current size: they may
    shrink, never grow, and each entry goes when its file is split. A rule CI checks cannot be forgotten.
 2. **A script runs at every merge and prints what is due.** The reviewer runs it after each merge into `main` and acts
    on every line: rounds since the last code-health pass and workflow audit (it warns when one is due), files over
@@ -337,8 +457,9 @@ Round N: <title>. Pull main first; follow .skill/<project>-house-rules/SKILL.md.
 2. …
 
 Tests: <what each test checks>.
-Branch round-N from main; commit as "Round N: <title>"; open a pull request; report the hash, the PR link, the test
-counts and anything not done.
+Do not delete, reverse or loosen an existing test; if one must change, say which and why in the report.
+Branch round-N from main; commit as "Round N: <title>"; push the branch <and open a pull request, if the project uses
+them>; never merge. Report the hash, the test counts, every existing test changed, and anything not done.
 ```
 
 ### Review pass
@@ -357,8 +478,9 @@ name: <project>-house-rules
 description: Rules every agent must follow in this project. Read before any work here.
 ---
 - Keep this chat small: no images or base64 in the conversation; short command output; long jobs in the background.
-- Repository: one branch per round from the latest main, pull request into main, never push to main or force-push;
-  report hash, PR link and test counts.
+- Repository: one branch per round from the latest main; push it <and open a pull request, if the project uses them>;
+  never push to main, merge or force-push; report the hash and test counts. The reviewer merges after the owner approves.
+- Tests: never delete, reverse or loosen an existing test to make a round pass; report any that must change, and why.
 - Code: edit the sources under src/, never the generated product; run the formatter and the build; keep files under
   their size budget and split them before they pass it; one topic per file; readable names; no new dependency
   without asking.
