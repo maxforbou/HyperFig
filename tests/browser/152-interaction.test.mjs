@@ -109,6 +109,8 @@ async function compositeLabelScene(page) {
       svg: exportSVG(),
       tikz: makeTikZSources({ output: 'picture', macros: 'inline', size: 'natural', boundary: true }).tex,
       standalone: makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex,
+      // Animation frames keep the canvas positions; other exports place labels for the printed size.
+      frame: makeTikZSources({ output: 'picture', macros: 'inline', size: 'natural', frame: true, boundary: true }).tex,
       panel: document.getElementById('measureList').textContent,
       custom: [angle, side, area].map((o) => measurementCustomLabel(o, measureData(o))),
       overlaySources: [...document.querySelectorAll('.tex-overlay')].map((element) => element.dataset.src || ''),
@@ -192,9 +194,9 @@ test('152.11 natural-size measurement labels keep the canvas offset', async () =
   const { browser, page } = await launchPage();
   try {
     const result = await compositeLabelScene(page);
-    assert(result.tikz.includes('\\hypLabelD'), 'automatic labels use offset placement');
-    assert(result.tikz.includes('south west'), 'canvas up-right direction uses a south-west anchor');
-    const automatic = result.tikz
+    assert(result.frame.includes('\\hypLabelD'), 'automatic labels use offset placement');
+    assert(result.frame.includes('south west'), 'canvas up-right direction uses a south-west anchor');
+    const automatic = result.frame
       .split('\n')
       .filter((line) => line.includes('\\hypLabelD[measurementLabel]'));
     assert(
