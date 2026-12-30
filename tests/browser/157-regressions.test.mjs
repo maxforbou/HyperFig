@@ -1,4 +1,4 @@
-import { answerDialog, assert, launchPage, settleView, test, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, fs, launchPage, settleView, spawnSync, test, testDirectory, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -146,6 +146,57 @@ test('157.2 generalized-triangle inspector stays bounded and preserves focused d
     await checkGtriInspectorStable(page, false, errors);
     await newScene(page);
     await checkGtriInspectorStable(page, true, errors);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+function compileTikzSvg(name, source) {
+  const directory = testDirectory(name), tex = directory + '/' + name + '.tex', pdf = tex.replace(/\.tex$/, '.pdf'), svg = tex.replace(/\.tex$/, '.svg');
+  fs.writeFileSync(tex, source);
+  const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', tex], { cwd: testDirectory(name), encoding: 'utf8' });
+  assert(latex.status === 0, (latex.stdout || latex.stderr).slice(-2500));
+  const converted = spawnSync('pdftocairo', ['-svg', pdf, svg], { encoding: 'utf8' });
+  assert(converted.status === 0, converted.stderr);
+  return fs.readFileSync(svg, 'utf8');
+}
+
+function compiledPathSegments(svg) {
+  let count = 0;
+  for (const match of svg.matchAll(/<path[^>]* d="([^"]+)"/g)) {
+    const commands = match[1].match(/[MLC]/g) || [];
+    if (commands.filter((c) => c !== 'M').length > 0) count++;
+  }
+  return count;
+}
+
+test('157.3 band-model tiling TikZ draws connected tile edges and readable comments', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [p, q, r] of [[5, 4, null], [7, 3, null], [2, 3, 7]]) {
+      await newScene(page);
+      await page.click('[data-model="band"]');
+      if (r === null) {
+        await page.click('[data-tool="tiling"]');
+        await page.click('#tilingTessellationMode');
+        await page.selectOption('#tessExtent', 'radius');
+        for (const [id, value] of [['tessP', p], ['tessQ', q], ['tessRadius', 1]]) {
+          const field = page.locator('#' + id);
+          await field.click();
+          await field.press('Control+a');
+          await field.press('Backspace');
+          await field.pressSequentially(String(value));
+        }
+        await page.click('#tessPlaceCentre');
+      } else await triangleTilingAtCentre(page, p, q, r, 1);
+      await page.waitForFunction(() => state.objects.some((o) => ['tessellation', 'triangleTiling'].includes(o.type)));
+      const source = await page.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex);
+      const svg = compileTikzSvg(`157-3-${p}-${q}-${r || 'regular'}`, source);
+      assert(compiledPathSegments(svg) >= 12, `${p},${q},${r || ''}: only ${compiledPathSegments(svg)} compiled path segments`);
+      assert(!source.includes('[object Object]'), 'tiling comments contain readable parameter values');
+      assert(source.includes('--'), 'sampled tile coordinates are joined with --');
+    }
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

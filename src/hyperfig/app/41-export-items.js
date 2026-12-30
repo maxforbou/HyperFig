@@ -103,7 +103,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: `tile ${i + 1} of {${o.p},${o.q}} tessellation (${o.id})`,
+          comment: `tile ${i + 1} of {${H.pretty(o.p)},${H.pretty(o.q)}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),

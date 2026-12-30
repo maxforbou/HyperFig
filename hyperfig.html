@@ -9365,7 +9365,7 @@ function tikzCoordinates(points) {
 function tikzTilingSide(s, move = true) {
   const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
   if (s.kind === 'tileSamples')
-    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' ');
+    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' -- ');
   if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
     (move ? `${point(s.a)} ` : '') +
@@ -35938,7 +35938,7 @@ function triangleTilingExportItems(o, r, model) {
             : null;
     out.push({
       id: o.id + '-' + kind + '-' + index,
-      comment: `${kind} tile ${index + 1} of (${o.p},${o.q},${o.r}) tiling (${o.id})`,
+      comment: `${kind} tile ${index + 1} of (${H.pretty(o.p)},${H.pretty(o.q)},${H.pretty(o.r)}) tiling (${o.id})`,
       kind: 'tilePolygon',
       sides,
       clipPoints,
@@ -36155,7 +36155,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: `tile ${i + 1} of {${o.p},${o.q}} tessellation (${o.id})`,
+          comment: `tile ${i + 1} of {${H.pretty(o.p)},${H.pretty(o.q)}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),

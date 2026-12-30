@@ -129,7 +129,7 @@ function triangleTilingExportItems(o, r, model) {
             : null;
     out.push({
       id: o.id + '-' + kind + '-' + index,
-      comment: `${kind} tile ${index + 1} of (${o.p},${o.q},${o.r}) tiling (${o.id})`,
+      comment: `${kind} tile ${index + 1} of (${H.pretty(o.p)},${H.pretty(o.q)},${H.pretty(o.r)}) tiling (${o.id})`,
       kind: 'tilePolygon',
       sides,
       clipPoints,
