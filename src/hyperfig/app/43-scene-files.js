@@ -92,8 +92,13 @@ function loadScene(text) {
         // A current scene may contain an old pixel offset after migration. Replace only those
         // discarded positions; genuinely old scenes retain their historical fallback anchors.
         if (data.objects.some((x) => x.labelPlacement) && !o.gtriName && o.show) {
-          delete o.labelPlacement;
-          o.labelPlacementPending = true;
+          if (o.automaticLabelPlacement) {
+            o.labelPlacement = o.automaticLabelPlacement;
+            delete o.labelPlacementPending;
+          } else {
+            delete o.labelPlacement;
+            o.labelPlacementPending = true;
+          }
         }
       }
     }
