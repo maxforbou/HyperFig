@@ -245,3 +245,60 @@ test('157.4 half-plane ideal geodesics keep finite fit and bounded compiled expo
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function beginIsoMode(page, mode) {
+  await page.click('#tab-isometries');
+  await page.click('#addIsometry');
+  await page.click(`[data-iso-mode="${mode}"]`);
+}
+
+async function isoClickPoint(page, z) {
+  await clickModel(page, z);
+}
+
+async function typedAndPointOrderedIsometry(page, mode, typedFirst) {
+  await beginIsoMode(page, mode);
+  const points = mode === 'rotate' ? [H.C(), H.C(0.3, 0), H.C(0, 0.4)] : [H.C(-0.3, 0), H.C(0.3, 0)];
+  if (typedFirst) {
+    await page.locator('#isoCreatorParam').click();
+    await page.locator('#isoCreatorParam').press('Control+a');
+    await page.locator('#isoCreatorParam').press('Backspace');
+    await page.locator('#isoCreatorParam').pressSequentially('0.7');
+  }
+  for (const z of points) await isoClickPoint(page, z);
+  if (!typedFirst) {
+    await page.locator('#isoCreatorParam').click();
+    await page.locator('#isoCreatorParam').press('Control+a');
+    await page.locator('#isoCreatorParam').press('Backspace');
+    await page.locator('#isoCreatorParam').pressSequentially('0.7');
+  }
+  const prompt = await page.locator('#isoCreatorPrompt').textContent() + ' ' + await page.locator('#toolInstruction').textContent();
+  assert(/Using|using/.test(prompt), 'prompt identifies the value in use: ' + prompt);
+  await page.click('#isoCreatorSave');
+  return page.evaluate((mode) => {
+    const o = state.objects.filter((x) => x.type === 'isometry' && x.mode === mode).at(-1);
+    return { parents: o.parents, angle: o.angle && val(o.angle), distance: o.distance && val(o.distance), prompt: document.getElementById('toolInstruction').textContent };
+  }, mode);
+}
+
+test('157.5 isometry creator honours the last typed value or point selection', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const mode of ['translate', 'glide', 'rotate']) {
+      await newScene(page);
+      for (const z of [H.C(-0.3, 0), H.C(0.3, 0), H.C(0, 0.4)]) {
+        await page.click('[data-tool="point"]');
+        await clickModel(page, z);
+      }
+      const typedLast = await typedAndPointOrderedIsometry(page, mode, false);
+      assert(Math.abs((mode === 'rotate' ? typedLast.angle : typedLast.distance) - 0.7) < 1e-12, `${mode}: typed last value ${JSON.stringify(typedLast)}`);
+      assert(typedLast.parents.length === 1, `${mode}: typed value uses only the axis/centre`);
+      const pointsLast = await typedAndPointOrderedIsometry(page, mode, true);
+      assert(Math.abs((mode === 'rotate' ? pointsLast.angle : pointsLast.distance) - 0.7) > 1e-6, `${mode}: later points replace the typed value`);
+      assert(pointsLast.parents.length === (mode === 'rotate' ? 3 : 3), `${mode}: point construction is retained`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
