@@ -161,7 +161,9 @@ function tikzDefinitionForItem(it) {
 function tikzPointRegistry(items) {
   const names = new Map(),
     used = new Set(),
-    coords = [];
+    coords = [],
+    heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity,
+    capped = (p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p);
   let anonymous = 0;
   const key = (ref) => ref.id || JSON.stringify([ref.point.x, ref.point.y]);
   for (const it of items) {
@@ -185,7 +187,7 @@ function tikzPointRegistry(items) {
         name = tikzUniqueName(texPointBaseName(ref.label), used, fallback);
       used.add(name);
       names.set(k, name);
-      coords.push({ name, point: ref.point });
+      coords.push({ name, point: capped(ref.point) });
     }
   }
   for (const it of items) {
@@ -196,7 +198,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point: circle.c });
+        coords.push({ name, point: capped(circle.c) });
       });
     const geo = it.geo || it.geodesic;
     if (
@@ -213,7 +215,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point });
+        coords.push({ name, point: capped(point) });
       });
   }
   return {
@@ -599,7 +601,9 @@ function tikzPaperScaledCoordinate(vertex, point) {
   return `${a}+(${tikzNumber(point)}-${a})*3/\\hypWidthScale`;
 }
 function tikzCoordinates(points) {
+  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   return points
+    .map((p) => (p && p.y > heightCap ? { x: p.x, y: heightCap } : p))
     .filter(
       (p) =>
         p &&
@@ -830,8 +834,11 @@ function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
           : b;
     branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
   }
+  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   for (const branch of branches) {
-    const points = branch.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+    const points = branch
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p)),
       side = H.circularArcFromPoints(points),
       path =
         side && Number.isFinite(side.radius) && Math.abs(side.radius) < 50

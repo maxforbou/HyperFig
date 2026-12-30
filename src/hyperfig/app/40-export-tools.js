@@ -184,9 +184,11 @@ function triangleTilingExportItems(o, r, model) {
   return out;
 }
 function circularExportItem(base, branch, model) {
+  const heightCap = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   const points = branch
       .filter((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))
       .map(chartPoint)
+      .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p))
       .filter(
         (q) =>
           Number.isFinite(q.x) &&

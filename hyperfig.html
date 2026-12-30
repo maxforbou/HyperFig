@@ -8912,7 +8912,9 @@ function tikzDefinitionForItem(it) {
 function tikzPointRegistry(items) {
   const names = new Map(),
     used = new Set(),
-    coords = [];
+    coords = [],
+    heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity,
+    capped = (p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p);
   let anonymous = 0;
   const key = (ref) => ref.id || JSON.stringify([ref.point.x, ref.point.y]);
   for (const it of items) {
@@ -8936,7 +8938,7 @@ function tikzPointRegistry(items) {
         name = tikzUniqueName(texPointBaseName(ref.label), used, fallback);
       used.add(name);
       names.set(k, name);
-      coords.push({ name, point: ref.point });
+      coords.push({ name, point: capped(ref.point) });
     }
   }
   for (const it of items) {
@@ -8947,7 +8949,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point: circle.c });
+        coords.push({ name, point: capped(circle.c) });
       });
     const geo = it.geo || it.geodesic;
     if (
@@ -8964,7 +8966,7 @@ function tikzPointRegistry(items) {
         const name = 'p' + ++anonymous;
         names.set(id, name);
         used.add(name);
-        coords.push({ name, point });
+        coords.push({ name, point: capped(point) });
       });
   }
   return {
@@ -9350,7 +9352,9 @@ function tikzPaperScaledCoordinate(vertex, point) {
   return `${a}+(${tikzNumber(point)}-${a})*3/\\hypWidthScale`;
 }
 function tikzCoordinates(points) {
+  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   return points
+    .map((p) => (p && p.y > heightCap ? { x: p.x, y: heightCap } : p))
     .filter(
       (p) =>
         p &&
@@ -9581,8 +9585,11 @@ function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
           : b;
     branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
   }
+  const heightCap = state.view.model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   for (const branch of branches) {
-    const points = branch.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+    const points = branch
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p)),
       side = H.circularArcFromPoints(points),
       path =
         side && Number.isFinite(side.radius) && Math.abs(side.radius) < 50
@@ -10075,6 +10082,12 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     y0 = Math.min(y0, -Math.PI / 2);
     x1 = Math.max(x1, 5);
     y1 = Math.max(y1, Math.PI / 2);
+  }
+  if (model === 'halfplane') {
+    const horizontal = halfplaneFiniteHorizontalBounds();
+    x0 = Math.max(x0, horizontal.min);
+    x1 = Math.min(x1, horizontal.max);
+    y1 = Math.min(y1, halfplaneFiniteHeightCap());
   }
   return { x0, y0, x1, y1 };
 }
@@ -22841,6 +22854,43 @@ function centreOnCursor() {
   centreOnPoint(z, true, 'Centred on the cursor.');
   return true;
 }
+function halfplaneFiniteAnchors() {
+  const anchors = [];
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    const candidates = [
+      r.point,
+      ...(r.points || []),
+      ...(r.geo?.endpoints || []),
+      r.circle?.center,
+      ...(r.feet || []),
+    ];
+    for (const z of candidates) {
+      if (!z || H.abs(z) >= 1 - 1e-9) continue;
+      const p = H.uhp(z);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) anchors.push(p);
+    }
+  }
+  return anchors;
+}
+function halfplaneFiniteHeightCap() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    span = anchors.length ? Math.max(...xs) - Math.min(...xs) : 1,
+    height = anchors.length ? Math.max(...anchors.map((p) => p.y)) : 1;
+  return Math.max(3, 4 * height, 2 * Math.max(1, span));
+}
+function halfplaneFiniteHorizontalBounds() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    margin = Math.max(2, anchors.length ? Math.max(...xs) - Math.min(...xs) : 1);
+  return {
+    min: anchors.length ? Math.min(...xs) - margin : -2,
+    max: anchors.length ? Math.max(...xs) + margin : 2,
+  };
+}
 function fitView() {
   const { w, h } = size();
   if (w < 2 || h < 2) return false;
@@ -22875,7 +22925,9 @@ function fitView() {
     state.view.cy = 0;
     state.view.scale = Math.min(w, h) * 0.43;
   } else {
-    const points = [];
+    const points = [],
+      anchors = halfplaneFiniteAnchors(),
+      heightCap = halfplaneFiniteHeightCap();
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -22884,10 +22936,12 @@ function fitView() {
         for (const z of branch) {
           if (H.abs(z) < 1 - 1e-9) {
             const p = H.uhp(z);
-            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
+            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3 && p.y <= heightCap)
+              points.push(p);
           }
         }
     }
+    if (!points.length) points.push(...anchors);
     let xmin = -2,
       xmax = 2,
       ymin = 0,
@@ -35993,9 +36047,11 @@ function triangleTilingExportItems(o, r, model) {
   return out;
 }
 function circularExportItem(base, branch, model) {
+  const heightCap = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
   const points = branch
       .filter((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))
       .map(chartPoint)
+      .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p))
       .filter(
         (q) =>
           Number.isFinite(q.x) &&

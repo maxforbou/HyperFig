@@ -1,4 +1,4 @@
-import { answerDialog, assert, fs, launchPage, settleView, spawnSync, test, testDirectory, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, clickModel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -196,6 +196,49 @@ test('157.3 band-model tiling TikZ draws connected tile edges and readable comme
       assert(compiledPathSegments(svg) >= 12, `${p},${q},${r || ''}: only ${compiledPathSegments(svg)} compiled path segments`);
       assert(!source.includes('[object Object]'), 'tiling comments contain readable parameter values');
       assert(source.includes('--'), 'sampled tile coordinates are joined with --');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function idealGeodesicInHalfPlane(page) {
+  await page.click('[data-tool="geodesic"]');
+  await clickModel(page, H.C(0, 0));
+  await clickModel(page, H.C(1, 0));
+  await page.click('[data-model="halfplane"]');
+  await settleView(page);
+}
+
+function pdfPageSize(name) {
+  const pdf = testDirectory(name) + '/' + name + '.pdf', info = spawnSync('pdfinfo', [pdf], { encoding: 'utf8' });
+  assert(info.status === 0, info.stderr);
+  const match = /Page size:\s+([\d.]+) x ([\d.]+) pts/.exec(info.stdout);
+  assert(match, info.stdout);
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+test('157.4 half-plane ideal geodesics keep finite fit and bounded compiled exports', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const grid of [false, true]) {
+      await newScene(page);
+      await idealGeodesicInHalfPlane(page);
+      if (grid) {
+        await page.click('[data-tool="coordinateGrid"]');
+        await page.click('#gridPlaceCentre');
+        await settleView(page);
+      }
+      const share = await page.evaluate(() => state.view.scale / fitScale());
+      assert(share > 0.35, `finite content fills too little of the half-plane view: ${share}`);
+      for (const [size, width] of [['natural', undefined], ['width', '8cm']]) {
+        const name = `157-4-${grid ? 'grid' : 'plain'}-${size}`,
+          source = await page.evaluate(({ size, width }) => makeTikZSources({ output: 'standalone', macros: 'inline', size, width, boundary: true }).tex, { size, width });
+        compileTikzSvg(name, source);
+        const pageSize = pdfPageSize(name);
+        assert(pageSize.height <= 2.1 * pageSize.width, `${name}: ${pageSize.width} x ${pageSize.height} pt`);
+      }
     }
     assert(!errors.length, errors.join(' | '));
   } finally {

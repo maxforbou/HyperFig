@@ -110,6 +110,43 @@ function centreOnCursor() {
   centreOnPoint(z, true, 'Centred on the cursor.');
   return true;
 }
+function halfplaneFiniteAnchors() {
+  const anchors = [];
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    const candidates = [
+      r.point,
+      ...(r.points || []),
+      ...(r.geo?.endpoints || []),
+      r.circle?.center,
+      ...(r.feet || []),
+    ];
+    for (const z of candidates) {
+      if (!z || H.abs(z) >= 1 - 1e-9) continue;
+      const p = H.uhp(z);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) anchors.push(p);
+    }
+  }
+  return anchors;
+}
+function halfplaneFiniteHeightCap() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    span = anchors.length ? Math.max(...xs) - Math.min(...xs) : 1,
+    height = anchors.length ? Math.max(...anchors.map((p) => p.y)) : 1;
+  return Math.max(3, 4 * height, 2 * Math.max(1, span));
+}
+function halfplaneFiniteHorizontalBounds() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    margin = Math.max(2, anchors.length ? Math.max(...xs) - Math.min(...xs) : 1);
+  return {
+    min: anchors.length ? Math.min(...xs) - margin : -2,
+    max: anchors.length ? Math.max(...xs) + margin : 2,
+  };
+}
 function fitView() {
   const { w, h } = size();
   if (w < 2 || h < 2) return false;
@@ -144,7 +181,9 @@ function fitView() {
     state.view.cy = 0;
     state.view.scale = Math.min(w, h) * 0.43;
   } else {
-    const points = [];
+    const points = [],
+      anchors = halfplaneFiniteAnchors(),
+      heightCap = halfplaneFiniteHeightCap();
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -153,10 +192,12 @@ function fitView() {
         for (const z of branch) {
           if (H.abs(z) < 1 - 1e-9) {
             const p = H.uhp(z);
-            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
+            if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3 && p.y <= heightCap)
+              points.push(p);
           }
         }
     }
+    if (!points.length) points.push(...anchors);
     let xmin = -2,
       xmax = 2,
       ymin = 0,

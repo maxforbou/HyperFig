@@ -475,6 +475,12 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     x1 = Math.max(x1, 5);
     y1 = Math.max(y1, Math.PI / 2);
   }
+  if (model === 'halfplane') {
+    const horizontal = halfplaneFiniteHorizontalBounds();
+    x0 = Math.max(x0, horizontal.min);
+    x1 = Math.min(x1, horizontal.max);
+    y1 = Math.min(y1, halfplaneFiniteHeightCap());
+  }
   return { x0, y0, x1, y1 };
 }
 function adjustComputedWidthLeaders(items, model, boundary, width) {
