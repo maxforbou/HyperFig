@@ -1,4 +1,4 @@
-import { answerDialog, assert, clickModel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, clickModel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -873,3 +873,96 @@ test('157.22 moving and rotating the plane keeps triangle tilings, picking and e
     await browser.close();
   }
 }, { timeoutMs: 900000, exclusive: true });
+
+async function automaticPlacementFixture(page) {
+  await newScene(page);
+  const polygon = await buildPerpendicularTriangle(page, H.C(0, 0.45), 0.72);
+  await polygonBodyClick(page, polygon, 'right');
+  await page.click('[data-ctx="polygon-all-angles"]');
+  await waitForInteraction(page);
+  const id = await page.evaluate(() => state.objects.find((o) => o.type === 'measure').id);
+  await page.click('[data-tool="select"]');
+  await waitForInteraction(page);
+  await settleView(page);
+  const placement = await page.evaluate((id) => objectById(id).labelPlacement, id);
+  assert(placement, 'the fixture has one stored automatic placement');
+  return { id, placement };
+}
+
+async function dragAutomaticLabel(page, id, expected) {
+  const selector = `[data-measure-label="${id}"]`;
+  await page.locator(selector).waitFor({ state: 'visible' });
+  const box = await page.locator(selector).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 83, box.y + box.height / 2 + 37, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForFunction((id) => objectById(id).labelOffset && !objectById(id).labelPlacement, id);
+  const saved = await page.evaluate((id) => objectById(id).automaticLabelPlacement, id);
+  assert(JSON.stringify(saved) === JSON.stringify(expected), 'drag stores the exact prior automatic placement');
+}
+
+async function resetAndCheckAutomaticLabel(page, id, expected, route) {
+  await page.locator(`[data-measure-label="${id}"]`).dblclick();
+  await waitForInteraction(page);
+  const restored = await page.evaluate((id) => objectById(id).labelPlacement, id);
+  assert(JSON.stringify(restored) === JSON.stringify(expected), `${route}: Reset restores the complete stored placement`);
+}
+
+test('157.9 stored automatic placements survive open, restore, link and Undo+Redo', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    const { id, placement } = await automaticPlacementFixture(page);
+    await dragAutomaticLabel(page, id, placement);
+    const scene = await page.evaluate(() => saveText());
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#menuBtn-file');
+    await page.click('#openBtn');
+    await (await chooser).setFiles({ name: 'round157-9.json', mimeType: 'application/json', buffer: Buffer.from(scene) });
+    await answerDialog(page, 'discard');
+    await waitForInteraction(page);
+    await resetAndCheckAutomaticLabel(page, id, placement, 'Open');
+
+    await dragAutomaticLabel(page, id, placement);
+    await page.click('#undoBtn');
+    await waitForInteraction(page);
+    const undone = await page.evaluate((id) => objectById(id).labelPlacement, id);
+    assert(JSON.stringify(undone) === JSON.stringify(placement), 'Undo restores the automatic placement');
+    await page.click('#redoBtn');
+    await page.waitForFunction((id) => objectById(id).labelOffset && !objectById(id).labelPlacement, id);
+    await resetAndCheckAutomaticLabel(page, id, placement, 'Undo+Redo');
+
+    await dragAutomaticLabel(page, id, placement);
+    const recovery = await page.evaluate(() => saveText());
+    await waitAutosave(page, (r) => r && r.scene === recovery);
+    await page.reload();
+    await page.waitForSelector('#autosaveBanner', { state: 'visible' });
+    await page.click('#restoreAutosave');
+    await waitForInteraction(page);
+    await resetAndCheckAutomaticLabel(page, id, placement, 'autosave Restore');
+
+    await dragAutomaticLabel(page, id, placement);
+    await page.evaluate(() => {
+      copyText = async (text) => {
+        window.__round157ShareLink = text;
+        return true;
+      };
+    });
+    await page.click('#menuBtn-export');
+    await page.click('#shareBtn');
+    await page.waitForFunction(() => window.__round157ShareLink);
+    const link = await page.evaluate(() => window.__round157ShareLink),
+      linked = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    try {
+      await linked.goto(link);
+      await linked.waitForFunction(() => window.HyperFig?.state?.objects.some((o) => o.type === 'measure'));
+      await waitForInteraction(linked);
+      await resetAndCheckAutomaticLabel(linked, id, placement, 'shared link');
+    } finally {
+      await linked.close();
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });

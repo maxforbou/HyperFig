@@ -383,6 +383,9 @@ function moveDrag(ev) {
     if (!o) return;
     o.labelOffset = measurementLabelOffsetFromPoint(o, measureData(o), z);
     delete o.labelPosition;
+    // Preserve the automatic placement alongside the manual offset so Reset can
+    // restore it exactly after save/open, links, autosave and Undo+Redo.
+    if (o.labelPlacement) o.automaticLabelPlacement = o.labelPlacement;
     delete o.labelPlacement;
     drag.moved = true;
     schedule();
