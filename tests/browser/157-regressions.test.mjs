@@ -1430,3 +1430,37 @@ test('157.19 HyperTrig presets use fractions, preserve hand-off and clear stale 
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+test('157.20 Fit keeps half-plane and band boundaries visible', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const model of ['halfplane', 'band']) {
+      await newScene(page);
+      if (model === 'halfplane') await idealGeodesicInHalfPlane(page);
+      else await page.click(`[data-model="${model}"]`);
+      await placeExactUnlabelledPoint(page, model === 'halfplane' ? H.fromUhp(H.C(0, 100)) : H.fromBand(H.C(8, 0)));
+      await page.click('#fitBtn');
+      await settleView(page);
+      const ranges = await page.evaluate((model) => {
+        const { w, h } = size();
+        return model === 'halfplane'
+          ? { y: screenFromModel(H.C(0, 0)).y, w, h }
+          : {
+              ys: [-Math.PI / 2, Math.PI / 2].map((y) => screenFromModel(H.C(0, y)).y),
+              xs: [-5, 5].map((x) => screenFromModel(H.C(x, 0)).x),
+              w,
+              h,
+            };
+      }, model);
+      if (model === 'halfplane')
+        assert(ranges.y >= 0 && ranges.y <= ranges.h, `half-plane real axis is outside the fitted view: ${JSON.stringify(ranges)}`);
+      else {
+        assert(ranges.ys.every((y) => y >= 0 && y <= ranges.h), `band horizontal boundaries are clipped: ${JSON.stringify(ranges)}`);
+        assert(ranges.xs.every((x) => x >= 0 && x <= ranges.w), `band real-axis endpoints are clipped: ${JSON.stringify(ranges)}`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });

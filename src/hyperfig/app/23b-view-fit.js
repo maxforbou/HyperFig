@@ -173,7 +173,7 @@ function fitHalfplaneWithIdeal(w, h) {
   if (points.length) {
     xmin = Math.min(...points.map((p) => p.x));
     xmax = Math.max(...points.map((p) => p.x));
-    ymin = Math.max(1e-3, Math.min(...points.map((p) => p.y)));
+    ymin = Math.min(0, ...points.map((p) => p.y));
     ymax = Math.max(...points.map((p) => p.y));
   }
   const cx = (xmin + xmax) / 2,
@@ -204,15 +204,15 @@ function fitView() {
           if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) points.push(p);
         }
     }
-    let xmin = -2,
-      xmax = 2,
+    let xmin = -5,
+      xmax = 5,
       ymin = -Math.PI / 2,
       ymax = Math.PI / 2;
     if (points.length) {
-      xmin = Math.min(...points.map((p) => p.x));
-      xmax = Math.max(...points.map((p) => p.x));
-      ymin = Math.min(...points.map((p) => p.y));
-      ymax = Math.max(...points.map((p) => p.y));
+      xmin = Math.min(xmin, ...points.map((p) => p.x));
+      xmax = Math.max(xmax, ...points.map((p) => p.x));
+      ymin = Math.min(ymin, ...points.map((p) => p.y));
+      ymax = Math.max(ymax, ...points.map((p) => p.y));
     }
     state.view.cx = (xmin + xmax) / 2;
     state.view.cy = (ymin + ymax) / 2;
@@ -248,7 +248,7 @@ function fitView() {
     if (points.length) {
       xmin = Math.min(...points.map((p) => p.x));
       xmax = Math.max(...points.map((p) => p.x));
-      ymin = Math.max(1e-3, Math.min(...points.map((p) => p.y)));
+      ymin = Math.min(0, ...points.map((p) => p.y));
       ymax = Math.max(...points.map((p) => p.y));
     }
     const cx = (xmin + xmax) / 2,
