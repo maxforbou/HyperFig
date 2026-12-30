@@ -1092,3 +1092,79 @@ test('157.11 fixed-width half-plane and band TikZ include the real-axis range', 
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function regularTileScreenPoint(page, id) {
+  return page.evaluate((id) => {
+    const paths = screenPaths.get(id) || [],
+      rect = document.getElementById('canvas').getBoundingClientRect(),
+      existing = state.objects.filter((o) => o.type === 'point').map((o) => toScreen(resolve(o.id).point));
+    const diagnostics = [];
+    for (const [index, polygon] of paths.entries()) {
+      const centre = polygon.reduce((sum, p) => H.add(sum, H.scale(p, 1 / polygon.length)), H.C()),
+        candidates = [centre];
+      for (const vertex of polygon) candidates.push(H.add(H.scale(centre, 0.5), H.scale(vertex, 0.5)));
+      for (const z of candidates) {
+        const local = toScreen(z);
+        if (local.x < 20 || local.y < 20 || local.x > rect.width - 20 || local.y > rect.height - 20) continue;
+        diagnostics.push({ index, local, object: objectAtScreenPoint(local), pick: pickAtScreenPoint(local), label: labelObjectAtScreenPoint(local), nearest: Math.min(...existing.map((p) => Math.hypot(p.x - local.x, p.y - local.y))) });
+        if (labelObjectAtScreenPoint(local)) continue;
+        if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 18)) continue;
+        if (objectAtScreenPoint(local) === id && pickAtScreenPoint(local) === id)
+          return { x: rect.left + local.x, y: rect.top + local.y, local, z };
+      }
+    }
+    throw Error('No unobscured regular-tile interior is available: ' + JSON.stringify(diagnostics.slice(0, 20)));
+  }, id);
+}
+
+test('157.12 regular tilings drag by tile interiors and Alt+drag', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const alt of [false, true]) {
+      await newScene(page);
+      await page.click('[data-tool="tiling"]');
+      await page.click('#tilingTessellationMode');
+      await page.selectOption('#tessExtent', 'coronas');
+      await page.locator('#tessLayers').fill('2');
+      await page.click('#tessPlaceCentre');
+      await page.waitForFunction(() => {
+        const o = state.objects.find((x) => x.type === 'tessellation');
+        return o && tool === 'select' && selected.has(o.id);
+      });
+      const id = await page.evaluate(() => state.objects.find((o) => o.type === 'tessellation').id);
+      await waitForInteraction(page);
+      await settleView(page);
+      const at = await regularTileScreenPoint(page, id),
+        before = await page.evaluate((id) => ({
+          centre: resolve(objectById(id).parents[0]).point,
+          motion: state.view.motion,
+        }), id);
+      if (alt) await page.keyboard.down('Alt');
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.mouse.move(at.x + 35, at.y - 20, { steps: 6 });
+      await page.mouse.up();
+      if (alt) await page.keyboard.up('Alt');
+      await waitForInteraction(page);
+      const after = await page.evaluate((id) => ({
+        centre: resolve(objectById(id).parents[0]).point,
+        motion: state.view.motion,
+        selected: [...selected],
+        geometryError: Math.max(...worldResult(resolve(id)).tessellation.polygons.flatMap((polygon, i) =>
+          polygon.map((z, j) => H.dist(z, screenPaths.get(id)[i][j]))
+        )),
+      }), id);
+      assert(H.dist(after.centre, before.centre) > 1e-4, `${alt ? 'Alt+drag' : 'drag'} moves the tiling centre`);
+      assert(JSON.stringify(after.motion) === JSON.stringify(before.motion), `${alt ? 'Alt+drag' : 'drag'} does not move the plane`);
+      assert(after.selected.includes(id), `${alt ? 'Alt+drag' : 'drag'} selects the tiling`);
+      assert(after.geometryError < 1e-10, `${alt ? 'Alt+drag' : 'drag'} keeps rendered and resolved tiles together`);
+      const moved = await regularTileScreenPoint(page, id);
+      await page.mouse.click(moved.x, moved.y);
+      await waitForInteraction(page);
+      assert(await page.evaluate((id) => selected.has(id), id), 'the moved tile interior remains clickable');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
