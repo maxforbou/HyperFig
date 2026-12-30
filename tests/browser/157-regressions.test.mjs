@@ -1464,3 +1464,19 @@ test('157.20 Fit keeps half-plane and band boundaries visible', async () => {
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+test('157.21 documentation uses current menus, model order, theta, Measure and Styles text', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    const docs = fs.readFileSync('docs.html', 'utf8');
+    assert(docs.includes('Disk → half-plane → band → Klein'), 'documentation has the actual model cycle');
+    assert(docs.includes('<strong>New isometry</strong> in the <strong>Isometries</strong> tab'), 'documentation names the Isometries tab');
+    assert(!docs.includes('in Transform opens') && !docs.includes('or Transform group'), 'documentation has no obsolete Transform menu');
+    assert(docs.includes('Each measurement is a row in the <strong>Measure</strong> tab'), 'documentation names the Measure tab');
+    assert(docs.includes('<strong>Marks</strong> in Select, Styles and the measurement style'), 'documentation names Select and Styles');
+    assert(docs.includes('<code>\\theta</code>'), 'documentation includes the theta command');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
