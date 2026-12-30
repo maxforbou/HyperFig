@@ -411,7 +411,7 @@ function tikzMacroBlock(preset, usage = null) {
 
 // Model-space bounds for width mode. In the browser this includes the rendered labels and text;
 // Node checks without a DOM use the model boundary, which contains their sample labels.
-function tikzExportContentBox(model, boundary) {
+function tikzExportContentBox(model, boundary, placedItems = []) {
   let x0 = model === 'band' ? -2 : -1,
     y0 = model === 'band' ? -Math.PI / 2 : -1,
     x1 = model === 'band' ? 2 : 1,
@@ -450,6 +450,14 @@ function tikzExportContentBox(model, boundary) {
     }
   } else if (!boundary || model === 'halfplane' || model === 'band')
     throw Error('The current view is needed to fit this figure.');
+  // Labels placed for paper may lie outside what the canvas shows.
+  for (const { paperBox: box } of placedItems) {
+    if (!box) continue;
+    x0 = Math.min(x0, box.x0);
+    y0 = Math.min(y0, box.y0);
+    x1 = Math.max(x1, box.x1);
+    y1 = Math.max(y1, box.y1);
+  }
   if (boundary && model !== 'halfplane' && model !== 'band') {
     x0 = Math.min(x0, -1);
     y0 = Math.min(y0, -1);
@@ -472,7 +480,7 @@ function tikzExportContentBox(model, boundary) {
 function adjustComputedWidthLeaders(items, model, boundary, width) {
   const match = /^(\d+(?:\.\d+)?)cm$/.exec(width);
   if (!match) return;
-  const box = tikzExportContentBox(model, boundary),
+  const box = tikzExportContentBox(model, boundary, items),
     span = box.x1 - box.x0;
   if (!(span > 0)) return;
   const hasOrbitalRing =
@@ -566,7 +574,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
       /\\draw\[(?:gray!55|black),line width=\.4pt(?:,solid)?\] \(0,0\) circle\[radius=1\];\n|\\clip \(0,0\) circle\[radius=1\];\n/g,
       ''
     );
-    const box = tikzExportContentBox(model, false),
+    const box = tikzExportContentBox(model, false, items),
       x0 = tikzNumber(box.x0),
       y0 = tikzNumber(box.y0),
       x1 = tikzNumber(box.x1),
@@ -577,7 +585,7 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
     );
   }
   if (size === 'width') {
-    const box = tikzExportContentBox(model, boundary),
+    const box = tikzExportContentBox(model, boundary, items),
       span = box.x1 - box.x0,
       hasOrbitalRing =
         ['disk', 'klein'].includes(model) &&

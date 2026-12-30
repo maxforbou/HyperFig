@@ -544,6 +544,8 @@ function tikzStyleOptions(it, preset) {
   ) {
     const colour = tikzColour(effective('color'), p);
     if (colour) opts.push(`text=${colour}`);
+    // The object's style draws its lines; a label written in that style must not get a frame.
+    if (it.kind === 'label') opts.push('draw=none', 'fill=none');
   }
   if (effective('color') !== (base.color || '') || ov.color !== undefined) {
     const colour = tikzColour(effective('color'), p);

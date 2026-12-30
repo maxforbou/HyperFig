@@ -478,6 +478,11 @@ export const appRecords = [
     syntax: 'javascript',
   },
   {
+    id: 'export-paper-labels',
+    path: 'src/hyperfig/app/41b-paper-labels.js',
+    syntax: 'javascript',
+  },
+  {
     id: 'export-files',
     path: 'src/hyperfig/app/42-export-files.js',
     syntax: 'javascript',

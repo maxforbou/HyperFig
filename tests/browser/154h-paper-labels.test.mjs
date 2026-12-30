@@ -1,0 +1,125 @@
+import { assert, launchPage, test, testDirectory } from '../lib/harness.mjs';
+import { paperLabelBoxes, paperLabelProblems, paperLabelScene } from '../lib/paper-labels.mjs';
+
+const triangles = {
+  tutorial: [[-0.45, 0], [0, 0], [0, 0.45]],
+  second: [[0.15, -0.3], [0.5, 0.1], [-0.2, 0.35]],
+  // Added late, to catch code tuned to the first two.
+  third: [[-0.6, -0.5], [0.1, -0.65], [0.55, 0.3]],
+};
+// A triangle with every label: named points, polygon name, one side's length, the area and the three angles.
+function buildLabelledTriangle({ vertices, model }) {
+  state.objects = [];
+  state.nextId = 1;
+  renderCache.clear();
+  setModel(model);
+  const points = vertices.map(([x, y]) => constructPoint(H.C(x, y)));
+  ['A_0', 'H', 'B'].forEach((label, i) => (points[i].label = label));
+  points[2].style = 'accent';
+  const polygon = newObject('polygon', { parents: points.map((o) => o.id), label: 'P1' });
+  for (const [i, j] of [[0, 1], [1, 2], [2, 0]])
+    newObject('segment', { parents: [points[i].id, points[j].id] });
+  addMeasurement([points[1].id, points[2].id], 'distance').annotateName = true;
+  newObject('measure', { parents: [polygon.id], mode: 'area', show: true, annotateName: true });
+  appSettings.showNewMeasurements = true;
+  measureAllPolygonAngles(polygon.id);
+  fitView();
+  render();
+}
+const exportPicture = (page, size, boundary = true) =>
+  page.evaluate(
+    ({ size, boundary }) =>
+      makeTikZSources({ output: 'picture', macros: 'inline', size, width: '0.6\\linewidth', boundary }).tex,
+    { size, boundary }
+  );
+
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+])
+  test(`154h paper labels do not overlap and read as their own at ${viewport.width}x${viewport.height}`, async () => {
+    const { browser, page, errors } = await launchPage({ viewport }),
+      directory = testDirectory('round154h-' + viewport.width),
+      failures = [];
+    try {
+      for (const [name, vertices] of Object.entries(triangles))
+        for (const model of ['disk', 'halfplane']) {
+          await page.evaluate(buildLabelledTriangle, { vertices, model });
+          const scene = await page.evaluate(paperLabelScene);
+          for (const size of ['natural', 'width']) {
+            const id = [name, model, size].join('-'),
+              boxes = paperLabelBoxes(id, await exportPicture(page, size), directory),
+              result = paperLabelProblems(boxes, scene);
+            assert(boxes.boxes.length === 9, `${id} has ${boxes.boxes.length} labels`);
+            failures.push(...result.failures.map((text) => id + ': ' + text));
+            if (result.contacts.length) console.log(`Round154h contacts ${id}: ${result.contacts.join('; ')}`);
+          }
+        }
+      assert(!failures.length, failures.join(' | '));
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  });
+
+test('154h paper label placement is fast and repeatable', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  const timedExport = () => {
+    const before = performance.now(),
+      tex = makeTikZSources({ output: 'picture', macros: 'inline', size: 'width', width: '0.6\\linewidth', boundary: true }).tex;
+    return { tex, ms: performance.now() - before };
+  };
+  try {
+    await page.evaluate(buildLabelledTriangle, { vertices: triangles.tutorial, model: 'disk' });
+    const runs = [];
+    for (let i = 0; i < 5; i++) runs.push(await page.evaluate(timedExport));
+    const median = runs.map((run) => run.ms).sort((a, b) => a - b)[2];
+    assert(runs.every((run) => run.tex === runs[0].tex), 'the same scene exports the same TikZ');
+    await page.evaluate(() => {
+      state.objects = [];
+      state.nextId = 1;
+      renderCache.clear();
+      setModel('disk');
+      for (let i = 0; i < 60; i++) {
+        const x = (i % 10) * 0.17,
+          y = Math.floor(i / 10) * 0.23,
+          a = constructPoint(H.C(-0.8 + x, -0.7 + y)),
+          b = constructPoint(H.C(-0.73 + x, -0.63 + y)),
+          segment = newObject('segment', { parents: [a.id, b.id] });
+        newObject('measure', { parents: [segment.id], mode: 'length', show: true });
+      }
+      render();
+    });
+    const sixty = (await page.evaluate(timedExport)).ms;
+    console.log(`Round154h export: median ${median.toFixed(0)} ms, sixty measurements ${sixty.toFixed(0)} ms`);
+    assert(median <= 300, `median export ${median} ms`);
+    assert(sixty <= 2000, `sixty measurements ${sixty} ms`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('154h dragged labels keep their place on paper and accent labels have no frame', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    await page.evaluate(buildLabelledTriangle, { vertices: triangles.tutorial, model: 'disk' });
+    const report = await page.evaluate(() => {
+      const area = state.objects.find((o) => o.mode === 'area'),
+        point = state.objects.find((o) => o.label === 'H');
+      area.labelOffset = { x: 0.02, y: 0.03 };
+      point.labelOffset = { angle: 2.1, dist: 31 };
+      const text = (it) => JSON.stringify([it.point, it.anchor, it.direction, it.shift]),
+        pick = (items) =>
+          [area.id + '-annotation', point.id + '-label'].map((id) => text(items.find((it) => it.id === id))),
+        items = exportItems();
+      return { before: pick(items), after: pick(placePaperLabels(items, 'disk', { size: 'natural' })) };
+    });
+    assert(JSON.stringify(report.before) === JSON.stringify(report.after), JSON.stringify(report));
+    const tex = await exportPicture(page, 'natural');
+    assert(/\\hypLabel\w*\[accent,[^\]]*draw=none/.test(tex), 'the accent label is not framed');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+});

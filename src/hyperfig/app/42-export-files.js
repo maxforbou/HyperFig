@@ -484,7 +484,8 @@ function tikzOptions() {
   return options;
 }
 function makeTikZSources(options) {
-  return tikzExportSources(exportItems(), state.view.model, state.styles, {
+  const items = placePaperLabels(exportItems(), state.view.model, options);
+  return tikzExportSources(items, state.view.model, state.styles, {
     ...options,
     latex: currentLatex(),
   });
