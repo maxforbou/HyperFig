@@ -23547,6 +23547,7 @@ function svgStyle(o, theme = state.theme) {
 }
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
+const renderErrorReports = new Set();
 function render() {
   clearMeasurementGeometryCache();
   invalidateCanvasSize();
@@ -23603,150 +23604,159 @@ function render() {
     }
     const layerGroup = el('g', { 'clip-path': 'url(#modelClip)' }, scene);
     for (const o of objectsInDrawOrder()) {
-      const editHandle = figurePointEditActiveFor(o);
-      if ((!o.visible && !editHandle) || !layerOK(o)) continue;
-      const r = resolve(o.id);
-      if (!r || r.kind === 'error') {
-        if (r) message((o.label || o.id) + ': ' + r.error, true);
-        continue;
-      }
-      const clipping = clipDomainFor(o),
-        group = el('g', { 'data-id': o.id, class: 'object' }, layerGroup);
-      if (clipping) group.setAttribute('clip-path', 'url(#domainClip-' + o.id + ')');
-      if (r.kind === 'point') {
-        const p = toScreen(r.point),
-          paint = objectPaint(o);
-        if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
-          const handle = pointMark(o, p, o.ideal ? over : group);
-          if (editHandle) {
-            for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
-              node.setAttribute('data-edit-handle', o.id);
+      try {
+        const editHandle = figurePointEditActiveFor(o);
+        if ((!o.visible && !editHandle) || !layerOK(o)) continue;
+        const r = resolve(o.id);
+        if (!r || r.kind === 'error') {
+          if (r) message((o.label || o.id) + ': ' + r.error, true);
+          continue;
+        }
+        const clipping = clipDomainFor(o),
+          group = el('g', { 'data-id': o.id, class: 'object' }, layerGroup);
+        if (clipping) group.setAttribute('clip-path', 'url(#domainClip-' + o.id + ')');
+        if (r.kind === 'point') {
+          const p = toScreen(r.point),
+            paint = objectPaint(o);
+          if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+            const handle = pointMark(o, p, o.ideal ? over : group);
+            if (editHandle) {
+              for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
+                node.setAttribute('data-edit-handle', o.id);
+              el(
+                'circle',
+                {
+                  cx: p.x,
+                  cy: p.y,
+                  r: 9,
+                  fill: 'transparent',
+                  class: 'handle',
+                  'data-edit-handle': o.id,
+                },
+                group
+              );
+            }
+          }
+          addLabel(o, group, r.point);
+        } else if (r.kind === 'rightAngleMarker') {
+          if (o.show) drawAnnotation(o, group, measureData(o));
+        } else if (r.kind === 'measure') {
+          if (o.show && r.data) drawAnnotation(o, group, r.data);
+        } else if (r.kind === 'text') {
+          if (r.text && r.text.trim()) drawTextObject(o, group, r);
+        }
+        if (r.kind === 'text' && r.missing) missingObjects.push(o.id);
+        else if (r.kind === 'commonPerp') {
+          if (r.geodesic) {
+            for (const branch of [
+              H.sampleGeodesic(r.geodesic),
+              H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24),
+            ])
+              drawPath(o, group, branch);
+            for (const p of r.feet) {
+              const s = toScreen(p);
+              el('circle', { cx: s.x, cy: s.y, r: 3, fill: styleColor(o.style) }, group);
+            }
+            addText(o, group, H.lerp(r.feet[0], r.feet[1], 0.5), 'd = ' + fmt(r.distance), true);
+          } else
+            addText(
+              o,
+              group,
+              H.C(),
+              '0 — no common perpendicular (' + (r.cause || r.kind) + ')',
+              true
+            );
+        } else if (r.kind === 'coordinateGrid') drawCoordinateGrid(o, group, r);
+        else if (r.kind === 'wrapped') {
+          for (const branch of samplesFor(r)) drawPath(o, group, branch);
+          if (r.showLength)
+            addText(
+              o,
+              group,
+              wrappedLengthLabelPoint(o, r),
+              (r.primitive ? 'primitive L = ' : 'L = ') + fmt(r.length),
+              true
+            );
+        } else if (r.kind === 'tessellation') {
+          const displayed = worldResult(r).tessellation.polygons,
+            fill = tilingFirstFill(o, state.theme, o.style || 'main'),
+            fills = [],
+            strokes = [],
+            rawPaths = [];
+          for (const poly of displayed) {
+            const d = tilingPathD(tilingSides(poly, state.view.model), true);
+            if (!d) continue;
+            fills.push(d);
+            strokes.push(d);
+            rawPaths.push(poly);
+          }
+          if (fill && fills.length)
             el(
-              'circle',
+              'path',
               {
-                cx: p.x,
-                cy: p.y,
-                r: 9,
-                fill: 'transparent',
-                class: 'handle',
-                'data-edit-handle': o.id,
+                d: fills.join(''),
+                'fill-rule': 'nonzero',
+                stroke: 'none',
+                fill: fill.color,
+                'fill-opacity': fill.opacity,
+                class: 'object tiling-tile',
+                'data-id': o.id,
+                'data-tiling-fill': 'first',
               },
               group
             );
-          }
-        }
-        addLabel(o, group, r.point);
-      } else if (r.kind === 'rightAngleMarker') {
-        if (o.show) drawAnnotation(o, group, measureData(o));
-      } else if (r.kind === 'measure') {
-        if (o.show && r.data) drawAnnotation(o, group, r.data);
-      } else if (r.kind === 'text') {
-        if (r.text && r.text.trim()) drawTextObject(o, group, r);
-      }
-      if (r.kind === 'text' && r.missing) missingObjects.push(o.id);
-      else if (r.kind === 'commonPerp') {
-        if (r.geodesic) {
-          for (const branch of [
-            H.sampleGeodesic(r.geodesic),
-            H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24),
-          ])
-            drawPath(o, group, branch);
-          for (const p of r.feet) {
-            const s = toScreen(p);
-            el('circle', { cx: s.x, cy: s.y, r: 3, fill: styleColor(o.style) }, group);
-          }
-          addText(o, group, H.lerp(r.feet[0], r.feet[1], 0.5), 'd = ' + fmt(r.distance), true);
-        } else
-          addText(
-            o,
-            group,
-            H.C(),
-            '0 — no common perpendicular (' + (r.cause || r.kind) + ')',
-            true
-          );
-      } else if (r.kind === 'coordinateGrid') drawCoordinateGrid(o, group, r);
-      else if (r.kind === 'wrapped') {
-        for (const branch of samplesFor(r)) drawPath(o, group, branch);
-        if (r.showLength)
-          addText(
-            o,
-            group,
-            wrappedLengthLabelPoint(o, r),
-            (r.primitive ? 'primitive L = ' : 'L = ') + fmt(r.length),
-            true
-          );
-      } else if (r.kind === 'tessellation') {
-        const displayed = worldResult(r).tessellation.polygons,
-          fill = tilingFirstFill(o, state.theme, o.style || 'main'),
-          fills = [],
-          strokes = [],
-          rawPaths = [];
-        for (const poly of displayed) {
-          const d = tilingPathD(tilingSides(poly, state.view.model), true);
-          if (!d) continue;
-          fills.push(d);
-          strokes.push(d);
-          rawPaths.push(poly);
-        }
-        if (fill && fills.length)
-          el(
-            'path',
-            {
-              d: fills.join(''),
-              'fill-rule': 'nonzero',
-              stroke: 'none',
-              fill: fill.color,
-              'fill-opacity': fill.opacity,
-              class: 'object tiling-tile',
-              'data-id': o.id,
-              'data-tiling-fill': 'first',
-            },
-            group
-          );
-        if (strokes.length)
-          el(
-            'path',
-            {
-              d: strokes.join(''),
-              ...svgStyle(o),
-              'fill-rule': 'nonzero',
-              class: 'object tiling-tile',
-              'data-id': o.id,
-              'data-tile-kind': 'regular',
-            },
-            group
-          );
-        screenPaths.set(o.id, rawPaths);
-        screenTileMetadata.set(
-          o.id,
-          rawPaths.map((_, index) => ({ kind: 'regular', index }))
-        );
-        for (const raw of displayed)
-          for (let i = 0; i < raw.length; i++)
-            curveDecorations(
-              o,
-              group,
-              H.geodesicSegmentSamples(
-                H.geodesicFromPoints(raw[i], raw[(i + 1) % raw.length]),
-                raw[i],
-                raw[(i + 1) % raw.length],
-                12
-              )
+          if (strokes.length)
+            el(
+              'path',
+              {
+                d: strokes.join(''),
+                ...svgStyle(o),
+                'fill-rule': 'nonzero',
+                class: 'object tiling-tile',
+                'data-id': o.id,
+                'data-tile-kind': 'regular',
+              },
+              group
             );
-      } else if (r.kind === 'domain') drawDomain(o, group, r);
-      else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r);
-      else if (state.view.model === 'klein' && r.kind === 'geodesic') {
-        const g = r.geo;
-        drawKleinChord(o, group, g.endpoints[0], g.endpoints[1]);
-        addLabel(o, group, labelPoint(r));
-      } else if (r.kind === 'polygon') {
-        drawPolygonModel(o, group, r);
-        addLabel(o, group, labelPoint(r));
-      } else {
-        for (const branch of samplesFor(r)) drawPath(o, group, branch, r.kind === 'polygon');
-        if (r.kind === 'polygon') {
+          screenPaths.set(o.id, rawPaths);
+          screenTileMetadata.set(
+            o.id,
+            rawPaths.map((_, index) => ({ kind: 'regular', index }))
+          );
+          for (const raw of displayed)
+            for (let i = 0; i < raw.length; i++)
+              curveDecorations(
+                o,
+                group,
+                H.geodesicSegmentSamples(
+                  H.geodesicFromPoints(raw[i], raw[(i + 1) % raw.length]),
+                  raw[i],
+                  raw[(i + 1) % raw.length],
+                  12
+                )
+              );
+        } else if (r.kind === 'domain') drawDomain(o, group, r);
+        else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r);
+        else if (state.view.model === 'klein' && r.kind === 'geodesic') {
+          const g = r.geo;
+          drawKleinChord(o, group, g.endpoints[0], g.endpoints[1]);
+          addLabel(o, group, labelPoint(r));
+        } else if (r.kind === 'polygon') {
           drawPolygonModel(o, group, r);
           addLabel(o, group, labelPoint(r));
+        } else {
+          for (const branch of samplesFor(r)) drawPath(o, group, branch, r.kind === 'polygon');
+          if (r.kind === 'polygon') {
+            drawPolygonModel(o, group, r);
+            addLabel(o, group, labelPoint(r));
+          }
+        }
+      } catch (error) {
+        const key = o.id + ': ' + error.message;
+        if (!renderErrorReports.has(key)) {
+          renderErrorReports.add(key);
+          passiveMessage((o.label || o.id) + ': ' + error.message);
+          $('message').classList.add('error');
         }
       }
     }
@@ -24146,9 +24156,11 @@ function tilingSide(a, b, model) {
     const det = H.cross(H.sub(B, A), H.sub(mid, A));
     if (Math.abs(det) < 1e-12 * Math.max(1, H.abs(H.sub(B, A)) * H.abs(H.sub(mid, A))))
       return { kind: 'tileLine', a: A, b: B };
-    const circle = H.circumcircle(A, mid, B);
-    c = circle.center;
-    radius = circle.radius;
+    const fitted = H.circularArcFromPoints([A, mid, B]);
+    if (fitted) return fitted;
+    // A degenerate side is still a side: retain its samples rather than
+    // rejecting the whole tiling when no circle can be fitted.
+    return { kind: 'tileSamples', a: A, b: B, points: [A, mid, B] };
   }
   const start = Math.atan2(A.y - c.y, A.x - c.x),
     end = Math.atan2(B.y - c.y, B.x - c.x),
