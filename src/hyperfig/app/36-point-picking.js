@@ -453,10 +453,11 @@ function pickAtScreenPoint(p) {
   if (polyId) return polyId;
   for (const id of order) {
     const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    const r = resolve(id);
-    if (!r || !r.points) continue;
-    if (pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+    if (!o || !['polygon', 'tessellation', 'triangleTiling'].includes(o.type)) continue;
+    const r = resolve(id),
+      polygons = o.type === 'polygon' ? [r?.points] : screenPaths.get(id) || [];
+    for (const polygon of polygons)
+      if (polygon && pointInDrawnPolygon(p, polygon.map(toScreen))) return id;
   }
   return null;
 }
@@ -496,7 +497,14 @@ function pickCandidatesAtScreenPoint(p) {
           if (Number.isFinite(a.x) && Number.isFinite(b.x))
             distance = Math.min(distance, segmentDistance(p, a, b));
         }
-      if (o.type === 'polygon' && r.points && pointInDrawnPolygon(p, r.points.map(toScreen))) {
+      const interior =
+        o.type === 'polygon'
+          ? r.points && pointInDrawnPolygon(p, r.points.map(toScreen))
+          : ['tessellation', 'triangleTiling'].includes(o.type) &&
+            (screenPaths.get(o.id) || []).some((polygon) =>
+              pointInDrawnPolygon(p, polygon.map(toScreen))
+            );
+      if (interior) {
         distance = Math.min(distance, 0);
         priority = 4;
       } else priority = o.type === 'polygon' ? 3 : 2;

@@ -189,7 +189,7 @@ function render() {
                 )
               );
         } else if (r.kind === 'domain') drawDomain(o, group, r);
-        else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r);
+        else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r, worldResult(r));
         else if (state.view.model === 'klein' && r.kind === 'geodesic') {
           const g = r.geo;
           drawKleinChord(o, group, g.endpoints[0], g.endpoints[1]);
@@ -249,13 +249,13 @@ function render() {
         g
       );
     }
-    function drawTriangleTiling(o, g, r) {
-      const showTriangles = r.draw !== 'polygons',
-        showPolygons = r.draw !== 'triangles',
+    function drawTriangleTiling(o, g, r, displayed = r) {
+      const showTriangles = displayed.draw !== 'polygons',
+        showPolygons = displayed.draw !== 'triangles',
         batches = new Map(),
         rawPaths = [],
         metadata = [];
-      const drawTile = (tile, role, style, kind, index) => {
+      const drawTile = (tile, rawTile, role, style, kind, index) => {
         const spec =
             role === 'first'
               ? tilingFirstFill(o, state.theme, style)
@@ -267,7 +267,7 @@ function render() {
         const key = kind + '/' + role + '/' + style;
         if (!batches.has(key)) batches.set(key, { kind, role, style, spec, paths: [] });
         batches.get(key).paths.push(d);
-        rawPaths.push(tile.points || tile);
+        rawPaths.push(rawTile.points || rawTile);
         metadata.push({ kind, index });
       };
       const outline = (tiles, style) => {
@@ -289,9 +289,9 @@ function render() {
           );
       };
       const role = (first) =>
-        r.colouring !== 'checkerboard'
+        displayed.colouring !== 'checkerboard'
           ? 'none'
-          : r.shadeABC
+          : displayed.shadeABC
             ? first
               ? 'second'
               : 'first'
@@ -299,21 +299,28 @@ function render() {
               ? 'first'
               : 'second';
       if (showTriangles) {
-        const style = r.draw === 'both' ? 'construction' : o.style;
+        const style = displayed.draw === 'both' ? 'construction' : o.style;
         let i = 0;
-        for (const tile of r.tiling.triangles)
-          drawTile(tile, role(tile.shaded), style, 'triangle', i++);
-        outline(r.tiling.triangles, style);
+        for (const tile of displayed.tiling.triangles)
+          drawTile(tile, r.tiling.triangles[i], role(tile.shaded), style, 'triangle', i++);
+        outline(displayed.tiling.triangles, style);
       }
       if (showPolygons) {
         const colours =
-          r.colouring === 'checkerboard'
-            ? H.bipartiteTileColours(r.tiling.polygons.map((x) => x.points))
+          displayed.colouring === 'checkerboard'
+            ? H.bipartiteTileColours(displayed.tiling.polygons.map((x) => x.points))
             : null;
         let i = 0;
-        for (const tile of r.tiling.polygons)
-          drawTile(tile, colours ? role(colours[i]) : 'none', o.style, 'polygon', i++);
-        outline(r.tiling.polygons, o.style);
+        for (const tile of displayed.tiling.polygons)
+          drawTile(
+            tile,
+            r.tiling.polygons[i],
+            colours ? role(colours[i]) : 'none',
+            o.style,
+            'polygon',
+            i++
+          );
+        outline(displayed.tiling.polygons, o.style);
       }
       // One path per fill role preserves paint and winding but avoids per-tile DOM
       // insertion. Tile indices are recoverable from the stored raw geometry.

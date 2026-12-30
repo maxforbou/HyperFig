@@ -487,3 +487,387 @@ test('157.8 perpendicular precision, shared area outline and identity classifica
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function placeDefaultTriangleTiling(page, p, q, r) {
+  await page.click('[data-tool="tiling"]');
+  await page.click('#tilingTrianglesMode');
+  for (const [id, value] of [['triP', p], ['triQ', q], ['triR', r]]) {
+    const field = page.locator('#' + id);
+    await field.click();
+    await field.press('Control+a');
+    await field.press('Backspace');
+    await field.pressSequentially(String(value));
+  }
+  await page.click('#triPlaceCentre');
+  await page.waitForFunction(() => {
+    const o = state.objects.find((x) => x.type === 'triangleTiling');
+    return o && tool === 'select' && selected.has(o.id);
+  });
+  return page.evaluate(() => state.objects.find((x) => x.type === 'triangleTiling').id);
+}
+
+async function triangleScreenPoint(page, id, kind = 'triangle', index = null) {
+  return page.evaluate(({ id, kind, index }) => {
+    const paths = screenPaths.get(id) || [],
+      metadata = screenTileMetadata.get(id) || [],
+      rect = document.getElementById('canvas').getBoundingClientRect(),
+      existing = state.objects.filter((o) => o.type === 'point').map((o) => toScreen(resolve(o.id).point)),
+      indices = index === null
+        ? metadata.map((m, i) => [m, i]).filter(([m]) => m.kind === kind).map(([, i]) => i)
+        : [metadata.findIndex((m) => m.kind === kind && m.index === index)];
+    let fallback = null;
+    for (const tileIndex of indices) {
+      const tile = paths[tileIndex],
+        sourceIndex = metadata[tileIndex].index,
+        source = (kind === 'triangle' ? resolve(id).tiling.triangles : resolve(id).tiling.polygons)[sourceIndex],
+        centre = source.center || tile.reduce((sum, p) => H.add(sum, H.scale(p, 1 / tile.length)), H.C()),
+        candidates = [centre];
+      if (tile.length === 3)
+        for (const weights of [[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [1 / 3, 1 / 3, 1 / 3]])
+          candidates.push(H.add(
+            H.scale(tile[0], weights[0]),
+            H.add(H.scale(tile[1], weights[1]), H.scale(tile[2], weights[2]))
+          ));
+      for (const z of candidates) {
+        const local = toScreen(z);
+        if (local.x < 20 || local.y < 20 || local.x > rect.width - 20 || local.y > rect.height - 20) continue;
+        fallback ||= { local, tileIndex };
+        if (document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer')) continue;
+        if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 18)) continue;
+        if (objectAtScreenPoint(local) === id && tilingTileAtPoint(id, local))
+          return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+      }
+    }
+    if (!fallback) throw Error('No displayed triangle interior is available for picking');
+    return { x: rect.left + fallback.local.x, y: rect.top + fallback.local.y, local: fallback.local, tileIndex: fallback.tileIndex, z: centre };
+  }, { id, kind, index });
+}
+
+async function checkTriangleMotion(page, id, label) {
+  const result = await page.evaluate((id) => {
+    const raw = resolve(id),
+      r = worldResult(raw),
+      paths = screenPaths.get(id) || [],
+      metadata = screenTileMetadata.get(id) || [];
+    let worst = 0,
+      compared = 0,
+      firstD = '';
+    for (const [i, m] of metadata.entries()) {
+      const source = (m.kind === 'triangle' ? raw.tiling.triangles : raw.tiling.polygons)[m.index]?.points,
+        world = (m.kind === 'triangle' ? r.tiling.triangles : r.tiling.polygons)[m.index]?.points;
+      if (!source || !paths[i] || source.length !== paths[i].length) return { missing: m };
+      for (let j = 0; j < source.length; j++) {
+        worst = Math.max(worst, H.dist(source[j], paths[i][j]));
+        compared++;
+      }
+      if (!firstD) firstD = tilingPathD(tilingSides(world, state.view.model), true);
+    }
+    const drawn = [...document.querySelectorAll(`#sceneLayer [data-id="${id}"]`)].some((e) =>
+      (e.getAttribute('d') || '').includes(firstD)
+    );
+    return { worst, compared, drawn, motion: state.view.motion };
+  }, id);
+  assert(!result.missing && result.compared > 0, `${label}: every displayed tile has transformed source geometry`);
+  assert(result.worst < 1e-10, `${label}: scene-space picking vertex error ${result.worst}`);
+  assert(result.drawn, `${label}: the SVG canvas path uses the transformed tile`);
+}
+
+async function dragPlane157(page, button, rotate = false) {
+  const gesture = await page.evaluate(({ rotate, button }) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect(),
+      candidates = [
+        H.C(-0.3, -0.2), H.C(-0.65, -0.35), H.C(0.65, -0.35),
+        H.C(-0.65, 0.35), H.C(0.65, 0.35), H.C(-0.85, -0.7),
+        H.C(0.85, -0.7), H.C(-0.85, 0.7), H.C(0.85, 0.7),
+        H.C(0, -0.85), H.C(0, 0.85), H.C(-0.9, 0), H.C(0.9, 0),
+      ];
+    let start = null;
+    for (const z of candidates) {
+      const local = toScreen(z);
+      if (local.x < 25 || local.y < 25 || local.x > rect.width - 25 || local.y > rect.height - 25) continue;
+      if (button || !objectAtScreenPoint(local)) {
+        start = { z, local };
+        break;
+      }
+    }
+    if (!start)
+      for (let y = 40; y < rect.height - 40 && !start; y += 55)
+        for (let x = 40; x < rect.width - 40 && !start; x += 55) {
+          const local = { x, y }, z = fromScreen(local);
+          if (!objectAtScreenPoint(local)) start = { z, local };
+        }
+    if (!start) {
+      const samples = [];
+      for (let y = 40; y < Math.min(rect.height - 40, 300); y += 55)
+        for (let x = 40; x < Math.min(rect.width - 40, 400); x += 55) {
+          const local = { x, y };
+          samples.push({ x, y, id: objectAtScreenPoint(local), z: fromScreen(local) });
+        }
+      throw Error('No empty Alt-drag start: ' + JSON.stringify(samples));
+    }
+    const endZ = rotate ? H.rot(start.z, Math.PI / 2) : H.C(0.3, 0.2),
+      end = !rotate && !button
+        ? { x: start.local.x + 2, y: start.local.y - 2 }
+        : toScreen(endZ),
+      client = (p) => ({ x: rect.left + p.x, y: rect.top + p.y });
+    return { start: client(start.local), end: client(end) };
+  }, { rotate, button });
+  assert(gesture, 'an empty canvas point is available for the plane gesture');
+  if (button) {
+    await page.click('#movePlaneBtn');
+    if (rotate) await page.keyboard.down('Shift');
+  } else {
+    await page.keyboard.down('Alt');
+    if (rotate) await page.keyboard.down('Shift');
+  }
+  await page.mouse.move(gesture.start.x, gesture.start.y);
+  await page.mouse.down();
+  await page.mouse.move(gesture.end.x, gesture.end.y, { steps: 8 });
+  await page.mouse.up();
+  if (button) {
+    if (rotate) await page.keyboard.up('Shift');
+  } else {
+    if (rotate) await page.keyboard.up('Shift');
+    await page.keyboard.up('Alt');
+  }
+  await waitForInteraction(page);
+}
+
+async function placePointOnTriangleVertex(page, id) {
+  const candidate = await page.evaluate((id) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect(),
+      existing = state.objects.filter((o) => o.type === 'point').map((o) => toScreen(resolve(o.id).point)),
+      paths = screenPaths.get(id) || [];
+    for (const [i, branch] of paths.entries())
+      for (const [j, z] of branch.entries()) {
+        const local = toScreen(z);
+        if (local.x < 30 || local.y < 30 || local.x > rect.width - 30 || local.y > rect.height - 30) continue;
+        if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 24)) continue;
+        if (labelObjectAtScreenPoint(local)) continue;
+        if (document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer')) continue;
+        return { x: rect.left + local.x, y: rect.top + local.y, branch: i, vertex: j, z };
+      }
+    return null;
+  }, id);
+  assert(candidate, 'a visible tiling vertex is available for point placement');
+  await page.click('[data-tool="point"]');
+  await waitForInteraction(page);
+  Object.assign(candidate, await page.evaluate((z) => {
+    const p = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  }, candidate.z));
+  const covered = await page.evaluate((z) => {
+    const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return !!labelObjectAtScreenPoint(local) ||
+      !!document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer');
+  }, candidate.z);
+  if (covered) return placePointOnTriangleVertex(page, id);
+  const preClick = await page.evaluate((z) => {
+    const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return {
+      local,
+      object: objectAtScreenPoint(local),
+      pick: pickAtScreenPoint(local),
+      hit: document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.outerHTML.slice(0, 220),
+    };
+  }, candidate.z);
+  if (await page.evaluate(() => suppressRecentreClick)) {
+    await page.mouse.click(candidate.x, candidate.y);
+    await waitForInteraction(page);
+  }
+  const before = await page.evaluate(() => state.objects.map((o) => o.id));
+  await page.mouse.click(candidate.x, candidate.y);
+  await waitForInteraction(page);
+  const pointId = await page.evaluate((before) => {
+    const o = state.objects.find((x) => !before.includes(x.id) && x.type === 'point');
+    return o?.id || null;
+  }, before);
+  const placementState = await page.evaluate((before) => ({
+    tool,
+    movePlaneActive,
+    suppressRecentreClick,
+    shapePlacement: shapePlacementEnabled(),
+    dialog: Dialogs.isOpen(),
+    instruction: document.getElementById('toolInstruction').textContent,
+    created: state.objects.filter((x) => !before.includes(x.id)).map((x) => ({ id: x.id, type: x.type, mode: x.mode, parents: x.parents })),
+  }), before);
+  assert(pointId, `clicking the drawn vertex creates a point: ${JSON.stringify({ candidate, preClick, placementState })}`);
+  const attached = await page.evaluate(({ pointId, id, z }) => {
+    const expected = toScreen(z), actual = toScreen(resolve(pointId).point);
+    return {
+      parent: objectById(pointId).parents[0] === id,
+      error: H.dist(resolve(pointId).point, z),
+      screenError: Math.hypot(expected.x - actual.x, expected.y - actual.y),
+    };
+  }, { pointId, id, z: candidate.z });
+  assert(attached.parent && attached.screenError < 0.02, `point snaps to the displayed tiling vertex: ${JSON.stringify(attached)}`);
+  return { pointId, branch: candidate.branch, vertex: candidate.vertex };
+}
+
+async function checkVertexAttachment(page, id, attachment, label) {
+  const error = await page.evaluate(({ id, attachment }) => {
+    const z = screenPaths.get(id)[attachment.branch][attachment.vertex],
+      expected = toScreen(z),
+      actual = toScreen(resolve(attachment.pointId).point);
+    return Math.hypot(expected.x - actual.x, expected.y - actual.y);
+  }, { id, attachment });
+  assert(error < 0.02, `${label}: vertex and attached point differ by ${error} px`);
+}
+
+async function checkTriangleExports(page, id, name, compile = true) {
+  const result = await page.evaluate((id) => {
+    const world = worldResult(resolve(id)).tiling.triangles[0].points,
+      expected = tilingSides(world, state.view.model),
+      item = exportItems().find((x) => x.id === id + '-triangle-0');
+    let sideError = 0;
+    for (let i = 0; i < expected.length; i++)
+      for (const key of ['a', 'b']) sideError = Math.max(sideError, H.dist(expected[i][key], item.sides[i][key]));
+    const expectedD = tilingPathD(expected, true),
+      svg = exportSVG(),
+      doc = new DOMParser().parseFromString(svg, 'image/svg+xml'),
+      svgPaths = [...doc.querySelectorAll('path')];
+    return {
+      sideError,
+      svgMatch: svgPaths.some((e) => (e.getAttribute('d') || '').includes(expectedD)),
+      parserError: !!doc.querySelector('parsererror'),
+      tex: makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex,
+    };
+  }, id);
+  assert(result.sideError < 1e-9, `${name}: canvas and TikZ side error ${result.sideError}`);
+  assert(!result.parserError && result.svgMatch, `${name}: SVG contains the transformed canvas tile`);
+  if (compile && !name.includes('-halfplane')) compileTikzSvg(name, result.tex);
+}
+
+async function dragTriangleCentreHandle(page, id) {
+  const centreId = await page.evaluate((id) => objectById(id).parents[0], id);
+  const handle = page.locator(`[data-helper-handle="${centreId}"]`);
+  assert(await handle.count() === 1, 'the selected tiling exposes its centre handle');
+  const at = await handle.evaluate((e) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + Number(e.getAttribute('cx')), y: rect.top + Number(e.getAttribute('cy')) };
+  });
+  const before = await page.evaluate((id) => resolve(id).point, centreId);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 14, at.y + 9, { steps: 5 });
+  await page.mouse.up();
+  await waitForInteraction(page);
+  const moved = await page.evaluate(({ centreId, before }) => H.dist(resolve(centreId).point, before), { centreId, before });
+  assert(moved > 1e-4, `centre handle drag moves the tiling centre: ${moved}`);
+}
+
+test('157.22 moving and rotating the plane keeps triangle tilings, picking and exports together', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [p, q, r] of [[2, 3, 7], [2, 4, 5]]) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
+        const label = `(${p},${q},${r})/${model}`;
+        await newScene(page);
+        await page.click(`[data-model="${model}"]`);
+        await settleView(page);
+        const id = await placeDefaultTriangleTiling(page, p, q, r);
+        await page.click('[data-tool="point"]');
+        await clickModel(page, H.C());
+        await dragPlane157(page, true);
+        await checkTriangleMotion(page, id, `${label}/Move plane`);
+        const centreError = await page.evaluate((id) => {
+          const o = objectById(id), centre = resolve(o.parents[0]).point,
+            point = state.objects.find((x) => x.type === 'point' && H.dist(resolve(x.id).point, H.C()) < 1e-9);
+          const a = toScreen(centre), b = toScreen(resolve(point.id).point);
+          return Math.hypot(a.x - b.x, a.y - b.y);
+        }, id);
+        assert(centreError < 0.02, `${label}/Move plane: centre point and tiling centre stay together`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}-move`);
+        const attachment = await placePointOnTriangleVertex(page, id);
+        await dragPlane157(page, false);
+        await checkTriangleMotion(page, id, `${label}/Alt-drag`);
+        await checkVertexAttachment(page, id, attachment, `${label}/Alt-drag`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}-alt`, false);
+        await page.keyboard.press('Control+z');
+        await waitForInteraction(page);
+        await dragPlane157(page, true, true);
+        await checkTriangleMotion(page, id, `${label}/rotation`);
+        await checkVertexAttachment(page, id, attachment, `${label}/rotation`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}`);
+
+        await page.click('[data-tool="select"]');
+        await waitForInteraction(page);
+        await settleView(page);
+        await page.evaluate(() => window.scrollTo({ top: 0, left: 0 }));
+        const tile = await triangleScreenPoint(page, id);
+        const picking = await page.evaluate(({ id, local }) => ({
+          object: objectAtScreenPoint(local),
+          tile: tilingTileAtPoint(id, local),
+          local,
+          view: state.view,
+          motion: state.view.motion,
+        }), { id, local: tile.local });
+        picking.samples = tile.samples;
+        assert(picking.object === id && !!picking.tile, `${label}: picking finds the displayed tile interior: ${JSON.stringify(picking)}`);
+        await page.mouse.move(tile.x, tile.y);
+        await waitForInteraction(page);
+        const clickTile = await page.evaluate(({ z, tileIndex }) => {
+          const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+          return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+        }, tile);
+        await page.evaluate(() => {
+          window.__15722down = null;
+          document.getElementById('canvas').addEventListener('pointerdown', (ev) => {
+            window.__15722down = { local: pointerPos(ev), pick: pickAtScreenPoint(pointerPos(ev)) };
+          }, { once: true });
+        });
+        await page.mouse.click(clickTile.x, clickTile.y);
+        await waitForInteraction(page);
+        const selectedState = await page.evaluate(({ id, local, x, y }) => ({
+          selected: [...selected],
+          pick: pickAtScreenPoint(local),
+          object: objectAtScreenPoint(local),
+          hit: document.elementFromPoint(x, y)?.outerHTML.slice(0, 180),
+          down: window.__15722down,
+          wanted: { x, y, local },
+        }), { id, local: clickTile.local, x: clickTile.x, y: clickTile.y });
+        assert(selectedState.selected.includes(id), `${label}: clicking the displayed tile selects it: ${JSON.stringify(selectedState)}`);
+        const centreBefore = await page.evaluate((id) => resolve(objectById(id).parents[0]).point, id),
+          dragTile = await page.evaluate(({ z, tileIndex }) => {
+            const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+            return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+          }, clickTile);
+        await page.mouse.move(dragTile.x, dragTile.y);
+        await page.mouse.down();
+        await page.mouse.move(dragTile.x + 18, dragTile.y - 11, { steps: 5 });
+        await page.mouse.up();
+        await waitForInteraction(page);
+        assert(await page.evaluate(({ id, before }) => H.dist(resolve(objectById(id).parents[0]).point, before) > 1e-4, { id, before: centreBefore }), `${label}: dragging the displayed tile moves its centre`);
+        await checkTriangleMotion(page, id, `${label}/body drag`);
+        await dragTriangleCentreHandle(page, id);
+        await checkTriangleMotion(page, id, `${label}/centre handle`);
+
+        await page.click('[data-tool="tiling"]');
+        await page.click('#tilingTrianglesMode');
+        await waitForInteraction(page);
+        const ghost = await page.evaluate(() => {
+          const preview = previewShapeAtCentre(),
+            expected = tilingGhostPathD(worldResult(preview.result).tiling, 'triangleTiling'),
+            actual = document.querySelector('[data-placement-ghost="tiling"] path')?.getAttribute('d');
+          return { expected, actual };
+        });
+        assert(ghost.actual === ghost.expected, `${label}: placement ghost follows the moved plane`);
+        const origin = await page.evaluate(() => {
+          const p = toScreen(H.C()), rect = document.getElementById('canvas').getBoundingClientRect();
+          return { x: rect.left + p.x, y: rect.top + p.y };
+        });
+        if (await page.evaluate(() => suppressRecentreClick)) {
+          await page.mouse.click(origin.x, origin.y);
+          await waitForInteraction(page);
+        }
+        await page.mouse.click(origin.x, origin.y);
+        await page.waitForFunction(() => state.objects.filter((o) => o.type === 'triangleTiling').length === 2);
+        const placed = await page.evaluate(() => state.objects.filter((o) => o.type === 'triangleTiling').at(-1).id);
+        await checkTriangleMotion(page, placed, `${label}/placement click`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 900000, exclusive: true });
