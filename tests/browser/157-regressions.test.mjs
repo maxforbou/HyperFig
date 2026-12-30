@@ -966,3 +966,78 @@ test('157.9 stored automatic placements survive open, restore, link and Undo+Red
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function pngPointSpan(page, scale) {
+  return page.evaluate(async (scale) => {
+    const { blob } = await exportPNG(scale, 'white'),
+      bitmap = await createImageBitmap(blob),
+      canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const point = toScreen(resolve(state.objects[0].id).point),
+      viewBox = new DOMParser().parseFromString(exportSVG(), 'image/svg+xml').documentElement.getAttribute('viewBox').split(/\s+/).map(Number),
+      cx = Math.round((point.x - viewBox[0]) * scale), cy = Math.round((point.y - viewBox[1]) * scale),
+      radius = 7 * scale;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, count = 0;
+    const pixels = context.getImageData(cx - radius, cy - radius, 2 * radius + 1, 2 * radius + 1).data;
+    for (let y = -radius; y <= radius; y++)
+      for (let x = -radius; x <= radius; x++) {
+        const i = ((y + radius) * (2 * radius + 1) + x + radius) * 4;
+        if (pixels[i] > 250 || pixels[i + 1] > 250 || pixels[i + 2] > 250) continue;
+        count++;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    return { x: (x1 - x0 + 1) / scale, y: (y1 - y0 + 1) / scale, count, cx, cy, radius, width: bitmap.width, height: bitmap.height, viewBox };
+  }, scale);
+}
+
+test('157.10 SVG and PNG preserve point-label offsets and point sizes', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    for (const shape of ['disk', 'circle', 'square', 'cross']) {
+      await page.click('#tab-settings');
+      await page.locator('#prefPointSize').fill('5');
+      await page.locator('#prefPointSize').press('Tab');
+      await page.selectOption('#prefPointShape', shape);
+      await newScene(page);
+      await page.click('[data-tool="point"]');
+      await clickModel(page, H.C(0.2, 0.1));
+      await waitForInteraction(page);
+      const result = await page.evaluate(() => {
+        const o = state.objects[0],
+          offset = objectLabelOffset(o),
+          point = toScreen(resolve(o.id).point),
+          source = exportSVG(),
+          doc = new DOMParser().parseFromString(source, 'image/svg+xml'),
+          group = doc.querySelector(`g.textbox[data-id="${o.id}-label"]`),
+          match = /translate\((-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)\)/.exec(group?.getAttribute('transform') || ''),
+          mark = doc.querySelector(`.point[data-id="${o.id}"]`),
+          cross = mark?.tagName === 'g';
+        return {
+          label: match ? { x: Number(match[1]), y: Number(match[2]) } : null,
+          expected: { x: point.x + offset.dist * Math.cos(offset.angle), y: point.y + offset.dist * Math.sin(offset.angle) },
+          radius: mark?.getAttribute('r'),
+          width: mark?.getAttribute('width'),
+          cross,
+          crossSpan: cross ? Math.abs(Number(mark.querySelector('line').getAttribute('x2')) - Number(mark.querySelector('line').getAttribute('x1'))) : null,
+          parserError: !!doc.querySelector('parsererror'),
+        };
+      });
+      assert(!result.parserError && result.label, `${shape}: exported SVG contains the flattened point label`);
+      assert(Math.hypot(result.label.x - result.expected.x, result.label.y - result.expected.y) < 0.02, `${shape}: SVG label offset ${JSON.stringify(result)}`);
+      if (result.cross) assert(Math.abs(result.crossSpan - 10) < 1e-9, `${shape}: SVG cross diameter ${result.crossSpan}`);
+      else if (result.width) assert(Math.abs(Number(result.width) - 10) < 1e-9, `${shape}: SVG square diameter ${result.width}`);
+      else assert(Math.abs(Number(result.radius) - 5) < 1e-9, `${shape}: SVG radius ${result.radius}`);
+      for (const scale of [1, 2, 4]) {
+        const span = await pngPointSpan(page, scale);
+        assert(span.x >= 9 && span.x <= 12.5 && span.y >= 9 && span.y <= 12.5, `${shape}: PNG scale ${scale} dot span ${JSON.stringify(span)}`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });

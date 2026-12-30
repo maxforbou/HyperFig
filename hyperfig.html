@@ -11430,7 +11430,10 @@ function labelItem(o, r, model, M, screen) {
     annotation: true,
     label: true,
     model,
-    point: { x: base.x + Math.cos(off.angle), y: base.y + Math.sin(off.angle) },
+    point: {
+      x: base.x + off.dist * Math.cos(off.angle),
+      y: base.y + off.dist * Math.sin(off.angle),
+    },
     angle: off.angle,
     dist: off.dist,
     tex: texLabelTikz(o.label),
