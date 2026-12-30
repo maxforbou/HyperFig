@@ -152,7 +152,10 @@ function drawAnnotation(o, group, d) {
     shape.push(polygonGeodesicOutline(d.points, 'disk'));
   }
   for (const s2 of shape) {
-    const dd = pathD(s2, d.kind === 'area', state.view.model === 'klein');
+    const dd =
+      d.kind === 'area' && ['disk', 'halfplane'].includes(state.view.model)
+        ? exactPolygonPathD(d.points) || pathD(s2, true, false)
+        : pathD(s2, d.kind === 'area', state.view.model === 'klein');
     if (dd)
       el(
         'path',

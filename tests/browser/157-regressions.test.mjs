@@ -404,3 +404,86 @@ test('157.7 labelled curves draw and drag labels in every model', async () => {
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+async function buildPerpendicularTriangle(page, a, x) {
+  await page.click('[data-tool="geodesic"]');
+  await clickModel(page, H.C(-0.6, -0.35));
+  await clickModel(page, H.C(0.6, -0.35));
+  await page.click('[data-tool="point"]');
+  await clickModel(page, a);
+  await page.click('[data-tool="perpendicular"]');
+  await clickModel(page, a);
+  await clickModel(page, H.C(0.2, -0.35));
+  const setup = await page.evaluate((a) => {
+    const g = state.objects.find((o) => o.type === 'geodesic');
+    return { foot: H.pointToGeodesic(a, resolve(g.id).geo).foot, carrier: g.id };
+  }, a);
+  await page.click('[data-tool="polygon"]');
+  await clickModel(page, setup.foot);
+  await clickModel(page, a);
+  const third = await page.evaluate((x) => H.pointToGeodesic(H.C(x, -0.35), resolve(state.objects.find((o) => o.type === 'geodesic').id).geo).foot, x);
+  await clickModel(page, third);
+  await clickModel(page, setup.foot);
+  await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+  return page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
+}
+
+async function polygonBodyClick(page, id, button = 'left', edge = false) {
+  const at = await page.evaluate(({ id, edge }) => {
+    const points = resolve(id).points;
+    let z = edge ? null : points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C());
+    if (edge) {
+      for (let i = 1; i < 20 && !z; i++)
+        for (let j = 1; j < 20 - i && !z; j++) {
+          const q = H.add(H.scale(points[0], 1 - (i + j) / 20), H.add(H.scale(points[1], i / 20), H.scale(points[2], j / 20)));
+          if (objectAtScreenPoint(toScreen(q)) === id) z = q;
+        }
+    }
+    const point = toScreen(z),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  }, { id, edge });
+  await page.mouse.click(at.x, at.y, { button });
+}
+
+test('157.8 perpendicular precision, shared area outline and identity classification', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [a, x] of [[H.C(0, 0.45), 0.72], [H.C(0, 0.35), 0.5]]) {
+      await newScene(page);
+      const polygon = await buildPerpendicularTriangle(page, a, x);
+      await polygonBodyClick(page, polygon, 'right');
+      await page.click('[data-ctx="polygon-all-angles"]');
+      const values = await page.evaluate(() => state.objects.filter((o) => o.type === 'measure').map((o) => ({ value: measureData(o).value, square: usesRightAngleSquare(o, measureData(o)) })));
+
+      assert(values.some((row) => Math.abs(row.value - Math.PI / 2) < 1e-9 && row.square), JSON.stringify(values));
+    }
+    await newScene(page);
+    const areaPolygon = await buildPerpendicularTriangle(page, H.C(-0.18, 0.53), 0.72);
+    await page.evaluate(() => {
+      selected = new Set(['o3']);
+      openContextMenu(300, 300, ['o3']);
+    });
+    await page.click('[data-ctx="hide"]');
+    await page.click('[data-tool="measure"]');
+    await page.selectOption('#measureMode', 'auto');
+    await polygonBodyClick(page, areaPolygon, 'left', true);
+    await waitForInteraction(page);
+    await page.click('[data-model="halfplane"]');
+    await settleView(page);
+    const paths = await page.evaluate((id) => ({
+      polygon: document.querySelector(`#sceneLayer path.object[data-id="${id}"]`)?.getAttribute('d'),
+      annotation: document.querySelector('#sceneLayer path.annotation')?.getAttribute('d'),
+    }), areaPolygon);
+
+    assert(paths.polygon && paths.polygon === paths.annotation, 'area fill and outline use the same exact path');
+    await beginIsoMode(page, 'matrix');
+    await page.click('#isoCreatorSave');
+    await waitForInteraction(page);
+    const detail = await page.locator('#inspector').textContent();
+    assert(detail.includes('Type: identity'), detail);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });

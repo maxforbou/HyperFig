@@ -48,7 +48,8 @@
     const rhs = (a2) => (abs2(a2) + 1) / 2,
       det = cross(a, b);
     if (det === 0) throw Error('Degenerate geodesic');
-    const c = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
+    const centre = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
+      c = C(Math.abs(centre.x) < 1e-7 ? 0 : centre.x, Math.abs(centre.y) < 1e-7 ? 0 : centre.y),
       r = Math.sqrt(Math.max(0, abs2(c) - 1));
     const t = unit(c),
       u = scale(c, 1 / abs2(c)),
@@ -215,15 +216,15 @@
     return f.inv(C(x, 0));
   }
   function tangentAt(g, p, toward) {
+    let t;
     if (g.diameter) {
-      const t = unit(g.endpoints[1]);
-      if (!toward) return t;
-      const v = sub(toward, p);
-      return scale(t, dot(t, v) >= 0 ? 1 : -1);
-    }
-    let t = unit(perp(sub(p, g.c)));
+      t = unit(g.endpoints[1]);
+      if (toward) t = scale(t, dot(t, sub(toward, p)) >= 0 ? 1 : -1);
+    } else t = unit(perp(sub(p, g.c)));
     if (toward && dot(t, sub(toward, p)) < 0) t = neg(t);
-    return t;
+    // Near-straight carriers lose a few ulps in this subtraction. Do not let
+    // that off-axis noise turn a drawing-precision right angle into a round arc.
+    return { x: Math.abs(t.x) < 1e-8 ? 0 : t.x, y: Math.abs(t.y) < 1e-8 ? 0 : t.y };
   }
   function pointToGeodesic(p, g) {
     const f = canonical(g),
@@ -235,7 +236,13 @@
       const q = 1 + s;
       t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
-    const foot = f.inv(C(t, 0));
+    let foot = f.inv(C(t, 0));
+    // When the point and carrier centre are collinear with the origin, the
+    // projection is radial. Keep numerical noise from moving it off that line.
+    if (!g.diameter && abs(p) > 1e-12 && Math.abs(cross(g.c, p)) < 1e-7) {
+      const u = unit(p);
+      foot = scale(u, dot(u, foot));
+    }
     return { distance: dist(z, C(t, 0)), foot };
   }
   // Smallest distance in the disk from a point to a closed geodesic segment.
