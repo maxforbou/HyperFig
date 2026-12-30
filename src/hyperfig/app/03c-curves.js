@@ -48,8 +48,7 @@
     const rhs = (a2) => (abs2(a2) + 1) / 2,
       det = cross(a, b);
     if (det === 0) throw Error('Degenerate geodesic');
-    const centre = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
-      c = C(Math.abs(centre.x) < 1e-7 ? 0 : centre.x, Math.abs(centre.y) < 1e-7 ? 0 : centre.y),
+    const c = C((rhs(a) * b.y - a.y * rhs(b)) / det, (a.x * rhs(b) - rhs(a) * b.x) / det),
       r = Math.sqrt(Math.max(0, abs2(c) - 1));
     const t = unit(c),
       u = scale(c, 1 / abs2(c)),
@@ -220,7 +219,16 @@
     if (g.diameter) {
       t = unit(g.endpoints[1]);
       if (toward) t = scale(t, dot(t, sub(toward, p)) >= 0 ? 1 : -1);
-    } else t = unit(perp(sub(p, g.c)));
+    } else {
+      const centre =
+        Math.abs(cross(g.c, p)) < 1e-7
+          ? {
+              x: Math.abs(g.c.x) < 1e-7 ? 0 : g.c.x,
+              y: Math.abs(g.c.y) < 1e-7 ? 0 : g.c.y,
+            }
+          : g.c;
+      t = unit(perp(sub(p, centre)));
+    }
     if (toward && dot(t, sub(toward, p)) < 0) t = neg(t);
     // Near-straight carriers lose a few ulps in this subtraction. Do not let
     // that off-axis noise turn a drawing-precision right angle into a round arc.
