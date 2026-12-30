@@ -119,6 +119,7 @@ async function exportAnimationFrames(name, count, format) {
             output: 'picture',
             macros: 'inline',
             size: 'natural',
+            frame: true,
             boundary: exportPrefs.boundary,
             margin: exportPrefs.margin,
           }).tex,

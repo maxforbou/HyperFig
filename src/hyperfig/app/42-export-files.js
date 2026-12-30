@@ -484,7 +484,11 @@ function tikzOptions() {
   return options;
 }
 function makeTikZSources(options) {
-  return tikzExportSources(exportItems(), state.view.model, state.styles, {
+  // In an animation, labels chosen anew for each frame would jump.
+  const items = options.frame
+    ? exportItems()
+    : placePaperLabels(exportItems(), state.view.model, options);
+  return tikzExportSources(items, state.view.model, state.styles, {
     ...options,
     latex: currentLatex(),
   });
