@@ -2,7 +2,7 @@ function mini(name){const types=[...name],colours=['A','B','C'],lines=['M8 46C12
 // Representative figures for the picker: angles about 1 rad, orthogeodesic lengths about 0.5.
 // Representative figures per base pattern, chosen so the truncated figure is large and the hyperideal
 // vertices lie at Klein radius about 1.2-1.5. (I = intersect: angle; A = asymptotic: ideal; U = ultraparallel: length.)
-const SHOWCASE_DATA={III:[0.7,0.8,0.9],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0],IIU:[1.2,1.2,0.6],IAU:[1.3,0,0.7],AAU:[0,0,0.8],IUU:[1.3,0.7,0.8],AUU:[0,0.9,0.9],UUU:[0.9,0.9,0.9]};
+const SHOWCASE_DATA={III:['7/10','4/5','9/10'],IIA:['6/5','1','0'],IAA:['6/5','0','0'],AAA:['0','0','0'],IIU:['6/5','6/5','3/5'],IAU:['13/10','0','7/10'],AAU:['0','0','4/5'],IUU:['13/10','7/10','4/5'],AUU:['0','9/10','9/10'],UUU:['9/10','9/10','9/10']};
 // Crossed icon data: chosen so GTRI.figure builds a genuinely crossed figure (f.crossed), found by searching the
 // solver's own crossed solutions; the outline self-intersects (asserted in hypertrig.test.mjs, not a fallback).
 // Each icon's Klein outline crosses itself close to the disk's centre into two comparable lobes (ratios .98,
@@ -10,7 +10,8 @@ const SHOWCASE_DATA={III:[0.7,0.8,0.9],IIA:[1.2,1.0,0],IAA:[1.2,0,0],AAA:[0,0,0]
 // Crossed icon data, chosen so GTRI.figure builds a crossed figure, GTRI.classify calls the same data crossed, and the
 // data the UI would enter (IIU: α, β, γ; IUU: α, β, γ) solve to the crossed solution drawn here. The Klein
 // outline self-intersects; hypertrig.test.mjs asserts all of that, and iconFigure refuses anything else (no fallback).
-const SHOWCASE_CROSSED={IIU:[0.08,3.02,1.73],IUU:[3.0,0.08,1.73],UUU:[0.68,2.03,0.68]};
+const SHOWCASE_CROSSED={IIU:['2/25','151/50','173/100'],IUU:['3','2/25','173/100'],UUU:['17/25','203/100','17/25']};
+const showcaseValues = (values) => values.map(evaluateFormula);
 const ICON_CACHE=new Map();
 function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
 // The engine's exact figure for a pattern from the representative data (crossed Gram for U-only patterns).
@@ -18,10 +19,10 @@ function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
 function iconFigure(name,crossed){const key=name+(crossed?'/c':'/p');if(ICON_CACHE.has(key))return ICON_CACHE.get(key);
  if(crossed){const v=SHOWCASE_CROSSED[name];if(!v)throw Error(`no crossed figure for ${name}`);
   // No fallback: the icon must be a crossed figure or the error shows.
-  const f=GTRI.figure({pattern:name,crossed:true,gramCrossed:true,vertices:v.slice(0,3)});
+  const f=GTRI.figure({pattern:name,crossed:true,gramCrossed:true,vertices:showcaseValues(v.slice(0,3))});
   if(!f.crossed)throw Error(`${name} icon data do not give a crossed figure`);
   ICON_CACHE.set(key,f);return f;}
- const f=GTRI.figure({pattern:name,crossed:false,gramCrossed:false,vertices:SHOWCASE_DATA[name].slice(0,3)});ICON_CACHE.set(key,f);return f;}
+ const f=GTRI.figure({pattern:name,crossed:false,gramCrossed:false,vertices:showcaseValues(SHOWCASE_DATA[name].slice(0,3))});ICON_CACHE.set(key,f);return f;}
 const LK=(a,b)=>a[0]*b[0]+a[1]*b[1]-a[2]*b[2];
 const LCROSS=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 // Lorentz point of type h=-1, +1 or 0 (limit point), scaled to its canonical representative.
@@ -101,7 +102,7 @@ function refreshPatterns(){for(const b of document.querySelectorAll('.pattern'))
 const BUTTON_TITLE={III:'III: triangle (three intersecting pairs)',IIU:'IIU: quadrilateral with two right angles',IUU:'IUU: pentagon with one right angle',UUU:'UUU: orthogonal hexagon',
  '×IIU':'×IIU: crossed quadrilateral (the orthogeodesic crosses the third geodesic)','×IUU':'×IUU: crossed pentagon (the orthogeodesic crosses the third geodesic)','×UUU':'×UUU: crossed hexagon (one geodesic separates the other two)'};
 function showDataPanel(){const panel=$('panel');panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0;});}
-function buildPatterns(){for(const variant of PICKER_BUTTONS){const name=variant.replace('×',''),isCrossed=variant.startsWith('×');const b=document.createElement('button');b.className='pattern'+(variant===currentPicker?' active':'');b.dataset.pattern=variant;b.dataset.name=name;b.dataset.crossed=isCrossed?'1':'0';b.innerHTML=`${patternIconSVG(name,isCrossed)}<span class="pattern-name">${variant}</span>`;b.title=BUTTON_TITLE[variant]||`${variant}: ${BASE_FIGURE[name]||'generalized triangle'}`;b.setAttribute('aria-label',BUTTON_TITLE[variant]||variant);b.setAttribute('aria-pressed',variant===currentPicker?'true':'false');b.onclick=()=>{currentPattern=name;setCrossed(isCrossed);rightAngles.clear();idealPairs.clear();clearInputs();refreshPanel();const example=isCrossed?GTRI.displayQuantities(GTRI.figure({pattern:name,crossed:true,vertices:SHOWCASE_CROSSED[name]})).slice(0,3):SHOWCASE_DATA[name];document.querySelectorAll('.quantity').forEach(input=>{const value=example[Number(input.dataset.i)];input.value=value==null?'':String(value);input.dataset.source='preset';});solveAndDraw();setPickerButton((window.crossedOn?'×':'')+currentPattern);showDataPanel();};$('patterns').appendChild(b);}}
+function buildPatterns(){for(const variant of PICKER_BUTTONS){const name=variant.replace('×',''),isCrossed=variant.startsWith('×');const b=document.createElement('button');b.className='pattern'+(variant===currentPicker?' active':'');b.dataset.pattern=variant;b.dataset.name=name;b.dataset.crossed=isCrossed?'1':'0';b.innerHTML=`${patternIconSVG(name,isCrossed)}<span class="pattern-name">${variant}</span>`;b.title=BUTTON_TITLE[variant]||`${variant}: ${BASE_FIGURE[name]||'generalized triangle'}`;b.setAttribute('aria-label',BUTTON_TITLE[variant]||variant);b.setAttribute('aria-pressed',variant===currentPicker?'true':'false');b.onclick=()=>{currentPattern=name;setCrossed(isCrossed);rightAngles.clear();idealPairs.clear();clearInputs();refreshPanel();const example=isCrossed?SHOWCASE_CROSSED[name]:SHOWCASE_DATA[name];document.querySelectorAll('.quantity').forEach(input=>{const value=example[Number(input.dataset.i)];input.value=value==null?'':String(value);input.dataset.source='preset';});solveAndDraw();setPickerButton((window.crossedOn?'×':'')+currentPattern);showDataPanel();};$('patterns').appendChild(b);}}
 // The crossed variants are buttons of their own (design choice): III · IIU · ×IIU · IUU · ×IUU · UUU · ×UUU.
 const PICKER_BUTTONS=['III','IIU','×IIU','IUU','×IUU','UUU','×UUU'];
 function setPickerButton(variant){window.currentPicker=variant;for(const b of document.querySelectorAll('.pattern')){const on=b.dataset.pattern===variant;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false');}}

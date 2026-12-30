@@ -1,4 +1,4 @@
-import { answerDialog, assert, clickModel, editInspectorLabel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, clickModel, editInspectorLabel, fs, H, launchPage, path, root, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -1392,6 +1392,39 @@ test('157.18 measurement names use actual geodesic ownership and endpoint order'
     assert(length && JSON.stringify(length.labels) === JSON.stringify(['g1']), `length names: ${JSON.stringify(rows)}`);
     assert(reversed && reversed.name === 'd(endpoint 2 of geodesic o4,endpoint 1 of geodesic o4)', `reversed endpoint names: ${JSON.stringify(rows)}`);
     assert(pointGeo && pointGeo.name === 'd(#1,g1)', `point-to-geodesic name: ${JSON.stringify(rows)}`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+test('157.19 HyperTrig presets use fractions, preserve hand-off and clear stale highlight', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.goto('file://' + path.join(root, 'hypertrig.html'));
+    await page.click('[data-pattern="IIU"]');
+    const plain = await page.locator('.quantity').evaluateAll((inputs) => inputs.map((input) => input.value));
+    assert(JSON.stringify(plain.slice(0, 3)) === JSON.stringify(['6/5', '6/5', '3/5']), `plain preset floats: ${JSON.stringify(plain)}`);
+    const popupPromise = page.waitForEvent('popup');
+    await page.click('#openHyperFig');
+    const popup = await popupPromise;
+    await popup.waitForFunction(() => window.HyperFig?.state.objects.some((o) => o.type === 'gtri'));
+    const handoff = await popup.evaluate(() => {
+      const controller = HyperFig.state.objects.find((o) => o.type === 'gtri');
+      return { internal: controller.internal, given: controller.given.map((e) => e && HyperGeometry.pretty(e)) };
+    });
+    await popup.close();
+    assert(handoff.internal === 'IIU' && JSON.stringify(handoff.given.slice(0, 3)) === JSON.stringify(['6/5', '6/5', '3/5']), `hand-off fractions: ${JSON.stringify(handoff)}`);
+    await page.click('[data-pattern="×IIU"]');
+    const crossed = await page.locator('.quantity').evaluateAll((inputs) => inputs.map((input) => input.value));
+    assert(JSON.stringify(crossed.slice(0, 3)) === JSON.stringify(['2/25', '151/50', '173/100']), `crossed preset floats: ${JSON.stringify(crossed)}`);
+    await page.click('[data-pattern="IIU"]');
+    await page.locator('#q0').fill('1');
+    const highlight = await page.evaluate(() => ({
+      active: document.querySelectorAll('.pattern.active').length,
+      picker: window.currentPicker,
+    }));
+    assert(highlight.active === 0 && highlight.picker === null, `stale preset highlight: ${JSON.stringify(highlight)}`);
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();
