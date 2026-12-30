@@ -32314,11 +32314,9 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  for (const id of ['inspector', 'groupPanel', 'isometryList']) {
-    const root = $(id),
-      editor = root?.querySelector(':focus');
-    if (editor && !(target && root.contains(target))) flushPanelEditor(editor);
-  }
+  const editor = document.activeElement;
+  if (editor?.matches('input,select,textarea') && !(target && editor.contains(target)))
+    flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
 function refreshInspectorForSelect(id) {
@@ -38510,11 +38508,14 @@ function bindFileExport() {
 
 function bindPanels() {
   $('sceneName').addEventListener('input', (e) => {
-    state.name = e.target.value.trim() || 'Untitled';
-    if (state.name !== e.target.value) e.target.value = state.name;
+    state.name = e.target.value || 'Untitled';
     syncHeader();
   });
-  $('sceneName').addEventListener('blur', () => syncHeader());
+  $('sceneName').addEventListener('blur', (e) => {
+    state.name = e.target.value.trim() || 'Untitled';
+    e.target.value = state.name;
+    syncHeader();
+  });
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';

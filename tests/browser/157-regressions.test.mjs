@@ -1267,3 +1267,58 @@ test('157.14 locked layers block context-menu and Delete-tool deletion', async (
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+test('157.15 canvas clicks commit fields and remove their focus', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.locator('#sceneName').click();
+    await page.locator('#sceneName').press('Control+a');
+    await page.locator('#sceneName').pressSequentially('Focus-test');
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C(0.1, 0.1));
+    const named = await page.evaluate(() => ({
+      name: state.name,
+      focused: document.activeElement.id,
+    }));
+    assert(named.name === 'Focus-test' && named.focused !== 'sceneName', `Scene name did not commit and blur: ${JSON.stringify(named)}`);
+    await replacePointCoordinate(page, 'x', 0.25);
+    const input = page.locator('#inspector label').filter({ hasText: 'x (disk formula)' }).locator('input');
+    await input.click();
+    await input.press('Control+a');
+    await input.press('Backspace');
+    await input.pressSequentially('0.3');
+    await clickModel(page, H.C(-0.2, 0.1));
+    const edited = await page.evaluate(() => ({
+      x: val(state.objects[0].x),
+      focusedTag: document.activeElement.tagName,
+      points: state.objects.filter((o) => o.type === 'point').length,
+    }));
+    assert(Math.abs(edited.x - 0.3) < 1e-12 && edited.focusedTag !== 'INPUT', `coordinate field did not commit and blur: ${JSON.stringify(edited)}`);
+    assert(edited.points === 2, 'the canvas click still creates the new point');
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+test('157.16 scene-name spaces survive editing and trim on blur', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.locator('#sceneName').click();
+    await page.locator('#sceneName').press('Control+a');
+    await page.locator('#sceneName').pressSequentially('  My figure  ');
+    const draft = await page.evaluate(() => ({ name: state.name, input: document.getElementById('sceneName').value }));
+    assert(draft.name === '  My figure  ' && draft.input === '  My figure  ', `draft spaces were trimmed early: ${JSON.stringify(draft)}`);
+    await page.click('[data-tool="select"]');
+    await page.mouse.click(500, 400);
+    const blurred = await page.evaluate(() => ({
+      name: state.name,
+      input: document.getElementById('sceneName').value,
+      focused: document.activeElement.id,
+    }));
+    assert(blurred.name === 'My figure' && blurred.input === 'My figure' && blurred.focused !== 'sceneName', `blur did not trim once: ${JSON.stringify(blurred)}`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
