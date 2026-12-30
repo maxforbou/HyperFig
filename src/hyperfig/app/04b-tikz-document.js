@@ -445,7 +445,13 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
       if (it.points) points.push(...it.points);
       if (it.geo) points.push(...it.geo.endpoints);
       for (const z of points) {
-        const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
+        const isGeoEndpoint = it.geo?.endpoints?.includes(z),
+          p =
+            it.chartPoints || (!isGeoEndpoint && ['halfplane', 'band'].includes(model))
+              ? z
+              : it.orbital && model === 'klein' && H.abs(z) > 1
+                ? z
+                : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (
           idealGeodesic &&
@@ -613,6 +619,19 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
         '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1, 9) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
+    if (model === 'halfplane')
+      picture = picture.replace(
+        /\(-2,0\)(\s*)-- \(2,0\)/,
+        `(${tikzNumber(box.x0)},0)$1-- (${tikzNumber(box.x1)},0)`
+      );
+    if (model === 'band')
+      for (const y of [-Math.PI / 2, Math.PI / 2]) {
+        const yText = tikzNumber(y);
+        picture = picture.replace(
+          new RegExp(`\\(-5,${yText}\\)(\\s*)-- \\(5,${yText}\\)`),
+          `(${tikzNumber(box.x0)},${yText})$1-- (${tikzNumber(box.x1)},${yText})`
+        );
+      }
     if (hasOrbitalRing) {
       const requestedWidth = `(${width})`,
         lowerMargin = boundary ? '1mm' : margin,

@@ -1,4 +1,4 @@
-import { answerDialog, assert, clickModel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, clickModel, editInspectorLabel, fs, H, launchPage, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -1035,6 +1035,57 @@ test('157.10 SVG and PNG preserve point-label offsets and point sizes', async ()
         const span = await pngPointSpan(page, scale);
         assert(span.x >= 9 && span.x <= 12.5 && span.y >= 9 && span.y <= 12.5, `${shape}: PNG scale ${scale} dot span ${JSON.stringify(span)}`);
       }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function replacePointCoordinate(page, axis, value) {
+  const input = page.locator('#inspector label').filter({ hasText: `${axis} (disk formula)` }).locator('input');
+  await input.click();
+  await input.press('Control+a');
+  await input.press('Backspace');
+  await input.pressSequentially(String(value));
+  await input.press('Tab');
+  await waitForInteraction(page);
+}
+
+async function placeExactUnlabelledPoint(page, z) {
+  await page.click('[data-tool="point"]');
+  await clickModel(page, H.C());
+  await replacePointCoordinate(page, 'x', z.x);
+  await replacePointCoordinate(page, 'y', z.y);
+  await editInspectorLabel(page, '');
+  await waitForInteraction(page);
+}
+
+test('157.11 fixed-width half-plane and band TikZ include the real-axis range', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const model of ['halfplane', 'band']) {
+      await newScene(page);
+      await page.click(`[data-model="${model}"]`);
+      await settleView(page);
+      const points = model === 'halfplane'
+        ? [H.fromUhp(H.C(-8, 2)), H.fromUhp(H.C(12, 1))]
+        : [H.fromBand(H.C(-8, 0.5)), H.fromBand(H.C(8, -0.2))];
+      for (const z of points) await placeExactUnlabelledPoint(page, z);
+      const result = await page.evaluate((model) => ({
+        box: tikzExportContentBox(model, true),
+        tex: makeTikZSources({ output: 'standalone', macros: 'inline', size: 'width', width: '8cm', boundary: true }).tex,
+      }), model);
+      const expected = model === 'halfplane' ? [-8, 12] : [-8, 8];
+      assert(Math.abs(result.box.x0 - expected[0]) < 1e-8 && Math.abs(result.box.x1 - expected[1]) < 1e-8, `${model}: content range ${JSON.stringify(result.box)}`);
+      if (model === 'halfplane')
+        assert(/\(-8,0\)\s*-- \(12,0\)/.test(result.tex), 'half-plane real axis spans -8 to 12');
+      else
+        for (const y of ['-1.5708', '1.5708'])
+          assert(result.tex.includes(`(-8,${y})`) && new RegExp(`-- \\(8,${y}\\)`).test(result.tex), `band real-axis line at ${y} spans -8 to 8`);
+      compileTikzSvg(`157-11-${model}`, result.tex);
+      const size = pdfPageSize(`157-11-${model}`), width = (8 * 72.27) / 2.54;
+      assert(size.width >= width - 0.5 && size.width <= width + 3, `${model}: fixed width ${size.width} pt, expected about ${width} pt`);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
