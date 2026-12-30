@@ -691,7 +691,7 @@ function constructionClick(ev) {
         break;
       }
       case 'label': {
-        id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
+        id = hoverCandidate || targetId(ev) || pickAtScreenPoint(pointerPos(ev));
         o = objectById(id);
         if (!o) {
           message('Choose an object to label.', true);

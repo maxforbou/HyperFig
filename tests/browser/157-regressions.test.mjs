@@ -1322,3 +1322,37 @@ test('157.16 scene-name spaces survive editing and trim on blur', async () => {
     await browser.close();
   }
 }, { timeoutMs: 300000, exclusive: true });
+
+test('157.17 Label tool applies to the highlighted object', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C(-0.3, 0));
+    await clickModel(page, H.C(0.3, 0));
+    for (let i = 0; i < 2; i++) {
+      await page.click('[data-tool="geodesic"]');
+      await clickModel(page, H.C(-0.3, 0));
+      await clickModel(page, H.C(0.3, 0));
+    }
+    const ids = await page.evaluate(() => state.objects.filter((o) => o.type === 'geodesic').map((o) => o.id)),
+      midpoint = await page.evaluate(() => {
+        const p = toScreen(H.C()), rect = document.getElementById('canvas').getBoundingClientRect();
+        return { x: rect.left + p.x, y: rect.top + p.y };
+      });
+    await page.click('[data-tool="label"]');
+    await page.mouse.move(midpoint.x, midpoint.y);
+    await waitForInteraction(page);
+    for (let i = 0; i < 3; i++) {
+      if (await page.evaluate((id) => hoverCandidate === id, ids[0])) break;
+      await page.keyboard.press('Space');
+    }
+    assert(await page.evaluate((id) => hoverCandidate === id, ids[0]), 'Space highlights the first coincident geodesic');
+    await page.mouse.click(midpoint.x, midpoint.y);
+    await answerDialog(page, 'marked');
+    const labels = await page.evaluate((ids) => ids.map((id) => objectById(id).label), ids);
+    assert(labels[0] === 'marked' && labels[1] === '', `Label did not use the highlighted geodesic: ${JSON.stringify(labels)}`);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
