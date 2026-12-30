@@ -222,7 +222,6 @@ function paperBoxAcross(p, u, size, gap) {
   return { x: p.x + r * u.x, y: p.y + r * u.y };
 }
 const paperDirection = (angle) => ({ x: Math.cos(angle), y: Math.sin(angle) });
-// Candidate positions, nearest first: each is a reference point on the object and the centre of the label's box.
 // The directions in which lines leave a point, seen 6 pt away from it.
 function paperLinesAround(at, obstacles) {
   const turns = [];
@@ -240,6 +239,7 @@ function paperLinesAround(at, obstacles) {
   }
   return turns;
 }
+// Candidate positions, nearest first: each is a reference point on the object and the centre of the label's box.
 function paperAngleCandidates({ o, d }, size, scale, items, item, obstacles) {
   const paper = (z) => {
       const p = modelPoint(z);
