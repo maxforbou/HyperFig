@@ -16399,7 +16399,7 @@ HINTS.coordinateGrid =
 HINTS.newIsometry =
   'Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
 HINTS.select =
-  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle View → Move plane. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
+  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle Move plane in the top bar. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
 HINTS.applyIsometry =
   'Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';
 function clonePreset(name) {
@@ -28197,7 +28197,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
+  return o?.label
+    ? plainLabelText(o.label)
+    : o?.type === 'geodesic'
+      ? measureLabelOf(o.id)
+      : o
+        ? isoObjectName(o)
+        : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
@@ -29551,6 +29557,13 @@ function refreshAutomaticMeasurementLabels() {
         !o.labelPlacement
       )
         continue;
+      // Loaded and restored objects have no in-memory assignment history. Their stored
+      // per-model placement is already refined; only an edit or Tidy may replace it.
+      if (o.labelPlacement.models?.[state.view.model] && !automaticMeasurementLabelHistory.has(o))
+        measurementPlacementRefined.set(o, {
+          ...measurementPlacementRefined.get(o),
+          [state.view.model]: 3,
+        });
       if (
         o.labelPlacement.models?.[state.view.model] &&
         (measurementPlacementRefined.get(o)?.[state.view.model] || 0) >= 3
@@ -35549,7 +35562,8 @@ function beginPlaneDrag(ev) {
   lastPointer = p;
   stopCentreAnimation();
   const baseMotion = sceneMotion(),
-    startScreenRaw = clampPlaneGesturePoint(rawFromScreen(p));
+    rawStart = rawFromScreen(p),
+    startScreenRaw = clampPlaneGesturePoint(rawStart);
   autoFit = false;
   drag = {
     kind: 'recentre',
@@ -35561,6 +35575,8 @@ function beginPlaneDrag(ev) {
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
+    outsideTranslation:
+      !ev.shiftKey && ['disk', 'klein'].includes(state.view.model) && H.abs(rawStart) > 1,
   };
   $('canvas').setPointerCapture(ev.pointerId);
   syncMovePlaneButton();
@@ -35752,9 +35768,25 @@ function moveDrag(ev) {
     const q = clampPlaneGesturePoint(rawFromScreen(p)),
       q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
-    const motion = drag.rotate
-      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
-      : diskTranslation(q0, q);
+    let motion;
+    if (drag.outsideTranslation) {
+      const scale = state.view.scale,
+        dx = p.x - drag.start.x,
+        dy = p.y - drag.start.y,
+        length = Math.hypot(dx, dy),
+        cap = Math.min(length, 0.9 * scale),
+        target = length
+          ? state.view.model === 'klein'
+            ? H.fromKlein(H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale)))
+            : H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale))
+          : H.C();
+      // An outside press has no meaningful grabbed disk point. Move the centre by the
+      // pointer's own displacement instead of amplifying a near-boundary clamp.
+      motion = diskTranslation(H.C(), target);
+    } else
+      motion = drag.rotate
+        ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
+        : diskTranslation(q0, q);
     state.view.motion = ISO.compose(motion, drag.baseMotion);
     renderCache.clear();
     schedule();

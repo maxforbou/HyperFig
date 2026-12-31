@@ -346,6 +346,6 @@ HINTS.coordinateGrid =
 HINTS.newIsometry =
   'Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
 HINTS.select =
-  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle View → Move plane. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
+  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle Move plane in the top bar. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
 HINTS.applyIsometry =
   'Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';

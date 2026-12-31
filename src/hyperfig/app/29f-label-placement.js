@@ -655,6 +655,13 @@ function refreshAutomaticMeasurementLabels() {
         !o.labelPlacement
       )
         continue;
+      // Loaded and restored objects have no in-memory assignment history. Their stored
+      // per-model placement is already refined; only an edit or Tidy may replace it.
+      if (o.labelPlacement.models?.[state.view.model] && !automaticMeasurementLabelHistory.has(o))
+        measurementPlacementRefined.set(o, {
+          ...measurementPlacementRefined.get(o),
+          [state.view.model]: 3,
+        });
       if (
         o.labelPlacement.models?.[state.view.model] &&
         (measurementPlacementRefined.get(o)?.[state.view.model] || 0) >= 3

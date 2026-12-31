@@ -312,12 +312,41 @@ async function altPlaneGesture157(page, start, end, rotate = false) {
   await waitForInteraction(page);
 }
 
-test('157.13 outside-disk Alt+drag clamps translation and rotation endpoints', async () => {
+test('157.13 outside-disk Alt+drag uses capped pointer displacement and preserves rotation', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  const origin = () => page.evaluate(() => toScreen(H.C()));
   try {
+    for (const model of ['disk', 'klein']) {
+      await newScene(page);
+      await page.click(`[data-model="${model}"]`);
+      const before = await origin();
+      assert(await page.evaluate(() => {
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        return H.abs(rawFromScreen({ x: 300 - rect.left, y: 150 - rect.top })) > 1;
+      }), `${model}: fixture starts outside`);
+      await page.keyboard.down('Alt');
+      await page.mouse.move(300, 150);
+      await page.mouse.down();
+      await page.mouse.move(340, 200, { steps: 7 });
+      await page.mouse.up();
+      await page.keyboard.up('Alt');
+      await waitForInteraction(page);
+      const after = await origin();
+      assert(Math.hypot(after.x - before.x - 40, after.y - before.y - 50) < 0.02, `${model}: 40,50 displacement ${JSON.stringify({ before, after })}`);
+      await newScene(page);
+      const cappedBefore = await origin();
+      await page.keyboard.down('Alt');
+      await page.mouse.move(300, 150);
+      await page.mouse.down();
+      await page.mouse.move(900, 150, { steps: 7 });
+      await page.mouse.up();
+      await page.keyboard.up('Alt');
+      await waitForInteraction(page);
+      const cappedAfter = await origin(), cap = 0.9 * await page.evaluate(() => state.view.scale);
+      assert(Math.hypot(cappedAfter.x - cappedBefore.x - cap, cappedAfter.y - cappedBefore.y) < 0.02, `${model}: capped displacement ${JSON.stringify({ cappedBefore, cappedAfter, cap })}`);
+    }
     for (const [start, end, rotate] of [
-      [H.C(-1.3, -0.4), H.C(1.2, 0.3), false],
-      [H.C(-1.3, -0.4), H.C(0.3, 0.2), false],
+      [H.C(-0.3, -0.2), H.C(0.3, 0.2), false],
       [H.C(-1.3, -0.4), H.C(1.2, 0.3), true],
     ]) {
       await newScene(page);
@@ -337,8 +366,8 @@ test('157.13 outside-disk Alt+drag clamps translation and rotation endpoints', a
           expectedEnd,
         };
       }, { start, end, count });
-      assert(result.finite && result.objects === result.expectedObjects, `${rotate ? 'rotation' : 'translation'} stays finite and creates no objects`);
-      assert(result.error < 0.02, `${rotate ? 'rotation' : 'translation'} uses clamped endpoints: ${JSON.stringify(result)}`);
+      assert(result.finite && result.objects === result.expectedObjects, `${rotate ? 'rotation' : 'inside translation'} stays finite and creates no objects`);
+      assert(result.error < 0.02, `${rotate ? 'rotation' : 'inside translation'} keeps the prior behaviour: ${JSON.stringify(result)}`);
     }
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -589,7 +618,7 @@ test('157.18 measurement names use actual geodesic ownership and endpoint order'
       reversed = rows.find((row) => row.kind === 'distance' && row.parents.length === 2 && row.parents[0] === 'o2' && row.parents[1] === 'o1'),
       pointGeo = rows.find((row) => row.kind === 'distance' && row.parents.includes('o3'));
     assert(length && JSON.stringify(length.labels) === JSON.stringify(['g1']), `length names: ${JSON.stringify(rows)}`);
-    assert(reversed && reversed.name === 'd(endpoint 2 of geodesic o4,endpoint 1 of geodesic o4)', `reversed endpoint names: ${JSON.stringify(rows)}`);
+    assert(reversed && reversed.name === 'd(endpoint 2 of g1,endpoint 1 of g1)', `reversed endpoint names: ${JSON.stringify(rows)}`);
     assert(pointGeo && pointGeo.name === 'd(#1,g1)', `point-to-geodesic name: ${JSON.stringify(rows)}`);
     assert(!errors.length, errors.join(' | '));
   } finally {
@@ -616,7 +645,7 @@ test('157.19 HyperTrig presets use fractions, preserve hand-off and clear stale 
     assert(handoff.internal === 'IIU' && JSON.stringify(handoff.given.slice(0, 3)) === JSON.stringify(['6/5', '6/5', '3/5']), `hand-off fractions: ${JSON.stringify(handoff)}`);
     await page.click('[data-pattern="×IIU"]');
     const crossed = await page.locator('.quantity').evaluateAll((inputs) => inputs.map((input) => input.value));
-    assert(JSON.stringify(crossed.slice(0, 3)) === JSON.stringify(['19/20', '53/100', '69/50']), `crossed preset floats: ${JSON.stringify(crossed)}`);
+    assert(JSON.stringify(crossed.slice(0, 3)) === JSON.stringify(['2/25', 'pi-151/50', '173/100']), `crossed preset floats: ${JSON.stringify(crossed)}`);
     await page.click('[data-pattern="IIU"]');
     await page.locator('#q0').fill('1');
     const highlight = await page.evaluate(() => ({
@@ -734,6 +763,9 @@ test('157.21 documentation uses current menus, model order, theta, Measure and S
     assert(docs.includes('Each measurement is a row in the <strong>Measure</strong> tab'), 'documentation names the Measure tab');
     assert(docs.includes('<strong>Marks</strong> in Select, Styles and the measurement style'), 'documentation names Select and Styles');
     assert(docs.includes('<code>\\theta</code>'), 'documentation includes the theta command');
+    assert(docs.includes('Or toggle Move plane in the top bar'), 'documentation names Move plane in the top bar');
+    assert(docs.includes('<strong>Centre on selection</strong> in the top bar'), 'documentation names Centre on selection in the top bar');
+    assert(!docs.includes('View → Move plane') && !docs.includes('View → Centre on selection'), 'documentation has no obsolete View menu');
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

@@ -141,7 +141,8 @@ function beginPlaneDrag(ev) {
   lastPointer = p;
   stopCentreAnimation();
   const baseMotion = sceneMotion(),
-    startScreenRaw = clampPlaneGesturePoint(rawFromScreen(p));
+    rawStart = rawFromScreen(p),
+    startScreenRaw = clampPlaneGesturePoint(rawStart);
   autoFit = false;
   drag = {
     kind: 'recentre',
@@ -153,6 +154,8 @@ function beginPlaneDrag(ev) {
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
+    outsideTranslation:
+      !ev.shiftKey && ['disk', 'klein'].includes(state.view.model) && H.abs(rawStart) > 1,
   };
   $('canvas').setPointerCapture(ev.pointerId);
   syncMovePlaneButton();
@@ -344,9 +347,25 @@ function moveDrag(ev) {
     const q = clampPlaneGesturePoint(rawFromScreen(p)),
       q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
-    const motion = drag.rotate
-      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
-      : diskTranslation(q0, q);
+    let motion;
+    if (drag.outsideTranslation) {
+      const scale = state.view.scale,
+        dx = p.x - drag.start.x,
+        dy = p.y - drag.start.y,
+        length = Math.hypot(dx, dy),
+        cap = Math.min(length, 0.9 * scale),
+        target = length
+          ? state.view.model === 'klein'
+            ? H.fromKlein(H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale)))
+            : H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale))
+          : H.C();
+      // An outside press has no meaningful grabbed disk point. Move the centre by the
+      // pointer's own displacement instead of amplifying a near-boundary clamp.
+      motion = diskTranslation(H.C(), target);
+    } else
+      motion = drag.rotate
+        ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
+        : diskTranslation(q0, q);
     state.view.motion = ISO.compose(motion, drag.baseMotion);
     renderCache.clear();
     schedule();

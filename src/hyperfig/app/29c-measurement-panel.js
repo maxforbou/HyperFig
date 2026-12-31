@@ -91,7 +91,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
+  return o?.label
+    ? plainLabelText(o.label)
+    : o?.type === 'geodesic'
+      ? measureLabelOf(o.id)
+      : o
+        ? isoObjectName(o)
+        : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
