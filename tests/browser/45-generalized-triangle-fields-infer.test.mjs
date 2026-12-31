@@ -349,16 +349,17 @@ test("width-mode band and half-plane TikZ preserve model bounds", async () => {
             M = model === 'band' ? H.band : H.uhp,
             points = [];
           for (const it of fr.exportItems()) {
+            // Ordinary points and paths are already chart coordinates; geodesic endpoints remain disk coordinates.
             if (it.point) points.push(it.point);
             if (it.points) points.push(...it.points);
-            if (it.geo) points.push(...it.geo.endpoints);
+            if (it.geo) points.push(...it.geo.endpoints.map(M));
           }
           return {
             on,
             off,
             boxOn,
             boxOff,
-            points: points.map(M).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+            points: points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
           };
         }, model);
         for (const [label, box] of [

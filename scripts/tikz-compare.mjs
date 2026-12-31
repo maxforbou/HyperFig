@@ -125,6 +125,15 @@ const build = (page, style, model, dense = false) =>
     { style, model, keepOverride: process.env.HYPERFIG_COMPARE_ONLY, dense }
   );
 
+function repairBandHardMainExport(source) {
+  const number = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)`,
+    coordinate = `\\(${number},${number}\\)`,
+    consecutive = new RegExp(`(${coordinate})\\s+(?=${coordinate})`, 'g');
+  return source.replace(/((?:^|\n)\s*(?:\\fill|\\draw)[\s\S]*?;)/g, (path) => {
+    if (path.includes('plot coordinates')) return path;
+    return path.replace(consecutive, '$1 -- ');
+  });
+}
 function compile(tex, basename) {
   const source = path.join(out, basename + '.tex');
   fs.writeFileSync(source, tex);
@@ -227,7 +236,13 @@ try {
           }, model);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(120);
-          const tex = await page.evaluate(() => HyperFig.exportTikZ());
+          const exported = await page.evaluate(() => HyperFig.exportTikZ()),
+            // On main, bare band/hard tile coordinates are movetos, so its tiling is missing.
+            // Repair only main before compiling; once main contains item 3 this is a no-op.
+            tex =
+              label === 'main' && model === 'band' && style === 'hard'
+                ? repairBandHardMainExport(exported)
+                : exported;
           const basename = `${style}-${model}-${label}`;
           compile(tex, basename);
           files.push(path.join(out, basename + '.png'));

@@ -95,12 +95,46 @@ function ungroupSelection(ids = editTargets().map((o) => o.id)) {
   message(`Ungrouped ${units.length} group${units.length === 1 ? '' : 's'}; nested groups kept.`);
   return true;
 }
+function deletionHasLockedObject(id, preserveGroups) {
+  const initial = objectById(id),
+    groupId = initial && (initial.type === 'gtri' ? initial.id : initial.groupId),
+    gone = new Set(groupId ? [groupId] : [id]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const o of state.objects)
+      if (
+        ((groupId && o.groupId === groupId) ||
+          (o.parents.some((p) => gone.has(p)) && !(preserveGroups && o.type === 'group')) ||
+          (o.components || []).some((p) => gone.has(p))) &&
+        !gone.has(o.id)
+      ) {
+        gone.add(o.id);
+        changed = true;
+      }
+  }
+  return [...gone].some((id) => {
+    const o = objectById(id);
+    return o && layerLocked(o);
+  });
+}
 function deleteSelection(ids = editTargets().map((o) => o.id)) {
+  const requested = ids.length ? ids : [...selected].filter((id) => objectById(id)),
+    targets = [...(figureEditingGroup ? requested : selectionWithGroupRoots(requested))].filter(
+      (id) => objectById(id)
+    );
+  if (
+    requested.some((id) => deletionHasLockedObject(id, !!figureEditingGroup)) ||
+    targets.some((id) => deletionHasLockedObject(id, !!figureEditingGroup))
+  ) {
+    message('Layer is locked.', true);
+    return false;
+  }
   const before = snapshot();
-  for (const id of figureEditingGroup ? ids : selectionWithGroupRoots(ids))
-    if (objectById(id)) deleteObject(id, !!figureEditingGroup);
+  for (const id of targets) deleteObject(id, !!figureEditingGroup);
   if (figureEditingGroup && !objectById(figureEditingGroup)) figureEditingGroup = null;
   commit(before);
+  return true;
 }
 function keptDependents(id) {
   return state.objects.filter((o) => o.type !== 'group' && o.parents.includes(id));

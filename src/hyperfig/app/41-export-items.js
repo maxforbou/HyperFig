@@ -1,3 +1,6 @@
+function tilingParameterText(value) {
+  return value && value.k ? H.pretty(value) : String(value);
+}
 const EXPORT_QUANTITY_KEYS = [
   'x',
   'y',
@@ -103,7 +106,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: `tile ${i + 1} of {${o.p},${o.q}} tessellation (${o.id})`,
+          comment: `tile ${i + 1} of {${tilingParameterText(o.p)},${tilingParameterText(o.q)}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
@@ -159,7 +162,11 @@ function exportItems(forSvg = false) {
         for (const branch of samplesFor(r))
           items.push(
             state.view.model === 'halfplane'
-              ? circularExportItem(base, branch, state.view.model)
+              ? circularExportItem(
+                  { ...base, sourceKind: r.kind, geo: r.geo },
+                  branch,
+                  state.view.model
+                )
               : { ...base, kind: 'path', points: branch.map(chartPoint) }
           );
       if (o.label && r.kind !== 'measure' && r.kind !== 'tessellation')
@@ -533,7 +540,13 @@ function annotationItems(o, model, tex) {
 }
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
 function texMeasurementName(kind, labels) {
-  const L = (labels || []).map((x) => x);
+  const L = (labels || []).map((x) =>
+    String(x)
+      .replaceAll('α', '\\alpha')
+      .replaceAll('β', '\\beta')
+      .replaceAll('γ', '\\gamma')
+      .replaceAll('π', '\\pi ')
+  );
   if (kind === 'angle')
     return L.length >= 3 ? `\\angle(${L[1]};${L[0]},${L[2]})` : `\\angle(${L[0]},${L[1]})`;
   const nm = measurementName(kind, L);

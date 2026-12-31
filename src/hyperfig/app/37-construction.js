@@ -691,7 +691,7 @@ function constructionClick(ev) {
         break;
       }
       case 'label': {
-        id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
+        id = hoverCandidate || targetId(ev) || pickAtScreenPoint(pointerPos(ev));
         o = objectById(id);
         if (!o) {
           message('Choose an object to label.', true);
@@ -705,8 +705,8 @@ function constructionClick(ev) {
       case 'delete': {
         id = targetId(ev);
         if ((o = objectById(id))) {
-          deleteSelection(selectionUnits([id]));
-          message('Deleted. Choose another object or change tools.');
+          if (deleteSelection(selectionUnits([id])))
+            message('Deleted. Choose another object or change tools.');
         } else message('Choose an object to delete.', true);
         break;
       }

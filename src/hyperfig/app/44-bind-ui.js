@@ -338,11 +338,14 @@ function bindFileExport() {
 
 function bindPanels() {
   $('sceneName').addEventListener('input', (e) => {
-    state.name = e.target.value.trim() || 'Untitled';
-    if (state.name !== e.target.value) e.target.value = state.name;
+    state.name = e.target.value || 'Untitled';
     syncHeader();
   });
-  $('sceneName').addEventListener('blur', () => syncHeader());
+  $('sceneName').addEventListener('blur', (e) => {
+    state.name = e.target.value.trim() || 'Untitled';
+    e.target.value = state.name;
+    syncHeader();
+  });
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';

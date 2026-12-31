@@ -170,8 +170,14 @@ const ISO = (() => {
       trace = M[0][0] + M[1][1];
     const absTrace = Math.abs(trace),
       traceEps = 4 * Number.EPSILON * Math.max(1, absTrace);
+    const exactIdentity =
+      Math.abs(M[0][0] - 1) < 1e-12 &&
+      Math.abs(M[0][1]) < 1e-12 &&
+      Math.abs(M[1][0]) < 1e-12 &&
+      Math.abs(M[1][1] - 1) < 1e-12;
     let kind;
-    if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
+    if (exactIdentity) kind = 'identity';
+    else if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
     else
       kind =
         same(t, identity()) || absTrace < 2 - traceEps

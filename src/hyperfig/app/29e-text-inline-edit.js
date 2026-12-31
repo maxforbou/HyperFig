@@ -6,7 +6,8 @@ function editObject(o, fn) {
 function resetLabelPositions(ids) {
   const before = snapshot();
   for (const o of ids.map(objectById).filter(Boolean)) {
-    const previous = o.labelPlacement || automaticMeasurementLabelHistory.get(o);
+    const previous =
+      o.labelPlacement || o.automaticLabelPlacement || automaticMeasurementLabelHistory.get(o);
     delete o.labelPosition;
     delete o.labelOffset;
     delete o.labelPlacement;
@@ -18,6 +19,7 @@ function resetLabelPositions(ids) {
           continue;
         }
         delete o.labelPlacement;
+        delete o.automaticLabelPlacement;
         automaticMeasurementLabelHistory.delete(o);
       }
       o.labelPlacementPending = true;

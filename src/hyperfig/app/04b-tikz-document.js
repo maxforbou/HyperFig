@@ -429,19 +429,37 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     const map = (x, y) => M(fromScreen({ x, y })),
       a = map(box.x0, box.y0),
       b = map(box.x1, box.y1);
-    x0 = Math.min(a.x, b.x);
+    x0 = model === 'band' && boundary ? -2 : Math.min(a.x, b.x);
     y0 = Math.min(a.y, b.y);
-    x1 = Math.max(a.x, b.x);
+    x1 = model === 'band' && boundary ? 2 : Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
+    const finiteHorizontal = model === 'halfplane' ? halfplaneFiniteHorizontalBounds() : null,
+      finiteHeight = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
     for (const it of exportItems()) {
-      const points = [];
-      if (it.point) points.push(it.point);
-      if (it.labelBounds) points.push(...it.labelBounds);
-      if (it.points) points.push(...it.points);
-      if (it.geo) points.push(...it.geo.endpoints);
-      for (const z of points) {
-        const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
+      const idealGeodesic =
+          (it.kind === 'geodesic' || it.sourceKind === 'geodesic') &&
+          it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9),
+        points = [];
+      // Export paths are already chart coordinates in the plane models; GTRI label boxes and
+      // geodesic endpoints are still disk coordinates and need the same chart map as TikZ.
+      if (it.point) points.push({ z: it.point, chart: true });
+      if (it.labelBounds) points.push(...it.labelBounds.map((z) => ({ z, chart: false })));
+      if (it.points) points.push(...it.points.map((z) => ({ z, chart: true })));
+      if (it.geo) points.push(...it.geo.endpoints.map((z) => ({ z, chart: false })));
+      for (const { z, chart } of points) {
+        const p =
+          it.chartPoints || (chart && ['halfplane', 'band'].includes(model))
+            ? z
+            : it.orbital && model === 'klein' && H.abs(z) > 1
+              ? z
+              : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        if (
+          idealGeodesic &&
+          (p.y > finiteHeight ||
+            (finiteHorizontal && (p.x < finiteHorizontal.min || p.x > finiteHorizontal.max)))
+        )
+          continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
         x1 = Math.max(x1, p.x);
@@ -602,6 +620,19 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
         '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1, 9) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
+    if (model === 'halfplane')
+      picture = picture.replace(
+        /\(-2,0\)(\s*)-- \(2,0\)/,
+        `(${tikzNumber(box.x0)},0)$1-- (${tikzNumber(box.x1)},0)`
+      );
+    if (model === 'band')
+      for (const y of [-Math.PI / 2, Math.PI / 2]) {
+        const yText = tikzNumber(y);
+        picture = picture.replace(
+          new RegExp(`\\(-5,${yText}\\)(\\s*)-- \\(5,${yText}\\)`),
+          `(${tikzNumber(box.x0)},${yText})$1-- (${tikzNumber(box.x1)},${yText})`
+        );
+      }
     if (hasOrbitalRing) {
       const requestedWidth = `(${width})`,
         lowerMargin = boundary ? '1mm' : margin,

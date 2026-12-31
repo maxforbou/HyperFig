@@ -152,8 +152,7 @@ function isometryCreatorProps(validate = true) {
       first = objectById(c.refs[0]);
     props.parents = [axis];
     props.distance = H.parseExpr(c.param);
-    if (first?.type === 'point') {
-      if (c.refs.length < 2) throw Error('Choose Q on the axis');
+    if (first?.type === 'point' && c.refs.length >= 2 && !c.useTyped) {
       props.parents = [axis, ...c.refs];
       props.distance = H.Num(
         signedAxisDistance(
@@ -306,6 +305,27 @@ function isometryCreatorClick(ev) {
         );
       c.refs.push(id);
     }
+    c.useTyped = false;
+    if (c.mode === 'rotate' && c.refs.length >= 3)
+      c.param = expressionText(
+        H.Num(
+          rotationAngleFromPoints(
+            resolve(c.refs[0]).point,
+            resolve(c.refs[1]).point,
+            resolve(c.refs[2]).point
+          )
+        )
+      );
+    else if (['translate', 'glide'].includes(c.mode) && c.refs.length >= 2)
+      c.param = expressionText(
+        H.Num(
+          signedAxisDistance(
+            H.geodesicFromPoints(resolve(c.refs[0]).point, resolve(c.refs[1]).point),
+            resolve(c.refs[0]).point,
+            resolve(c.refs[1]).point
+          )
+        )
+      );
     // A complete reference set is only a candidate. Let the user review the
     // generated name and units before committing through the advertised Save.
     refreshIsometryCreatorUI();
@@ -315,6 +335,19 @@ function isometryCreatorClick(ev) {
     message(e.message, true);
   }
   schedule();
+}
+function isometryCreatorPrompt(c) {
+  const meta = ISO_CREATOR_META[c.mode],
+    at = Math.min(c.refs.length, meta.steps.length - 1);
+  if (['translate', 'glide'].includes(c.mode) && c.refs.length >= 2) {
+    const names = c.refs.map((id) => objectById(id)?.label || id);
+    return c.useTyped
+      ? `Using typed signed distance ${c.param}; axis through the two points.`
+      : `Using d(${names[0]},${names[1]}) = ${c.param} through the two axis points.`;
+  }
+  if (c.mode === 'rotate' && c.refs.length >= 3)
+    return c.useTyped ? `Using typed angle ${c.param}.` : `Using the three-point angle ${c.param}.`;
+  return meta.steps[at];
 }
 function refreshIsometryCreatorUI() {
   const c = isoCreator;
@@ -338,7 +371,7 @@ function refreshIsometryCreatorUI() {
   }
   const meta = ISO_CREATOR_META[c.mode],
     at = Math.min(c.refs.length, meta.steps.length - 1);
-  $('isoCreatorPrompt').textContent = meta.steps[at];
+  $('isoCreatorPrompt').textContent = isometryCreatorPrompt(c);
   const dots = $('isoCreatorDots');
   dots.replaceChildren();
   for (let i = 0; i < meta.steps.length; i++) {
@@ -376,6 +409,7 @@ function refreshIsometryCreatorUI() {
         (v) => {
           c.param = v;
           c.useTyped = true;
+          toolInstruction(isometryCreatorPrompt(c));
         },
         90
       )
@@ -455,7 +489,7 @@ function refreshIsometryCreatorUI() {
     cb.onchange = () => (c.reflected = cb.checked);
     addLabel('conjugated', cb);
   }
-  toolInstruction(c.error || meta.steps[at], !!c.error);
+  toolInstruction(c.error || isometryCreatorPrompt(c), !!c.error);
   $('isoCreatorBack').disabled = !c.refs.length && !c.components.length;
   $('isoCreatorSave').disabled = !isometryCreatorReady();
   $('isoCreatorSave').textContent =

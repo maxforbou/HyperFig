@@ -7580,15 +7580,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
     return f.inv(C(x, 0));
   }
   function tangentAt(g, p, toward) {
+    let t;
     if (g.diameter) {
-      const t = unit(g.endpoints[1]);
-      if (!toward) return t;
-      const v = sub(toward, p);
-      return scale(t, dot(t, v) >= 0 ? 1 : -1);
+      t = unit(g.endpoints[1]);
+      if (toward) t = scale(t, dot(t, sub(toward, p)) >= 0 ? 1 : -1);
+    } else {
+      const centre =
+        Math.abs(cross(g.c, p)) < 1e-7
+          ? {
+              x: Math.abs(g.c.x) < 1e-7 ? 0 : g.c.x,
+              y: Math.abs(g.c.y) < 1e-7 ? 0 : g.c.y,
+            }
+          : g.c;
+      t = unit(perp(sub(p, centre)));
     }
-    let t = unit(perp(sub(p, g.c)));
     if (toward && dot(t, sub(toward, p)) < 0) t = neg(t);
-    return t;
+    // Near-straight carriers lose a few ulps in this subtraction. Do not let
+    // that off-axis noise turn a drawing-precision right angle into a round arc.
+    return { x: Math.abs(t.x) < 1e-8 ? 0 : t.x, y: Math.abs(t.y) < 1e-8 ? 0 : t.y };
   }
   function pointToGeodesic(p, g) {
     const f = canonical(g),
@@ -7600,7 +7609,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GTRI;
       const q = 1 + s;
       t = (2 * x) / (q + Math.sqrt(Math.max(0, q * q - 4 * x * x)));
     }
-    const foot = f.inv(C(t, 0));
+    let foot = f.inv(C(t, 0));
+    // When the point and carrier centre are collinear with the origin, the
+    // projection is radial. Keep numerical noise from moving it off that line.
+    if (!g.diameter && abs(p) > 1e-12 && Math.abs(cross(g.c, p)) < 1e-7) {
+      const u = unit(p);
+      foot = scale(u, dot(u, foot));
+    }
     return { distance: dist(z, C(t, 0)), foot };
   }
   // Smallest distance in the disk from a point to a closed geodesic segment.
@@ -9365,7 +9380,13 @@ function tikzCoordinates(points) {
 function tikzTilingSide(s, move = true) {
   const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
   if (s.kind === 'tileSamples')
-    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' ');
+    return (
+      (move ? point(s.points[0]) : '') +
+      s.points
+        .slice(1)
+        .map((p) => ` -- ${point(p)}`)
+        .join('')
+    );
   if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
     (move ? `${point(s.a)} ` : '') +
@@ -9581,8 +9602,17 @@ function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
           : b;
     branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
   }
+  const heightCap =
+    typeof state !== 'undefined' &&
+    state.view.model === 'halfplane' &&
+    it.kind === 'geodesic' &&
+    it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   for (const branch of branches) {
-    const points = branch.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+    const points = branch
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p)),
       side = H.circularArcFromPoints(points),
       path =
         side && Number.isFinite(side.radius) && Math.abs(side.radius) < 50
@@ -10030,19 +10060,37 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     const map = (x, y) => M(fromScreen({ x, y })),
       a = map(box.x0, box.y0),
       b = map(box.x1, box.y1);
-    x0 = Math.min(a.x, b.x);
+    x0 = model === 'band' && boundary ? -2 : Math.min(a.x, b.x);
     y0 = Math.min(a.y, b.y);
-    x1 = Math.max(a.x, b.x);
+    x1 = model === 'band' && boundary ? 2 : Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
+    const finiteHorizontal = model === 'halfplane' ? halfplaneFiniteHorizontalBounds() : null,
+      finiteHeight = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
     for (const it of exportItems()) {
-      const points = [];
-      if (it.point) points.push(it.point);
-      if (it.labelBounds) points.push(...it.labelBounds);
-      if (it.points) points.push(...it.points);
-      if (it.geo) points.push(...it.geo.endpoints);
-      for (const z of points) {
-        const p = it.chartPoints ? z : it.orbital && model === 'klein' && H.abs(z) > 1 ? z : M(z);
+      const idealGeodesic =
+          (it.kind === 'geodesic' || it.sourceKind === 'geodesic') &&
+          it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9),
+        points = [];
+      // Export paths are already chart coordinates in the plane models; GTRI label boxes and
+      // geodesic endpoints are still disk coordinates and need the same chart map as TikZ.
+      if (it.point) points.push({ z: it.point, chart: true });
+      if (it.labelBounds) points.push(...it.labelBounds.map((z) => ({ z, chart: false })));
+      if (it.points) points.push(...it.points.map((z) => ({ z, chart: true })));
+      if (it.geo) points.push(...it.geo.endpoints.map((z) => ({ z, chart: false })));
+      for (const { z, chart } of points) {
+        const p =
+          it.chartPoints || (chart && ['halfplane', 'band'].includes(model))
+            ? z
+            : it.orbital && model === 'klein' && H.abs(z) > 1
+              ? z
+              : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        if (
+          idealGeodesic &&
+          (p.y > finiteHeight ||
+            (finiteHorizontal && (p.x < finiteHorizontal.min || p.x > finiteHorizontal.max)))
+        )
+          continue;
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
         x1 = Math.max(x1, p.x);
@@ -10203,6 +10251,19 @@ function tikzExportSources(items, model = 'disk', preset = 'paper', options = {}
         '\\pgfmathsetmacro{\\hypBoxYb}{(' + tikzNumber(box.y1, 9) + ')*\\hypWidthScale}',
       ].join('\n') + '\n';
     picture = metrics + picture.replace('scale=3,', 'scale=\\hypWidthScale,');
+    if (model === 'halfplane')
+      picture = picture.replace(
+        /\(-2,0\)(\s*)-- \(2,0\)/,
+        `(${tikzNumber(box.x0)},0)$1-- (${tikzNumber(box.x1)},0)`
+      );
+    if (model === 'band')
+      for (const y of [-Math.PI / 2, Math.PI / 2]) {
+        const yText = tikzNumber(y);
+        picture = picture.replace(
+          new RegExp(`\\(-5,${yText}\\)(\\s*)-- \\(5,${yText}\\)`),
+          `(${tikzNumber(box.x0)},${yText})$1-- (${tikzNumber(box.x1)},${yText})`
+        );
+      }
     if (hasOrbitalRing) {
       const requestedWidth = `(${width})`,
         lowerMargin = boundary ? '1mm' : margin,
@@ -11389,7 +11450,10 @@ function labelItem(o, r, model, M, screen) {
     annotation: true,
     label: true,
     model,
-    point: { x: base.x + Math.cos(off.angle), y: base.y + Math.sin(off.angle) },
+    point: {
+      x: base.x + off.dist * Math.cos(off.angle),
+      y: base.y + off.dist * Math.sin(off.angle),
+    },
     angle: off.angle,
     dist: off.dist,
     tex: texLabelTikz(o.label),
@@ -11631,8 +11695,14 @@ const ISO = (() => {
       trace = M[0][0] + M[1][1];
     const absTrace = Math.abs(trace),
       traceEps = 4 * Number.EPSILON * Math.max(1, absTrace);
+    const exactIdentity =
+      Math.abs(M[0][0] - 1) < 1e-12 &&
+      Math.abs(M[0][1]) < 1e-12 &&
+      Math.abs(M[1][0]) < 1e-12 &&
+      Math.abs(M[1][1] - 1) < 1e-12;
     let kind;
-    if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
+    if (exactIdentity) kind = 'identity';
+    else if (t.reflection) kind = same(power(t, 2), identity()) ? 'reflection' : 'glide';
     else
       kind =
         same(t, identity()) || absTrace < 2 - traceEps
@@ -16329,7 +16399,7 @@ HINTS.coordinateGrid =
 HINTS.newIsometry =
   'Build and save a reflection, rotation, translation, glide, parabolic map, pair map, composition, inverse or matrix.';
 HINTS.select =
-  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle View → Move plane. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
+  'Click or drag a selection rectangle. Alt+drag empty space moves the plane; Alt+Shift+drag rotates. Or toggle Move plane in the top bar. Space+drag/middle-drag pans; Ctrl+wheel zooms.';
 HINTS.applyIsometry =
   'Choose a saved isometry, then Copy linked images or Move free objects. With no selection, click objects one by one.';
 function clonePreset(name) {
@@ -19644,8 +19714,7 @@ function isometryCreatorProps(validate = true) {
       first = objectById(c.refs[0]);
     props.parents = [axis];
     props.distance = H.parseExpr(c.param);
-    if (first?.type === 'point') {
-      if (c.refs.length < 2) throw Error('Choose Q on the axis');
+    if (first?.type === 'point' && c.refs.length >= 2 && !c.useTyped) {
       props.parents = [axis, ...c.refs];
       props.distance = H.Num(
         signedAxisDistance(
@@ -19798,6 +19867,27 @@ function isometryCreatorClick(ev) {
         );
       c.refs.push(id);
     }
+    c.useTyped = false;
+    if (c.mode === 'rotate' && c.refs.length >= 3)
+      c.param = expressionText(
+        H.Num(
+          rotationAngleFromPoints(
+            resolve(c.refs[0]).point,
+            resolve(c.refs[1]).point,
+            resolve(c.refs[2]).point
+          )
+        )
+      );
+    else if (['translate', 'glide'].includes(c.mode) && c.refs.length >= 2)
+      c.param = expressionText(
+        H.Num(
+          signedAxisDistance(
+            H.geodesicFromPoints(resolve(c.refs[0]).point, resolve(c.refs[1]).point),
+            resolve(c.refs[0]).point,
+            resolve(c.refs[1]).point
+          )
+        )
+      );
     // A complete reference set is only a candidate. Let the user review the
     // generated name and units before committing through the advertised Save.
     refreshIsometryCreatorUI();
@@ -19807,6 +19897,19 @@ function isometryCreatorClick(ev) {
     message(e.message, true);
   }
   schedule();
+}
+function isometryCreatorPrompt(c) {
+  const meta = ISO_CREATOR_META[c.mode],
+    at = Math.min(c.refs.length, meta.steps.length - 1);
+  if (['translate', 'glide'].includes(c.mode) && c.refs.length >= 2) {
+    const names = c.refs.map((id) => objectById(id)?.label || id);
+    return c.useTyped
+      ? `Using typed signed distance ${c.param}; axis through the two points.`
+      : `Using d(${names[0]},${names[1]}) = ${c.param} through the two axis points.`;
+  }
+  if (c.mode === 'rotate' && c.refs.length >= 3)
+    return c.useTyped ? `Using typed angle ${c.param}.` : `Using the three-point angle ${c.param}.`;
+  return meta.steps[at];
 }
 function refreshIsometryCreatorUI() {
   const c = isoCreator;
@@ -19830,7 +19933,7 @@ function refreshIsometryCreatorUI() {
   }
   const meta = ISO_CREATOR_META[c.mode],
     at = Math.min(c.refs.length, meta.steps.length - 1);
-  $('isoCreatorPrompt').textContent = meta.steps[at];
+  $('isoCreatorPrompt').textContent = isometryCreatorPrompt(c);
   const dots = $('isoCreatorDots');
   dots.replaceChildren();
   for (let i = 0; i < meta.steps.length; i++) {
@@ -19868,6 +19971,7 @@ function refreshIsometryCreatorUI() {
         (v) => {
           c.param = v;
           c.useTyped = true;
+          toolInstruction(isometryCreatorPrompt(c));
         },
         90
       )
@@ -19947,7 +20051,7 @@ function refreshIsometryCreatorUI() {
     cb.onchange = () => (c.reflected = cb.checked);
     addLabel('conjugated', cb);
   }
-  toolInstruction(c.error || meta.steps[at], !!c.error);
+  toolInstruction(c.error || isometryCreatorPrompt(c), !!c.error);
   $('isoCreatorBack').disabled = !c.refs.length && !c.components.length;
   $('isoCreatorSave').disabled = !isometryCreatorReady();
   $('isoCreatorSave').textContent =
@@ -22841,12 +22945,92 @@ function centreOnCursor() {
   centreOnPoint(z, true, 'Centred on the cursor.');
   return true;
 }
+function halfplaneFiniteAnchors() {
+  const anchors = [];
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    const candidates = [
+      r.point,
+      ...(r.points || []),
+      ...(r.geo?.endpoints || []),
+      r.circle?.center,
+      ...(r.feet || []),
+    ];
+    for (const z of candidates) {
+      if (!z || H.abs(z) >= 1 - 1e-9) continue;
+      const p = H.uhp(z);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) anchors.push(p);
+    }
+  }
+  return anchors;
+}
+function halfplaneFiniteHeightCap() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    span = anchors.length ? Math.max(...xs) - Math.min(...xs) : 1,
+    height = anchors.length ? Math.max(...anchors.map((p) => p.y)) : 1;
+  return Math.max(3, 4 * height, 2 * Math.max(1, span));
+}
+function halfplaneFiniteHorizontalBounds() {
+  const anchors = halfplaneFiniteAnchors(),
+    xs = anchors.map((p) => p.x),
+    margin = Math.max(2, anchors.length ? Math.max(...xs) - Math.min(...xs) : 1);
+  return {
+    min: anchors.length ? Math.min(...xs) - margin : -2,
+    max: anchors.length ? Math.max(...xs) + margin : 2,
+  };
+}
+function fitHalfplaneWithIdeal(w, h) {
+  const points = [],
+    anchors = halfplaneFiniteAnchors(),
+    heightCap = halfplaneFiniteHeightCap();
+  for (const o of state.objects) {
+    if (!o.visible || !layerOK(o)) continue;
+    const r = worldResult(resolve(o.id));
+    if (!r || r.kind === 'error') continue;
+    for (const branch of samplesFor(r))
+      for (const z of branch) {
+        if (H.abs(z) < 1 - 1e-9) {
+          const p = H.uhp(z);
+          if (Number.isFinite(p.x) && Number.isFinite(p.y) && p.y > 1e-3) points.push(p);
+        }
+      }
+  }
+  points.push(...anchors);
+  if (points.some((p) => p.y > heightCap))
+    for (let i = points.length - 1; i >= 0; i--) if (points[i].y > heightCap) points.splice(i, 1);
+  if (!points.length) points.push(...anchors);
+  let xmin = -2,
+    xmax = 2,
+    ymin = 0,
+    ymax = 3;
+  if (points.length) {
+    xmin = Math.min(...points.map((p) => p.x));
+    xmax = Math.max(...points.map((p) => p.x));
+    ymin = Math.min(0, ...points.map((p) => p.y));
+    ymax = Math.max(...points.map((p) => p.y));
+  }
+  const cx = (xmin + xmax) / 2,
+    cy = (ymin + ymax) / 2,
+    spanX = Math.max(xmax - xmin, 1),
+    spanY = Math.max(ymax - ymin, 1);
+  state.view.cx = cx;
+  state.view.cy = cy;
+  state.view.scale = Math.min(w / spanX, h / spanY) * 0.78;
+  fittedView = { ...state.view };
+  syncRecentre();
+  schedule();
+  return true;
+}
 function fitView() {
   const { w, h } = size();
   if (w < 2 || h < 2) return false;
   autoFit = true;
   if (state.view.model === 'band') {
-    const points = [];
+    const points = [],
+      lonePoints = [];
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -22856,7 +23040,13 @@ function fitView() {
           const p = H.band(z);
           if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) points.push(p);
         }
+      if (r.point && H.abs(r.point) < 1 - 1e-9) {
+        const p = H.band(r.point);
+        if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) lonePoints.push(p);
+      }
     }
+    if (!points.length) points.push({ x: -2, y: 0 }, { x: 2, y: 0 });
+    points.push(...lonePoints);
     let xmin = -2,
       xmax = 2,
       ymin = -Math.PI / 2,
@@ -22864,8 +23054,8 @@ function fitView() {
     if (points.length) {
       xmin = Math.min(...points.map((p) => p.x));
       xmax = Math.max(...points.map((p) => p.x));
-      ymin = Math.min(...points.map((p) => p.y));
-      ymax = Math.max(...points.map((p) => p.y));
+      ymin = Math.min(ymin, ...points.map((p) => p.y));
+      ymax = Math.max(ymax, ...points.map((p) => p.y));
     }
     state.view.cx = (xmin + xmax) / 2;
     state.view.cy = (ymin + ymax) / 2;
@@ -22875,6 +23065,12 @@ function fitView() {
     state.view.cy = 0;
     state.view.scale = Math.min(w, h) * 0.43;
   } else {
+    const hasIdealGeodesic = state.objects.some((o) => {
+      if (!o.visible || !layerOK(o)) return false;
+      const r = worldResult(resolve(o.id));
+      return r?.kind === 'geodesic' && [r.from, r.to].some((z) => z && H.abs(z) >= 1 - 1e-9);
+    });
+    if (hasIdealGeodesic) return fitHalfplaneWithIdeal(w, h);
     const points = [];
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
@@ -22888,6 +23084,8 @@ function fitView() {
           }
         }
     }
+    if (!points.length) points.push({ x: -2, y: 0 }, { x: 2, y: 3 });
+    points.push(...halfplaneFiniteAnchors());
     let xmin = -2,
       xmax = 2,
       ymin = 0,
@@ -22895,7 +23093,7 @@ function fitView() {
     if (points.length) {
       xmin = Math.min(...points.map((p) => p.x));
       xmax = Math.max(...points.map((p) => p.x));
-      ymin = Math.max(1e-3, Math.min(...points.map((p) => p.y)));
+      ymin = Math.min(0, ...points.map((p) => p.y));
       ymax = Math.max(...points.map((p) => p.y));
     }
     const cx = (xmin + xmax) / 2,
@@ -23025,14 +23223,17 @@ function circularSideFromScreenSamples(points) {
 }
 function svgCircularSideD(side, move = true) {
   if (!side) return '';
-  const a = screenFromModel(side.a),
+  // Two rounded, nearly antipodal endpoints can make a closed arc drift by whole pixels.
+  const digits = side.closed ? 6 : 2,
+    number = (x) => x.toFixed(digits),
+    a = screenFromModel(side.a),
     b = screenFromModel(side.b),
-    prefix = move ? `M${a.x.toFixed(2)} ${a.y.toFixed(2)}` : '';
-  if (side.kind === 'tileLine') return `${prefix} L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+    prefix = move ? `M${number(a.x)} ${number(a.y)}` : '';
+  if (side.kind === 'tileLine') return `${prefix} L${number(b.x)} ${number(b.y)}`;
   const radius = side.radius * state.view.scale,
     sweep = side.delta > 0 ? 0 : 1,
     arc = (point, delta) =>
-      ` A${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+      ` A${number(radius)} ${number(radius)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${number(point.x)} ${number(point.y)}`;
   if (side.closed) {
     const mid = screenFromModel(side.mid);
     return prefix + arc(mid, side.delta / 2) + arc(b, side.delta / 2);
@@ -23547,6 +23748,7 @@ function svgStyle(o, theme = state.theme) {
 }
 let preserveRenderCache = false;
 let screenTileMetadata = new Map();
+const renderErrorReports = new Set();
 function render() {
   clearMeasurementGeometryCache();
   invalidateCanvasSize();
@@ -23603,150 +23805,164 @@ function render() {
     }
     const layerGroup = el('g', { 'clip-path': 'url(#modelClip)' }, scene);
     for (const o of objectsInDrawOrder()) {
-      const editHandle = figurePointEditActiveFor(o);
-      if ((!o.visible && !editHandle) || !layerOK(o)) continue;
-      const r = resolve(o.id);
-      if (!r || r.kind === 'error') {
-        if (r) message((o.label || o.id) + ': ' + r.error, true);
-        continue;
-      }
-      const clipping = clipDomainFor(o),
-        group = el('g', { 'data-id': o.id, class: 'object' }, layerGroup);
-      if (clipping) group.setAttribute('clip-path', 'url(#domainClip-' + o.id + ')');
-      if (r.kind === 'point') {
-        const p = toScreen(r.point),
-          paint = objectPaint(o);
-        if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
-          const handle = pointMark(o, p, o.ideal ? over : group);
-          if (editHandle) {
-            for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
-              node.setAttribute('data-edit-handle', o.id);
+      try {
+        const editHandle = figurePointEditActiveFor(o);
+        if ((!o.visible && !editHandle) || !layerOK(o)) continue;
+        const r = resolve(o.id);
+        if (!r || r.kind === 'error') {
+          if (r) message((o.label || o.id) + ': ' + r.error, true);
+          continue;
+        }
+        const clipping = clipDomainFor(o),
+          group = el('g', { 'data-id': o.id, class: 'object' }, layerGroup);
+        if (clipping) group.setAttribute('clip-path', 'url(#domainClip-' + o.id + ')');
+        if (r.kind === 'point') {
+          const p = toScreen(r.point),
+            paint = objectPaint(o);
+          if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+            const handle = pointMark(o, p, o.ideal ? over : group);
+            if (editHandle) {
+              for (const node of [handle, ...handle.querySelectorAll('[data-id]')])
+                node.setAttribute('data-edit-handle', o.id);
+              el(
+                'circle',
+                {
+                  cx: p.x,
+                  cy: p.y,
+                  r: 9,
+                  fill: 'transparent',
+                  class: 'handle',
+                  'data-edit-handle': o.id,
+                },
+                group
+              );
+            }
+          }
+          addLabel(o, group, r.point);
+        } else if (r.kind === 'rightAngleMarker') {
+          if (o.show) drawAnnotation(o, group, measureData(o));
+        } else if (r.kind === 'measure') {
+          if (o.show && r.data) drawAnnotation(o, group, r.data);
+        } else if (r.kind === 'text') {
+          if (r.text && r.text.trim()) drawTextObject(o, group, r);
+        }
+        if (r.kind === 'text' && r.missing) missingObjects.push(o.id);
+        else if (r.kind === 'commonPerp') {
+          if (r.geodesic) {
+            for (const branch of [
+              H.sampleGeodesic(r.geodesic),
+              H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24),
+            ])
+              drawPath(o, group, branch);
+            for (const p of r.feet) {
+              const s = toScreen(p);
+              el('circle', { cx: s.x, cy: s.y, r: 3, fill: styleColor(o.style) }, group);
+            }
+            addText(o, group, H.lerp(r.feet[0], r.feet[1], 0.5), 'd = ' + fmt(r.distance), true);
+          } else
+            addText(
+              o,
+              group,
+              H.C(),
+              '0 — no common perpendicular (' + (r.cause || r.kind) + ')',
+              true
+            );
+        } else if (r.kind === 'coordinateGrid') drawCoordinateGrid(o, group, r);
+        else if (r.kind === 'wrapped') {
+          for (const branch of samplesFor(r)) drawPath(o, group, branch);
+          if (r.showLength)
+            addText(
+              o,
+              group,
+              wrappedLengthLabelPoint(o, r),
+              (r.primitive ? 'primitive L = ' : 'L = ') + fmt(r.length),
+              true
+            );
+        } else if (r.kind === 'tessellation') {
+          const displayed = worldResult(r).tessellation.polygons,
+            fill = tilingFirstFill(o, state.theme, o.style || 'main'),
+            fills = [],
+            strokes = [],
+            rawPaths = [];
+          for (const poly of displayed) {
+            const d = tilingPathD(tilingSides(poly, state.view.model), true);
+            if (!d) continue;
+            fills.push(d);
+            strokes.push(d);
+            rawPaths.push(poly);
+          }
+          if (fill && fills.length)
             el(
-              'circle',
+              'path',
               {
-                cx: p.x,
-                cy: p.y,
-                r: 9,
-                fill: 'transparent',
-                class: 'handle',
-                'data-edit-handle': o.id,
+                d: fills.join(''),
+                'fill-rule': 'nonzero',
+                stroke: 'none',
+                fill: fill.color,
+                'fill-opacity': fill.opacity,
+                class: 'object tiling-tile',
+                'data-id': o.id,
+                'data-tiling-fill': 'first',
               },
               group
             );
-          }
-        }
-        addLabel(o, group, r.point);
-      } else if (r.kind === 'rightAngleMarker') {
-        if (o.show) drawAnnotation(o, group, measureData(o));
-      } else if (r.kind === 'measure') {
-        if (o.show && r.data) drawAnnotation(o, group, r.data);
-      } else if (r.kind === 'text') {
-        if (r.text && r.text.trim()) drawTextObject(o, group, r);
-      }
-      if (r.kind === 'text' && r.missing) missingObjects.push(o.id);
-      else if (r.kind === 'commonPerp') {
-        if (r.geodesic) {
-          for (const branch of [
-            H.sampleGeodesic(r.geodesic),
-            H.geodesicSegmentSamples(r.geodesic, r.feet[0], r.feet[1], 24),
-          ])
-            drawPath(o, group, branch);
-          for (const p of r.feet) {
-            const s = toScreen(p);
-            el('circle', { cx: s.x, cy: s.y, r: 3, fill: styleColor(o.style) }, group);
-          }
-          addText(o, group, H.lerp(r.feet[0], r.feet[1], 0.5), 'd = ' + fmt(r.distance), true);
-        } else
-          addText(
-            o,
-            group,
-            H.C(),
-            '0 — no common perpendicular (' + (r.cause || r.kind) + ')',
-            true
-          );
-      } else if (r.kind === 'coordinateGrid') drawCoordinateGrid(o, group, r);
-      else if (r.kind === 'wrapped') {
-        for (const branch of samplesFor(r)) drawPath(o, group, branch);
-        if (r.showLength)
-          addText(
-            o,
-            group,
-            wrappedLengthLabelPoint(o, r),
-            (r.primitive ? 'primitive L = ' : 'L = ') + fmt(r.length),
-            true
-          );
-      } else if (r.kind === 'tessellation') {
-        const displayed = worldResult(r).tessellation.polygons,
-          fill = tilingFirstFill(o, state.theme, o.style || 'main'),
-          fills = [],
-          strokes = [],
-          rawPaths = [];
-        for (const poly of displayed) {
-          const d = tilingPathD(tilingSides(poly, state.view.model), true);
-          if (!d) continue;
-          fills.push(d);
-          strokes.push(d);
-          rawPaths.push(poly);
-        }
-        if (fill && fills.length)
-          el(
-            'path',
-            {
-              d: fills.join(''),
-              'fill-rule': 'nonzero',
-              stroke: 'none',
-              fill: fill.color,
-              'fill-opacity': fill.opacity,
-              class: 'object tiling-tile',
-              'data-id': o.id,
-              'data-tiling-fill': 'first',
-            },
-            group
-          );
-        if (strokes.length)
-          el(
-            'path',
-            {
-              d: strokes.join(''),
-              ...svgStyle(o),
-              'fill-rule': 'nonzero',
-              class: 'object tiling-tile',
-              'data-id': o.id,
-              'data-tile-kind': 'regular',
-            },
-            group
-          );
-        screenPaths.set(o.id, rawPaths);
-        screenTileMetadata.set(
-          o.id,
-          rawPaths.map((_, index) => ({ kind: 'regular', index }))
-        );
-        for (const raw of displayed)
-          for (let i = 0; i < raw.length; i++)
-            curveDecorations(
-              o,
-              group,
-              H.geodesicSegmentSamples(
-                H.geodesicFromPoints(raw[i], raw[(i + 1) % raw.length]),
-                raw[i],
-                raw[(i + 1) % raw.length],
-                12
-              )
+          if (strokes.length)
+            el(
+              'path',
+              {
+                d: strokes.join(''),
+                ...svgStyle(o),
+                'fill-rule': 'nonzero',
+                class: 'object tiling-tile',
+                'data-id': o.id,
+                'data-tile-kind': 'regular',
+              },
+              group
             );
-      } else if (r.kind === 'domain') drawDomain(o, group, r);
-      else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r);
-      else if (state.view.model === 'klein' && r.kind === 'geodesic') {
-        const g = r.geo;
-        drawKleinChord(o, group, g.endpoints[0], g.endpoints[1]);
-        addLabel(o, group, labelPoint(r));
-      } else if (r.kind === 'polygon') {
-        drawPolygonModel(o, group, r);
-        addLabel(o, group, labelPoint(r));
-      } else {
-        for (const branch of samplesFor(r)) drawPath(o, group, branch, r.kind === 'polygon');
-        if (r.kind === 'polygon') {
+          screenPaths.set(o.id, rawPaths);
+          screenTileMetadata.set(
+            o.id,
+            rawPaths.map((_, index) => ({ kind: 'regular', index }))
+          );
+          for (const raw of displayed)
+            for (let i = 0; i < raw.length; i++)
+              curveDecorations(
+                o,
+                group,
+                H.geodesicSegmentSamples(
+                  H.geodesicFromPoints(raw[i], raw[(i + 1) % raw.length]),
+                  raw[i],
+                  raw[(i + 1) % raw.length],
+                  12
+                )
+              );
+        } else if (r.kind === 'domain') drawDomain(o, group, r);
+        else if (r.kind === 'triangleTiling') drawTriangleTiling(o, group, r, worldResult(r));
+        else if (state.view.model === 'klein' && r.kind === 'geodesic') {
+          const g = r.geo;
+          drawKleinChord(o, group, g.endpoints[0], g.endpoints[1]);
+          addLabel(o, group, labelPoint(r));
+        } else if (r.kind === 'polygon') {
           drawPolygonModel(o, group, r);
           addLabel(o, group, labelPoint(r));
+        } else {
+          for (const branch of samplesFor(r)) drawPath(o, group, branch, r.kind === 'polygon');
+          if (r.kind === 'polygon') {
+            drawPolygonModel(o, group, r);
+            addLabel(o, group, labelPoint(r));
+          } else if (
+            ['geodesic', 'segment', 'ray', 'circle', 'hypercycle', 'horocycle', 'arc'].includes(
+              r.kind
+            )
+          )
+            addLabel(o, group, labelPoint(r));
+        }
+      } catch (error) {
+        const key = o.id + ': ' + error.message;
+        if (!renderErrorReports.has(key)) {
+          renderErrorReports.add(key);
+          passiveMessage((o.label || o.id) + ': ' + error.message);
+          $('message').classList.add('error');
         }
       }
     }
@@ -23786,13 +24002,13 @@ function render() {
         g
       );
     }
-    function drawTriangleTiling(o, g, r) {
-      const showTriangles = r.draw !== 'polygons',
-        showPolygons = r.draw !== 'triangles',
+    function drawTriangleTiling(o, g, r, displayed = r) {
+      const showTriangles = displayed.draw !== 'polygons',
+        showPolygons = displayed.draw !== 'triangles',
         batches = new Map(),
         rawPaths = [],
         metadata = [];
-      const drawTile = (tile, role, style, kind, index) => {
+      const drawTile = (tile, rawTile, role, style, kind, index) => {
         const spec =
             role === 'first'
               ? tilingFirstFill(o, state.theme, style)
@@ -23804,7 +24020,7 @@ function render() {
         const key = kind + '/' + role + '/' + style;
         if (!batches.has(key)) batches.set(key, { kind, role, style, spec, paths: [] });
         batches.get(key).paths.push(d);
-        rawPaths.push(tile.points || tile);
+        rawPaths.push(rawTile.points || rawTile);
         metadata.push({ kind, index });
       };
       const outline = (tiles, style) => {
@@ -23826,9 +24042,9 @@ function render() {
           );
       };
       const role = (first) =>
-        r.colouring !== 'checkerboard'
+        displayed.colouring !== 'checkerboard'
           ? 'none'
-          : r.shadeABC
+          : displayed.shadeABC
             ? first
               ? 'second'
               : 'first'
@@ -23836,21 +24052,28 @@ function render() {
               ? 'first'
               : 'second';
       if (showTriangles) {
-        const style = r.draw === 'both' ? 'construction' : o.style;
+        const style = displayed.draw === 'both' ? 'construction' : o.style;
         let i = 0;
-        for (const tile of r.tiling.triangles)
-          drawTile(tile, role(tile.shaded), style, 'triangle', i++);
-        outline(r.tiling.triangles, style);
+        for (const tile of displayed.tiling.triangles)
+          drawTile(tile, r.tiling.triangles[i], role(tile.shaded), style, 'triangle', i++);
+        outline(displayed.tiling.triangles, style);
       }
       if (showPolygons) {
         const colours =
-          r.colouring === 'checkerboard'
-            ? H.bipartiteTileColours(r.tiling.polygons.map((x) => x.points))
+          displayed.colouring === 'checkerboard'
+            ? H.bipartiteTileColours(displayed.tiling.polygons.map((x) => x.points))
             : null;
         let i = 0;
-        for (const tile of r.tiling.polygons)
-          drawTile(tile, colours ? role(colours[i]) : 'none', o.style, 'polygon', i++);
-        outline(r.tiling.polygons, o.style);
+        for (const tile of displayed.tiling.polygons)
+          drawTile(
+            tile,
+            r.tiling.polygons[i],
+            colours ? role(colours[i]) : 'none',
+            o.style,
+            'polygon',
+            i++
+          );
+        outline(displayed.tiling.polygons, o.style);
       }
       // One path per fill role preserves paint and winding but avoids per-tile DOM
       // insertion. Tile indices are recoverable from the stored raw geometry.
@@ -24146,9 +24369,11 @@ function tilingSide(a, b, model) {
     const det = H.cross(H.sub(B, A), H.sub(mid, A));
     if (Math.abs(det) < 1e-12 * Math.max(1, H.abs(H.sub(B, A)) * H.abs(H.sub(mid, A))))
       return { kind: 'tileLine', a: A, b: B };
-    const circle = H.circumcircle(A, mid, B);
-    c = circle.center;
-    radius = circle.radius;
+    const fitted = H.circularArcFromPoints([A, mid, B]);
+    if (fitted) return fitted;
+    // A degenerate side is still a side: retain its samples rather than
+    // rejecting the whole tiling when no circle can be fitted.
+    return { kind: 'tileSamples', a: A, b: B, points: [A, mid, B] };
   }
   const start = Math.atan2(A.y - c.y, A.x - c.x),
     end = Math.atan2(B.y - c.y, B.x - c.x),
@@ -26138,7 +26363,7 @@ function drawShapePlacementGhost(host) {
       },
       host
     ),
-    r = preview.result,
+    r = preview.result.kind === 'triangleTiling' ? worldResult(preview.result) : preview.result,
     path = (points, klein = false) => {
       const d = pathD(points, false, klein);
       if (d) el('path', { d }, group);
@@ -27982,7 +28207,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
+  return o?.label
+    ? plainLabelText(o.label)
+    : o?.type === 'geodesic'
+      ? measureLabelOf(o.id)
+      : o
+        ? isoObjectName(o)
+        : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
@@ -27992,10 +28223,24 @@ function measureLabelOf(id, measurement, index) {
     const vertex = measurement && polygonVertexForMeasurement(measurement);
     if (vertex && x.id === vertex.polygon.parents[vertex.index])
       return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
-    const related =
-      measurement?.parents.map(objectById).find((o) => o?.type !== 'point') ||
-      state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
-    return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
+    const geometricOwner = (o) =>
+        [
+          'geodesic',
+          'segment',
+          'ray',
+          'circle',
+          'hypercycle',
+          'horocycle',
+          'arc',
+          'polygon',
+        ].includes(o?.type),
+      related =
+        measurement?.parents
+          .map(objectById)
+          .find((o) => geometricOwner(o) && o.parents.includes(id)) ||
+        state.objects.find((o) => geometricOwner(o) && o.parents.includes(id));
+    if (!related) return '#' + (index + 1);
+    return `endpoint ${related.parents.indexOf(id) + 1} of ${measurementObjectName(related)}`;
   }
   const custom = plainLabelText(x.label);
   if (custom) return custom;
@@ -28313,7 +28558,10 @@ function drawAnnotation(o, group, d) {
     shape.push(polygonGeodesicOutline(d.points, 'disk'));
   }
   for (const s2 of shape) {
-    const dd = pathD(s2, d.kind === 'area', state.view.model === 'klein');
+    const dd =
+      d.kind === 'area' && ['disk', 'halfplane'].includes(state.view.model)
+        ? exactPolygonPathD(d.points) || pathD(s2, true, false)
+        : pathD(s2, d.kind === 'area', state.view.model === 'klein');
     if (dd)
       el(
         'path',
@@ -29319,6 +29567,13 @@ function refreshAutomaticMeasurementLabels() {
         !o.labelPlacement
       )
         continue;
+      // Loaded and restored objects have no in-memory assignment history. Their stored
+      // per-model placement is already refined; only an edit or Tidy may replace it.
+      if (o.labelPlacement.models?.[state.view.model] && !automaticMeasurementLabelHistory.has(o))
+        measurementPlacementRefined.set(o, {
+          ...measurementPlacementRefined.get(o),
+          [state.view.model]: 3,
+        });
       if (
         o.labelPlacement.models?.[state.view.model] &&
         (measurementPlacementRefined.get(o)?.[state.view.model] || 0) >= 3
@@ -29397,7 +29652,8 @@ function editObject(o, fn) {
 function resetLabelPositions(ids) {
   const before = snapshot();
   for (const o of ids.map(objectById).filter(Boolean)) {
-    const previous = o.labelPlacement || automaticMeasurementLabelHistory.get(o);
+    const previous =
+      o.labelPlacement || o.automaticLabelPlacement || automaticMeasurementLabelHistory.get(o);
     delete o.labelPosition;
     delete o.labelOffset;
     delete o.labelPlacement;
@@ -29409,6 +29665,7 @@ function resetLabelPositions(ids) {
           continue;
         }
         delete o.labelPlacement;
+        delete o.automaticLabelPlacement;
         automaticMeasurementLabelHistory.delete(o);
       }
       o.labelPlacementPending = true;
@@ -30220,12 +30477,46 @@ function ungroupSelection(ids = editTargets().map((o) => o.id)) {
   message(`Ungrouped ${units.length} group${units.length === 1 ? '' : 's'}; nested groups kept.`);
   return true;
 }
+function deletionHasLockedObject(id, preserveGroups) {
+  const initial = objectById(id),
+    groupId = initial && (initial.type === 'gtri' ? initial.id : initial.groupId),
+    gone = new Set(groupId ? [groupId] : [id]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const o of state.objects)
+      if (
+        ((groupId && o.groupId === groupId) ||
+          (o.parents.some((p) => gone.has(p)) && !(preserveGroups && o.type === 'group')) ||
+          (o.components || []).some((p) => gone.has(p))) &&
+        !gone.has(o.id)
+      ) {
+        gone.add(o.id);
+        changed = true;
+      }
+  }
+  return [...gone].some((id) => {
+    const o = objectById(id);
+    return o && layerLocked(o);
+  });
+}
 function deleteSelection(ids = editTargets().map((o) => o.id)) {
+  const requested = ids.length ? ids : [...selected].filter((id) => objectById(id)),
+    targets = [...(figureEditingGroup ? requested : selectionWithGroupRoots(requested))].filter(
+      (id) => objectById(id)
+    );
+  if (
+    requested.some((id) => deletionHasLockedObject(id, !!figureEditingGroup)) ||
+    targets.some((id) => deletionHasLockedObject(id, !!figureEditingGroup))
+  ) {
+    message('Layer is locked.', true);
+    return false;
+  }
   const before = snapshot();
-  for (const id of figureEditingGroup ? ids : selectionWithGroupRoots(ids))
-    if (objectById(id)) deleteObject(id, !!figureEditingGroup);
+  for (const id of targets) deleteObject(id, !!figureEditingGroup);
   if (figureEditingGroup && !objectById(figureEditingGroup)) figureEditingGroup = null;
   commit(before);
+  return true;
 }
 function keptDependents(id) {
   return state.objects.filter((o) => o.type !== 'group' && o.parents.includes(id));
@@ -32064,11 +32355,13 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  for (const id of ['inspector', 'groupPanel', 'isometryList']) {
-    const root = $(id),
-      editor = root?.querySelector(':focus');
-    if (editor && !(target && root.contains(target))) flushPanelEditor(editor);
-  }
+  const editor = document.activeElement,
+    panel = editor?.closest('#inspector,#groupPanel,#isometryList');
+  if (
+    editor?.matches('input,select,textarea') &&
+    !(target && (editor.contains(target) || panel?.contains(target)))
+  )
+    flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
 function refreshInspectorForSelect(id) {
@@ -32096,7 +32389,10 @@ function updateInspector() {
     section.dataset.internal === gtriEditor.internal &&
     section.dataset.revision === String(gtriEditor.gtriRevision || 0) &&
     section.dataset.solutionIndex === String(gtriEditor.solutionIndex || 0);
-  if (!gtriEditor || !stable(root.querySelector('#gtriInspector'))) root.replaceChildren();
+  const previousGtriInspector = root.querySelector('#gtriInspector');
+  if (gtriEditor && stable(previousGtriInspector)) {
+    for (const child of [...root.children]) if (child !== previousGtriInspector) child.remove();
+  } else root.replaceChildren();
   const selKey = [...selected].sort().join(',');
   if (selKey && selKey !== lastSelectionForTab) {
     lastSelectionForTab = selKey;
@@ -34205,10 +34501,11 @@ function pickAtScreenPoint(p) {
   if (polyId) return polyId;
   for (const id of order) {
     const o = objectById(id);
-    if (!o || o.type !== 'polygon') continue;
-    const r = resolve(id);
-    if (!r || !r.points) continue;
-    if (pointInDrawnPolygon(p, r.points.map(toScreen))) return id;
+    if (!o || !['polygon', 'tessellation', 'triangleTiling'].includes(o.type)) continue;
+    const r = resolve(id),
+      polygons = o.type === 'polygon' ? [r?.points] : screenPaths.get(id) || [];
+    for (const polygon of polygons)
+      if (polygon && pointInDrawnPolygon(p, polygon.map(toScreen))) return id;
   }
   return null;
 }
@@ -34248,7 +34545,14 @@ function pickCandidatesAtScreenPoint(p) {
           if (Number.isFinite(a.x) && Number.isFinite(b.x))
             distance = Math.min(distance, segmentDistance(p, a, b));
         }
-      if (o.type === 'polygon' && r.points && pointInDrawnPolygon(p, r.points.map(toScreen))) {
+      const interior =
+        o.type === 'polygon'
+          ? r.points && pointInDrawnPolygon(p, r.points.map(toScreen))
+          : ['tessellation', 'triangleTiling'].includes(o.type) &&
+            (screenPaths.get(o.id) || []).some((polygon) =>
+              pointInDrawnPolygon(p, polygon.map(toScreen))
+            );
+      if (interior) {
         distance = Math.min(distance, 0);
         priority = 4;
       } else priority = o.type === 'polygon' ? 3 : 2;
@@ -34984,7 +35288,7 @@ function constructionClick(ev) {
         break;
       }
       case 'label': {
-        id = targetId(ev) || pickAtScreenPoint(pointerPos(ev));
+        id = hoverCandidate || targetId(ev) || pickAtScreenPoint(pointerPos(ev));
         o = objectById(id);
         if (!o) {
           message('Choose an object to label.', true);
@@ -34998,8 +35302,8 @@ function constructionClick(ev) {
       case 'delete': {
         id = targetId(ev);
         if ((o = objectById(id))) {
-          deleteSelection(selectionUnits([id]));
-          message('Deleted. Choose another object or change tools.');
+          if (deleteSelection(selectionUnits([id])))
+            message('Deleted. Choose another object or change tools.');
         } else message('Choose an object to delete.', true);
         break;
       }
@@ -35258,23 +35562,31 @@ function perhapsShowPlaneGestureHint() {
   passiveMessage('Alt+drag moves the plane hyperbolically');
 }
 let movePlanePointerId = null;
+function clampPlaneGesturePoint(z) {
+  const radius = H.abs(z);
+  return radius > 0.999999 ? H.scale(z, 0.999999 / radius) : z;
+}
 function beginPlaneDrag(ev) {
   const p = pointerPos(ev);
   ev.preventDefault();
   lastPointer = p;
   stopCentreAnimation();
-  const baseMotion = sceneMotion();
+  const baseMotion = sceneMotion(),
+    rawStart = rawFromScreen(p),
+    startScreenRaw = clampPlaneGesturePoint(rawStart);
   autoFit = false;
   drag = {
     kind: 'recentre',
     start: p,
     baseMotion,
     inverse: ISO.inverse(baseMotion),
-    startRaw: sceneInversePoint(rawFromScreen(p)),
-    startScreenRaw: rawFromScreen(p),
+    startRaw: sceneInversePoint(startScreenRaw),
+    startScreenRaw,
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
+    outsideTranslation:
+      !ev.shiftKey && ['disk', 'klein'].includes(state.view.model) && H.abs(rawStart) > 1,
   };
   $('canvas').setPointerCapture(ev.pointerId);
   syncMovePlaneButton();
@@ -35463,12 +35775,28 @@ function moveDrag(ev) {
   if (drag.kind === 'recentre') {
     // Work in screen-model coordinates (after the base motion) so that the grabbed point
     // stays under the cursor: the new motion maps the grabbed point to the cursor's point.
-    const q = rawFromScreen(p),
+    const q = clampPlaneGesturePoint(rawFromScreen(p)),
       q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
-    const motion = drag.rotate
-      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
-      : diskTranslation(q0, q);
+    let motion;
+    if (drag.outsideTranslation) {
+      const scale = state.view.scale,
+        dx = p.x - drag.start.x,
+        dy = p.y - drag.start.y,
+        length = Math.hypot(dx, dy),
+        cap = Math.min(length, 0.9 * scale),
+        target = length
+          ? state.view.model === 'klein'
+            ? H.fromKlein(H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale)))
+            : H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale))
+          : H.C();
+      // An outside press has no meaningful grabbed disk point. Move the centre by the
+      // pointer's own displacement instead of amplifying a near-boundary clamp.
+      motion = diskTranslation(H.C(), target);
+    } else
+      motion = drag.rotate
+        ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
+        : diskTranslation(q0, q);
     state.view.motion = ISO.compose(motion, drag.baseMotion);
     renderCache.clear();
     schedule();
@@ -35510,6 +35838,9 @@ function moveDrag(ev) {
     if (!o) return;
     o.labelOffset = measurementLabelOffsetFromPoint(o, measureData(o), z);
     delete o.labelPosition;
+    // Preserve the automatic placement alongside the manual offset so Reset can
+    // restore it exactly after save/open, links, autosave and Undo+Redo.
+    if (o.labelPlacement) o.automaticLabelPlacement = o.labelPlacement;
     delete o.labelPlacement;
     drag.moved = true;
     schedule();
@@ -35519,7 +35850,7 @@ function moveDrag(ev) {
     const o = objectById(drag.id),
       r = o && resolve(drag.id);
     if (!o || !r) return;
-    const base = r.point || (r.points && centroid(r.points));
+    const base = r.point || (r.points && centroid(r.points)) || labelPoint(r);
     if (!base) return;
     const s = toScreen(base),
       dx = p.x - s.x,
@@ -35923,7 +36254,7 @@ function triangleTilingExportItems(o, r, model) {
             : null;
     out.push({
       id: o.id + '-' + kind + '-' + index,
-      comment: `${kind} tile ${index + 1} of (${o.p},${o.q},${o.r}) tiling (${o.id})`,
+      comment: `${kind} tile ${index + 1} of (${tilingParameterText(o.p)},${tilingParameterText(o.q)},${tilingParameterText(o.r)}) tiling (${o.id})`,
       kind: 'tilePolygon',
       sides,
       clipPoints,
@@ -35978,9 +36309,16 @@ function triangleTilingExportItems(o, r, model) {
   return out;
 }
 function circularExportItem(base, branch, model) {
+  const heightCap =
+    model === 'halfplane' &&
+    base.sourceKind === 'geodesic' &&
+    base.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   const points = branch
       .filter((z) => z && Number.isFinite(z.x) && Number.isFinite(z.y))
       .map(chartPoint)
+      .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p))
       .filter(
         (q) =>
           Number.isFinite(q.x) &&
@@ -36030,10 +36368,20 @@ function coordinateGridExportItems(o, r, model) {
       continue;
     }
     const M = model === 'klein' ? H.klein : model === 'band' ? H.band : H.uhp;
-    if (model === 'halfplane') out.push(circularExportItem(base, gridItemSamples(item), model));
+    if (model === 'halfplane')
+      out.push(
+        circularExportItem(
+          { ...base, sourceKind: item.kind, geo: item.geo },
+          gridItemSamples(item),
+          model
+        )
+      );
     else out.push({ ...base, kind: 'path', points: gridItemSamples(item).map(M) });
   }
   return out;
+}
+function tilingParameterText(value) {
+  return value && value.k ? H.pretty(value) : String(value);
 }
 const EXPORT_QUANTITY_KEYS = [
   'x',
@@ -36140,7 +36488,7 @@ function exportItems(forSvg = false) {
         items.push({
           ...base,
           id: o.id + '-tile-' + i,
-          comment: `tile ${i + 1} of {${o.p},${o.q}} tessellation (${o.id})`,
+          comment: `tile ${i + 1} of {${tilingParameterText(o.p)},${tilingParameterText(o.q)}} tessellation (${o.id})`,
           kind: 'tilePolygon',
           sides,
           points: sides.flatMap((s) => s.points || [s.a, s.b]),
@@ -36196,7 +36544,11 @@ function exportItems(forSvg = false) {
         for (const branch of samplesFor(r))
           items.push(
             state.view.model === 'halfplane'
-              ? circularExportItem(base, branch, state.view.model)
+              ? circularExportItem(
+                  { ...base, sourceKind: r.kind, geo: r.geo },
+                  branch,
+                  state.view.model
+                )
               : { ...base, kind: 'path', points: branch.map(chartPoint) }
           );
       if (o.label && r.kind !== 'measure' && r.kind !== 'tessellation')
@@ -36570,7 +36922,13 @@ function annotationItems(o, model, tex) {
 }
 // A measurement's name in LaTeX: \angle for an angle, \operatorname{d} for a distance.
 function texMeasurementName(kind, labels) {
-  const L = (labels || []).map((x) => x);
+  const L = (labels || []).map((x) =>
+    String(x)
+      .replaceAll('α', '\\alpha')
+      .replaceAll('β', '\\beta')
+      .replaceAll('γ', '\\gamma')
+      .replaceAll('π', '\\pi ')
+  );
   if (kind === 'angle')
     return L.length >= 3 ? `\\angle(${L[1]};${L[0]},${L[2]})` : `\\angle(${L[0]},${L[1]})`;
   const nm = measurementName(kind, L);
@@ -37854,8 +38212,13 @@ function loadScene(text) {
         // A current scene may contain an old pixel offset after migration. Replace only those
         // discarded positions; genuinely old scenes retain their historical fallback anchors.
         if (data.objects.some((x) => x.labelPlacement) && !o.gtriName && o.show) {
-          delete o.labelPlacement;
-          o.labelPlacementPending = true;
+          if (o.automaticLabelPlacement) {
+            o.labelPlacement = o.automaticLabelPlacement;
+            delete o.labelPlacementPending;
+          } else {
+            delete o.labelPlacement;
+            o.labelPlacementPending = true;
+          }
         }
       }
     }
@@ -38214,11 +38577,14 @@ function bindFileExport() {
 
 function bindPanels() {
   $('sceneName').addEventListener('input', (e) => {
-    state.name = e.target.value.trim() || 'Untitled';
-    if (state.name !== e.target.value) e.target.value = state.name;
+    state.name = e.target.value || 'Untitled';
     syncHeader();
   });
-  $('sceneName').addEventListener('blur', () => syncHeader());
+  $('sceneName').addEventListener('blur', (e) => {
+    state.name = e.target.value.trim() || 'Untitled';
+    e.target.value = state.name;
+    syncHeader();
+  });
   $('valueLabels').onchange = (e) => {
     const before = snapshot();
     state.valueLabels = e.target.value === 'decimal' ? 'decimal' : 'exact';

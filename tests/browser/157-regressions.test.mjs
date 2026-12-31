@@ -1,0 +1,875 @@
+import { answerDialog, assert, clickModel, editInspectorLabel, fs, H, launchPage, path, root, settleView, spawnSync, test, testDirectory, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+
+async function newScene(page) {
+  await page.click('#menuBtn-file');
+  await page.click('#newBtn');
+  if (await page.locator('#appPopover').count()) await answerDialog(page, 'discard');
+  await waitForInteraction(page);
+}
+
+async function triangleTilingAtCentre(page, p, q, r, radius) {
+  await page.click('[data-tool="tiling"]');
+  await page.click('#tilingTrianglesMode');
+  await page.selectOption('#triExtent', 'radius');
+  for (const [id, value] of [['triP', p], ['triQ', q], ['triR', r], ['triRadius', radius]]) {
+    const field = page.locator('#' + id);
+    await field.click();
+    await field.press('Control+a');
+    await field.press('Backspace');
+    await field.pressSequentially(String(value));
+  }
+  await page.click('#triPlaceCentre');
+  await page.waitForFunction(() => {
+    const o = state.objects.find((x) => x.type === 'triangleTiling');
+    return o && tool === 'select' && selected.has(o.id);
+  });
+  return page.evaluate(() => state.objects.find((x) => x.type === 'triangleTiling').id);
+}
+
+async function dragTriangleTilingBody(page, id, dx, dy) {
+  const at = await page.evaluate((id) => {
+    const r = resolve(id), points = r.tiling.polygons[0].points,
+      point = toScreen(points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C())),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  }, id);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + dx, at.y + dy, { steps: 5 });
+  await page.mouse.up();
+  await waitForInteraction(page);
+}
+
+test('157.1 half-plane triangle tilings survive repeated body drags and isolated draw failures', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [p, q, r, radius] of [[2, 3, 7, 3.4], [2, 3, 7, 3.75], [2, 3, 7, 5], [2, 5, 5, 3.75]]) {
+      await newScene(page);
+      await page.click('[data-model="halfplane"]');
+      await settleView(page);
+      const id = await triangleTilingAtCentre(page, p, q, r, radius);
+      for (let i = 0; i < 20; i++) {
+        const before = errors.length;
+        await dragTriangleTilingBody(page, id, i % 2 ? 34 : -34, i % 2 ? 8 : -8);
+        assert(errors.length === before, `${p},${q},${r} radius ${radius} drag ${i + 1}: ${errors.slice(before).join(' | ')}`);
+        assert(await page.evaluate((id) => {
+          const o = objectById(id);
+          return o && resolve(id).kind === 'triangleTiling' && screenPaths.has(id) && document.querySelectorAll('#sceneLayer .object').length > 0;
+        }, id), `${p},${q},${r} radius ${radius} remains drawn after drag ${i + 1}`);
+      }
+    }
+    await newScene(page);
+    await page.click('[data-tool="point"]');
+    await page.mouse.click(700, 450);
+    await page.mouse.click(800, 450);
+    const isolated = await page.evaluate(() => {
+      const points = state.objects.filter((o) => o.type === 'point'), id = points[0].id, other = points[1].id;
+      const original = addLabel;
+      window.__round157RestoreDraw = () => { addLabel = original; };
+      addLabel = (o, ...args) => {
+        if (o.id === id) throw Error('Points are collinear');
+        return original(o, ...args);
+      };
+      render();
+      render();
+      return { id, other, status: document.getElementById('message').textContent, point: !!document.querySelector(`[data-id="${other}"]`) };
+    });
+    assert(isolated.point, 'another object still draws when one object throws');
+    assert((isolated.status.match(/Points are collinear/g) || []).length === 1, isolated.status);
+    await page.evaluate(() => window.__round157RestoreDraw());
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 900000, exclusive: true });
+
+async function generalizedTriangleAtCentre(page) {
+  await page.click('[data-tool="generalizedTriangle"]');
+  for (let i = 0; i < 3; i++) {
+    const field = page.locator('#gtQ' + i);
+    await field.click();
+    await field.press('Control+a');
+    await field.press('Backspace');
+    await field.pressSequentially('pi/3');
+  }
+  await page.click('#gtSolve');
+  await page.click('#gtPlaceCentre');
+  await page.waitForFunction(() => state.objects.some((o) => o.type === 'gtri'));
+  await page.click('[data-tool="select"]');
+  return page.evaluate(() => state.objects.find((o) => o.type === 'gtri').id);
+}
+
+async function gtriBodyPoint(page, id) {
+  return page.evaluate(() => {
+    const controller = state.objects.find((o) => o.type === 'gtri'),
+      polygon = state.objects.find((o) => o.groupId === controller.id && o.type === 'polygon'),
+      points = resolve(polygon.id).points,
+      point = toScreen(points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C())),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  });
+}
+
+async function dragGtriBody(page, id, dx, dy) {
+  const at = await gtriBodyPoint(page, id);
+  await page.mouse.click(at.x, at.y);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + dx, at.y + dy, { steps: 3 });
+  await page.mouse.up();
+  await waitForInteraction(page);
+}
+
+async function checkGtriInspectorStable(page, groupedPart, errors) {
+  const id = await generalizedTriangleAtCentre(page), at = await gtriBodyPoint(page, id);
+  errors.length = 0;
+  if (groupedPart) {
+    await page.keyboard.down('Alt');
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.up('Alt');
+    assert(await page.evaluate((id) => editTargets().some((o) => o.groupId === id), id), 'a grouped part is selected');
+  }
+  await dragGtriBody(page, id, 8, 0);
+  const before = await page.locator('#inspector *').count();
+  for (let i = 0; i < 19; i++) await dragGtriBody(page, id, i % 2 ? 2 : -2, 0);
+  const after = await page.locator('#inspector *').count();
+  assert(after === before, `${groupedPart ? 'grouped part' : 'controller'}: ${before} elements after one update, ${after} after twenty`);
+  await page.locator('#gtEdit0').click();
+  await page.locator('#gtEdit0').press('End');
+  await page.locator('#gtEdit0').pressSequentially('0');
+  await page.evaluate(() => updateInspector());
+  assert(await page.evaluate(() => document.activeElement?.id === 'gtEdit0' && document.activeElement.value.endsWith('0')), 'focused generalized-triangle field keeps focus and draft text');
+}
+
+test('157.2 generalized-triangle inspector stays bounded and preserves focused drafts', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await checkGtriInspectorStable(page, false, errors);
+    await newScene(page);
+    await checkGtriInspectorStable(page, true, errors);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+function compileTikzSvg(name, source) {
+  const directory = testDirectory(name), tex = directory + '/' + name + '.tex', pdf = tex.replace(/\.tex$/, '.pdf'), svg = tex.replace(/\.tex$/, '.svg');
+  fs.writeFileSync(tex, source);
+  const latex = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', tex], { cwd: testDirectory(name), encoding: 'utf8' });
+  assert(latex.status === 0, (latex.stdout || latex.stderr).slice(-2500));
+  const converted = spawnSync('pdftocairo', ['-svg', pdf, svg], { encoding: 'utf8' });
+  assert(converted.status === 0, converted.stderr);
+  return fs.readFileSync(svg, 'utf8');
+}
+
+function compiledPathSegments(svg) {
+  let count = 0;
+  for (const match of svg.matchAll(/<path[^>]* d="([^"]+)"/g)) {
+    const commands = match[1].match(/[MLC]/g) || [];
+    if (commands.filter((c) => c !== 'M').length > 0) count++;
+  }
+  return count;
+}
+
+test('157.3 band-model tiling TikZ draws connected tile edges and readable comments', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [p, q, r] of [[5, 4, null], [7, 3, null], [2, 3, 7]]) {
+      await newScene(page);
+      await page.click('[data-model="band"]');
+      if (r === null) {
+        await page.click('[data-tool="tiling"]');
+        await page.click('#tilingTessellationMode');
+        await page.selectOption('#tessExtent', 'radius');
+        for (const [id, value] of [['tessP', p], ['tessQ', q], ['tessRadius', 1]]) {
+          const field = page.locator('#' + id);
+          await field.click();
+          await field.press('Control+a');
+          await field.press('Backspace');
+          await field.pressSequentially(String(value));
+        }
+        await page.click('#tessPlaceCentre');
+      } else await triangleTilingAtCentre(page, p, q, r, 1);
+      await page.waitForFunction(() => state.objects.some((o) => ['tessellation', 'triangleTiling'].includes(o.type)));
+      const source = await page.evaluate(() => makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex);
+      const svg = compileTikzSvg(`157-3-${p}-${q}-${r || 'regular'}`, source);
+      assert(compiledPathSegments(svg) >= 12, `${p},${q},${r || ''}: only ${compiledPathSegments(svg)} compiled path segments`);
+      assert(!source.includes('[object Object]'), 'tiling comments contain readable parameter values');
+      assert(source.includes('--'), 'sampled tile coordinates are joined with --');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function clickPointId(page, id) {
+  const at = await page.evaluate((id) => {
+    const p = toScreen(resolve(id).point), rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  }, id);
+  await page.mouse.click(at.x, at.y);
+  await waitForInteraction(page);
+}
+
+async function idealGeodesicInHalfPlane(page) {
+  await page.click('[data-tool="geodesic"]');
+  await clickModel(page, H.C(0, 0));
+  await clickModel(page, H.C(1, 0));
+  await page.click('[data-model="halfplane"]');
+  await settleView(page);
+}
+
+function pdfPageSize(name) {
+  const pdf = testDirectory(name) + '/' + name + '.pdf', info = spawnSync('pdfinfo', [pdf], { encoding: 'utf8' });
+  assert(info.status === 0, info.stderr);
+  const match = /Page size:\s+([\d.]+) x ([\d.]+) pts/.exec(info.stdout);
+  assert(match, info.stdout);
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+test('157.4 half-plane ideal geodesics keep finite fit and bounded compiled exports', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const grid of [false, true]) {
+      await newScene(page);
+      await idealGeodesicInHalfPlane(page);
+      if (grid) {
+        await page.click('[data-tool="coordinateGrid"]');
+        await page.click('#gridPlaceCentre');
+        await settleView(page);
+      }
+      const share = await page.evaluate(() => state.view.scale / fitScale());
+      assert(share > 0.35, `finite content fills too little of the half-plane view: ${share}`);
+      for (const [size, width] of [['natural', undefined], ['width', '8cm']]) {
+        const name = `157-4-${grid ? 'grid' : 'plain'}-${size}`,
+          source = await page.evaluate(({ size, width }) => makeTikZSources({ output: 'standalone', macros: 'inline', size, width, boundary: true }).tex, { size, width });
+        compileTikzSvg(name, source);
+        const pageSize = pdfPageSize(name);
+        assert(pageSize.height <= 2.1 * pageSize.width, `${name}: ${pageSize.width} x ${pageSize.height} pt`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function beginIsoMode(page, mode) {
+  await page.click('#tab-isometries');
+  await page.click('#addIsometry');
+  await page.click(`[data-iso-mode="${mode}"]`);
+}
+
+async function isoClickPoint(page, z) {
+  await clickModel(page, z);
+}
+
+async function typedAndPointOrderedIsometry(page, mode, typedFirst) {
+  await beginIsoMode(page, mode);
+  const points = mode === 'rotate' ? [H.C(), H.C(0.3, 0), H.C(0, 0.4)] : [H.C(-0.3, 0), H.C(0.3, 0)];
+  if (typedFirst) {
+    await page.locator('#isoCreatorParam').click();
+    await page.locator('#isoCreatorParam').press('Control+a');
+    await page.locator('#isoCreatorParam').press('Backspace');
+    await page.locator('#isoCreatorParam').pressSequentially('0.7');
+  }
+  for (const z of points) await isoClickPoint(page, z);
+  if (!typedFirst) {
+    await page.locator('#isoCreatorParam').click();
+    await page.locator('#isoCreatorParam').press('Control+a');
+    await page.locator('#isoCreatorParam').press('Backspace');
+    await page.locator('#isoCreatorParam').pressSequentially('0.7');
+  }
+  const prompt = await page.locator('#isoCreatorPrompt').textContent() + ' ' + await page.locator('#toolInstruction').textContent();
+  assert(/Using|using/.test(prompt), 'prompt identifies the value in use: ' + prompt);
+  await page.click('#isoCreatorSave');
+  return page.evaluate((mode) => {
+    const o = state.objects.filter((x) => x.type === 'isometry' && x.mode === mode).at(-1);
+    return { parents: o.parents, angle: o.angle && val(o.angle), distance: o.distance && val(o.distance), prompt: document.getElementById('toolInstruction').textContent };
+  }, mode);
+}
+
+test('157.5 isometry creator honours the last typed value or point selection', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const mode of ['translate', 'glide', 'rotate']) {
+      await newScene(page);
+      for (const z of [H.C(-0.3, 0), H.C(0.3, 0), H.C(0, 0.4)]) {
+        await page.click('[data-tool="point"]');
+        await clickModel(page, z);
+      }
+      const typedLast = await typedAndPointOrderedIsometry(page, mode, false);
+      assert(Math.abs((mode === 'rotate' ? typedLast.angle : typedLast.distance) - 0.7) < 1e-12, `${mode}: typed last value ${JSON.stringify(typedLast)}`);
+      assert(typedLast.parents.length === 1, `${mode}: typed value uses only the axis/centre`);
+      const pointsLast = await typedAndPointOrderedIsometry(page, mode, true);
+      assert(Math.abs((mode === 'rotate' ? pointsLast.angle : pointsLast.distance) - 0.7) > 1e-6, `${mode}: later points replace the typed value`);
+      assert(pointsLast.parents.length === (mode === 'rotate' ? 3 : 3), `${mode}: point construction is retained`);
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+const GREEK_LABELS = [
+  'alpha','beta','gamma','delta','epsilon','zeta','eta','theta','iota','kappa','lambda','mu','nu','xi','omicron','pi','rho','sigma','tau','upsilon','phi','chi','psi','omega',
+  'Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta','Iota','Kappa','Lambda','Mu','Nu','Xi','Omicron','Pi','Rho','Sigma','Tau','Upsilon','Phi','Chi','Psi','Omega',
+];
+
+test('157.6 every Greek point label compiles in measurement names', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C());
+    await clickModel(page, H.C(0.4, 0));
+    for (const name of GREEK_LABELS) {
+      await page.click('[data-tool="label"]');
+      await clickPointId(page, 'o2');
+      await answerDialog(page, '$\\' + name + '$');
+      await page.click('[data-tool="measure"]');
+      await clickPointId(page, 'o1');
+      await clickPointId(page, 'o2');
+      await page.keyboard.press('Enter');
+      await page.locator('.mrow').last().locator('.measure-name').check();
+      const emitted = await page.evaluate(() => annotationItems(state.objects.filter((o) => o.type === 'measure').at(-1), 'disk', true).at(-1)?.text || '');
+      assert(!/[αβγ]/.test(emitted), name + ': ' + emitted);
+    }
+    for (const output of ['standalone', 'picture']) {
+      const body = await page.evaluate((output) => makeTikZSources({ output, macros: 'inline', size: 'natural', boundary: true }).tex, output),
+        source = output === 'standalone' ? body : '\\documentclass{article}\\usepackage{tikz,amsmath}\\begin{document}\n' + body + '\n\\end{document}\n';
+      compileTikzSvg('157-6-' + output, source);
+      assert(!/[αβγ]/.test(body), output + ' contains a raw Greek letter');
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function labelCurve(page, id, point, label) {
+  await page.click('[data-tool="label"]');
+  await clickModel(page, point);
+  await answerDialog(page, label);
+  assert(await page.evaluate(({ id, label }) => objectById(id).label === label, { id, label }), 'curve receives the label');
+}
+
+test('157.7 labelled curves draw and drag labels in every model', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const kind of ['geodesic', 'segment', 'ray', 'circle', 'hypercycle']) {
+      await newScene(page);
+      await settleView(page);
+      let id;
+      if (kind === 'hypercycle') {
+        await page.click('[data-tool="geodesic"]');
+        await clickModel(page, H.C(-0.4, 0));
+        await clickModel(page, H.C(0.4, 0));
+        await page.click('[data-tool="hypercycle"]');
+        await clickModel(page, H.C());
+        await clickModel(page, H.C(0, 0.25));
+      } else {
+        await page.click(`[data-tool="${kind}"]`);
+        const first = kind === 'circle' ? H.C() : H.C(-0.4, 0);
+        await clickModel(page, first);
+        await clickModel(page, kind === 'circle' ? H.C(0.3, 0) : H.C(0.4, 0));
+      }
+      id = await page.evaluate((kind) => state.objects.find((o) => o.type === kind).id, kind);
+      const point = await page.evaluate((id) => {
+        const r = resolve(id);
+        if (r.kind === 'circle') return H.add(r.circle.center, H.C(0, r.circle.radius));
+        if (r.kind === 'hypercycle') return samplesFor(r)[0][12];
+        return H.C(0.2, 0);
+      }, id);
+      await labelCurve(page, id, point, kind === 'geodesic' ? 'g1' : 'c1');
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
+        await page.click(`[data-model="${model}"]`);
+        await waitForInteraction(page);
+        assert(await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).count() === 1, `${kind} has a canvas label in ${model}`);
+        assert(await page.evaluate((id) => state.objects.filter((o) => ['geodesic','segment','ray','circle','hypercycle'].includes(o.type) && o.id !== id).every((o) => !o.label && !document.querySelector(`#labelLayer .tex-object-label[data-id="${o.id}"]`)), id), 'unlabelled curves still show no label');
+        await page.click('[data-tool="select"]');
+        await waitForInteraction(page);
+        const before = await page.evaluate((id) => objectById(id).labelOffset || null, id),
+          box = await page.locator(`#labelLayer .tex-object-label[data-id="${id}"]`).boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10, { steps: 4 });
+        await page.mouse.up();
+        await waitForInteraction(page);
+        const after = await page.evaluate((id) => objectById(id).labelOffset || null, id);
+        assert(after && JSON.stringify(after) !== JSON.stringify(before), `${kind} label drags in ${model}`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function buildPerpendicularTriangle(page, a, x) {
+  await page.click('[data-tool="geodesic"]');
+  await clickModel(page, H.C(-0.6, -0.35));
+  await clickModel(page, H.C(0.6, -0.35));
+  await page.click('[data-tool="point"]');
+  await clickModel(page, a);
+  await page.click('[data-tool="perpendicular"]');
+  await clickModel(page, a);
+  await clickModel(page, H.C(0.2, -0.35));
+  const setup = await page.evaluate((a) => {
+    const g = state.objects.find((o) => o.type === 'geodesic');
+    return { foot: H.pointToGeodesic(a, resolve(g.id).geo).foot, carrier: g.id };
+  }, a);
+  await page.click('[data-tool="polygon"]');
+  await clickModel(page, setup.foot);
+  await clickModel(page, a);
+  const third = await page.evaluate((x) => H.pointToGeodesic(H.C(x, -0.35), resolve(state.objects.find((o) => o.type === 'geodesic').id).geo).foot, x);
+  await clickModel(page, third);
+  await clickModel(page, setup.foot);
+  await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+  return page.evaluate(() => state.objects.find((o) => o.type === 'polygon').id);
+}
+
+async function polygonBodyClick(page, id, button = 'left', edge = false) {
+  const at = await page.evaluate(({ id, edge }) => {
+    const points = resolve(id).points;
+    let z = edge ? null : points.reduce((sum, p) => H.add(sum, H.scale(p, 1 / points.length)), H.C());
+    if (edge) {
+      for (let i = 1; i < 20 && !z; i++)
+        for (let j = 1; j < 20 - i && !z; j++) {
+          const q = H.add(H.scale(points[0], 1 - (i + j) / 20), H.add(H.scale(points[1], i / 20), H.scale(points[2], j / 20)));
+          if (objectAtScreenPoint(toScreen(q)) === id) z = q;
+        }
+    }
+    const point = toScreen(z),
+      rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  }, { id, edge });
+  await page.mouse.click(at.x, at.y, { button });
+}
+
+test('157.8 perpendicular precision, shared area outline and identity classification', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [a, x] of [[H.C(0, 0.45), 0.72], [H.C(0, 0.35), 0.5]]) {
+      await newScene(page);
+      const polygon = await buildPerpendicularTriangle(page, a, x);
+      await polygonBodyClick(page, polygon, 'right');
+      await page.click('[data-ctx="polygon-all-angles"]');
+      const values = await page.evaluate(() => state.objects.filter((o) => o.type === 'measure').map((o) => ({ value: measureData(o).value, square: usesRightAngleSquare(o, measureData(o)) })));
+
+      assert(values.some((row) => Math.abs(row.value - Math.PI / 2) < 1e-9 && row.square), JSON.stringify(values));
+    }
+    await newScene(page);
+    const areaPolygon = await buildPerpendicularTriangle(page, H.C(-0.18, 0.53), 0.72);
+    await page.evaluate(() => {
+      selected = new Set(['o3']);
+      openContextMenu(300, 300, ['o3']);
+    });
+    await page.click('[data-ctx="hide"]');
+    await page.click('[data-tool="measure"]');
+    await page.selectOption('#measureMode', 'auto');
+    await polygonBodyClick(page, areaPolygon, 'left', true);
+    await waitForInteraction(page);
+    await page.click('[data-model="halfplane"]');
+    await settleView(page);
+    const paths = await page.evaluate((id) => ({
+      polygon: document.querySelector(`#sceneLayer path.object[data-id="${id}"]`)?.getAttribute('d'),
+      annotation: document.querySelector('#sceneLayer path.annotation')?.getAttribute('d'),
+    }), areaPolygon);
+
+    assert(paths.polygon && paths.polygon === paths.annotation, 'area fill and outline use the same exact path');
+    await beginIsoMode(page, 'matrix');
+    await page.click('#isoCreatorSave');
+    await waitForInteraction(page);
+    const detail = await page.locator('#inspector').textContent();
+    assert(detail.includes('Type: identity'), detail);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
+async function placeDefaultTriangleTiling(page, p, q, r) {
+  await page.click('[data-tool="tiling"]');
+  await page.click('#tilingTrianglesMode');
+  for (const [id, value] of [['triP', p], ['triQ', q], ['triR', r]]) {
+    const field = page.locator('#' + id);
+    await field.click();
+    await field.press('Control+a');
+    await field.press('Backspace');
+    await field.pressSequentially(String(value));
+  }
+  await page.click('#triPlaceCentre');
+  await page.waitForFunction(() => {
+    const o = state.objects.find((x) => x.type === 'triangleTiling');
+    return o && tool === 'select' && selected.has(o.id);
+  });
+  return page.evaluate(() => state.objects.find((x) => x.type === 'triangleTiling').id);
+}
+
+async function triangleScreenPoint(page, id, kind = 'triangle', index = null) {
+  return page.evaluate(({ id, kind, index }) => {
+    const paths = screenPaths.get(id) || [],
+      metadata = screenTileMetadata.get(id) || [],
+      rect = document.getElementById('canvas').getBoundingClientRect(),
+      existing = state.objects.filter((o) => o.type === 'point').map((o) => toScreen(resolve(o.id).point)),
+      indices = index === null
+        ? metadata.map((m, i) => [m, i]).filter(([m]) => m.kind === kind).map(([, i]) => i)
+        : [metadata.findIndex((m) => m.kind === kind && m.index === index)];
+    let fallback = null;
+    for (const tileIndex of indices) {
+      const tile = paths[tileIndex],
+        sourceIndex = metadata[tileIndex].index,
+        source = (kind === 'triangle' ? resolve(id).tiling.triangles : resolve(id).tiling.polygons)[sourceIndex],
+        centre = source.center || tile.reduce((sum, p) => H.add(sum, H.scale(p, 1 / tile.length)), H.C()),
+        candidates = [centre];
+      if (tile.length === 3)
+        for (const weights of [[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [1 / 3, 1 / 3, 1 / 3]])
+          candidates.push(H.add(
+            H.scale(tile[0], weights[0]),
+            H.add(H.scale(tile[1], weights[1]), H.scale(tile[2], weights[2]))
+          ));
+      for (const z of candidates) {
+        const local = toScreen(z);
+        if (local.x < 20 || local.y < 20 || local.x > rect.width - 20 || local.y > rect.height - 20) continue;
+        fallback ||= { local, tileIndex, z };
+        if (document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer')) continue;
+        if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 18)) continue;
+        if (objectAtScreenPoint(local) === id && tilingTileAtPoint(id, local))
+          return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+      }
+    }
+    if (!fallback) throw Error('No displayed triangle interior is available for picking');
+    return { x: rect.left + fallback.local.x, y: rect.top + fallback.local.y, local: fallback.local, tileIndex: fallback.tileIndex, z: fallback.z };
+  }, { id, kind, index });
+}
+
+async function checkTriangleMotion(page, id, label) {
+  await waitForInteraction(page);
+  const result = await page.evaluate((id) => {
+    const raw = resolve(id),
+      r = worldResult(raw),
+      paths = screenPaths.get(id) || [],
+      metadata = screenTileMetadata.get(id) || [];
+    let worst = 0,
+      compared = 0,
+      firstD = '';
+    for (const [i, m] of metadata.entries()) {
+      const source = (m.kind === 'triangle' ? raw.tiling.triangles : raw.tiling.polygons)[m.index]?.points,
+        world = (m.kind === 'triangle' ? r.tiling.triangles : r.tiling.polygons)[m.index]?.points;
+      if (!source || !paths[i] || source.length !== paths[i].length) return { missing: m };
+      for (let j = 0; j < source.length; j++) {
+        worst = Math.max(worst, H.dist(source[j], paths[i][j]));
+        compared++;
+      }
+      if (!firstD) firstD = tilingPathD(tilingSides(world, state.view.model), true);
+    }
+    const drawn = [...document.querySelectorAll(`#sceneLayer [data-id="${id}"]`)].some((e) =>
+      (e.getAttribute('d') || '').includes(firstD)
+    );
+    return { worst, compared, drawn, motion: state.view.motion };
+  }, id);
+  assert(!result.missing && result.compared > 0, `${label}: every displayed tile has transformed source geometry: ${JSON.stringify(result)}`);
+  assert(result.worst < 1e-10, `${label}: scene-space picking vertex error ${result.worst}`);
+  assert(result.drawn, `${label}: the SVG canvas path uses the transformed tile`);
+}
+
+async function dragPlane157(page, button, rotate = false) {
+  const gesture = await page.evaluate(({ rotate, button }) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect(),
+      candidates = [
+        H.C(-0.3, -0.2), H.C(-0.65, -0.35), H.C(0.65, -0.35),
+        H.C(-0.65, 0.35), H.C(0.65, 0.35), H.C(-0.85, -0.7),
+        H.C(0.85, -0.7), H.C(-0.85, 0.7), H.C(0.85, 0.7),
+        H.C(0, -0.85), H.C(0, 0.85), H.C(-0.9, 0), H.C(0.9, 0),
+      ];
+    let start = null;
+    for (const z of candidates) {
+      const local = toScreen(z);
+      if (local.x < 25 || local.y < 25 || local.x > rect.width - 25 || local.y > rect.height - 25) continue;
+      {
+        start = { z, local };
+        break;
+      }
+    }
+    if (!start)
+      for (let y = 40; y < rect.height - 40 && !start; y += 55)
+        for (let x = 40; x < rect.width - 40 && !start; x += 55) {
+          const local = { x, y }, z = fromScreen(local);
+          if (!objectAtScreenPoint(local)) start = { z, local };
+        }
+    if (!start) {
+      const samples = [];
+      for (let y = 40; y < Math.min(rect.height - 40, 300); y += 55)
+        for (let x = 40; x < Math.min(rect.width - 40, 400); x += 55) {
+          const local = { x, y };
+          samples.push({ x, y, id: objectAtScreenPoint(local), z: fromScreen(local) });
+        }
+      throw Error('No empty Alt-drag start: ' + JSON.stringify(samples));
+    }
+    const endZ = rotate ? H.rot(start.z, Math.PI / 2) : H.C(0.3, 0.2),
+      end = toScreen(endZ),
+      client = (p) => ({ x: rect.left + p.x, y: rect.top + p.y });
+    return { start: client(start.local), end: client(end) };
+  }, { rotate, button });
+  assert(gesture, 'an empty canvas point is available for the plane gesture');
+  if (button) {
+    await page.click('#movePlaneBtn');
+    if (rotate) await page.keyboard.down('Shift');
+  } else {
+    await page.click('#movePlaneBtn');
+    await page.keyboard.down('Alt');
+    if (rotate) await page.keyboard.down('Shift');
+  }
+  await page.mouse.move(gesture.start.x, gesture.start.y);
+  await page.mouse.down();
+  await page.mouse.move(gesture.end.x, gesture.end.y, { steps: 8 });
+  await page.mouse.up();
+  if (button) {
+    if (rotate) await page.keyboard.up('Shift');
+  } else {
+    if (rotate) await page.keyboard.up('Shift');
+    await page.keyboard.up('Alt');
+  }
+  await waitForInteraction(page);
+}
+
+async function placePointOnTriangleVertex(page, id) {
+  const candidate = await page.evaluate((id) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect(),
+      existing = state.objects.filter((o) => o.type === 'point').map((o) => toScreen(resolve(o.id).point)),
+      paths = screenPaths.get(id) || [];
+    for (const [i, branch] of paths.entries())
+      for (const [j, z] of branch.entries()) {
+        const local = toScreen(z);
+        if (local.x < 30 || local.y < 30 || local.x > rect.width - 30 || local.y > rect.height - 30) continue;
+        if (existing.some((p) => Math.hypot(p.x - local.x, p.y - local.y) < 24)) continue;
+        if (labelObjectAtScreenPoint(local)) continue;
+        if (document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer')) continue;
+        return { x: rect.left + local.x, y: rect.top + local.y, branch: i, vertex: j, z };
+      }
+    return null;
+  }, id);
+  assert(candidate, 'a visible tiling vertex is available for point placement');
+  await page.click('[data-tool="point"]');
+  await waitForInteraction(page);
+  Object.assign(candidate, await page.evaluate((z) => {
+    const p = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  }, candidate.z));
+  const covered = await page.evaluate((z) => {
+    const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return !!labelObjectAtScreenPoint(local) ||
+      !!document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.closest('#labelLayer');
+  }, candidate.z);
+  if (covered) return placePointOnTriangleVertex(page, id);
+  const preClick = await page.evaluate((z) => {
+    const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+    return {
+      local,
+      object: objectAtScreenPoint(local),
+      pick: pickAtScreenPoint(local),
+      hit: document.elementFromPoint(rect.left + local.x, rect.top + local.y)?.outerHTML.slice(0, 220),
+    };
+  }, candidate.z);
+  if (await page.evaluate(() => suppressRecentreClick)) {
+    await page.mouse.click(candidate.x, candidate.y);
+    await waitForInteraction(page);
+  }
+  const before = await page.evaluate(() => state.objects.map((o) => o.id));
+  await page.mouse.click(candidate.x, candidate.y);
+  await waitForInteraction(page);
+  const pointId = await page.evaluate((before) => {
+    const o = state.objects.find((x) => !before.includes(x.id) && x.type === 'point');
+    return o?.id || null;
+  }, before);
+  const placementState = await page.evaluate((before) => ({
+    tool,
+    movePlaneActive,
+    suppressRecentreClick,
+    shapePlacement: shapePlacementEnabled(),
+    dialog: Dialogs.isOpen(),
+    instruction: document.getElementById('toolInstruction').textContent,
+    created: state.objects.filter((x) => !before.includes(x.id)).map((x) => ({ id: x.id, type: x.type, mode: x.mode, parents: x.parents })),
+  }), before);
+  assert(pointId, `clicking the drawn vertex creates a point: ${JSON.stringify({ candidate, preClick, placementState })}`);
+  const attached = await page.evaluate(({ pointId, id, z }) => {
+    const expected = toScreen(z), actual = toScreen(resolve(pointId).point);
+    return {
+      parent: objectById(pointId).parents[0] === id,
+      error: H.dist(resolve(pointId).point, z),
+      screenError: Math.hypot(expected.x - actual.x, expected.y - actual.y),
+    };
+  }, { pointId, id, z: candidate.z });
+  assert(attached.parent && attached.screenError < 0.02, `point snaps to the displayed tiling vertex: ${JSON.stringify(attached)}`);
+  return { pointId, branch: candidate.branch, vertex: candidate.vertex };
+}
+
+async function checkVertexAttachment(page, id, attachment, label) {
+  const error = await page.evaluate(({ id, attachment }) => {
+    const z = screenPaths.get(id)[attachment.branch][attachment.vertex],
+      expected = toScreen(z),
+      actual = toScreen(resolve(attachment.pointId).point);
+    return Math.hypot(expected.x - actual.x, expected.y - actual.y);
+  }, { id, attachment });
+  assert(error < 0.02, `${label}: vertex and attached point differ by ${error} px`);
+}
+
+async function checkTriangleExports(page, id, name, compile = true) {
+  const result = await page.evaluate((id) => {
+    const world = worldResult(resolve(id)).tiling.triangles[0].points,
+      expected = tilingSides(world, state.view.model),
+      item = exportItems().find((x) => x.id === id + '-triangle-0');
+    let sideError = 0;
+    for (let i = 0; i < expected.length; i++)
+      for (const key of ['a', 'b']) sideError = Math.max(sideError, H.dist(expected[i][key], item.sides[i][key]));
+    const expectedD = tilingPathD(expected, true),
+      svg = exportSVG(),
+      doc = new DOMParser().parseFromString(svg, 'image/svg+xml'),
+      svgPaths = [...doc.querySelectorAll('path')];
+    return {
+      sideError,
+      svgMatch: svgPaths.some((e) => (e.getAttribute('d') || '').includes(expectedD)),
+      parserError: !!doc.querySelector('parsererror'),
+      tex: makeTikZSources({ output: 'standalone', macros: 'inline', size: 'natural', boundary: true }).tex,
+    };
+  }, id);
+  assert(result.sideError < 1e-9, `${name}: canvas and TikZ side error ${result.sideError}`);
+  assert(!result.parserError && result.svgMatch, `${name}: SVG contains the transformed canvas tile`);
+  if (compile && !name.includes('-halfplane')) compileTikzSvg(name, result.tex);
+}
+
+async function dragTriangleCentreHandle(page, id) {
+  const centreId = await page.evaluate((id) => objectById(id).parents[0], id);
+  const handle = page.locator(`[data-helper-handle="${centreId}"]`);
+  assert(await handle.count() === 1, 'the selected tiling exposes its centre handle');
+  const at = await handle.evaluate((e) => {
+    const rect = document.getElementById('canvas').getBoundingClientRect();
+    return { x: rect.left + Number(e.getAttribute('cx')), y: rect.top + Number(e.getAttribute('cy')) };
+  });
+  const before = await page.evaluate((id) => resolve(id).point, centreId);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 14, at.y + 9, { steps: 5 });
+  await page.mouse.up();
+  await waitForInteraction(page);
+  const moved = await page.evaluate(({ centreId, before }) => H.dist(resolve(centreId).point, before), { centreId, before });
+  assert(moved > 1e-4, `centre handle drag moves the tiling centre: ${moved}`);
+}
+
+test('157.22 moving and rotating the plane keeps triangle tilings, picking and exports together', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    for (const [p, q, r] of [[2, 3, 7], [2, 4, 5]]) {
+      for (const model of ['disk', 'halfplane', 'band', 'klein']) {
+        const label = `(${p},${q},${r})/${model}`;
+        await newScene(page);
+        await page.click(`[data-model="${model}"]`);
+        await settleView(page);
+        const id = await placeDefaultTriangleTiling(page, p, q, r);
+        await page.click('[data-tool="point"]');
+        await clickModel(page, H.C());
+        await dragPlane157(page, true);
+        await checkTriangleMotion(page, id, `${label}/Move plane`);
+        const centreError = await page.evaluate((id) => {
+          const o = objectById(id), centre = resolve(o.parents[0]).point,
+            point = state.objects.find((x) => x.type === 'point' && H.dist(resolve(x.id).point, H.C()) < 1e-9);
+          const a = toScreen(centre), b = toScreen(resolve(point.id).point);
+          return Math.hypot(a.x - b.x, a.y - b.y);
+        }, id);
+        assert(centreError < 0.02, `${label}/Move plane: centre point and tiling centre stay together`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}-move`);
+        const attachment = await placePointOnTriangleVertex(page, id);
+        await dragPlane157(page, false);
+        await checkTriangleMotion(page, id, `${label}/Alt-drag`);
+        await checkVertexAttachment(page, id, attachment, `${label}/Alt-drag`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}-alt`, false);
+        await page.keyboard.press('Control+z');
+        await waitForInteraction(page);
+        await dragPlane157(page, true, true);
+        await checkTriangleMotion(page, id, `${label}/rotation`);
+        await checkVertexAttachment(page, id, attachment, `${label}/rotation`);
+        await checkTriangleExports(page, id, `157-22-${p}-${q}-${r}-${model}`);
+
+        await page.click('[data-tool="select"]');
+        await waitForInteraction(page);
+        await settleView(page);
+        await page.evaluate(() => window.scrollTo({ top: 0, left: 0 }));
+        const tile = await triangleScreenPoint(page, id);
+        const picking = await page.evaluate(({ id, local }) => ({
+          object: objectAtScreenPoint(local),
+          tile: tilingTileAtPoint(id, local),
+          local,
+          view: state.view,
+          motion: state.view.motion,
+        }), { id, local: tile.local });
+        picking.samples = tile.samples;
+        assert(picking.object === id && !!picking.tile, `${label}: picking finds the displayed tile interior: ${JSON.stringify(picking)}`);
+        await page.mouse.move(tile.x, tile.y);
+        await waitForInteraction(page);
+        const clickTile = await page.evaluate(({ z, tileIndex }) => {
+          const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+          return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+        }, tile);
+        await page.evaluate(() => {
+          window.__15722down = null;
+          document.getElementById('canvas').addEventListener('pointerdown', (ev) => {
+            window.__15722down = { local: pointerPos(ev), pick: pickAtScreenPoint(pointerPos(ev)) };
+          }, { once: true });
+        });
+        await page.mouse.click(clickTile.x, clickTile.y);
+        await waitForInteraction(page);
+        const selectedState = await page.evaluate(({ id, local, x, y }) => ({
+          selected: [...selected],
+          pick: pickAtScreenPoint(local),
+          object: objectAtScreenPoint(local),
+          hit: document.elementFromPoint(x, y)?.outerHTML.slice(0, 180),
+          down: window.__15722down,
+          wanted: { x, y, local },
+        }), { id, local: clickTile.local, x: clickTile.x, y: clickTile.y });
+        assert(selectedState.selected.includes(id), `${label}: clicking the displayed tile selects it: ${JSON.stringify(selectedState)}`);
+        const centreBefore = await page.evaluate((id) => resolve(objectById(id).parents[0]).point, id),
+          dragTile = await page.evaluate(({ z, tileIndex }) => {
+            const local = toScreen(z), rect = document.getElementById('canvas').getBoundingClientRect();
+            return { x: rect.left + local.x, y: rect.top + local.y, local, tileIndex, z };
+          }, clickTile);
+        await page.mouse.move(dragTile.x, dragTile.y);
+        await page.mouse.down();
+        await page.mouse.move(dragTile.x + 18, dragTile.y - 11, { steps: 5 });
+        await page.mouse.up();
+        await waitForInteraction(page);
+        assert(await page.evaluate(({ id, before }) => H.dist(resolve(objectById(id).parents[0]).point, before) > 1e-4, { id, before: centreBefore }), `${label}: dragging the displayed tile moves its centre`);
+        await checkTriangleMotion(page, id, `${label}/body drag`);
+        await dragTriangleCentreHandle(page, id);
+        await checkTriangleMotion(page, id, `${label}/centre handle`);
+
+        await page.click('[data-tool="tiling"]');
+        await page.click('#tilingTrianglesMode');
+        await waitForInteraction(page);
+        const ghost = await page.evaluate(() => {
+          const preview = previewShapeAtCentre(),
+            expected = tilingGhostPathD(worldResult(preview.result).tiling, 'triangleTiling'),
+            actual = document.querySelector('[data-placement-ghost="tiling"] path')?.getAttribute('d');
+          return { expected, actual };
+        });
+        assert(ghost.actual === ghost.expected, `${label}: placement ghost follows the moved plane`);
+        const origin = await page.evaluate(() => {
+          const p = toScreen(H.C()), rect = document.getElementById('canvas').getBoundingClientRect();
+          return { x: rect.left + p.x, y: rect.top + p.y };
+        });
+        if (await page.evaluate(() => suppressRecentreClick)) {
+          await page.mouse.click(origin.x, origin.y);
+          await waitForInteraction(page);
+        }
+        await page.mouse.click(origin.x, origin.y);
+        await page.waitForFunction(() => state.objects.filter((o) => o.type === 'triangleTiling').length === 2);
+        await waitForInteraction(page);
+        const placed = await page.evaluate(() => state.objects.filter((o) => o.type === 'triangleTiling').at(-1).id);
+        await checkTriangleMotion(page, placed, `${label}/placement click`);
+      }
+    }
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 900000, exclusive: true });

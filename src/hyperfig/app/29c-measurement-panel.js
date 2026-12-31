@@ -91,7 +91,13 @@ function polygonVertexForMeasurement(measurement) {
   return null;
 }
 function measurementObjectName(o) {
-  return o?.label ? plainLabelText(o.label) : o ? isoObjectName(o) : '?';
+  return o?.label
+    ? plainLabelText(o.label)
+    : o?.type === 'geodesic'
+      ? measureLabelOf(o.id)
+      : o
+        ? isoObjectName(o)
+        : '?';
 }
 function measureLabelOf(id, measurement, index) {
   const x = objectById(id);
@@ -101,10 +107,24 @@ function measureLabelOf(id, measurement, index) {
     const vertex = measurement && polygonVertexForMeasurement(measurement);
     if (vertex && x.id === vertex.polygon.parents[vertex.index])
       return `vertex ${vertex.index + 1} of ${measurementObjectName(vertex.polygon)}`;
-    const related =
-      measurement?.parents.map(objectById).find((o) => o?.type !== 'point') ||
-      state.objects.find((o) => o.type !== 'point' && o.parents.includes(id));
-    return `endpoint ${index + 1} of ${measurementObjectName(related)}`;
+    const geometricOwner = (o) =>
+        [
+          'geodesic',
+          'segment',
+          'ray',
+          'circle',
+          'hypercycle',
+          'horocycle',
+          'arc',
+          'polygon',
+        ].includes(o?.type),
+      related =
+        measurement?.parents
+          .map(objectById)
+          .find((o) => geometricOwner(o) && o.parents.includes(id)) ||
+        state.objects.find((o) => geometricOwner(o) && o.parents.includes(id));
+    if (!related) return '#' + (index + 1);
+    return `endpoint ${related.parents.indexOf(id) + 1} of ${measurementObjectName(related)}`;
   }
   const custom = plainLabelText(x.label);
   if (custom) return custom;

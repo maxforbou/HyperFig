@@ -614,7 +614,13 @@ function tikzCoordinates(points) {
 function tikzTilingSide(s, move = true) {
   const point = (p) => `(${tikzNumber(p.x)},${tikzNumber(p.y)})`;
   if (s.kind === 'tileSamples')
-    return (move ? `${point(s.points[0])} ` : '') + s.points.slice(1).map(point).join(' ');
+    return (
+      (move ? point(s.points[0]) : '') +
+      s.points
+        .slice(1)
+        .map((p) => ` -- ${point(p)}`)
+        .join('')
+    );
   if (s.kind === 'tileLine') return (move ? `${point(s.a)} ` : '') + `-- ${point(s.b)}`;
   return (
     (move ? `${point(s.a)} ` : '') +
@@ -830,8 +836,17 @@ function tikzEmitResolvedCurve(lines, indent, it, style, preset) {
           : b;
     branches = [H.geodesicSegmentSamples(geo, a, z, 100)];
   }
+  const heightCap =
+    typeof state !== 'undefined' &&
+    state.view.model === 'halfplane' &&
+    it.kind === 'geodesic' &&
+    it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9)
+      ? halfplaneFiniteHeightCap()
+      : Infinity;
   for (const branch of branches) {
-    const points = branch.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+    const points = branch
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => (p.y > heightCap ? { x: p.x, y: heightCap } : p)),
       side = H.circularArcFromPoints(points),
       path =
         side && Number.isFinite(side.radius) && Math.abs(side.radius) < 50

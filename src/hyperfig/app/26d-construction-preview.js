@@ -463,7 +463,7 @@ function drawShapePlacementGhost(host) {
       },
       host
     ),
-    r = preview.result,
+    r = preview.result.kind === 'triangleTiling' ? worldResult(preview.result) : preview.result,
     path = (points, klein = false) => {
       const d = pathD(points, false, klein);
       if (d) el('path', { d }, group);

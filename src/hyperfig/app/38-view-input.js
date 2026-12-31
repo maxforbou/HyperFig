@@ -131,23 +131,31 @@ function perhapsShowPlaneGestureHint() {
   passiveMessage('Alt+drag moves the plane hyperbolically');
 }
 let movePlanePointerId = null;
+function clampPlaneGesturePoint(z) {
+  const radius = H.abs(z);
+  return radius > 0.999999 ? H.scale(z, 0.999999 / radius) : z;
+}
 function beginPlaneDrag(ev) {
   const p = pointerPos(ev);
   ev.preventDefault();
   lastPointer = p;
   stopCentreAnimation();
-  const baseMotion = sceneMotion();
+  const baseMotion = sceneMotion(),
+    rawStart = rawFromScreen(p),
+    startScreenRaw = clampPlaneGesturePoint(rawStart);
   autoFit = false;
   drag = {
     kind: 'recentre',
     start: p,
     baseMotion,
     inverse: ISO.inverse(baseMotion),
-    startRaw: sceneInversePoint(rawFromScreen(p)),
-    startScreenRaw: rawFromScreen(p),
+    startRaw: sceneInversePoint(startScreenRaw),
+    startScreenRaw,
     before: snapshot(),
     moved: false,
     rotate: ev.shiftKey,
+    outsideTranslation:
+      !ev.shiftKey && ['disk', 'klein'].includes(state.view.model) && H.abs(rawStart) > 1,
   };
   $('canvas').setPointerCapture(ev.pointerId);
   syncMovePlaneButton();
@@ -336,12 +344,28 @@ function moveDrag(ev) {
   if (drag.kind === 'recentre') {
     // Work in screen-model coordinates (after the base motion) so that the grabbed point
     // stays under the cursor: the new motion maps the grabbed point to the cursor's point.
-    const q = rawFromScreen(p),
+    const q = clampPlaneGesturePoint(rawFromScreen(p)),
       q0 = drag.startScreenRaw;
     drag.moved = drag.moved || Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2;
-    const motion = drag.rotate
-      ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
-      : diskTranslation(q0, q);
+    let motion;
+    if (drag.outsideTranslation) {
+      const scale = state.view.scale,
+        dx = p.x - drag.start.x,
+        dy = p.y - drag.start.y,
+        length = Math.hypot(dx, dy),
+        cap = Math.min(length, 0.9 * scale),
+        target = length
+          ? state.view.model === 'klein'
+            ? H.fromKlein(H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale)))
+            : H.C((dx * cap) / (length * scale), (-dy * cap) / (length * scale))
+          : H.C();
+      // An outside press has no meaningful grabbed disk point. Move the centre by the
+      // pointer's own displacement instead of amplifying a near-boundary clamp.
+      motion = diskTranslation(H.C(), target);
+    } else
+      motion = drag.rotate
+        ? ISO.rotation(H.C(), Math.atan2(q.y, q.x) - Math.atan2(q0.y, q0.x))
+        : diskTranslation(q0, q);
     state.view.motion = ISO.compose(motion, drag.baseMotion);
     renderCache.clear();
     schedule();
@@ -383,6 +407,9 @@ function moveDrag(ev) {
     if (!o) return;
     o.labelOffset = measurementLabelOffsetFromPoint(o, measureData(o), z);
     delete o.labelPosition;
+    // Preserve the automatic placement alongside the manual offset so Reset can
+    // restore it exactly after save/open, links, autosave and Undo+Redo.
+    if (o.labelPlacement) o.automaticLabelPlacement = o.labelPlacement;
     delete o.labelPlacement;
     drag.moved = true;
     schedule();
@@ -392,7 +419,7 @@ function moveDrag(ev) {
     const o = objectById(drag.id),
       r = o && resolve(drag.id);
     if (!o || !r) return;
-    const base = r.point || (r.points && centroid(r.points));
+    const base = r.point || (r.points && centroid(r.points)) || labelPoint(r);
     if (!base) return;
     const s = toScreen(base),
       dx = p.x - s.x,

@@ -175,11 +175,13 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  for (const id of ['inspector', 'groupPanel', 'isometryList']) {
-    const root = $(id),
-      editor = root?.querySelector(':focus');
-    if (editor && !(target && root.contains(target))) flushPanelEditor(editor);
-  }
+  const editor = document.activeElement,
+    panel = editor?.closest('#inspector,#groupPanel,#isometryList');
+  if (
+    editor?.matches('input,select,textarea') &&
+    !(target && (editor.contains(target) || panel?.contains(target)))
+  )
+    flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);
 function refreshInspectorForSelect(id) {
@@ -207,7 +209,10 @@ function updateInspector() {
     section.dataset.internal === gtriEditor.internal &&
     section.dataset.revision === String(gtriEditor.gtriRevision || 0) &&
     section.dataset.solutionIndex === String(gtriEditor.solutionIndex || 0);
-  if (!gtriEditor || !stable(root.querySelector('#gtriInspector'))) root.replaceChildren();
+  const previousGtriInspector = root.querySelector('#gtriInspector');
+  if (gtriEditor && stable(previousGtriInspector)) {
+    for (const child of [...root.children]) if (child !== previousGtriInspector) child.remove();
+  } else root.replaceChildren();
   const selKey = [...selected].sort().join(',');
   if (selKey && selKey !== lastSelectionForTab) {
     lastSelectionForTab = selKey;

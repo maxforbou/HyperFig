@@ -42,14 +42,17 @@ function circularSideFromScreenSamples(points) {
 }
 function svgCircularSideD(side, move = true) {
   if (!side) return '';
-  const a = screenFromModel(side.a),
+  // Two rounded, nearly antipodal endpoints can make a closed arc drift by whole pixels.
+  const digits = side.closed ? 6 : 2,
+    number = (x) => x.toFixed(digits),
+    a = screenFromModel(side.a),
     b = screenFromModel(side.b),
-    prefix = move ? `M${a.x.toFixed(2)} ${a.y.toFixed(2)}` : '';
-  if (side.kind === 'tileLine') return `${prefix} L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+    prefix = move ? `M${number(a.x)} ${number(a.y)}` : '';
+  if (side.kind === 'tileLine') return `${prefix} L${number(b.x)} ${number(b.y)}`;
   const radius = side.radius * state.view.scale,
     sweep = side.delta > 0 ? 0 : 1,
     arc = (point, delta) =>
-      ` A${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+      ` A${number(radius)} ${number(radius)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${number(point.x)} ${number(point.y)}`;
   if (side.closed) {
     const mid = screenFromModel(side.mid);
     return prefix + arc(mid, side.delta / 2) + arc(b, side.delta / 2);

@@ -24,6 +24,7 @@ All notable user-visible changes to HyperFig are recorded here. The format follo
 
 ### Fixed
 
+- Fixed-width half-plane and band TikZ exports include the full real-axis range and complete GTRI label bounds. Closed SVG arcs keep their shape at subpixel precision, automatic measurement labels recompute without old-model collisions, crossed HyperTrig presets produce crossed figures, and same-panel editor buttons remain clickable while canvas actions still commit pending edits.
 - TikZ export places labels for the printed size of the figure, where text stays 10 pt while the drawing shrinks, so labels that are clear on screen rarely print on top of each other. Angle labels stay in or beside their own angle, and length labels nearest their own segment when there is room. Labels you dragged keep their place, and the figure itself keeps its size, though in a small, crowded figure of given width the labels can make the picture clearly wider than asked. Labels of objects with an accent style are no longer framed. Animation frames, SVG, PNG and scene files keep the canvas positions.
 - Measurement labels keep their centres on the meaningful side: inside an angle sector beyond its mark, inside a polygon for area, and outside a polygon for its side lengths. Correct side takes priority over clearance; any remaining contacts are reported.
 - Automatic area and angle measurement labels keep clear of their own polygon sides, angle sides and angle marks. Length and distance labels keep a small gap from their measured segment and avoid other drawn curves.
