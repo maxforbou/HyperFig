@@ -642,20 +642,14 @@ test("curves default to black and filtered full circles stay round", async () =>
           centre = screenFromModel(side.c),
           radius = side.radius * state.view.scale,
           L = path.getTotalLength();
-        let worst = 0, worstPoint = null;
+        let worst = 0;
         for (let i = 0; i <= 80; i++) {
-          const q = path.getPointAtLength((L * i) / 80),
-            error = Math.abs(Math.hypot(q.x - centre.x, q.y - centre.y) - radius);
-          if (error > worst) { worst = error; worstPoint = { i, q: { x: q.x, y: q.y }, error }; }
+          const q = path.getPointAtLength((L * i) / 80);
+          worst = Math.max(worst, Math.abs(Math.hypot(q.x - centre.x, q.y - centre.y) - radius));
         }
         return {
           antipodal: H.abs(H.sub(side.mid, expected)),
           worst,
-          worstPoint,
-          centre,
-          modelCentre: side.c,
-          radius,
-          scale: state.view.scale,
           d: path.getAttribute('d'),
           arcs: (path.getAttribute('d').match(/ A/g) || []).length,
         };

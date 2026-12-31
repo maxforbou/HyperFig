@@ -50,14 +50,10 @@ test("flattened SVG labels match canvas boxes and spacing", async () => {
                 .map((o) => {
                   const rect = document
                     .querySelector(`[data-measure-label="${o.id}"]`)
-                    .getBoundingClientRect(),
-                    placement = gtriLabelLayout(o, measureData(o), false)?.placed.find(
-                      (entry) => entry.label.key === o.partKey
-                    );
+                    .getBoundingClientRect();
                   return {
                     id: o.id,
                     key: o.partKey,
-                    wrapped: !!placement?.wrapped,
                     text: gtriPlainMeasurement(o, measureData(o)).replaceAll(' ', ''),
                     x: rect.x - canvas.x,
                     y: rect.y - canvas.y,
@@ -86,7 +82,7 @@ test("flattened SVG labels match canvas boxes and spacing", async () => {
                   Number(run.getAttribute('x')) + Number(run.getAttribute('textLength'));
               return {
                 id: group.dataset.id,
-                text: group.textContent.replaceAll(' ', '').replaceAll('​', ''),
+                text: group.textContent.replaceAll(' ', ''),
                 x: rect.x - root.x,
                 y: rect.y - root.y,
                 width: rect.width,
@@ -124,15 +120,13 @@ test("flattened SVG labels match canvas boxes and spacing", async () => {
             assert(svg.text.includes('='), `${labelVariant}/${model}/${canvas.key}: fraction name`);
           else
             assert(
-              svg.text === (canvas.wrapped ? canvas.text.replace('=', '') : canvas.text),
-              `${labelVariant}/${model}/${canvas.key}: text differs ${JSON.stringify({ svg: svg.text, canvas: canvas.text, wrapped: canvas.wrapped })}`
+              svg.text === canvas.text,
+              `${labelVariant}/${model}/${canvas.key}: text differs ${JSON.stringify({ svg: svg.text, canvas: canvas.text })}`
             );
-          // Wrapped labels put the name above the value and deliberately have no equals run.
-          if (!canvas.wrapped)
-            assert(
-              svg.beforeEquals > 0.5 && svg.afterEquals > 0.5,
-              `${labelVariant}/${model}/${canvas.key}: spaces around equals are missing ${JSON.stringify(svg)}`
-            );
+          assert(
+            svg.beforeEquals > 0.5 && svg.afterEquals > 0.5,
+            `${labelVariant}/${model}/${canvas.key}: spaces around equals are missing ${JSON.stringify(svg)}`
+          );
           checked++;
         }
       }

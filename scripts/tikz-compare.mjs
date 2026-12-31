@@ -213,20 +213,10 @@ try {
         try {
           await page.goto('file://' + file);
           await page.waitForFunction(() => window.HyperFig && HyperFig.state);
-          // Compare band geometry at the same dense sampling on both sides; production decimation
-          // and connected tile edges have their own exact export tests.
-          await build(page, style, model, model === 'band');
+          await build(page, style, model, label === 'main');
           await page.evaluate((model) => {
-            renderCache.clear();
             setModel(model);
             fitView();
-            if (model === 'band') {
-              // Adaptive band sampling and its baseline clipping must use the same chart window.
-              const { w, h } = size();
-              state.view.cx = 0;
-              state.view.cy = 0;
-              state.view.scale = Math.min(w / 10, h / Math.PI) * 0.78;
-            }
             // The unresolved ideal charts can put isolated points far beyond PGF's
             // fixed-point range. They are off the page anyway; compare the clipped scene.
             for (const o of HyperFig.state.objects) {

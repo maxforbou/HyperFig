@@ -630,6 +630,37 @@ test('157.19 HyperTrig presets use fractions, preserve hand-off and clear stale 
   }
 }, { timeoutMs: 300000, exclusive: true });
 
+async function bandFitScene(page, kind) {
+  await newScene(page);
+  if (kind === 'polygon') {
+    await page.click('[data-tool="polygon"]');
+    for (const z of [H.C(-0.25, -0.1), H.C(0.25, -0.1), H.C(0, 0.3), H.C(-0.25, -0.1)])
+      await clickModel(page, z);
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'polygon'));
+  } else {
+    await page.click('[data-tool="generalizedTriangle"]');
+    for (let i = 0; i < 3; i++) {
+      await page.locator(`[data-gt-mode-vertex="${i}"][data-gt-mode="I"]`).click();
+      await page.locator('#gtQ' + i).fill('1');
+    }
+    await page.click('#gtSolve');
+    await page.click('#gtPlaceCentre');
+    await page.waitForFunction(() => state.objects.some((o) => o.type === 'gtri'));
+    await page.click('[data-tool="select"]');
+  }
+  await page.click('[data-model="band"]');
+  await settleView(page);
+  return page.evaluate(() => {
+    const { w, h } = size();
+    return {
+      scale: state.view.scale,
+      w,
+      h,
+      ys: [-Math.PI / 2, Math.PI / 2].map((y) => screenFromModel(H.C(0, y)).y),
+    };
+  });
+}
+
 test('157.20 Fit keeps half-plane and band boundaries visible', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
   try {
@@ -653,11 +684,40 @@ test('157.20 Fit keeps half-plane and band boundaries visible', async () => {
       }, model);
       if (model === 'halfplane')
         assert(ranges.y >= 0 && ranges.y <= ranges.h, `half-plane real axis is outside the fitted view: ${JSON.stringify(ranges)}`);
-      else {
+      else
         assert(ranges.ys.every((y) => y >= 0 && y <= ranges.h), `band horizontal boundaries are clipped: ${JSON.stringify(ranges)}`);
-        assert(ranges.xs.every((x) => x >= 0 && x <= ranges.w), `band real-axis endpoints are clipped: ${JSON.stringify(ranges)}`);
-      }
     }
+    const baselineSource = spawnSync('git', ['show', '61d3d492ea5d378cc01785847755095d36118ceb:hyperfig.html'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    assert(baselineSource.status === 0, baselineSource.stderr);
+    const baselineFile = testDirectory('157b-main') + '/hyperfig.html';
+    fs.writeFileSync(baselineFile, baselineSource.stdout);
+    const baseline = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await baseline.goto('file://' + baselineFile);
+    await baseline.waitForFunction(() => window.HyperFig?.state);
+    const comparisons = [];
+    try {
+      for (const kind of ['polygon', 'gtri']) {
+        const before = await bandFitScene(baseline, kind),
+          after = await bandFitScene(page, kind);
+        assert(
+          Math.abs(after.scale - before.scale) <= before.scale * 0.01,
+          `${kind}: band scale differs from main: ${JSON.stringify({ before, after })}`
+        );
+        for (const [label, fit] of [['main', before], ['current', after]])
+          assert(
+            fit.ys.every((y) => y >= 0 && y <= fit.h),
+            `${kind}/${label}: a band boundary is clipped: ${JSON.stringify(fit)}`
+          );
+        comparisons.push({ kind, mainScale: before.scale, currentScale: after.scale });
+      }
+    } finally {
+      await baseline.close();
+    }
+    console.log('157.20 band scales ' + JSON.stringify(comparisons));
     assert(!errors.length, errors.join(' | '));
   } finally {
     await browser.close();

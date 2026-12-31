@@ -204,13 +204,13 @@ function fitView() {
           if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) points.push(p);
         }
     }
-    let xmin = -5,
-      xmax = 5,
+    let xmin = -2,
+      xmax = 2,
       ymin = -Math.PI / 2,
       ymax = Math.PI / 2;
     if (points.length) {
-      xmin = Math.min(xmin, ...points.map((p) => p.x));
-      xmax = Math.max(xmax, ...points.map((p) => p.x));
+      xmin = Math.min(...points.map((p) => p.x));
+      xmax = Math.max(...points.map((p) => p.x));
       ymin = Math.min(ymin, ...points.map((p) => p.y));
       ymax = Math.max(ymax, ...points.map((p) => p.y));
     }

@@ -283,17 +283,6 @@ function measurementCandidatePathScore(candidateBox, obstacles) {
     y1: candidateBox.y1 + 2,
   };
   let score = 0;
-  // Readable labels take priority over a path-free but overprinted placement.
-  for (const other of obstacles.boxes)
-    if (other.measurement && measurementBoxesMeet(candidateBox, other)) score += 1000;
-  for (const point of obstacles.points)
-    if (
-      box.x0 - 4 <= point.x &&
-      point.x <= box.x1 + 4 &&
-      box.y0 - 4 <= point.y &&
-      point.y <= box.y1 + 4
-    )
-      score += 1000;
   for (const path of obstacles.paths) if (measurementBoxHitsPath(box, path)) score += 100;
   return score;
 }
@@ -338,17 +327,14 @@ function measurementScreenObstacles(o, tex, model) {
   return {
     boxes: raw.boxes.map((box) => {
       if (box.measurement)
-        return {
-          ...measurementCandidateScreenBox(
-            box.source,
-            box.data,
-            box.diskPoint,
-            model,
-            box.anchor,
-            tex
-          ),
-          measurement: true,
-        };
+        return measurementCandidateScreenBox(
+          box.source,
+          box.data,
+          box.diskPoint,
+          model,
+          box.anchor,
+          tex
+        );
       const moved = placementScreenBox(box);
       return { x0: moved.x0, x1: moved.x1, y0: moved.y0, y1: moved.y1 };
     }),
@@ -634,7 +620,7 @@ function assignMeasurementLabelPlacement(o) {
 }
 function measurementPlacementKindOrder(o) {
   const kind = measureData(o).kind;
-  return kind === 'length' ? 0 : kind === 'area' ? 1 : 2;
+  return kind === 'length' ? 0 : kind === 'angle' ? 1 : 2;
 }
 let measurementPlacementInProgress = false;
 function placePendingMeasurementLabels() {
@@ -656,11 +642,8 @@ const measurementPlacementRefined = new WeakMap(),
   automaticMeasurementLabelHistory = new WeakMap();
 function refreshAutomaticMeasurementLabels() {
   if (measurementPlacementInProgress) return;
-  const ordered = state.objects
-    .filter((o) => o.type === 'measure')
-    .sort((a, b) => measurementPlacementKindOrder(a) - measurementPlacementKindOrder(b));
   for (let pass = 0; pass < 3; pass++)
-    for (const o of ordered) {
+    for (const o of state.objects) {
       if (
         o.type !== 'measure' ||
         o.gtriName ||

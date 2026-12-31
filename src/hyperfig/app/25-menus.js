@@ -45,17 +45,6 @@ function setModel(model) {
   finishNudgeBurst();
   if (!MODEL_ORDER.includes(model) || state.view.model === model) return;
   state.view.model = model;
-  // Recompute automatic measurement labels together instead of refining the old chart's local minimum.
-  for (const o of state.objects)
-    if (
-      o.type === 'measure' &&
-      !o.gtriName &&
-      o.show &&
-      !o.labelOffset &&
-      !o.labelPosition &&
-      o.labelPlacement
-    )
-      o.labelPlacementPending = true;
   // Pending construction ghosts belong to the old chart. Clear-only until the next canvas pointer event.
   lastPointer = null;
   hoverCandidate = null;

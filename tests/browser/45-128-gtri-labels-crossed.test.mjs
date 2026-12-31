@@ -254,7 +254,7 @@ test("GTRI labels and crossed fills agree on screen and in every export model", 
                     p.y < contentBox.y0 - 1e-9 ||
                     p.y > contentBox.y1 + 1e-9
                   )
-                    failure(variant, `${model}/${m.partKey} label extent is clipped by TikZ crop: ${JSON.stringify({ p, q, contentBox, box: b, orbital: entry?.orbital, wrapped: entry?.wrapped })}`);
+                    failure(variant, `${model}/${m.partKey} label extent is clipped by TikZ crop`);
                 }
               }
               modelExports++;
