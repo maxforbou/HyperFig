@@ -175,8 +175,12 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  const editor = document.activeElement;
-  if (editor?.matches('input,select,textarea') && !(target && editor.contains(target)))
+  const editor = document.activeElement,
+    panel = editor?.closest('#inspector,#groupPanel,#isometryList');
+  if (
+    editor?.matches('input,select,textarea') &&
+    !(target && (editor.contains(target) || panel?.contains(target)))
+  )
     flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);

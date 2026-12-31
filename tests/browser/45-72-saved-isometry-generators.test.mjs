@@ -1,4 +1,4 @@
-import { C, DOMAIN, H, ISO, assert, close, fs, geo, launchPage, path, settleView, test, testFile, waitForInteraction } from '../lib/harness.mjs';
+import { C, DOMAIN, H, ISO, assert, close, fs, geo, launchPage, path, settleView, test, testFile, waitForInteraction, waitForState } from '../lib/harness.mjs';
 import { scene } from './45-header-menus-are-hit.test.mjs';
 import { compileTikZ, latexCheck, tex } from '../node/05-documented-upper-half-plane.test.mjs';
 
@@ -821,8 +821,16 @@ test("menu wrapping, cap and vertex diagnostics, axis words and linked group orb
       await page.fill('#groupWordInput', 'd C b A');
       await settleView(page);
       await page.click('#groupWordAxis');
-      await page.waitForFunction(() =>
-        HyperFig.state.objects.some((o) => o.type === 'wrappedGeodesic' && o.axisFallback)
+      await waitForState(
+        page,
+        () => HyperFig.state.objects.some((o) => o.type === 'wrappedGeodesic' && o.axisFallback),
+        null,
+        'word panel creates the vertex diameter by axis',
+        () => ({
+          word: document.getElementById('groupWordInput')?.value,
+          message: document.getElementById('toolInstruction')?.textContent,
+          objects: HyperFig.state.objects.map((o) => ({ id: o.id, type: o.type, word: o.word, axisFallback: o.axisFallback })),
+        })
       );
       assert(
         await page.evaluate(() => {

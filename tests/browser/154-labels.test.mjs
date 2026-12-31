@@ -314,10 +314,10 @@ test('154b.1 labels stay near their objects in all models with residuals reporte
           );
           for (const other of report.rows)
             if (other.id > row.id)
-              assert(disjoint(row.box, other.box), `${model} ${row.id} overlaps ${other.id}`);
+              assert(disjoint(row.box, other.box), `${model} ${row.id} overlaps ${other.id}: ${JSON.stringify({ box: row.box, other: other.box, details: row.details, otherDetails: other.details })}`);
           for (const point of report.points)
             if (point.box)
-              assert(disjoint(row.box, point.box), `${model} ${row.id} covers point ${point.id}`);
+              assert(disjoint(row.box, point.box), `${model} ${row.id} covers point ${point.id}: ${JSON.stringify({ box: row.box, point: point.box, estimated: row.admissibility.box, details: row.details })}`);
         }
         const residual = report.rows.filter((row) => row.score > 0);
         console.log('Round154b distances ' + model + ' beta=' + beta + ': ' + JSON.stringify(report.rows.map((row) => ({

@@ -10060,9 +10060,9 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
     const map = (x, y) => M(fromScreen({ x, y })),
       a = map(box.x0, box.y0),
       b = map(box.x1, box.y1);
-    x0 = Math.min(a.x, b.x);
+    x0 = model === 'band' && boundary ? -2 : Math.min(a.x, b.x);
     y0 = Math.min(a.y, b.y);
-    x1 = Math.max(a.x, b.x);
+    x1 = model === 'band' && boundary ? 2 : Math.max(a.x, b.x);
     y1 = Math.max(a.y, b.y);
     const finiteHorizontal = model === 'halfplane' ? halfplaneFiniteHorizontalBounds() : null,
       finiteHeight = model === 'halfplane' ? halfplaneFiniteHeightCap() : Infinity;
@@ -10071,18 +10071,19 @@ function tikzExportContentBox(model, boundary, placedItems = []) {
           (it.kind === 'geodesic' || it.sourceKind === 'geodesic') &&
           it.geo?.endpoints?.some((z) => H.abs(z) >= 1 - 1e-9),
         points = [];
-      if (it.point) points.push(it.point);
-      if (it.labelBounds) points.push(...it.labelBounds);
-      if (it.points) points.push(...it.points);
-      if (it.geo) points.push(...it.geo.endpoints);
-      for (const z of points) {
-        const isGeoEndpoint = it.geo?.endpoints?.includes(z),
-          p =
-            it.chartPoints || (!isGeoEndpoint && ['halfplane', 'band'].includes(model))
+      // Export paths are already chart coordinates in the plane models; GTRI label boxes and
+      // geodesic endpoints are still disk coordinates and need the same chart map as TikZ.
+      if (it.point) points.push({ z: it.point, chart: true });
+      if (it.labelBounds) points.push(...it.labelBounds.map((z) => ({ z, chart: false })));
+      if (it.points) points.push(...it.points.map((z) => ({ z, chart: true })));
+      if (it.geo) points.push(...it.geo.endpoints.map((z) => ({ z, chart: false })));
+      for (const { z, chart } of points) {
+        const p =
+          it.chartPoints || (chart && ['halfplane', 'band'].includes(model))
+            ? z
+            : it.orbital && model === 'klein' && H.abs(z) > 1
               ? z
-              : it.orbital && model === 'klein' && H.abs(z) > 1
-                ? z
-                : M(z);
+              : M(z);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (
           idealGeodesic &&
@@ -23212,14 +23213,17 @@ function circularSideFromScreenSamples(points) {
 }
 function svgCircularSideD(side, move = true) {
   if (!side) return '';
-  const a = screenFromModel(side.a),
+  // Two rounded, nearly antipodal endpoints can make a closed arc drift by whole pixels.
+  const digits = side.closed ? 6 : 2,
+    number = (x) => x.toFixed(digits),
+    a = screenFromModel(side.a),
     b = screenFromModel(side.b),
-    prefix = move ? `M${a.x.toFixed(2)} ${a.y.toFixed(2)}` : '';
-  if (side.kind === 'tileLine') return `${prefix} L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+    prefix = move ? `M${number(a.x)} ${number(a.y)}` : '';
+  if (side.kind === 'tileLine') return `${prefix} L${number(b.x)} ${number(b.y)}`;
   const radius = side.radius * state.view.scale,
     sweep = side.delta > 0 ? 0 : 1,
     arc = (point, delta) =>
-      ` A${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+      ` A${number(radius)} ${number(radius)} 0 ${Math.abs(delta) > Math.PI ? 1 : 0} ${sweep} ${number(point.x)} ${number(point.y)}`;
   if (side.closed) {
     const mid = screenFromModel(side.mid);
     return prefix + arc(mid, side.delta / 2) + arc(b, side.delta / 2);
@@ -25142,6 +25146,17 @@ function setModel(model) {
   finishNudgeBurst();
   if (!MODEL_ORDER.includes(model) || state.view.model === model) return;
   state.view.model = model;
+  // Recompute automatic measurement labels together instead of refining the old chart's local minimum.
+  for (const o of state.objects)
+    if (
+      o.type === 'measure' &&
+      !o.gtriName &&
+      o.show &&
+      !o.labelOffset &&
+      !o.labelPosition &&
+      o.labelPlacement
+    )
+      o.labelPlacementPending = true;
   // Pending construction ghosts belong to the old chart. Clear-only until the next canvas pointer event.
   lastPointer = null;
   hoverCandidate = null;
@@ -29175,6 +29190,17 @@ function measurementCandidatePathScore(candidateBox, obstacles) {
     y1: candidateBox.y1 + 2,
   };
   let score = 0;
+  // Readable labels take priority over a path-free but overprinted placement.
+  for (const other of obstacles.boxes)
+    if (other.measurement && measurementBoxesMeet(candidateBox, other)) score += 1000;
+  for (const point of obstacles.points)
+    if (
+      box.x0 - 4 <= point.x &&
+      point.x <= box.x1 + 4 &&
+      box.y0 - 4 <= point.y &&
+      point.y <= box.y1 + 4
+    )
+      score += 1000;
   for (const path of obstacles.paths) if (measurementBoxHitsPath(box, path)) score += 100;
   return score;
 }
@@ -29219,14 +29245,17 @@ function measurementScreenObstacles(o, tex, model) {
   return {
     boxes: raw.boxes.map((box) => {
       if (box.measurement)
-        return measurementCandidateScreenBox(
-          box.source,
-          box.data,
-          box.diskPoint,
-          model,
-          box.anchor,
-          tex
-        );
+        return {
+          ...measurementCandidateScreenBox(
+            box.source,
+            box.data,
+            box.diskPoint,
+            model,
+            box.anchor,
+            tex
+          ),
+          measurement: true,
+        };
       const moved = placementScreenBox(box);
       return { x0: moved.x0, x1: moved.x1, y0: moved.y0, y1: moved.y1 };
     }),
@@ -29512,7 +29541,7 @@ function assignMeasurementLabelPlacement(o) {
 }
 function measurementPlacementKindOrder(o) {
   const kind = measureData(o).kind;
-  return kind === 'length' ? 0 : kind === 'angle' ? 1 : 2;
+  return kind === 'length' ? 0 : kind === 'area' ? 1 : 2;
 }
 let measurementPlacementInProgress = false;
 function placePendingMeasurementLabels() {
@@ -29534,8 +29563,11 @@ const measurementPlacementRefined = new WeakMap(),
   automaticMeasurementLabelHistory = new WeakMap();
 function refreshAutomaticMeasurementLabels() {
   if (measurementPlacementInProgress) return;
+  const ordered = state.objects
+    .filter((o) => o.type === 'measure')
+    .sort((a, b) => measurementPlacementKindOrder(a) - measurementPlacementKindOrder(b));
   for (let pass = 0; pass < 3; pass++)
-    for (const o of state.objects) {
+    for (const o of ordered) {
       if (
         o.type !== 'measure' ||
         o.gtriName ||
@@ -32328,8 +32360,12 @@ function panelEditorLifecycle(root, refresh) {
   };
 }
 function blurPanelEditors(target = null) {
-  const editor = document.activeElement;
-  if (editor?.matches('input,select,textarea') && !(target && editor.contains(target)))
+  const editor = document.activeElement,
+    panel = editor?.closest('#inspector,#groupPanel,#isometryList');
+  if (
+    editor?.matches('input,select,textarea') &&
+    !(target && (editor.contains(target) || panel?.contains(target)))
+  )
     flushPanelEditor(editor);
 }
 const inspectorEditor = panelEditorLifecycle($('inspector'), updateInspector);

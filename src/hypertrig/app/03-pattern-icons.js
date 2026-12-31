@@ -10,7 +10,7 @@ const SHOWCASE_DATA={III:['7/10','4/5','9/10'],IIA:['6/5','1','0'],IAA:['6/5','0
 // Crossed icon data, chosen so GTRI.figure builds a crossed figure, GTRI.classify calls the same data crossed, and the
 // data the UI would enter (IIU: α, β, γ; IUU: α, β, γ) solve to the crossed solution drawn here. The Klein
 // outline self-intersects; hypertrig.test.mjs asserts all of that, and iconFigure refuses anything else (no fallback).
-const SHOWCASE_CROSSED={IIU:['2/25','151/50','173/100'],IUU:['3','2/25','173/100'],UUU:['17/25','203/100','17/25']};
+const SHOWCASE_CROSSED={IIU:['19/20','53/100','69/50'],IUU:['13/20','51/50','52/25'],UUU:['59/100','47/50','27/100']};
 const showcaseValues = (values) => values.map(evaluateFormula);
 const ICON_CACHE=new Map();
 function kpt(d){const r2=d.x*d.x+d.y*d.y;return{x:2*d.x/(1+r2),y:2*d.y/(1+r2)};}
