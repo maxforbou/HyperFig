@@ -1,4 +1,4 @@
-import { answerDialog, assert, clickModel, H, launchPage, path, root, settleView, test, waitAutosave, waitForInteraction } from '../lib/harness.mjs';
+import { answerDialog, assert, clickModel, H, launchPage, path, root, settleView, test, waitForInteraction } from '../lib/harness.mjs';
 
 async function newScene(page) {
   await page.click('#menuBtn-file');
@@ -136,8 +136,7 @@ for (const route of ['Open', 'scene link', 'autosave Restore', 'Undo+Redo']) {
           await linked.close();
         }
       } else if (route === 'autosave Restore') {
-        const recovery = await page.evaluate(() => saveText());
-        await waitAutosave(page, (record) => record && record.scene === recovery);
+        assert(await page.evaluate(() => flushAutosave()), 'autosave flush succeeds');
         await page.reload();
         await page.waitForSelector('#autosaveBanner', { state: 'visible' });
         await page.click('#restoreAutosave');
