@@ -690,6 +690,127 @@ async function bandFitScene(page, kind) {
   });
 }
 
+async function placeExactGeodesic(page, a, b) {
+  await placeExactUnlabelledPoint(page, a);
+  await placeExactUnlabelledPoint(page, b);
+  await page.click('[data-tool="geodesic"]');
+  await clickModel(page, a);
+  await clickModel(page, b);
+}
+
+async function isolatedPointScene(page, kind = 'ordinary') {
+  await newScene(page);
+  if (kind === 'ideal') {
+    await page.click('[data-tool="point"]');
+    await clickModel(page, H.C(0, 1));
+    await placeExactUnlabelledPoint(page, H.C(0.1, 0.2));
+    await page.click('[data-tool="geodesic"]');
+    await clickModel(page, H.C(0, 1));
+    await clickModel(page, H.C(0.1, 0.2));
+    await placeExactUnlabelledPoint(page, H.fromUhp(H.C(8, 1)));
+  } else {
+    await placeExactGeodesic(page, H.C(0.1, 0.2), H.C(0.62, 0.6));
+    await placeExactUnlabelledPoint(page, H.C(-0.2, 0));
+    await placeExactUnlabelledPoint(page, kind === 'band' ? H.fromBand(H.C(4, 0)) : H.C(0.1, -0.3));
+  }
+}
+
+async function checkFinitePointsInside(page, label, records) {
+  for (const phase of ['switch', 'fit']) {
+    if (phase === 'fit') await page.click('#fitBtn');
+    await settleView(page);
+    const result = await page.evaluate(() => ({
+      points: state.objects.filter((o) => o.type === 'point' && o.visible && layerOK(o) && !o.ideal).map((o) => ({
+        id: o.id,
+        ...toScreen(resolve(o.id).point),
+      })),
+      w: size().w,
+      h: size().h,
+      boundaries: state.view.model === 'band' ? [-Math.PI / 2, Math.PI / 2].map((y) => screenFromModel(H.C(0, y)).y) : null,
+    }));
+    for (const point of result.points)
+      assert(
+        point.x >= 5 && point.x <= result.w - 5 && point.y >= 5 && point.y <= result.h - 5,
+        `${label}/${phase}: finite point is not at least 5 px inside: ${JSON.stringify({ point, result })}`
+      );
+    if (result.boundaries)
+      assert(result.boundaries.every((y) => y >= 0 && y <= result.h), `${label}/${phase}: band boundary clipped ${JSON.stringify(result)}`);
+    records.push({ label, phase, ...result });
+  }
+}
+
+for (const kind of ['ordinary', 'ideal', 'band']) {
+  test(`157.20 ${kind} isolated finite points stay inside the fitted window`, async () => {
+    const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+    const records = [];
+    try {
+      await isolatedPointScene(page, kind);
+      await page.click(`[data-model="${kind === 'band' ? 'band' : 'halfplane'}"]`);
+      await checkFinitePointsInside(page, kind, records);
+      console.log(`157.20 ${kind} isolated-point fit ` + JSON.stringify(records));
+      assert(!errors.length, errors.join(' | '));
+    } finally {
+      await browser.close();
+    }
+  }, { timeoutMs: 300000, exclusive: true });
+}
+
+async function onePointViewSequence(page, model) {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newScene(page);
+  await placeExactUnlabelledPoint(page, H.C(-0.4, -0.2));
+  await page.click(`[data-model="${model}"]`);
+  const records = [];
+  for (const phase of ['switch', 'fit', 'resize']) {
+    if (phase === 'fit') await page.click('#fitBtn');
+    if (phase === 'resize') await page.setViewportSize({ width: 1200, height: 800 });
+    await settleView(page);
+    records.push({ phase, ...(await page.evaluate(() => ({ scale: state.view.scale, cx: state.view.cx, cy: state.view.cy }))) });
+  }
+  return records;
+}
+
+test('157.20 one-point default window matches 85e6e79 after model, fit and resize', async () => {
+  const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
+  try {
+    const source = spawnSync('git', ['show', '85e6e79199bed7abccfe3eed4c02ff7d4621d65d:hyperfig.html'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    assert(source.status === 0, source.stderr);
+    const file = testDirectory('157d-main85') + '/hyperfig.html';
+    fs.writeFileSync(file, source.stdout);
+    const baseline = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await baseline.goto('file://' + file);
+    await baseline.waitForFunction(() => window.HyperFig?.state);
+    try {
+      for (const model of ['halfplane', 'band']) {
+        const before = await onePointViewSequence(baseline, model),
+          after = await onePointViewSequence(page, model);
+        assert(before.length === after.length && before.length === 3, `${model}: incomplete view sequence`);
+        for (let i = 0; i < before.length; i++) {
+          assert(Math.abs(after[i].scale - before[i].scale) <= before[i].scale * 0.01, `${model}/${after[i].phase}: scale ${JSON.stringify({ before: before[i], after: after[i] })}`);
+          assert(Math.abs(after[i].cx - before[i].cx) < 1e-9 && Math.abs(after[i].cy - before[i].cy) < 1e-9, `${model}/${after[i].phase}: centre ${JSON.stringify({ before: before[i], after: after[i] })}`);
+        }
+        const expected = model === 'halfplane' ? 203.8 : 194.7;
+        assert(Math.abs(after[0].scale - expected) < 0.5, `${model}: default scale ${after[0].scale}, expected ${expected}`);
+        console.log(`157.20 ${model} one-point view ` + JSON.stringify({ before, after }));
+      }
+    } finally {
+      await baseline.close();
+    }
+    await newScene(page);
+    await placeExactUnlabelledPoint(page, H.C(0.62, 0.6));
+    await placeExactUnlabelledPoint(page, H.C(0.6, -0.5));
+    await page.click('[data-model="halfplane"]');
+    await checkFinitePointsInside(page, 'points-only outside default', []);
+    assert(!errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+}, { timeoutMs: 300000, exclusive: true });
+
 test('157.20 Fit keeps half-plane and band boundaries visible', async () => {
   const { browser, page, errors } = await launchPage({ viewport: { width: 1400, height: 900 } });
   try {

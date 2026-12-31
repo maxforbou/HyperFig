@@ -22998,6 +22998,7 @@ function fitHalfplaneWithIdeal(w, h) {
         }
       }
   }
+  points.push(...anchors);
   if (points.some((p) => p.y > heightCap))
     for (let i = points.length - 1; i >= 0; i--) if (points[i].y > heightCap) points.splice(i, 1);
   if (!points.length) points.push(...anchors);
@@ -23028,7 +23029,8 @@ function fitView() {
   if (w < 2 || h < 2) return false;
   autoFit = true;
   if (state.view.model === 'band') {
-    const points = [];
+    const points = [],
+      lonePoints = [];
     for (const o of state.objects) {
       if (!o.visible || !layerOK(o)) continue;
       const r = worldResult(resolve(o.id));
@@ -23038,7 +23040,13 @@ function fitView() {
           const p = H.band(z);
           if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) points.push(p);
         }
+      if (r.point && H.abs(r.point) < 1 - 1e-9) {
+        const p = H.band(r.point);
+        if (Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 5) lonePoints.push(p);
+      }
     }
+    if (!points.length) points.push({ x: -2, y: 0 }, { x: 2, y: 0 });
+    points.push(...lonePoints);
     let xmin = -2,
       xmax = 2,
       ymin = -Math.PI / 2,
@@ -23076,6 +23084,8 @@ function fitView() {
           }
         }
     }
+    if (!points.length) points.push({ x: -2, y: 0 }, { x: 2, y: 3 });
+    points.push(...halfplaneFiniteAnchors());
     let xmin = -2,
       xmax = 2,
       ymin = 0,
