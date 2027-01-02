@@ -65,6 +65,7 @@ if (playwright) {
     './tests/browser/157-regressions.test.mjs',
     './tests/browser/157b-regressions.test.mjs',
     './tests/browser/157c-regressions.test.mjs',
+    './tests/browser/158-regressions.test.mjs',
   ])
     await import(file);
 }

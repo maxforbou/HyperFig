@@ -298,7 +298,7 @@ function constructionClick(ev) {
       case 'perpendicular': {
         if (!steps.length) steps.push(ensurePoint(ev, z));
         else {
-          o = requireType(ev, ['geodesic']);
+          o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
           addObject('geodesic', {
             parents: [steps[0], o.id],
@@ -350,7 +350,7 @@ function constructionClick(ev) {
       }
       case 'arc': {
         if (!steps.length) {
-          o = requireType(ev, ['geodesic', 'ray', 'circle', 'hypercycle', 'horocycle']);
+          o = requireType(ev, ['geodesic', 'ray', 'circle', 'hypercycle', 'horocycle'], true);
           if (!o) return message('Choose a curve.', true);
           steps.push(o.id);
         } else {
@@ -367,7 +367,7 @@ function constructionClick(ev) {
       } // the polygon tool takes its own clicks (see polygonClick)
       case 'hypercycle': {
         if (!steps.length) {
-          o = requireType(ev, ['geodesic']);
+          o = requireType(ev, ['geodesic'], true);
           if (!o) return message('Choose a geodesic.', true);
           if ($('quantity').value.trim()) {
             const q = exactQuantity(1, { label: 'Hypercycle distance' });
@@ -400,7 +400,7 @@ function constructionClick(ev) {
         break;
       }
       case 'commonPerp': {
-        o = requireType(ev, ['geodesic']);
+        o = requireType(ev, ['geodesic'], true);
         if (!o) return message('Choose two geodesics.', true);
         steps.push(o.id);
         if (steps.length === 2) {
@@ -426,7 +426,12 @@ function constructionClick(ev) {
           if (!objectById(id)) return message('Choose an object.', true);
           steps.push(transformationTarget(id));
         } else if (tool === 'reflect' || tool === 'translate') {
-          o = requireType(ev, ['geodesic'], tool === 'translate', lastTranslationAxisId);
+          o = requireType(
+            ev,
+            ['geodesic'],
+            true,
+            tool === 'translate' ? lastTranslationAxisId : null
+          );
           if (!o) return message('Choose a geodesic.', true);
           if (tool === 'reflect') applyDirectSelection(steps, 'reflect', o.id);
           else {
